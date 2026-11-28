@@ -350,6 +350,8 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("indexer.search@1".to_owned(), "proxies"),
             ("indexer.search@1".to_owned(), "add_proxy"),
             ("indexer.pull@1".to_owned(), "pull"),
+            ("request.intake@1".to_owned(), "fulfilment_target_filing"),
+            ("request.intake@1".to_owned(), "refile_fulfilment_target"),
             ("request.intake@1".to_owned(), "minted_as"),
             ("identity.source@1".to_owned(), "sign_in_by_code"),
             ("identity.source@1".to_owned(), "signed_by_code"),

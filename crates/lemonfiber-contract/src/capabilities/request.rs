@@ -17,7 +17,7 @@ use lemonfiber_ports::service::{
     Address, Addressing, Admitted, Approving, Asked, Asking, Credential, Detail, Endpoint,
     FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
     IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol, QualityProfile, Quota,
-    RegisteredTarget, Requesting, Requests, Searching, Target, Telling, Wish,
+    RegisteredTarget, Requesting, Requests, Searching, Target, TargetFiling, Telling, Wish,
 };
 
 use super::{
@@ -165,6 +165,27 @@ fn identity() -> IdentitySource {
     }
 }
 
+/// The curator the request service lists first, as the conformance cases hand it back.
+fn listed_target() -> RegisteredTarget {
+    RegisteredTarget {
+        id: earlier("fulfilment_targets", "/0/id"),
+        at: endpoint(),
+        key: earlier("fulfilment_targets", "/0/key"),
+        kind: Kind::Tv,
+    }
+}
+
+/// The quality profile and folder the conformance cases hand a curator over at.
+fn filing() -> TargetFiling {
+    TargetFiling {
+        profile: QualityProfile {
+            id: PROFILE,
+            name: NAMED.to_owned(),
+        },
+        folder: FOLDER.to_owned(),
+    }
+}
+
 /// The account the request service holds for the member the conformance cases link.
 fn member() -> String {
     earlier("member_for", "")
@@ -214,11 +235,8 @@ crate::contract! {
                     moved_from: None,
                     key: Placeholder::Minted.written(),
                     kind: Kind::Tv,
-                    profile: QualityProfile {
-                        id: PROFILE,
-                        name: NAMED.to_owned(),
-                    },
-                    folder: FOLDER.to_owned(),
+                    profile: filing().profile,
+                    folder: filing().folder,
                 },
             };
             /// The curators it hands requests to.
@@ -229,15 +247,20 @@ crate::contract! {
                 refer at: &Endpoint as Endpoint,
                 str key: &str,
             ) -> () where asks = Asked {
-                held: RegisteredTarget {
-                    id: earlier("fulfilment_targets", "/0/id"),
-                    at: endpoint(),
-                    key: earlier("fulfilment_targets", "/0/key"),
-                    kind: Kind::Tv,
-                },
+                held: listed_target(),
                 at: endpoint(),
                 key: Placeholder::Minted.written(),
             };
+            /// The quality profile a curator it holds fetches at and the folder it files into.
+            fn fulfilment_target_filing(
+                refer held: &RegisteredTarget as RegisteredTarget,
+            ) -> TargetFiling where since = 2, asks = Asked { held: listed_target() };
+            /// Have a curator it holds fetch at another quality profile and file into another
+            /// folder.
+            fn refile_fulfilment_target(
+                refer held: &RegisteredTarget as RegisteredTarget,
+                refer filing: &TargetFiling as TargetFiling,
+            ) -> () where since = 2, asks = Asked { held: listed_target(), filing: filing() };
             /// Whether it reaches the curator of one kind at an endpoint with a key.
             fn test_fulfilment_target(
                 value kind: Kind,

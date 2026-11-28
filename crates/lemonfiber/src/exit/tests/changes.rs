@@ -757,3 +757,36 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
         shown(std::process::ExitCode::from(FAILURE))
     );
 }
+
+#[test]
+fn a_setting_refused_by_name_is_a_validation_failure() {
+    use lemonfiber_core::reconfigure::{Consent, Review};
+    let report = |review: Option<Review>| {
+        Outcome::Config(lemonfiber_core::model::ConfigReport {
+            settings: Vec::new(),
+            decisions: Vec::new(),
+            unmanaged: Vec::new(),
+            unmanaged_more: 0,
+            changed: false,
+            rehearsed: false,
+            consequence: None,
+            review,
+        })
+    };
+    let consent = Consent {
+        settled: true,
+        rehearsing: false,
+    };
+    let proposed = || Review::proposed("medusa:thetvdb-lookup", None, "tvmaze", &consent);
+    let refused = proposed().blocked("nothing reads it".to_owned());
+    assert_eq!(
+        shown(settled(&report(Some(refused)))),
+        shown(std::process::ExitCode::from(VALIDATION))
+    );
+    for arrived in [None, Some(proposed())] {
+        assert_eq!(
+            shown(settled(&report(arrived))),
+            shown(std::process::ExitCode::SUCCESS)
+        );
+    }
+}

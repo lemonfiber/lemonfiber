@@ -12,7 +12,7 @@ use crate::instant::Instant;
 use crate::ports::media::Kind;
 use crate::ports::service::{
     Credential, Endpoint, Failure, FulfilmentTarget, IdentitySource, Protocol,
-    RegisteredApplication, RegisteredTarget,
+    RegisteredApplication, RegisteredTarget, TargetFiling,
 };
 use crate::secret;
 
@@ -32,13 +32,17 @@ pub(crate) use telling::{observed_telling, said, wanted_telling, TELLING};
 /// never handed over.
 ///
 /// One already held is matched by where it is reached, never by its label. Held there
-/// with the key it should present, it is left exactly as it is. Held there with
-/// another key, or held where it was reached before (`moved_from`), it is moved in
-/// place: its endpoint and key are rewritten and everything the operator chose about
-/// it stays, so requests already tied to it stay tied to it.
+/// with the key it should present, it is left as it is. Held there with another key, or
+/// held where it was reached before (`moved_from`), it is moved in place: its endpoint
+/// and key are rewritten and everything the operator chose about it stays, so requests
+/// already tied to it stay tied to it. Either way, where it fetches at a quality profile
+/// or files into a root folder its curator does not hold, as `fetchable` names what the
+/// curator of each kind holds, that one is replaced with the one `wanted` names, and one
+/// the curator holds is kept.
 pub async fn wire_fulfilment_targets(
     requests: &dyn Requests,
     wanted: &[FulfilmentTarget],
+    fetchable: &[Fetchable],
     journal: &mut Journal,
     at: Instant,
     rehearsing: bool,
@@ -63,40 +67,52 @@ pub async fn wire_fulfilment_targets(
             .moved_from
             .as_ref()
             .and_then(|from| held_at(&existing, from, target.kind));
-        let state = match here.or(before) {
-            Some(held) if held.at == target.at && held.key == target.key => State::AlreadyWired,
-            Some(held) => {
-                tested(
-                    requests,
-                    target,
-                    moved(requests, held, target, rehearsing).await,
-                )
-                .await
-            }
-            None => {
-                let added = wire_one(
-                    requests.add_fulfilment_target(target),
-                    requests.fulfilment_targets(),
-                    |rows| held_at(rows, &target.at, target.kind).map(|have| have.id.clone()),
-                    Naming {
-                        service: "requests",
-                        resource: "fulfilment target",
-                        noun: "request target",
-                    },
-                    journal,
-                    at,
-                    rehearsing.then(|| State::WouldWire {
-                        yours: None,
-                        ours: Some(reached_at(&target.at)),
-                    }),
-                )
-                .await;
-                tested(requests, target, added).await
-            }
+        let state = if let Some(held) = here.or(before) {
+            let placed = placed(requests, held, target, rehearsing).await;
+            let holds = fetchable.iter().find(|one| one.kind == target.kind);
+            refiled(requests, held, target, holds, placed, rehearsing).await
+        } else {
+            let added = wire_one(
+                requests.add_fulfilment_target(target),
+                requests.fulfilment_targets(),
+                |rows| held_at(rows, &target.at, target.kind).map(|have| have.id.clone()),
+                Naming {
+                    service: "requests",
+                    resource: "fulfilment target",
+                    noun: "request target",
+                },
+                journal,
+                at,
+                rehearsing.then(|| State::WouldWire {
+                    yours: None,
+                    ours: Some(reached_at(&target.at)),
+                }),
+            )
+            .await;
+            tested(requests, target, added).await
         };
         wirings.push(Wiring::settled(described_target(target), state));
     }
     wirings
+}
+
+/// A target the request service holds as `held`, left as it is where it is reached where
+/// and with the key `target` names, and moved in place where it is not.
+async fn placed(
+    requests: &dyn Requests,
+    held: &RegisteredTarget,
+    target: &FulfilmentTarget,
+    rehearsing: bool,
+) -> State {
+    if held.at == target.at && held.key == target.key {
+        return State::AlreadyWired;
+    }
+    tested(
+        requests,
+        target,
+        moved(requests, held, target, rehearsing).await,
+    )
+    .await
 }
 
 /// `written`, where it is a target just wired, held to the request service's own test
@@ -138,6 +154,78 @@ async fn moved(
         Ok(()) => State::Wired,
         Err(failure) => unreached(&failure),
     }
+}
+
+/// Every quality profile and root folder the curator of one kind holds: what a request
+/// target reaching it may fetch at and file into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fetchable {
+    /// The kind of video the curator fetches, which names the list its target is in.
+    pub kind: Kind,
+    /// The identifier of each quality profile it holds.
+    pub profiles: Vec<u32>,
+    /// Each root folder it holds.
+    pub folders: Vec<String>,
+}
+
+/// `placed`, where the target held as `held` fetches at a quality profile and files into a
+/// root folder its curator `holds`; otherwise with the one the curator does not hold
+/// replaced with the one `target` names, the one a new registration is given.
+///
+/// A target whose placing failed, or a move only rehearsed, says that as it is; and a
+/// request service that does not offer reading what a target fetches at leaves it as it
+/// holds it.
+async fn refiled(
+    requests: &dyn Requests,
+    held: &RegisteredTarget,
+    target: &FulfilmentTarget,
+    holds: Option<&Fetchable>,
+    placed: State,
+    rehearsing: bool,
+) -> State {
+    let Some(holds) = holds else {
+        return placed;
+    };
+    if !matches!(placed, State::Wired | State::AlreadyWired) {
+        return placed;
+    }
+    let filing = match requests.fulfilment_target_filing(held).await {
+        Ok(filing) => filing,
+        Err(Failure::Unsupported { .. }) => return placed,
+        Err(failure) => return unreached(&failure),
+    };
+    let profile_held = holds.profiles.contains(&filing.profile.id);
+    let folder_held = holds.folders.contains(&filing.folder);
+    if profile_held && folder_held {
+        return placed;
+    }
+    let wanted = TargetFiling {
+        profile: if profile_held {
+            filing.profile.clone()
+        } else {
+            target.profile.clone()
+        },
+        folder: if folder_held {
+            filing.folder.clone()
+        } else {
+            target.folder.clone()
+        },
+    };
+    if rehearsing {
+        return State::WouldWire {
+            yours: Some(fetching(&filing)),
+            ours: Some(fetching(&wanted)),
+        };
+    }
+    match requests.refile_fulfilment_target(held, &wanted).await {
+        Ok(()) => State::Wired,
+        Err(failure) => unreached(&failure),
+    }
+}
+
+/// What a target fetches at and files into, as the report says it.
+fn fetching(filing: &TargetFiling) -> String {
+    format!("fetching at {} into {}", filing.profile.name, filing.folder)
 }
 
 /// The one the request service holds at `endpoint` in the list for `kind`,

@@ -129,6 +129,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginRecording(read) => held(read.holds),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => restarted(report),
+        Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
         // Anything left unmended is a non-zero result, and a run that only offered
@@ -208,7 +209,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Version(_)
         | Outcome::Forms(_)
         | Outcome::Preview(_)
-        | Outcome::Config(_)
         // What the operator is told about was reported or changed; a write that could
         // not happen already comes back as a problem.
         | Outcome::Alerts(_)
@@ -341,6 +341,17 @@ fn choosing(disposition: Disposition) -> ExitCode {
         | Disposition::Rehearsed
         | Disposition::Reapplied
         | Disposition::WouldReapply => ExitCode::SUCCESS,
+    }
+}
+
+/// A change by name that was turned away is something the operator wrote that lemonfiber
+/// refused; a read, or a change staged, rehearsed or written, arrived.
+fn configured(report: &lemonfiber_core::model::ConfigReport) -> ExitCode {
+    match &report.review {
+        Some(review) if review.stance == lemonfiber_core::reconfigure::Stance::Blocked => {
+            ExitCode::from(VALIDATION)
+        }
+        _ => ExitCode::SUCCESS,
     }
 }
 

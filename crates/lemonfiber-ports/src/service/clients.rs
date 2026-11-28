@@ -201,6 +201,19 @@ pub struct RegisteredTarget {
     pub kind: Kind,
 }
 
+/// The quality profile a curator the request service holds fetches requests at, and the
+/// root folder it files them into, as the request service names them.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TargetFiling {
+    /// The quality profile requests are fetched at.
+    pub profile: QualityProfile,
+    /// Where what it fetches is filed.
+    pub folder: String,
+}
+
 /// Where a service should file the media it imports.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
