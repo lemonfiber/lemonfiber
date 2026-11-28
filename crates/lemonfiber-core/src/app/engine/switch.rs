@@ -214,7 +214,7 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?;
-    let started = super::throttled::ran(ctx.narrator.as_ref(), || ctx.seams.runner.run(&command))
+    let started = super::throttled::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
         .await
         .map_err(|unrun| Box::new(unrun.problem()))?;
     report.status = started.status;

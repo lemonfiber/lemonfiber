@@ -116,7 +116,7 @@ pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool
     } = Box::pin(compose(ctx, &[], &action)).await?;
     before(ctx, &action, services)?;
     renewal.carried_out(ctx).await?;
-    let started = throttled::ran(ctx.narrator.as_ref(), || ctx.seams.runner.run(&command)).await;
+    let started = throttled::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     Ok(matches!(started, Ok(output) if output.succeeded()))
 }
 
@@ -424,12 +424,14 @@ async fn worked(
     before(ctx, action, &addressed)?;
     let held = renewal.carried_out(ctx).await?;
     let command = &command;
-    let output = throttled::ran(ctx.narrator.as_ref(), || async move {
-        if matches!(action, Action::Pull(_)) || starts(action) {
-            streaming::narrated(ctx, command, starts(action)).await
-        } else {
-            ctx.seams.runner.run(command).await
-        }
+    let output = throttled::ran(ctx.narrator.as_ref(), &|| {
+        Box::pin(async move {
+            if matches!(action, Action::Pull(_)) || starts(action) {
+                streaming::narrated(ctx, command, starts(action)).await
+            } else {
+                ctx.seams.runner.run(command).await
+            }
+        })
     })
     .await
     .map_err(|unrun| Box::new(unrun.problem()))?;

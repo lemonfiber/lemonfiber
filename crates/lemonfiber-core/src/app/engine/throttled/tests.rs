@@ -67,7 +67,7 @@ async fn no_failure_but_the_rate_limit_runs_a_command_again() {
         let runner = Sequenced::answering(vec![Ok(answer), Ok(spoke(""))]);
         let heard = Heard::default();
 
-        let output = ran(&heard, || runner.run(&[])).await;
+        let output = ran(&heard, &|| runner.run(&[])).await;
 
         assert_eq!(runner.seen().len(), 1, "run once");
         assert!(heard.said().is_empty(), "{:?}", heard.said());
@@ -87,7 +87,7 @@ async fn a_rate_limit_is_waited_out_and_each_wait_is_said_before_it_starts() {
     let heard = Heard::default();
     let started = tokio::time::Instant::now();
 
-    let output = ran(&heard, || runner.run(&[])).await;
+    let output = ran(&heard, &|| runner.run(&[])).await;
 
     assert!(output.is_ok_and(|output| output.succeeded()));
     assert_eq!(runner.seen().len(), 3);
@@ -115,7 +115,7 @@ async fn a_registry_naming_a_longer_wait_is_waited_for_up_to_the_longest() {
     let heard = Heard::default();
     let started = tokio::time::Instant::now();
 
-    let _ = ran(&heard, || runner.run(&[])).await;
+    let _ = ran(&heard, &|| runner.run(&[])).await;
 
     assert_eq!(started.elapsed(), Duration::from_secs(150) + LONGEST);
 }
@@ -125,7 +125,7 @@ async fn a_registry_still_refusing_after_every_try_is_refused_as_its_own_code() 
     let runner = Sequenced::answering((0..5).map(|_| Ok(refused(LIMITED))).collect());
     let heard = Arc::new(Heard::default());
 
-    let unrun = ran(heard.as_ref(), || runner.run(&[])).await.err();
+    let unrun = ran(heard.as_ref(), &|| runner.run(&[])).await.err();
     assert_eq!(
         unrun.as_ref().map(ToString::to_string).as_deref(),
         Some("A registry refused an image for its rate limit 4 times, so nothing more was started (LIFE-16)"),

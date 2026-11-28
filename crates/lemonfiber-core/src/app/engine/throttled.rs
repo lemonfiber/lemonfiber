@@ -13,6 +13,7 @@
 //! is refused as `LIFE-16`, naming the engine's line.
 
 use std::future::Future;
+use std::pin::Pin;
 use std::time::Duration;
 
 use crate::error::codes::life::PULL_THROTTLED;
@@ -49,6 +50,12 @@ const UNITS: [(&str, f64); 7] = [
     ("m", 60.0),
     ("h", 3600.0),
 ];
+
+/// What runs the command once: the same command each time it is called.
+pub(crate) type Running<'a> = dyn Fn() -> Pin<Box<dyn Future<Output = Result<Output, Failure>> + Send + 'a>>
+    + Send
+    + Sync
+    + 'a;
 
 /// Why a command run here came to no output.
 #[derive(Debug)]
@@ -87,14 +94,7 @@ impl std::fmt::Display for Unrun {
 ///
 /// Where the program could not be run at all, and where the registry still refused after
 /// the last run.
-pub(crate) async fn ran<Running, Ran>(
-    narrator: &dyn Narrator,
-    running: Running,
-) -> Result<Output, Unrun>
-where
-    Running: Fn() -> Ran,
-    Ran: Future<Output = Result<Output, Failure>>,
-{
+pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Result<Output, Unrun> {
     let mut output = running().await.map_err(Unrun::Program)?;
     for (done, step) in WAITS.into_iter().enumerate() {
         let Some(asked) = refused(&output) else {
