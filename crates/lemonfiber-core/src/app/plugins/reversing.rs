@@ -1,0 +1,64 @@
+//! Putting an install back: its containers off, its files back, the directories it made
+//! for its own services taken away with what they hold, and the stack's own services it
+//! was moving in place of started again.
+
+use std::path::Path;
+
+use crate::instant::Instant;
+use crate::plugin::Installed;
+
+use super::super::putting_back::{Left, Reversal};
+use super::super::Ctx;
+
+mod emptied;
+pub(super) use emptied::naming;
+
+/// Put the install back, container first and then the files.
+///
+/// The container is not a journal entry — nothing on disk records that it is running —
+/// so it comes off here, and everything after it is the rollback layer reversing the
+/// entries the writing already made. A removal that the engine would not carry out is
+/// reported rather than raised: this runs inside an install that is already failing,
+/// and stopping at the first difficulty would leave more behind than carrying on does.
+///
+/// **A run that wrote nothing has nothing to put back, and that is not a second
+/// failure.** An install records only what it actually had to make, so one that found
+/// every directory and every document already there — the leftovers of an earlier run
+/// that got as far as writing them — journals nothing under its own stamp, and the
+/// rollback layer has no run of that stamp to find. What went back is then nothing,
+/// which is the true answer: those files belong to the run that wrote them and are on
+/// the record under it.
+///
+/// What the reversal could not take away because something was put inside it, the run
+/// having made it for its own services, goes after the files with what it holds, before
+/// the stack's own services are brought back ([`emptied`]).
+pub(super) async fn reversing(
+    ctx: &Ctx,
+    would: &Installed,
+    stack: &Path,
+    stamp: Instant,
+) -> Reversal {
+    let off = super::proving::removed(ctx, would, stack).await;
+    let mut back = super::super::putting_back::undo(ctx, Some(stamp))
+        .await
+        .unwrap_or_default();
+    if !off {
+        back.left.push(still_running(&would.plugin));
+    }
+    emptied::emptied(ctx, would, stack, stamp)
+        .await
+        .into(&mut back);
+    back.left
+        .extend(super::bringing_back::brought_back(ctx, would).await);
+    back
+}
+
+/// What a reversal leaves standing where `plugin`'s container would not come off.
+pub(super) fn still_running(plugin: &str) -> Left {
+    Left {
+        target: plugin.to_owned(),
+        because: "its container could not be taken off the machine, so it may still be \
+                  running with nothing in the stack describing it"
+            .to_owned(),
+    }
+}

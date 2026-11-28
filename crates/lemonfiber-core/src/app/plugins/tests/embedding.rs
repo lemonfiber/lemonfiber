@@ -175,6 +175,27 @@ async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
     }
 }
 
+/// A failed install beside a plugin already installed takes away the directory its own
+/// container filled and leaves the installed plugin's.
+#[tokio::test]
+async fn a_failed_install_beside_an_installed_plugin_takes_only_its_own_directory() {
+    let serving = Arc::new(Serving::listing("", MANIFEST));
+    let mut ctx = unmoved("embedded-beside", &serving);
+    let first = report(from_git(&ctx, BUNDLED).await).and_then(|one| one.install);
+    assert_eq!(first.map(|one| one.recorded), Some(true));
+    let other = "navidrome";
+    let theirs = crate::plugin::configuration(&stack_of(&ctx), other);
+    let _ = std::fs::remove_dir_all(&theirs);
+    ctx.seams.runner = Arc::new(Serving::listing("", MANIFEST).filling(theirs.clone()));
+    let ctx = ctx.with_http(lemonfiber_fixtures::http::Fake::silent());
+
+    let second = report(from_git(&ctx, other).await).and_then(|one| one.install);
+
+    assert_eq!(second.map(|one| one.recorded), Some(false));
+    assert!(!theirs.exists(), "{theirs:?}");
+    assert!(crate::plugin::configuration(&stack_of(&ctx), BUNDLED).exists());
+}
+
 /// An update of `service`, or of every service where absent, confirmed or only shown.
 fn updating(service: Option<&str>, confirm: bool) -> crate::update::run::Asked {
     crate::update::run::Asked {

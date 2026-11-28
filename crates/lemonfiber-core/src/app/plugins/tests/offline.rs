@@ -269,6 +269,69 @@ async fn an_install_put_back_over_a_running_stack_is_offered_again() {
     );
 }
 
+/// A start offering the install over `ctx`, then answering it, came to.
+async fn answered(ctx: &Ctx) -> Option<crate::error::Code> {
+    let offer = up(ctx, None).await.ok().and_then(|report| report.offer);
+    assert!(offer.is_some());
+    up(ctx, offer).await.err().map(|problem| problem.code)
+}
+
+/// A context whose part's own container fills its configuration directory when it
+/// starts, and whose proofs then do not hold.
+fn filled(name: &str) -> Ctx {
+    let mut ctx = fresh(name, &watching()).with_http(lemonfiber_fixtures::http::Fake::silent());
+    let config = crate::plugin::configuration(&stack_of(&ctx), PART);
+    ctx.seams.runner = Arc::new(Serving::listing("", MANIFEST).filling(config));
+    ctx
+}
+
+/// An install whose own container wrote into the configuration directory the run made
+/// for it is put back with that directory gone, named in what went back, so the next
+/// start offers the install again rather than a move.
+#[tokio::test]
+async fn a_directory_a_failed_install_filled_goes_with_it_and_the_install_is_offered_again() {
+    let ctx = filled("offline-filled");
+    let config = crate::plugin::configuration(&stack_of(&ctx), PART);
+
+    let refused = answered(&ctx).await;
+    let again = up(&ctx, None).await.ok();
+
+    assert_eq!(
+        refused,
+        Some(crate::error::codes::life::OFFLINE_INSTALL_UNHELD)
+    );
+    assert!(!config.exists(), "{config:?}");
+    assert!(
+        again.as_ref().is_some_and(|one| one
+            .installing
+            .iter()
+            .any(|install| install.plugin == PART)
+            && !one.moves.iter().any(|offered| offered.plugin == PART)),
+        "{again:?}"
+    );
+}
+
+/// A directory that was there before the install is left with what it holds when the
+/// install is put back.
+#[tokio::test]
+async fn a_directory_there_before_a_failed_install_is_left_with_what_it_holds() {
+    let ctx = filled("offline-there-before");
+    let before = crate::plugin::configuration(&stack_of(&ctx), ADAPTER);
+    assert!(std::fs::create_dir_all(&before).is_ok());
+    assert!(std::fs::write(before.join("kept.json"), "{}").is_ok());
+
+    let refused = answered(&ctx).await;
+
+    assert_eq!(
+        refused,
+        Some(crate::error::codes::life::OFFLINE_INSTALL_UNHELD)
+    );
+    assert_eq!(
+        std::fs::read_to_string(before.join("kept.json")).ok(),
+        Some("{}".to_owned())
+    );
+}
+
 /// A streamed start answering the offer standing now installs the part from this build
 /// and then streams the start of the form.
 #[tokio::test]

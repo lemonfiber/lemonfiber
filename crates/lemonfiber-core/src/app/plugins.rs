@@ -29,9 +29,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::{Problem, Remedy, State};
-use crate::instant::Instant;
 
-use crate::plugin::{Installed, Installs, Register};
+use crate::plugin::{Installs, Register};
 
 use super::Ctx;
 
@@ -41,6 +40,8 @@ use super::Ctx;
 // reader has to hold a seam in mind for.
 mod absent;
 mod bringing_back;
+mod reversing;
+use reversing::{reversing, still_running};
 mod demanding;
 mod proving;
 // Asking the stack's own checks what they make of the machine, before the writes and
@@ -348,49 +349,6 @@ async fn carried(
     }
 }
 
-/// Put the install back, container first and then the files.
-///
-/// The container is not a journal entry — nothing on disk records that it is running —
-/// so it comes off here, and everything after it is the rollback layer reversing the
-/// entries the writing already made. A removal that the engine would not carry out is
-/// reported rather than raised: this runs inside an install that is already failing,
-/// and stopping at the first difficulty would leave more behind than carrying on does.
-///
-/// **A run that wrote nothing has nothing to put back, and that is not a second
-/// failure.** An install records only what it actually had to make, so one that found
-/// every directory and every document already there — the leftovers of an earlier run
-/// that got as far as writing them — journals nothing under its own stamp, and the
-/// rollback layer has no run of that stamp to find. What went back is then nothing,
-/// which is the true answer: those files belong to the run that wrote them and are on
-/// the record under it.
-async fn reversing(
-    ctx: &Ctx,
-    would: &Installed,
-    stack: &Path,
-    stamp: Instant,
-) -> super::putting_back::Reversal {
-    let off = proving::removed(ctx, would, stack).await;
-    let mut back = super::putting_back::undo(ctx, Some(stamp))
-        .await
-        .unwrap_or_default();
-    if !off {
-        back.left.push(still_running(&would.plugin));
-    }
-    back.left
-        .extend(bringing_back::brought_back(ctx, would).await);
-    back
-}
-
-/// What a reversal leaves standing where `plugin`'s container would not come off.
-fn still_running(plugin: &str) -> super::putting_back::Left {
-    super::putting_back::Left {
-        target: plugin.to_owned(),
-        because: "its container could not be taken off the machine, so it may still be \
-                  running with nothing in the stack describing it"
-            .to_owned(),
-    }
-}
-
 /// What the machine holds now, read off what the putting back actually did.
 ///
 /// Written after the reversal rather than beside the failure, because a sentence
@@ -401,10 +359,12 @@ fn still_running(plugin: &str) -> super::putting_back::Left {
 /// One sentence for every refusal that puts the install back, so two refusals cannot
 /// describe the same machine differently.
 pub(crate) fn left_behind(back: &super::putting_back::Reversal) -> String {
+    let removed = reversing::naming(back);
     if back.left.is_empty() {
-        return "The install was put back, and nothing is recorded as installed. \
-                lemonfiber history says what went back."
-            .to_owned();
+        return format!(
+            "The install was put back, and nothing is recorded as installed.{removed} \
+             lemonfiber history says what went back."
+        );
     }
     let standing = back
         .left
@@ -414,7 +374,7 @@ pub(crate) fn left_behind(back: &super::putting_back::Reversal) -> String {
         .join("; ");
     format!(
         "The install was put back as far as it could go, and nothing is recorded as installed. \
-         Still standing: {standing}."
+         Still standing: {standing}.{removed}"
     )
 }
 
