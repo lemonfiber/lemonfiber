@@ -463,3 +463,26 @@ async fn asking_not_working_keeps_the_code_of_its_cause_and_tells_the_member_not
         "{written}"
     );
 }
+
+/// A media server the engine stops saying where it is published once the request service
+/// is reached cannot be asked who is in the house, and that is the cause kept.
+#[tokio::test]
+async fn a_media_server_that_cannot_be_reached_keeps_that_as_the_cause() {
+    let transport = house(Vec::new());
+    let ctx = ctx_engine(
+        Arc::clone(&transport),
+        "server-unreached",
+        Reporting::holding(&["sonarr", "radarr"], Lifecycle::Running, Health::Healthy)
+            .leaving_after(1),
+    );
+
+    let refused = found(&ctx, "Ada", "harbour", None).await;
+
+    assert_eq!(code(&refused).as_deref(), Some("WISH-8"));
+    let kept: Vec<String> = super::fault::kept(&ctx).into_keys().collect();
+    assert_eq!(
+        kept,
+        [super::fault::Cause::ServerUnreached.code().as_str()],
+        "{kept:?}"
+    );
+}

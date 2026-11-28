@@ -51,7 +51,7 @@ async fn a_household_whose_asks_all_worked_in_the_last_day_passes() {
 #[tokio::test]
 async fn the_record_kept_beside_the_configuration_is_what_the_check_reads() {
     let mut faults = Faults::new();
-    kept(&mut faults, Cause::AskUntaken, 2, 30);
+    kept(&mut faults, Cause::AskUntaken, 1, 30);
 
     let found = reading(&faults).run().await;
     let unread = FaultingCheck::new(
@@ -64,7 +64,8 @@ async fn the_record_kept_beside_the_configuration_is_what_the_check_reads() {
 
     assert!(
         matches!(found.as_slice(), [finding] if matches!(&finding.verdict,
-            Verdict::Warn(problem) if problem.code == Cause::AskUntaken.code())),
+            Verdict::Warn(problem) if problem.code == Cause::AskUntaken.code()
+                && problem.summary.ends_with("1 time in the last day"))),
         "{found:?}"
     );
     assert!(
@@ -137,4 +138,27 @@ fn a_record_naming_anything_but_a_causes_code_says_nothing() {
         verdict(&faults, Instant::from_seconds(NOW)),
         Verdict::Pass { .. }
     ));
+}
+
+/// A moment no calendar reaches is said in seconds rather than left out.
+#[test]
+fn a_moment_no_calendar_reaches_is_said_in_seconds() {
+    let mut faults = Faults::new();
+    faults.insert(
+        Cause::StackUnread.code().as_str().to_owned(),
+        Kept {
+            times: 1,
+            last: Instant::from_seconds(u64::MAX),
+        },
+    );
+
+    let said = verdict(&faults, Instant::from_seconds(NOW));
+
+    assert!(
+        matches!(&said, Verdict::Warn(problem) if problem
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains(&format!("last at {}", u64::MAX)))),
+        "{said:?}"
+    );
 }

@@ -169,3 +169,20 @@ async fn a_kept_ask_s_cover_is_the_asker_s_and_the_operator_s_alone() {
         assert_eq!(code(&refused), Some(NOT_ASKABLE));
     }
 }
+
+/// A cover whose host cannot be noted in the account of what leaves this machine is not
+/// fetched, and why is kept for the operator under a code of its own.
+#[tokio::test]
+async fn a_cover_whose_host_cannot_be_noted_is_not_working_and_keeps_why() {
+    let transport = house_covering(covered("https://covers.example/blue.jpg"));
+    let ctx = outward(&transport, "cover-unnoted");
+    let noted = crate::app::targets::beside_env(&ctx, crate::config::paths::COVER_HOSTS);
+    let _ = noted.as_ref().map(std::fs::create_dir_all);
+
+    let handed = cover(&ctx, "Ada", ALBUM, KIND_OF_BLUE).await;
+
+    assert_eq!(code(&handed), Some(NOT_WORKING));
+    assert_eq!(reached_covers(&transport), 0, "nothing was fetched");
+    assert!(crate::wishing::fault::kept(&ctx)
+        .contains_key(crate::wishing::fault::Cause::HostUnnoted.code().as_str()));
+}
