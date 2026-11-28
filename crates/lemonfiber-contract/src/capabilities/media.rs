@@ -225,6 +225,9 @@ const KIND: &str = "/kind";
 /// own case asks.
 const EACH_KIND_HELD: u32 = 6;
 
+/// The minor at which [`HAS_ITEM`] is asked for comics.
+const COMICS_HELD: u32 = 7;
+
 /// `media.serve`, the operation giving a library asked once for each media type, with
 /// the folder the conformance cases file into, and the operation asking whether the
 /// library holds an item asked once for each kind of title beside its own case.
@@ -251,10 +254,10 @@ pub fn capability() -> crate::Capability {
                 let own = operation.asks.pointer(KIND).cloned();
                 operation.filed = TitleKind::ALL
                     .iter()
-                    .map(|kind| (kind.media_type(), wire(kind)))
-                    .filter(|(_, kind)| Some(kind) != own.as_ref())
-                    .map(|(media_type, kind)| {
-                        media_case(&operation.asks, KIND, media_type, kind, EACH_KIND_HELD)
+                    .map(|kind| (kind.media_type(), wire(kind), held_since(*kind)))
+                    .filter(|(_, kind, _)| Some(kind) != own.as_ref())
+                    .map(|(media_type, kind, since)| {
+                        media_case(&operation.asks, KIND, media_type, kind, since)
                     })
                     .collect();
                 operation.unfiled_too = true;
@@ -263,4 +266,13 @@ pub fn capability() -> crate::Capability {
         }
     }
     served
+}
+
+/// The minor at which [`HAS_ITEM`] is first asked for `kind`.
+fn held_since(kind: TitleKind) -> u32 {
+    if kind == TitleKind::Comics {
+        COMICS_HELD
+    } else {
+        EACH_KIND_HELD
+    }
 }

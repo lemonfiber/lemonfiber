@@ -39,7 +39,7 @@
     },
     {
       "path": "media.serve/v1/operations/has_item.json",
-      "sha256": "ba5f38deb8d17bd85e89e401b1a7a186044492db7c65037b876884d1ce5de81b"
+      "sha256": "caf460a03f18e1daf3a434443c622b04e6e60278bb1722fe337a682dc7ccc03c"
     },
     {
       "path": "media.serve/v1/operations/rescan.json",
@@ -147,7 +147,7 @@
     },
     {
       "path": "media.serve/v1/conformance.json",
-      "sha256": "1bf6279b2153ff803ea80fbe1a68cc41a611c6350a168a515afde9dda1e65e78"
+      "sha256": "a00ae13395513398a48696596538946b949b757774360094b293317977674281"
     }
   ],
   "major": 1

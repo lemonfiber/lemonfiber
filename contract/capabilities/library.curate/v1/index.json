@@ -47,7 +47,7 @@
     },
     {
       "path": "library.curate/v1/operations/search_upgrades.json",
-      "sha256": "6a77a4054989dbc05bd92d86e57d8a54c668079c7a93981de1ec054c40b7ed67"
+      "sha256": "c9a3b6b29ffc1eab3a8c3dd8e5a7b7fe845d5f878d5e578a30681c9e53b4522a"
     },
     {
       "path": "library.curate/v1/operations/wanting.json",
@@ -55,7 +55,7 @@
     },
     {
       "path": "library.curate/v1/operations/cutoff_unmet.json",
-      "sha256": "51aab7068721e6867749fdf1aa8394f8b3fecd47d01ad2ba51826e6885982018"
+      "sha256": "7ee5f1cfee42c287fb9894e751046d89bd5f5b02b1767780f59d5f6810040810"
     },
     {
       "path": "library.curate/v1/operations/hardlinks.json",
@@ -95,7 +95,7 @@
     },
     {
       "path": "library.curate/v1/operations/probe_releases.json",
-      "sha256": "30673cb4762f4645376dc6ca095706710c78d714584c372944dc84cd912db8f5"
+      "sha256": "2d60a9180d8adda169360f98d3d9281eb75b76b6fc114e372c794f6dc0af7486"
     },
     {
       "path": "library.curate/v1/operations/apply_music_format.json",
@@ -103,27 +103,27 @@
     },
     {
       "path": "library.curate/v1/operations/library.json",
-      "sha256": "ea32c671a3b4a4a50821749bbda0efd6b64f2d141e5f4bd06f34128824ac5d57"
+      "sha256": "d1d1c7d2658380a73df75a6000e374e8785825817621a3086fbf05f8677398a4"
     },
     {
       "path": "library.curate/v1/operations/find_items.json",
-      "sha256": "73b86f90ec2c1b8f805b0d7536b14ef9a55b1512bc14ef4f3d4cd74d2b223936"
+      "sha256": "f299c9660d1bcc99cd714e71b738a3e3635d02a6e9e1689b616dcb9dd2973ee2"
     },
     {
       "path": "library.curate/v1/operations/item_history.json",
-      "sha256": "5ac90d73ac4959d80b53d56267cf2e4a43bcd1cb5ea1ed491a0d07c0953c84a0"
+      "sha256": "75a4f90a7b39f9ddd9280a4ac79882adecdc60a1531e1fef67ff5ac641cfdbd3"
     },
     {
       "path": "library.curate/v1/operations/item_queue.json",
-      "sha256": "1d5e9d5779fa633bd2a33297959c9463c21ababd4d0be4f9ea4dbcda6cd65b14"
+      "sha256": "49829fe495a7907256f61a680ffe6ffe8b3540e981517e88ddf01090f505bb2c"
     },
     {
       "path": "library.curate/v1/operations/item_parts.json",
-      "sha256": "3a41a7c7c0f56474e80295970fc281262b22aeee9d800819b93bf84630b36875"
+      "sha256": "2a099634eecb53c351e1c98515824dca81bc071844904cd872a03ab650e10d92"
     },
     {
       "path": "library.curate/v1/operations/stuck_items.json",
-      "sha256": "ba1a2c3850f7b81ae45de0915119eb75820c0e38944b07013d5ed16879282782"
+      "sha256": "98a9e869694a4df8264894bf7d90ba8cffb1f21a9d963faef54d166a315f8972"
     },
     {
       "path": "library.curate/v1/operations/catalogued.json",
@@ -131,7 +131,7 @@
     },
     {
       "path": "library.curate/v1/operations/titles.json",
-      "sha256": "e2f0b56a0cc500e02f004d8905d39d638856c5f20a8329d205b6cd9a3901ecfc"
+      "sha256": "35138f1c85fd12c4fa22d9d57ab1b68ae51a378263d3db22b797c31ddd0642cf"
     },
     {
       "path": "library.curate/v1/operations/held_title.json",
@@ -143,7 +143,7 @@
     },
     {
       "path": "library.curate/v1/operations/search.json",
-      "sha256": "a1ca4aa8ea2f47c8b33efabf8ba6b2916a2cc724d5930c8830919e23cf56bbdf"
+      "sha256": "c8e958f3a7f888c9e3052e8957ce78516823d6bafc56f01178b7b7f2999b83e2"
     },
     {
       "path": "library.curate/v1/operations/remove.json",
@@ -151,15 +151,15 @@
     },
     {
       "path": "library.curate/v1/operations/downloading.json",
-      "sha256": "b729b331319ac87d67db9391d0f0cb0cefe96ee37b5f50e886f690ea977362a7"
+      "sha256": "c71d673d903551c75552ea4cf0c3cfa6a9e53965b2e9387781e1d99aa49ae567"
     },
     {
       "path": "library.curate/v1/operations/unqueue.json",
-      "sha256": "58f1c66f7012855924240421005e90d234aeee009be7031982ca827fd7c09ca4"
+      "sha256": "da12f1b2ee0fd5707dbfc5f861d173a9fee6ee34f19764d78b090be1b65a61f6"
     },
     {
       "path": "library.curate/v1/operations/grab.json",
-      "sha256": "2f79f3bc600f20657efaab47402bdb5d6b3c7e4e901c7f3cbe5d01facea051d0"
+      "sha256": "3decc8574f23fc4fbd697ce1919de3600f4e97a28f8439daef080dbbea211c46"
     },
     {
       "path": "library.curate/v1/operations/events.json",

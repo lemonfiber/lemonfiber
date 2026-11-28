@@ -368,7 +368,7 @@ fn a_curator_is_asked_to_forget_a_download_client_it_does_not_hold_at_minor_five
 }
 
 #[test]
-fn a_media_server_keeps_its_own_held_case_and_is_asked_for_each_other_kind_at_minor_six() {
+fn a_media_server_keeps_its_own_case_and_is_asked_each_other_kind_at_six_and_comics_at_seven() {
     let serve = crate::capabilities::media::capability();
     let listed = cases(&serve);
     let case = |name: &str| {
@@ -391,9 +391,29 @@ fn a_media_server_keeps_its_own_held_case_and_is_asked_for_each_other_kind_at_mi
             "{kind}"
         );
     }
-    for kind in ["movies", "comics"] {
-        assert_eq!(case(&format!("has_item-answers-{kind}")), None, "{kind}");
-    }
+    assert_eq!(
+        case("has_item-answers-comics"),
+        Some((7, Some("comics"), Some(Value::from("comics"))))
+    );
+    assert_eq!(case("has_item-answers-movies"), None);
+}
+
+#[test]
+fn a_comic_server_is_asked_whether_it_holds_comics_and_books_and_no_other_kind() {
+    let serve = crate::capabilities::media::capability();
+    let asked: Vec<String> = super::filed(&serve, &["comics".to_owned(), "books".to_owned()])
+        .into_iter()
+        .filter(|one| one.operation.name == "has_item")
+        .map(|one| one.case)
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            "has_item-answers",
+            "has_item-answers-books",
+            "has_item-answers-comics"
+        ]
+    );
 }
 
 #[test]
@@ -416,9 +436,9 @@ fn a_listening_server_is_asked_whether_it_holds_audiobooks_and_podcasts_and_no_o
 }
 
 #[test]
-fn a_curator_is_asked_no_case_for_audiobooks_or_podcasts() {
+fn a_curator_is_asked_no_case_for_comics_audiobooks_or_podcasts() {
     let curate = crate::capabilities::library::capability();
     assert!(cases(&curate)
         .iter()
-        .all(|one| !matches!(one.media_type, Some("audiobooks" | "podcasts"))));
+        .all(|one| !matches!(one.media_type, Some("comics" | "audiobooks" | "podcasts"))));
 }
