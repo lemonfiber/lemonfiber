@@ -1,6 +1,7 @@
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    AppKeys, IdentitySource, MediaServer, Protocol, Recounting, Requests, Subtitles, Watched,
+    AppKeys, IdentitySource, MediaServer, Protocol, QualityProfile, Recounting, RegisteredTarget,
+    Requests, Subtitles, TargetFiling, Watched,
 };
 
 use super::subtitles::WatchingNothing;
@@ -57,4 +58,35 @@ async fn what_the_upstream_is_told_is_written_down_and_its_answers_name_what_was
         .await
         .is_ok_and(|server| !server.name.is_empty()));
     assert!(WatchingNothing.watch(&watched).await.is_ok());
+}
+
+/// The upstream as a request service names what a target fetches at, and writes down a
+/// target refiled.
+#[tokio::test]
+async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_down() {
+    let upstream = Upstream::default();
+    let held = RegisteredTarget {
+        id: "1".to_owned(),
+        at: super::request::endpoint("series"),
+        key: "series-key".to_owned(),
+        kind: Kind::Tv,
+    };
+
+    let filing = TargetFiling {
+        profile: QualityProfile {
+            id: 1,
+            name: "Any".to_owned(),
+        },
+        folder: "/data/media/tv".to_owned(),
+    };
+
+    assert!(upstream
+        .fulfilment_target_filing(&held)
+        .await
+        .is_ok_and(|held| held == filing));
+    assert!(upstream
+        .refile_fulfilment_target(&held, &filing)
+        .await
+        .is_ok());
+    assert_eq!(upstream.operations(), ["refile"]);
 }

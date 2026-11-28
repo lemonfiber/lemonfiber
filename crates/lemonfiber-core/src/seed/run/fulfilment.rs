@@ -87,16 +87,13 @@ async fn wanted_targets(
         let Some(client) = super::curating::curated(ctx, fillers, filler).await else {
             continue;
         };
-        let Ok(profiles) = client.quality_profiles().await else {
+        let (Ok(profiles), Ok(folders)) =
+            (client.quality_profiles().await, client.root_folders().await)
+        else {
             continue;
         };
-        let Ok(folders) = client.root_folders().await else {
-            continue;
-        };
-        let Some(profile) = first_profile(&profiles) else {
-            continue;
-        };
-        let Some(folder) = first_folder(&folders) else {
+        let (Some(profile), Some(folder)) = (first_profile(&profiles), first_folder(&folders))
+        else {
             continue;
         };
         fetchable.push(Fetchable {
