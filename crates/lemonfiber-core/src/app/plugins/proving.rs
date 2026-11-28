@@ -80,16 +80,12 @@ pub(crate) async fn started(
         .map(|placed| placed.service.clone())
         .collect();
     let start = Action::Start(services.clone());
+    let command = invocation(ctx, installed, stack, &start);
     let answered = match readied(ctx, (installed, stack), (&start, &services), displaced).await {
-        Ok(()) => match ctx
-            .seams
-            .runner
-            .run(&invocation(ctx, installed, stack, &start))
-            .await
-        {
+        Ok(()) => match pulled(ctx, &command).await {
             Ok(output) if output.succeeded() => return Ok(()),
             Ok(refused) => Ok(refused),
-            Err(why) => Err(crate::error::Diagnose::problem(&why)),
+            Err(why) => Err(why.problem()),
         },
         Err(refused) => Err(*refused),
     };
@@ -125,12 +121,7 @@ pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option
     if let Err(refused) = readied(ctx, (installed, stack), (&start, &services), &[]).await {
         return Some(refused.summary);
     }
-    match ctx
-        .seams
-        .runner
-        .run(&invocation(ctx, installed, stack, &start))
-        .await
-    {
+    match pulled(ctx, &invocation(ctx, installed, stack, &start)).await {
         Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(
             "the container engine refused to start it: {}",
@@ -138,6 +129,20 @@ pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option
         )),
         Err(why) => Some(why.to_string()),
     }
+}
+
+/// What starting the plugin's services with `command` came to, run again while a registry
+/// refuses an image for its rate limit.
+///
+/// # Errors
+///
+/// Where the program could not be run, or the registry still refused after every try.
+async fn pulled(
+    ctx: &Ctx,
+    command: &[String],
+) -> Result<crate::ports::process::Output, crate::app::engine::throttled::Unrun> {
+    crate::app::engine::throttled::ran(ctx.narrator.as_ref(), || ctx.seams.runner.run(command))
+        .await
 }
 
 /// Let go of what `start` of `installed`'s `services` addresses, bring every container of

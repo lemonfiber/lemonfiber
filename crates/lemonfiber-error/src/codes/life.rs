@@ -185,4 +185,18 @@ codes! {
         remedy: "Put right what stopped the read, and rehearse the start again.",
         household: fault,
     }
+    /// Raised when a registry went on refusing an image for its rate limit after every run
+    /// again of the start, fetch or run that pulls it.
+    PULL_THROTTLED = "LIFE-16" {
+        severity: Error,
+        status: 503,
+        since: "0.18.0",
+        meaning: "A registry an image comes from refused it for its rate limit, and went on \
+            refusing after lemonfiber waited and ran the command again three more times, so \
+            what needed the image was not started. The message names the container engine's \
+            line.",
+        remedy: "Wait a few minutes for the registry's limit to pass, then run the same command \
+            again.",
+        household: fault,
+    }
 }

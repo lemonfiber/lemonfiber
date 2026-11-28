@@ -57,7 +57,11 @@ pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> 
     if let Err(refused) = invocation.renewal.carried_out(ctx).await {
         return Some(refused.summary);
     }
-    let said = match ctx.seams.runner.run(&invocation.command).await {
+    let said = match crate::app::engine::throttled::ran(ctx.narrator.as_ref(), || {
+        ctx.seams.runner.run(&invocation.command)
+    })
+    .await
+    {
         Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(
             "the container engine would not recreate them: {}",

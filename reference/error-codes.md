@@ -303,6 +303,7 @@ that it is a fault of the stack.
 | `LIFE-13` | `OFFLINE_INSTALL_UNANSWERED` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part this build carries and nobody said yes. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-14` | `OFFLINE_INSTALL_UNHELD` | error | 1 | 409 | 0.18.0 | Raised where an install a start was agreed to did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `MIGRATE` — taking over a setup already here
 

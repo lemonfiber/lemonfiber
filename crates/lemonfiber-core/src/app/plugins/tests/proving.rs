@@ -695,3 +695,35 @@ async fn a_service_is_installed_and_started_under_either_posture_and_never_refus
         assert!(runner.ran("up"), "{posture}: its service was started");
     }
 }
+
+/// A start a registry refuses an image for, for its rate limit, is waited out three times
+/// more with each wait said, and still refused it is the install's refusal with the
+/// registry's own code beneath it, nothing installed.
+#[tokio::test(start_paused = true)]
+async fn an_install_whose_start_a_registry_keeps_refusing_for_its_rate_limit_says_so_beneath() {
+    let limited = "error from registry: retry-after: 871.419µs, allowed: 44000/minute";
+    let runner = lemonfiber_fixtures::support::Keyed::answering(
+        vec![("up", Ok(lemonfiber_fixtures::support::refused(limited)))],
+        Ok(spoke("")),
+    );
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = proving("throttled", runner.clone(), answering(200));
+    ctx.narrator = heard.clone();
+
+    let refused = installing(&ctx, &source("throttled", PROVING)).await;
+
+    assert_eq!(
+        beneath(refused),
+        ("PLUGIN-9".to_owned(), "LIFE-16".to_owned())
+    );
+    assert_eq!(
+        runner
+            .seen()
+            .iter()
+            .filter(|argv| argv.iter().any(|word| word == "up"))
+            .count(),
+        4,
+        "the first start and three more"
+    );
+    assert_eq!(heard.said().len(), 3, "{:?}", heard.said());
+}

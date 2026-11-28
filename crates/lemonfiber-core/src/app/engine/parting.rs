@@ -47,7 +47,7 @@ pub(crate) async fn ran(
     };
     super::before(ctx, &action, &named).map_err(|refused| refused.summary.clone())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
-    match ctx.seams.runner.run(&command).await {
+    match super::throttled::ran(ctx.narrator.as_ref(), || ctx.seams.runner.run(&command)).await {
         Ok(output) if output.succeeded() => {
             super::halted::after(ctx, &action, &named).await;
             Ok(())

@@ -38,6 +38,7 @@ mod stopping;
 pub(crate) use settling::{fell_short_into, settled_into, standing};
 mod streaming;
 mod switch;
+pub(crate) mod throttled;
 mod underneath;
 mod waiting;
 
@@ -115,7 +116,8 @@ pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool
     } = Box::pin(compose(ctx, &[], &action)).await?;
     before(ctx, &action, services)?;
     renewal.carried_out(ctx).await?;
-    Ok(matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded()))
+    let started = throttled::ran(ctx.narrator.as_ref(), || ctx.seams.runner.run(&command)).await;
+    Ok(matches!(started, Ok(output) if output.succeeded()))
 }
 
 /// The Compose invocation for `action` over the named forms, and the operator's own
@@ -421,12 +423,16 @@ async fn worked(
     let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
     let held = renewal.carried_out(ctx).await?;
-    let output = if matches!(action, Action::Pull(_)) || starts(action) {
-        streaming::narrated(ctx, &command, starts(action)).await
-    } else {
-        ctx.seams.runner.run(&command).await
-    }
-    .map_err(|err| Box::new(err.problem()))?;
+    let command = &command;
+    let output = throttled::ran(ctx.narrator.as_ref(), || async move {
+        if matches!(action, Action::Pull(_)) || starts(action) {
+            streaming::narrated(ctx, command, starts(action)).await
+        } else {
+            ctx.seams.runner.run(command).await
+        }
+    })
+    .await
+    .map_err(|unrun| Box::new(unrun.problem()))?;
     report.status = output.status;
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
