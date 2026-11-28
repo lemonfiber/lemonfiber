@@ -401,3 +401,63 @@ async fn a_start_hands_the_narrator_the_lines_it_writes_while_pulling_and_no_oth
         ]
     );
 }
+
+/// A start whose pull a registry keeps refusing for its rate limit is run again three
+/// times more, the engine's line kept from what it streamed, and then refused as its own
+/// code, each wait said first.
+#[tokio::test(start_paused = true)]
+async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_own_code() {
+    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
+    let runner = lemonfiber_fixtures::support::Keyed::answering(
+        vec![("up", Ok(lemonfiber_fixtures::support::refused(limited)))],
+        Ok(lemonfiber_fixtures::support::spoke("")),
+    );
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = a_context()
+        .runner(runner.clone())
+        .engine(Arc::new(Reporting::holding(
+            &["sabnzbd", "gluetun", "qbittorrent"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )))
+        .settings(Settings {
+            protocols: crate::config::Protocols::both(),
+            ..Settings::default()
+        })
+        .build()
+        .with_patience(std::time::Duration::ZERO);
+    ctx.narrator = heard.clone();
+    let command = Command::Start {
+        forms: vec!["dl".to_owned()],
+        services: vec!["qbittorrent".to_owned()],
+    };
+
+    let refused = dispatch(command, &ctx).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::life::PULL_THROTTLED)
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail).as_deref(),
+        Some(limited)
+    );
+    assert_eq!(
+        runner
+            .seen()
+            .iter()
+            .filter(|argv| argv.iter().any(|word| word == "up"))
+            .count(),
+        4
+    );
+    assert_eq!(
+        heard
+            .said()
+            .iter()
+            .filter(|said| said.contains("rate limit"))
+            .count(),
+        3,
+        "{:?}",
+        heard.said()
+    );
+}

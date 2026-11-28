@@ -265,11 +265,11 @@ async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Outpu
         .carried_out(ctx)
         .await
         .map_err(|problem| problem.summary)?;
-    ctx.seams
-        .runner
-        .run(&invocation.command)
-        .await
-        .map_err(|why| why.to_string())
+    super::engine::throttled::ran(ctx.narrator.as_ref(), &|| {
+        ctx.seams.runner.run(&invocation.command)
+    })
+    .await
+    .map_err(|why| why.to_string())
 }
 
 /// Put how `scheduled`'s last run went into the conditions, raised by `fault` or cleared.

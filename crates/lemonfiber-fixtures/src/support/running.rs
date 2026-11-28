@@ -267,6 +267,15 @@ impl Keyed {
             .is_ok_and(|seen| seen.iter().any(|argv| argv.iter().any(|said| said == word)))
     }
 
+    /// Every argument vector it was handed, in order.
+    #[must_use]
+    pub fn seen(&self) -> Vec<Vec<String>> {
+        self.seen
+            .lock()
+            .map(|seen| seen.clone())
+            .unwrap_or_default()
+    }
+
     fn built(
         answers: Vec<(&str, Result<Output, Failure>)>,
         otherwise: Option<Result<Output, Failure>>,
