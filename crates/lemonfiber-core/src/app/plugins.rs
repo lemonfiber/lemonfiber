@@ -221,8 +221,7 @@ const SINGLED_OUT: [(Singling, crate::error::Code); 3] = [
 
 use crate::error::codes::plugin::UNRECORDED;
 
-use crate::error::codes::plugin::UNRECORDABLE;
-use crate::error::codes::plugin::{NOWHERE, UNPROVED, UNWRITABLE};
+use crate::error::codes::plugin::{NOWHERE, UNPROVED, UNRECORDABLE, UNWRITABLE};
 
 /// What is installed, and what installing one came to.
 ///
