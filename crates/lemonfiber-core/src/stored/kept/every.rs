@@ -234,6 +234,15 @@ pub const EVERY: &[Entry] = &[
         at: Paths::cover_hosts,
     },
     Entry {
+        accessor: "asking_faults",
+        what: "why a member's search or ask was last not working",
+        why: "A member is told only that asking isn't working right now, so lemonfiber keeps \
+              the code of each cause, how many times and when last, and lemonfiber doctor names \
+              them; nothing else about the failure is kept.",
+        secret: false,
+        at: Paths::asking_faults,
+    },
+    Entry {
         accessor: "notify_backends",
         what: "where alerts are delivered",
         why: "Each notification back-end you added, who chose it, how far it is proven and what \

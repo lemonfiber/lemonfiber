@@ -10,7 +10,7 @@ pub(super) use telling::said;
 
 use lemonfiber_contract::capabilities::request::intake::Fills;
 
-use super::{not_working, reached, refused, refused_with, titled, Reached};
+use super::{not_working, reached, refused, refused_with, titled, Cause, Reached};
 use crate::app::Ctx;
 use crate::error::codes::wish::{ALREADY_HERE, NOTHING_LEFT, NOT_ITS_SEASON};
 use crate::error::Problem;
@@ -52,10 +52,10 @@ pub(super) async fn asked(
 ) -> Result<AskedReport, Box<Problem>> {
     let reached = reached(ctx, named).await?;
     let vouched = super::found::vouches(ctx, found, &reached.member.id, wish.kind.into(), &wish.id);
-    let detail = titled(&reached, wish.kind, &wish.id, vouched).await?;
+    let detail = titled(ctx, &reached, wish.kind, &wish.id, vouched).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
     let unchanged = |outcome, said: &str| AskedReport {
         member: reached.member.name.clone(),
         title: wish.id.clone(),
@@ -281,7 +281,8 @@ async fn carried_out(
             counts: counted(wish.kind, seasons),
             at: ctx.stamp(),
         };
-        as_owner::beside::kept(&reached.kept, keeping).map_err(|_| not_working())?;
+        as_owner::beside::kept(&reached.kept, keeping)
+            .map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
         waiting = true;
     }
     Ok(waiting)
@@ -383,7 +384,7 @@ pub(crate) async fn filed(
     let requests = filer.requests;
     let account = match &theirs.id {
         Some(id) => Some(id.clone()),
-        None => linked(requests, &filer.member.id).await?,
+        None => linked(ctx, requests, &filer.member.id).await?,
     };
     let keeping = account.is_none().then_some(filer.kept);
     if let (Some(path), false) = (keeping, theirs.approves_own) {
@@ -397,7 +398,7 @@ pub(crate) async fn filed(
             counts: counted(wish.kind, seasons),
             at: ctx.stamp(),
         };
-        as_owner::waits(path, asking).map_err(|_| not_working())?;
+        as_owner::waits(path, asking).map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
         return Ok(true);
     }
     let asked = requests
@@ -410,7 +411,7 @@ pub(crate) async fn filed(
             },
         )
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::AskUntaken))?;
     if let Some(path) = keeping {
         let filing = as_owner::Filing {
             request: asked.request,
@@ -422,10 +423,10 @@ pub(crate) async fn filed(
             standing: &theirs.standing,
             read: theirs.read,
         };
-        as_owner::filed(path, filing).map_err(|_| not_working())?;
+        as_owner::filed(path, filing).map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
     }
     if !theirs.approves_own && !asked.waiting {
-        return Err(not_working());
+        return Err(not_working(ctx, Cause::AskUnheld));
     }
     Ok(asked.waiting)
 }
@@ -453,12 +454,15 @@ fn unheld(seasons: Vec<u32>, held: Option<&HeldBack>) -> Option<Vec<u32>> {
 /// # Errors
 ///
 /// The refusal for what answers not answering.
-async fn linked(requests: &dyn Fills, id: &str) -> Result<Option<String>, Box<Problem>> {
+async fn linked(ctx: &Ctx, requests: &dyn Fills, id: &str) -> Result<Option<String>, Box<Problem>> {
     match requests.link_members(&[id.to_owned()]).await {
         Ok(()) | Err(Failure::Unsupported { .. }) => {}
-        Err(_) => return Err(not_working()),
+        Err(_) => return Err(not_working(ctx, Cause::MemberUnlinked)),
     }
-    let held = requests.requesting(id).await.map_err(|_| not_working())?;
+    let held = requests
+        .requesting(id)
+        .await
+        .map_err(|_| not_working(ctx, Cause::MemberUnlinked))?;
     Ok(held.map(|held| held.id))
 }
 

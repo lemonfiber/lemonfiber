@@ -416,3 +416,50 @@ fn a_sentence_begins_with_a_capital_letter() {
     assert_eq!(capitalised("nothing arrives"), "Nothing arrives");
     assert_eq!(capitalised(""), "");
 }
+
+/// Asking not working keeps its cause's code for the operator, counted, and nothing about
+/// the failure itself; the member's refusal carries neither, and a rehearsal keeps nothing.
+#[tokio::test]
+async fn asking_not_working_keeps_the_code_of_its_cause_and_tells_the_member_nothing_of_it() {
+    let transport = house(vec![serving("household", unavailable())]);
+    let mut ctx = ctx_over(Arc::clone(&transport), "asking-cause-kept");
+
+    ctx.dry_run = true;
+    let rehearsed = asked(&ctx, "Ada", Kind::Movies, "603", &[]).await;
+    assert_eq!(code(&rehearsed).as_deref(), Some("WISH-8"));
+    assert!(
+        super::fault::kept(&ctx).is_empty(),
+        "a rehearsal keeps nothing"
+    );
+
+    ctx.dry_run = false;
+    let refused = asked(&ctx, "Ada", Kind::Movies, "603", &[]).await;
+    let _ = found(&ctx, "Ada", "harbour", None).await;
+
+    let kept = super::fault::kept(&ctx);
+    let household = super::fault::Cause::HouseholdUnread.code();
+    assert_eq!(
+        kept.iter()
+            .map(|(code, kept)| (code.as_str(), kept.times, kept.last))
+            .collect::<Vec<_>>(),
+        [(household.as_str(), 2, ctx.stamp())]
+    );
+    let problem = refused.err();
+    assert_eq!(
+        problem.as_ref().map(|problem| problem.summary.as_str()),
+        Some("Asking isn't working right now.")
+    );
+    let said = serde_json::to_string(&problem).unwrap_or_default();
+    assert!(!said.contains("ASKING-"), "{said}");
+    let written = crate::app::targets::beside_env(&ctx, crate::config::paths::ASKING_FAULTS)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    assert_eq!(
+        written
+            .split('"')
+            .filter(|word| word.chars().any(char::is_alphabetic))
+            .collect::<Vec<_>>(),
+        [household.as_str(), "times", "last"],
+        "{written}"
+    );
+}

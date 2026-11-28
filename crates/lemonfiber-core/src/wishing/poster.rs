@@ -10,7 +10,7 @@
 
 use url::Url;
 
-use super::{no_such_title, not_working, reached, refused, titled};
+use super::{no_such_title, not_working, reached, refused, titled, Cause};
 use crate::app::Ctx;
 use crate::config::REACH_POSTERS_KEY;
 use crate::error::codes::wish::NO_PICTURE;
@@ -41,12 +41,13 @@ pub(crate) async fn poster(
 ) -> Result<Octets, Box<Problem>> {
     let reached = reached(ctx, named).await?;
     let kind = Kind::for_media_type(kind).ok_or_else(no_such_title)?;
-    let detail = titled(&reached, kind, id, false).await?;
+    let detail = titled(ctx, &reached, kind, id, false).await?;
     if !ctx.settings.reaching.allows(REACH_POSTERS_KEY) {
         return Err(no_picture());
     }
     let location = detail.poster.ok_or_else(no_picture)?;
-    let request = beneath_the_catalogue(&location).ok_or_else(not_working)?;
+    let request = beneath_the_catalogue(&location)
+        .ok_or_else(|| not_working(ctx, Cause::PictureUnreached))?;
     fetched(ctx, request).await
 }
 
@@ -71,7 +72,7 @@ async fn fetched(ctx: &Ctx, request: Request) -> Result<Octets, Box<Problem>> {
 pub(super) async fn outward(ctx: &Ctx, request: Request) -> Result<Request, Box<Problem>> {
     checked(ctx.seams.resolver.as_ref(), request)
         .await
-        .map_err(|_| not_working())
+        .map_err(|_| not_working(ctx, Cause::PictureUnreached))
 }
 
 /// The picture an outward `request` answers with, where it is a raster image of at most
@@ -87,7 +88,7 @@ pub(super) async fn handed(ctx: &Ctx, request: Request) -> Result<Octets, Box<Pr
         .http
         .fetch(&request, PICTURE_MOST)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::PictureUnreached))?;
     if !fetched.is_success() {
         return Err(no_picture());
     }

@@ -1,6 +1,6 @@
 //! Which kinds a member may ask for now, each with the units it is asked for in.
 
-use super::{not_working, reached};
+use super::{not_working, reached, Cause};
 use crate::app::Ctx;
 use crate::collected::Medium;
 use crate::error::Problem;
@@ -19,7 +19,7 @@ pub(super) async fn kinds(ctx: &Ctx, named: &str) -> Result<AskableKindsReport, 
     let reached = reached(ctx, named).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
     let mut kinds: Vec<AskableKind> = reached
         .kinds
         .iter()

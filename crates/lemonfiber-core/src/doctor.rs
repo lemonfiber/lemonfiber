@@ -27,6 +27,7 @@ pub mod declining;
 pub(crate) mod deferred;
 pub mod environment;
 mod examining;
+pub(crate) mod faulting;
 #[cfg(test)]
 mod fixtures;
 pub mod gating;

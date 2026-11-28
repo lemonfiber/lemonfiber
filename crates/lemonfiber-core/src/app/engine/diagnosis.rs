@@ -383,6 +383,11 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(wiring),
         Box::new(seasons),
         Box::new(telling),
+        Box::new(crate::doctor::faulting::FaultingCheck::new(
+            ctx.seams.filesystem.clone(),
+            crate::app::targets::beside_env(ctx, crate::config::paths::ASKING_FAULTS),
+            ctx.stamp(),
+        )),
         Box::new(crate::app::scheduled::checked(ctx)),
         Box::new(owned),
         Box::new(gate),

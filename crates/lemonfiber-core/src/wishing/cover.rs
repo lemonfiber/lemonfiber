@@ -11,7 +11,7 @@ use url::Url;
 
 use super::collect::curator_of;
 use super::poster::{handed, no_picture, outward};
-use super::{no_such_title, not_working, reached};
+use super::{no_such_title, not_working, reached, Cause};
 use crate::app::Ctx;
 use crate::collected::{Reference, Unit};
 use crate::config::REACH_POSTERS_KEY;
@@ -38,7 +38,7 @@ pub(crate) async fn cover(
     let candidate = curator
         .candidate(unit, reference)
         .await
-        .map_err(|_| not_working())?
+        .map_err(|_| not_working(ctx, Cause::CuratorUnanswered))?
         .ok_or_else(no_such_title)?;
     fetched_cover(ctx, candidate.cover.as_deref()).await
 }
@@ -85,9 +85,11 @@ async fn fetched_cover(ctx: &Ctx, location: Option<&str>) -> Result<Octets, Box<
         return Err(no_picture());
     }
     let location = location.ok_or_else(no_picture)?;
-    let (host, request) = public(location).ok_or_else(not_working)?;
+    let (host, request) =
+        public(location).ok_or_else(|| not_working(ctx, Cause::PictureUnreached))?;
     let request = outward(ctx, request).await?;
-    crate::outbound::covers::record(ctx, &host).ok_or_else(not_working)?;
+    crate::outbound::covers::record(ctx, &host)
+        .ok_or_else(|| not_working(ctx, Cause::HostUnnoted))?;
     handed(ctx, request).await
 }
 
