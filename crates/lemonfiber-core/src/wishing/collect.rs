@@ -2,7 +2,7 @@
 //! lookup, under the household's policy.
 
 use super::ask::{nothing_left, said, ON_ITS_WAY};
-use super::{capitalised, not_working, reached, refused, searched};
+use super::{capitalised, not_working, reached, refused, searched, Cause};
 use crate::app::Ctx;
 use crate::collected::store::{Ask, Asking, Standing};
 use crate::collected::{Collector, Medium, Unit};
@@ -36,11 +36,11 @@ pub(super) async fn found(
     let (_, curator) = curator_of(ctx, unit).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
     let page = curator
         .lookup(unit, term, after)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::CuratorUnanswered))?;
     let kept = crate::collected::run::every(ctx);
     let mut titles: Vec<Askable> = page
         .found
@@ -80,7 +80,8 @@ pub(super) async fn asked(
     reference: &str,
     found: Option<&str>,
 ) -> Result<AskedReport, Box<Problem>> {
-    let path = crate::collected::run::kept_at(ctx).map_err(|_| not_working())?;
+    let path =
+        crate::collected::run::kept_at(ctx).map_err(|_| not_working(ctx, Cause::KeptNowhere))?;
     let reached = reached(ctx, named).await?;
     let (service, curator) = curator_of(ctx, unit).await?;
     let vouched = super::found::vouches(
@@ -90,10 +91,10 @@ pub(super) async fn asked(
         TitleKind::from(unit.medium()),
         reference,
     );
-    let candidate = candidate_of(&curator, unit, reference, vouched).await?;
+    let candidate = candidate_of(ctx, &curator, unit, reference, vouched).await?;
     let theirs = super::allowance(ctx, &reached)
         .await
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::AllowanceUnread))?;
     let kept = crate::collected::run::every(ctx);
     let left = crate::collected::run::left(
         &kept,
@@ -148,7 +149,7 @@ pub(super) async fn asked(
     if !waits {
         crate::collected::run::sent(&curator, unit, &candidate.reference)
             .await
-            .map_err(|_| not_working())?;
+            .map_err(|_| not_working(ctx, Cause::CuratorUnanswered))?;
     }
     let whole = candidate.state == CandidateState::MayAsk;
     let filed = crate::collected::store::filed(
@@ -169,7 +170,7 @@ pub(super) async fn asked(
             },
         },
     )
-    .map_err(|_| not_working())?;
+    .map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
     if !waits {
         crate::collected::run::journalled(ctx, &service, unit, &candidate.reference, filed, whole)?;
     }
@@ -243,6 +244,7 @@ fn askable(unit: Unit, found: Candidate, kept: &[Ask]) -> Askable {
 /// No such title where the curator holds none and nothing vouches for it, the try-again
 /// where it is vouched for and still unknown, and asking not working where it fails.
 async fn candidate_of(
+    ctx: &Ctx,
     curator: &Collector,
     unit: Unit,
     reference: &str,
@@ -252,6 +254,7 @@ async fn candidate_of(
         curator.candidate(unit, reference)
     })
     .await
+    .map_err(|refused| refused.unwrap_or_else(|| not_working(ctx, Cause::CuratorUnanswered)))
 }
 
 /// Whether the core keeps an ask for the `unit` `reference` names waiting for the operator.

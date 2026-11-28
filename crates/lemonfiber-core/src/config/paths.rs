@@ -82,6 +82,8 @@ pub(crate) const ASKS: &str = "household-asks.json";
 pub(crate) const ASKED_AS_OWNER: &str = "asked-as-owner.json";
 /// Every host a cover was fetched from.
 pub(crate) const COVER_HOSTS: &str = "cover-hosts.json";
+/// Why each member's search or ask was last not working, by the code of its cause.
+pub(crate) const ASKING_FAULTS: &str = "asking-faults.json";
 /// When each person was first handed a code.
 pub(crate) const HANDOFFS: &str = "handoffs.json";
 /// The choices whose cost was stated once.
@@ -285,6 +287,13 @@ impl Paths {
     #[must_use]
     pub fn cover_hosts(&self) -> PathBuf {
         self.config.join(COVER_HOSTS)
+    }
+
+    /// The code of each cause a member's search or ask was not working for, with how many
+    /// times and when last, for the doctor to name.
+    #[must_use]
+    pub fn asking_faults(&self) -> PathBuf {
+        self.config.join(ASKING_FAULTS)
     }
 
     /// The port the egress guard last forwarded, which every torrent client was set to.

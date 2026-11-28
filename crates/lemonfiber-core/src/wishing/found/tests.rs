@@ -114,7 +114,7 @@ async fn looked(
         async move { again }
     })
     .await
-    .map_err(|problem| Some(problem.code.to_string()))
+    .map_err(|problem| problem.map(|problem| problem.code.to_string()))
 }
 
 #[tokio::test(start_paused = true)]
@@ -143,10 +143,7 @@ async fn a_title_nothing_vouches_for_is_unknown_at_once_and_a_failed_lookup_is_n
         looked(false, Ok(None), Ok(Some(7)), &again).await,
         Err(Some("WISH-3".to_owned()))
     );
-    assert_eq!(
-        looked(true, Err(()), Ok(Some(7)), &again).await,
-        Err(Some("WISH-8".to_owned()))
-    );
+    assert_eq!(looked(true, Err(()), Ok(Some(7)), &again).await, Err(None));
     assert_eq!(looked(false, Ok(Some(4)), Ok(None), &again).await, Ok(4));
     assert_eq!(again.load(Ordering::Relaxed), 0);
 }

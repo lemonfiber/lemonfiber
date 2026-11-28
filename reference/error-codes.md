@@ -59,6 +59,27 @@ that it is a fault of the stack.
 | `ASK-13` | `IDEMPOTENCY_KEY_REUSED` | error | 1 | 400 | 0.18.0 | Raised where an `Idempotency-Key` already sent with one action and its arguments is sent with another. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 | `ASK-14` | `NOT_A_REVOCATION` | error | 1 | 400 | 0.18.0 | Raised where the body of a revocation is not `dry_run` alone. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 
+## `ASKING` — why a member's search or ask was not working
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `ASKING-1` | `STACK_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the stack's description could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-2` | `KEPT_NOWHERE` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where there is nowhere to keep the household's asks. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-3` | `REQUESTS_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service could not be reached as its owner. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-4` | `SERVER_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the media server could not be reached. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-5` | `HOUSEHOLD_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the media server did not list the household. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-6` | `LIMITS_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a member's limits could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-7` | `ALLOWANCE_UNREAD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where what a member may still ask for could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-8` | `SEARCH_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a search. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-9` | `LOOKUP_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a title's lookup. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-10` | `ASK_UNTAKEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not take an ask. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-11` | `ASK_UNHELD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where an ask was neither approved nor held for approval. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-12` | `MEMBER_UNLINKED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a member's account at the request service could not be linked. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-13` | `KEPT_UNWRITTEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where an ask could not be written down. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-14` | `CURATOR_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the curator for music or books did not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-15` | `PICTURE_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a title's picture could not be reached. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ASKING-16` | `HOST_UNNOTED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the host a picture lies at could not be noted in the account of what leaves this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `BACKUP` — capturing your configuration
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |

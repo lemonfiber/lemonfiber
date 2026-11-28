@@ -189,3 +189,16 @@ fn the_contract_lists_every_refusal_at_the_status_it_is_answered_with() {
         );
     }
 }
+
+/// Why asking was not working is the operator's to read: no cause of a `WISH-8` is a
+/// refusal a client is answered with, so no member's app or the companion can be handed one.
+#[test]
+fn no_cause_of_asking_not_working_is_a_refusal_the_contract_lists() {
+    let listed = Contract::describe().refusals;
+    assert!(listed.contains_key("WISH-8"));
+    assert!(
+        listed.keys().all(|code| !code.starts_with("ASKING-")),
+        "{:?}",
+        listed.keys().collect::<Vec<_>>()
+    );
+}

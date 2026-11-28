@@ -116,6 +116,7 @@ families! {
     ack => "ACK": "answering a warning",
     admit => "ADMIT": "who the web interface lets in",
     ask => "ASK": "putting a request to the web surface",
+    asking => "ASKING": "why a member's search or ask was not working",
     backup => "BACKUP": "capturing your configuration",
     bind => "BIND": "where the stack is actually listening",
     bundle => "BUNDLE": "the support bundle",

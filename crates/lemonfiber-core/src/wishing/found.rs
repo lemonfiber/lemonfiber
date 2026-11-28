@@ -11,7 +11,7 @@
 use std::future::Future;
 use std::time::Duration;
 
-use super::{no_such_title, not_working, refused};
+use super::{no_such_title, refused};
 use crate::app::Ctx;
 use crate::error::codes::wish::NOT_CHECKED;
 use crate::error::Problem;
@@ -78,12 +78,13 @@ pub(super) fn vouches(
 /// # Errors
 ///
 /// No such title where nothing was found and nothing vouches for it, the try-again where
-/// it is vouched for and still unknown, and asking not working where a lookup failed.
+/// it is vouched for and still unknown, and nothing where a lookup failed, which the caller
+/// says as asking not working for its own cause.
 pub(super) async fn looked_up<T, E, Looking, Looked>(
     vouched: bool,
     first: Result<Option<T>, E>,
     again: Looking,
-) -> Result<T, Box<Problem>>
+) -> Result<T, Option<Box<Problem>>>
 where
     Looking: FnMut() -> Looked,
     Looked: Future<Output = Result<Option<T>, E>>,
@@ -98,9 +99,12 @@ where
     };
     match answer {
         Ok(Some(found)) => Ok(found),
-        Ok(None) if vouched => Err(refused(NOT_CHECKED, "It couldn't be checked just now.")),
-        Ok(None) => Err(no_such_title()),
-        Err(_) => Err(not_working()),
+        Ok(None) if vouched => Err(Some(refused(
+            NOT_CHECKED,
+            "It couldn't be checked just now.",
+        ))),
+        Ok(None) => Err(Some(no_such_title())),
+        Err(_) => Err(None),
     }
 }
 

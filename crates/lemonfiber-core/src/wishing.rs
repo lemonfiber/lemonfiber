@@ -17,6 +17,7 @@ mod ask;
 mod beside;
 mod collect;
 mod cover;
+pub(crate) mod fault;
 mod find;
 mod found;
 mod kinds;
@@ -40,6 +41,7 @@ use crate::ports::docker::Lifecycle;
 use crate::ports::media::Kind;
 use crate::ports::service::{Detail, Member};
 use crate::wiring::Fillers;
+use fault::{not_working, Cause};
 
 use crate::rating::Limits;
 use find::searched;
@@ -157,7 +159,7 @@ async fn reached(ctx: &Ctx, named: &str) -> Result<Reached, Box<Problem>> {
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
-        .map_err(|_| not_working())?;
+        .map_err(|_| not_working(ctx, Cause::StackUnread))?;
     let fillers = fillers_here(ctx, &manifest);
     let (Some(filler), Some(_)) = (request_service(&fillers), fillers.filling(IDENTITY)) else {
         return Err(refused(
@@ -166,18 +168,23 @@ async fn reached(ctx: &Ctx, named: &str) -> Result<Reached, Box<Problem>> {
         ));
     };
     let kept = crate::app::targets::beside_env(ctx, crate::config::paths::ASKED_AS_OWNER)
-        .ok_or_else(not_working)?;
+        .ok_or_else(|| not_working(ctx, Cause::KeptNowhere))?;
     let requests = requests_as_owner(ctx, filler)
         .await
-        .ok_or_else(not_working)?;
-    let server = identity(ctx, &manifest).await.ok_or_else(not_working)?;
-    let accounts = server.household().await.map_err(|_| not_working())?;
+        .ok_or_else(|| not_working(ctx, Cause::RequestsUnreached))?;
+    let server = identity(ctx, &manifest)
+        .await
+        .ok_or_else(|| not_working(ctx, Cause::ServerUnreached))?;
+    let accounts = server
+        .household()
+        .await
+        .map_err(|_| not_working(ctx, Cause::HouseholdUnread))?;
     let member = crate::app::held::account(&accounts, named)
         .cloned()
         .ok_or_else(|| refused(NOT_A_MEMBER, "Nobody in this household is known by that."))?;
     let limits = Limits::of(server.as_ref(), &member.access)
         .await
-        .ok_or_else(not_working)?;
+        .ok_or_else(|| not_working(ctx, Cause::LimitsUnread))?;
     Ok(Reached {
         requests,
         member,
@@ -226,6 +233,7 @@ async fn deliverable(ctx: &Ctx, fillers: &Fillers) -> Vec<Kind> {
 /// The refusal for a kind this house cannot fetch, for a title it may not ask for, for one
 /// vouched for that could not be looked up again, and for a service that does not answer.
 async fn titled(
+    ctx: &Ctx,
     reached: &Reached,
     kind: Kind,
     id: &str,
@@ -246,7 +254,8 @@ async fn titled(
         reached.requests.detail(kind, id, region).await,
         || reached.requests.detail(kind, id, region),
     )
-    .await?;
+    .await
+    .map_err(|refused| refused.unwrap_or_else(|| not_working(ctx, Cause::LookupUnanswered)))?;
     if reached.limits.restricted() && !reached.limits.admits(detail.certification.as_deref()) {
         return Err(no_such_title());
     }
@@ -286,11 +295,6 @@ const NO_ROOM_SAID: &str = "The house has no room for new things right now.";
 /// The refusal for an ask the house has no room for.
 fn no_room() -> Box<Problem> {
     refused(NO_ROOM, NO_ROOM_SAID)
-}
-
-/// The refusal for whatever answers the household's asks not answering.
-fn not_working() -> Box<Problem> {
-    refused(NOT_WORKING, "Asking isn't working right now.")
 }
 
 /// `text` begun with a capital letter.
