@@ -86,19 +86,32 @@ pub(crate) fn naming(back: &Reversal) -> String {
 /// Every directory of `would`'s services beneath `stack` that the run stamped `stamp`
 /// recorded making and that still holds something, taken away where nothing else uses it.
 pub(super) async fn emptied(ctx: &Ctx, would: &Installed, stack: &Path, stamp: Instant) -> Emptied {
-    let held = made(ctx, stamp)
-        .into_iter()
-        .filter(|path| std::fs::symlink_metadata(path).is_ok())
-        .filter_map(|path| owner(would, stack, &path).map(|service| (path, service)))
-        .collect::<Vec<_>>();
-    let mut emptied = Emptied::default();
+    let held = held(made(ctx, stamp), would, stack);
     if held.is_empty() {
-        return emptied;
+        return Emptied::default();
     }
     let using = Using::read(ctx, would).await;
+    let stack = stack.to_path_buf();
+    tokio::task::spawn_blocking(move || swept(held, &using, &stack))
+        .await
+        .unwrap_or_default()
+}
+
+/// Each of `made` still there that lies in a directory of one of `would`'s services, with
+/// that service.
+fn held(made: Vec<PathBuf>, would: &Installed, stack: &Path) -> Vec<(PathBuf, String)> {
+    made.into_iter()
+        .filter(|path| std::fs::symlink_metadata(path).is_ok())
+        .filter_map(|path| owner(would, stack, &path).map(|service| (path, service.to_owned())))
+        .collect()
+}
+
+/// Each of `held` that no other of them holds, taken away or left with why.
+fn swept(held: Vec<(PathBuf, String)>, using: &Using, stack: &Path) -> Emptied {
+    let mut emptied = Emptied::default();
     for (path, service) in topmost(held) {
         let said = path.display().to_string();
-        match taken(&using, stack, &path, service) {
+        match taken(using, stack, &path, &service) {
             Ok(()) => emptied.removed.push(said),
             Err(because) => emptied.left.push(left(said, because)),
         }
@@ -139,7 +152,7 @@ fn owner<'a>(would: &'a Installed, stack: &Path, path: &Path) -> Option<&'a str>
 }
 
 /// Each of `held` that no other of them holds.
-fn topmost(held: Vec<(PathBuf, &str)>) -> Vec<(PathBuf, &str)> {
+fn topmost<T>(held: Vec<(PathBuf, T)>) -> Vec<(PathBuf, T)> {
     let paths: Vec<PathBuf> = held.iter().map(|(path, _)| path.clone()).collect();
     held.into_iter()
         .filter(|(path, _)| {

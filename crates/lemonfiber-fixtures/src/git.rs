@@ -220,6 +220,18 @@ async fn run(fake: &Remote, argv: &[String]) -> Result<Output, Failure> {
     if refuses {
         return Ok(refused("the daemon said no"));
     }
+    filled(fake, argv);
+    if argv.first().map(String::as_str) != Some("git") {
+        return Ok(spoke(""));
+    }
+    let rest = asked_of(argv);
+    crate::noted(&fake.asked, rest.clone());
+    Ok(fake.said(&rest))
+}
+
+/// A file written into the directory `fake` fills, where `argv` starts something and the
+/// directory is there.
+fn filled(fake: &Remote, argv: &[String]) {
     if let Some(at) = fake
         .filling
         .as_ref()
@@ -227,12 +239,6 @@ async fn run(fake: &Remote, argv: &[String]) -> Result<Output, Failure> {
     {
         let _ = std::fs::write(at.join(FILLED), "written by the service");
     }
-    if argv.first().map(String::as_str) != Some("git") {
-        return Ok(spoke(""));
-    }
-    let rest = asked_of(argv);
-    crate::noted(&fake.asked, rest.clone());
-    Ok(fake.said(&rest))
 }
 
 /// What git was asked, without `git` and the `-c` pairs every command carries.
