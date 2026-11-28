@@ -142,3 +142,19 @@ async fn a_registry_still_refusing_after_every_try_is_refused_as_its_own_code() 
     );
     assert_eq!(refusal.and_then(|one| one.detail).as_deref(), Some(LIMITED));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_last_try_the_registry_lets_through_is_what_the_command_came_to() {
+    let mut answers: Vec<_> = (0..3).map(|_| Ok(refused(LIMITED))).collect();
+    answers.push(Ok(spoke("started")));
+    let runner = Sequenced::answering(answers);
+    let heard = Heard::default();
+
+    let output = ran(&heard, &|| runner.run(&[])).await;
+
+    assert_eq!(runner.seen().len(), 4);
+    assert_eq!(
+        output.ok().map(|output| output.stdout).as_deref(),
+        Some("started")
+    );
+}
