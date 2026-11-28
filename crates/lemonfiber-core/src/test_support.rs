@@ -306,6 +306,35 @@ pub(crate) fn a_minting_curator() -> crate::plugin::Installed {
     curator
 }
 
+/// A curator's plugin, `named`: an adapter speaking `library.curate` in front of an
+/// upstream filing `media`.
+pub(crate) fn a_curator(named: &str, media: &[&str]) -> crate::plugin::Installed {
+    let curate = lemonfiber_contract::capabilities::library::curate::CAPABILITY;
+    let mut adapter = a_placed(&format!("{named}-adapter"), &[curate], Some(8080));
+    adapter.speaks = vec![lemonfiber_contract::spoken(
+        curate,
+        lemonfiber_contract::capabilities::library::curate::MAJOR,
+    )];
+    adapter.fronts = Some(named.to_owned());
+    let mut upstream = a_placed(named, &[], Some(8989));
+    upstream.media_types = media.iter().map(|one| (*one).to_owned()).collect();
+    an_installed(named, vec![adapter, upstream])
+}
+
+/// A plugin, `named`, whose one service of that name asks for every filler of
+/// `capability`.
+pub(crate) fn asking_every(named: &str, capability: &str) -> crate::plugin::Installed {
+    let mut placed = a_placed(named, &[], None);
+    placed.asks = vec![crate::plugin::Asking {
+        native: None,
+        capability: capability.to_owned(),
+        each: true,
+        files: None,
+        media_types: Vec::new(),
+    }];
+    an_installed(named, vec![placed])
+}
+
 /// An installed plugin holding these services.
 pub(crate) fn an_installed(
     plugin: &str,

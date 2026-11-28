@@ -91,4 +91,19 @@ codes! {
             choose what fills it.",
         household: fault,
     }
+    /// Raised where a curator is chosen while another curator files one of its media types
+    /// and a media type it does not.
+    MEDIA_SHARED = "WIRE-9" {
+        severity: Error,
+        status: 409,
+        since: "0.18.0",
+        meaning: "A curator chosen stands in for every other curator filing only media it \
+            files. Another curator files one of its media types and one it does not, so taking \
+            that curator out would leave its other media with nothing filing them, and keeping \
+            it would leave two curators on one root folder. Nothing was changed; the message \
+            names that curator and both sets of media.",
+        remedy: "Choose a curator that files every media type the other one files, or see \
+            what files each with lemonfiber wiring.",
+        household: fault,
+    }
 }

@@ -14,8 +14,8 @@ use super::Refused;
 use crate::app::plugins::guarding::{rehearsed, taken};
 use crate::app::Ctx;
 use crate::error::codes::wire::{
-    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS, NO_SUCH_FILLER, UNREASONABLE,
-    VPN_DECLINED, WIRING_MOVED,
+    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NOTHING_ASKS, NO_SUCH_FILLER,
+    UNREASONABLE, VPN_DECLINED, WIRING_MOVED,
 };
 use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
@@ -317,7 +317,7 @@ fn reasonable(said: &str) -> Result<(), Box<Problem>> {
 
 /// A refusal in the form an operator can act on.
 ///
-/// Each of the four is a different mistake with a different next step, so each gets
+/// Each is a different mistake with a different next step, so each gets
 /// its own code and its own remedy rather than one "that did not work".
 fn problem(refused: &Refused) -> Problem {
     let listing = Remedy::new("See what this stack wires to what").with_detail("lemonfiber wiring");
@@ -372,6 +372,16 @@ fn problem(refused: &Refused) -> Problem {
                 "lemonfiber config set {} on",
                 crate::config::VPN_KEY
             )),
+        ),
+        Refused::SharesMedia { .. } => Problem::new(
+            MEDIA_SHARED,
+            refused.to_string(),
+            "Nothing was changed. A curator chosen stands in for each other curator filing \
+             only media it files: taking this one out would leave the media only it files \
+             with nothing filing them, and keeping it would leave two curators on one root \
+             folder.",
+            Remedy::new("Choose a curator that files every media type the other one files")
+                .with_detail("lemonfiber wiring"),
         ),
     }
 }
