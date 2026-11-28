@@ -231,6 +231,44 @@ async fn an_install_that_does_not_hold_stops_the_start() {
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
+/// An install a start offered over a stack already running that is put back starts no
+/// stack service in the part's place, so the part has still not run here and the next
+/// start offers its install again rather than a move.
+#[tokio::test]
+async fn an_install_put_back_over_a_running_stack_is_offered_again() {
+    let serving = watching();
+    let mut ctx =
+        fresh("offline-put-back", &serving).with_http(lemonfiber_fixtures::http::Fake::silent());
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&[ADAPTER, "navidrome"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[(ADAPTER, "127.0.0.1", 8080)]),
+    );
+    let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
+    assert!(offer.is_some());
+
+    let refused = up(&ctx, offer).await.err();
+    let again = up(&ctx, None).await.ok();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::life::OFFLINE_INSTALL_UNHELD)
+    );
+    let asked = serving.ran();
+    assert!(
+        !asked.iter().any(|argv| argv.iter().any(|word| word == "up")
+            && argv.last().map(String::as_str) == Some(PART)),
+        "{asked:?}"
+    );
+    assert!(
+        again.as_ref().is_some_and(|one| one
+            .installing
+            .iter()
+            .any(|install| install.plugin == PART)
+            && !one.moves.iter().any(|offered| offered.plugin == PART)),
+        "{again:?}"
+    );
+}
+
 /// A streamed start answering the offer standing now installs the part from this build
 /// and then streams the start of the form.
 #[tokio::test]

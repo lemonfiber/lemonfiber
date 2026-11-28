@@ -26,6 +26,9 @@ const OFFERS: [&str; 2] = ["offer", "agreement"];
 /// The key a reading names a value it lists for approval as itself under.
 const APPROVAL: &str = "approval";
 
+/// The key a start's reading lists each install it offers under.
+const INSTALLING: &str = "installing";
+
 /// What the container engine prints before the wait a registry that refused a pull for
 /// its rate limit asks for.
 const RATE_LIMITED: &str = "error from registry: retry-after:";
@@ -181,12 +184,14 @@ impl Core {
 
     /// [`Self::answering`], run again after each of [`THROTTLED`], or the longer wait the
     /// registry asks for, while a registry refuses a pull it makes for its rate limit.
+    /// Every plugin an offer it answered named to install is held to being installed.
     fn answered(
         &self,
         args: &[&str],
         approving: impl Fn(&serde_json::Value) -> Vec<String>,
     ) -> Ran {
-        let mut ran = self.answering(args, &approving);
+        let mut named = Vec::new();
+        let mut ran = self.answering(args, &approving, &mut named);
         for step in THROTTLED {
             if ran.succeeded {
                 break;
@@ -195,22 +200,53 @@ impl Core {
                 break;
             };
             std::thread::sleep(step.max(asked));
-            ran = self.answering(args, &approving);
+            ran = self.answering(args, &approving, &mut named);
         }
-        ran
+        self.holding(&named, ran)
+    }
+
+    /// `ran`, failed with a sentence naming each of `named` that is not installed after it,
+    /// where it succeeded.
+    fn holding(&self, named: &[String], ran: Ran) -> Ran {
+        if !ran.succeeded || named.is_empty() {
+            return ran;
+        }
+        let listed = self.run(&["plugin", "installed"], "");
+        let missing = uninstalled(named, &listed.said);
+        if missing.is_empty() {
+            return ran;
+        }
+        Ran {
+            succeeded: false,
+            printed: format!(
+                "an offer answered named {} to install, and after it this is not installed: {}\n{}\n{}",
+                named.join(", "),
+                missing.join(", "),
+                ran.printed,
+                listed.printed
+            ),
+            said: ran.said,
+        }
     }
 
     /// Run `args`, and where it names an offer, run it again answering that offer with
-    /// each value `approving` reads from the reading approved.
+    /// each value `approving` reads from the reading approved, adding to `named` every
+    /// plugin the offer names to install.
     fn answering(
         &self,
         args: &[&str],
         approving: &impl Fn(&serde_json::Value) -> Vec<String>,
+        named: &mut Vec<String>,
     ) -> Ran {
         let read = self.run(args, "");
         let Some(offer) = offer_in(&read.said) else {
             return read;
         };
+        for plugin in installs_in(&read.said) {
+            if !named.contains(&plugin) {
+                named.push(plugin);
+            }
+        }
         let approvals = approving(&read.said);
         let mut answered: Vec<&str> = args.to_vec();
         answered.extend(["--offer", offer.as_str()]);
@@ -299,6 +335,41 @@ pub fn offer_in(said: &serde_json::Value) -> Option<String> {
     }
 }
 
+/// Every plugin a start's reading `said` offers to install, wherever it lists them.
+fn installs_in(said: &serde_json::Value) -> Vec<String> {
+    match said {
+        serde_json::Value::Object(fields) => fields
+            .iter()
+            .flat_map(|(name, value)| match value {
+                serde_json::Value::Array(offered) if name == INSTALLING => offered
+                    .iter()
+                    .filter_map(|one| one.get("plugin").and_then(serde_json::Value::as_str))
+                    .map(str::to_owned)
+                    .collect(),
+                other => installs_in(other),
+            })
+            .collect(),
+        serde_json::Value::Array(items) => items.iter().flat_map(installs_in).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Each of `named` that the listing of what is installed, `listed`, does not hold.
+fn uninstalled(named: &[String], listed: &serde_json::Value) -> Vec<String> {
+    let installed: Vec<&str> = listed
+        .pointer("/data/installed")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("plugin").and_then(serde_json::Value::as_str))
+        .collect();
+    named
+        .iter()
+        .filter(|plugin| !installed.contains(&plugin.as_str()))
+        .cloned()
+        .collect()
+}
+
 /// Every string in `said` under a key named `key`, wherever it is.
 #[must_use]
 pub fn strings_under(said: &serde_json::Value, key: &str) -> Vec<String> {
@@ -339,4 +410,21 @@ fn a_pull_a_registry_refused_for_its_rate_limit_is_waited_for_as_long_as_it_asks
         Some(Duration::ZERO)
     );
     assert_eq!(throttled("error from registry: manifest unknown"), None);
+}
+
+#[test]
+fn a_plugin_an_answered_offer_named_that_is_not_installed_is_named() {
+    let offered = serde_json::json!({"kind": "lifecycle", "data": {"offer": "e90647cb", "installing": [
+        {"plugin": "prowlarr", "offer": "a"},
+        {"plugin": "radarr", "offer": "b"}
+    ]}});
+    let named = installs_in(&offered);
+    assert_eq!(named, ["prowlarr", "radarr"]);
+    let listed = serde_json::json!({"kind": "plugins", "data": {"installed": [
+        {"plugin": "prowlarr"},
+        {"plugin": "seerr"}
+    ]}});
+    assert_eq!(uninstalled(&named, &listed), ["radarr"]);
+    assert!(uninstalled(&["prowlarr".to_owned()], &listed).is_empty());
+    assert!(installs_in(&serde_json::json!({"data": {"install": {"plugin": "x"}}})).is_empty());
 }
