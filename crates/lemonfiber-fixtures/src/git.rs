@@ -10,6 +10,9 @@ use lemonfiber_ports::process::{Failure, Output, Runner};
 
 use crate::support::{refused, spoke};
 
+/// The file a start writes into the directory [`Remote::filling`] names.
+pub const FILLED: &str = "written.db";
+
 /// A git source that serves one manifest, every other program answered with nothing.
 pub struct Remote {
     /// What `git ls-remote` answers, or how it fails.
@@ -22,6 +25,9 @@ pub struct Remote {
     refusing: Option<&'static str>,
     /// How long every call takes, where it takes any time at all.
     delay: Option<Duration>,
+    /// The directory a start writes a file into once it is there, as a started container
+    /// fills its configuration directory, where a test names one.
+    filling: Option<PathBuf>,
     /// The ending of a source address git cannot find, where a test names one.
     missing: Option<&'static str>,
     /// Every git command, without the leading `git -c …`.
@@ -61,6 +67,14 @@ impl Remote {
     #[must_use]
     pub fn refusing_after_removal(mut self, verb: Option<&'static str>) -> Self {
         self.refusing = verb;
+        self
+    }
+
+    /// The same source, each start writing a file into `directory` where it is there, as
+    /// the container it starts would.
+    #[must_use]
+    pub fn filling(mut self, directory: PathBuf) -> Self {
+        self.filling = Some(directory);
         self
     }
 
@@ -124,6 +138,7 @@ impl Remote {
             manifest: manifest.to_owned(),
             refusing: None,
             delay: None,
+            filling: None,
             missing: None,
             asked: Mutex::new(Vec::new()),
             ran: Mutex::new(Vec::new()),
@@ -204,6 +219,13 @@ async fn run(fake: &Remote, argv: &[String]) -> Result<Output, Failure> {
     fake.dawdled().await;
     if refuses {
         return Ok(refused("the daemon said no"));
+    }
+    if let Some(at) = fake
+        .filling
+        .as_ref()
+        .filter(|at| at.is_dir() && argv.iter().any(|word| word == "up"))
+    {
+        let _ = std::fs::write(at.join(FILLED), "written by the service");
     }
     if argv.first().map(String::as_str) != Some("git") {
         return Ok(spoke(""));
