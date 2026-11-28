@@ -1,4 +1,4 @@
-use super::{offered, Kind, TitleKind, AUDIOBOOKS, BOOKS, MEDIA, MUSIC, PODCASTS};
+use super::{offered, Kind, TitleKind, AUDIOBOOKS, BOOKS, COMICS, MEDIA, MUSIC, PODCASTS};
 
 fn declared(of: &[&str]) -> Vec<String> {
     of.iter().map(|&media| media.to_owned()).collect()
@@ -96,9 +96,12 @@ fn every_kind_a_service_serves_is_read_from_what_it_declares_in_one_order() {
     );
     assert_eq!(
         TitleKind::declared(&declared(&["comics", "books"])),
-        [TitleKind::Books]
+        [TitleKind::Books, TitleKind::Comics]
     );
-    assert_eq!(TitleKind::declared(&declared(&["comics"])), []);
+    assert_eq!(
+        TitleKind::declared(&declared(&["comics"])),
+        [TitleKind::Comics]
+    );
     assert_eq!(TitleKind::declared(&declared(&MEDIA)), TitleKind::ALL);
 }
 
@@ -130,6 +133,7 @@ fn each_kind_names_its_media_type_its_item_and_whether_it_is_video() {
             ("movies", "film", Some(Kind::Movies)),
             (MUSIC, "album", None),
             (BOOKS, "book", None),
+            (COMICS, "comic", None),
             (AUDIOBOOKS, "audiobook", None),
             (PODCASTS, "podcast", None),
         ]

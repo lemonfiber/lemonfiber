@@ -89,7 +89,7 @@ impl Maintenance for Upstream {
 fn cutoff_unmet(kind: TitleKind) -> Result<CutoffUnmet, Failure> {
     if matches!(
         kind,
-        TitleKind::Books | TitleKind::Audiobooks | TitleKind::Podcasts
+        TitleKind::Books | TitleKind::Comics | TitleKind::Audiobooks | TitleKind::Podcasts
     ) {
         return Err(Failure::Unsupported {
             service: SERVICE.to_owned(),
@@ -182,7 +182,7 @@ const fn probe_releases(kind: TitleKind) -> ReleaseProbe {
         TitleKind::Tv => ReleaseProbe::Matching,
         TitleKind::Movies => ReleaseProbe::NoneFound,
         TitleKind::Music => ReleaseProbe::NoneMatch,
-        TitleKind::Books | TitleKind::Audiobooks | TitleKind::Podcasts => {
+        TitleKind::Books | TitleKind::Comics | TitleKind::Audiobooks | TitleKind::Podcasts => {
             ReleaseProbe::NothingWanted
         }
     }

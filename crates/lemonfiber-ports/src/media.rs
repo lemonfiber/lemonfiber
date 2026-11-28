@@ -44,6 +44,9 @@ pub const MUSIC: &str = "music";
 /// The media type a service declares for books.
 pub const BOOKS: &str = "books";
 
+/// The media type a service declares for comics.
+pub const COMICS: &str = "comics";
+
 /// The media type a service declares for audiobooks.
 pub const AUDIOBOOKS: &str = "audiobooks";
 
@@ -126,7 +129,7 @@ impl Kind {
 }
 
 /// What kind of title a curator files, a member asks for and a media server holds: a
-/// series, a film, music, books, an audiobook or a podcast.
+/// series, a film, music, books, a comic, an audiobook or a podcast.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum TitleKind {
@@ -138,6 +141,8 @@ pub enum TitleKind {
     Music,
     /// A book, or a whole author or series of books asked for.
     Books,
+    /// A comic, or a whole series of comics.
+    Comics,
     /// An audiobook.
     Audiobooks,
     /// A podcast.
@@ -146,11 +151,12 @@ pub enum TitleKind {
 
 impl TitleKind {
     /// Every kind, the kinds of video first.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Tv,
         Self::Movies,
         Self::Music,
         Self::Books,
+        Self::Comics,
         Self::Audiobooks,
         Self::Podcasts,
     ];
@@ -166,6 +172,7 @@ impl TitleKind {
             Self::Movies => Kind::Movies.media_type(),
             Self::Music => MUSIC,
             Self::Books => BOOKS,
+            Self::Comics => COMICS,
             Self::Audiobooks => AUDIOBOOKS,
             Self::Podcasts => PODCASTS,
         }
@@ -179,6 +186,7 @@ impl TitleKind {
             Self::Movies => Kind::Movies.noun(),
             Self::Music => "album",
             Self::Books => "book",
+            Self::Comics => "comic",
             Self::Audiobooks => "audiobook",
             Self::Podcasts => "podcast",
         }
@@ -191,7 +199,9 @@ impl TitleKind {
         match self {
             Self::Music => "album and artist",
             Self::Books => "book, author and series",
-            Self::Tv | Self::Movies | Self::Audiobooks | Self::Podcasts => self.noun(),
+            Self::Tv | Self::Movies | Self::Comics | Self::Audiobooks | Self::Podcasts => {
+                self.noun()
+            }
         }
     }
 
@@ -201,7 +211,7 @@ impl TitleKind {
         match self {
             Self::Tv => Some(Kind::Tv),
             Self::Movies => Some(Kind::Movies),
-            Self::Music | Self::Books | Self::Audiobooks | Self::Podcasts => None,
+            Self::Music | Self::Books | Self::Comics | Self::Audiobooks | Self::Podcasts => None,
         }
     }
 

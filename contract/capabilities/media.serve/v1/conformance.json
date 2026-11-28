@@ -15,6 +15,7 @@
     {"asked":{"kind":"tv","term":"conformance"},"case":"has_item-answers-tv","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"tv","operation":"has_item","since":6},
     {"asked":{"kind":"music","term":"conformance"},"case":"has_item-answers-music","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"music","operation":"has_item","since":6},
     {"asked":{"kind":"books","term":"conformance"},"case":"has_item-answers-books","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"books","operation":"has_item","since":6},
+    {"asked":{"kind":"comics","term":"conformance"},"case":"has_item-answers-comics","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"comics","operation":"has_item","since":7},
     {"asked":{"kind":"audiobooks","term":"conformance"},"case":"has_item-answers-audiobooks","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"audiobooks","operation":"has_item","since":6},
     {"asked":{"kind":"podcasts","term":"conformance"},"case":"has_item-answers-podcasts","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"podcasts","operation":"has_item","since":6},
     {"asked":{},"case":"rescan-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"rescan","since":0},

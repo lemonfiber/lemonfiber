@@ -46,7 +46,7 @@
       ],
       "openapi": "library.curate/v1/openapi.json",
       "operations": 40,
-      "sha256": "70dcedf71a799ab7f9770d6b36f0fe424a3c8d3e8eb4ce1be07417d963393bc7"
+      "sha256": "e30cbfa3e7ad8326a2c6fc7185070780b39f950974c0100e5cde6e92dc12111a"
     },
     {
       "capability": "indexer.search",
@@ -130,7 +130,7 @@
       ],
       "openapi": "media.serve/v1/openapi.json",
       "operations": 34,
-      "sha256": "f3622018bafc8046f457ccae8c970d10477f6831830ef40c0eecc19b3ba1f18d"
+      "sha256": "2cc7cd801db95ff3246d15f5e8bc6d1a3fdb2399e24be5a45f538748798c69e5"
     },
     {
       "capability": "proxy.front",
