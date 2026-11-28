@@ -98,11 +98,8 @@ pub(super) async fn emptied(ctx: &Ctx, would: &Installed, stack: &Path, stamp: I
     let using = Using::read(ctx, would).await;
     for (path, service) in topmost(held) {
         let said = path.display().to_string();
-        match judged(&using, stack, &path, service) {
-            Ok(()) => match removed(&path) {
-                Ok(()) => emptied.removed.push(said),
-                Err(()) => emptied.left.push(left(said, UNREMOVED)),
-            },
+        match taken(&using, stack, &path, service) {
+            Ok(()) => emptied.removed.push(said),
             Err(because) => emptied.left.push(left(said, because)),
         }
     }
@@ -111,10 +108,8 @@ pub(super) async fn emptied(ctx: &Ctx, would: &Installed, stack: &Path, stamp: I
 
 /// Every path the journal records the run stamped `stamp` making.
 fn made(ctx: &Ctx, stamp: Instant) -> Vec<PathBuf> {
-    let Some(paths) = crate::app::targets::layout(ctx) else {
-        return Vec::new();
-    };
-    crate::app::recover::journal_at(&paths.journal())
+    crate::app::targets::layout(ctx)
+        .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .map(|journal| {
             journal
                 .changes()
@@ -214,6 +209,12 @@ impl Using {
             containers,
         }
     }
+}
+
+/// `path`, made for `service`, taken away with what it holds, or why it is left.
+fn taken(using: &Using, stack: &Path, path: &Path, service: &str) -> Result<(), &'static str> {
+    judged(using, stack, path, service)?;
+    removed(path).map_err(|()| UNREMOVED)
 }
 
 /// Whether `path`, made for `service`, may be taken away, or why it is left.

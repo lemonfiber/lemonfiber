@@ -5,8 +5,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::super::super::putting_back::{Left, Reversal};
 use super::{
-    judged, lexically_within, naming, removed, topmost, Emptied, Using, LINKED, UNREAD, UNTOLD,
-    USED,
+    judged, lexically_within, naming, removed, taken, topmost, Emptied, Using, LINKED, UNREAD,
+    UNREMOVED, UNTOLD, USED,
 };
 
 /// What uses nothing but `services` and the engine's `containers`.
@@ -137,6 +137,10 @@ fn a_path_is_within_a_root_by_name_alone() {
     ));
     assert!(!lexically_within(root, Path::new("/etc/passwd")));
     assert!(!lexically_within(root, Path::new("../../..")));
+    assert!(lexically_within(
+        Path::new("config"),
+        Path::new("./config/komga")
+    ));
 }
 
 #[test]
@@ -184,4 +188,80 @@ fn the_account_names_each_directory_taken_and_each_left_once() {
     );
     assert!(super::super::super::left_behind(&back).contains("/s/config/komga"));
     assert_eq!(naming(&Reversal::default()), "");
+}
+
+#[test]
+fn a_link_out_of_a_directory_deeper_inside_is_never_followed() {
+    let scratch = Scratch::new("emptied-deeper-link");
+    let (stack, config) = configured(&scratch, "komga");
+    let deeper = config.join("deeper");
+    let outside = scratch.path().join("outside");
+    assert!(std::fs::create_dir_all(&deeper).is_ok());
+    assert!(std::fs::create_dir_all(&outside).is_ok());
+    if !linked(&outside, &deeper.join("away")) {
+        return;
+    }
+
+    assert_eq!(
+        taken(&using(&[], &[]), &stack, &config, "komga"),
+        Err(LINKED)
+    );
+    assert!(config.join("written.db").exists());
+}
+
+#[test]
+fn a_path_not_reached_by_plain_steps_beneath_the_stack_is_left() {
+    let scratch = Scratch::new("emptied-steps");
+    let (stack, config) = configured(&scratch, "komga");
+    let around = stack.join("config").join("..").join("config").join("komga");
+
+    assert_eq!(
+        judged(&using(&[], &[]), &stack, &around, "komga"),
+        Err(LINKED)
+    );
+    assert_eq!(
+        judged(
+            &using(&[], &[]),
+            &scratch.path().join("elsewhere"),
+            &config,
+            "komga"
+        ),
+        Err(LINKED)
+    );
+    assert!(config.join("written.db").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_that_cannot_be_emptied_in_full_is_said_left() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let scratch = Scratch::new("emptied-stuck");
+    let (stack, config) = configured(&scratch, "komga");
+    let held = config.join("stuck");
+    assert!(std::fs::create_dir_all(&held).is_ok());
+    assert!(std::fs::write(held.join("held.db"), "z").is_ok());
+    let locked = std::fs::Permissions::from_mode(0o500);
+    assert!(std::fs::set_permissions(&held, locked).is_ok());
+
+    let outcome = taken(&using(&[], &[]), &stack, &config, "komga");
+
+    let open = std::fs::Permissions::from_mode(0o700);
+    assert!(std::fs::set_permissions(&held, open).is_ok());
+    assert_eq!(outcome, Err(UNREMOVED));
+    assert!(held.join("held.db").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_whose_contents_cannot_be_read_is_left() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let scratch = Scratch::new("emptied-unlisted");
+    let (stack, config) = configured(&scratch, "komga");
+    assert!(std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o300)).is_ok());
+
+    let outcome = judged(&using(&[], &[]), &stack, &config, "komga");
+
+    assert!(std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o700)).is_ok());
+    assert_eq!(outcome, Err(UNREAD));
+    assert!(config.join("written.db").exists());
 }
