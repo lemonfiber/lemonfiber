@@ -6,7 +6,7 @@ use crate::ports::digest::sha256;
 
 use super::*;
 use crate::ports::service::{
-    Endpoint, FulfilmentTarget, QualityProfile, RegisteredFolder, RegisteredTarget,
+    Endpoint, FulfilmentTarget, QualityProfile, RegisteredFolder, RegisteredTarget, TargetFiling,
 };
 use crate::test_support::curators::{self, TELEVISION};
 use crate::test_support::requests;
@@ -96,8 +96,25 @@ fn nothing() -> Answer {
 
 /// A stack whose curator answers with a profile and a folder, and whose request service
 /// lists each of `held` in turn for the curator, answering a registration with `added` and
-/// a move with `moved`.
+/// a move with `moved`, and holding the curator at that profile and folder.
 fn serving(held: Vec<Answer>, added: Answer, moved: Answer) -> Arc<Fake> {
+    filed_at(held, added, moved, &filing(4, "HD-1080p"))
+}
+
+/// A target fetching at the profile `id`, named `name`, into the curator's folder.
+fn filing(id: u32, name: &str) -> TargetFiling {
+    TargetFiling {
+        profile: QualityProfile {
+            id,
+            name: name.to_owned(),
+        },
+        folder: "/data/media/tv".to_owned(),
+    }
+}
+
+/// A stack as [`serving`] says, its request service holding the curator at `filing`, and
+/// answering a refiling as it answers a move.
+fn filed_at(held: Vec<Answer>, added: Answer, moved: Answer, filing: &TargetFiling) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         (
             curators::curating(TELEVISION, "quality_profiles"),
@@ -119,6 +136,14 @@ fn serving(held: Vec<Answer>, added: Answer, moved: Answer) -> Arc<Fake> {
             vec![requests::taken()],
         ),
         (requests::intake("add_fulfilment_target"), vec![added]),
+        (
+            requests::intake("fulfilment_target_filing"),
+            vec![requests::answered(filing)],
+        ),
+        (
+            requests::intake("refile_fulfilment_target"),
+            vec![moved.clone()],
+        ),
         (requests::intake("move_fulfilment_target"), vec![moved]),
     ])
 }
@@ -221,6 +246,30 @@ async fn a_token_both_sides_hold_is_left_alone() {
 
     assert_eq!(states(&wirings), vec![State::AlreadyWired]);
     assert!(!written(&http));
+    assert_eq!(accepted(&gate), accepting(&["held"]));
+}
+
+/// A curator now answering the route the request service holds its target at, the target
+/// still fetching at the profile of the curator before it, has the target fetch at its own
+/// and keeps the token and folder both sides hold.
+#[tokio::test]
+async fn a_target_at_a_profile_the_curator_now_answering_lacks_takes_the_curators() {
+    let (at, gate) = project("tokens-refiled", &["held"]);
+    let http = filed_at(
+        vec![at_the_gate("held")],
+        requests::taken(),
+        requests::taken(),
+        &filing(1, "Any"),
+    );
+
+    let wirings = seeded(&stack(true), (&at, &gate), &http, true, false).await;
+
+    assert_eq!(states(&wirings), vec![State::Wired]);
+    assert!(moves(&http).is_empty());
+    assert_eq!(
+        requests::told::<TargetFiling>(&http.requests(), "refile_fulfilment_target", "filing"),
+        vec![filing(4, "HD-1080p")]
+    );
     assert_eq!(accepted(&gate), accepting(&["held"]));
 }
 

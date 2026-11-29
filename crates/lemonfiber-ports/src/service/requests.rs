@@ -9,7 +9,9 @@ use std::collections::BTreeSet;
 
 use async_trait::async_trait;
 
-use super::{Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget};
+use super::{
+    Credential, Endpoint, Failure, FulfilmentTarget, Protocol, RegisteredTarget, TargetFiling,
+};
 use crate::instant::Instant;
 use crate::media::Kind;
 
@@ -315,6 +317,28 @@ pub trait Requests: Send + Sync {
         held: &RegisteredTarget,
         at: &Endpoint,
         key: &str,
+    ) -> Result<(), Failure>;
+
+    /// The quality profile a target it holds fetches at and the root folder it files into.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable, refuses, or no longer holds `held`.
+    async fn fulfilment_target_filing(
+        &self,
+        held: &RegisteredTarget,
+    ) -> Result<TargetFiling, Failure>;
+
+    /// Have a target it holds fetch at `filing`'s quality profile and file into its root
+    /// folder, leaving everything else about it as it holds it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable, refuses, or no longer holds `held`.
+    async fn refile_fulfilment_target(
+        &self,
+        held: &RegisteredTarget,
+        filing: &TargetFiling,
     ) -> Result<(), Failure>;
 
     /// Ask it to reach the curator of `kind` at `at` presenting `key`, the way its own

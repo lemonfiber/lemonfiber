@@ -5,7 +5,8 @@ use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Address, Addressing, Approving, Asking, Endpoint, Failure, FulfilmentTarget, Headroom, Holding,
     HouseholdRequest, IdentitySource, Left, MediaServerLink, MediaStatus, Noticing, Occasion,
-    Quota, RegisteredTarget, RequestStatus, Requesting, Requests, Telling,
+    QualityProfile, Quota, RegisteredTarget, RequestStatus, Requesting, Requests, TargetFiling,
+    Telling,
 };
 use lemonfiber_ports::service::{Asked, Detail, Found, Page, Searching, Season, Wish};
 
@@ -105,6 +106,26 @@ impl Requests for Upstream {
         key: &str,
     ) -> Result<(), Failure> {
         self.tell(format!("move {held:?} {at:?} {key}"));
+        Ok(())
+    }
+    async fn fulfilment_target_filing(
+        &self,
+        _held: &RegisteredTarget,
+    ) -> Result<TargetFiling, Failure> {
+        Ok(TargetFiling {
+            profile: QualityProfile {
+                id: 1,
+                name: "Any".to_owned(),
+            },
+            folder: "/data/media/tv".to_owned(),
+        })
+    }
+    async fn refile_fulfilment_target(
+        &self,
+        held: &RegisteredTarget,
+        filing: &TargetFiling,
+    ) -> Result<(), Failure> {
+        self.tell(format!("refile {held:?} {filing:?}"));
         Ok(())
     }
     async fn test_fulfilment_target(

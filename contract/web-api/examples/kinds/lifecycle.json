@@ -30,11 +30,11 @@
         "plugin": "request-gate"
       },
       {
-        "offer": "77a068ca272eb82af569a11462870f58-928d0975-90bd3b5a-99edc6e7-d202ef8d",
+        "offer": "d6e032fd98369df997d7fcb9abff78b7-e9102281-90bd3b5a-99edc6e7-d202ef8d",
         "plugin": "seerr"
       }
     ],
-    "offer": "d2eb9676",
+    "offer": "943e4f68",
     "plan": {
       "dropped": [],
       "filtered": [],

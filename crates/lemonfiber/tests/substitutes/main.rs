@@ -9,7 +9,7 @@
 mod live;
 mod withheld;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 /// The arm the job runs, where it runs one.
@@ -65,6 +65,8 @@ struct Substitute {
     stands_in_for: String,
     media_type: Option<String>,
     claimed: bool,
+    #[serde(default)]
+    settings: BTreeMap<String, String>,
 }
 
 /// One curator the bundle pins, run live through its own request flow.
@@ -103,14 +105,18 @@ impl Pinned {
 const CURATES: &str = "library.curate";
 
 impl Substitute {
-    /// It put in place, given `settings`.
-    fn substitution(&self, settings: Vec<(String, String)>) -> live::Substitution {
+    /// It put in place, given the settings the file names for it.
+    fn substitution(&self) -> live::Substitution {
         live::Substitution {
             plugin: self.plugin.clone(),
             capability: self.capability.clone(),
             also: Vec::new(),
             stands_in_for: self.stands_in_for.clone(),
-            settings,
+            settings: self
+                .settings
+                .iter()
+                .map(|(setting, value)| (setting.clone(), value.clone()))
+                .collect(),
         }
     }
 }
@@ -381,6 +387,43 @@ fn a_revision_is_a_full_commit_and_nothing_else() {
     }
 }
 
+/// The values a service of `manifest` takes the setting `setting` as, none naming every
+/// value, or nothing where no service takes it.
+fn taking<'a>(manifest: &'a toml::Value, setting: &str) -> Option<Vec<&'a str>> {
+    manifest
+        .get("service")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|service| service.get("env").and_then(toml::Value::as_table))
+        .flat_map(|env| env.values())
+        .find(|variable| variable.get("setting").and_then(toml::Value::as_str) == Some(setting))
+        .map(|variable| strings(variable, "one_of"))
+}
+
+#[test]
+fn a_setting_is_taken_as_the_values_a_service_names_for_it() {
+    let manifest: Result<toml::Value, _> = toml::from_str(
+        r#"
+        [[service]]
+        id = "upstream"
+        [[service]]
+        id = "adapter"
+        [service.env]
+        LOOKUP = { setting = "plugin:lookup", default = "off", one_of = ["off", "on"] }
+        WAIT = { setting = "plugin:wait", default = "60" }
+        KEY = { secret = "key" }
+        "#,
+    );
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let Ok(manifest) = manifest else {
+        return;
+    };
+    assert_eq!(taking(&manifest, "plugin:lookup"), Some(vec!["off", "on"]));
+    assert_eq!(taking(&manifest, "plugin:wait"), Some(Vec::new()));
+    assert_eq!(taking(&manifest, "plugin:key"), None);
+}
+
 #[test]
 fn the_arm_the_job_runs_is_the_substitute_its_checkout_holds() {
     let (Ok(arm), Ok(tree)) = (std::env::var(ARM), std::env::var(TREE)) else {
@@ -391,6 +434,18 @@ fn the_arm_the_job_runs_is_the_substitute_its_checkout_holds() {
     let Ok((pinned, manifest)) = read else {
         return;
     };
+    if let Some(one) = pinned.substitute.iter().find(|one| one.arm == arm) {
+        for (setting, value) in &one.settings {
+            let taken = taking(&manifest, setting);
+            assert!(
+                taken
+                    .as_ref()
+                    .is_some_and(|values| values.is_empty() || values.contains(&value.as_str())),
+                "{arm}: {} takes {setting} = {value:?} as {taken:?}",
+                one.plugin
+            );
+        }
+    }
     let one = pinned
         .substitute
         .iter()
@@ -494,48 +549,12 @@ fn a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it() {
     live::run(&scratch(&arm), asked, &live::USENET, None);
 }
 
-/// The job's secret holding the operator's `TheTVDB` key, which Medusa looks a series up
-/// with.
-const THETVDB_KEY: &str = "SUBSTITUTES_THETVDB_KEY";
-
-/// The job's secret holding the subscriber PIN a user-supported `TheTVDB` key needs.
-const THETVDB_PIN: &str = "SUBSTITUTES_THETVDB_PIN";
-
-/// The settings a curator standing in is given, from the job's secrets, or why it cannot
-/// run where one it needs is not set.
-fn settings_of(plugin: &str) -> Result<Vec<(String, String)>, String> {
-    if plugin != "medusa" {
-        return Ok(Vec::new());
-    }
-    let key = std::env::var(THETVDB_KEY)
-        .ok()
-        .filter(|key| !key.is_empty())
-        .ok_or_else(|| format!("{THETVDB_KEY} is not set, so Medusa cannot look up a series"))?;
-    let pin = std::env::var(THETVDB_PIN)
-        .ok()
-        .filter(|pin| !pin.is_empty());
-    let mut settings = vec![
-        (
-            "medusa:thetvdb-lookup".to_owned(),
-            if pin.is_some() { "on-with-pin" } else { "on" }.to_owned(),
-        ),
-        ("medusa:thetvdb-key".to_owned(), key),
-    ];
-    settings.extend(pin.map(|pin| ("medusa:thetvdb-pin".to_owned(), pin)));
-    Ok(settings)
-}
-
 #[test]
 fn a_curator_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
     let Some((arm, one, asked)) = standing_in(Runner::Curating) else {
         return;
     };
-    let settings = settings_of(&one.plugin);
-    assert!(settings.is_ok(), "{arm} cannot run: {settings:?}");
-    let Ok(settings) = settings else {
-        return;
-    };
-    let substitution = one.substitution(settings);
+    let substitution = one.substitution();
     live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
 }
 
@@ -564,7 +583,7 @@ fn a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furn
     let Some(media) = one.media_type.as_deref() else {
         return;
     };
-    live::serving::run(&scratch(&arm), media, forms, &one.substitution(Vec::new()));
+    live::serving::run(&scratch(&arm), media, forms, &one.substitution());
 }
 
 #[test]
@@ -585,7 +604,7 @@ fn an_identity_source_standing_in_holds_the_member_whose_request_reaches_a_grab_
     let Some((arm, one, asked)) = standing_in(Runner::Identifying) else {
         return;
     };
-    let substitution = one.substitution(Vec::new());
+    let substitution = one.substitution();
     live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
 }
 
@@ -594,7 +613,7 @@ fn a_solver_standing_in_is_told_to_the_indexer_and_fetches_only_pages_outside() 
     let Some((arm, one)) = ran_by(Runner::Solving) else {
         return;
     };
-    live::solving::run(&scratch(&arm), &one.substitution(Vec::new()));
+    live::solving::run(&scratch(&arm), &one.substitution());
 }
 
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
@@ -617,7 +636,7 @@ fn a_download_client_standing_in_takes_a_household_requests_grab_and_is_paused_a
     let Some(downloads) = downloads else {
         return;
     };
-    let substitution = one.substitution(Vec::new());
+    let substitution = one.substitution();
     live::run(&scratch(&arm), asked, downloads, Some(&substitution));
 }
 
@@ -626,7 +645,7 @@ fn an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() 
     let Some((arm, one, asked)) = standing_in(Runner::Searching) else {
         return;
     };
-    let substitution = one.substitution(Vec::new());
+    let substitution = one.substitution();
     live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
 }
 

@@ -8,9 +8,8 @@ name: substitutes
 # a pin that does not. A pull request runs it where its change reaches what an arm reads:
 # a contract, the bundle's pin, a substitute's pin, the arms themselves or this file. On
 # any other pull request every arm still starts and reports by its own name, its steps
-# skipped and the reason given, so each arm can be a required check. Medusa's arm runs
-# only where SUBSTITUTES_THETVDB_KEY is set, since it looks a series up under the
-# operator's TheTVDB key, and says so where it is not. The challenge solver's arm asks the
+# skipped and the reason given, so each arm can be a required check. Medusa's arm looks a
+# series up on TVmaze, which takes no key. The challenge solver's arm asks the
 # challenged site only where the variable SUBSTITUTES_CHALLENGE_SITE names it, and says
 # so where it does not.
 on:
@@ -34,19 +33,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       proves: ${{ steps.changed.outputs.proves }}
-      looks_up: ${{ steps.thetvdb.outputs.looks_up }}
     steps:
-      - id: thetvdb
-        name: Whether Medusa can look a series up
-        env:
-          KEY: ${{ secrets.SUBSTITUTES_THETVDB_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -n "${KEY}" ]; then
-            echo "looks_up=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "looks_up=false" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -90,9 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      PROVES: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
-      LOOKS_UP: ${{ matrix.arm != 'library-curate-medusa' || needs.scope.outputs.looks_up == 'true' }}
-      RUNS: ${{ (needs.scope.result != 'success' || needs.scope.outputs.proves == 'true') && (matrix.arm != 'library-curate-medusa' || needs.scope.outputs.looks_up == 'true') }}
+      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -112,15 +97,10 @@ jobs:
           - curator-bindery
     steps:
       - name: Why the arm does not run
-        if: env.PROVES != 'true'
+        if: env.RUNS != 'true'
         env:
           ARM: ${{ matrix.arm }}
         run: echo "::notice title=${ARM} is skipped::Nothing an arm reads changed in this pull request."
-      - name: Why Medusa's arm does not run
-        if: env.PROVES == 'true' && env.LOOKS_UP != 'true'
-        env:
-          ARM: ${{ matrix.arm }}
-        run: echo "::notice title=${ARM} is skipped::SUBSTITUTES_THETVDB_KEY is not set, so Medusa cannot look up a series a household asks for."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUNS == 'true'
         with:
@@ -163,8 +143,6 @@ jobs:
         env:
           SUBSTITUTE_ARM: ${{ matrix.arm }}
           SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
-          SUBSTITUTES_THETVDB_KEY: ${{ secrets.SUBSTITUTES_THETVDB_KEY }}
-          SUBSTITUTES_THETVDB_PIN: ${{ secrets.SUBSTITUTES_THETVDB_PIN }}
           SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
       - name: What every container said, where the arm failed, anything token-like withheld
@@ -176,13 +154,6 @@ jobs:
           for container in $(docker ps -aq); do
             name="$(docker inspect --format '{{.Name}}' "${container}")"
             echo "::group::${name}"
-            case "${name}" in
-            *medusa*)
-              echo "Not shown: Medusa and its adapter hold the operator's TheTVDB key."
-              ;;
-            *)
-              docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
-              ;;
-            esac
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
             echo "::endgroup::"
           done

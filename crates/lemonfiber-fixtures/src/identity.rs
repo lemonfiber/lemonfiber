@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Endpoint, Failure, FulfilmentTarget, HouseholdRequest, IdentitySource, MediaServer,
-    MediaServerLink, RegisteredTarget, Requesting, Requests, Telling,
+    MediaServerLink, RegisteredTarget, Requesting, Requests, TargetFiling, Telling,
 };
 
 use crate::receiving::down;
@@ -180,6 +180,23 @@ impl Requests for RequestSetup {
         _held: &RegisteredTarget,
         _at: &Endpoint,
         _key: &str,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+
+    async fn fulfilment_target_filing(
+        &self,
+        _held: &RegisteredTarget,
+    ) -> Result<TargetFiling, Failure> {
+        Err(Failure::Unavailable {
+            service: "seerr".to_owned(),
+        })
+    }
+
+    async fn refile_fulfilment_target(
+        &self,
+        _held: &RegisteredTarget,
+        _filing: &TargetFiling,
     ) -> Result<(), Failure> {
         Ok(())
     }

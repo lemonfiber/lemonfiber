@@ -120,6 +120,9 @@
     "/lemonfiber/request.intake/v1/establish": {
       "$ref": "operations/establish.json"
     },
+    "/lemonfiber/request.intake/v1/fulfilment_target_filing": {
+      "$ref": "operations/fulfilment_target_filing.json"
+    },
     "/lemonfiber/request.intake/v1/fulfilment_targets": {
       "$ref": "operations/fulfilment_targets.json"
     },
@@ -152,6 +155,9 @@
     },
     "/lemonfiber/request.intake/v1/reachable": {
       "$ref": "operations/reachable.json"
+    },
+    "/lemonfiber/request.intake/v1/refile_fulfilment_target": {
+      "$ref": "operations/refile_fulfilment_target.json"
     },
     "/lemonfiber/request.intake/v1/release_requests": {
       "$ref": "operations/release_requests.json"

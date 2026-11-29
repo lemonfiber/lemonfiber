@@ -10,6 +10,9 @@ const DOWNLOADS: &str = "download.";
 /// Why the arm chooses the substitute, as the choice records it.
 const BECAUSE: &str = "the substitutes arm proves it stands in";
 
+/// Where a settings change says whether it was made.
+const APPLIED: &str = "/data/change/applied";
+
 /// A substitute put in place of the bundle's choice, debugged with each setting's value
 /// withheld.
 #[derive(Clone)]
@@ -23,7 +26,7 @@ pub struct Substitution {
     pub also: Vec<String>,
     /// The plugin the bundle fills the capability with, which it replaces.
     pub stands_in_for: String,
-    /// Each setting it is given, as `config set` names it, with its value.
+    /// Each setting it is given, as `settings set` names it, with its value.
     pub settings: Vec<(String, String)>,
 }
 
@@ -79,14 +82,11 @@ impl Substitution {
             self.chosen_for(core, capability)?;
         }
         for (setting, value) in &self.settings {
-            held(
-                &core.withholding(
-                    &["config", "set", setting, value, "--confirm"],
-                    "",
-                    &[value],
-                ),
-                setting,
-            )?;
+            let set = core.agreed(&["settings", "set", &format!("{setting}={value}")]);
+            held(&set, setting)?;
+            if set.said.pointer(APPLIED) != Some(&serde_json::Value::Bool(true)) {
+                return Err(format!("{setting} was not applied:\n{}", set.printed));
+            }
         }
         Ok(())
     }

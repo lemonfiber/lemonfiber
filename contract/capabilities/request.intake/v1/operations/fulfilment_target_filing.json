@@ -1,0 +1,183 @@
+{
+  "post": {
+    "operationId": "fulfilment_target_filing",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "Endpoint": {
+                "additionalProperties": false,
+                "description": "Where the request service reaches a curator: a host, a port, and the path it answers\nunder there.",
+                "properties": {
+                  "base": {
+                    "description": "The path the curator answers under at that host: empty where it answers at the\nroot, and a route of its own where something in front of it answers for\nseveral.",
+                    "type": "string"
+                  },
+                  "host": {
+                    "description": "The host.",
+                    "type": "string"
+                  },
+                  "port": {
+                    "description": "The port.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "host",
+                  "port",
+                  "base"
+                ],
+                "type": "object"
+              },
+              "Kind": {
+                "description": "The two kinds of video a household files by resolution.",
+                "oneOf": [
+                  {
+                    "const": "tv",
+                    "description": "Television: series, seasons and episodes.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "movies",
+                    "description": "Film.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "RegisteredTarget": {
+                "additionalProperties": false,
+                "description": "A curator the request service already holds, with the identifier it gave it.\n\nRead back so one already registered can be told from an absent one — matched by\nthe endpoint it reaches rather than by its label, the way a download client is,\nso an operator who renamed it is not handed a duplicate.",
+                "properties": {
+                  "at": {
+                    "$ref": "#/$defs/Endpoint",
+                    "description": "Where it is reached."
+                  },
+                  "id": {
+                    "description": "The identifier the request service assigned.",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The key the request service presents there.",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "$ref": "#/$defs/Kind",
+                    "description": "The kind of video the list it is in fetches."
+                  }
+                },
+                "required": [
+                  "id",
+                  "at",
+                  "key",
+                  "kind"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "held": {
+                "$ref": "#/$defs/RegisteredTarget",
+                "description": "The port's `held`."
+              }
+            },
+            "required": [
+              "held"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "QualityProfile": {
+                  "additionalProperties": false,
+                  "description": "One of the quality profiles a service holds, as the request service needs to\nname it.\n\nBoth halves are carried because the request service wants both: the identifier\nit will send, and the name it will show. Reading the name back rather than\nassuming it means an operator who renamed a profile still sees their own word.",
+                  "properties": {
+                    "id": {
+                      "description": "The identifier the service assigned.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "What the operator calls it.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "The quality profile a curator the request service holds fetches requests at, and the\nroot folder it files them into, as the request service names them.",
+              "properties": {
+                "folder": {
+                  "description": "Where what it fetches is filed.",
+                  "type": "string"
+                },
+                "profile": {
+                  "$ref": "#/$defs/QualityProfile",
+                  "description": "The quality profile requests are fetched at."
+                }
+              },
+              "required": [
+                "profile",
+                "folder"
+              ],
+              "title": "TargetFiling",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 2
+  }
+}

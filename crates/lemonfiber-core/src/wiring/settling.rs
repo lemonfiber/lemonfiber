@@ -79,9 +79,11 @@ fn origins(held: &[Claimant]) -> BTreeMap<String, Origin> {
 }
 
 /// What one ask comes to, given its claimants and whatever has been chosen among
-/// everything `installed`, `trusted` holding the plugins that are first-party.
+/// everything `installed`, `trusted` holding the plugins that are first-party: a curator
+/// the operator chose stands in for every claimant [`super::curating::passed_over`] names,
+/// which the ask then reaches in no case.
 fn asked(
-    wiring: &Wiring,
+    (manifest, wiring): (&Manifest, &Wiring),
     capability: &str,
     held: &[Claimant],
     chosen: &Chosen,
@@ -91,8 +93,31 @@ fn asked(
     if chosen.declines(capability) {
         return (Vec::new(), Settled::Declined { over: names });
     }
+    let stood_in = super::curating::passed_over(
+        manifest,
+        (installed, trusted),
+        capability,
+        chosen.filler(capability),
+        &names,
+    );
+    let held: Vec<Claimant> = held
+        .iter()
+        .filter(|one| !stood_in.contains(&one.service))
+        .cloned()
+        .collect();
+    let names: Vec<String> = held.iter().map(|one| one.service.clone()).collect();
     if wiring.each && !names.is_empty() {
-        return (names, Settled::Each);
+        if stood_in.is_empty() {
+            return (names, Settled::Each);
+        }
+        return (
+            names,
+            Settled::Chosen {
+                whose: Whose::Operator,
+                why: chosen.why(capability).map(str::to_owned),
+                over: stood_in,
+            },
+        );
     }
 
     let picked = chosen
@@ -110,7 +135,7 @@ fn asked(
                 .as_deref()
                 .map(|service| (service, Whose::Stack, wiring.why.clone()))
         })
-        .filter(|_| names.len() > 1)
+        .filter(|_| names.len() > 1 || !stood_in.is_empty())
         .and_then(|(service, whose, why)| {
             answering(installed, trusted, &names, service).map(|service| (service, whose, why))
         });
@@ -124,6 +149,7 @@ fn asked(
                 over: names
                     .iter()
                     .filter(|one| **one != service)
+                    .chain(&stood_in)
                     .cloned()
                     .collect(),
             },
@@ -131,7 +157,7 @@ fn asked(
         // Nobody chose, so the claimants answer for themselves — through the one
         // function that decides what a set of claims comes to, rather than through a
         // second opinion about it kept here.
-        None => match fills(held) {
+        None => match fills(&held) {
             Filling::By { service } => (vec![service], Settled::Outright),
             Filling::Contested { claimants } => (Vec::new(), Settled::Contested { claimants }),
             Filling::Unfilled => (Vec::new(), Settled::Unfilled),
@@ -143,7 +169,7 @@ fn asked(
 /// it claims, and otherwise the adapter in front of it that the first-party plugin moved
 /// in its place brings, which stands where it stood. Another plugin's service fronting
 /// it is never credited with the choice.
-fn answering(
+pub(super) fn answering(
     installed: &[Installed],
     trusted: &[FirstParty],
     names: &[String],
@@ -280,7 +306,13 @@ fn reached(
         (capability, &ask.narrowed_to()),
         trusted,
     );
-    let (services, settled) = asked(wiring, capability, &held, chosen, (installed, trusted));
+    let (services, settled) = asked(
+        (manifest, wiring),
+        capability,
+        &held,
+        chosen,
+        (installed, trusted),
+    );
     let (services, settled) = match ask.native.as_ref() {
         Some(apis) => in_native(installed, &services, settled, apis),
         None => (services, settled),

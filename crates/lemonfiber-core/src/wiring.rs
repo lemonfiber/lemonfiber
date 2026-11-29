@@ -25,14 +25,15 @@ use serde::Serialize;
 
 use crate::error::codes::plugin::UNRECORDED;
 use crate::error::codes::wire::{
-    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, NOTHING_ASKS, NO_SUCH_FILLER, UNREASONABLE,
-    VPN_DECLINED,
+    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NOTHING_ASKS, NO_SUCH_FILLER,
+    UNREASONABLE, VPN_DECLINED,
 };
 use crate::error::Code;
 use crate::instant::Instant;
 
 mod carrying;
 mod chosen;
+mod curating;
 mod fillers;
 mod handing;
 mod replacing;
@@ -60,7 +61,7 @@ pub const UNREAD: [&[Code]; 2] = [&crate::stack::FAILURES, &[UNRECORDED]];
 /// an answer to a moved reading is.
 ///
 /// Listed so a client can name each one and read its status before it meets it.
-pub const REFUSED: [Code; 7] = [
+pub const REFUSED: [Code; 8] = [
     NO_SUCH_FILLER,
     CANNOT_FILL,
     ALREADY_FILLS,
@@ -68,6 +69,7 @@ pub const REFUSED: [Code; 7] = [
     CHOICE_UNWRITABLE,
     UNREASONABLE,
     VPN_DECLINED,
+    MEDIA_SHARED,
 ];
 
 /// The setting holding which service the operator chose to fill a capability.
@@ -281,6 +283,19 @@ pub enum Refused {
     /// whatever is chosen.
     #[error("torrents run without a VPN, so nothing fills {0}")]
     VpnDeclined(String),
+    /// Another curator files one of the chosen curator's media types and one it does not,
+    /// so the chosen one can neither stand in for it nor run beside it.
+    #[error("{other} files {} as {service} does, and {} besides", .both.join(", "), .only.join(", "))]
+    SharesMedia {
+        /// The curator chosen.
+        service: String,
+        /// The curator filing media both file and media only it files.
+        other: String,
+        /// The media types both file.
+        both: Vec<String>,
+        /// The media types only `other` files.
+        only: Vec<String>,
+    },
 }
 
 /// One service standing in for another, worked out before anything is written.
@@ -349,18 +364,28 @@ pub fn substitute(
     if !brought && !manifest.services.iter().any(|one| one.id == service) {
         return Err(Refused::NoSuchService(service.to_owned()));
     }
-    if !claimants(
+    let claiming: Vec<String> = claimants(
         manifest,
         installed,
         (capability, &[]),
         crate::plugin::first_party::EMBEDDED,
     )
-    .iter()
-    .any(|one| one.service == service)
-    {
+    .into_iter()
+    .map(|one| one.service)
+    .collect();
+    if !claiming.iter().any(|one| one == service) {
         return Err(Refused::DoesNotProvide {
             service: service.to_owned(),
             capability: capability.to_owned(),
+        });
+    }
+    if let Some(shared) = curating::straddling(manifest, installed, capability, service, &claiming)
+    {
+        return Err(Refused::SharesMedia {
+            service: service.to_owned(),
+            other: shared.service,
+            both: shared.both,
+            only: shared.only,
         });
     }
 
@@ -397,10 +422,19 @@ pub fn substitute(
         .map(|one| (one.by, one.capability))
         .collect();
 
-    let leaves_behind = was
-        .as_deref()
-        .map(|was| carrying::left_behind(manifest, installed, capability, was, service))
-        .unwrap_or_default();
+    let stops: Vec<String> = left_out
+        .iter()
+        .filter(|part| !out.contains(part))
+        .cloned()
+        .collect();
+    let leaving: Vec<&str> =
+        was.as_deref()
+            .into_iter()
+            .chain(stops.iter().map(String::as_str).filter(|part| {
+                Some(*part) != was.as_deref() && claiming.iter().any(|one| one == part)
+            }))
+            .collect();
+    let leaves_behind = carrying::left_by(manifest, installed, capability, &leaving, service);
     Ok(Substitution {
         capability: capability.to_owned(),
         was,
@@ -410,11 +444,7 @@ pub fn substitute(
             .into_iter()
             .filter(|one| !standing.contains(&(one.by.clone(), one.capability.clone())))
             .collect(),
-        stops: left_out
-            .iter()
-            .filter(|part| !out.contains(part))
-            .cloned()
-            .collect(),
+        stops,
         starts: out
             .iter()
             .filter(|part| !left_out.contains(part))

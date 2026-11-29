@@ -1,4 +1,4 @@
-use lemonfiber_ports::service::{Protocol, QualityProfile};
+use lemonfiber_ports::service::{Protocol, QualityProfile, TargetFiling};
 
 use super::*;
 
@@ -101,6 +101,17 @@ async fn a_request_service_holds_nothing_beyond_its_setup() {
     assert!(service.add_fulfilment_target(&wanted).await.is_ok());
     assert!(service
         .move_fulfilment_target(&target, &at(), "key")
+        .await
+        .is_ok());
+    assert!(service.fulfilment_target_filing(&target).await.is_err());
+    assert!(service
+        .refile_fulfilment_target(
+            &target,
+            &TargetFiling {
+                profile: wanted.profile.clone(),
+                folder: wanted.folder.clone(),
+            },
+        )
         .await
         .is_ok());
     assert!(service.minted_as().await.is_ok_and(|name| name == "Seerr"));

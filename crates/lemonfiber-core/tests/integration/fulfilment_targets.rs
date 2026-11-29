@@ -12,9 +12,9 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::Journal;
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{
-    Endpoint, FulfilmentTarget, QualityProfile, RegisteredTarget,
+    Endpoint, FulfilmentTarget, QualityProfile, RegisteredTarget, TargetFiling,
 };
-use lemonfiber_core::seed::{wire_fulfilment_targets, State};
+use lemonfiber_core::seed::{wire_fulfilment_targets, Fetchable, State};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::adapted::refused;
 use lemonfiber_testing::requests::{
@@ -40,6 +40,37 @@ fn curator() -> FulfilmentTarget {
         },
         folder: "/data/media/tv".to_owned(),
     }
+}
+
+/// Every quality profile and folder the curator holds: the one it is handed over at, and
+/// one more of each.
+fn fetchable() -> Fetchable {
+    Fetchable {
+        kind: Kind::Tv,
+        profiles: vec![curator().profile.id, 6],
+        folders: vec![curator().folder, "/data/media/anime".to_owned()],
+    }
+}
+
+/// A target fetching at `profile`, named `name`, into `folder`.
+fn filing(profile: u32, name: &str, folder: &str) -> TargetFiling {
+    TargetFiling {
+        profile: QualityProfile {
+            id: profile,
+            name: name.to_owned(),
+        },
+        folder: folder.to_owned(),
+    }
+}
+
+/// The profile and folder the curator is handed over at.
+fn curator_filing() -> TargetFiling {
+    filing(4, "HD-1080p", "/data/media/tv")
+}
+
+/// What the operator chose in the request service, which the curator holds.
+fn chosen() -> TargetFiling {
+    filing(6, "Ultra-HD", "/data/media/anime")
 }
 
 /// The curator as the request service lists it, held at `at` under `key`.
@@ -70,11 +101,24 @@ fn holding(
     written: Answer,
     tested: Answer,
 ) -> (contract::Adapter, Arc<Fake>) {
+    filed(listed, written, tested, answered(&chosen()))
+}
+
+/// A request service as [`holding`] says, answering what a target fetches at as `filing`
+/// says.
+fn filed(
+    listed: &[RegisteredTarget],
+    written: Answer,
+    tested: Answer,
+    filing: Answer,
+) -> (contract::Adapter, Arc<Fake>) {
     let listed = answered(&listed);
     service(vec![
         (intake("fulfilment_targets"), vec![listed.clone(), listed]),
         (intake("add_fulfilment_target"), vec![written.clone()]),
-        (intake("move_fulfilment_target"), vec![written]),
+        (intake("move_fulfilment_target"), vec![written.clone()]),
+        (intake("refile_fulfilment_target"), vec![written]),
+        (intake("fulfilment_target_filing"), vec![filing]),
         (intake("test_fulfilment_target"), vec![tested]),
     ])
 }
@@ -103,6 +147,7 @@ async fn passed(
     wire_fulfilment_targets(
         request_service,
         wanted,
+        &[fetchable()],
         &mut journal,
         Instant::from_seconds(1_787_875_200),
         rehearsing,
@@ -131,6 +176,7 @@ fn written(http: &Fake) -> bool {
     http.requests().iter().any(|asked| {
         asked.url.ends_with(intake("add_fulfilment_target"))
             || asked.url.ends_with(intake("move_fulfilment_target"))
+            || asked.url.ends_with(intake("refile_fulfilment_target"))
     })
 }
 
@@ -151,7 +197,8 @@ async fn a_curator_the_request_service_lacks_is_handed_over() {
     );
 }
 
-/// One already there is left exactly as it is.
+/// One already there, fetching at a profile and into a folder the curator holds, is left
+/// exactly as it is.
 ///
 /// Matched by where it is reached rather than by name, so an operator who renamed it is
 /// not handed a second copy of the same service — and never rewritten, so whatever they
@@ -339,4 +386,148 @@ async fn a_target_the_request_service_cannot_reach_is_not_wired() {
         matches!(states.first(), Some(State::Failed { detail }) if detail.starts_with("the request service's own test of the target failed: ")),
         "{states:?}"
     );
+}
+
+/// A target held at a profile its curator does not hold, as after another curator came to
+/// fulfil its media type, fetches at the one a new registration is given, and keeps the
+/// folder it holds that the curator holds too.
+#[tokio::test]
+async fn a_target_at_a_profile_its_curator_lacks_takes_the_curators_and_keeps_a_folder_it_holds() {
+    let before = filing(1, "Any", "/data/media/anime");
+    let (request_service, http) = filed(&[held_directly()], taken(), taken(), answered(&before));
+
+    let states = wire(&request_service, &[curator()]).await;
+
+    assert_eq!(states, vec![State::Wired], "{states:?}");
+    let sent = http.requests();
+    assert_eq!(
+        told::<RegisteredTarget>(&sent, "refile_fulfilment_target", "held"),
+        vec![held_directly()]
+    );
+    assert_eq!(
+        told::<TargetFiling>(&sent, "refile_fulfilment_target", "filing"),
+        vec![TargetFiling {
+            folder: "/data/media/anime".to_owned(),
+            ..curator_filing()
+        }]
+    );
+}
+
+/// A target filing into a folder its curator does not hold files into the curator's, and
+/// keeps the profile it holds that the curator holds too.
+#[tokio::test]
+async fn a_target_filing_into_a_folder_its_curator_lacks_takes_the_curators() {
+    let before = filing(6, "Ultra-HD", "/data/media/series");
+    let (request_service, http) = filed(&[held_directly()], taken(), taken(), answered(&before));
+
+    let states = wire(&request_service, &[curator()]).await;
+
+    assert_eq!(states, vec![State::Wired], "{states:?}");
+    assert_eq!(
+        told::<TargetFiling>(&http.requests(), "refile_fulfilment_target", "filing"),
+        vec![filing(6, "Ultra-HD", "/data/media/tv")]
+    );
+}
+
+/// A target moved in place is held to what its curator holds as well.
+#[tokio::test]
+async fn a_target_moved_in_place_takes_the_curators_profile_where_it_holds_another() {
+    let before = filing(1, "Any", "/data/media/tv");
+    let (request_service, http) = filed(&[held_directly()], taken(), taken(), answered(&before));
+
+    let states = wire(&request_service, &[gated()]).await;
+
+    assert_eq!(states, vec![State::Wired], "{states:?}");
+    let sent = http.requests();
+    assert_eq!(
+        told::<Endpoint>(&sent, "move_fulfilment_target", "at"),
+        vec![gated().at]
+    );
+    assert_eq!(
+        told::<TargetFiling>(&sent, "refile_fulfilment_target", "filing"),
+        vec![curator_filing()]
+    );
+}
+
+/// A rehearsal says what the target fetches at and what it would, and writes nothing.
+#[tokio::test]
+async fn a_rehearsed_refiling_says_both_and_writes_nothing() {
+    let before = filing(1, "Any", "/data/media/tv");
+    let (request_service, http) = filed(&[held_directly()], taken(), taken(), answered(&before));
+
+    let states = would_wire(&request_service, &[curator()]).await;
+
+    assert_eq!(
+        states,
+        vec![State::WouldWire {
+            yours: Some("fetching at Any into /data/media/tv".to_owned()),
+            ours: Some("fetching at HD-1080p into /data/media/tv".to_owned()),
+        }],
+        "{states:?}"
+    );
+    assert!(!written(&http), "a rehearsal refiled the target");
+}
+
+/// A request service that does not offer reading what a target fetches at leaves it as it
+/// holds it.
+#[tokio::test]
+async fn a_request_service_not_offering_the_filing_leaves_the_target_as_it_is() {
+    let (request_service, http) = filed(
+        &[held_directly()],
+        taken(),
+        taken(),
+        refused(Refusal::Unsupported),
+    );
+
+    let states = wire(&request_service, &[curator()]).await;
+
+    assert_eq!(states, vec![State::AlreadyWired], "{states:?}");
+    assert!(!written(&http));
+}
+
+/// A filing that cannot be read, or a refiling the request service refuses, is reported
+/// rather than called done.
+#[tokio::test]
+async fn a_filing_unread_or_a_refiling_refused_is_reported() {
+    let (request_service, _) = filed(&[held_directly()], taken(), taken(), refusing());
+    let unread = wire(&request_service, &[curator()]).await;
+
+    let before = filing(1, "Any", "/data/media/tv");
+    let (request_service, _) = filed(&[held_directly()], refusing(), taken(), answered(&before));
+    let refused = wire(&request_service, &[curator()]).await;
+
+    for states in [unread, refused] {
+        assert!(
+            matches!(states.first(), Some(State::Failed { .. })),
+            "{states:?}"
+        );
+    }
+}
+
+/// A curator the pass was told nothing about is not held to anything.
+#[tokio::test]
+async fn a_target_whose_curator_holds_nothing_known_is_not_refiled() {
+    let (request_service, http) = filed(
+        &[held_directly()],
+        taken(),
+        taken(),
+        answered(&filing(1, "Any", "/elsewhere")),
+    );
+    let mut journal = Journal::new();
+
+    let states: Vec<State> = wire_fulfilment_targets(
+        &request_service,
+        &[curator()],
+        &[],
+        &mut journal,
+        Instant::from_seconds(1_787_875_200),
+        false,
+    )
+    .await
+    .into_iter()
+    .map(|wiring| wiring.state)
+    .collect();
+
+    assert_eq!(states, vec![State::AlreadyWired], "{states:?}");
+    assert!(!written(&http));
 }

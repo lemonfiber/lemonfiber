@@ -12,16 +12,16 @@
 //! not an omission, but the same rule applied: a curator that cannot fulfil a request
 //! is not offered as somewhere to send one.
 
-use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_manifest::Service;
 
 use super::connecting::{pairings, Cleared, Connection};
 use super::Ctx;
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    Client as _, Endpoint, FulfilmentTarget, QualityProfile, RegisteredTarget, Requests,
+    Client as _, Endpoint, FulfilmentTarget, QualityProfile, RegisteredFolder, RegisteredTarget,
+    Requests,
 };
-use crate::seed::{State, Wiring};
+use crate::seed::{Fetchable, State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
 
 /// One curator the request service hands requests to: which it is, the service the
@@ -70,24 +70,37 @@ pub(super) fn fulfilling(fillers: &Fillers) -> Vec<Fulfils<'_>> {
 /// or folder to name, is left out rather than registered half-configured — a target the
 /// request service holds but cannot fetch through is worse than one it does not hold,
 /// because the request is accepted either way and only the second is visibly missing.
+///
+/// What each curator holds beside them is read in the same pass, so a target the request
+/// service already holds keeps a profile and folder the curator holds and has one it does
+/// not replaced.
 async fn wanted_targets(
     ctx: &Ctx,
     fillers: &Fillers,
     curators: &[Fulfils<'_>],
     held: &[RegisteredTarget],
-) -> Vec<FulfilmentTarget> {
+) -> (Vec<FulfilmentTarget>, Vec<Fetchable>) {
     let mut wanted = Vec::new();
+    let mut fetchable = Vec::new();
     for fulfils in curators {
         let filler = fulfils.filler;
         let Some(client) = super::curating::curated(ctx, fillers, filler).await else {
             continue;
         };
-        let Some(profile) = first_profile(&client).await else {
+        let (Ok(profiles), Ok(folders)) =
+            (client.quality_profiles().await, client.root_folders().await)
+        else {
             continue;
         };
-        let Some(folder) = first_folder(&client).await else {
+        let (Some(profile), Some(folder)) = (first_profile(&profiles), first_folder(&folders))
+        else {
             continue;
         };
+        fetchable.push(Fetchable {
+            kind: fulfils.kind,
+            profiles: profiles.iter().map(|one| one.id).collect(),
+            folders: folders.into_iter().map(|one| one.path).collect(),
+        });
         wanted.push(FulfilmentTarget {
             name: filler.name.clone(),
             at: super::tokens::through_the_gate(super::tokens::route_of(fulfils.kind)),
@@ -98,7 +111,7 @@ async fn wanted_targets(
             folder,
         });
     }
-    wanted
+    (wanted, fetchable)
 }
 
 /// Where the request service holds `filler` from before it reached it at the route for its
@@ -120,19 +133,13 @@ fn from_before(filler: &Filler, kind: Kind, held: &[RegisteredTarget]) -> Option
 /// The first the curator reports, which is what setup wired: a stack with several is
 /// one the operator has arranged themselves, and the request service takes one
 /// default rather than choosing between them.
-async fn first_profile(client: &curate::Adapter) -> Option<QualityProfile> {
-    client.quality_profiles().await.ok()?.into_iter().next()
+fn first_profile(profiles: &[QualityProfile]) -> Option<QualityProfile> {
+    profiles.first().cloned()
 }
 
 /// Where what it fetches is filed — the first folder it reports, for the same reason.
-async fn first_folder(client: &curate::Adapter) -> Option<String> {
-    client
-        .root_folders()
-        .await
-        .ok()?
-        .into_iter()
-        .map(|folder| folder.path)
-        .next()
+fn first_folder(folders: &[RegisteredFolder]) -> Option<String> {
+    folders.first().map(|folder| folder.path.clone())
 }
 
 /// Hand the request service every curator this stack has that can fulfil a request.
@@ -191,7 +198,7 @@ async fn handed(
             .collect();
     }
     let held = requests.fulfilment_targets().await.unwrap_or_default();
-    let wanted = wanted_targets(ctx, fillers, curators, &held).await;
+    let (wanted, fetchable) = wanted_targets(ctx, fillers, curators, &held).await;
     if wanted.is_empty() {
         return Vec::new();
     }
@@ -200,6 +207,7 @@ async fn handed(
         fillers,
         requests.as_ref(),
         wanted,
+        &fetchable,
         &held,
     ))
     .await
@@ -209,11 +217,24 @@ async fn handed(
 const UNGATED: &str = "the request service reaches a curator only through the request gate, \
                        and the stack runs none";
 
-/// Hand the request service `wanted` as they are.
-async fn wired(ctx: &Ctx, requests: &dyn Requests, wanted: &[FulfilmentTarget]) -> Vec<Wiring> {
+/// Hand the request service `wanted` as they are, each fetching at what its curator holds
+/// as `fetchable` says.
+async fn wired(
+    ctx: &Ctx,
+    requests: &dyn Requests,
+    wanted: &[FulfilmentTarget],
+    fetchable: &[Fetchable],
+) -> Vec<Wiring> {
     let mut journal = crate::journal::Journal::new();
-    crate::seed::wire_fulfilment_targets(requests, wanted, &mut journal, ctx.stamp(), ctx.dry_run)
-        .await
+    crate::seed::wire_fulfilment_targets(
+        requests,
+        wanted,
+        fetchable,
+        &mut journal,
+        ctx.stamp(),
+        ctx.dry_run,
+    )
+    .await
 }
 
 /// Hand the request service `wanted` at the request gate, each under a token of its
@@ -223,6 +244,7 @@ async fn through_the_gate(
     fillers: &Fillers,
     requests: &dyn Requests,
     wanted: Vec<FulfilmentTarget>,
+    fetchable: &[Fetchable],
     held: &[RegisteredTarget],
 ) -> Vec<Wiring> {
     let Some(kept) = super::tokens::Kept::read(ctx, fillers).await else {
@@ -240,7 +262,7 @@ async fn through_the_gate(
     };
     let (gated, mut wirings) = kept.targets(ctx, wanted, held);
     if ctx.dry_run {
-        wirings.extend(wired(ctx, requests, &gated).await);
+        wirings.extend(wired(ctx, requests, &gated, fetchable).await);
         return wirings;
     }
     let presented: Vec<super::tokens::Presented> =
@@ -260,7 +282,7 @@ async fn through_the_gate(
             return wirings;
         }
     };
-    let told = wired(ctx, requests, &gated).await;
+    let told = wired(ctx, requests, &gated, fetchable).await;
     let holding: Vec<bool> = told
         .iter()
         .map(|wiring| matches!(wiring.state, State::Wired | State::AlreadyWired))

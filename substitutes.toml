@@ -18,12 +18,15 @@
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and runs unclaimed, so its arm proves install and the
 #                  reading that names it `Open` alone.
+#   settings       the settings the substitute is installed with, each one a service of
+#                  its plugin takes, as a value the setting takes. None where it names
+#                  none.
 #
 # A substitute the bundle offers is pinned at the revision the bundle offers it at. One
 # standing in for a curator is run live as a curator arm is, put in the curator's place
-# once the stack is first seeded. Medusa looks a series up under the operator's TheTVDB
-# key, the job's secret SUBSTITUTES_THETVDB_KEY (and SUBSTITUTES_THETVDB_PIN for a key
-# that needs one); its arm is skipped, saying so, where the key is not set.
+# once the stack is first seeded. Medusa looks a series it does not hold up on TVmaze,
+# which takes no key, so its arm turns that lookup on and reaches api.tvmaze.com: where
+# TVmaze does not answer, the household's request is refused and the arm fails.
 #
 # A challenge solver standing in is run live: the stack's indexer told the solver by its
 # seed alone and testing it, and the solver's adapter asked for a page out on the internet,
@@ -133,10 +136,11 @@ arm           = "library-curate-medusa"
 capability    = "library.curate"
 plugin        = "medusa"
 origin        = "https://github.com/lemonfiber/plugin-medusa"
-revision      = "cdf434327984ef281d86fe7aee931bc32ab3e869"
+revision      = "3cc353f15983a571c950c5085b3cd89f6e880c77"
 stands_in_for = "sonarr"
 media_type    = "tv"
 claimed       = true
+settings      = { "medusa:thetvdb-lookup" = "tvmaze" }
 
 [[substitute]]
 arm           = "indexer-proxy"

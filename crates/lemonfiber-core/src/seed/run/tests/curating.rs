@@ -671,3 +671,55 @@ async fn the_moved_book_curator_is_seeded_its_folder_and_clients_over_its_contra
         vec![("sabnzbd", "books"), ("gluetun", "books")]
     );
 }
+
+/// Two curators of series and one of films behind a subtitle finder asking every curator,
+/// as `chosen` settles them.
+fn two_series_curators(chosen: &str) -> crate::wiring::Fillers {
+    use crate::test_support::{a_curator, asking_every};
+    lemonfiber_manifest::Manifest::from_toml(
+        "schema_version = 1\nstack_version = \"0.1.0\"\nmin_cli_version = \"0.1.0\"\n",
+    )
+    .map(|manifest| {
+        crate::wiring::Fillers::of(
+            &manifest,
+            &[
+                a_curator("sonarr", &["tv"]),
+                a_curator("radarr", &["movies"]),
+                a_curator("medusa", &["tv"]),
+                asking_every(
+                    "finder",
+                    lemonfiber_contract::capabilities::library::curate::CAPABILITY,
+                ),
+            ],
+            &crate::wiring::Chosen::read(Some(chosen)),
+            Some(stack_root()),
+        )
+    })
+    .unwrap_or_default()
+}
+
+/// Two curators of series share the series folder until the operator chooses one, and
+/// the one passed over is no curator the seed wires; the curator of films is one either
+/// way.
+#[test]
+fn a_curator_passed_over_for_its_media_leaves_its_folder_to_the_one_chosen() {
+    let unchosen = two_series_curators("");
+    let curating = curators(&unchosen);
+    assert_eq!(
+        super::super::curating::contested(&curating)
+            .into_values()
+            .collect::<Vec<_>>(),
+        vec![vec![
+            "medusa the stand-in".to_owned(),
+            "sonarr the stand-in".to_owned()
+        ]]
+    );
+
+    let chosen = two_series_curators("library.curate=medusa-adapter");
+    let curating = curators(&chosen);
+    assert_eq!(
+        curating.iter().map(|one| one.id()).collect::<Vec<_>>(),
+        vec!["radarr", "medusa"]
+    );
+    assert!(super::super::curating::contested(&curating).is_empty());
+}

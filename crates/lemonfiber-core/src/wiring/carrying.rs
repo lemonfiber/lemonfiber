@@ -60,6 +60,27 @@ pub fn left_behind(
         .collect()
 }
 
+/// Every kind [`left_behind`] names for each part holding one of `leaving`, each kind once.
+#[must_use]
+pub fn left_by(
+    manifest: &Manifest,
+    installed: &[Installed],
+    capability: &str,
+    leaving: &[&str],
+    now: &str,
+) -> Vec<LeftBehind> {
+    let mut left: Vec<LeftBehind> = Vec::new();
+    for held in leaving
+        .iter()
+        .flat_map(|was| left_behind(manifest, installed, capability, was, now))
+    {
+        if !left.contains(&held) {
+            left.push(held);
+        }
+    }
+    left
+}
+
 /// The contract this build speaks for `capability`, where it names one.
 fn contract(capability: &str) -> Option<lemonfiber_contract::Capability> {
     lemonfiber_contract::capabilities::all()

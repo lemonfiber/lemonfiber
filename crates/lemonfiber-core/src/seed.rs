@@ -61,7 +61,7 @@ pub(crate) use services::{
 };
 pub use services::{
     wire_applications, wire_fulfilment_targets, wire_household_telling, wire_media_server_admin,
-    wire_request_identity, wire_request_source, Keep, IDENTITY,
+    wire_request_identity, wire_request_source, Fetchable, Keep, IDENTITY,
 };
 pub use taking_back::{folded, kept, take_back_clients, TakenBack};
 

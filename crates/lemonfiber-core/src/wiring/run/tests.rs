@@ -539,3 +539,22 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
 
 mod parting;
 mod regenerating;
+
+/// A curator another files some of its media beside is refused under its own code, naming
+/// the other curator and both sets of media, and saying nothing was changed.
+#[test]
+fn a_curator_sharing_media_with_another_is_refused_naming_both_sets() {
+    let problem = super::problem(&crate::wiring::Refused::SharesMedia {
+        service: "series-adapter".to_owned(),
+        other: "both-adapter".to_owned(),
+        both: vec!["tv".to_owned()],
+        only: vec!["movies".to_owned()],
+    });
+    assert!(crate::wiring::REFUSED.contains(&problem.code));
+    assert_eq!(problem.code.as_str(), "WIRE-9");
+    assert_eq!(
+        problem.summary,
+        "both-adapter files tv as series-adapter does, and movies besides"
+    );
+    assert!(problem.meaning.starts_with("Nothing was changed."));
+}

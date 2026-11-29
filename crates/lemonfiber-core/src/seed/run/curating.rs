@@ -74,11 +74,11 @@ async fn over(ctx: &Ctx, answering: &Filler) -> Option<curate::Adapter> {
 }
 
 /// Every service that files media and is asked over `library.curate`, itself or through
-/// the adapter in front of it.
+/// the adapter in front of it, but each the operator's choices take out of its form.
 pub(crate) fn curators(fillers: &Fillers) -> Vec<Curator<'_>> {
     fillers
         .services()
-        .filter(|filler| !filler.media_types.is_empty())
+        .filter(|filler| !filler.media_types.is_empty() && !fillers.passed_over(filler))
         .filter_map(|named| {
             let answering = fillers.fronting(named).unwrap_or(named);
             answering

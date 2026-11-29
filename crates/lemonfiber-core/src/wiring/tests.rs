@@ -672,6 +672,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
 mod asking;
 mod carrying;
 mod contesting;
+mod curating;
 mod installed;
 mod moved;
 mod native;
