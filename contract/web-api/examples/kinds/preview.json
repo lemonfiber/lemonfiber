@@ -36,11 +36,11 @@
         "plugin": "request-gate"
       },
       {
-        "offer": "d6e032fd98369df997d7fcb9abff78b7-57534884-90bd3b5a-99edc6e7-d202ef8d",
+        "offer": "6d9a4525bfd23b0d5c018ceb008d4762-57534884-90bd3b5a-99edc6e7-d202ef8d",
         "plugin": "seerr"
       }
     ],
-    "offer": "9689d0c1",
+    "offer": "4725a815",
     "profiles": [
       "media",
       "notify"
