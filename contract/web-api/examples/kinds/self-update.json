@@ -12,7 +12,7 @@
     "offered": null,
     "owner": null,
     "replaceable": true,
-    "running": "0.17.0",
+    "running": "0.18.0",
     "standing": "check-failed",
     "untold": "The release list did not answer, or answered with nothing a version could be read out of. Nothing waits on it, and the next attempt is further off than the last one was."
   },
