@@ -16,7 +16,7 @@
           "name": "services.txt"
         },
         {
-          "body": "lemonfiber 0.17.0\nplatform MacOs",
+          "body": "lemonfiber 0.18.0\nplatform MacOs",
           "name": "platform.txt"
         },
         {
@@ -30,8 +30,8 @@
       ],
       "taken": {
         "at": 1893456000,
-        "lemonfiber": "0.17.0",
-        "stack": "0.17.0"
+        "lemonfiber": "0.18.0",
+        "stack": "0.18.0"
       },
       "terms": {
         "filenames": false,
