@@ -82,7 +82,7 @@ pub const SHOWN: Part = Part {
 
 /// The quality sync, proved through every curator's profiles held to the preset.
 pub const SYNCED: Part = Part {
-    forms: &["auto"],
+    forms: &["auto", "library"],
     connection: Connection::EachEnding("'s quality profiles"),
     serves: Serves::Held,
 };
