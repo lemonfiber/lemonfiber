@@ -4,7 +4,7 @@
 //! keeps what closes each one: who it was opened for, the channel, the id it is closed
 //! by, the paths it is served at with the live streams they name, the moment its passes
 //! are written to lapse at and when they lapse now, and for one opened for a browser, the
-//! device its session was opened for. No pass is kept. One whose pass lapsed unrenewed is
+//! device id its session is signed in under. No pass is kept. One whose pass lapsed unrenewed is
 //! closed by [`lapsed`], every minute while the web API is served and whenever the
 //! household is read, and a removed member's are closed at once; closing one opened for a
 //! browser ends its session too.
@@ -41,8 +41,8 @@ pub(crate) struct Open {
     pub(crate) issued: u64,
     /// When its passes lapse now, in seconds since the Unix epoch.
     pub(crate) lapses: u64,
-    /// The browser's device its session was opened for, where it was opened for a
-    /// browser.
+    /// The device id the session of a browser it was opened for is signed in under,
+    /// where it was opened for a browser.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) browser: Option<String>,
 }

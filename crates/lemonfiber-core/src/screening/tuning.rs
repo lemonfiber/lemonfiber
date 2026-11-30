@@ -20,7 +20,9 @@
 //! **A browser is given the transcoded playlist alone.** It is answered at the stack's
 //! front door, on a pass sealing a session opened on the member's own account for that
 //! browser, and only where a transcoding route names the live stream in its parameter,
-//! which is the one place the pass service hands the guard that session.
+//! which is the one place the pass service hands the guard that session. The session is
+//! opened under a device id the core derives from the member, the browser and the live
+//! stream, so closing it ends that session alone.
 
 mod guide;
 
@@ -291,7 +293,8 @@ async fn browsed(
         let _ = server.serve.untune(&opened.closes_by).await;
         return Ok(unlocated(Obstacle::new(UNPLACED, UNTRANSCODED)));
     };
-    let token = match browser::opened(server, member, device).await {
+    let signed_in_as = session_device(&member.id, device, &stream);
+    let token = match browser::opened(server, member, &signed_in_as).await {
         Ok(token) => token,
         Err(problem) => {
             let _ = server.serve.untune(&opened.closes_by).await;
@@ -308,7 +311,7 @@ async fn browsed(
         streams: vec![stream.clone()],
         issued: lapses,
         lapses,
-        browser: Some(device.to_owned()),
+        browser: Some(signed_in_as),
     };
     tuned::kept(ctx, open.clone());
     let session = Session {
@@ -371,6 +374,28 @@ async fn renewed(
     }
     tuned::renewed(ctx, &open.closes_by, lapses);
     Ok(located(&ready, member, &open, lapses))
+}
+
+/// How many bytes of the digest a browser's live session's device id is written from.
+const SESSION_DEVICE_BYTES: usize = 16;
+
+/// The device id a session for `member`'s browser `device` on the live stream `stream` is
+/// opened under: 32 lower-case hex digits of SHA-256 over the three, each with its length
+/// in front. Signing it out ends only the session the core opened for that live stream,
+/// never one another member holds on a device id they named.
+fn session_device(member: &str, device: &str, stream: &str) -> String {
+    let mut bound = Vec::new();
+    for field in [member, device, stream] {
+        bound.extend_from_slice(&(field.len() as u64).to_be_bytes());
+        bound.extend_from_slice(field.as_bytes());
+    }
+    let digest = ring::digest::digest(&ring::digest::SHA256, &bound);
+    crate::secret::render(
+        digest
+            .as_ref()
+            .get(..SESSION_DEVICE_BYTES)
+            .unwrap_or_default(),
+    )
 }
 
 /// Everything a live stream's location is built from.

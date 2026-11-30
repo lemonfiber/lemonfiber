@@ -14,6 +14,7 @@ use crate::model::TunedReport;
 use crate::pass::{File, Renewals, Session, SERVICE};
 use crate::ports::service::{Declared, LivePath, Tuned, Unrated};
 use crate::screening::tuned::{self, Open};
+use crate::screening::tuning::session_device;
 use crate::screening::tuning::tuned as asked;
 use crate::test_support::media;
 
@@ -138,7 +139,7 @@ async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a
         kept.iter()
             .map(|one| (one.browser.as_deref(), one.direct.as_deref()))
             .collect::<Vec<_>>(),
-        vec![(Some(DEVICE), None)]
+        vec![(Some(session_device("a7f3", DEVICE, STREAM).as_str()), None)]
     );
     let written = tuned::place(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())
@@ -202,4 +203,35 @@ async fn a_device_not_shaped_like_one_or_a_house_with_no_front_door_opens_nothin
     };
     assert!(report.unlocated.is_some());
     assert!(!was_asked(&transport, "tune"));
+}
+
+/// The bodies of the requests the media server was sent at `operation`.
+fn bodies(transport: &Transport, operation: &str) -> Vec<String> {
+    transport
+        .requests()
+        .into_iter()
+        .filter(|request| request.url.ends_with(&format!("/{operation}")))
+        .map(|request| request.body.unwrap_or_default())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_device_id_named_by_the_caller_is_never_the_one_signed_in_or_signed_out() {
+    let (ctx, transport) = reached("browser-named-device", true);
+    assert!(tuning(&ctx, in_the_browser()).await.is_some());
+    assert!(tuning(&ctx, Live::Stop(STREAM.to_owned())).await.is_some());
+
+    let derived = session_device("a7f3", DEVICE, STREAM);
+    for operation in ["signed_in", "sign_out"] {
+        let sent = bodies(&transport, operation);
+        assert_eq!(sent.len(), 1, "{operation}");
+        assert!(
+            sent.iter()
+                .all(|body| body.contains(&derived) && !body.contains(DEVICE)),
+            "{operation}: {sent:?}"
+        );
+    }
+    assert_ne!(derived, session_device("b8e4", DEVICE, STREAM));
+    assert_ne!(derived, session_device("a7f3", DEVICE, "ls2"));
+    assert!(crate::screening::a_device(&derived));
 }
