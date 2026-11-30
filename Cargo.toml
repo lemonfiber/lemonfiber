@@ -213,6 +213,9 @@ installers = ["shell"]
 # a register in `what_windows_is_waiting_on.rs`, held to this list by a test: the
 # target may be added here exactly when that register is empty.
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]
+# The Apple silicon build runs on macOS 15: dist's own default is the macOS 14 image,
+# which GitHub no longer runs.
+github-custom-runners = { aarch64-apple-darwin = "macos-15" }
 # No publish jobs: nothing is published to the Homebrew tap.
 publish-jobs = []
 # cargo-dist creates and PUBLISHES the GitHub Release on a tag. Governance
