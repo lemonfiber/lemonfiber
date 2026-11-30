@@ -489,9 +489,9 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over and that protocol's login, seeded, and `substitution` put in place once
-/// it is first seeded, seeded again and its adapters proved. Nothing where the household
-/// has no address to reach it at.
+/// it fetches over and that protocol's login, seeded, and each of `substitutions` put in
+/// place once it is first seeded, seeded again and each one's adapters proved. Nothing
+/// where the household has no address to reach it at.
 ///
 /// # Panics
 ///
@@ -500,7 +500,7 @@ fn started(
     root: &std::path::Path,
     forms: &[&str],
     (protocol, login): (&str, &[&str]),
-    substitution: Option<&Substitution>,
+    substitutions: &[Substitution],
 ) -> Option<Core> {
     let core = Core::beneath(root);
     let media = data_location(root);
@@ -542,10 +542,14 @@ fn started(
     up.extend(forms);
     step(&core.agreed(&up), "up");
     step(&core.run(&["seed"], ""), "seed");
-    if let Some(substitution) = substitution {
+    for substitution in substitutions {
         let made = substitution.made(&core);
         assert!(made.is_ok(), "{made:?}");
-        step(&core.run(&["seed"], ""), "seed after the substitution");
+    }
+    if !substitutions.is_empty() {
+        step(&core.run(&["seed"], ""), "seed after the substitutions");
+    }
+    for substitution in substitutions {
         step(
             &core.agreed(&["plugin", "prove", &substitution.plugin]),
             "conformance",
@@ -589,8 +593,8 @@ fn undone(core: &Core) {
 }
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as
-/// `downloads` says, and `substitution` put in place once it is first seeded; a download
-/// client standing in is paused and resumed once the grab is made.
+/// `downloads` says, and each of `substitutions` put in place once it is first seeded;
+/// each download client standing in is paused and resumed once the grab is made.
 ///
 /// # Panics
 ///
@@ -599,7 +603,7 @@ pub fn run(
     root: &std::path::Path,
     asked: &Asked,
     downloads: &Downloads,
-    substitution: Option<&Substitution>,
+    substitutions: &[Substitution],
 ) {
     let site = Site::serving(Release {
         title: asked.release.to_owned(),
@@ -611,13 +615,15 @@ pub fn run(
         root,
         asked.forms,
         (downloads.protocol, downloads.login),
-        substitution,
+        substitutions,
     ) else {
         return;
     };
-    let searching = substitution
-        .filter(|one| one.plugin == hydra::PLUGIN)
-        .map_or(INDEXER, |_| hydra::PLUGIN);
+    let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {
+        hydra::PLUGIN
+    } else {
+        INDEXER
+    };
     let gateway = gateway(searching);
     assert!(
         gateway.is_some(),
@@ -654,7 +660,7 @@ pub fn run(
         "no trace of {} reached a grab",
         asked.traced
     );
-    if let Some(substitution) = substitution.filter(|one| one.downloads()) {
+    for substitution in substitutions.iter().filter(|one| one.downloads()) {
         let client = providing(&substitution.plugin, &substitution.capability);
         assert!(client.is_some(), "{substitution:?}");
         if let Some(client) = client {

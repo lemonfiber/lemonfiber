@@ -89,6 +89,7 @@ jobs:
           - media-serve-emby
           - identity-source-emby
           - library-curate-medusa
+          - library-curate-medusa-with-nzbget
           - indexer-proxy
           - download-usenet
           - download-torrent

@@ -21,6 +21,9 @@
 #   settings       the settings the substitute is installed with, each one a service of
 #                  its plugin takes, as a value the setting takes. None where it names
 #                  none.
+#   with           the arm of a download client standing in that this arm puts in place
+#                  beside its own substitute, for a capability of its own. None where it
+#                  puts its substitute in place alone.
 #
 # A substitute the bundle offers is pinned at the revision the bundle offers it at. One
 # standing in for a curator is run live as a curator arm is, put in the curator's place
@@ -52,6 +55,11 @@
 # where it holds the household's members too it is chosen for that as well and a member invited
 # into it holds the title. A media server whose media type no household request is run for
 # is started with the library form alone.
+#
+# An arm putting a download client in place beside its curator (`F14-R33`) runs as a curator
+# arm does with both substitutes put in place once the stack is first seeded: the curator
+# standing in grabs the release through the client standing in, which the core then pauses
+# and resumes, reading it back stopped and then fetching.
 #
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
@@ -141,6 +149,18 @@ stands_in_for = "sonarr"
 media_type    = "tv"
 claimed       = true
 settings      = { "medusa:thetvdb-lookup" = "tvmaze" }
+
+[[substitute]]
+arm           = "library-curate-medusa-with-nzbget"
+capability    = "library.curate"
+plugin        = "medusa"
+origin        = "https://github.com/lemonfiber/plugin-medusa"
+revision      = "7cf59444d780610cb9cc9d969f8e8fde400ce124"
+stands_in_for = "sonarr"
+media_type    = "tv"
+claimed       = true
+settings      = { "medusa:thetvdb-lookup" = "tvmaze" }
+with          = "download-usenet"
 
 [[substitute]]
 arm           = "indexer-proxy"
