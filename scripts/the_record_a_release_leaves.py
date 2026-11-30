@@ -410,6 +410,30 @@ def markdown(record: dict, version: str) -> str:
     raise KeyError(version)
 
 
+# A link the renderer writes: text with no bracket in it, then an address.
+LINK = re.compile(r"\[([^\[\]]*)\]\((https?://[^()\s]+)\)")
+
+
+def referenced(page: str) -> str:
+    """The same page with each link's address written once, under it.
+
+    GitHub refuses a release body longer than 125,000 characters, and a release
+    citing many requirements links the same pages over and over: 0.18.0's notes
+    link 71 addresses 653 times. Written as references, the page renders the same
+    and carries each address once.
+    """
+    numbered: dict[str, int] = {}
+
+    def one(found: re.Match) -> str:
+        number = numbered.setdefault(found.group(2), len(numbered) + 1)
+        return f"[{found.group(1)}][{number}]"
+
+    body = LINK.sub(one, page)
+    if not numbered:
+        return page
+    return body.rstrip() + "\n\n" + "".join(f"[{number}]: {address}\n" for address, number in numbered.items())
+
+
 def heading(release_record: dict) -> str:
     """The release an entry belongs to, linked rather than merely named.
 
@@ -710,6 +734,20 @@ def self_test() -> int:
     if len(missed) != 1 or record["releases"][1]["version"] not in missed[0]:
         failures.append(f"a record two tags behind did not name the release it missed: {missed}")
 
+    # Written as references, a page links what it linked inline, each address
+    # once, and a page with nothing to link is left as it was.
+    twice = f"{page}\n- Again — [Clean uninstall · A6-R1]({uninstall.url})\n"
+    shown = referenced(twice)
+    definitions = dict(re.findall(r"^\[(\d+)\]: (\S+)$", shown, re.MULTILINE))
+    addresses = [address for _, address in LINK.findall(twice)]
+    inline = re.sub(r"\[([^\[\]]*)\]\[(\d+)\]", lambda m: f"[{m.group(1)}]({definitions[m.group(2)]})", shown)
+    if inline.split("\n\n[1]: ")[0] != twice.rstrip():
+        failures.append(f"the page written as references does not link what it linked: {shown}")
+    if sorted(definitions.values()) != sorted(set(addresses)) or len(addresses) <= len(definitions):
+        failures.append(f"the page written as references does not carry each address once: {shown}")
+    if referenced("no links here\n") != "no links here\n":
+        failures.append("a page with nothing to link was rewritten")
+
     for line in failures:
         print(f"self-test: {line}", file=sys.stderr)
     print("self-test: every claim holds." if not failures else "self-test: FAILED")
@@ -720,6 +758,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=pathlib.Path, help="a checkout of the lemonfiber spec")
     parser.add_argument("--markdown", metavar="VERSION", help="render one release from a record")
+    parser.add_argument("--references", action="store_true", help="with --markdown, write each link's address once")
     parser.add_argument("--requirement", metavar="ID", help="render one requirement's history")
     parser.add_argument("--check", type=pathlib.Path, metavar="DIRECTORY", help="the kept releases, against the tags")
     parser.add_argument("--write", type=pathlib.Path, metavar="DIRECTORY", help="write each release the directory lacks")
@@ -736,7 +775,8 @@ def main() -> int:
             continue
         try:
             given = assembled(kept(arguments.kept)) if arguments.kept else json.loads(sys.stdin.read())
-            sys.stdout.write(render(given, asked))
+            written = render(given, asked)
+            sys.stdout.write(referenced(written) if arguments.references else written)
         except KeyError:
             print(f"::error::the record holds no {missing} {asked}", file=sys.stderr)
             return 1
