@@ -274,7 +274,8 @@ VERIFY_ARGS = (
 VERIFIED = CLEANUP + f"""      # A dispatched run's provenance names `main`, and its second attestation the
       # tag's commit. Every artifact the release would carry is one the plan
       # names, matches its checksum and carries both, before the token that writes
-      # a release exists (OPS-R97).
+      # a release exists (OPS-R97). `dist` ends each checksum file with a blank
+      # line, which a strict check refuses, so that line is left out.
       - name: Every artifact is what this run built from the tag
         if: {WAS_DISPATCHED}
         env:
@@ -301,7 +302,7 @@ VERIFIED = CLEANUP + f"""      # A dispatched run's provenance names `main`, and
               exit 1
             fi
             case "$named" in
-              *.sha256 | sha256.sum) sha256sum --check --strict "$named" ;;
+              *.sha256 | sha256.sum) grep -v '^$' "$named" | sha256sum --check --strict - ;;
             esac
             gh attestation verify "$named" {VERIFY_ARGS} > /dev/null
             if ! gh attestation verify "$named" {VERIFY_ARGS} --predicate-type "$SOURCE_TYPE" --format json \\
@@ -514,8 +515,11 @@ def self_test() -> int:
         artifacts.mkdir()
         (artifacts / "a.tar.xz").write_text("built\n")
         digest = subprocess.run(["shasum", "-a", "256", str(artifacts / "a.tar.xz")], capture_output=True, text=True).stdout.split()[0]
-        (artifacts / "a.tar.xz.sha256").write_text(f"{digest} *a.tar.xz\n")
-        (artifacts / "dist-manifest.json").write_text(json.dumps({"artifacts": {"a.tar.xz": {}, "a.tar.xz.sha256": {}}}))
+        (artifacts / "a.tar.xz.sha256").write_text(f"{digest} *a.tar.xz\n\n")
+        (artifacts / "sha256.sum").write_text(f"{digest} *a.tar.xz\n\n")
+        (artifacts / "dist-manifest.json").write_text(
+            json.dumps({"artifacts": {"a.tar.xz": {}, "a.tar.xz.sha256": {}, "sha256.sum": {}}})
+        )
         want = {"tag": "v0.18.0", "commit": tagged, "main": main_commit, "run": "https://x/o/r/actions/runs/1"}
         made = {
             "RELEASE_TAG": "v0.18.0", "BUILT": tagged, "MAIN": main_commit, "RUN": want["run"], "REPO": "o/r",

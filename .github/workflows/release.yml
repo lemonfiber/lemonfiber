@@ -578,7 +578,8 @@ jobs:
       # A dispatched run's provenance names `main`, and its second attestation the
       # tag's commit. Every artifact the release would carry is one the plan
       # names, matches its checksum and carries both, before the token that writes
-      # a release exists (OPS-R97).
+      # a release exists (OPS-R97). `dist` ends each checksum file with a blank
+      # line, which a strict check refuses, so that line is left out.
       - name: Every artifact is what this run built from the tag
         if: ${{ needs.plan.outputs.dispatched == 'true' }}
         env:
@@ -609,7 +610,7 @@ jobs:
               exit 1
             fi
             case "$named" in
-              *.sha256 | sha256.sum) sha256sum --check --strict "$named" ;;
+              *.sha256 | sha256.sum) grep -v '^$' "$named" | sha256sum --check --strict - ;;
             esac
             gh attestation verify "$named" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref refs/heads/main --source-digest "$MAIN" --deny-self-hosted-runners > /dev/null
             if ! gh attestation verify "$named" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref refs/heads/main --source-digest "$MAIN" --deny-self-hosted-runners --predicate-type "$SOURCE_TYPE" --format json \
