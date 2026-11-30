@@ -33,8 +33,6 @@ pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
         .collect()
 }
 
-/// `services` brought up again on the project a change wrote, each one the engine created
-/// again waited on until it answers; why they could not be, where they could not.
 pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> {
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
@@ -59,18 +57,12 @@ pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> 
     if let Err(refused) = invocation.renewal.carried_out(ctx).await {
         return Some(refused.summary);
     }
-    let before = crate::app::engine::Containers::read(ctx).await;
     let said = match crate::app::engine::throttled::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })
     .await
     {
-        Ok(output) if output.succeeded() => {
-            if let Ok(manifest) = ctx.stack.manifest() {
-                crate::app::engine::recreated::answered(ctx, &manifest, &before).await;
-            }
-            None
-        }
+        Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(
             "the container engine would not recreate them: {}",
             refused.stderr.trim()

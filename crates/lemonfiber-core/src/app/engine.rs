@@ -30,7 +30,7 @@ pub(crate) use offered::{answering, restarted, switched, up};
 pub(crate) use parting::ran;
 mod preview;
 pub(crate) use preview::preview;
-pub(crate) mod recreated;
+mod recreated;
 mod remote;
 mod settling;
 mod status;

@@ -108,6 +108,10 @@ const GRABBED: [&str; 6] = [
     "available",
 ];
 
+/// How long a stack may take to settle once the substitutions are put in place, which
+/// recreate each service whose ask they move.
+const SETTLED_WITHIN: Duration = Duration::from_secs(5 * 60);
+
 /// How often a wait looks again.
 const LOOKING: Duration = Duration::from_secs(15);
 
@@ -566,7 +570,16 @@ fn started_with(
         assert!(made.is_ok(), "{made:?}");
     }
     if !substitutions.is_empty() {
-        step(&core.run(&["seed"], ""), "seed after the substitutions");
+        let mut seeded = None;
+        waited(SETTLED_WITHIN, || {
+            let ran = core.run(&["seed"], "");
+            let settled = ran.succeeded;
+            seeded = Some(ran);
+            settled
+        });
+        if let Some(seeded) = &seeded {
+            step(seeded, "seed after the substitutions");
+        }
     }
     for substitution in substitutions {
         step(
