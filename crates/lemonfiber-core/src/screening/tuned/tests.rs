@@ -2,7 +2,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::media::STUCK;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::{closed, kept, lapsed, read, renewed, theirs, Open};
+use super::{closed, kept, lapsed, read, renewed, theirs, Browsed, Open};
 use crate::app::Ctx;
 use crate::test_support::a_context;
 
@@ -92,7 +92,10 @@ async fn closing_a_live_stream_opened_for_a_browser_ends_its_session_first() {
     kept(
         &ctx,
         Open {
-            browser: Some("browser-device-1".to_owned()),
+            browser: Some(Browsed {
+                signed_in_as: "browser-device-1".to_owned(),
+                renewed_as: None,
+            }),
             ..open("a7f3", "ls1", 100)
         },
     );

@@ -1,6 +1,7 @@
 //! A channel opened for a member's browser: the transcoded playlist alone, at the stack's
-//! front door, on a pass sealing a session opened for that browser, closed with that
-//! session, and every reason nothing is located.
+//! front door, on a pass sealing a session opened for that browser, renewed by the name
+//! the pass service knows that pass by, closed with that session, and every reason nothing
+//! is located or renewed.
 
 use std::sync::Arc;
 
@@ -8,13 +9,13 @@ use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{answering_in_turn, code, ctx_over, evening, key, was_asked};
+use super::{answering_in_turn, code, ctx_over, evening, key, showing, was_asked};
 use crate::app::{Ctx, Live};
 use crate::model::TunedReport;
-use crate::pass::{File, Renewals, Session, SERVICE};
+use crate::pass::{renewed_as, File, Renewals, Renewed, Session, SERVICE};
 use crate::ports::service::{Declared, LivePath, Tuned, Unrated};
 use crate::screening::signed_in_as;
-use crate::screening::tuned::{self, Open};
+use crate::screening::tuned::{self, Browsed, Open};
 use crate::screening::tuning::tuned as asked;
 use crate::test_support::media;
 
@@ -56,6 +57,7 @@ fn reached(tag: &str, transcoding: bool) -> (Ctx, Arc<Transport>) {
         transcoding,
         media::answered(&Some(opened(TRANSCODED))),
         media::answered(&Some(token())),
+        Vec::new(),
     )
 }
 
@@ -68,15 +70,17 @@ fn opened(transcoded: &str) -> Tuned {
     }
 }
 
-/// Ada's household as [`reached`] has it, the media server answering a tune with `tune`
-/// and a sign-in with `signed_in`.
+/// Ada's household as [`reached`] has it, the media server answering a tune with `tune`,
+/// a sign-in with `signed_in`, and each of `first` before anything else.
 fn reached_answering(
     tag: &str,
     transcoding: bool,
     tune: Answer,
     signed_in: Answer,
+    first: Vec<(&'static str, Vec<Answer>)>,
 ) -> (Ctx, Arc<Transport>) {
-    let routes = vec![
+    let mut routes = first;
+    routes.extend([
         (
             media::serve("declared"),
             vec![media::answered(&declared(transcoding))],
@@ -85,18 +89,40 @@ fn reached_answering(
         (media::serve("untune"), vec![media::answered(&())]),
         (media::serve("signed_in"), vec![signed_in]),
         (media::serve("sign_out"), vec![media::answered(&())]),
-    ];
+    ]);
     let transport = answering_in_turn(Some(12), Unrated::LetThrough, &evening(), routes);
     let mut ctx = ctx_over(Arc::clone(&transport), tag).with_random(Arc::new(Chance::cycling()));
     crate::test_support::adapted::parts_recorded(&ctx);
     ctx.settings.household_domain = Some("home.lan".to_owned());
-    let pass = crate::app::project::directory(&ctx)
-        .unwrap_or_default()
-        .join("config")
-        .join(SERVICE);
+    let pass = configuration(&ctx);
     assert!(std::fs::create_dir_all(&pass).is_ok());
     assert!(std::fs::write(pass.join(File::Key.name()), key().written()).is_ok());
     (ctx, transport)
+}
+
+/// The pass service's configuration directory in `ctx`'s project.
+fn configuration(ctx: &Ctx) -> std::path::PathBuf {
+    crate::app::project::directory(ctx)
+        .unwrap_or_default()
+        .join("config")
+        .join(SERVICE)
+}
+
+/// The renewals the pass service reads in `ctx`'s project.
+fn renewals(ctx: &Ctx) -> Renewals {
+    std::fs::read_to_string(configuration(ctx).join(File::Renewals.name()))
+        .ok()
+        .and_then(|text| Renewals::read(&text).ok())
+        .unwrap_or_else(Renewals::none)
+}
+
+/// The pass the transcoded playlist at `transcoded` carries, where it is at the front door.
+fn pass_in(transcoded: &str) -> Option<String> {
+    transcoded
+        .strip_prefix("https://")
+        .and_then(|at| at.split_once(&format!("{TRANSCODED}&lfpass=")))
+        .filter(|(host, _)| host.ends_with(".home.lan"))
+        .map(|(_, pass)| pass.to_owned())
 }
 
 /// Kids, opened for Ada's browser.
@@ -133,12 +159,7 @@ async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a
     assert_eq!(report.stream.as_deref(), Some(STREAM));
     assert!(report.lapses.is_some());
     let transcoded = report.transcoded.unwrap_or_default();
-    let Some(pass) = transcoded
-        .strip_prefix("https://")
-        .and_then(|at| at.split_once(&format!("{TRANSCODED}&lfpass=")))
-        .filter(|(host, _)| host.ends_with(".home.lan"))
-        .map(|(_, pass)| pass.to_owned())
-    else {
+    let Some(pass) = pass_in(&transcoded) else {
         unreachable!("the playlist is at the front door with a pass: {transcoded}");
     };
     assert_eq!(
@@ -154,9 +175,15 @@ async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a
     let kept = kept(&ctx);
     assert_eq!(
         kept.iter()
-            .map(|one| (one.browser.as_deref(), one.direct.as_deref()))
+            .map(|one| (one.browser.clone(), one.direct.as_deref()))
             .collect::<Vec<_>>(),
-        vec![(Some(signed_in_as(&["a7f3", DEVICE, STREAM]).as_str()), None)]
+        vec![(
+            Some(Browsed {
+                signed_in_as: signed_in_as(&["a7f3", DEVICE, STREAM]),
+                renewed_as: renewed_as(&pass),
+            }),
+            None
+        )]
     );
     let written = tuned::place(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())
@@ -166,22 +193,123 @@ async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a
 }
 
 #[tokio::test]
-async fn a_live_stream_opened_for_a_browser_is_not_renewed_and_stopping_it_ends_its_session() {
-    let (ctx, transport) = reached("browser-stopped", true);
-    assert!(tuning(&ctx, in_the_browser()).await.is_some());
+async fn a_browser_s_pass_is_renewed_by_its_name_alone_and_stopping_it_ends_its_session() {
+    let (ctx, transport) = reached("browser-renewed", true);
+    let Some(opened) = tuning(&ctx, in_the_browser()).await else {
+        unreachable!("the channel opens");
+    };
+    let Some(pass) = opened.transcoded.as_deref().and_then(pass_in) else {
+        unreachable!("the playlist carries a pass: {opened:?}");
+    };
 
-    let renewal = tuning(&ctx, Live::Renew(STREAM.to_owned())).await;
+    let Some(renewal) = tuning(&ctx, Live::Renew(STREAM.to_owned())).await else {
+        unreachable!("the stream opened for Ada's browser is renewed");
+    };
+    let Some(lapses) = renewal.lapses else {
+        unreachable!("a renewal says when the pass lapses: {renewal:?}");
+    };
     assert_eq!(
-        renewal
-            .and_then(|report| report.unlocated)
-            .map(|why| why.code.to_string())
-            .as_deref(),
-        Some("PLAY-17")
+        (renewal.channel.as_str(), renewal.stream.as_deref()),
+        ("kids", Some(STREAM))
     );
+    assert_eq!(
+        (
+            renewal.transcoded,
+            renewal.direct,
+            renewal.fingerprint,
+            renewal.unlocated
+        ),
+        (None, None, None, None)
+    );
+    let written = renewals(&ctx);
+    assert_eq!(
+        written.passes.into_iter().collect::<Vec<_>>(),
+        vec![(
+            renewed_as(&pass).unwrap_or_default(),
+            Renewed {
+                member: "a7f3".to_owned(),
+                lapses,
+            }
+        )]
+    );
+    assert!(key()
+        .open_live(&pass, STREAM, lapses.saturating_sub(1), &renewals(&ctx))
+        .is_some());
+    assert_eq!(kept(&ctx).first().map(|open| open.lapses), Some(lapses));
+    let kept_text = tuned::place(&ctx)
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    assert!(!kept_text.contains(&token()) && !kept_text.contains(&pass));
+    assert_eq!(bodies(&transport, "signed_in").len(), 1);
+
     assert!(tuning(&ctx, Live::Stop(STREAM.to_owned())).await.is_some());
     assert!(was_asked(&transport, "sign_out"));
     assert!(was_asked(&transport, "untune"));
     assert!(kept(&ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_browser_s_renewal_rehearsed_or_with_nothing_to_renew_it_with_renews_nothing() {
+    for tag in [
+        "renew-browser-rehearsed",
+        "renew-browser-doorless",
+        "renew-browser-unanswered",
+        "renew-browser-unwritable",
+    ] {
+        let (mut ctx, _) = reached(tag, true);
+        assert!(tuning(&ctx, in_the_browser()).await.is_some(), "{tag}");
+        match tag {
+            "renew-browser-rehearsed" => ctx.dry_run = true,
+            "renew-browser-doorless" => ctx.settings.household_domain = None,
+            "renew-browser-unanswered" => {
+                for open in kept(&ctx) {
+                    let browser = open.browser.clone().map(|browsed| Browsed {
+                        renewed_as: None,
+                        ..browsed
+                    });
+                    tuned::kept(&ctx, Open { browser, ..open });
+                }
+            }
+            _ => {
+                let file = configuration(&ctx).join(File::Renewals.name());
+                let _ = std::fs::remove_file(&file);
+                assert!(std::fs::create_dir_all(&file).is_ok());
+            }
+        }
+        let Some(renewal) = tuning(&ctx, Live::Renew(STREAM.to_owned())).await else {
+            unreachable!("answered: {tag}");
+        };
+        assert_eq!(renewal.lapses, None, "{tag}");
+        let rehearsed = tag == "renew-browser-rehearsed";
+        assert_eq!(
+            (renewal.rehearsed, renewal.unlocated.is_some()),
+            (rehearsed, !rehearsed),
+            "{tag}: {renewal:?}"
+        );
+        assert!(renewals(&ctx).passes.is_empty(), "{tag}");
+    }
+}
+
+#[tokio::test]
+async fn a_browser_s_renewal_into_a_programme_outside_the_limits_is_refused() {
+    let (ctx, _) = reached_answering(
+        "renew-browser-refused",
+        true,
+        media::answered(&Some(opened(TRANSCODED))),
+        media::answered(&Some(token())),
+        vec![(
+            media::serve("channels"),
+            vec![
+                media::answered(&evening()),
+                media::answered(&[showing("kids", Some("18"))]),
+            ],
+        )],
+    );
+    assert!(tuning(&ctx, in_the_browser()).await.is_some());
+
+    let renewal = asked(&ctx, "Ada", Live::Renew(STREAM.to_owned())).await;
+    assert_eq!(code(renewal).as_deref(), Some("PLAY-2"));
+    assert!(renewals(&ctx).passes.is_empty());
 }
 
 #[tokio::test]
@@ -279,7 +407,8 @@ async fn a_server_with_no_live_tv_or_no_answer_to_the_tune_signs_nothing_in() {
         ),
         ("browser-tune-unanswered", media::unavailable(), "PLAY-5"),
     ] {
-        let (ctx, transport) = reached_answering(tag, true, tune, media::answered(&Some(token())));
+        let (ctx, transport) =
+            reached_answering(tag, true, tune, media::answered(&Some(token())), Vec::new());
         let refused = asked(&ctx, "Ada", in_the_browser()).await;
         assert_eq!(code(refused).as_deref(), Some(refusal), "{tag}");
         assert!(!was_asked(&transport, "signed_in"), "{tag}");
@@ -294,6 +423,7 @@ async fn a_session_the_server_will_not_open_closes_the_live_stream() {
         true,
         media::answered(&Some(opened(TRANSCODED))),
         media::unavailable(),
+        Vec::new(),
     );
     let refused = asked(&ctx, "Ada", in_the_browser()).await;
     assert_eq!(code(refused).as_deref(), Some("PLAY-5"));
@@ -310,6 +440,7 @@ async fn a_playlist_the_front_door_cannot_place_closes_the_live_stream_and_ends_
             "/media/0123{4567}/live.m3u8?LiveStreamId=ls1",
         ))),
         media::answered(&Some(token())),
+        Vec::new(),
     );
     let Some(report) = tuning(&ctx, in_the_browser()).await else {
         unreachable!("the channel is answered");

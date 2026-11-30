@@ -159,10 +159,18 @@ pub(crate) fn key(ctx: &Ctx) -> Option<Key> {
 /// Hold each of `passes`, issued to `member`, good until `lapses`, forgetting every
 /// renewal that lapsed by `now`; whether the pass service was told.
 pub(crate) fn renewed(ctx: &Ctx, passes: &[String], member: &str, lapses: u64) -> bool {
+    let names: Vec<String> = passes.iter().filter_map(|pass| renewed_as(pass)).collect();
+    held(ctx, &names, member, lapses)
+}
+
+/// Hold each pass the pass service renews by one of `names`, issued to `member`, good
+/// until `lapses`, forgetting every renewal that lapsed by `now`; whether the pass
+/// service was told.
+pub(crate) fn held(ctx: &Ctx, names: &[String], member: &str, lapses: u64) -> bool {
     let now = ctx.seconds();
     changed(ctx, |renewals| {
         renewals.passes.retain(|_, renewed| renewed.lapses > now);
-        for name in passes.iter().filter_map(|pass| renewed_as(pass)) {
+        for name in names.iter().cloned() {
             renewals.passes.insert(
                 name,
                 Renewed {
