@@ -14,6 +14,7 @@ mod browser;
 pub mod door;
 pub mod grants;
 pub mod guarded;
+mod signing;
 mod tuned;
 mod tuning;
 
@@ -29,6 +30,7 @@ use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedRepor
 use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
 use door::{placed, progressed};
+use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
 pub const REFUSALS: [Code; 12] = [
@@ -270,47 +272,6 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
         lasts_until,
         rehearsed: false,
     })
-}
-
-/// A new session on `member`'s own account under the device id `signed_in_as`, and its
-/// token.
-async fn signed_in(
-    server: &Media,
-    member: &Member,
-    signed_in_as: &str,
-) -> Result<String, Box<Problem>> {
-    server
-        .serve
-        .signed_in(&member.id, signed_in_as)
-        .await
-        .map_err(|_| unanswered())?
-        .ok_or_else(|| {
-            refused(
-                SIGNS_NO_DEVICE_IN,
-                "The media server signs no device in by code",
-            )
-        })
-}
-
-/// How many bytes of the digest a device id the core signs a session in under is
-/// written from.
-const SIGNED_IN_AS_BYTES: usize = 16;
-
-/// The device id the core signs a session in under for what `bound` names, the member
-/// first: 32 lower-case hex digits of SHA-256 over each, with its length in front.
-fn signed_in_as(bound: &[&str]) -> String {
-    let mut written = Vec::new();
-    for field in bound {
-        written.extend_from_slice(&(field.len() as u64).to_be_bytes());
-        written.extend_from_slice(field.as_bytes());
-    }
-    let digest = ring::digest::digest(&ring::digest::SHA256, &written);
-    crate::secret::render(
-        digest
-            .as_ref()
-            .get(..SIGNED_IN_AS_BYTES)
-            .unwrap_or_default(),
-    )
 }
 
 /// Record how far through one title `member` is, as their own progress.
