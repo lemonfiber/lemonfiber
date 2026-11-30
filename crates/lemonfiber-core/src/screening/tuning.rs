@@ -97,7 +97,7 @@ pub(super) async fn tuned(ctx: &Ctx, named: &str, live: Live) -> Result<TunedRep
         Live::Stop(stream) => {
             let open = theirs(ctx, &member, &stream)?;
             if !ctx.dry_run {
-                tuned::closed(ctx, server.serve.as_ref(), |one| {
+                tuned::closed(ctx, server.serve.as_ref(), &|one| {
                     one.closes_by == open.closes_by
                 })
                 .await;

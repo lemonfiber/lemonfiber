@@ -116,7 +116,7 @@ pub(crate) fn renewed(ctx: &Ctx, closes_by: &str, lapses: u64) {
 pub(crate) async fn closed<S: Tuning + Screening + ?Sized>(
     ctx: &Ctx,
     server: &S,
-    which: impl Fn(&Open) -> bool,
+    which: &(dyn Fn(&Open) -> bool + Sync),
 ) -> usize {
     let picked: Vec<Open> = read(ctx).into_iter().filter(|one| which(one)).collect();
     let mut gone = Vec::new();
@@ -150,7 +150,7 @@ pub(crate) async fn lapsed(ctx: &Ctx) -> usize {
         return 0;
     };
     match crate::app::targets::serving(ctx, &manifest).await {
-        Some(server) => closed(ctx, server.as_ref(), |one| one.lapses <= now).await,
+        Some(server) => closed(ctx, server.as_ref(), &|one| one.lapses <= now).await,
         None => 0,
     }
 }

@@ -365,7 +365,7 @@ pub(crate) async fn lapsed(ctx: &Ctx) {
 /// are theirs. Quietly nothing where there is no server to ask.
 pub(crate) async fn leaving(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, member: &str) {
     if let Some(server) = media(ctx, manifest).await {
-        tuned::closed(ctx, server.serve.as_ref(), |one| one.member == member).await;
+        tuned::closed(ctx, server.serve.as_ref(), &|one| one.member == member).await;
         grants::signed_out(&server, member).await;
     }
     crate::app::project::passing::unrenewed(ctx, member);

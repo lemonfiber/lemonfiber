@@ -75,10 +75,10 @@ async fn a_live_stream_the_server_would_not_close_is_kept_for_the_next_sweep() {
     kept(&ctx, open("b8e4", "ls2", 100));
     let server = Upstream::default();
     let adas = |one: &Open| one.member == "a7f3";
-    assert_eq!(closed(&ctx, &server, adas).await, 1);
+    assert_eq!(closed(&ctx, &server, &adas).await, 1);
     let left = || -> Vec<String> { read(&ctx).into_iter().map(|one| one.closes_by).collect() };
     assert_eq!(left(), vec![STUCK.to_owned(), "ls2".to_owned()]);
-    assert_eq!(closed(&ctx, &server, adas).await, 0);
+    assert_eq!(closed(&ctx, &server, &adas).await, 0);
     assert_eq!(
         server.told(),
         ["ls1", STUCK, STUCK].map(|closes_by| format!("untune {closes_by}"))
@@ -98,7 +98,7 @@ async fn closing_a_live_stream_opened_for_a_browser_ends_its_session_first() {
     );
     kept(&ctx, open("a7f3", "ls2", 100));
     let server = Upstream::default();
-    assert_eq!(closed(&ctx, &server, |_| true).await, 2);
+    assert_eq!(closed(&ctx, &server, &|_| true).await, 2);
     assert_eq!(
         server.told(),
         ["sign out browser-device-1", "untune ls1", "untune ls2"].map(str::to_owned)

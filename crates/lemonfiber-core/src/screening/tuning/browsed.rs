@@ -85,7 +85,7 @@ pub(super) async fn browsed(
             joined(&ready.base, &door::passed(path, &pass))
         });
     let Some(transcoded) = located else {
-        tuned::closed(ctx, server.serve.as_ref(), |one| {
+        tuned::closed(ctx, server.serve.as_ref(), &|one| {
             one.closes_by == open.closes_by
         })
         .await;

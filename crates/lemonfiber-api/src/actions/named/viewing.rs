@@ -63,14 +63,12 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         },
         "tune" => Viewing::Tune {
             member,
-            live: match (id, stream, stop.unwrap_or(false)) {
-                (Some(channel), _, _) => match device {
-                    Some(device) => Live::OpenInBrowser { channel, device },
-                    None => Live::Open(channel),
-                },
-                (None, Some(stream), false) => Live::Renew(stream),
-                (None, Some(stream), true) => Live::Stop(stream),
-                (None, None, _) => return Err(missing("id")),
+            live: match (id, device, stream, stop.unwrap_or(false)) {
+                (Some(channel), Some(device), _, _) => Live::OpenInBrowser { channel, device },
+                (Some(channel), None, _, _) => Live::Open(channel),
+                (None, _, Some(stream), false) => Live::Renew(stream),
+                (None, _, Some(stream), true) => Live::Stop(stream),
+                (None, _, None, _) => return Err(missing("id")),
             },
         },
         "play" => Viewing::Play {
