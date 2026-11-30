@@ -381,6 +381,9 @@ jobs:
             exit 1
           fi
 
-          jq -n --rawfile body body.md '{body: $body}' > payload.json
+          # The tag goes with the body: a draft edited without one is detached
+          # from its tag and listed as `untagged-…`, where the workflows that
+          # attach to it by tag no longer find it.
+          jq -n --rawfile body body.md --arg tag "$TAG" '{body: $body, tag_name: $tag}' > payload.json
           gh api --method PATCH "repos/${REPO}/releases/${id}" --input payload.json >/dev/null
           echo "wrote $(wc -l < notes/changelog.md) lines of changelog onto ${TAG}."
