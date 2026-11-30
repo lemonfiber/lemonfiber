@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{a_device, an_item, lapsed, picture, viewed, Octets, PICTURE_MOST, RASTER};
+use super::{
+    a_device, an_item, lapsed, picture, signed_in_as, viewed, Octets, PICTURE_MOST, RASTER,
+};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play;
 use crate::ports::service::{
@@ -317,8 +319,27 @@ async fn a_grant_opens_the_device_session_as_the_member_and_answers_its_token() 
     assert!(!format!("{report:?}").contains(&session));
     assert!(asked(&transport).contains(&(
         "signed_in".to_owned(),
-        serde_json::json!({ "member": "a7f3", "device": PHONE })
+        serde_json::json!({ "member": "a7f3", "device": signed_in_as(&["a7f3", PHONE]) })
     )));
+}
+
+#[tokio::test]
+async fn a_device_id_named_for_a_grant_is_never_the_one_signed_in() {
+    let transport = signing_in(Some(&session()));
+    let ctx = ctx_over(Arc::clone(&transport), "grant-named-device");
+    assert!(viewed(&ctx, for_the_phone()).await.is_ok());
+
+    let derived = signed_in_as(&["a7f3", PHONE]);
+    assert!(a_device(&derived));
+    assert_ne!(derived, signed_in_as(&["b8e4", PHONE]));
+    assert_ne!(derived, signed_in_as(&["a7f3", PHONE, "ls1"]));
+    let sent: Vec<String> = transport
+        .requests()
+        .into_iter()
+        .filter_map(|request| request.body)
+        .collect();
+    assert!(sent.iter().any(|body| body.contains(&derived)), "{sent:?}");
+    assert!(sent.iter().all(|body| !body.contains(PHONE)), "{sent:?}");
 }
 
 #[tokio::test]

@@ -233,8 +233,8 @@ async fn part_way(ctx: &Ctx, whose: &Whom, most: u32) -> Result<PartWayReport, B
     })
 }
 
-/// Open a session on `member`'s own account for one of their devices, and answer the
-/// token it plays with.
+/// Open a session on `member`'s own account for one of their devices, under a device id
+/// the core derives from the member and that device, and answer the token it plays with.
 ///
 /// The token is answered once and nothing keeps it: the core records only the day the
 /// member's client last spoke, which is what bounds the grant.
@@ -261,17 +261,7 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
             ..GrantReport::default()
         });
     }
-    let token = server
-        .serve
-        .signed_in(&member.id, device)
-        .await
-        .map_err(|_| unanswered())?
-        .ok_or_else(|| {
-            refused(
-                SIGNS_NO_DEVICE_IN,
-                "The media server signs no device in by code",
-            )
-        })?;
+    let token = signed_in(&server, &member, &signed_in_as(&[&member.id, device])).await?;
     grants::renewed(ctx, &member.id);
     Ok(GrantReport {
         member: member.name,
@@ -280,6 +270,52 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
         lasts_until,
         rehearsed: false,
     })
+}
+
+/// A new session on `member`'s own account under the device id `signed_in_as`, and its
+/// token.
+async fn signed_in(
+    server: &Media,
+    member: &Member,
+    signed_in_as: &str,
+) -> Result<String, Box<Problem>> {
+    server
+        .serve
+        .signed_in(&member.id, signed_in_as)
+        .await
+        .map_err(|_| unanswered())?
+        .ok_or_else(|| {
+            refused(
+                SIGNS_NO_DEVICE_IN,
+                "The media server signs no device in by code",
+            )
+        })
+}
+
+/// How many bytes of the digest a device id the core signs a session in under is
+/// written from.
+const SIGNED_IN_AS_BYTES: usize = 16;
+
+/// The device id the core signs a session in under for what `bound` names, the member
+/// first: 32 lower-case hex digits of SHA-256 over each, with its length in front.
+///
+/// The media server signs a device out by its id alone, across every account, so a
+/// session is never opened under an id a caller named: signing it out then ends only the
+/// session the core opened for that member, never one somebody else holds under an id
+/// they chose.
+fn signed_in_as(bound: &[&str]) -> String {
+    let mut written = Vec::new();
+    for field in bound {
+        written.extend_from_slice(&(field.len() as u64).to_be_bytes());
+        written.extend_from_slice(field.as_bytes());
+    }
+    let digest = ring::digest::digest(&ring::digest::SHA256, &written);
+    crate::secret::render(
+        digest
+            .as_ref()
+            .get(..SIGNED_IN_AS_BYTES)
+            .unwrap_or_default(),
+    )
 }
 
 /// Record how far through one title `member` is, as their own progress.

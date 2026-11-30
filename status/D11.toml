@@ -2,7 +2,7 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "D11-R1", state = "done", evidence = ["crates/lemonfiber-core/src/screening.rs", "crates/lemonfiber-core/src/screening/grants.rs", "crates/lemonfiber-contract/src/capabilities/media.rs", "crates/lemonfiber-api/src/actions/named/viewing.rs", "crates/lemonfiber-api/src/entitled.rs", "crates/lemonfiber-core/src/screening/tests.rs"] },
+  { id = "D11-R1", state = "done", evidence = ["crates/lemonfiber-core/src/screening.rs", "crates/lemonfiber-core/src/screening/grants.rs", "crates/lemonfiber-contract/src/capabilities/media.rs", "crates/lemonfiber-api/src/actions/named/viewing.rs", "crates/lemonfiber-api/src/entitled.rs", "crates/lemonfiber-core/src/screening/tests.rs", "crates/lemonfiber-core/src/screening/tests.rs::a_device_id_named_for_a_grant_is_never_the_one_signed_in"] },
   { id = "D11-R2", state = "done", evidence = ["crates/lemonfiber-core/src/seed/run/proxies.rs", "crates/lemonfiber-contract/src/capabilities/media.rs", "crates/lemonfiber-core/src/screening/door.rs", "crates/lemonfiber-core/src/door.rs", "crates/lemonfiber-core/src/seed/run/tests/proxies.rs"] },
   { id = "D11-R3", state = "done", evidence = ["crates/lemonfiber-core/src/screening/door.rs", "crates/lemonfiber-core/src/app/held.rs", "crates/lemonfiber-ports/src/service/screening.rs", "crates/lemonfiber-core/src/screening/door/tests.rs"] },
   { id = "D11-R4", state = "done", evidence = ["crates/lemonfiber-core/src/screening.rs", "crates/lemonfiber-contract/src/capabilities/media.rs", "crates/lemonfiber-api/src/read.rs", "crates/lemonfiber-core/src/screening/tests.rs"] },

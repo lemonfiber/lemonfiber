@@ -13,7 +13,7 @@ use crate::ports::service::{joined, Failure, Member};
 
 use super::super::door;
 use super::super::tuned::{self, Open};
-use super::super::{a_device, browser, refused};
+use super::super::{a_device, browser, refused, signed_in, signed_in_as};
 use super::{allowed, no_live_tv, unanswered, unlocated, watching, KEYLESS};
 
 /// Open `channel`'s live stream for `member`'s browser `device`, and answer where its
@@ -52,8 +52,8 @@ pub(super) async fn browsed(
         let _ = server.serve.untune(&opened.closes_by).await;
         return Ok(unlocated(Obstacle::new(UNPLACED, UNTRANSCODED)));
     };
-    let signed_in_as = session_device(&member.id, device, &stream);
-    let token = match browser::opened(server, member, &signed_in_as).await {
+    let session_device = signed_in_as(&[&member.id, device, &stream]);
+    let token = match signed_in(server, member, &session_device).await {
         Ok(token) => token,
         Err(problem) => {
             let _ = server.serve.untune(&opened.closes_by).await;
@@ -70,7 +70,7 @@ pub(super) async fn browsed(
         streams: vec![stream.clone()],
         issued: lapses,
         lapses,
-        browser: Some(signed_in_as),
+        browser: Some(session_device),
     };
     tuned::kept(ctx, open.clone());
     let session = Session {
@@ -99,28 +99,6 @@ pub(super) async fn browsed(
         lapses: Some(lapses),
         ..TunedReport::default()
     })
-}
-
-/// How many bytes of the digest a browser's live session's device id is written from.
-const SESSION_DEVICE_BYTES: usize = 16;
-
-/// The device id a session for `member`'s browser `device` on the live stream `stream` is
-/// opened under: 32 lower-case hex digits of SHA-256 over the three, each with its length
-/// in front. Signing it out ends only the session the core opened for that live stream,
-/// never one another member holds on a device id they named.
-pub(super) fn session_device(member: &str, device: &str, stream: &str) -> String {
-    let mut bound = Vec::new();
-    for field in [member, device, stream] {
-        bound.extend_from_slice(&(field.len() as u64).to_be_bytes());
-        bound.extend_from_slice(field.as_bytes());
-    }
-    let digest = ring::digest::digest(&ring::digest::SHA256, &bound);
-    crate::secret::render(
-        digest
-            .as_ref()
-            .get(..SESSION_DEVICE_BYTES)
-            .unwrap_or_default(),
-    )
 }
 
 /// Everything a live stream's location in a browser is built from.
