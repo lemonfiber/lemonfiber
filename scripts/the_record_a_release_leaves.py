@@ -758,7 +758,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", type=pathlib.Path, help="a checkout of the lemonfiber spec")
     parser.add_argument("--markdown", metavar="VERSION", help="render one release from a record")
-    parser.add_argument("--references", action="store_true", help="with --markdown, write each link's address once")
+    parser.add_argument(
+        "--references",
+        action="store_true",
+        help="write each link's address once: of the release --markdown renders, or of the markdown on stdin",
+    )
     parser.add_argument("--requirement", metavar="ID", help="render one requirement's history")
     parser.add_argument("--check", type=pathlib.Path, metavar="DIRECTORY", help="the kept releases, against the tags")
     parser.add_argument("--write", type=pathlib.Path, metavar="DIRECTORY", help="write each release the directory lacks")
@@ -767,6 +771,9 @@ def main() -> int:
     arguments = parser.parse_args()
     if arguments.self_test:
         return self_test()
+    if arguments.references and not arguments.markdown:
+        sys.stdout.write(referenced(sys.stdin.read()))
+        return 0
     for asked, render, missing in (
         (arguments.markdown, markdown, "release"),
         (arguments.requirement, history, "requirement"),
