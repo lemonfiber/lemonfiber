@@ -346,11 +346,12 @@ jobs:
           # traceable to the version that shipped it — and a heading written here
           # would be a second opinion about which version that is.
           written() {
+            local notes="$1"
             {
               if [ -n "$withdrawn" ]; then
                 printf '%s\n\n' "$withdrawn"
               fi
-              cat "$1"
+              cat "$notes"
               printf '\n%s\n\n' "$marker"
               cat installers.md
             } > body.md
