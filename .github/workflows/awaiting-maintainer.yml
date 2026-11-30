@@ -36,6 +36,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/awaiting-maintainer.yml@cc2ed68d5d9ada79b3cc6f98a46ca28ae29ac28c # v1.0.176
+    uses: lemonfiber/spec/.github/workflows/awaiting-maintainer.yml@ac245bf0fdd5d1c837ed3709af9797045dde5c4d # v1.0.180
     secrets:
       DISCORD_MAINTAINERS_WEBHOOK: ${{ secrets.DISCORD_MAINTAINERS_WEBHOOK }}
