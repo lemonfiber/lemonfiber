@@ -195,7 +195,7 @@ pub fn run(root: &std::path::Path, substitution: &Substitution) {
         root,
         &FORMS,
         (USENET.protocol, USENET.login),
-        Some(substitution),
+        std::slice::from_ref(substitution),
     ) else {
         return;
     };

@@ -67,6 +67,7 @@ struct Substitute {
     claimed: bool,
     #[serde(default)]
     settings: BTreeMap<String, String>,
+    with: Option<String>,
 }
 
 /// One curator the bundle pins, run live through its own request flow.
@@ -141,10 +142,12 @@ enum Runner {
     Downloading,
     /// An indexer standing in.
     Searching,
+    /// A curator standing in beside a download client standing in.
+    Together,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 8] = [
+const RUNNERS: [(Runner, &str); 9] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -177,11 +180,18 @@ const RUNNERS: [(Runner, &str); 8] = [
         Runner::Searching,
         "an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
     ),
+    (
+        Runner::Together,
+        "a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it",
+    ),
 ];
 
 impl Substitute {
     /// The test that runs it, or nothing where no test does.
     fn runner(&self) -> Option<Runner> {
+        if self.with.is_some() {
+            return (self.capability == CURATES).then_some(Runner::Together);
+        }
         match self.capability.as_str() {
             SERVES if self.claimed => Some(Runner::Serving),
             SERVES => Some(Runner::ServingUnclaimed),
@@ -189,16 +199,18 @@ impl Substitute {
             live::IDENTIFIES => Some(Runner::Identifying),
             SOLVES => Some(Runner::Solving),
             SEARCHES => Some(Runner::Searching),
-            downloading
-                if DOWNLOADS
-                    .iter()
-                    .any(|(capability, _)| *capability == downloading) =>
-            {
-                Some(Runner::Downloading)
-            }
+            other if downloading(other).is_some() => Some(Runner::Downloading),
             _ => None,
         }
     }
+}
+
+/// The downloads an arm proving `capability` runs with, where it is a download capability.
+fn downloading(capability: &str) -> Option<&'static live::Downloads> {
+    DOWNLOADS
+        .iter()
+        .find(|(one, _)| *one == capability)
+        .map(|(_, downloads)| *downloads)
 }
 
 /// The arm the job runs and the substitute it pins, where `runner` runs it, or nothing
@@ -313,9 +325,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         assert!(
             NAMED.contains(&one.capability.as_str())
                 || FURTHER.contains(&one.capability.as_str())
-                || DOWNLOADS
-                    .iter()
-                    .any(|(capability, _)| *capability == one.capability),
+                || downloading(&one.capability).is_some(),
             "{one:?}"
         );
         assert_eq!(
@@ -341,6 +351,16 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             assert_eq!(
                 offered, one.revision,
                 "{one:?}: the bundle offers it at {offered}"
+            );
+        }
+        if let Some(with) = &one.with {
+            let beside = pinned.substitute.iter().find(|other| &other.arm == with);
+            assert!(
+                one.capability == CURATES
+                    && beside
+                        .is_some_and(|other| other.with.is_none()
+                            && downloading(&other.capability).is_some()),
+                "{one:?}: {with} is not the arm of a download client standing in alone"
             );
         }
     }
@@ -546,7 +566,7 @@ fn a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it() {
     let Some(asked) = asked else {
         return;
     };
-    live::run(&scratch(&arm), asked, &live::USENET, None);
+    live::run(&scratch(&arm), asked, &live::USENET, &[]);
 }
 
 #[test]
@@ -554,8 +574,7 @@ fn a_curator_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
     let Some((arm, one, asked)) = standing_in(Runner::Curating) else {
         return;
     };
-    let substitution = one.substitution();
-    live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
 }
 
 /// The media-serving arm the job runs, where `runner` runs it, with the forms its stack is
@@ -604,8 +623,7 @@ fn an_identity_source_standing_in_holds_the_member_whose_request_reaches_a_grab_
     let Some((arm, one, asked)) = standing_in(Runner::Identifying) else {
         return;
     };
-    let substitution = one.substitution();
-    live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
 }
 
 #[test]
@@ -628,16 +646,40 @@ fn a_download_client_standing_in_takes_a_household_requests_grab_and_is_paused_a
     let Some((arm, one, asked)) = standing_in(Runner::Downloading) else {
         return;
     };
-    let downloads = DOWNLOADS
-        .iter()
-        .find(|(capability, _)| *capability == one.capability)
-        .map(|(_, downloads)| *downloads);
+    let downloads = downloading(&one.capability);
     assert!(downloads.is_some(), "{one:?}");
     let Some(downloads) = downloads else {
         return;
     };
-    let substitution = one.substitution();
-    live::run(&scratch(&arm), asked, downloads, Some(&substitution));
+    live::run(&scratch(&arm), asked, downloads, &[one.substitution()]);
+}
+
+#[test]
+fn a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it(
+) {
+    let Some((arm, one, asked)) = standing_in(Runner::Together) else {
+        return;
+    };
+    let pinned = read::<Pinned>(&root().join("substitutes.toml"));
+    let beside = pinned.ok().and_then(|pinned| {
+        pinned
+            .substitute
+            .into_iter()
+            .find(|other| Some(&other.arm) == one.with.as_ref())
+    });
+    let downloads = beside
+        .as_ref()
+        .and_then(|other| downloading(&other.capability));
+    assert!(downloads.is_some(), "{one:?}: {beside:?}");
+    let (Some(beside), Some(downloads)) = (beside, downloads) else {
+        return;
+    };
+    live::run(
+        &scratch(&arm),
+        asked,
+        downloads,
+        &[one.substitution(), beside.substitution()],
+    );
 }
 
 #[test]
@@ -645,8 +687,7 @@ fn an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() 
     let Some((arm, one, asked)) = standing_in(Runner::Searching) else {
         return;
     };
-    let substitution = one.substitution();
-    live::run(&scratch(&arm), asked, &live::USENET, Some(&substitution));
+    live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
 }
 
 /// The body of the test `name` in this file, up to the next test, or nothing where it has
