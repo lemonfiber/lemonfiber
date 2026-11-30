@@ -46,6 +46,15 @@ fn a_part_a_choice_passed_over_and_that_fills_nothing_else_is_taken_out() {
 }
 
 #[test]
+fn a_part_a_choice_passed_over_for_one_link_and_another_still_reaches_stays_in_its_form() {
+    let (manifest, installed) = super::narrowed_beside_unnarrowed();
+    assert_eq!(
+        out(manifest, &installed, "media.serve=server"),
+        Some(Vec::new())
+    );
+}
+
+#[test]
 fn a_part_still_filling_another_ask_stays_in_its_form() {
     let manifest = written(&format!(
         "{}{}{}\n[[wiring]]\nby = \"asker\"\nasks = \"media.serve\"\n\

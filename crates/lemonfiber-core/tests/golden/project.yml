@@ -1,7 +1,7 @@
 name: lemonfiber
 services:
   audiobookshelf:
-    image: ghcr.io/advplyr/audiobookshelf@sha256:581d68b2a6fc7ebf58d81c878a9f387cbbc0d88ac9d37b298b9cee10168af85b
+    image: ghcr.io/advplyr/audiobookshelf@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
     profiles:
     - media
     restart: unless-stopped
@@ -145,7 +145,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:ee908ae2c4cb7d41682f4d8410c65dc6a09038a75a1153a037d6292c89f6a6e8
+    image: ghcr.io/lemonfiber/decline@sha256:f6917a66b84c16bca67dea67758a0b37b0673715b2915c438fbcfc219cecc355
     profiles:
     - media
     restart: unless-stopped
@@ -396,7 +396,7 @@ services:
     - KILL
     pids_limit: 1024
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr@sha256:4e992f9b9229bc8c97c666b10b042a7360bce1d99b196e8aa29fd9805849cbf1
+    image: lscr.io/linuxserver/prowlarr@sha256:6660787a99b2e58203539583663c973b48979fc00ff2cb78dc0ea17429e1f6ef
     profiles:
     - search
     restart: unless-stopped
@@ -425,7 +425,7 @@ services:
     - KILL
     pids_limit: 1024
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent@sha256:97333cc1ccf903e0bbcd8eb67e3332e4970e9c1ecabe145e499e9c0847ebcaed
+    image: lscr.io/linuxserver/qbittorrent@sha256:1fa2f9692501f27ce51c4fffd771d63ec38f1163cb648941c324344b7c5a3915
     profiles:
     - lemonfiber.waiting
     restart: unless-stopped
@@ -512,12 +512,13 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:70b128574814b4d6df92182f4542c1a192094f98fa83a0a30941bd49b70d17d4
+    image: ghcr.io/lemonfiber/request-gate@sha256:8ef423c1facde744ec330edce9bebe4c3eede10c4824f103a5a22b685b6286c1
     profiles:
     - media
     restart: unless-stopped
     user: 1000:1000
     environment:
+      LEMONFIBER_REQUEST_GATE_PLEX_TV_THROUGH: http://request-gate-egress:3128
       TZ: Europe/Amsterdam
     volumes:
     - ./config/request-gate:/config

@@ -613,6 +613,55 @@ fn a_choice_where_only_one_claims_it_is_reported_as_no_choice_at_all() {
     );
 }
 
+/// A stack whose one media server, `films`, files movies, beside three plugins: `gate`
+/// asking for a media server filing movies, `watcher` asking for any, and `server`, a
+/// media server declaring no media it files. With `server` chosen, `gate`'s ask still
+/// reaches `films` and `watcher`'s reaches `server`, `gate`'s link settling first.
+fn narrowed_beside_unnarrowed() -> (Option<Manifest>, Vec<crate::plugin::Installed>) {
+    let asking = |plugin: &str, media: &[&str]| {
+        let mut placed = crate::test_support::a_placed(plugin, &[], None);
+        placed.asks = vec![crate::plugin::Asking {
+            native: None,
+            capability: "media.serve".to_owned(),
+            each: false,
+            files: None,
+            media_types: media.iter().map(|one| (*one).to_owned()).collect(),
+        }];
+        crate::test_support::an_installed(plugin, vec![placed])
+    };
+    (
+        written(&format!(
+            "{}media_types = [\"movies\"]\n",
+            service("films", "\"media.serve\"")
+        )),
+        vec![
+            asking("gate", &["movies"]),
+            asking("watcher", &[]),
+            plugin_filling("serving", "server", "media.serve"),
+        ],
+    )
+}
+
+/// Choosing a service one link already reaches, while another link of the capability
+/// reaches a different one, is a change rather than a choice of what already fills it.
+#[test]
+fn a_choice_one_link_reaches_and_another_does_not_is_a_change() {
+    let (manifest, installed) = narrowed_beside_unnarrowed();
+    let made = manifest.map(|manifest| {
+        substitute(
+            &manifest,
+            &installed,
+            &Chosen::read(Some("media.serve=server")),
+            "media.serve",
+            "films",
+        )
+    });
+    assert_eq!(
+        made.map(|one| one.map(|made| (made.was, made.now))),
+        Some(Ok((None, "films".to_owned())))
+    );
+}
+
 /// An installed plugin whose one service claims `capability`, as its record holds it.
 fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugin::Installed {
     crate::plugin::Installed {
