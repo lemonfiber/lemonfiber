@@ -85,14 +85,10 @@ pub(super) async fn tuned(ctx: &Ctx, named: &str, live: Live) -> Result<TunedRep
         }
         Live::Renew(stream) => {
             let open = theirs(ctx, &member, &stream)?;
-            if open.browser.is_some() {
-                return Ok(unlocated(
-                    &open.channel,
-                    &member,
-                    Obstacle::new(PASSLESS, IN_A_BROWSER),
-                ));
+            match open.browser.clone() {
+                Some(browsed) => browsed::renewed(ctx, &server, &member, open, browsed).await,
+                None => renewed(ctx, &server, &member, open).await,
             }
-            renewed(ctx, &server, &member, open).await
         }
         Live::Stop(stream) => {
             let open = theirs(ctx, &member, &stream)?;
@@ -411,10 +407,6 @@ const UNCOMPILED: &str = "The media server declared live-stream paths the core c
 const UNCOVERED: &str = "The media server answered paths for the live stream that none of the \
                          live-stream paths it declared covers, so the guard would not ask about \
                          them and no pass is issued. The live stream was closed.";
-
-/// Said where a live stream opened for a browser is asked to be renewed.
-const IN_A_BROWSER: &str = "A live stream opened for a browser is held until its pass lapses \
-                            and is not renewed. Ask for the channel again to go on watching it.";
 
 /// Said where the pass service could not be told a renewal.
 const UNRENEWED: &str = "The pass service could not be told the passes are held for longer, \

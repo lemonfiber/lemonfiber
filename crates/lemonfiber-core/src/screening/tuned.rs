@@ -4,10 +4,10 @@
 //! keeps what closes each one: who it was opened for, the channel, the id it is closed
 //! by, the paths it is served at with the live streams they name, the moment its passes
 //! are written to lapse at and when they lapse now, and for one opened for a browser, the
-//! device id its session is signed in under. No pass is kept. One whose pass lapsed unrenewed is
-//! closed by [`lapsed`], every minute while the web API is served and whenever the
-//! household is read, and a removed member's are closed at once; closing one opened for a
-//! browser ends its session too.
+//! device id its session is signed in under and the name its pass is renewed by. No pass
+//! is kept. One whose pass lapsed unrenewed is closed by [`lapsed`], every minute while the
+//! web API is served and whenever the household is read, and a removed member's are closed
+//! at once; closing one opened for a browser ends its session too.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -41,10 +41,21 @@ pub(crate) struct Open {
     pub(crate) issued: u64,
     /// When its passes lapse now, in seconds since the Unix epoch.
     pub(crate) lapses: u64,
-    /// The device id the session of a browser it was opened for is signed in under,
-    /// where it was opened for a browser.
+    /// What is kept of the browser it was opened for, where it was opened for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) browser: Option<String>,
+    pub(crate) browser: Option<Browsed>,
+}
+
+/// What is kept of a browser a live stream was opened for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Browsed {
+    /// The device id its session is signed in under.
+    pub(crate) signed_in_as: String,
+    /// The name the pass service renews the pass it was answered with by; none until a
+    /// pass is answered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) renewed_as: Option<String>,
 }
 
 /// Held over every change to what is kept, so a sweep and a request in this process
@@ -108,6 +119,20 @@ pub(crate) fn renewed(ctx: &Ctx, closes_by: &str, lapses: u64) {
     });
 }
 
+/// Record `renewed_as`, the name the pass service renews the pass it was answered with by,
+/// for the live stream opened for a browser that `closes_by` closes, where it is kept.
+pub(crate) fn answered(ctx: &Ctx, closes_by: &str, renewed_as: &str) {
+    changed(ctx, |open| {
+        for browsed in open
+            .iter_mut()
+            .filter(|one| one.closes_by == closes_by)
+            .filter_map(|one| one.browser.as_mut())
+        {
+            browsed.renewed_as = Some(renewed_as.to_owned());
+        }
+    });
+}
+
 /// Close every live stream kept that `which` picks, ending the session of each one
 /// opened for a browser, and forget each one closed.
 ///
@@ -122,7 +147,7 @@ pub(crate) async fn closed<S: Tuning + Screening + ?Sized>(
     let mut gone = Vec::new();
     for one in picked {
         let ended = match &one.browser {
-            Some(device) => server.sign_out(device).await.is_ok(),
+            Some(browsed) => server.sign_out(&browsed.signed_in_as).await.is_ok(),
             None => true,
         };
         if ended && server.untune(&one.closes_by).await.is_ok() {
