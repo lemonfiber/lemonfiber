@@ -447,13 +447,14 @@ pub fn unfilled(wired: &[Wired]) -> Vec<Unfilled> {
         .collect()
 }
 
-/// Which service fills each capability the stack asks for, for whatever wires it.
+/// Every service filling each capability the stack asks for, for any link asking it.
 ///
-/// A capability asked for by several links resolves the same way for all of them, so
-/// the answer is one map rather than one per asker: an ask in the upstream's own API
-/// reaches the upstream, and is filled by the claimant of `installed` fronting it. Only
-/// what is settled appears: a contest and an unfilled ask are both *nobody*, and a
-/// caller handed a name for either would be wiring to a guess.
+/// Links asking one capability can settle on different services, an ask narrowed to the
+/// media it files reaching only their fillers, so each capability holds every service
+/// any of its links reaches, in the order the links reach them: an ask in the
+/// upstream's own API reaches the upstream, and is filled by the claimant of
+/// `installed` fronting it. Only what is settled appears: a contest and an unfilled ask
+/// are both *nobody*, and a caller handed a name for either would be wiring to a guess.
 #[must_use]
 pub fn filled(wired: &[Wired], installed: &[Installed]) -> BTreeMap<String, Vec<String>> {
     let mut held: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -465,12 +466,12 @@ pub fn filled(wired: &[Wired], installed: &[Installed]) -> BTreeMap<String, Vec<
             ..
         } = &one.reaches
         {
-            if !services.is_empty() {
-                let fillers = services
-                    .iter()
-                    .map(|service| fronting(installed, origins, service))
-                    .collect();
-                held.insert(capability.clone(), fillers);
+            for service in services {
+                let filler = fronting(installed, origins, service);
+                let fillers = held.entry(capability.clone()).or_default();
+                if !fillers.contains(&filler) {
+                    fillers.push(filler);
+                }
             }
         }
     }

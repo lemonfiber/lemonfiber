@@ -341,7 +341,8 @@ async fn a_machine_with_nowhere_to_keep_a_record_refuses_to_install() {
 
 /// Installing a plugin whose service claims what the stack asks for says, before it
 /// happens, that the ask will be contested and reach nothing until somebody chooses —
-/// read against the stack this build carries, its guards moved onto their plugins.
+/// read against the stack this build carries, its guards moved onto their plugins, the
+/// service filing the media the request gate's ask narrows to.
 #[tokio::test]
 async fn an_install_says_which_asks_it_would_leave_contested() {
     let mut ctx = ctx("contesting");
@@ -352,6 +353,7 @@ async fn an_install_says_which_asks_it_would_leave_contested() {
         .map(|mut would| {
             let _ = would.services.first_mut().map(|placed| {
                 placed.provides = vec!["identity.source".to_owned()];
+                placed.media_types = vec!["movies".to_owned(), "tv".to_owned()];
             });
             would
         });

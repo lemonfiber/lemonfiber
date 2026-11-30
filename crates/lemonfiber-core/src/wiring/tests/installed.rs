@@ -61,10 +61,10 @@ fn an_ask_for_every_filler_reaches_every_filler() {
     );
 }
 
-/// One capability resolves the same way for everything that asks for it, so what
-/// is settled is one map rather than one answer per asker.
+/// What fills each capability is one map rather than one answer per asker, naming each
+/// filler once however many of the links asking for it reach it.
 #[test]
-fn what_fills_each_capability_is_one_answer_for_every_asker() {
+fn what_fills_each_capability_names_each_filler_once_for_every_asker() {
     let held = filled(&moved(), &crate::test_support::adapted::installed_parts());
     assert_eq!(
         held.get("download.torrent").map(Vec::as_slice),
