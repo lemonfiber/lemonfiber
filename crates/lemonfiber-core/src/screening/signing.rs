@@ -48,3 +48,6 @@ pub(super) fn signed_in_as(bound: &[&str]) -> String {
             .unwrap_or_default(),
     )
 }
+
+#[cfg(test)]
+mod tests;
