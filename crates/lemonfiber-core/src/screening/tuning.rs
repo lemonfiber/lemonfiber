@@ -16,7 +16,15 @@
 //! **A pass is issued only for bytes the guard asks about.** Each path the server
 //! answers is held to the live-stream paths it declared, and a path none covers is given
 //! no location and no pass.
+//!
+//! **A browser is given the transcoded playlist alone.** It is answered at the stack's
+//! front door, on a pass sealing a session opened on the member's own account for that
+//! browser, and only where a transcoding route names the live stream in its parameter,
+//! which is the one place the pass service hands the guard that session. The session is
+//! opened under a device id the core derives from the member, the browser and the live
+//! stream, so closing it ends that session alone.
 
+mod browsed;
 mod guide;
 
 use crate::app::targets::Media;
@@ -72,14 +80,24 @@ pub(super) async fn tuned(ctx: &Ctx, named: &str, live: Live) -> Result<TunedRep
     let member = member(server.identity.as_ref(), named).await?;
     match live {
         Live::Open(channel) => opened(ctx, &server, &member, &channel).await,
+        Live::OpenInBrowser { channel, device } => {
+            browsed::browsed(ctx, &server, &member, &channel, &device).await
+        }
         Live::Renew(stream) => {
             let open = theirs(ctx, &member, &stream)?;
+            if open.browser.is_some() {
+                return Ok(unlocated(
+                    &open.channel,
+                    &member,
+                    Obstacle::new(PASSLESS, IN_A_BROWSER),
+                ));
+            }
             renewed(ctx, &server, &member, open).await
         }
         Live::Stop(stream) => {
             let open = theirs(ctx, &member, &stream)?;
             if !ctx.dry_run {
-                tuned::closed(ctx, server.serve.as_ref(), |one| {
+                tuned::closed(ctx, server.serve.as_ref(), &|one| {
                     one.closes_by == open.closes_by
                 })
                 .await;
@@ -223,6 +241,7 @@ async fn opened(
         streams: Vec::new(),
         issued,
         lapses: issued,
+        browser: None,
     };
     let streams: Vec<String> = [&open.direct, &open.transcoded]
         .into_iter()
@@ -293,17 +312,21 @@ async fn ready(ctx: &Ctx, server: &Media) -> Result<Ready, Obstacle> {
         } => (base, fingerprint),
         Door::Unknown(why) => return Err(why),
     };
-    let key = crate::app::project::passing::key(ctx).ok_or((PASSLESS, KEYLESS))?;
-    let declared = door::declared(server.serve.as_ref()).await?;
-    let watching = Watching::of(&crate::pass::told(&declared))
-        .ok()
-        .ok_or((UNDECLARED, UNCOMPILED))?;
     Ok(Ready {
         base,
         fingerprint,
-        key,
-        watching,
+        key: crate::app::project::passing::key(ctx).ok_or((PASSLESS, KEYLESS))?,
+        watching: watching(server).await?,
     })
+}
+
+/// The live-stream paths `server` declared, compiled, or why they are not held.
+async fn watching(server: &Media) -> Result<Watching, Obstacle> {
+    let declared = door::declared(server.serve.as_ref()).await?;
+    Watching::of(&crate::pass::told(&declared))
+        .ok()
+        .ok_or((UNDECLARED, UNCOMPILED))
+        .map_err(Obstacle::from)
 }
 
 /// `path`, where a live-stream path covers it and names a live stream in it.
@@ -388,6 +411,10 @@ const UNCOMPILED: &str = "The media server declared live-stream paths the core c
 const UNCOVERED: &str = "The media server answered paths for the live stream that none of the \
                          live-stream paths it declared covers, so the guard would not ask about \
                          them and no pass is issued. The live stream was closed.";
+
+/// Said where a live stream opened for a browser is asked to be renewed.
+const IN_A_BROWSER: &str = "A live stream opened for a browser is held until its pass lapses \
+                            and is not renewed. Ask for the channel again to go on watching it.";
 
 /// Said where the pass service could not be told a renewal.
 const UNRENEWED: &str = "The pass service could not be told the passes are held for longer, \

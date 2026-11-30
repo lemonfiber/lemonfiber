@@ -116,23 +116,26 @@ fn channels(member: Option<String>) -> Command {
     })
 }
 
-/// A channel opened, or a live stream kept or closed, for one member: a channel, or a
-/// stream with or without a stop, and never a channel beside a stream.
+/// A channel opened, for one member or their browser, or a live stream kept or closed: a
+/// channel with or without a browser's device, or a stream with or without a stop, and
+/// never a channel beside a stream.
 fn tuning(asked: RawTune) -> Result<Command, u8> {
     let RawTune {
         channel,
         member,
         stream,
         stop,
+        device,
     } = asked;
-    let live = match (channel, stream, stop) {
-        (Some(channel), None, false) => Live::Open(channel),
-        (None, Some(stream), false) => Live::Renew(stream),
-        (None, Some(stream), true) => Live::Stop(stream),
+    let live = match (channel, stream, stop, device) {
+        (Some(channel), None, false, None) => Live::Open(channel),
+        (Some(channel), None, false, Some(device)) => Live::OpenInBrowser { channel, device },
+        (None, Some(stream), false, None) => Live::Renew(stream),
+        (None, Some(stream), true, None) => Live::Stop(stream),
         _ => {
             complain!(
-                "error: name a channel to open, or `--stream` to keep one open, with `--stop` \
-                 to close it"
+                "error: name a channel to open, with `--device` for a browser, or `--stream` \
+                 to keep one open, with `--stop` to close it"
             );
             return Err(USAGE);
         }

@@ -75,6 +75,14 @@ pub enum Viewing {
 pub enum Live {
     /// Open this channel's live stream.
     Open(String),
+    /// Open this channel's live stream for a member's browser, on a session opened for the
+    /// browser by this device id.
+    OpenInBrowser {
+        /// The channel.
+        channel: String,
+        /// The id the browser keeps for itself.
+        device: String,
+    },
     /// New passes for the live stream named, which the core opened for the member.
     Renew(String),
     /// Close the live stream named.

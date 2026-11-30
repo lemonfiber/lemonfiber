@@ -37,12 +37,20 @@ fn nonce() -> Option<[u8; NONCE_BYTES]> {
 fn configured(name: &str) -> Scratch {
     let scratch = Scratch::new(name);
     let live = Paths::of(
-        vec![LivePath {
-            pattern: "^/live/(?P<stream>[^/]+)/".to_owned(),
-            parameter: None,
-            stream: "^[a-z0-9]{6}$".to_owned(),
-            bound: Vec::new(),
-        }],
+        vec![
+            LivePath {
+                pattern: "^/live/(?P<stream>[^/]+)/".to_owned(),
+                parameter: None,
+                stream: "^[a-z0-9]{6}$".to_owned(),
+                bound: Vec::new(),
+            },
+            LivePath {
+                pattern: "^/transcoding/live\\.m3u8$".to_owned(),
+                parameter: Some("LiveStreamId".to_owned()),
+                stream: "^[a-z0-9]{6}$".to_owned(),
+                bound: Vec::new(),
+            },
+        ],
         vec![ItemPath {
             pattern: "^/videos/(?P<item>[^/]+)/".to_owned(),
             query: None,
@@ -256,6 +264,50 @@ fn an_item_pass_is_answered_with_its_session_in_the_one_header_and_a_live_pass_w
     assert!(elsewhere.headers().get(SESSION).is_none());
     assert_eq!(live.status(), 204);
     assert!(live.headers().get(SESSION).is_none());
+}
+
+#[test]
+fn a_browsers_live_pass_is_answered_with_its_session_on_a_transcoding_route_alone() {
+    let config = configured("pass-browser-live");
+    let Ok(held) = held(config.path()) else {
+        unreachable!("the configured files compile");
+    };
+    let session = Session {
+        member: "member-1".to_owned(),
+        token: "cd".repeat(16),
+    };
+    let now = 1_800_000_000;
+    let pass = nonce()
+        .and_then(|fresh| key().seal_live(STREAM, &session, fresh, now + 60))
+        .unwrap_or_default();
+    let asking = |forwarded: String| {
+        let mut headers = axum::http::HeaderMap::new();
+        if let Ok(value) = axum::http::HeaderValue::from_str(&forwarded) {
+            headers.insert(FORWARDED, value);
+        }
+        answered(&held, &headers, now)
+    };
+
+    let transcoded = asking(format!(
+        "/transcoding/live.m3u8?LiveStreamId={STREAM}&lfpass={pass}"
+    ));
+    assert_eq!(transcoded.status(), 204);
+    assert_eq!(
+        transcoded
+            .headers()
+            .get(SESSION)
+            .and_then(|value| value.to_str().ok()),
+        Some(session.token.as_str())
+    );
+    for refused in [
+        format!("/live/{STREAM}/s.ts?lfpass={pass}"),
+        format!("/videos/{ITEM}/master.m3u8?lfpass={pass}"),
+        format!("/transcoding/live.m3u8?LiveStreamId=zzz999&lfpass={pass}"),
+    ] {
+        let answer = asking(refused);
+        assert_eq!(answer.status(), 403);
+        assert!(answer.headers().get(SESSION).is_none());
+    }
 }
 
 #[test]

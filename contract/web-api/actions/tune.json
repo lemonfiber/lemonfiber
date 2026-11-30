@@ -2,6 +2,17 @@
   "action": "tune",
   "arguments": [
     {
+      "name": "device",
+      "type": {
+        "default": null,
+        "description": "The id a player keeps for the device it plays on, which a grant, a browser's play\nand a channel opened for a browser open a session for.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
       "name": "id",
       "type": {
         "default": null,

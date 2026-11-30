@@ -3,8 +3,9 @@
 //!
 //! The service is this binary, run as a service of the project with `lemonfiber pass`,
 //! holding the key read-only. The guard asks `GET /pass` with the request it forwards in
-//! `X-Forwarded-Uri`, and anything but a yes is a refusal. A yes to an item pass hands
-//! the guard the session it seals, in [`SESSION`].
+//! `X-Forwarded-Uri`, and anything but a yes is a refusal. A yes to an item pass, or to
+//! a browser's live-stream pass on a transcoding route, hands the guard the session it
+//! seals, in [`SESSION`].
 
 use lemonfiber_sidecar::pass::PARAMETER;
 pub use lemonfiber_sidecar::pass::{
@@ -132,6 +133,12 @@ struct Compiled {
 }
 
 impl Compiled {
+    /// Whether this is a transcoding route: a live-stream path naming its live stream in
+    /// the query parameter it declares.
+    const fn transcodes(&self) -> bool {
+        matches!(self.naming, Naming::Parameter(_))
+    }
+
     /// Whether a request on `path` with the query pairs `pairs` is one this path covers:
     /// its pattern matches, and where it finds what it names in a parameter, the request
     /// carries that parameter under any spelling.
@@ -232,6 +239,9 @@ pub enum Confirmed {
     Live,
     /// An item pass good for the item the request names, sealing this session.
     Item(Session),
+    /// A browser's live-stream pass good for the live stream a transcoding route names in
+    /// its declared parameter, sealing this session.
+    BrowserLive(Session),
 }
 
 /// The media server's live-stream paths and byte paths, compiled.
@@ -290,14 +300,31 @@ impl Watching {
     /// first live-stream path covering it places in it, where it has that path's shape.
     #[must_use]
     pub fn stream(&self, path: &str, query: &str) -> Option<String> {
+        self.streaming(path, query, |_| true)
+    }
+
+    /// The live stream a request on `path` with the query `query` names where the first
+    /// live-stream path covering it is a transcoding route, naming its live stream in the
+    /// query parameter it declares.
+    #[must_use]
+    pub fn transcoding(&self, path: &str, query: &str) -> Option<String> {
+        self.streaming(path, query, Compiled::transcodes)
+    }
+
+    /// The live stream the first live-stream path covering a request on `path` with the
+    /// query `query` names, where `which` holds of that path.
+    fn streaming(
+        &self,
+        path: &str,
+        query: &str,
+        which: impl Fn(&Compiled) -> bool,
+    ) -> Option<String> {
         if !normal(path) {
             return None;
         }
         let pairs = pairs(query)?;
-        self.live
-            .iter()
-            .find(|live| live.covers(path, &pairs))?
-            .named(STREAM, path, &pairs)
+        let live = self.live.iter().find(|live| live.covers(path, &pairs))?;
+        which(live).then(|| live.named(STREAM, path, &pairs))?
     }
 
     /// What the pass a request `forwarded` names carries in its one `lfpass` was
@@ -325,9 +352,14 @@ impl Watching {
         };
         if let Some(live) = self.live.iter().find(|live| live.covers(path, &pairs)) {
             let stream = live.named(STREAM, path, &pairs)?;
-            return key
-                .confirms(pass, &stream, now, renewals)
-                .then_some(Confirmed::Live);
+            if key.confirms(pass, &stream, now, renewals) {
+                return Some(Confirmed::Live);
+            }
+            return live
+                .transcodes()
+                .then(|| key.open_live(pass, &stream, now, renewals))?
+                .filter(|opened| !opened.lapsed)
+                .map(|opened| Confirmed::BrowserLive(opened.session));
         }
         let bytes = self
             .bytes

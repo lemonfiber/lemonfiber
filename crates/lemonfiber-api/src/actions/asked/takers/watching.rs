@@ -3,9 +3,10 @@
 
 /// The actions whose command carries the id a player keeps for the device it plays on.
 ///
-/// A grant and a browser's play: the device is what the session each opens belongs to,
-/// so asking again for the same one replaces that session rather than adding another.
-pub const TAKES_DEVICE: &[&str] = &["grant", "play"];
+/// A grant, a browser's play and a channel tuned for a browser: the device is what the
+/// session each opens belongs to, so asking again for the same one replaces that session
+/// rather than adding another.
+pub const TAKES_DEVICE: &[&str] = &["grant", "play", "tune"];
 
 /// The action whose command carries how far a member got through one title: the
 /// position and whether they finished it, which are one report.

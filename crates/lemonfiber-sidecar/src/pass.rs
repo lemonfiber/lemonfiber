@@ -10,8 +10,8 @@
 //! - [`File::Renewals`], each pass the core renewed, named by a digest and never by the
 //!   pass, with the moment it now lapses.
 //!
-//! Two keys are drawn from the key with HKDF-SHA256, one per kind of pass, so neither
-//! kind is ever good as the other.
+//! Three keys are drawn from the key with HKDF-SHA256, one per kind of pass, so no kind
+//! is ever good as another.
 //!
 //! A live-stream pass names the member it was issued to and the moment it lapses, and
 //! carries an HMAC-SHA256 under the live-stream key over the live stream it is for, that
@@ -20,6 +20,9 @@
 //! An item pass seals with AES-256-GCM under the item key, behind a nonce drawn for it,
 //! the member and the token of a session on their own account, bound to the item it is
 //! for and the moment it lapses, written `<nonce>.<lapses>.<sealed>`.
+//!
+//! A browser's live-stream pass is sealed as an item pass is, under the browser's
+//! live-stream key and bound to the live stream it is for in place of an item.
 //!
 //! Every part but the moment is base64url without padding, and the moment is in seconds
 //! since the Unix epoch.
@@ -58,6 +61,9 @@ const LIVE_INFO: &[u8] = b"lemonfiber live pass";
 
 /// What the item key is drawn from the key under.
 const ITEM_INFO: &[u8] = b"lemonfiber item pass";
+
+/// What the browser's live-stream key is drawn from the key under.
+const BROWSER_LIVE_INFO: &[u8] = b"lemonfiber browser live pass";
 
 /// The files in the pass service's configuration directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,9 +154,9 @@ impl Key {
         hmac::Key::new(hmac::HMAC_SHA256, &self.drawn(LIVE_INFO))
     }
 
-    /// The key item passes are sealed with.
-    fn item(&self) -> Option<aead::LessSafeKey> {
-        aead::UnboundKey::new(&aead::AES_256_GCM, &self.drawn(ITEM_INFO))
+    /// The key the passes drawn under `info` are sealed with.
+    fn sealing(&self, info: &[u8]) -> Option<aead::LessSafeKey> {
+        aead::UnboundKey::new(&aead::AES_256_GCM, &self.drawn(info))
             .ok()
             .map(aead::LessSafeKey::new)
     }
@@ -212,12 +218,65 @@ impl Key {
         nonce: [u8; NONCE_BYTES],
         now: u64,
     ) -> Option<String> {
-        let lapses = now.saturating_add(LIFETIME);
+        self.sealed(
+            ITEM_INFO,
+            item,
+            session,
+            nonce,
+            now.saturating_add(LIFETIME),
+        )
+    }
+
+    /// The session `pass` seals, where it is an item pass made with this key for exactly
+    /// `item`; `lapsed` says whether it lapsed at `now`, its own moment held later where
+    /// `renewals` renewed it, which a renewal may still open.
+    #[must_use]
+    pub fn open(&self, pass: &str, item: &str, now: u64, renewals: &Renewals) -> Option<Opened> {
+        self.opened(ITEM_INFO, pass, item, now, renewals)
+    }
+
+    /// A browser's live-stream pass for `stream`, sealing `session` behind `nonce`,
+    /// written to lapse at `lapses`; nothing where it cannot be sealed.
+    #[must_use]
+    pub fn seal_live(
+        &self,
+        stream: &str,
+        session: &Session,
+        nonce: [u8; NONCE_BYTES],
+        lapses: u64,
+    ) -> Option<String> {
+        self.sealed(BROWSER_LIVE_INFO, stream, session, nonce, lapses)
+    }
+
+    /// The session `pass` seals, where it is a browser's live-stream pass made with this
+    /// key for exactly `stream`; `lapsed` says whether it lapsed at `now`, its own moment
+    /// held later where `renewals` renewed it.
+    #[must_use]
+    pub fn open_live(
+        &self,
+        pass: &str,
+        stream: &str,
+        now: u64,
+        renewals: &Renewals,
+    ) -> Option<Opened> {
+        self.opened(BROWSER_LIVE_INFO, pass, stream, now, renewals)
+    }
+
+    /// The pass for `what`, sealing `session` behind `nonce` under the key drawn under
+    /// `info`, written to lapse at `lapses`.
+    fn sealed(
+        &self,
+        info: &[u8],
+        what: &str,
+        session: &Session,
+        nonce: [u8; NONCE_BYTES],
+        lapses: u64,
+    ) -> Option<String> {
         let mut sealed = fielded(&[session.member.as_bytes(), session.token.as_bytes()]);
-        self.item()?
+        self.sealing(info)?
             .seal_in_place_append_tag(
                 aead::Nonce::assume_unique_for_key(nonce),
-                aead::Aad::from(bound(&[item.as_bytes()], lapses)),
+                aead::Aad::from(bound(&[what.as_bytes()], lapses)),
                 &mut sealed,
             )
             .ok()?;
@@ -228,20 +287,24 @@ impl Key {
         ))
     }
 
-    /// The session `pass` seals, where it is an item pass made with this key for exactly
-    /// `item`; `lapsed` says whether it lapsed at `now`, its own moment held later where
-    /// `renewals` renewed it, which a renewal may still open.
-    #[must_use]
-    pub fn open(&self, pass: &str, item: &str, now: u64, renewals: &Renewals) -> Option<Opened> {
+    /// The session `pass` seals under the key drawn under `info`, bound to `what`.
+    fn opened(
+        &self,
+        info: &[u8],
+        pass: &str,
+        what: &str,
+        now: u64,
+        renewals: &Renewals,
+    ) -> Option<Opened> {
         let [nonce, lapses, sealed] = three(pass)?;
         let lapses = moment(lapses)?;
         let nonce = <[u8; NONCE_BYTES]>::try_from(URL_SAFE_NO_PAD.decode(nonce).ok()?).ok()?;
         let mut sealed = URL_SAFE_NO_PAD.decode(sealed).ok()?;
         let plain = self
-            .item()?
+            .sealing(info)?
             .open_in_place(
                 aead::Nonce::assume_unique_for_key(nonce),
-                aead::Aad::from(bound(&[item.as_bytes()], lapses)),
+                aead::Aad::from(bound(&[what.as_bytes()], lapses)),
                 &mut sealed,
             )
             .ok()?;
@@ -322,7 +385,8 @@ impl Renewals {
     }
 }
 
-/// A session on a member's own account, as an item pass seals it.
+/// A session on a member's own account, as an item pass or a browser's live-stream pass
+/// seals it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Session {
     /// The member it is on, by the id the media server files them under.

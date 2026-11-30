@@ -148,7 +148,7 @@ fn reopened(key: &Key, member: &Member, id: &str, pass: &str) -> Result<Session,
 }
 
 /// A new session on `member`'s own account for the browser `device`, and its token.
-async fn opened(
+pub(super) async fn opened(
     server: &crate::app::targets::Media,
     member: &Member,
     device: &str,
@@ -167,7 +167,7 @@ async fn opened(
 }
 
 /// A nonce drawn for one pass, or nothing where no randomness could be drawn.
-fn nonce(ctx: &Ctx) -> Option<[u8; NONCE_BYTES]> {
+pub(super) fn nonce(ctx: &Ctx) -> Option<[u8; NONCE_BYTES]> {
     ctx.seams
         .random
         .bytes(NONCE_BYTES)
@@ -227,7 +227,8 @@ const KEYLESS: &str = "The pass service has no key yet, so no pass can be sealed
                        media server.";
 
 /// Said where no randomness could be drawn for a pass's nonce.
-const UNSEALED: &str = "No randomness could be drawn for the pass, so none was sealed and \
+pub(super) const UNSEALED: &str =
+    "No randomness could be drawn for the pass, so none was sealed and \
                         nothing plays in a browser.";
 
 /// Said where the pass service could not be told a renewal.

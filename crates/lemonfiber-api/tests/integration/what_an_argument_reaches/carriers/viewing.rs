@@ -11,12 +11,16 @@ pub(super) fn give_device(given: &mut Arguments) {
     given.device = Some(DEVICE.to_owned());
 }
 
-/// Whether the command has the device a grant or a browser's play opens a session for
-/// in it.
+/// Whether the command has the device a grant, a browser's play or a channel opened for a
+/// browser opens a session for in it.
 pub(super) fn carries_device(command: &Command) -> bool {
     matches!(command, Command::Viewing(Viewing::Grant { device, .. }) if device == DEVICE)
         || matches!(command, Command::Viewing(Viewing::Play {
             from: PlayFrom::Device(device),
+            ..
+        }) if device == DEVICE)
+        || matches!(command, Command::Viewing(Viewing::Tune {
+            live: Live::OpenInBrowser { device, .. },
             ..
         }) if device == DEVICE)
 }
@@ -76,7 +80,7 @@ pub(super) fn carries_title(command: &Command) -> bool {
     matches!(command, Command::Viewing(Viewing::Watched { id, .. }) if id == TITLE)
         || matches!(command, Command::Viewing(Viewing::Play { id, .. }) if id == TITLE)
         || matches!(command, Command::Viewing(Viewing::Tune {
-            live: Live::Open(id),
+            live: Live::Open(id) | Live::OpenInBrowser { channel: id, .. },
             ..
         }) if id == TITLE)
         || matches!(command, Command::Wish(Wishing::Ask { wish, .. }) if wish.id == TITLE)

@@ -622,16 +622,25 @@ fn each_word_about_watching_reaches_the_core_as_the_one_request_it_names() {
         Ok(Command::Viewing(Viewing::Guide { member })) if member.is_empty()
     ));
 
-    let tune = |channel: Option<&str>, stream: Option<&str>, stop: bool| {
+    let tuned = |channel: Option<&str>, stream: Option<&str>, stop: bool, device: Option<&str>| {
         watching(Watching::Tune(RawTune {
             channel: channel.map(str::to_owned),
             member: ada(),
             stream: stream.map(str::to_owned),
             stop,
+            device: device.map(str::to_owned),
         }))
     };
+    let tune = |channel, stream, stop| tuned(channel, stream, stop, None);
     for (asked, live) in [
         (tune(Some("c1"), None, false), Live::Open("c1".to_owned())),
+        (
+            tuned(Some("c1"), None, false, Some("a-browser-01")),
+            Live::OpenInBrowser {
+                channel: "c1".to_owned(),
+                device: "a-browser-01".to_owned(),
+            },
+        ),
         (
             tune(None, Some("ls1"), false),
             Live::Renew("ls1".to_owned()),
@@ -646,6 +655,14 @@ fn each_word_about_watching_reaches_the_core_as_the_one_request_it_names() {
     }
     assert_eq!(tune(Some("c1"), Some("ls1"), false).err(), Some(USAGE));
     assert_eq!(tune(None, None, false).err(), Some(USAGE));
+    assert_eq!(
+        tuned(None, Some("ls1"), false, Some("a-browser-01")).err(),
+        Some(USAGE)
+    );
+    assert_eq!(
+        tuned(None, Some("ls1"), true, Some("a-browser-01")).err(),
+        Some(USAGE)
+    );
 
     let play = |device: Option<&str>, pass: Option<&str>| {
         watching(Watching::Play(RawPlay {

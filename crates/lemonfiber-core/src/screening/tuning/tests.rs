@@ -253,6 +253,7 @@ fn opened(issued: u64) -> Open {
         ],
         issued,
         lapses: issued,
+        browser: None,
     }
 }
 
@@ -309,6 +310,7 @@ fn a_path_no_live_stream_path_covers_is_given_no_pass() {
     assert_eq!(located(&ready, &ada, &open, 1).transcoded, None);
 }
 
+mod browsing;
 mod guide;
 mod standing;
 
