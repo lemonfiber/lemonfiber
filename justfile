@@ -342,6 +342,8 @@ scripts:
     python3 scripts/the_templates_name_the_image.py --self-test
     python3 scripts/the_templates_name_the_image.py --check
     python3 scripts/the_tag_a_shell_never_sees.py --self-test
+    python3 scripts/the_tag_a_dispatch_names.py --self-test
+    python3 scripts/a_tag_main_builds.py --self-test
     python3 scripts/pin_release_actions.py --self-test
     python3 scripts/take_the_attestation_status.py --self-test
     python3 scripts/the_tag_a_shell_never_sees.py --sweep
@@ -418,6 +420,7 @@ release-workflow:
     python3 scripts/the_tag_a_shell_never_sees.py
     python3 scripts/the_commit_a_release_is_cut_from.py
     python3 scripts/attest_the_global_artifacts.py
+    python3 scripts/a_tag_main_builds.py
     python3 scripts/verify_release_workflow.py
 
 # Coverage, and a merge gate in CI: 100% of applicable lines.

@@ -55,15 +55,27 @@ on:
       # Only a version tag in the namespace the tag rules protect. The generated
       # pattern matched any tag with a version somewhere in it.
       - 'v[0-9]+.[0-9]+.[0-9]+*'
+  # A maintainer builds a version tag its own run cannot build: the tagged
+  # commit's tree, with this workflow and each target's runner from `main`
+  # (OPS-R97, scripts/a_tag_main_builds.py).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The version tag to build, e.g. v0.18.0"
+        required: true
+        type: string
 
 jobs:
   # Run 'dist plan' (or host) to determine what tasks we need to do
   plan:
     runs-on: "ubuntu-22.04"
     outputs:
-      val: ${{ steps.plan.outputs.manifest }}
-      tag: ${{ !github.event.pull_request && github.ref_name || '' }}
+      val: ${{ steps.runners.outputs.manifest || steps.plan.outputs.manifest }}
+      tag: ${{ github.event_name == 'workflow_dispatch' && steps.source.outputs.tag || github.event_name == 'push' && github.ref_name || '' }}
       publishing: ${{ !github.event.pull_request }}
+      commit: ${{ github.event_name == 'workflow_dispatch' && steps.source.outputs.commit || github.event_name == 'push' && github.sha || '' }}
+      main: ${{ github.event_name == 'workflow_dispatch' && github.sha || '' }}
+      dispatched: ${{ github.event_name == 'workflow_dispatch' }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 30
@@ -92,6 +104,58 @@ jobs:
             echo "::error::the tagged commit ${TAGGED} is not on main, and a release is cut from main"
             exit 1
           fi
+      # A dispatch names a tag, and the name is a person's: it reaches every
+      # command as an argument and is held to the version-tag shape before
+      # anything else reads it. The tag must name a commit `main` holds that
+      # declares the tag's version, and have no published release (OPS-R97).
+      - name: The tag a dispatch names
+        id: source
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          NAMED: ${{ inputs.tag }}
+          DISPATCHED_FROM: ${{ github.ref }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+          MAIN: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 scripts/the_tag_a_dispatch_names.py name "$NAMED"
+          if [ "$DISPATCHED_FROM" != refs/heads/main ]; then
+            echo "::error::dispatched from ${DISPATCHED_FROM}; a tag is built only by a dispatch from refs/heads/main"
+            exit 1
+          fi
+          role=$(gh api "repos/${REPO}/collaborators/${ACTOR}/permission" --jq .role_name)
+          case "$role" in
+            admin|maintain) ;;
+            *) echo "::error::${ACTOR} holds ${role}, and only a maintainer builds a tag"; exit 1 ;;
+          esac
+          set --
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+            set -- --unshallow
+          fi
+          git fetch --quiet --no-tags "$@" origin "+refs/tags/${NAMED}:refs/tags/${NAMED}"
+          commit=$(git rev-parse --verify "refs/tags/${NAMED}^{commit}")
+          if ! git merge-base --is-ancestor "$commit" "$MAIN"; then
+            echo "::error::${NAMED} names ${commit}, which main at ${MAIN} does not hold"
+            exit 1
+          fi
+          git show "${commit}:Cargo.toml" > "$RUNNER_TEMP/tag-Cargo.toml"
+          python3 scripts/the_tag_a_dispatch_names.py declares "$NAMED" "$RUNNER_TEMP/tag-Cargo.toml"
+          if draft=$(gh api "repos/${REPO}/releases/tags/${NAMED}" --jq .draft 2> "$RUNNER_TEMP/release.err"); then
+            if [ "$draft" != true ]; then
+              echo "::error::${NAMED} has a published release, which is never built again"
+              exit 1
+            fi
+          elif ! grep -q "HTTP 404" "$RUNNER_TEMP/release.err"; then
+            cat "$RUNNER_TEMP/release.err"
+            exit 1
+          fi
+          jq -cn --arg tag "$NAMED" --arg commit "$commit" --arg main "$MAIN" --arg run "$RUN" '{tag: $tag, commit: $commit, main: $main, run: $run}' > "$RUNNER_TEMP/release-source.json"
+          {
+            echo "tag=${NAMED}"
+            echo "commit=${commit}"
+          } >> "$GITHUB_OUTPUT"
       - name: Install dist
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
@@ -123,7 +187,7 @@ jobs:
       # but also really annoying to build CI around when it needs secrets to work right.)
       - id: plan
         env:
-          RELEASE_TAG: ${{ !github.event.pull_request && github.ref_name || '' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
         run: |
           # The tag is a name a person chose, so it arrives as an argument
           # rather than as script (scripts/the_tag_a_shell_never_sees.py).
@@ -136,6 +200,37 @@ jobs:
           echo "dist ran successfully"
           cat plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
+      # A dispatch's plan job plans `main`'s tree above and reads the tagged
+      # commit's as data in a worktree of its own, so it runs nothing the tag
+      # carries. The plan is the tagged commit's, each target on the runner
+      # `main` names for it, refused where the two differ in anything else
+      # (OPS-R97).
+      - name: The tag's plan on main's runners
+        id: runners
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_TAG: ${{ steps.source.outputs.tag }}
+          BUILT: ${{ steps.source.outputs.commit }}
+        run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/tag"
+          git worktree add --quiet --detach "$tree" "$BUILT"
+          if [ "$(git -C "$tree" rev-parse HEAD)" != "$BUILT" ]; then
+            echo "::error::the tagged tree is not ${BUILT}"
+            exit 1
+          fi
+          (cd "$tree" && dist host --steps=create "--tag=$RELEASE_TAG" --output-format=json) > "$RUNNER_TEMP/tag-plan.json"
+          python3 scripts/the_tag_a_dispatch_names.py runners "$RUNNER_TEMP/tag-plan.json" plan-dist-manifest.json \
+            "$tree/Cargo.toml" Cargo.toml > "$RUNNER_TEMP/plan.json"
+          mv "$RUNNER_TEMP/plan.json" plan-dist-manifest.json
+          echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
+      # What the run built from, for the workflows that finish its draft.
+      - name: Record what the dispatch builds
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-source
+          path: ${{ runner.temp }}/release-source.json
       - name: "Upload dist-manifest.json"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -178,8 +273,20 @@ jobs:
           git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
           submodules: recursive
+      - name: The tree is the commit this run builds
+        if: ${{ needs.plan.outputs.commit != '' }}
+        env:
+          BUILT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(git rev-parse HEAD)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::the checkout is ${held}, and this run builds ${BUILT}"
+            exit 1
+          fi
       - name: Install Rust non-interactively if not already installed
         if: ${{ matrix.container }}
         env:
@@ -244,6 +351,24 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: "target/distrib/*${{ join(matrix.targets, ', ') }}*"
+      # GitHub's provenance names the run, which a dispatch makes on `main`;
+      # this names the tag and the commit the run built (OPS-R97).
+      - name: What the dispatch built from
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          BUILT: ${{ needs.plan.outputs.commit }}
+          MAIN: ${{ needs.plan.outputs.main }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -cn --arg tag "$RELEASE_TAG" --arg commit "$BUILT" --arg main "$MAIN" --arg run "$RUN" '{tag: $tag, commit: $commit, main: $main, run: $run}' > "$RUNNER_TEMP/release-source.json"
+      - name: Attest the source
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: "target/distrib/*${{ join(matrix.targets, ', ') }}*"
+          predicate-type: https://lemonfiber.app/attestations/release-source/v1
+          predicate-path: ${{ runner.temp }}/release-source.json
       - id: cargo-dist
         name: Post-build
         # We force bash here just because github makes it really hard to get values up
@@ -282,8 +407,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
           submodules: recursive
+      - name: The tree is the commit this run builds
+        if: ${{ needs.plan.outputs.commit != '' }}
+        env:
+          BUILT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(git rev-parse HEAD)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::the checkout is ${held}, and this run builds ${BUILT}"
+            exit 1
+          fi
       - name: Install cached dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -329,6 +466,24 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: ${{ steps.cargo-dist.outputs.paths }}
+      # GitHub's provenance names the run, which a dispatch makes on `main`;
+      # this names the tag and the commit the run built (OPS-R97).
+      - name: What the dispatch built from
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          BUILT: ${{ needs.plan.outputs.commit }}
+          MAIN: ${{ needs.plan.outputs.main }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -cn --arg tag "$RELEASE_TAG" --arg commit "$BUILT" --arg main "$MAIN" --arg run "$RUN" '{tag: $tag, commit: $commit, main: $main, run: $run}' > "$RUNNER_TEMP/release-source.json"
+      - name: Attest the source
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: ${{ steps.cargo-dist.outputs.paths }}
+          predicate-type: https://lemonfiber.app/attestations/release-source/v1
+          predicate-path: ${{ runner.temp }}/release-source.json
       - name: "Upload artifacts"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -340,6 +495,9 @@ jobs:
   host:
     permissions:
       "contents": "write"
+      # Reading the attestations a dispatched run signed, before its release is
+      # written (OPS-R97).
+      "attestations": "read"
     # The release App's key is held by the `release` environment, which only
     # `main` and `v*` tags may deploy to.
     environment: release
@@ -358,8 +516,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
           submodules: recursive
+      - name: The tree is the commit this run builds
+        if: ${{ needs.plan.outputs.commit != '' }}
+        env:
+          BUILT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(git rev-parse HEAD)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::the checkout is ${held}, and this run builds ${BUILT}"
+            exit 1
+          fi
       - name: Install cached dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -405,11 +575,55 @@ jobs:
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
+      # A dispatched run's provenance names `main`, and its second attestation the
+      # tag's commit. Every artifact the release would carry is one the plan
+      # names, matches its checksum and carries both, before the token that writes
+      # a release exists (OPS-R97).
+      - name: Every artifact is what this run built from the tag
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          BUILT: ${{ needs.plan.outputs.commit }}
+          MAIN: ${{ needs.plan.outputs.main }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          SOURCE_TYPE: https://lemonfiber.app/attestations/release-source/v1
+        run: |
+          set -euo pipefail
+          cd artifacts
+          jq -r '.artifacts | keys[]' dist-manifest.json > "$RUNNER_TEMP/named"
+          if [ ! -s "$RUNNER_TEMP/named" ]; then
+            echo "::error::the manifest names no artifact"
+            exit 1
+          fi
+          for held in *; do
+            if [ "$held" != dist-manifest.json ] && ! grep -Fxq -- "$held" "$RUNNER_TEMP/named"; then
+              echo "::error::${held} would be released and is no artifact the plan names"
+              exit 1
+            fi
+          done
+          want=$(jq -cn --arg tag "$RELEASE_TAG" --arg commit "$BUILT" --arg main "$MAIN" --arg run "$RUN" '{tag: $tag, commit: $commit, main: $main, run: $run}')
+          while IFS= read -r named; do
+            if [ ! -f "$named" ]; then
+              echo "::error::the plan names ${named}, and the run built none"
+              exit 1
+            fi
+            case "$named" in
+              *.sha256 | sha256.sum) sha256sum --check --strict "$named" ;;
+            esac
+            gh attestation verify "$named" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref refs/heads/main --source-digest "$MAIN" --deny-self-hosted-runners > /dev/null
+            if ! gh attestation verify "$named" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref refs/heads/main --source-digest "$MAIN" --deny-self-hosted-runners --predicate-type "$SOURCE_TYPE" --format json \
+              | jq -e --argjson want "$want" 'any(.[]; .verificationResult.statement.predicate == $want)' > /dev/null; then
+              echo "::error::${named} carries no attestation that this run built it from ${RELEASE_TAG} at ${BUILT}"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/named"
       # The declaration above is one this token cannot honour: the default
       # workflow permission is `read` at both org and repo, and a job may only ask
       # for what the default allows. So the release is created with the App the
       # record, the site and the contract move already use, minted here, after
-      # every other step of this job has run, for this repository's contents only.
+      # every step of this job that runs `dist` or reads the artefacts, for this
+      # repository's contents only.
       #
       # Kept across regenerations by `verify_release_workflow.py`'s
       # `token-can-write` claim, which refuses a file that has lost this step. A
@@ -425,13 +639,33 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: lemonfiber
           permission-contents: write
+      # A dispatch may replace a draft of the tag nobody published, and never a
+      # published release (OPS-R97). Deleting a release leaves its tag.
+      - name: A dispatch replaces only a draft
+        if: ${{ needs.plan.outputs.dispatched == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.RELEASE_TAG) | "\(.id) \(.draft)"' > "$RUNNER_TEMP/held"
+          if grep -q ' false$' "$RUNNER_TEMP/held"; then
+            echo "::error::$RELEASE_TAG has a published release, which is never replaced"
+            exit 1
+          fi
+          while read -r id _; do
+            gh api --method DELETE "repos/${REPO}/releases/${id}"
+            echo "deleted the unpublished draft ${id} of ${RELEASE_TAG}"
+          done < "$RUNNER_TEMP/held"
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"
           ANNOUNCEMENT_TITLE: "${{ fromJson(steps.host.outputs.manifest).announcement_title }}"
           ANNOUNCEMENT_BODY: "${{ fromJson(steps.host.outputs.manifest).announcement_github_body }}"
-          RELEASE_COMMIT: "${{ github.sha }}"
+          RELEASE_COMMIT: "${{ needs.plan.outputs.commit }}"
           RELEASE_TAG: "${{ needs.plan.outputs.tag }}"
         run: |
           # Write and read notes from a file to avoid quoting breaking things
@@ -454,5 +688,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
           submodules: recursive
+      - name: The tree is the commit this run builds
+        if: ${{ needs.plan.outputs.commit != '' }}
+        env:
+          BUILT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          held=$(git rev-parse HEAD)
+          if [ "$held" != "$BUILT" ]; then
+            echo "::error::the checkout is ${held}, and this run builds ${BUILT}"
+            exit 1
+          fi

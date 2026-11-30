@@ -1,7 +1,8 @@
 """Pass the release tag to `dist` and `gh` through the environment, never a script.
 
-A release here is triggered by pushing a version tag, so the tag's *name* is the
-one piece of the release pipeline chosen by a person at the moment they push. Git
+A release here is triggered by pushing a version tag, or by a dispatch from `main`
+naming one (OPS-R97), so the tag's *name* is the one piece of the release pipeline
+chosen by a person at the moment they push or dispatch. Git
 lets that name carry `$`, a backtick, `;`, `&` and `|` — `check-ref-format`
 forbids spaces, `~`, `^`, `:`, `?`, `*`, `[` and control characters, and stops
 there.
@@ -62,7 +63,9 @@ DROPPED = "tag-flag"
 # brace in `{0}` ends the run before the name is reached. The one site with the
 # widest blast radius was the one site it did not see.
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
-TAG_NAME = re.compile(r"\b(?:github\.ref_name|github\.ref\b|needs\.plan\.outputs\.tag)")
+TAG_NAME = re.compile(
+    r"\b(?:github\.ref_name|github\.ref\b|needs\.plan\.outputs\.tag|inputs\.tag\b|steps\.source\.outputs\.tag)"
+)
 
 # Why each site does what it does. Short, and pointing at the one place the
 # reasoning is written out: four copies of the same paragraph is four things to
@@ -76,9 +79,14 @@ PLAN_GENERATED = """      - id: plan
           dist ${{ (!github.event.pull_request && format('host --steps=create --tag={0}', github.ref_name)) || 'plan' }} --output-format=json > plan-dist-manifest.json
 """
 
+# The tag the plan step builds: a pushed tag's own name, and nothing for a pull
+# request or a dispatch, whose plan step plans `main` and whose tag is planned
+# by a step of its own (OPS-R97, `a_tag_main_builds.py`).
+PLANNED_TAG = "github.event_name == 'push' && github.ref_name || ''"
+
 PLAN_BY_ENV = f"""      - id: plan
         env:
-          {PASSED_AS}: ${{{{ !github.event.pull_request && github.ref_name || '' }}}}
+          {PASSED_AS}: ${{{{ {PLANNED_TAG} }}}}
         run: |
 {WHY}          if [ -n "${PASSED_AS}" ]; then
             set -- host --steps=create "--tag=${PASSED_AS}"
@@ -141,7 +149,7 @@ HOST_BY_ENV = f"""      - id: host
 CREATES_GENERATED = """          RELEASE_COMMIT: "${{ github.sha }}"
 """
 
-CREATES_BY_ENV = f"""          RELEASE_COMMIT: "${{{{ github.sha }}}}"
+CREATES_BY_ENV = f"""          RELEASE_COMMIT: "${{{{ needs.plan.outputs.commit }}}}"
           {PASSED_AS}: "${{{{ needs.plan.outputs.tag }}}}"
 """
 
