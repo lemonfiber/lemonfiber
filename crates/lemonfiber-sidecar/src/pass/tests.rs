@@ -189,11 +189,19 @@ fn an_item_pass_altered_in_any_part_does_not_open() {
     }
 }
 
-/// A browser's live-stream pass for `stream`, sealed behind a nonce of no randomness,
-/// written to lapse a pass's lifetime after `NOW`.
+/// A nonce drawn from the system's random source.
+fn drawn() -> [u8; NONCE_BYTES] {
+    ring::rand::generate::<[u8; NONCE_BYTES]>(&ring::rand::SystemRandom::new()).map_or_else(
+        |_| unreachable!("the system's random source answers"),
+        ring::rand::Random::expose,
+    )
+}
+
+/// A browser's live-stream pass for `stream`, sealed behind a drawn nonce, written
+/// to lapse a pass's lifetime after `NOW`.
 fn sealed_live(stream: &str) -> String {
     key()
-        .seal_live(stream, &session(), [5; NONCE_BYTES], NOW + LIFETIME)
+        .seal_live(stream, &session(), drawn(), NOW + LIFETIME)
         .unwrap_or_else(|| unreachable!("a session seals"))
 }
 

@@ -460,11 +460,19 @@ fn an_item_pass_is_confirmed_with_its_session_on_its_items_routes_alone() {
     }
 }
 
+/// A nonce drawn from the system's random source.
+fn drawn() -> [u8; NONCE_BYTES] {
+    ring::rand::generate::<[u8; NONCE_BYTES]>(&ring::rand::SystemRandom::new()).map_or_else(
+        |_| unreachable!("the system's random source answers"),
+        ring::rand::Random::expose,
+    )
+}
+
 /// A browser's live-stream pass for `stream`, sealed to lapse a pass's lifetime after
 /// `NOW`.
 fn sealed_live(stream: &str) -> String {
     key()
-        .seal_live(stream, &session(), [9; NONCE_BYTES], NOW + LIFETIME)
+        .seal_live(stream, &session(), drawn(), NOW + LIFETIME)
         .unwrap_or_else(|| unreachable!("a session seals"))
 }
 
