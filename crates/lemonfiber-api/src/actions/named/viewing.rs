@@ -21,11 +21,13 @@ pub(super) fn about_viewing(action: &str) -> bool {
 }
 
 /// A pair of arguments that names two requests of one of them at once: a channel and a
-/// stream to tune, a channel and a stop, or a device and a pass to play on.
+/// stream to tune, a channel and a stop, a browser's device and a stream to tune, or a
+/// device and a pass to play on.
 pub(super) fn alongside(action: &str, given: &Arguments) -> Option<Refused> {
     let (argument, alongside) = match action {
         "tune" if given.id.is_some() && given.stream.is_some() => ("id", "stream"),
         "tune" if given.id.is_some() && given.stop == Some(true) => ("id", "stop"),
+        "tune" if given.device.is_some() && given.stream.is_some() => ("device", "stream"),
         "play" if given.device.is_some() && given.pass.is_some() => ("device", "pass"),
         _ => return None,
     };
@@ -62,7 +64,10 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         "tune" => Viewing::Tune {
             member,
             live: match (id, stream, stop.unwrap_or(false)) {
-                (Some(channel), _, _) => Live::Open(channel),
+                (Some(channel), _, _) => match device {
+                    Some(device) => Live::OpenInBrowser { channel, device },
+                    None => Live::Open(channel),
+                },
                 (None, Some(stream), false) => Live::Renew(stream),
                 (None, Some(stream), true) => Live::Stop(stream),
                 (None, None, _) => return Err(missing("id")),

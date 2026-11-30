@@ -28,6 +28,7 @@ fn open(member: &str, closes_by: &str, lapses: u64) -> Open {
         streams: vec!["0123456789abcdef0123456789abcdef".to_owned()],
         issued: lapses,
         lapses,
+        browser: None,
     }
 }
 
@@ -83,6 +84,26 @@ async fn a_live_stream_the_server_would_not_close_is_kept_for_the_next_sweep() {
         ["ls1", STUCK, STUCK].map(|closes_by| format!("untune {closes_by}"))
     );
     assert_eq!(left(), vec![STUCK.to_owned(), "ls2".to_owned()]);
+}
+
+#[tokio::test]
+async fn closing_a_live_stream_opened_for_a_browser_ends_its_session_first() {
+    let ctx = ctx("closed-browser");
+    kept(
+        &ctx,
+        Open {
+            browser: Some("browser-device-1".to_owned()),
+            ..open("a7f3", "ls1", 100)
+        },
+    );
+    kept(&ctx, open("a7f3", "ls2", 100));
+    let server = Upstream::default();
+    assert_eq!(closed(&ctx, &server, |_| true).await, 2);
+    assert_eq!(
+        server.told(),
+        ["sign out browser-device-1", "untune ls1", "untune ls2"].map(str::to_owned)
+    );
+    assert!(read(&ctx).is_empty());
 }
 
 #[tokio::test]

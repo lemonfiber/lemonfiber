@@ -189,13 +189,68 @@ fn an_item_pass_altered_in_any_part_does_not_open() {
     }
 }
 
+/// A browser's live-stream pass for `stream`, sealed behind a nonce of no randomness,
+/// written to lapse a pass's lifetime after `NOW`.
+fn sealed_live(stream: &str) -> String {
+    key()
+        .seal_live(stream, &session(), [5; NONCE_BYTES], NOW + LIFETIME)
+        .unwrap_or_else(|| unreachable!("a session seals"))
+}
+
 #[test]
-fn neither_kind_of_pass_is_good_as_the_other() {
+fn a_browsers_live_pass_opens_to_its_session_for_its_live_stream_alone_until_it_lapses() {
+    let pass = sealed_live("abc123");
+    let opened = key().open_live(&pass, "abc123", NOW, &Renewals::none());
+
+    assert_eq!(
+        opened.as_ref().map(|opened| &opened.session),
+        Some(&session())
+    );
+    assert_eq!(opened.map(|opened| opened.lapsed), Some(false));
+    assert_eq!(
+        key()
+            .open_live(&pass, "abc123", NOW + LIFETIME, &Renewals::none())
+            .map(|opened| opened.lapsed),
+        Some(true)
+    );
+    assert_eq!(
+        key().open_live(&pass, "abc124", NOW, &Renewals::none()),
+        None
+    );
+    assert_eq!(
+        Key::of([8; KEY_BYTES]).open_live(&pass, "abc123", NOW, &Renewals::none()),
+        None
+    );
+    let (nonce, _, sealed) = parts(&pass);
+    let later = format!("{nonce}.{}.{sealed}", NOW + 10 * LIFETIME);
+    assert_eq!(
+        key().open_live(&later, "abc123", NOW, &Renewals::none()),
+        None
+    );
+    assert!(!pass.contains(&session().token));
+}
+
+#[test]
+fn no_kind_of_pass_is_good_as_another() {
     let live = key().issue("item-1", "member-1", NOW);
     let item = sealed("item-1");
+    let browsers = sealed_live("item-1");
 
     assert_eq!(key().open(&live, "item-1", NOW, &Renewals::none()), None);
     assert!(!key().confirms(&item, "item-1", NOW, &Renewals::none()));
+    assert_eq!(
+        key().open(&browsers, "item-1", NOW, &Renewals::none()),
+        None
+    );
+    assert!(!key().confirms(&browsers, "item-1", NOW, &Renewals::none()));
+    assert_eq!(
+        key().open_live(&item, "item-1", NOW, &Renewals::none()),
+        None
+    );
+    assert_eq!(
+        key().open_live(&live, "item-1", NOW, &Renewals::none()),
+        None
+    );
 }
 
 #[test]
@@ -235,7 +290,18 @@ fn each_kind_of_pass_is_made_with_the_key_hkdf_draws_for_it() {
         key().drawn(super::ITEM_INFO),
         hkdf(&key(), super::ITEM_INFO)
     );
-    assert_ne!(key().drawn(super::LIVE_INFO), key().drawn(super::ITEM_INFO));
+    assert_eq!(
+        key().drawn(super::BROWSER_LIVE_INFO),
+        hkdf(&key(), super::BROWSER_LIVE_INFO)
+    );
+    let drawn = [
+        key().drawn(super::LIVE_INFO),
+        key().drawn(super::ITEM_INFO),
+        key().drawn(super::BROWSER_LIVE_INFO),
+    ];
+    for (at, one) in drawn.iter().enumerate() {
+        assert!(!drawn.iter().skip(at + 1).any(|other| other == one));
+    }
 }
 
 #[test]

@@ -179,8 +179,9 @@ async fn answer(State(reading): State<Arc<Reading>>, headers: HeaderMap) -> Resp
 }
 
 /// `204` where the request `headers` forward carries a pass good at `now` for the live
-/// stream or the item it names, with an item pass's session in [`SESSION`], and `403`
-/// for anything else, a request naming neither included.
+/// stream or the item it names, with the session an item pass or a browser's live-stream
+/// pass seals in [`SESSION`], and `403` for anything else, a request naming neither
+/// included.
 fn answered(held: &Held, headers: &HeaderMap, now: u64) -> Response {
     let confirmed = headers
         .get(FORWARDED)
@@ -191,13 +192,15 @@ fn answered(held: &Held, headers: &HeaderMap, now: u64) -> Response {
         });
     match confirmed {
         Some(Confirmed::Live) => StatusCode::NO_CONTENT.into_response(),
-        Some(Confirmed::Item(session)) => match HeaderValue::from_str(&session.token) {
-            Ok(mut token) => {
-                token.set_sensitive(true);
-                (StatusCode::NO_CONTENT, [(SESSION, token)]).into_response()
+        Some(Confirmed::Item(session) | Confirmed::BrowserLive(session)) => {
+            match HeaderValue::from_str(&session.token) {
+                Ok(mut token) => {
+                    token.set_sensitive(true);
+                    (StatusCode::NO_CONTENT, [(SESSION, token)]).into_response()
+                }
+                Err(_) => StatusCode::FORBIDDEN.into_response(),
             }
-            Err(_) => StatusCode::FORBIDDEN.into_response(),
-        },
+        }
         None => StatusCode::FORBIDDEN.into_response(),
     }
 }

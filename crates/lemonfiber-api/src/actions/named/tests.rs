@@ -422,8 +422,9 @@ fn a_wake_confirmed_without_its_endpoint_or_its_id_is_refused_by_what_it_lacks()
     );
 }
 
-/// A channel beside a stream or a stop, and a device beside a pass, each name two requests,
-/// so the pair is refused before either command is looked for.
+/// A channel beside a stream or a stop, a browser's device beside a stream, and a device
+/// beside a pass, each name two requests, so the pair is refused before either command is
+/// looked for.
 #[test]
 fn a_live_or_browser_request_naming_two_at_once_is_refused() {
     let id = || Some("0123456789abcdef0123456789abcdef".to_owned());
@@ -449,6 +450,16 @@ fn a_live_or_browser_request_naming_two_at_once_is_refused() {
             "stop",
         ),
         (
+            "tune",
+            Arguments {
+                device: Some("a-browser-01".to_owned()),
+                stream: id(),
+                ..Arguments::default()
+            },
+            "device",
+            "stream",
+        ),
+        (
             "play",
             Arguments {
                 id: id(),
@@ -471,8 +482,9 @@ fn a_live_or_browser_request_naming_two_at_once_is_refused() {
     }
 }
 
-/// A stream names one to renew, a stream with a stop one to close, and neither with no
-/// channel is refused by the id it lacks; a pass alone plays from that pass, and neither a
+/// A stream names one to renew, a stream with a stop one to close, a channel with a
+/// browser's device one opened for that browser, and neither with no channel is refused
+/// by the id it lacks; a pass alone plays from that pass, and neither a
 /// device nor a pass is refused by the device it lacks.
 #[test]
 fn a_live_or_browser_request_comes_to_the_one_thing_it_names() {
@@ -502,6 +514,17 @@ fn a_live_or_browser_request_comes_to_the_one_thing_it_names() {
         argument: argument.to_owned(),
     };
     assert_eq!(live(Arguments::default()), Err(Some(missing("tune", "id"))));
+    assert_eq!(
+        live(Arguments {
+            id: Some("c1".to_owned()),
+            device: Some("a-browser-01".to_owned()),
+            ..Arguments::default()
+        }),
+        Ok(Live::OpenInBrowser {
+            channel: "c1".to_owned(),
+            device: "a-browser-01".to_owned(),
+        })
+    );
 
     let from = |given: Arguments| match super::viewing::asked_for("play", given) {
         Ok(Command::Viewing(Viewing::Play { from, .. })) => Ok(from),

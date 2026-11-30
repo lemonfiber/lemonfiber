@@ -460,6 +460,81 @@ fn an_item_pass_is_confirmed_with_its_session_on_its_items_routes_alone() {
     }
 }
 
+/// A browser's live-stream pass for `stream`, sealed to lapse a pass's lifetime after
+/// `NOW`.
+fn sealed_live(stream: &str) -> String {
+    key()
+        .seal_live(stream, &session(), [9; NONCE_BYTES], NOW + LIFETIME)
+        .unwrap_or_else(|| unreachable!("a session seals"))
+}
+
+#[test]
+fn a_browsers_live_pass_is_confirmed_with_its_session_on_a_transcoding_route_naming_its_stream_alone(
+) {
+    let pass = sealed_live(TRANSCODED);
+    let confirmed = |forwarded: &str, now: u64, renewals: &Renewals| {
+        everything().confirms(&key(), forwarded, now, renewals)
+    };
+    let route = format!("/videos/{ITEM}/live.m3u8?LiveStreamId={TRANSCODED}&lfpass={pass}");
+
+    assert_eq!(
+        confirmed(&route, NOW, &Renewals::none()),
+        Some(Confirmed::BrowserLive(session()))
+    );
+    assert_eq!(confirmed(&route, NOW + LIFETIME, &Renewals::none()), None);
+    let mut renewals = Renewals::none();
+    if let Some(name) = super::renewed_as(&pass) {
+        renewals.passes.insert(
+            name,
+            super::Renewed {
+                member: "member-1".to_owned(),
+                lapses: NOW + 2 * LIFETIME,
+            },
+        );
+    }
+    assert_eq!(
+        confirmed(&route, NOW + LIFETIME, &renewals),
+        Some(Confirmed::BrowserLive(session()))
+    );
+    let tuners = sealed_live(STREAM);
+    let other = sealed_live("zzzz_bbbb_cccc");
+    for refused in [
+        format!("/live/{STREAM}/segment7.ts?lfpass={tuners}"),
+        format!("/videos/{ITEM}/master.m3u8?lfpass={}", sealed_live(ITEM)),
+        format!("/videos/{ITEM}/live.m3u8?LiveStreamId={TRANSCODED}&lfpass={other}"),
+        format!("/videos/{ITEM}/live.m3u8?LiveStreamId={TRANSCODED}&lfpass={pass}x"),
+        format!(
+            "/videos/{ITEM}/live.m3u8?LiveStreamId={TRANSCODED}&lfpass={}",
+            sealed(TRANSCODED)
+        ),
+    ] {
+        assert_eq!(
+            confirmed(&refused, NOW, &Renewals::none()),
+            None,
+            "{refused}"
+        );
+    }
+}
+
+#[test]
+fn only_a_transcoding_route_names_a_live_stream_a_browser_is_given() {
+    let at = format!("/videos/{ITEM}/live.m3u8");
+
+    assert_eq!(
+        everything().transcoding(&at, &format!("LiveStreamId={TRANSCODED}")),
+        Some(TRANSCODED.to_owned())
+    );
+    assert_eq!(
+        everything().transcoding(&format!("/live/{STREAM}/"), ""),
+        None
+    );
+    assert_eq!(
+        everything().stream(&format!("/live/{STREAM}/"), ""),
+        Some(STREAM.to_owned())
+    );
+    assert_eq!(everything().transcoding(&at, ""), None);
+}
+
 #[test]
 fn a_query_naming_a_parameter_in_any_but_plain_letters_is_refused() {
     let live = key().issue(TRANSCODED, "member-1", NOW);

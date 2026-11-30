@@ -3,9 +3,11 @@
 //! The media server keeps a live stream open until it is told to close it, so the core
 //! keeps what closes each one: who it was opened for, the channel, the id it is closed
 //! by, the paths it is served at with the live streams they name, the moment its passes
-//! are written to lapse at and when they lapse now. No pass is kept. One whose pass lapsed unrenewed is closed by
-//! [`lapsed`], every minute while the web API is served and whenever the household is
-//! read, and a removed member's are closed at once.
+//! are written to lapse at and when they lapse now, and for one opened for a browser, the
+//! device its session was opened for. No pass is kept. One whose pass lapsed unrenewed is
+//! closed by [`lapsed`], every minute while the web API is served and whenever the
+//! household is read, and a removed member's are closed at once; closing one opened for a
+//! browser ends its session too.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -14,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::Ctx;
 use crate::config::paths::TUNED as KEPT;
-use crate::ports::service::Tuning;
+use crate::ports::service::{Screening, Tuning};
 
 /// One live stream the core opened.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +41,10 @@ pub(crate) struct Open {
     pub(crate) issued: u64,
     /// When its passes lapse now, in seconds since the Unix epoch.
     pub(crate) lapses: u64,
+    /// The browser's device its session was opened for, where it was opened for a
+    /// browser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) browser: Option<String>,
 }
 
 /// Held over every change to what is kept, so a sweep and a request in this process
@@ -102,15 +108,24 @@ pub(crate) fn renewed(ctx: &Ctx, closes_by: &str, lapses: u64) {
     });
 }
 
-/// Close every live stream kept that `which` picks, and forget each one closed.
+/// Close every live stream kept that `which` picks, ending the session of each one
+/// opened for a browser, and forget each one closed.
 ///
-/// One the media server would not close is kept, so the next sweep asks again rather
-/// than forgetting a stream that is still open.
-pub(crate) async fn closed(ctx: &Ctx, server: &dyn Tuning, which: impl Fn(&Open) -> bool) -> usize {
+/// One the media server would not close, or whose session it would not end, is kept, so
+/// the next sweep asks again rather than forgetting a stream or a session still open.
+pub(crate) async fn closed<S: Tuning + Screening + ?Sized>(
+    ctx: &Ctx,
+    server: &S,
+    which: impl Fn(&Open) -> bool,
+) -> usize {
     let picked: Vec<Open> = read(ctx).into_iter().filter(|one| which(one)).collect();
     let mut gone = Vec::new();
     for one in picked {
-        if server.untune(&one.closes_by).await.is_ok() {
+        let ended = match &one.browser {
+            Some(device) => server.sign_out(device).await.is_ok(),
+            None => true,
+        };
+        if ended && server.untune(&one.closes_by).await.is_ok() {
             gone.push(one.closes_by);
         }
     }

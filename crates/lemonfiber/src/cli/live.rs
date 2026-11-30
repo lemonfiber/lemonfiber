@@ -38,8 +38,10 @@ pub enum Watching {
     ///
     /// Each location carries a pass for that live stream and that member, which lapses
     /// five minutes after it is issued. Ask again with `--stream` before then to keep it,
-    /// and with `--stop` as well to close it. Every location is also drawn as a code to
-    /// point a camera at.
+    /// and with `--stop` as well to close it. With `--device`, it is opened for that
+    /// browser: the transcoded playlist alone, at the stack's front door, on a pass holding
+    /// a session on the member's own account, held until that pass lapses. Every location
+    /// is also drawn as a code to point a camera at.
     Tune(RawTune),
     /// Say where one title plays in a member's browser, on a pass holding a session on
     /// their own account.
@@ -63,6 +65,10 @@ pub struct RawTune {
     /// Close the live stream named rather than keep it.
     #[arg(long)]
     pub stop: bool,
+    /// The id the browser the channel is opened for keeps for itself: eight to sixty-four
+    /// letters, digits and dashes.
+    #[arg(long)]
+    pub device: Option<String>,
 }
 
 /// A title to play in a member's browser, as the command line spells it.

@@ -8,7 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Open a channel's live stream for one member, and say where it is served.
 
-Each location carries a pass for that live stream and that member, which lapses five minutes after it is issued. Ask again with `--stream` before then to keep it, and with `--stop` as well to close it. Every location is also drawn as a code to point a camera at.
+Each location carries a pass for that live stream and that member, which lapses five minutes after it is issued. Ask again with `--stream` before then to keep it, and with `--stop` as well to close it. With `--device`, it is opened for that browser: the transcoded playlist alone, at the stack's front door, on a pass holding a session on the member's own account, held until that pass lapses. Every location is also drawn as a code to point a camera at.
 
 Usage: lemonfiber tune [OPTIONS] [CHANNEL]
 
@@ -34,6 +34,9 @@ Options:
 
       --stop
           Close the live stream named rather than keep it
+
+      --device <DEVICE>
+          The id the browser the channel is opened for keeps for itself: eight to sixty-four letters, digits and dashes
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one

@@ -30961,7 +30961,7 @@
                 "properties": {
                   "device": {
                     "default": null,
-                    "description": "The id a player keeps for the device it plays on, which a grant opens a session\nfor.",
+                    "description": "The id a player keeps for the device it plays on, which a grant, a browser's play\nand a channel opened for a browser open a session for.",
                     "type": [
                       "string",
                       "null"
@@ -31805,7 +31805,7 @@
                 "properties": {
                   "device": {
                     "default": null,
-                    "description": "The id a player keeps for the device it plays on, which a grant opens a session\nfor.",
+                    "description": "The id a player keeps for the device it plays on, which a grant, a browser's play\nand a channel opened for a browser open a session for.",
                     "type": [
                       "string",
                       "null"
@@ -33496,6 +33496,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "device": {
+                    "default": null,
+                    "description": "The id a player keeps for the device it plays on, which a grant, a browser's play\nand a channel opened for a browser open a session for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "id": {
                     "default": null,
                     "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
