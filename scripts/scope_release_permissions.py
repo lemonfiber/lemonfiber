@@ -52,7 +52,8 @@ MINT = """      # The declaration above is one this token cannot honour: the def
       # workflow permission is `read` at both org and repo, and a job may only ask
       # for what the default allows. So the release is created with the App the
       # record, the site and the contract move already use, minted here, after
-      # every other step of this job has run, for this repository's contents only.
+      # every step of this job that runs `dist` or reads the artefacts, for this
+      # repository's contents only.
       #
       # Kept across regenerations by `verify_release_workflow.py`'s
       # `token-can-write` claim, which refuses a file that has lost this step. A
@@ -83,6 +84,9 @@ CREATES_WITH_TOKEN = """      - name: Create GitHub Release
 HOST_SCOPED = """  host:
     permissions:
       "contents": "write"
+      # Reading the attestations a dispatched run signed, before its release is
+      # written (OPS-R97).
+      "attestations": "read"
     # The release App's key is held by the `release` environment, which only
     # `main` and `v*` tags may deploy to.
     environment: release

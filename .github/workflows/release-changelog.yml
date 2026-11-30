@@ -34,25 +34,68 @@ permissions:
 jobs:
   changelog:
     # The generated workflow also runs on every pull request; only a successful
-    # tag push produced a release to write to. And only one from this repository:
+    # tag push, or dispatch from `main` naming a tag (OPS-R97), produced a release
+    # to write to. And only one from this repository:
     # a `workflow_run` fires for a fork's run too, and while the checkout below
     # takes a tag from here rather than from there, refusing the run outright is
     # the shorter thing to be sure of.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'main') &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      # Reading the record a dispatched release run leaves beside its artifacts.
+      actions: read
     outputs:
+      commit: ${{ steps.built.outputs.commit }}
       tag: ${{ steps.tag.outputs.tag }}
     steps:
+      # A tag push names its tag and commit in the run. A dispatch from `main`
+      # (OPS-R97) is a run of `main`, and records beside its artifacts the tag and
+      # the commit it built; the steps below hold the tag to that commit again.
+      - name: The tag and the commit the release run built
+        id: built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          REF: ${{ github.event.workflow_run.head_branch }}
+          HEAD: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            tag="$REF"
+            commit="$HEAD"
+            source_ref="refs/tags/${REF}"
+          else
+            gh run download "$RUN" --name release-source --dir "$RUNNER_TEMP/release-source"
+            record="$RUNNER_TEMP/release-source/release-source.json"
+            tag=$(jq -r .tag "$record")
+            commit=$(jq -r .commit "$record")
+            if [ "$(jq -r .main "$record")" != "$HEAD" ]; then
+              echo "::error::the run's record names another main commit than the run, ${HEAD}"
+              exit 1
+            fi
+            if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::the dispatched release run records no version tag at a commit"
+              exit 1
+            fi
+            source_ref=refs/heads/main
+          fi
+          {
+            echo "tag=${tag}"
+            echo "commit=${commit}"
+            echo "source-ref=${source_ref}"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Settle the tag
         id: tag
         env:
-          REF: ${{ github.event.workflow_run.head_branch }}
+          REF: ${{ steps.built.outputs.tag }}
         run: |
           set -euo pipefail
           # The generated workflow's tag filter is a glob wide enough to match
@@ -88,7 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.tag.outputs.tag }}
-          BUILT: ${{ github.event.workflow_run.head_sha }}
+          BUILT: ${{ steps.built.outputs.commit }}
         run: |
           set -euo pipefail
           held=$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)
@@ -109,7 +152,7 @@ jobs:
       - name: The tree checked out is the commit the release was built from
         if: steps.tag.outputs.tag != ''
         env:
-          BUILT: ${{ github.event.workflow_run.head_sha }}
+          BUILT: ${{ steps.built.outputs.commit }}
         run: |
           set -euo pipefail
           held=$(git rev-parse HEAD)

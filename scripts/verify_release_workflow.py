@@ -13,7 +13,7 @@ Regenerating the file without running that recipe drops every patch at once, and
 the result is a workflow that reads as normal: it builds, it signs, it publishes.
 Nothing about it looks different until a release is already out.
 
-Thirteen claims are read from the tree, and each is a claim rather than a string:
+Seventeen claims are read from the tree, and each is a claim rather than a string:
 
   applied      the file carries each patch's output verbatim, comments included
   draft        every `gh release create` carries `--draft`
@@ -39,6 +39,23 @@ Thirteen claims are read from the tree, and each is a claim rather than a string
                a pull request pushed again cancels the run it replaces, and a tag
                  is grouped by its own run so a release is never cancelled
   bounded      every job carries the timeout bound_release_jobs.py gives it
+  dispatch     a dispatch takes one input, the tag, and before anything is built
+                 the plan job holds the name to the version-tag shape before
+                 anything else reads it, and refuses a dispatch from anywhere but
+                 `main`, by anybody but a maintainer, of a tag on a commit `main`
+                 does not hold, declaring another version, or with a published
+                 release (OPS-R97)
+  dispatch-builds-the-tag
+               every job checks out the commit the plan names and refuses another
+                 tree, and a dispatch builds by the tagged tree's plan with each
+                 target on main's runner
+  source-attested
+               each build signs a statement of the tag and the commit a dispatch
+                 built, after its provenance and before its upload
+  verified-before-release
+               a dispatched release is verified, checksums and both attestations,
+                 before the token that writes it is minted, and replaces only a
+                 draft
 
 `--self-test` breaks each claim in turn against a copy of the real files and
 fails unless that claim refuses the copy. A claim that cannot fail is not a gate.
@@ -56,6 +73,7 @@ import re
 import sys
 import tomllib
 
+import a_tag_main_builds as main_builds
 import attest_the_global_artifacts as attested
 import bound_release_jobs as bounds
 import cancel_superseded_runs as superseded
@@ -272,9 +290,19 @@ WRITTEN = {
     "the host step": by_env.HOST_BY_ENV,
     "the release step's tag": by_env.CREATES_BY_ENV,
     "the tag trigger": cut_from.TRIGGER_VERSION,
-    "the check that the tag is on main": cut_from.ON_MAIN,
+    "the check that the tag is on main": main_builds.ON_MAIN_CHECK,
     "the installer's rewrite and its attestation": attested.ATTESTED,
     "the global build's grants": attested.GLOBAL_JOB_MAY_ATTEST,
+    "the dispatch trigger": main_builds.DISPATCH,
+    "the plan job's outputs": main_builds.OUTPUTS,
+    "the check of what a dispatch names": main_builds.SOURCE,
+    "main's runners and the tagged tree": main_builds.MAIN_PLAN,
+    "the tag's plan on main's runners": main_builds.RUNNERS,
+    "a checkout of the commit the plan names": main_builds.CHECKS_OUT_THE_COMMIT,
+    "the local build's statement of the source": main_builds.LOCAL_ATTESTED,
+    "the global build's statement of the source": main_builds.GLOBAL_ATTESTED,
+    "the verification before a release": main_builds.VERIFIED,
+    "the draft a dispatch replaces": main_builds.REPLACES,
 }
 
 
@@ -410,7 +438,11 @@ SIGNING_GRANTS = {"attestations": "write", "id-token": "write"}
 def claim_global_attested(workflow: dict, _cargo: dict) -> list[str]:
     spec = (workflow.get("jobs") or {}).get("build-global-artifacts") or {}
     job = spec.get("steps") or []
-    attests = [n for n, step in enumerate(job) if ATTESTS in str(step.get("uses") or "")]
+    attests = [
+        n
+        for n, step in enumerate(job)
+        if ATTESTS in str(step.get("uses") or "") and "predicate-type" not in (step.get("with") or {})
+    ]
     if not attests:
         return [
             (
@@ -429,6 +461,136 @@ def claim_global_attested(workflow: dict, _cargo: dict) -> list[str]:
     missing = [scope for scope, level in SIGNING_GRANTS.items() if granted.get(scope) != level]
     if missing:
         problems.append(f"the global build cannot sign an attestation without {missing}")
+    return problems
+
+
+ON_A_DISPATCH = main_builds.DISPATCHED
+AFTER_A_DISPATCH = main_builds.WAS_DISPATCHED
+NAME_CHECK = f'python3 {main_builds.HELPER} name "$NAMED"'
+NAMED = "${{ inputs.tag }}"
+
+# What the step a dispatch starts with must ask, each as the command that asks it.
+REFUSALS = {
+    "the ref it was dispatched from": '[ "$DISPATCHED_FROM" != refs/heads/main ]',
+    "the dispatcher's role": "--jq .role_name",
+    "a maintainer's roles": "admin|maintain)",
+    "that main holds the tagged commit": ANCESTRY,
+    "the version the tagged commit declares": f"python3 {main_builds.HELPER} declares",
+    "a published release of the tag": "releases/tags/",
+}
+
+
+def named_step(job: list[dict], key: str, value: str) -> int | None:
+    return next((n for n, step in enumerate(job) if step.get(key) == value), None)
+
+
+def claim_dispatch(workflow: dict, _cargo: dict) -> list[str]:
+    """A dispatch takes one input, the tag, and the plan job asks everything first."""
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    inputs = ((triggers.get("workflow_dispatch") or {}).get("inputs")) or {}
+    if set(inputs) != {"tag"} or (inputs["tag"] or {}).get("type") != "string" or not inputs["tag"].get("required"):
+        return [f"a dispatch takes {sorted(inputs)}, not one required string input `tag`"]
+    plan = ((workflow.get("jobs") or {}).get("plan") or {}).get("steps") or []
+    at = named_step(plan, "id", "source")
+    if at is None:
+        return ["the plan job never asks what a dispatch names, so any tag builds"]
+    step, problems = plan[at], []
+    run = step.get("run") or ""
+    if step.get("if") != ON_A_DISPATCH or step.get("continue-on-error"):
+        problems.append("the plan job's dispatch check may be skipped or fail without failing the job")
+    if (step.get("env") or {}).get("NAMED") != NAMED:
+        problems.append("the dispatch check does not read the tag from the input")
+    first_dist = next((n for n, one in enumerate(plan) if "dist " in (one.get("run") or "")), len(plan))
+    if at > first_dist:
+        problems.append("the plan job asks what a dispatch names after dist has run")
+    reads = [line.strip() for line in run.splitlines() if "NAMED" in line]
+    if not reads or reads[0] != NAME_CHECK:
+        problems.append("something reads the dispatched name before it is held to the version-tag shape")
+    problems.extend(
+        f"the dispatch check never asks {what}" for what, asks in REFUSALS.items() if asks not in run
+    )
+    return problems
+
+
+def holds_the_commit(job: list[dict], commit: str) -> bool:
+    checkouts = [n for n, step in enumerate(job) if "actions/checkout@" in str(step.get("uses") or "")]
+    if not checkouts:
+        return False
+    at = checkouts[-1]
+    ref = ((job[at].get("with") or {}).get("ref")) or ""
+    after = job[at + 1] if at + 1 < len(job) else {}
+    return ref == f"${{{{ {commit} }}}}" and (after.get("env") or {}).get("BUILT") == f"${{{{ {commit} }}}}" and "git rev-parse HEAD" in (after.get("run") or "")
+
+
+def claim_dispatch_builds_the_tag(workflow: dict, _cargo: dict) -> list[str]:
+    """Every job builds the commit the plan names, by the plan the tag's tree makes."""
+    jobs = workflow.get("jobs") or {}
+    plan_job = jobs.get("plan") or {}
+    plan = plan_job.get("steps") or []
+    problems = [
+        f"{job} does not check out the commit the plan names and refuse another tree"
+        for job in main_builds.BUILDING_JOBS
+        if not holds_the_commit((jobs.get(job) or {}).get("steps") or [], "needs.plan.outputs.commit")
+    ]
+    if not holds_the_commit(plan[: (named_step(plan, "id", "plan") or 0)], "steps.source.outputs.commit"):
+        problems.append("the plan job does not plan in the tagged commit's tree")
+    runners = named_step(plan, "id", "runners")
+    if runners is None or plan[runners].get("if") != ON_A_DISPATCH or f'{main_builds.HELPER.split("/")[-1]}" runners' not in (plan[runners].get("run") or ""):
+        problems.append("a dispatch builds on the tag's runners or main's plan, not the tag's plan on main's runners")
+    if not str((plan_job.get("outputs") or {}).get("val", "")).startswith("${{ steps.runners.outputs.manifest ||"):
+        problems.append("the builds do not take the plan a dispatch made")
+    return problems
+
+
+def claim_source_attested(workflow: dict, _cargo: dict) -> list[str]:
+    """Each build signs the second attestation, after the first and before its upload."""
+    problems = []
+    for name in ("build-local-artifacts", "build-global-artifacts"):
+        job = ((workflow.get("jobs") or {}).get(name) or {}).get("steps") or []
+        attests = [n for n, step in enumerate(job) if ATTESTS in str(step.get("uses") or "")]
+        sources = [n for n in attests if (job[n].get("with") or {}).get("predicate-type") == main_builds.SOURCE_TYPE]
+        uploads = [n for n, step in enumerate(job) if "upload-artifact" in str(step.get("uses") or "")]
+        if not sources or job[sources[0]].get("if") != AFTER_A_DISPATCH:
+            problems.append(f"{name} signs no statement of the tag and the commit a dispatch built")
+            continue
+        provenance = [n for n in attests if n not in sources]
+        if not provenance or not uploads or not provenance[0] < sources[0] < uploads[0]:
+            problems.append(f"{name} signs the statement of the source out of order with its provenance and its upload")
+        elif (job[sources[0]].get("with") or {}).get("subject-path") != (job[provenance[0]].get("with") or {}).get("subject-path"):
+            problems.append(f"{name} states the source of other files than it attests the provenance of")
+    return problems
+
+
+def claim_verified_before_release(workflow: dict, _cargo: dict) -> list[str]:
+    """A dispatched release is verified before the token exists, and replaces only a draft."""
+    host = (workflow.get("jobs") or {}).get("host") or {}
+    job = host.get("steps") or []
+    problems = []
+    if (host.get("permissions") or {}).get("attestations") != "read":
+        problems.append("the host job cannot read the attestations it verifies")
+    mint = named_step(job, "id", "token")
+    verify = next((n for n, step in enumerate(job) if "gh attestation verify" in (step.get("run") or "")), None)
+    if verify is None or mint is None or verify > mint or job[verify].get("if") != AFTER_A_DISPATCH:
+        problems.append("a dispatched release is written without its artifacts verified first")
+    else:
+        run = job[verify].get("run") or ""
+        problems.extend(
+            f"the verification never asks {what}"
+            for what, asks in {
+                "for the provenance from main's commit": '--source-ref refs/heads/main --source-digest "$MAIN"',
+                "for the statement of the source": '--predicate-type "$SOURCE_TYPE"',
+                "that it names this run's tag and commit": "--argjson want",
+                "each checksum": "sha256sum --check --strict",
+                "that nothing unplanned ships": "would be released and is no artifact",
+            }.items()
+            if asks not in run
+        )
+    creates = next((n for n, step in enumerate(job) if creates_a_release(step)), None)
+    replaces = next((n for n, step in enumerate(job) if "--method DELETE" in (step.get("run") or "")), None)
+    if replaces is None or creates is None or not (mint or 0) < replaces < creates or job[replaces].get("if") != AFTER_A_DISPATCH:
+        problems.append("a dispatch does not clear an unpublished draft before it writes one")
+    elif "' false$'" not in (job[replaces].get("run") or ""):
+        problems.append("a dispatch would replace a published release")
     return problems
 
 
@@ -505,6 +667,14 @@ CLAIMS = {
     "global-attested-with-grants": claim_global_attested,
     "superseded-runs-cancel": claim_superseded_runs_cancel,
     "bounded": claim_bounded,
+    "dispatch": claim_dispatch,
+    "dispatch-names-a-version-tag-first": claim_dispatch,
+    "dispatch-builds-the-tag": claim_dispatch_builds_the_tag,
+    "dispatch-plans-on-mains-runners": claim_dispatch_builds_the_tag,
+    "source-attested": claim_source_attested,
+    "source-attested-globally": claim_source_attested,
+    "verified-before-release": claim_verified_before_release,
+    "replaces-only-a-draft": claim_verified_before_release,
 }
 
 # Claims that read the file rather than the parsed workflow. YAML drops comments,
@@ -543,7 +713,7 @@ BREAKS = {
         w.replace(cut_from.TRIGGER_VERSION, cut_from.TRIGGER_GENERATED),
         c,
     ),
-    "on-main": lambda w, c: (w.replace(cut_from.ON_MAIN, cut_from.PLAN_INSTALL), c),
+    "on-main": lambda w, c: (w.replace(main_builds.ON_MAIN_CHECK, ""), c),
     # Still in the file, and never run: the shape a check takes when it is
     # switched off rather than removed.
     "on-main-behind-a-condition": lambda w, c: (
@@ -564,6 +734,17 @@ BREAKS = {
     ),
     "superseded-runs-cancel": lambda w, c: (w.replace(superseded.GROUPED, superseded.SCOPED), c),
     "bounded": lambda w, c: (w.replace("    timeout-minutes: 120\n", "", 1), c),
+    "dispatch": lambda w, c: (w.replace(main_builds.SOURCE, cut_from.ON_MAIN), c),
+    "dispatch-names-a-version-tag-first": lambda w, c: (w.replace(f"          {NAME_CHECK}\n", ""), c),
+    "dispatch-builds-the-tag": lambda w, c: (
+        w.replace(main_builds.CHECKS_OUT_THE_COMMIT, main_builds.CHECKED_OUT, 1),
+        c,
+    ),
+    "dispatch-plans-on-mains-runners": lambda w, c: (w.replace(main_builds.RUNNERS, main_builds.PLAN_UPLOAD), c),
+    "source-attested": lambda w, c: (w.replace(main_builds.LOCAL_ATTESTED, main_builds.LOCAL_ATTEST), c),
+    "source-attested-globally": lambda w, c: (w.replace(main_builds.GLOBAL_ATTESTED, attested.ATTESTED), c),
+    "verified-before-release": lambda w, c: (w.replace(main_builds.VERIFIED, main_builds.CLEANUP), c),
+    "replaces-only-a-draft": lambda w, c: (w.replace(main_builds.REPLACES, permissions.CREATES_WITH_TOKEN), c),
 }
 
 
