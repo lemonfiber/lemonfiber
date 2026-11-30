@@ -218,6 +218,8 @@ targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux
 github-custom-runners = { aarch64-apple-darwin = "macos-15" }
 # No publish jobs: nothing is published to the Homebrew tap.
 publish-jobs = []
+pr-run-mode = "upload"
+cache-builds = false
 # cargo-dist creates and PUBLISHES the GitHub Release on a tag. Governance
 # wants a tag to leave a DRAFT a maintainer publishes, and cargo-dist has no config
 # for that, so `just release-workflow` patches the generated `gh release create` to
