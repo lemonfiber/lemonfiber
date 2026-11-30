@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{a_device, an_item, lapsed, picture, viewed, Octets, PICTURE_MOST, RASTER};
+use super::{
+    a_device, an_item, lapsed, picture, signed_in_as, viewed, Octets, PICTURE_MOST, RASTER,
+};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play;
 use crate::ports::service::{
@@ -297,7 +299,7 @@ fn a_device_is_eight_to_sixty_four_letters_digits_and_dashes() {
 }
 
 #[tokio::test]
-async fn a_grant_opens_the_device_session_as_the_member_and_answers_its_token() {
+async fn a_grant_opens_a_session_as_the_member_under_a_derived_device_id_and_answers_its_token() {
     let session = session();
     let transport = signing_in(Some(&session));
     let ctx = ctx_over(Arc::clone(&transport), "grant");
@@ -317,8 +319,13 @@ async fn a_grant_opens_the_device_session_as_the_member_and_answers_its_token() 
     assert!(!format!("{report:?}").contains(&session));
     assert!(asked(&transport).contains(&(
         "signed_in".to_owned(),
-        serde_json::json!({ "member": "a7f3", "device": PHONE })
+        serde_json::json!({ "member": "a7f3", "device": signed_in_as(&["a7f3", PHONE]) })
     )));
+    assert!(transport
+        .requests()
+        .iter()
+        .filter_map(|request| request.body.as_deref())
+        .all(|body| !body.contains(PHONE)));
 }
 
 #[tokio::test]

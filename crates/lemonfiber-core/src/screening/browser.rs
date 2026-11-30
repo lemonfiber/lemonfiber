@@ -11,8 +11,7 @@
 
 use crate::app::{Ctx, PlayFrom};
 use crate::error::codes::play::{
-    NOT_A_DEVICE, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, PASSLESS, SIGNS_NO_DEVICE_IN, UNDECLARED,
-    UNPLACED,
+    NOT_A_DEVICE, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, PASSLESS, UNDECLARED, UNPLACED,
 };
 use crate::error::household::Obstacle;
 use crate::error::Problem;
@@ -21,7 +20,10 @@ use crate::pass::{Key, Renewals, Session, LIFETIME, NONCE_BYTES};
 use crate::ports::service::{Locations, Member};
 
 use super::door::{self, PLAY_BYTES};
-use super::{a_device, an_item, grants, member, not_an_item, refused, server, unanswered};
+use super::{
+    a_device, an_item, grants, member, not_an_item, refused, server, signed_in, signed_in_as,
+    unanswered,
+};
 
 /// Where `id` plays from in `named`'s browser, on a pass made from what `from` names.
 ///
@@ -93,7 +95,7 @@ pub(super) async fn played(
             }
             let session = Session {
                 member: member.id.clone(),
-                token: opened(&server, &member, &device).await?,
+                token: signed_in(&server, &member, &signed_in_as(&[&member.id, &device])).await?,
             };
             ready
                 .key
@@ -143,25 +145,6 @@ fn reopened(key: &Key, member: &Member, id: &str, pass: &str) -> Result<Session,
             refused(
                 NOT_THEIR_PASS,
                 "That pass is not this member's for this title",
-            )
-        })
-}
-
-/// A new session on `member`'s own account for the browser `device`, and its token.
-pub(super) async fn opened(
-    server: &crate::app::targets::Media,
-    member: &Member,
-    device: &str,
-) -> Result<String, Box<Problem>> {
-    server
-        .serve
-        .signed_in(&member.id, device)
-        .await
-        .map_err(|_| unanswered())?
-        .ok_or_else(|| {
-            refused(
-                SIGNS_NO_DEVICE_IN,
-                "The media server signs no device in by code",
             )
         })
 }

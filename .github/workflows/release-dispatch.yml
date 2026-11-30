@@ -41,10 +41,10 @@ jobs:
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
         run: |
-          perm=$(gh api "repos/${REPO}/collaborators/${ACTOR}/permission" --jq '.permission')
-          case "$perm" in
-            admin|maintain) echo "${ACTOR} is a maintainer (${perm})." ;;
-            *) echo "::error::${ACTOR} lacks maintainer permission (${perm}); release refused."; exit 1 ;;
+          role=$(gh api "repos/${REPO}/collaborators/${ACTOR}/permission" --jq .role_name)
+          case "$role" in
+            admin|maintain) echo "${ACTOR} is a maintainer (${role})." ;;
+            *) echo "::error::${ACTOR} holds ${role}, and only a maintainer releases; release refused."; exit 1 ;;
           esac
       # A dispatch runs the workflow file on the branch it was dispatched from, and
       # tags the commit at that branch's tip. A release is cut from main.

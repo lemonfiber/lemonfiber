@@ -14,6 +14,7 @@ mod browser;
 pub mod door;
 pub mod grants;
 pub mod guarded;
+mod signing;
 mod tuned;
 mod tuning;
 
@@ -29,6 +30,7 @@ use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedRepor
 use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
 use door::{placed, progressed};
+use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
 pub const REFUSALS: [Code; 12] = [
@@ -233,8 +235,8 @@ async fn part_way(ctx: &Ctx, whose: &Whom, most: u32) -> Result<PartWayReport, B
     })
 }
 
-/// Open a session on `member`'s own account for one of their devices, and answer the
-/// token it plays with.
+/// Open a session on `member`'s own account for one of their devices, under a device id
+/// the core derives from the member and that device, and answer the token it plays with.
 ///
 /// The token is answered once and nothing keeps it: the core records only the day the
 /// member's client last spoke, which is what bounds the grant.
@@ -261,17 +263,7 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
             ..GrantReport::default()
         });
     }
-    let token = server
-        .serve
-        .signed_in(&member.id, device)
-        .await
-        .map_err(|_| unanswered())?
-        .ok_or_else(|| {
-            refused(
-                SIGNS_NO_DEVICE_IN,
-                "The media server signs no device in by code",
-            )
-        })?;
+    let token = signed_in(&server, &member, &signed_in_as(&[&member.id, device])).await?;
     grants::renewed(ctx, &member.id);
     Ok(GrantReport {
         member: member.name,

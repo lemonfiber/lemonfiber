@@ -49,10 +49,10 @@ jobs:
           REPO: ${{ github.repository }}
           ACTOR: ${{ github.actor }}
         run: |
-          perm=$(gh api "repos/${REPO}/collaborators/${ACTOR}/permission" --jq '.permission')
-          case "$perm" in
-            admin|maintain) echo "${ACTOR} is a maintainer (${perm})." ;;
-            *) echo "::error::${ACTOR} lacks maintainer permission (${perm}); withdrawal refused."; exit 1 ;;
+          role=$(gh api "repos/${REPO}/collaborators/${ACTOR}/permission" --jq .role_name)
+          case "$role" in
+            admin|maintain) echo "${ACTOR} is a maintainer (${role})." ;;
+            *) echo "::error::${ACTOR} holds ${role}, and only a maintainer withdraws a release; withdrawal refused."; exit 1 ;;
           esac
       - name: Dispatched from main
         env:

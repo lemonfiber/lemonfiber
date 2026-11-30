@@ -13,8 +13,8 @@ use crate::app::{Ctx, Live};
 use crate::model::TunedReport;
 use crate::pass::{File, Renewals, Session, SERVICE};
 use crate::ports::service::{Declared, LivePath, Tuned, Unrated};
+use crate::screening::signed_in_as;
 use crate::screening::tuned::{self, Open};
-use crate::screening::tuning::browsed::session_device;
 use crate::screening::tuning::tuned as asked;
 use crate::test_support::media;
 
@@ -156,7 +156,7 @@ async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a
         kept.iter()
             .map(|one| (one.browser.as_deref(), one.direct.as_deref()))
             .collect::<Vec<_>>(),
-        vec![(Some(session_device("a7f3", DEVICE, STREAM).as_str()), None)]
+        vec![(Some(signed_in_as(&["a7f3", DEVICE, STREAM]).as_str()), None)]
     );
     let written = tuned::place(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())
@@ -238,7 +238,7 @@ async fn a_device_id_named_by_the_caller_is_never_the_one_signed_in_or_signed_ou
     assert!(tuning(&ctx, in_the_browser()).await.is_some());
     assert!(tuning(&ctx, Live::Stop(STREAM.to_owned())).await.is_some());
 
-    let derived = session_device("a7f3", DEVICE, STREAM);
+    let derived = signed_in_as(&["a7f3", DEVICE, STREAM]);
     for operation in ["signed_in", "sign_out"] {
         let sent = bodies(&transport, operation);
         assert_eq!(sent.len(), 1, "{operation}");
@@ -248,8 +248,8 @@ async fn a_device_id_named_by_the_caller_is_never_the_one_signed_in_or_signed_ou
             "{operation}: {sent:?}"
         );
     }
-    assert_ne!(derived, session_device("b8e4", DEVICE, STREAM));
-    assert_ne!(derived, session_device("a7f3", DEVICE, "ls2"));
+    assert_ne!(derived, signed_in_as(&["b8e4", DEVICE, STREAM]));
+    assert_ne!(derived, signed_in_as(&["a7f3", DEVICE, "ls2"]));
     assert!(crate::screening::a_device(&derived));
 }
 

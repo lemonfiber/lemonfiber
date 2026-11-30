@@ -13,6 +13,7 @@ use crate::model::PlayReport;
 use crate::pass::{File, SERVICE};
 use crate::ports::service::{Holds, Item, ItemDetail, Medium};
 use crate::screening::browser::played;
+use crate::screening::signed_in_as;
 use crate::test_support::media;
 
 /// The device the browser keeps for itself.
@@ -95,6 +96,14 @@ async fn a_device_plays_on_a_new_session_and_its_pass_handed_back_plays_on_at_th
     assert!(at.contains("home.lan") && at.contains(FILM), "{at}");
     assert!(first.lapses.is_some() && first.unlocated.is_none());
     assert_eq!(media::served(&transport.requests(), "signed_in").len(), 1);
+    let sent: Vec<String> = transport
+        .requests()
+        .into_iter()
+        .filter_map(|request| request.body)
+        .collect();
+    let derived = signed_in_as(&["a7f3", DEVICE]);
+    assert!(sent.iter().any(|body| body.contains(&derived)), "{sent:?}");
+    assert!(sent.iter().all(|body| !body.contains(DEVICE)), "{sent:?}");
 
     let Some(again) = playing(&ctx, PlayFrom::Pass(pass_in(&at))).await else {
         unreachable!("the pass handed back plays on");
