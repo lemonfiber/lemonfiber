@@ -13,9 +13,10 @@ it. This adds a `workflow_dispatch` naming the tag to the one pipeline:
                  does not hold or declaring another version, and a tag with a
                  published release (`the_tag_a_dispatch_names.py`)
   runners      the plan is the tagged commit's own, `dist host --steps=create` in
-                 its tree, with each target's runner taken from `main`'s
+                 a worktree of it, with each target's runner taken from `main`'s
                  `dist plan`, refused where the targets, the artifacts or the
-                 `cargo-dist` version differ
+                 `cargo-dist` version differ; the plan job checks nothing else
+                 out and runs only `main`'s code
   commit       every other job checks the tagged commit out, and refuses a tree
                  that is not it
   attested     each build signs a second attestation per artifact, naming the
@@ -158,11 +159,6 @@ SOURCE = ON_MAIN_CHECK + f"""      # A dispatch names a tag, and the name is a p
           }} >> "$GITHUB_OUTPUT"
 """ + cut_from.PLAN_INSTALL
 
-# The comment `dist generate` writes above its plan step.
-BEFORE_PLAN = """      # sure would be cool if github gave us proper conditionals...
-"""
-
-
 def holds(commit: str) -> str:
     """The step after a checkout that refuses a tree other than `commit`."""
     return f"""      - name: The tree is the commit this run builds
@@ -179,39 +175,34 @@ def holds(commit: str) -> str:
 """
 
 
-MAIN_PLAN = f"""      # `main`'s runner for each target, read before the tagged tree replaces
-      # `main`'s; the helper is kept from `main` with it.
-      - name: Main's runner for each target
-        if: {DISPATCHED}
-        run: |
-          set -euo pipefail
-          dist plan --output-format=json > "$RUNNER_TEMP/main-plan.json"
-          cp Cargo.toml "$RUNNER_TEMP/main-Cargo.toml"
-          cp {HELPER} "$RUNNER_TEMP/"
-      - name: Check out the tagged commit
-        if: {DISPATCHED}
-        uses: {CHECKOUT}
-        with:
-          ref: ${{{{ steps.source.outputs.commit }}}}
-          persist-credentials: false
-          submodules: recursive
-{holds("steps.source.outputs.commit")}""" + BEFORE_PLAN
-
 PLAN_UPLOAD = f"""      - name: "Upload dist-manifest.json"
         uses: {UPLOAD}
         with:
           name: artifacts-plan-dist-manifest
 """
 
-RUNNERS = f"""      # The tagged commit's plan, each target on the runner `main` names for it,
-      # refused where the two differ in anything else (OPS-R97).
-      - name: Each target on main's runner
+RUNNERS = f"""      # A dispatch's plan job plans `main`'s tree above and reads the tagged
+      # commit's as data in a worktree of its own, so it runs nothing the tag
+      # carries. The plan is the tagged commit's, each target on the runner
+      # `main` names for it, refused where the two differ in anything else
+      # (OPS-R97).
+      - name: The tag's plan on main's runners
         id: runners
         if: {DISPATCHED}
+        env:
+          RELEASE_TAG: ${{{{ steps.source.outputs.tag }}}}
+          BUILT: ${{{{ steps.source.outputs.commit }}}}
         run: |
           set -euo pipefail
-          python3 "$RUNNER_TEMP/the_tag_a_dispatch_names.py" runners plan-dist-manifest.json \\
-            "$RUNNER_TEMP/main-plan.json" Cargo.toml "$RUNNER_TEMP/main-Cargo.toml" > "$RUNNER_TEMP/plan.json"
+          tree="$RUNNER_TEMP/tag"
+          git worktree add --quiet --detach "$tree" "$BUILT"
+          if [ "$(git -C "$tree" rev-parse HEAD)" != "$BUILT" ]; then
+            echo "::error::the tagged tree is not ${{BUILT}}"
+            exit 1
+          fi
+          (cd "$tree" && dist host --steps=create "--tag=$RELEASE_TAG" --output-format=json) > "$RUNNER_TEMP/tag-plan.json"
+          python3 {HELPER} runners "$RUNNER_TEMP/tag-plan.json" plan-dist-manifest.json \\
+            "$tree/Cargo.toml" Cargo.toml > "$RUNNER_TEMP/plan.json"
           mv "$RUNNER_TEMP/plan.json" plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
       # What the run built from, for the workflows that finish its draft.
@@ -347,7 +338,6 @@ PATCHES = (
     ("the tag trigger", cut_from.TRIGGER_VERSION, DISPATCH),
     ("the plan job's outputs", OUTPUTS_GENERATED, OUTPUTS),
     ("the check that the tag is on main", cut_from.ON_MAIN, SOURCE),
-    ("the comment above the plan step", BEFORE_PLAN, MAIN_PLAN),
     ("the plan's upload", PLAN_UPLOAD, RUNNERS),
     ("the local build's attestation", LOCAL_ATTEST, LOCAL_ATTESTED),
     ("the global build's attestation", attested.ATTESTED, GLOBAL_ATTESTED),

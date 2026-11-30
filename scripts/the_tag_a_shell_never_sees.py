@@ -79,13 +79,10 @@ PLAN_GENERATED = """      - id: plan
           dist ${{ (!github.event.pull_request && format('host --steps=create --tag={0}', github.ref_name)) || 'plan' }} --output-format=json > plan-dist-manifest.json
 """
 
-# The tag the plan builds: a pushed tag's own name, or the name a dispatch from
-# `main` gave once `a_tag_main_builds.py`'s step has held it to the version-tag
-# shape (OPS-R97), and nothing for a pull request.
-PLANNED_TAG = (
-    "github.event_name == 'workflow_dispatch' && steps.source.outputs.tag"
-    " || github.event_name == 'push' && github.ref_name || ''"
-)
+# The tag the plan step builds: a pushed tag's own name, and nothing for a pull
+# request or a dispatch, whose plan step plans `main` and whose tag is planned
+# by a step of its own (OPS-R97, `a_tag_main_builds.py`).
+PLANNED_TAG = "github.event_name == 'push' && github.ref_name || ''"
 
 PLAN_BY_ENV = f"""      - id: plan
         env:

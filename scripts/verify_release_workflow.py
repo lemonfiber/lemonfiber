@@ -296,7 +296,6 @@ WRITTEN = {
     "the dispatch trigger": main_builds.DISPATCH,
     "the plan job's outputs": main_builds.OUTPUTS,
     "the check of what a dispatch names": main_builds.SOURCE,
-    "main's runners and the tagged tree": main_builds.MAIN_PLAN,
     "the tag's plan on main's runners": main_builds.RUNNERS,
     "a checkout of the commit the plan names": main_builds.CHECKS_OUT_THE_COMMIT,
     "the local build's statement of the source": main_builds.LOCAL_ATTESTED,
@@ -532,11 +531,14 @@ def claim_dispatch_builds_the_tag(workflow: dict, _cargo: dict) -> list[str]:
         for job in main_builds.BUILDING_JOBS
         if not holds_the_commit((jobs.get(job) or {}).get("steps") or [], "needs.plan.outputs.commit")
     ]
-    if not holds_the_commit(plan[: (named_step(plan, "id", "plan") or 0)], "steps.source.outputs.commit"):
-        problems.append("the plan job does not plan in the tagged commit's tree")
     runners = named_step(plan, "id", "runners")
-    if runners is None or plan[runners].get("if") != ON_A_DISPATCH or f'{main_builds.HELPER.split("/")[-1]}" runners' not in (plan[runners].get("run") or ""):
+    run = (plan[runners].get("run") or "") if runners is not None else ""
+    if runners is None or plan[runners].get("if") != ON_A_DISPATCH or f"python3 {main_builds.HELPER} runners" not in run:
         problems.append("a dispatch builds on the tag's runners or main's plan, not the tag's plan on main's runners")
+    elif not all(asks in run for asks in ('git worktree add --quiet --detach "$tree" "$BUILT"', '(cd "$tree" && dist host --steps=create', 'rev-parse HEAD)" != "$BUILT"')):
+        problems.append("the plan job does not plan in the tagged commit's own tree")
+    if any("actions/checkout@" in str(step.get("uses") or "") and (step.get("with") or {}).get("ref") for step in plan):
+        problems.append("the plan job checks out another commit than the one dispatched, and runs main's code in it")
     if not str((plan_job.get("outputs") or {}).get("val", "")).startswith("${{ steps.runners.outputs.manifest ||"):
         problems.append("the builds do not take the plan a dispatch made")
     return problems

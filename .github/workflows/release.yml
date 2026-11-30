@@ -180,33 +180,6 @@ jobs:
         with:
           name: cargo-dist-cache
           path: ~/.cargo/bin/dist
-      # `main`'s runner for each target, read before the tagged tree replaces
-      # `main`'s; the helper is kept from `main` with it.
-      - name: Main's runner for each target
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        run: |
-          set -euo pipefail
-          dist plan --output-format=json > "$RUNNER_TEMP/main-plan.json"
-          cp Cargo.toml "$RUNNER_TEMP/main-Cargo.toml"
-          cp scripts/the_tag_a_dispatch_names.py "$RUNNER_TEMP/"
-      - name: Check out the tagged commit
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.source.outputs.commit }}
-          persist-credentials: false
-          submodules: recursive
-      - name: The tree is the commit this run builds
-        if: ${{ steps.source.outputs.commit != '' }}
-        env:
-          BUILT: ${{ steps.source.outputs.commit }}
-        run: |
-          set -euo pipefail
-          held=$(git rev-parse HEAD)
-          if [ "$held" != "$BUILT" ]; then
-            echo "::error::the checkout is ${held}, and this run builds ${BUILT}"
-            exit 1
-          fi
       # sure would be cool if github gave us proper conditionals...
       # so here's a doubly-nested ternary-via-truthiness to try to provide the best possible
       # functionality based on whether this is a pull_request, and whether it's from a fork.
@@ -214,7 +187,7 @@ jobs:
       # but also really annoying to build CI around when it needs secrets to work right.)
       - id: plan
         env:
-          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && steps.source.outputs.tag || github.event_name == 'push' && github.ref_name || '' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
         run: |
           # The tag is a name a person chose, so it arrives as an argument
           # rather than as script (scripts/the_tag_a_shell_never_sees.py).
@@ -227,15 +200,28 @@ jobs:
           echo "dist ran successfully"
           cat plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
-      # The tagged commit's plan, each target on the runner `main` names for it,
-      # refused where the two differ in anything else (OPS-R97).
-      - name: Each target on main's runner
+      # A dispatch's plan job plans `main`'s tree above and reads the tagged
+      # commit's as data in a worktree of its own, so it runs nothing the tag
+      # carries. The plan is the tagged commit's, each target on the runner
+      # `main` names for it, refused where the two differ in anything else
+      # (OPS-R97).
+      - name: The tag's plan on main's runners
         id: runners
         if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_TAG: ${{ steps.source.outputs.tag }}
+          BUILT: ${{ steps.source.outputs.commit }}
         run: |
           set -euo pipefail
-          python3 "$RUNNER_TEMP/the_tag_a_dispatch_names.py" runners plan-dist-manifest.json \
-            "$RUNNER_TEMP/main-plan.json" Cargo.toml "$RUNNER_TEMP/main-Cargo.toml" > "$RUNNER_TEMP/plan.json"
+          tree="$RUNNER_TEMP/tag"
+          git worktree add --quiet --detach "$tree" "$BUILT"
+          if [ "$(git -C "$tree" rev-parse HEAD)" != "$BUILT" ]; then
+            echo "::error::the tagged tree is not ${BUILT}"
+            exit 1
+          fi
+          (cd "$tree" && dist host --steps=create "--tag=$RELEASE_TAG" --output-format=json) > "$RUNNER_TEMP/tag-plan.json"
+          python3 scripts/the_tag_a_dispatch_names.py runners "$RUNNER_TEMP/tag-plan.json" plan-dist-manifest.json \
+            "$tree/Cargo.toml" Cargo.toml > "$RUNNER_TEMP/plan.json"
           mv "$RUNNER_TEMP/plan.json" plan-dist-manifest.json
           echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
       # What the run built from, for the workflows that finish its draft.
