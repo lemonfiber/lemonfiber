@@ -517,6 +517,13 @@ fn a_live_or_browser_request_comes_to_the_one_thing_it_names() {
     assert_eq!(
         live(Arguments {
             id: Some("c1".to_owned()),
+            ..Arguments::default()
+        }),
+        Ok(Live::Open("c1".to_owned()))
+    );
+    assert_eq!(
+        live(Arguments {
+            id: Some("c1".to_owned()),
             device: Some("a-browser-01".to_owned()),
             ..Arguments::default()
         }),
