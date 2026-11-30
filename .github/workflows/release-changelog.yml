@@ -222,6 +222,10 @@ jobs:
           # tag with no commits behind it comes to.
           python3 scripts/the_record_a_release_leaves.py \
             --markdown "$VERSION" < notes/record.json > notes/changelog.md
+          # The same notes with each link's address written once, for a release
+          # whose notes do not fit GitHub's limit on a release body otherwise.
+          python3 scripts/the_record_a_release_leaves.py \
+            --markdown "$VERSION" --references < notes/record.json > notes/changelog-references.md
           echo "generated $(wc -l < notes/changelog.md) lines."
 
       # What a pre-release publishes instead of a changelog. The verdict is not
@@ -285,7 +289,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-changelog
-          path: notes/changelog.md
+          path: notes/changelog*.md
 
   publish:
     needs: changelog
@@ -306,6 +310,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: ${{ needs.changelog.outputs.tag }}
+          # GitHub refuses a release body longer than this many characters.
+          BODY_LIMIT: 125000
         run: |
           set -euo pipefail
           # Found by id over the listing rather than by tag: a draft release is
@@ -339,14 +345,29 @@ jobs:
           # and links the release, which is what makes every entry underneath it
           # traceable to the version that shipped it — and a heading written here
           # would be a second opinion about which version that is.
-          {
-            if [ -n "$withdrawn" ]; then
-              printf '%s\n\n' "$withdrawn"
-            fi
-            cat notes/changelog.md
-            printf '\n%s\n\n' "$marker"
-            cat installers.md
-          } > body.md
+          written() {
+            local notes="$1"
+            {
+              if [ -n "$withdrawn" ]; then
+                printf '%s\n\n' "$withdrawn"
+              fi
+              cat "$notes"
+              printf '\n%s\n\n' "$marker"
+              cat installers.md
+            } > body.md
+            jq -Rs length body.md
+          }
+          length=$(written notes/changelog.md)
+          # Notes too long with each link inline are written with each address
+          # once, which renders the same page.
+          if [ "$length" -gt "$BODY_LIMIT" ] && [ -f notes/changelog-references.md ]; then
+            echo "the notes are ${length} characters with each link inline; writing each address once."
+            length=$(written notes/changelog-references.md)
+          fi
+          if [ "$length" -gt "$BODY_LIMIT" ]; then
+            echo "::error::the release body is ${length} characters, and GitHub takes ${BODY_LIMIT} at most."
+            exit 1
+          fi
 
           jq -n --rawfile body body.md '{body: $body}' > payload.json
           gh api --method PATCH "repos/${REPO}/releases/${id}" --input payload.json >/dev/null
