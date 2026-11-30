@@ -61,3 +61,24 @@ fn a_service_asking_a_gate_nothing_fills_keeps_its_ask_of_a_curator() {
         vec![network("requests", "library.curate", "curator")]
     );
 }
+
+#[test]
+fn the_cores_own_ask_joins_no_network_and_a_plugins_service_of_its_name_still_does() {
+    let mut theirs = asking(crate::PRODUCT, "quality.sync", &["sync"]);
+    theirs.origin = crate::origin::Origin::Plugin {
+        named: "named-alike".to_owned(),
+    };
+    let joined = networks(vec![
+        asking(crate::PRODUCT, "quality.sync", &["sync"]),
+        asking(crate::PRODUCT, "media.serve", &["server"]),
+        theirs,
+    ]);
+
+    assert_eq!(
+        joined,
+        vec![
+            network(crate::PRODUCT, "media.serve", "server"),
+            network(crate::PRODUCT, "quality.sync", "sync"),
+        ]
+    );
+}

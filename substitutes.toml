@@ -1,8 +1,8 @@
-# The substitute each capability `F14-R14` names, and each further one `F14-R31` asks for
-# that an arm proves, is proved by, end to end against its pinned upstream, standing in
-# for the bundle's choice of that capability, for one media type where it files media:
-# installed, its first run, conformance, substitution, the capability's features and
-# undo. The substitutes job reads this file, one job for each arm.
+# The substitute each capability `F14-R14` names, and each further one `F14-R31` and
+# `F14-R32` ask for that an arm proves, is proved by, end to end against its pinned
+# upstream, standing in for the bundle's choice of that capability, for one media type
+# where it files media: installed, its first run, conformance, substitution, the
+# capability's features and undo. The substitutes job reads this file, one job for each arm.
 #
 # One [[substitute]] table per arm:
 #
@@ -14,7 +14,8 @@
 #                  branch. The train moves it on its rolling pin pull request.
 #   stands_in_for  the plugin the bundle fills the capability with, which it replaces.
 #   media_type     the media type the arm exercises the capability for, where the
-#                  capability files media. A challenge solver files none and names none.
+#                  capability files media. A challenge solver, a proxy, a dashboard and a
+#                  quality sync file none and name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and runs unclaimed, so its arm proves install and the
 #                  reading that names it `Open` alone.
@@ -60,6 +61,14 @@
 # arm does with both substitutes put in place once the stack is first seeded: the curator
 # standing in grabs the release through the client standing in, which the core then pauses
 # and resumes, reading it back stopped and then fetching.
+#
+# A proxy, a dashboard or a quality sync standing in is run live on a stack started with the
+# forms its part runs in, put in the place of the bundle's once the stack is first seeded:
+# every service of the part it replaced is read back stopped, a seed run again reads back
+# the table the core applies to it (the proxy's routes, the dashboard's panels, each
+# curator's quality profiles) as held, the request service's status is asked for through
+# the proxy's TLS port at its household name, and the dashboard's page is read for the
+# media server's entry.
 #
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
@@ -189,6 +198,33 @@ origin        = "https://github.com/lemonfiber/plugin-transmission"
 revision      = "cbc76fa5b0c212bf18a5eaf48970013b56de5b73"
 stands_in_for = "qbittorrent"
 media_type    = "movies"
+claimed       = true
+
+[[substitute]]
+arm           = "proxy-front"
+capability    = "proxy.front"
+plugin        = "traefik"
+origin        = "https://github.com/lemonfiber/plugin-traefik"
+revision      = "df66dca65d4de9295887a1add6160061284f7bc7"
+stands_in_for = "caddy"
+claimed       = true
+
+[[substitute]]
+arm           = "dashboard-show"
+capability    = "dashboard.show"
+plugin        = "dashy"
+origin        = "https://github.com/lemonfiber/plugin-dashy"
+revision      = "1c0ee84ecf4d5dd99708089693fdaaa354e7acad"
+stands_in_for = "homepage"
+claimed       = true
+
+[[substitute]]
+arm           = "quality-sync"
+capability    = "quality.sync"
+plugin        = "configarr"
+origin        = "https://github.com/lemonfiber/plugin-configarr"
+revision      = "7cffd631850513064cb2191aabdb0eaf8c10820a"
+stands_in_for = "recyclarr"
 claimed       = true
 
 [[curator]]

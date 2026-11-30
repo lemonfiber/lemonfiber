@@ -187,7 +187,14 @@ async fn each_refusal_carries_the_code_that_says_which_mistake_it_was() {
         refused("indexer.search", "sabnzbd").await,
         Some(CANNOT_FILL)
     );
-    assert_eq!(refused("request.intake", "seerr").await, Some(NOTHING_ASKS));
+    assert_eq!(
+        refused("dashboard.show", "homepage").await,
+        Some(NOTHING_ASKS)
+    );
+    assert_eq!(
+        refused("request.intake", "seerr").await,
+        Some(ALREADY_FILLS)
+    );
     assert_eq!(
         refused("identity.source", "jellyfin").await,
         Some(ALREADY_FILLS)

@@ -249,7 +249,10 @@ fn joined(
         .collect();
     let mut asks = Vec::new();
     let mut links = Vec::new();
-    for wired in settled {
+    for wired in settled
+        .into_iter()
+        .filter(|wired| !crate::wiring::asked_by_the_core(wired))
+    {
         match wired.reaches {
             Reaches::Asked { capability, .. }
                 if capability == curate::CAPABILITY && gated.contains(&wired.by) => {}

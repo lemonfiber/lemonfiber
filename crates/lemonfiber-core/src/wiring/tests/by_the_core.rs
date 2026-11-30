@@ -1,0 +1,137 @@
+//! What the core asks over a contract that nothing the stack carries asks: a slot each
+//! claimant can be chosen for, and no ask where nothing claims it.
+
+use super::{service, substituting, written, Chosen};
+use crate::origin::Origin;
+use crate::wiring::{replaced, settle, Fillers, Reaches, Settled, Whose};
+
+/// A stack of two quality syncs and nothing asking for either.
+fn two_syncs() -> Option<lemonfiber_manifest::Manifest> {
+    written(&format!(
+        "{}{}",
+        service("recycler", "\"quality.sync\""),
+        service("configurer", "\"quality.sync\"")
+    ))
+}
+
+/// What the core's ask of `capability` came to under `chosen`, where it asks.
+fn the_cores(
+    manifest: Option<&lemonfiber_manifest::Manifest>,
+    chosen: &Chosen,
+    capability: &str,
+) -> Option<(Origin, Vec<String>, Settled)> {
+    settle(manifest?, &[], chosen)
+        .into_iter()
+        .filter(|one| one.by == crate::PRODUCT)
+        .find_map(|one| match one.reaches {
+            Reaches::Asked {
+                capability: asked,
+                services,
+                settled,
+                ..
+            } if asked == capability => Some((one.origin, services, settled)),
+            Reaches::Asked { .. } | Reaches::ByName { .. } => None,
+        })
+}
+
+#[test]
+fn the_core_asks_what_only_it_asks_of_the_one_service_claiming_it() {
+    let manifest = written(&service("recycler", "\"quality.sync\""));
+
+    assert_eq!(
+        the_cores(manifest.as_ref(), &Chosen::default(), "quality.sync"),
+        Some((
+            Origin::Bundled,
+            vec!["recycler".to_owned()],
+            Settled::Outright
+        ))
+    );
+}
+
+#[test]
+fn the_core_asks_nothing_nothing_here_claims() {
+    let manifest = written(&service("index", "\"indexer.search\""));
+
+    assert_eq!(
+        manifest
+            .as_ref()
+            .map(|manifest| settle(manifest, &[], &Chosen::default()).len()),
+        Some(0)
+    );
+}
+
+#[test]
+fn two_claimants_of_what_only_the_core_asks_stand_contested_until_one_is_chosen() {
+    let manifest = two_syncs();
+    let contested = the_cores(manifest.as_ref(), &Chosen::default(), "quality.sync");
+    let chosen = the_cores(
+        manifest.as_ref(),
+        &Chosen::read(Some("quality.sync=configurer")),
+        "quality.sync",
+    );
+
+    assert_eq!(
+        contested,
+        Some((
+            Origin::Bundled,
+            Vec::new(),
+            Settled::Contested {
+                claimants: vec!["recycler".to_owned(), "configurer".to_owned()]
+            }
+        ))
+    );
+    assert_eq!(
+        chosen,
+        Some((
+            Origin::Bundled,
+            vec!["configurer".to_owned()],
+            Settled::Chosen {
+                whose: Whose::Operator,
+                why: None,
+                over: vec!["recycler".to_owned()]
+            }
+        ))
+    );
+}
+
+#[test]
+fn choosing_another_filler_of_what_only_the_core_asks_stops_the_one_it_replaces() {
+    let manifest = two_syncs();
+    let held = Chosen::read(Some("quality.sync=recycler"));
+    let made =
+        substituting(manifest.clone(), &held, "quality.sync", "configurer").and_then(Result::ok);
+
+    assert_eq!(
+        made.as_ref().map(|made| (
+            made.was.clone(),
+            made.asked_by.clone(),
+            made.stops.clone(),
+            made.starts.clone()
+        )),
+        Some((
+            Some("recycler".to_owned()),
+            vec![crate::PRODUCT.to_owned()],
+            vec!["recycler".to_owned()],
+            vec!["configurer".to_owned()]
+        ))
+    );
+    assert_eq!(
+        manifest.as_ref().map(|manifest| replaced(
+            manifest,
+            &[],
+            &Chosen::read(Some("quality.sync=configurer"))
+        )),
+        Some(vec!["recycler".to_owned()])
+    );
+    assert_eq!(
+        manifest.as_ref().and_then(|manifest| Fillers::of(
+            manifest,
+            &[],
+            &Chosen::read(Some("quality.sync=configurer")),
+            None
+        )
+        .filling("quality.sync")
+        .map(|(filler, asker)| (filler.id.clone(), asker.map(|one| one.id.clone())))),
+        Some(("configurer".to_owned(), None))
+    );
+}

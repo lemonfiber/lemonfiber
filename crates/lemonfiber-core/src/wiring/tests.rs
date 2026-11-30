@@ -458,8 +458,13 @@ fn a_service_this_stack_does_not_have_is_refused_by_name() {
 #[test]
 fn a_capability_nothing_asks_for_is_refused_rather_than_recorded() {
     assert_eq!(
-        substituting(stack(), &Chosen::default(), "subtitles.fetch", "bazarr"),
-        Some(Err(Refused::NothingAsks("subtitles.fetch".to_owned())))
+        substituting(
+            written(&service("hydra", "\"indexer.search\"")),
+            &Chosen::default(),
+            "indexer.search",
+            "hydra"
+        ),
+        Some(Err(Refused::NothingAsks("indexer.search".to_owned())))
     );
 }
 
@@ -529,11 +534,15 @@ fn a_stack_with_nothing_chosen_says_nothing_rather_than_an_empty_setting() {
 
 /// Every link the shipped stack declares is answered, and so is the one ask no wiring
 /// declares: the torrent client's of the guard whose network it runs inside. The
-/// by-name ones are the six the manifest says they are.
+/// by-name ones are the six the manifest says they are. Beside them the core asks what
+/// only it asks.
 #[test]
 fn every_link_the_shipped_stack_declares_is_answered() {
     let counted = stack().map(|manifest| {
-        let wired = settle(&manifest, &[], &Chosen::default());
+        let wired: Vec<super::Wired> = settle(&manifest, &[], &Chosen::default())
+            .into_iter()
+            .filter(|one| !super::asked_by_the_core(one))
+            .collect();
         let by_name = wired
             .iter()
             .filter(|one| matches!(one.reaches, Reaches::ByName { .. }))
@@ -719,6 +728,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
 }
 
 mod asking;
+mod by_the_core;
 mod carrying;
 mod contesting;
 mod curating;

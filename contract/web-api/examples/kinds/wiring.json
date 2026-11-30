@@ -155,6 +155,174 @@
             "settled": "outright"
           }
         }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "quality.sync",
+          "how": "asked",
+          "origins": {
+            "recyclarr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "recyclarr"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "subtitles.fetch",
+          "how": "asked",
+          "origins": {
+            "bazarr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "bazarr"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "archive.extract",
+          "how": "asked",
+          "origins": {
+            "unpackerr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "unpackerr"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "stream.guard",
+          "how": "asked",
+          "origins": {
+            "door": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "door"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "request.intake",
+          "how": "asked",
+          "origins": {
+            "seerr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "seerr"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "invite.decline",
+          "how": "asked",
+          "origins": {
+            "decline": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "decline"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "music.curate",
+          "how": "asked",
+          "origins": {
+            "lidarr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "lidarr"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "books.curate",
+          "how": "asked",
+          "origins": {
+            "bindery": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "bindery"
+          ],
+          "settled": {
+            "settled": "outright"
+          }
+        }
       }
     ]
   },
