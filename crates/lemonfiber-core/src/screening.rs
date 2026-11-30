@@ -298,11 +298,6 @@ const SIGNED_IN_AS_BYTES: usize = 16;
 
 /// The device id the core signs a session in under for what `bound` names, the member
 /// first: 32 lower-case hex digits of SHA-256 over each, with its length in front.
-///
-/// The media server signs a device out by its id alone, across every account, so a
-/// session is never opened under an id a caller named: signing it out then ends only the
-/// session the core opened for that member, never one somebody else holds under an id
-/// they chose.
 fn signed_in_as(bound: &[&str]) -> String {
     let mut written = Vec::new();
     for field in bound {
