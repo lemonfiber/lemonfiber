@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::declaring::enforceable;
-use lemonfiber_fixtures::http::Fake as Transport;
+use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_fixtures::ports::Chance;
 
 use super::{answering_in_turn, code, ctx_over, evening, key, was_asked};
@@ -14,7 +14,7 @@ use crate::model::TunedReport;
 use crate::pass::{File, Renewals, Session, SERVICE};
 use crate::ports::service::{Declared, LivePath, Tuned, Unrated};
 use crate::screening::tuned::{self, Open};
-use crate::screening::tuning::session_device;
+use crate::screening::tuning::browsed::session_device;
 use crate::screening::tuning::tuned as asked;
 use crate::test_support::media;
 
@@ -51,22 +51,39 @@ fn declared(transcoding: bool) -> Declared {
 /// Ada's household with every bundled part recorded and its proxy serving `home.lan`,
 /// keyed, the media server declaring a transcoding route where `transcoding`.
 fn reached(tag: &str, transcoding: bool) -> (Ctx, Arc<Transport>) {
-    let opened = Tuned {
+    reached_answering(
+        tag,
+        transcoding,
+        media::answered(&Some(opened(TRANSCODED))),
+        media::answered(&Some(token())),
+    )
+}
+
+/// The live stream the media server opens, its transcoded playlist at `transcoded`.
+fn opened(transcoded: &str) -> Tuned {
+    Tuned {
         closes_by: "closes-1".to_owned(),
         direct: "/media/live/0123456789abcdef0123456789abcdef/stream.ts".to_owned(),
-        transcoded: TRANSCODED.to_owned(),
-    };
+        transcoded: transcoded.to_owned(),
+    }
+}
+
+/// Ada's household as [`reached`] has it, the media server answering a tune with `tune`
+/// and a sign-in with `signed_in`.
+fn reached_answering(
+    tag: &str,
+    transcoding: bool,
+    tune: Answer,
+    signed_in: Answer,
+) -> (Ctx, Arc<Transport>) {
     let routes = vec![
         (
             media::serve("declared"),
             vec![media::answered(&declared(transcoding))],
         ),
-        (media::serve("tune"), vec![media::answered(&Some(opened))]),
+        (media::serve("tune"), vec![tune]),
         (media::serve("untune"), vec![media::answered(&())]),
-        (
-            media::serve("signed_in"),
-            vec![media::answered(&Some(token()))],
-        ),
+        (media::serve("signed_in"), vec![signed_in]),
         (media::serve("sign_out"), vec![media::answered(&())]),
     ];
     let transport = answering_in_turn(Some(12), Unrated::LetThrough, &evening(), routes);
@@ -234,4 +251,75 @@ async fn a_device_id_named_by_the_caller_is_never_the_one_signed_in_or_signed_ou
     assert_ne!(derived, session_device("b8e4", DEVICE, STREAM));
     assert_ne!(derived, session_device("a7f3", DEVICE, "ls2"));
     assert!(crate::screening::a_device(&derived));
+}
+
+#[tokio::test]
+async fn a_rehearsal_opens_no_live_stream_and_signs_nothing_in() {
+    let (mut ctx, transport) = reached("browser-rehearsed", true);
+    ctx.dry_run = true;
+    let Some(report) = tuning(&ctx, in_the_browser()).await else {
+        unreachable!("a rehearsal is answered");
+    };
+    assert!(
+        report.rehearsed && report.transcoded.is_none(),
+        "{report:?}"
+    );
+    assert!(!was_asked(&transport, "tune"));
+    assert!(!was_asked(&transport, "signed_in"));
+    assert!(kept(&ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_server_with_no_live_tv_or_no_answer_to_the_tune_signs_nothing_in() {
+    for (tag, tune, refusal) in [
+        (
+            "browser-no-live-tv",
+            media::answered(&None::<Tuned>),
+            "PLAY-10",
+        ),
+        ("browser-tune-unanswered", media::unavailable(), "PLAY-5"),
+    ] {
+        let (ctx, transport) = reached_answering(tag, true, tune, media::answered(&Some(token())));
+        let refused = asked(&ctx, "Ada", in_the_browser()).await;
+        assert_eq!(code(refused).as_deref(), Some(refusal), "{tag}");
+        assert!(!was_asked(&transport, "signed_in"), "{tag}");
+        assert!(kept(&ctx).is_empty(), "{tag}");
+    }
+}
+
+#[tokio::test]
+async fn a_session_the_server_will_not_open_closes_the_live_stream() {
+    let (ctx, transport) = reached_answering(
+        "browser-unsigned",
+        true,
+        media::answered(&Some(opened(TRANSCODED))),
+        media::unavailable(),
+    );
+    let refused = asked(&ctx, "Ada", in_the_browser()).await;
+    assert_eq!(code(refused).as_deref(), Some("PLAY-5"));
+    assert!(was_asked(&transport, "untune"));
+    assert!(kept(&ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_playlist_the_front_door_cannot_place_closes_the_live_stream_and_ends_its_session() {
+    let (ctx, transport) = reached_answering(
+        "browser-unplaceable",
+        true,
+        media::answered(&Some(opened(
+            "/media/0123{4567}/live.m3u8?LiveStreamId=ls1",
+        ))),
+        media::answered(&Some(token())),
+    );
+    let Some(report) = tuning(&ctx, in_the_browser()).await else {
+        unreachable!("the channel is answered");
+    };
+    assert_eq!(report.transcoded, None);
+    assert_eq!(
+        report.unlocated.map(|why| why.code.to_string()).as_deref(),
+        Some("PLAY-18")
+    );
+    assert!(was_asked(&transport, "sign_out"));
+    assert!(was_asked(&transport, "untune"));
+    assert!(kept(&ctx).is_empty());
 }

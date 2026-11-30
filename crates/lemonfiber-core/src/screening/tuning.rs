@@ -24,17 +24,18 @@
 //! opened under a device id the core derives from the member, the browser and the live
 //! stream, so closing it ends that session alone.
 
+mod browsed;
 mod guide;
 
 use crate::app::targets::Media;
 use crate::app::{Ctx, Live};
 use crate::error::codes::play::{
-    NOT_A_DEVICE, NOT_ON_THEIR_SHELF, NOT_THEIR_STREAM, NO_LIVE_TV, PASSLESS, UNDECLARED, UNPLACED,
+    NOT_ON_THEIR_SHELF, NOT_THEIR_STREAM, NO_LIVE_TV, PASSLESS, UNDECLARED, UNPLACED,
 };
 use crate::error::household::Obstacle;
 use crate::error::Problem;
 use crate::model::{ChannelsReport, TunedReport};
-use crate::pass::{Key, Session, Watching, LIFETIME, NONCE_BYTES};
+use crate::pass::{Key, Watching, LIFETIME};
 use crate::ports::service::{joined, Channel, Failure, Member};
 use crate::rating::Limits;
 
@@ -46,7 +47,7 @@ pub(crate) const UNENDED: u64 = crate::instant::MINUTE;
 
 use super::door::{self, Door};
 use super::tuned::{self, Open};
-use super::{a_device, browser, member, refused, server, unanswered};
+use super::{member, refused, server, unanswered};
 
 /// The live TV channels `named` may watch, each with the programme on it now.
 ///
@@ -80,7 +81,7 @@ pub(super) async fn tuned(ctx: &Ctx, named: &str, live: Live) -> Result<TunedRep
     match live {
         Live::Open(channel) => opened(ctx, &server, &member, &channel).await,
         Live::OpenInBrowser { channel, device } => {
-            browsed(ctx, &server, &member, &channel, &device).await
+            browsed::browsed(ctx, &server, &member, &channel, &device).await
         }
         Live::Renew(stream) => {
             let open = theirs(ctx, &member, &stream)?;
@@ -257,91 +258,6 @@ async fn opened(
     Ok(report)
 }
 
-/// Open `channel`'s live stream for `member`'s browser `device`, and answer where its
-/// transcoded playlist is served at the stack's front door, on a pass sealing a session
-/// opened on their own account for that browser.
-async fn browsed(
-    ctx: &Ctx,
-    server: &Media,
-    member: &Member,
-    channel: &str,
-    device: &str,
-) -> Result<TunedReport, Box<Problem>> {
-    if !a_device(device) {
-        return Err(refused(NOT_A_DEVICE, "That is not a device id"));
-    }
-    let admitted = allowed(server, member, channel).await?;
-    let unlocated = |why| unlocated(channel, member, why);
-    let ready = match browsing(ctx, server).await {
-        Ok(ready) => ready,
-        Err(why) => return Ok(unlocated(why)),
-    };
-    if ctx.dry_run {
-        return Ok(TunedReport {
-            channel: channel.to_owned(),
-            member: member.name.clone(),
-            rehearsed: true,
-            ..TunedReport::default()
-        });
-    }
-    let opened = match server.serve.tune(&member.id, channel).await {
-        Ok(Some(opened)) => opened,
-        Ok(None) | Err(Failure::Unsupported { .. }) => return Err(no_live_tv()),
-        Err(_) => return Err(unanswered()),
-    };
-    let Some(stream) = transcoding(&ready.watching, &opened.transcoded) else {
-        let _ = server.serve.untune(&opened.closes_by).await;
-        return Ok(unlocated(Obstacle::new(UNPLACED, UNTRANSCODED)));
-    };
-    let signed_in_as = session_device(&member.id, device, &stream);
-    let token = match browser::opened(server, member, &signed_in_as).await {
-        Ok(token) => token,
-        Err(problem) => {
-            let _ = server.serve.untune(&opened.closes_by).await;
-            return Err(problem);
-        }
-    };
-    let lapses = admitted.lapsing(ctx.seconds());
-    let open = Open {
-        member: member.id.clone(),
-        channel: channel.to_owned(),
-        closes_by: opened.closes_by,
-        direct: None,
-        transcoded: Some(opened.transcoded),
-        streams: vec![stream.clone()],
-        issued: lapses,
-        lapses,
-        browser: Some(signed_in_as),
-    };
-    tuned::kept(ctx, open.clone());
-    let session = Session {
-        member: member.id.clone(),
-        token,
-    };
-    let located = ready
-        .key
-        .seal_live(&stream, &session, ready.nonce, lapses)
-        .and_then(|pass| {
-            let path = open.transcoded.as_deref()?;
-            joined(&ready.base, &door::passed(path, &pass))
-        });
-    let Some(transcoded) = located else {
-        tuned::closed(ctx, server.serve.as_ref(), |one| {
-            one.closes_by == open.closes_by
-        })
-        .await;
-        return Ok(unlocated(Obstacle::new(PASSLESS, browser::UNSEALED)));
-    };
-    Ok(TunedReport {
-        channel: open.channel,
-        member: member.name.clone(),
-        stream: Some(stream),
-        transcoded: Some(transcoded),
-        lapses: Some(lapses),
-        ..TunedReport::default()
-    })
-}
-
 /// The passes the live stream `open` the core opened for `member` was answered with,
 /// held good as long again as a pass issued now is, where the channel is still one they
 /// may watch now.
@@ -376,28 +292,6 @@ async fn renewed(
     Ok(located(&ready, member, &open, lapses))
 }
 
-/// How many bytes of the digest a browser's live session's device id is written from.
-const SESSION_DEVICE_BYTES: usize = 16;
-
-/// The device id a session for `member`'s browser `device` on the live stream `stream` is
-/// opened under: 32 lower-case hex digits of SHA-256 over the three, each with its length
-/// in front. Signing it out ends only the session the core opened for that live stream,
-/// never one another member holds on a device id they named.
-fn session_device(member: &str, device: &str, stream: &str) -> String {
-    let mut bound = Vec::new();
-    for field in [member, device, stream] {
-        bound.extend_from_slice(&(field.len() as u64).to_be_bytes());
-        bound.extend_from_slice(field.as_bytes());
-    }
-    let digest = ring::digest::digest(&ring::digest::SHA256, &bound);
-    crate::secret::render(
-        digest
-            .as_ref()
-            .get(..SESSION_DEVICE_BYTES)
-            .unwrap_or_default(),
-    )
-}
-
 /// Everything a live stream's location is built from.
 struct Ready {
     /// The guarded door's address.
@@ -426,29 +320,6 @@ async fn ready(ctx: &Ctx, server: &Media) -> Result<Ready, Obstacle> {
     })
 }
 
-/// Everything a live stream's location in a browser is built from.
-struct Browsing {
-    /// The stack's front door's address for a browser.
-    base: String,
-    /// The key passes are sealed with.
-    key: Key,
-    /// The live-stream paths the media server declared, compiled.
-    watching: Watching,
-    /// The nonce the pass is sealed behind.
-    nonce: [u8; NONCE_BYTES],
-}
-
-/// Everything a live stream's location in a browser is built from, or why nothing can be
-/// located.
-async fn browsing(ctx: &Ctx, server: &Media) -> Result<Browsing, Obstacle> {
-    Ok(Browsing {
-        base: door::for_a_browser(ctx)?,
-        key: crate::app::project::passing::key(ctx).ok_or((PASSLESS, KEYLESS))?,
-        watching: watching(server).await?,
-        nonce: browser::nonce(ctx).ok_or((PASSLESS, browser::UNSEALED))?,
-    })
-}
-
 /// The live-stream paths `server` declared, compiled, or why they are not held.
 async fn watching(server: &Media) -> Result<Watching, Obstacle> {
     let declared = door::declared(server.serve.as_ref()).await?;
@@ -461,12 +332,6 @@ async fn watching(server: &Media) -> Result<Watching, Obstacle> {
 /// `path`, where a live-stream path covers it and names a live stream in it.
 fn covered(watching: &Watching, path: &str) -> Option<String> {
     named(watching, path).map(|_| path.to_owned())
-}
-
-/// The live stream a transcoding route covering `path` names in its parameter.
-fn transcoding(watching: &Watching, path: &str) -> Option<String> {
-    let (path, query) = path.split_once('?').unwrap_or((path, ""));
-    watching.transcoding(path, query)
 }
 
 /// The live stream the first live-stream path covering `path` names in it.
@@ -546,13 +411,6 @@ const UNCOMPILED: &str = "The media server declared live-stream paths the core c
 const UNCOVERED: &str = "The media server answered paths for the live stream that none of the \
                          live-stream paths it declared covers, so the guard would not ask about \
                          them and no pass is issued. The live stream was closed.";
-
-/// Said where the transcoded playlist the media server answered is on no transcoding
-/// route naming the live stream in its parameter.
-const UNTRANSCODED: &str = "The media server answered a transcoded playlist on no transcoding \
-                            route it declared naming the live stream in its parameter, so the \
-                            guard would not hand a browser's session on and nothing plays in a \
-                            browser. The live stream was closed.";
 
 /// Said where a live stream opened for a browser is asked to be renewed.
 const IN_A_BROWSER: &str = "A live stream opened for a browser is held until its pass lapses \
