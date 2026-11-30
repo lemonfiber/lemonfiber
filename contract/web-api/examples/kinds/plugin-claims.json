@@ -33,7 +33,7 @@
       }
     ],
     "refusals": [],
-    "version": "1.0.0",
+    "version": "0.18.0",
     "vocabulary_version": 1
   },
   "kind": "plugin-claims"
