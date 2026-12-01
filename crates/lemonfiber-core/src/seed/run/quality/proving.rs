@@ -267,21 +267,19 @@ fn read_at(path: &std::path::Path) -> BTreeMap<String, Kept> {
 }
 
 /// Make `change` to what is kept, read again and written while the record's hold is taken,
-/// so a change another writer made meanwhile is kept: nothing on a rehearsal, or where
-/// there is nowhere to keep it.
+/// so a change another writer made meanwhile is kept: nothing on a rehearsal, where there
+/// is nowhere to keep it, or where the hold cannot be taken.
 async fn update(ctx: &Ctx, change: impl FnOnce(&mut BTreeMap<String, Kept>) + Send + 'static) {
-    if ctx.dry_run {
-        return;
-    }
-    let Some(path) = kept_path(ctx) else {
+    let (false, Some(path)) = (ctx.dry_run, kept_path(ctx)) else {
         return;
     };
     let _ = tokio::task::spawn_blocking(move || {
-        let _hold = crate::config::held::Hold::taken(&path).ok()?;
+        let hold = crate::config::held::Hold::taken(&path);
         let mut kept = read_at(&path);
         change(&mut kept);
-        let text = serde_json::to_string(&kept).ok()?;
-        crate::config::store::write(&path, &text).ok()
+        hold.map(|_hold| {
+            crate::config::store::write(&path, &serde_json::to_string(&kept).unwrap_or_default())
+        })
     })
     .await;
 }

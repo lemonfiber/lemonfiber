@@ -216,3 +216,43 @@ fn an_upgrade_states_each_kinds_total_or_why_it_is_not_known() {
         "{text}"
     );
 }
+
+#[test]
+fn each_curator_s_sync_is_said_with_why_where_it_is_not_in_step() {
+    use lemonfiber_core::model::{Proof, ProofState, QualitySync, SyncDiff, SyncState};
+    for (state, expected) in [
+        (SyncState::Unconfigured, "cannot be proved"),
+        (SyncState::InSync, "in step with the preset, read back"),
+        (SyncState::Drift, "drifted from the preset."),
+        (SyncState::Previewed, "a rehearsal showed the changes"),
+        (SyncState::Waiting, "waiting for the quality sync to run"),
+        (SyncState::Failed, "not in step after the quality sync ran"),
+        (SyncState::Conflict, "changed by something else"),
+        (
+            SyncState::SourceUnavailable,
+            "the quality catalogue could not be read",
+        ),
+    ] {
+        let why = (state != SyncState::InSync).then(|| "the reason".to_owned());
+        let report = QualityReport {
+            sync: vec![QualitySync {
+                curator: "Sonarr".to_owned(),
+                media_type: "tv".to_owned(),
+                state,
+                diff: SyncDiff::default(),
+                differences: Vec::new(),
+                proof: Proof {
+                    state: ProofState::Unproven,
+                    checked: None,
+                    against: "Sonarr".to_owned(),
+                    why: why.clone(),
+                },
+            }],
+            ..QualityReport::default()
+        };
+        let said = quality(&report).text();
+        assert!(said.contains("Sonarr's quality profiles: "), "{said}");
+        assert!(said.contains(expected), "{state:?}: {said}");
+        assert_eq!(said.contains("the reason"), why.is_some(), "{said}");
+    }
+}

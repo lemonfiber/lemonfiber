@@ -25,7 +25,12 @@ fn curator(score: i32) -> String {
 /// A machine holding a sync speaking `quality.sync` and each curator's adapter keyed and
 /// running, answering as `http` does.
 fn machine(name: &str, http: Arc<Fake>) -> Ctx {
-    let mut ctx = crate::test_support::syncing::machine(name, http, false);
+    machine_rehearsing(name, http, false)
+}
+
+/// The same machine, rehearsing where `dry_run`.
+fn machine_rehearsing(name: &str, http: Arc<Fake>, dry_run: bool) -> Ctx {
+    let mut ctx = crate::test_support::syncing::machine(name, http, dry_run);
     for curator in crate::test_support::curators::ALL {
         curator.moved_in(&ctx);
     }
@@ -230,4 +235,167 @@ async fn a_write_landing_while_curators_are_read_is_kept_beside_the_confirmation
         kept.contains(r#""sonarr":{"written":null,"confirmed":"#),
         "{kept}"
     );
+}
+
+/// An unsupported operation, as an adapter refuses one.
+fn unsupported() -> Answer {
+    Answer::served(
+        500,
+        crate::ports::http::PROBLEM,
+        r#"{"type": "unsupported", "detail": "not this release"}"#,
+    )
+}
+
+/// Where the sync stands with every curator, the sync answering `intended` and the curators
+/// `custom_formats` as given.
+async fn standing(name: &str, intended: Answer, custom_formats: Answer) -> Vec<QualitySync> {
+    let http = Fake::by_path(vec![
+        ("/intended", intended),
+        ("/custom_formats", custom_formats),
+    ]);
+    read(&machine(name, http)).await
+}
+
+#[tokio::test]
+async fn an_answer_neither_side_can_give_is_told_apart_from_one_that_failed() {
+    for (name, intended, custom_formats, expected) in [
+        (
+            "proving-sync-unsupported",
+            unsupported(),
+            Answer::reply(200, curator(1_700)),
+            SyncState::Unconfigured,
+        ),
+        (
+            "proving-sync-failed",
+            Answer::reply(500, "down"),
+            Answer::reply(200, curator(1_700)),
+            SyncState::SourceUnavailable,
+        ),
+        (
+            "proving-curator-unsupported",
+            Answer::reply(200, catalogue(100)),
+            unsupported(),
+            SyncState::Unconfigured,
+        ),
+        (
+            "proving-curator-failed",
+            Answer::reply(200, catalogue(100)),
+            Answer::reply(500, "down"),
+            SyncState::Failed,
+        ),
+    ] {
+        let synced = standing(name, intended, custom_formats).await;
+        assert!(!synced.is_empty(), "{name}");
+        assert!(
+            synced.iter().all(|one| one.state == expected
+                && one.proof.state == ProofState::Unknown
+                && one.proof.why.is_some()),
+            "{name}: {synced:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_curator_not_yet_askable_or_holding_no_key_is_unconfigured() {
+    let http = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]);
+    let unasked =
+        crate::test_support::syncing::machine("proving-unasked", Arc::clone(&http), false);
+    let keyless = machine("proving-keyless", http);
+    for curator in crate::test_support::curators::ALL {
+        if let Some(installed) = curator.installed() {
+            crate::settings::forgotten(&keyless, &installed);
+        }
+    }
+
+    for (ctx, why) in [
+        (&unasked, "cannot be asked yet"),
+        (&keyless, "holds no key"),
+    ] {
+        let synced = read(ctx).await;
+        assert!(!synced.is_empty());
+        assert!(
+            synced.iter().all(|one| one.state == SyncState::Unconfigured
+                && one
+                    .proof
+                    .why
+                    .as_deref()
+                    .is_some_and(|said| said.contains(why))),
+            "{synced:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_write_a_sync_that_never_ran_has_not_taken_up_says_so() {
+    let never_ran = catalogue(0).replace(r#""ran":0"#, r#""ran":null"#);
+    let ctx = machine(
+        "proving-never-ran",
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, never_ran)),
+            ("/custom_formats", Answer::reply(200, curator(50))),
+        ]),
+    );
+    for curator in crate::test_support::curators::ALL {
+        written(&ctx, curator.plugin).await;
+    }
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(synced.iter().all(|one| one.state == SyncState::Waiting
+        && one.proof.why.as_deref() == Some("the quality sync has not run against it yet")));
+}
+
+#[tokio::test]
+async fn pruning_switched_on_lists_the_format_the_preset_does_not_name() {
+    let ctx = machine(
+        "proving-pruning",
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, catalogue(100))),
+            ("/custom_formats", Answer::reply(200, curator(1_700))),
+        ]),
+    );
+    let settings = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name(crate::config::paths::SETTINGS))
+        .unwrap_or_default();
+    assert!(crate::settings::store::recorded(
+        &settings,
+        &[(crate::settings::own::QUALITY_PRUNE, Some("on"))].into()
+    )
+    .is_ok());
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(synced
+        .iter()
+        .all(|one| one.diff.formats_removed == vec!["Mine".to_owned()]));
+}
+
+#[tokio::test]
+async fn a_rehearsal_or_a_record_whose_hold_cannot_be_taken_keeps_nothing() {
+    let answering = || {
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, catalogue(100))),
+            ("/custom_formats", Answer::reply(200, curator(1_700))),
+        ])
+    };
+    let rehearsing = machine_rehearsing("proving-rehearsing", answering(), true);
+    let unheld = machine("proving-unheld", answering());
+    let record = |ctx: &Ctx| {
+        crate::app::targets::beside_env(ctx, crate::config::paths::QUALITY_SYNC).unwrap_or_default()
+    };
+    let _ = std::fs::create_dir_all(crate::config::held::beside(&record(&unheld)));
+
+    for ctx in [&rehearsing, &unheld] {
+        written(ctx, "sonarr").await;
+        assert!(!read(ctx).await.is_empty());
+        assert!(!record(ctx).exists());
+    }
 }

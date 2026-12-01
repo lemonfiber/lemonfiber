@@ -1,7 +1,9 @@
+use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    AppKeys, IdentitySource, MediaServer, Protocol, QualityProfile, Recounting, RegisteredTarget,
-    Requests, Subtitles, TargetFiling, Watched,
+    AppKeys, Catalogued, CustomFormats, IdentitySource, MediaServer, Profiled, Protocol,
+    QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing, TargetFiling,
+    Watched,
 };
 
 use super::subtitles::WatchingNothing;
@@ -89,4 +91,33 @@ async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_d
         .await
         .is_ok());
     assert_eq!(upstream.operations(), ["refile"]);
+}
+
+/// The upstream as a curator answers its scores and what a release matches, and as a
+/// quality sync what the catalogue gives, writing down what it removes and was asked.
+#[tokio::test]
+async fn the_upstream_answers_scores_and_the_catalogue_and_writes_down_what_it_removes() {
+    let upstream = Upstream::default();
+    let profiled = Profiled {
+        which: Kind::Tv,
+        host: "curator".to_owned(),
+        port: 8989,
+        api_key: "key".to_owned(),
+        preset: Preset::Balanced,
+    };
+
+    assert!(upstream
+        .custom_formats()
+        .await
+        .is_ok_and(|held| held.formats.len() == 1 && held.profiles.len() == 1));
+    assert!(upstream.remove_custom_format(2).await.is_ok());
+    assert!(upstream
+        .matched("A.Release.1080p")
+        .await
+        .is_ok_and(|matched| matched.profile == Some(1)));
+    assert!(upstream
+        .intended(&profiled)
+        .await
+        .is_ok_and(|read| matches!(read, Catalogued::Read { .. })));
+    assert_eq!(upstream.operations(), ["remove", "matched", "intended"]);
 }

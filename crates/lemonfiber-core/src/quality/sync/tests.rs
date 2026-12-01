@@ -179,3 +179,21 @@ fn a_divergence_nothing_wrote_or_rehearsed_is_drift_and_a_rehearsed_one_previewe
     };
     assert_eq!(state(true, previewed, Some(300)), SyncState::Previewed);
 }
+
+#[test]
+fn an_absent_profile_and_a_format_held_but_unscored_are_each_named() {
+    let mut curator = matching();
+    curator.profiles.clear();
+    assert_eq!(
+        differences(&curator, &intended()),
+        vec!["the quality profile WEB-1080p is absent".to_owned()]
+    );
+    let unscored = held(
+        &["WEB Tier 01", "BR-DISK"],
+        vec![scored("WEB Tier 01", 1_700)],
+    );
+    assert_eq!(
+        differences(&unscored, &intended()),
+        vec!["WEB-1080p gives BR-DISK no score where -10000 was expected".to_owned()]
+    );
+}
