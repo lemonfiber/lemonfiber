@@ -169,6 +169,24 @@ async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
         .any(|one| one.service == "prowlarr" && one.because.starts_with(&unhealthy))));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_part_chosen_back_the_engine_will_not_start_is_named_once_and_not_waited_on() {
+    let (ctx, _) = engine("chosen-back-refused", 1);
+    let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();
+
+    assert_eq!(
+        back.map(|back| back
+            .unran
+            .into_iter()
+            .filter(|one| one.service == "prowlarr")
+            .map(|one| one.because)
+            .collect::<Vec<_>>()),
+        Some(vec!["the container engine refused: busy".to_owned()])
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_part_the_reversal_may_not_start_is_left_named() {
