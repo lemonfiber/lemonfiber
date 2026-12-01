@@ -54,6 +54,7 @@ pub(crate) use installing::left_out;
 pub use installing::{offline, unstarted, InstallOffered, Offline, REFUSALS as INSTALL_REFUSALS};
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub use lock::{claimed, released, Claim};
+pub(crate) use recreated::came_up;
 pub use recreated::Containers;
 pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};

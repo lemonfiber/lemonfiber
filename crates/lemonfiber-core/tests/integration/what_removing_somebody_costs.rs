@@ -624,3 +624,46 @@ async fn somebody_removed_is_let_go_of_and_only_once_they_are() {
     assert_eq!(heard.removals(), ["9"]);
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
 }
+
+/// Confirmed, the sessions the core opened on their account are ended under the ids it
+/// kept for them, and those ids forgotten; nobody else's grant is touched.
+#[tokio::test]
+async fn somebody_removed_has_the_sessions_the_core_opened_for_them_ended_and_forgotten() {
+    let env = recorded_admin("grants-ended");
+    let grants = env.with_file_name("grants.json");
+    let _ = std::fs::write(
+        &grants,
+        serde_json::json!({
+            "9": { "renewed": "2020-01-01", "signed_in_as": ["0a"] },
+            "1": { "renewed": "2020-01-01", "signed_in_as": ["0c"] },
+        })
+        .to_string(),
+    );
+    let mut routes = the_media_server(media::taken());
+    routes.push((media::serve("sign_out"), vec![media::taken()]));
+    routes.extend(the_request_service(
+        requests::taken(),
+        &household_requests(),
+        hers(),
+        requests::taken(),
+    ));
+    let http = Fake::by_path_in_turn(routes);
+    let ctx = context(&env, http.clone());
+
+    let _ = confirmed(&ctx, "ana").await;
+    let ended: Vec<serde_json::Value> = media::served(&http.requests(), "sign_out")
+        .iter()
+        .filter_map(|asked| asked.get("device").cloned())
+        .collect();
+    let left: serde_json::Value = std::fs::read_to_string(&grants)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    assert_eq!(ended, ["0a"]);
+    assert_eq!(left.get("9"), None);
+    assert_eq!(
+        left.pointer("/1/signed_in_as"),
+        Some(&serde_json::json!(["0c"]))
+    );
+}

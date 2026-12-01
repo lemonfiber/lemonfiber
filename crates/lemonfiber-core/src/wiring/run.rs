@@ -9,6 +9,7 @@
 //! filled has been told about a thing they can no longer choose.
 
 use crate::error::{Problem, Remedy};
+use crate::settings::restarting::Unrestarted;
 
 use super::Refused;
 use crate::app::plugins::guarding::{rehearsed, taken};
@@ -221,7 +222,13 @@ async fn carried_out(
     let running = crate::settings::restarting::listed(ctx).await;
     let stopped = stopping(substitution, &running);
     let mut unran = parts_ran(ctx, stack, &stopped, &substitution.starts).await;
-    unran.extend(rejoined(ctx, &running, &stopped).await);
+    let started: Vec<String> = substitution
+        .starts
+        .iter()
+        .filter(|part| !unran.iter().any(|one| one.service == **part))
+        .cloned()
+        .collect();
+    unran.extend(rejoined(ctx, &running, &stopped, &started).await);
     unran
 }
 
@@ -263,23 +270,30 @@ async fn parts_ran(
 
 /// Each of `running` but `stopped` brought up on the project the change wrote, so the
 /// engine recreates each whose entry or networks it moved: an asker joins the network
-/// it shares with the part that fills its ask now. Each is named with why, where the
-/// engine would not.
-async fn rejoined(ctx: &Ctx, running: &[String], stopped: &[String]) -> Vec<crate::model::Unran> {
+/// it shares with the part that fills its ask now. Each of those and of `started` is
+/// waited on until it is healthy and answers, and each that is not is named with why.
+async fn rejoined(
+    ctx: &Ctx,
+    running: &[String],
+    stopped: &[String],
+    started: &[String],
+) -> Vec<crate::model::Unran> {
     let kept: Vec<String> = running
         .iter()
         .filter(|service| !stopped.contains(service))
         .cloned()
         .collect();
-    let Some(because) = crate::settings::restarting::restarted(ctx, &kept).await else {
-        return Vec::new();
-    };
-    kept.into_iter()
-        .map(|service| crate::model::Unran {
-            service,
-            because: because.clone(),
-        })
-        .collect()
+    match crate::settings::restarting::brought_up(ctx, &kept, started).await {
+        Ok(()) => Vec::new(),
+        Err(Unrestarted::Unrisen(unran)) => unran,
+        Err(Unrestarted::Refused(because)) => kept
+            .into_iter()
+            .map(|service| crate::model::Unran {
+                service,
+                because: because.clone(),
+            })
+            .collect(),
+    }
 }
 
 /// One setting written, or the settings file's own refusal.

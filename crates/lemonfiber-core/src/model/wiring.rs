@@ -59,7 +59,8 @@ pub struct SubstitutionReport {
     /// over the project this choice would write, and held to nothing lemonfiber vets.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
-    /// Each part the change was to stop or start and could not, with why.
+    /// Each part the change was to stop or start and could not, and each service it
+    /// brought up that did not become healthy or answer, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unran: Vec<Unran>,
     /// Each of lemonfiber's own guards this act moved onto its plugin after its own

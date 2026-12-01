@@ -104,6 +104,14 @@ async fn a_device_plays_on_a_new_session_and_its_pass_handed_back_plays_on_at_th
     let derived = signed_in_as(&["a7f3", DEVICE]);
     assert!(sent.iter().any(|body| body.contains(&derived)), "{sent:?}");
     assert!(sent.iter().all(|body| !body.contains(DEVICE)), "{sent:?}");
+    let kept = crate::app::targets::beside_env(&ctx, "grants.json")
+        .and_then(|kept| std::fs::read_to_string(kept).ok())
+        .and_then(|kept| serde_json::from_str::<serde_json::Value>(&kept).ok())
+        .unwrap_or_default();
+    assert_eq!(
+        crate::screening::tests::lapsing::ids(&kept, "a7f3"),
+        serde_json::json!([derived])
+    );
 
     let Some(again) = playing(&ctx, PlayFrom::Pass(pass_in(&at))).await else {
         unreachable!("the pass handed back plays on");

@@ -130,7 +130,12 @@ async fn a_part_the_engine_will_not_stop_is_named_and_the_choice_stands() {
 
 #[tokio::test]
 async fn choosing_the_part_back_starts_it_again() {
-    let (ctx, runner) = engine("chosen-back", 0);
+    let (mut ctx, runner) = engine("chosen-back", 0);
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["prowlarr"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
 
     let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();
@@ -140,6 +145,46 @@ async fn choosing_the_part_back_starts_it_again() {
         Some((vec!["prowlarr".to_owned()], vec!["nzbhydra2".to_owned()]))
     );
     assert!(handed(&runner, "up", "prowlarr"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
+    let (mut ctx, _) = engine("chosen-back-unhealthy", 0);
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["prowlarr"],
+        Lifecycle::Running,
+        Health::Unhealthy,
+    ));
+    let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();
+
+    let unhealthy = format!(
+        "it did not become healthy within {} seconds",
+        crate::patience::RESTART.longest().as_secs()
+    );
+    assert!(back.is_some_and(|back| back
+        .unran
+        .iter()
+        .any(|one| one.service == "prowlarr" && one.because.starts_with(&unhealthy))));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_chosen_back_the_engine_will_not_start_is_named_once_and_not_waited_on() {
+    let (ctx, _) = engine("chosen-back-refused", 1);
+    let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();
+
+    assert_eq!(
+        back.map(|back| back
+            .unran
+            .into_iter()
+            .filter(|one| one.service == "prowlarr")
+            .map(|one| one.because)
+            .collect::<Vec<_>>()),
+        Some(vec!["the container engine refused: busy".to_owned()])
+    );
 }
 
 #[cfg(unix)]
