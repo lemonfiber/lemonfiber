@@ -25,14 +25,20 @@ fn against(curator: &str) -> String {
 /// Where every curator a quality sync holds to `selection` stands, read now.
 ///
 /// Each curator is read on its own, so one that does not answer leaves the others
-/// read. A read-back that confirms a curator is kept as its confirmation.
+/// read. A read-back that confirms a curator is kept as its confirmation. Where the
+/// secrets the sync's words are masked against cannot be read, nothing is asked and every
+/// curator is answered unconfigured with why, so no word of the sync's is shown unmasked.
 pub(crate) async fn proved(
     ctx: &Ctx,
     fillers: &Fillers,
     selection: &Selection,
 ) -> Vec<QualitySync> {
-    let mut kept = read_kept(ctx);
-    let secrets = super::masked::held(ctx).unwrap_or_default();
+    let secrets = match super::masked::held(ctx) {
+        Ok(secrets) => secrets,
+        Err(why) => return unmasked(ctx, fillers, &why),
+    };
+    let kept = read_kept(ctx);
+    let mut confirmed = Vec::new();
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
@@ -53,38 +59,58 @@ pub(crate) async fn proved(
                 continue;
             };
             let catalogued = adapter.intended(&asked).await;
-            let mine = kept.entry(curator.id.clone()).or_default();
-            found.push(
-                match read_one(ctx, fillers, curator, catalogued, &secrets).await {
-                    Ok((held, intended)) => {
-                        held_to(ctx, curator, media_type, &held, &intended, mine)
-                    }
-                    Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
-                },
-            );
+            let mine = kept.get(&curator.id).copied().unwrap_or_default();
+            let account = match read_one(ctx, fillers, curator, catalogued, &secrets).await {
+                Ok((held, intended)) => held_to(ctx, curator, media_type, &held, &intended, mine),
+                Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
+            };
+            if account.state == SyncState::InSync {
+                confirmed.push((curator.id.clone(), account.proof.checked));
+            }
+            found.push(account);
         }
     }
-    write_kept(ctx, &kept);
+    update(ctx, move |kept| {
+        for (curator, checked) in confirmed {
+            kept.entry(curator).or_default().confirmed = checked;
+        }
+    })
+    .await;
     found
 }
 
-/// Where the sync stands with `curator`, holding `held` to `intended`, kept as confirmed
-/// in `mine` where it is in sync.
+/// Every curator a quality sync holds, answered unconfigured because the secrets its words
+/// are masked against could not be read, `why` being the core's own words.
+fn unmasked(ctx: &Ctx, fillers: &Fillers, why: &str) -> Vec<QualitySync> {
+    holding(fillers)
+        .iter()
+        .flat_map(|holding| holding.curators.iter())
+        .map(|(curator, which, _)| {
+            unproved(
+                curator,
+                which.media_type().to_owned(),
+                SyncState::Unconfigured,
+                format!("nothing the quality sync answers can be shown: {why}"),
+                ctx,
+            )
+        })
+        .collect()
+}
+
+/// Where the sync stands with `curator`, holding `held` to `intended`, given what was
+/// `mine` kept of it.
 fn held_to(
     ctx: &Ctx,
     curator: &Filler,
     media_type: String,
     held: &Scored,
     intended: &Intended,
-    mine: &mut Kept,
+    mine: Kept,
 ) -> QualitySync {
     let checked = ctx.seconds();
     let found = differences(held, intended);
     let ran = intended.ran.and_then(|ran| u64::try_from(ran).ok());
-    let standing = state(!found.is_empty(), *mine, ran);
-    if standing == SyncState::InSync {
-        mine.confirmed = Some(checked);
-    }
+    let standing = state(!found.is_empty(), mine, ran);
     QualitySync {
         curator: curator.name.clone(),
         media_type,
@@ -216,29 +242,48 @@ fn proof(
 }
 
 /// Note that lemonfiber wrote the preset for `curator` now.
-pub(super) fn written(ctx: &Ctx, curator: &str) {
-    let mut kept = read_kept(ctx);
-    kept.entry(curator.to_owned()).or_default().written = Some(ctx.seconds());
-    write_kept(ctx, &kept);
+pub(super) async fn written(ctx: &Ctx, curator: &str) {
+    let (curator, at) = (curator.to_owned(), ctx.seconds());
+    update(ctx, move |kept| {
+        kept.entry(curator).or_default().written = Some(at);
+    })
+    .await;
 }
 
 /// What is kept of each curator, by its id: none where nothing is, or it cannot be read.
 fn read_kept(ctx: &Ctx) -> BTreeMap<String, Kept> {
     kept_path(ctx)
-        .and_then(|path| std::fs::read_to_string(path).ok())
+        .map(|path| read_at(&path))
+        .unwrap_or_default()
+}
+
+/// What the record at `path` keeps of each curator: none where nothing is, or it cannot be
+/// read.
+fn read_at(path: &std::path::Path) -> BTreeMap<String, Kept> {
+    std::fs::read_to_string(path)
+        .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
 
-/// Keep `kept`, where there is somewhere to keep it and this is no rehearsal.
-fn write_kept(ctx: &Ctx, kept: &BTreeMap<String, Kept>) {
+/// Make `change` to what is kept, read again and written while the record's hold is taken,
+/// so a change another writer made meanwhile is kept: nothing on a rehearsal, or where
+/// there is nowhere to keep it.
+async fn update(ctx: &Ctx, change: impl FnOnce(&mut BTreeMap<String, Kept>) + Send + 'static) {
     if ctx.dry_run {
         return;
     }
-    let (Some(path), Ok(text)) = (kept_path(ctx), serde_json::to_string(kept)) else {
+    let Some(path) = kept_path(ctx) else {
         return;
     };
-    let _ = crate::config::store::write(&path, &text);
+    let _ = tokio::task::spawn_blocking(move || {
+        let _hold = crate::config::held::Hold::taken(&path).ok()?;
+        let mut kept = read_at(&path);
+        change(&mut kept);
+        let text = serde_json::to_string(&kept).ok()?;
+        crate::config::store::write(&path, &text).ok()
+    })
+    .await;
 }
 
 /// Where what is kept of each curator lives.

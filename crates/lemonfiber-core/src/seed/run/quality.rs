@@ -202,7 +202,7 @@ pub(crate) async fn reprofile(
                     .apply(&profiled(*which, at, api_key, &selection))
                     .await;
                 if applied.is_ok() {
-                    proving::written(ctx, &curator.id);
+                    proving::written(ctx, &curator.id).await;
                 }
                 syncer.taken_up(ctx, applied).await
             }
@@ -276,7 +276,7 @@ async fn hold(ctx: &Ctx, restarting: &Restarting, curator: &str, profiled: &Prof
     }
     let applied = syncer.apply(profiled).await;
     if applied.is_ok() {
-        proving::written(ctx, curator);
+        proving::written(ctx, curator).await;
     }
     restarting.taken_up(ctx, applied).await
 }

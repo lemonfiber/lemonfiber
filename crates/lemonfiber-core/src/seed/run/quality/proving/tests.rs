@@ -131,7 +131,7 @@ async fn a_write_the_sync_has_not_run_since_waits_rather_than_failing() {
     ]);
     let ctx = machine("proving-waiting", http);
     for curator in crate::test_support::curators::ALL {
-        written(&ctx, curator.plugin);
+        written(&ctx, curator.plugin).await;
     }
 
     let synced = read(&ctx).await;
@@ -165,4 +165,69 @@ async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
     assert!(states(&synced)
         .iter()
         .all(|state| *state == SyncState::Conflict));
+}
+
+#[tokio::test]
+async fn a_secret_store_that_cannot_be_read_shows_no_word_of_the_sync() {
+    let http = Fake::by_path(vec![
+        (
+            "/intended",
+            Answer::reply(200, r#"{"catalogue":"unreadable","why":"the-key-held"}"#),
+        ),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]);
+    let ctx = machine("proving-unmasked", Arc::clone(&http));
+    let _ = std::fs::write(
+        crate::settings::secrets_at(&ctx).unwrap_or_default(),
+        "not a store",
+    );
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(synced
+        .iter()
+        .all(|one| one.state == SyncState::Unconfigured));
+    let said = serde_json::to_string(&synced).unwrap_or_default();
+    assert!(!said.contains("the-key-held"), "{said}");
+    assert!(!http.asked_for("/intended"));
+}
+
+#[tokio::test]
+async fn a_write_landing_while_curators_are_read_is_kept_beside_the_confirmation() {
+    let inner = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]);
+    let landing: Arc<std::sync::Mutex<Option<std::path::PathBuf>>> = Arc::default();
+    let at = Arc::clone(&landing);
+    let http = Fake::handing(move |request| {
+        if request.url.contains("custom_formats") {
+            if let Some(path) = at.lock().ok().and_then(|held| held.clone()) {
+                let _ = std::fs::write(
+                    path,
+                    r#"{"elsewhere":{"written":5,"confirmed":null,"previewed":null}}"#,
+                );
+            }
+        }
+        let inner = Arc::clone(&inner);
+        Box::pin(async move { crate::ports::http::Http::send(&*inner, &request).await })
+    });
+    let ctx = machine("proving-landing", http);
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::QUALITY_SYNC);
+    if let Ok(mut held) = landing.lock() {
+        held.clone_from(&record);
+    }
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    let kept = record
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default();
+    assert!(kept.contains(r#""elsewhere":{"written":5"#), "{kept}");
+    assert!(
+        kept.contains(r#""sonarr":{"written":null,"confirmed":"#),
+        "{kept}"
+    );
 }
