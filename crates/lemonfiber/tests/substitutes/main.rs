@@ -24,8 +24,25 @@ const NAMED: [&str; 4] = [SERVES, SEARCHES, CURATES, live::IDENTIFIES];
 /// The capability an indexer fills.
 const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPABILITY;
 
-/// The further capabilities an arm proves, each as those [`NAMED`] are proved.
-const FURTHER: [&str; 1] = [SOLVES];
+/// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
+/// whose fillers files media, so an arm proving one names no media type.
+const FURTHER: [&str; 4] = [SOLVES, FRONTS, SHOWS, SYNCS];
+
+/// The capability a proxy fills.
+const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
+
+/// The capability a dashboard fills.
+const SHOWS: &str = lemonfiber_contract::capabilities::dashboard::show::CAPABILITY;
+
+/// The capability a quality sync fills.
+const SYNCS: &str = lemonfiber_contract::capabilities::quality::sync::CAPABILITY;
+
+/// The part each capability the core applies a table to is proved through.
+const APPLIED: [(&str, &live::applied::Part); 3] = [
+    (FRONTS, &live::applied::FRONTED),
+    (SHOWS, &live::applied::SHOWN),
+    (SYNCS, &live::applied::SYNCED),
+];
 
 /// The capability a challenge solver fills.
 const SOLVES: &str = lemonfiber_contract::capabilities::indexer::proxy::CAPABILITY;
@@ -144,10 +161,12 @@ enum Runner {
     Searching,
     /// A curator standing in beside a download client standing in.
     Together,
+    /// A part the core applies a table to standing in.
+    Applied,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 9] = [
+const RUNNERS: [(Runner, &str); 10] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -184,6 +203,10 @@ const RUNNERS: [(Runner, &str); 9] = [
         Runner::Together,
         "a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it",
     ),
+    (
+        Runner::Applied,
+        "a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it",
+    ),
 ];
 
 impl Substitute {
@@ -200,6 +223,7 @@ impl Substitute {
             SOLVES => Some(Runner::Solving),
             SEARCHES => Some(Runner::Searching),
             other if downloading(other).is_some() => Some(Runner::Downloading),
+            other if applying(other).is_some() => Some(Runner::Applied),
             _ => None,
         }
     }
@@ -211,6 +235,15 @@ fn downloading(capability: &str) -> Option<&'static live::Downloads> {
         .iter()
         .find(|(one, _)| *one == capability)
         .map(|(_, downloads)| *downloads)
+}
+
+/// The part an arm proving `capability` is proved through, where the core applies a table
+/// to its filler.
+fn applying(capability: &str) -> Option<&'static live::applied::Part> {
+    APPLIED
+        .iter()
+        .find(|(one, _)| *one == capability)
+        .map(|(_, part)| *part)
 }
 
 /// The arm the job runs and the substitute it pins, where `runner` runs it, or nothing
@@ -330,8 +363,8 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         );
         assert_eq!(
             one.media_type.is_none(),
-            one.capability == SOLVES,
-            "{one:?}: a challenge solver alone files no media"
+            FURTHER.contains(&one.capability.as_str()),
+            "{one:?}: an arm names a media type where its capability's filler files media"
         );
         assert_ne!(one.plugin, one.stands_in_for, "{one:?}");
         assert!(
@@ -680,6 +713,19 @@ fn a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_c
         downloads,
         &[one.substitution(), beside.substitution()],
     );
+}
+
+#[test]
+fn a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it() {
+    let Some((arm, one)) = ran_by(Runner::Applied) else {
+        return;
+    };
+    let part = applying(&one.capability);
+    assert!(part.is_some(), "{one:?}");
+    let Some(part) = part else {
+        return;
+    };
+    live::applied::run(&scratch(&arm), part, &one.substitution());
 }
 
 #[test]

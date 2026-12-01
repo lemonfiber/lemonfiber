@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "by": {
-      "description": "The service the link runs from — what asked.",
+      "description": "The service the link runs from — what asked — or `lemonfiber` where the core asks a\ncapability over its contract that nothing the stack carries asks.",
       "type": "string"
     },
     "origin": {

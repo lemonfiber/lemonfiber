@@ -93,6 +93,9 @@ jobs:
           - indexer-proxy
           - download-usenet
           - download-torrent
+          - proxy-front
+          - dashboard-show
+          - quality-sync
           - curator-radarr
           - curator-lidarr
           - curator-bindery

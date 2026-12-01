@@ -3,13 +3,22 @@
 
 use crate::app::Ctx;
 
+/// The quality sync the machine trusts as first-party.
+const TRUSTED: &str = "recyclarr";
+
+/// The stack's own quality sync, which the trusted one moves into its place.
+const STACKS: &str = "recyclarr";
+
 /// [`the_sync`], speaking its contract, under the name of the quality sync the machine
-/// trusts as first-party.
+/// trusts as first-party, moving the stack's own quality sync into its place.
 pub(crate) fn a_trusted_sync() -> crate::plugin::Installed {
     let mut sync = the_sync(true);
+    let mut moved = crate::test_support::a_placed(STACKS, &[], None);
+    moved.replaces = Some(STACKS.to_owned());
+    sync.services.push(moved);
     if let Some(trusted) = crate::plugin::first_party::EMBEDDED
         .iter()
-        .find(|one| one.plugin == "recyclarr")
+        .find(|one| one.plugin == TRUSTED)
     {
         trusted.plugin.clone_into(&mut sync.plugin);
         trusted.manifest.clone_into(&mut sync.manifest);

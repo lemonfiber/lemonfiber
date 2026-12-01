@@ -36,6 +36,7 @@ mod chosen;
 mod curating;
 mod fillers;
 mod handing;
+mod installing;
 mod replacing;
 pub(crate) mod run;
 mod settling;
@@ -43,9 +44,11 @@ mod settling;
 pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
 pub use fillers::{crosses, Address, Ask, Filler, Fillers, Holder};
+pub use installing::{asked_by, contested_by};
 pub use replacing::replaced;
+pub(crate) use settling::asked_by_the_core;
 use settling::claimants;
-pub use settling::{asked_by, contested_by, filled, settle, settle_trusting, unfilled};
+pub use settling::{filled, settle, settle_trusting, unfilled};
 
 /// Every code the wiring, or the record of what is installed, is refused with where
 /// something it is read from cannot be read.
@@ -171,7 +174,8 @@ pub enum Reaches {
 /// One of the stack's links, answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Wired {
-    /// The service the link runs from — what asked.
+    /// The service the link runs from — what asked — or `lemonfiber` where the core asks a
+    /// capability over its contract that nothing the stack carries asks.
     pub by: String,
     /// Where the service that asked came from: this build's stack, or a named plugin.
     pub origin: crate::origin::Origin,

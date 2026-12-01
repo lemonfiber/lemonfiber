@@ -7,6 +7,7 @@
 //! again where the core's own trace of the title reaches a grab. A download client standing
 //! in is then paused and resumed with every other one.
 
+pub mod applied;
 pub mod core;
 mod fixture;
 mod http;
@@ -106,6 +107,10 @@ const GRABBED: [&str; 6] = [
     "imported",
     "available",
 ];
+
+/// How long a stack may take to settle once the substitutions are put in place, which
+/// recreate each service whose ask they move.
+const SETTLED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// How often a wait looks again.
 const LOOKING: Duration = Duration::from_secs(15);
@@ -499,6 +504,21 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 fn started(
     root: &std::path::Path,
     forms: &[&str],
+    fetching: (&str, &[&str]),
+    substitutions: &[Substitution],
+) -> Option<Core> {
+    started_with(root, (forms, &[]), fetching, substitutions)
+}
+
+/// As [`started`], with each of `settings` given its value beside the household's address
+/// before the stack is first started.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+fn started_with(
+    root: &std::path::Path,
+    (forms, settings): (&[&str], &[(&str, &str)]),
     (protocol, login): (&str, &[&str]),
     substitutions: &[Substitution],
 ) -> Option<Core> {
@@ -533,11 +553,14 @@ fn started(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let addressed = format!("{}={household}", lemonfiber_manifest::container::LAN_HOST);
-    step(
-        &core.agreed(&["settings", "set", &addressed]),
-        "the household's address",
-    );
+    let addressed: Vec<String> =
+        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
+            .chain(settings.iter().copied())
+            .map(|(setting, value)| format!("{setting}={value}"))
+            .collect();
+    let mut set = vec!["settings", "set"];
+    set.extend(addressed.iter().map(String::as_str));
+    step(&core.agreed(&set), "the household's address");
     let mut up = vec!["up"];
     up.extend(forms);
     step(&core.agreed(&up), "up");
@@ -547,7 +570,16 @@ fn started(
         assert!(made.is_ok(), "{made:?}");
     }
     if !substitutions.is_empty() {
-        step(&core.run(&["seed"], ""), "seed after the substitutions");
+        let mut seeded = None;
+        waited(SETTLED_WITHIN, || {
+            let ran = core.run(&["seed"], "");
+            let settled = ran.succeeded;
+            seeded = Some(ran);
+            settled
+        });
+        if let Some(seeded) = &seeded {
+            step(seeded, "seed after the substitutions");
+        }
     }
     for substitution in substitutions {
         step(

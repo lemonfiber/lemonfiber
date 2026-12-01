@@ -488,3 +488,60 @@ async fn a_kept_edit_holding_a_secret_is_named_with_it_taken_out_and_nothing_it_
         "{said}"
     );
 }
+
+/// [`the_sync`] and a second one beside a curator of each kind of video, each moved into
+/// its plugin, settled as `chosen` says.
+fn two_syncs(project: &std::path::Path, chosen: Option<&str>) -> crate::wiring::Fillers {
+    let curators = vec![
+        curator("sonarr", 8989, "tv"),
+        curator("radarr", 7878, "movies"),
+    ];
+    let mut other = the_sync(true);
+    "resyncer".clone_into(&mut other.plugin);
+    for placed in &mut other.services {
+        "resync".clone_into(&mut placed.service);
+    }
+    let installed: Vec<crate::plugin::Installed> = [the_sync(true), other]
+        .into_iter()
+        .chain(curators_moved(&curators))
+        .collect();
+    crate::test_support::stack_fillers_choosing(
+        curators,
+        &installed,
+        (Some(project), &beside_the_bundle(&first_party("syncer"))),
+        &crate::wiring::Chosen::read(chosen),
+    )
+}
+
+#[tokio::test]
+async fn only_the_sync_the_cores_ask_settles_on_holds_the_curators() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-settled");
+    let http = syncing(NOTHING_APPLIED);
+    let ctx = contracted_ctx(&project, "sync", true, http.clone());
+
+    let contested = super::super::quality::seed_quality(&ctx, &two_syncs(&project, None)).await;
+    let passed_over = super::super::quality::seed_quality(
+        &ctx,
+        &two_syncs(&project, Some("quality.sync=resync")),
+    )
+    .await;
+    let asked_before = applied_bodies(&http).len();
+    let chosen =
+        super::super::quality::seed_quality(&ctx, &two_syncs(&project, Some("quality.sync=sync")))
+            .await;
+
+    assert!(contested.is_empty());
+    assert!(passed_over.is_empty());
+    assert_eq!(asked_before, 0);
+    assert_eq!(
+        chosen
+            .iter()
+            .map(|wiring| (wiring.connection.as_str(), &wiring.state))
+            .collect::<Vec<_>>(),
+        vec![
+            ("Sonarr's quality profiles", &crate::seed::State::Wired),
+            ("Radarr's quality profiles", &crate::seed::State::Wired),
+        ]
+    );
+    assert_eq!(applied_bodies(&http).len(), 2);
+}

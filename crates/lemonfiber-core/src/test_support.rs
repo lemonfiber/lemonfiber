@@ -51,7 +51,9 @@ pub mod usenet;
 
 pub(crate) mod collecting;
 mod crossing;
+mod filled;
 pub(crate) use crossing::{a_crossing_reader, a_grant, a_trusted_crossing_reader, crossing_stack};
+pub(crate) use filled::{stack_fillers, stack_fillers_choosing};
 pub(crate) use lemonfiber_fixtures::typing::Typing;
 mod conforming;
 mod contracting;
@@ -446,29 +448,6 @@ pub(crate) const fn first_party(
 /// The id of the request service `server` is handed to, where one is.
 pub(crate) fn asker(server: &crate::app::targets::MediaServer) -> Option<&str> {
     server.asked_by.as_ref().map(|asker| asker.id.as_str())
-}
-
-/// The shipped stack's fillers with `services` as its services and `installed` beside
-/// them, written at `project`, trusting `trusted` as first-party.
-pub(crate) fn stack_fillers(
-    services: Vec<lemonfiber_manifest::Service>,
-    installed: &[crate::plugin::Installed],
-    project: Option<&std::path::Path>,
-    trusted: &[crate::plugin::first_party::FirstParty],
-) -> crate::wiring::Fillers {
-    stack()
-        .manifest()
-        .map(|mut manifest| {
-            manifest.services = services;
-            crate::wiring::Fillers::trusting(
-                &manifest,
-                installed,
-                &crate::wiring::Chosen::default(),
-                project,
-                trusted,
-            )
-        })
-        .unwrap_or_default()
 }
 
 /// `services` in the order the embedded stack declares them, where it runs every one.

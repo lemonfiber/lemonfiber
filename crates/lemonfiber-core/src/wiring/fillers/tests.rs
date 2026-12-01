@@ -83,7 +83,8 @@ fn a_service_waiting_on_something_other_than_a_tunnel_is_reached_at_its_own_id()
 }
 
 /// Every ask the stack declares is answered, and so is the torrent client's of the guard
-/// whose network it runs inside, and a link kept to a named service is not an ask.
+/// whose network it runs inside, and a link kept to a named service is not an ask. The
+/// core's own asks are beside them.
 #[test]
 fn every_ask_the_stack_declares_is_answered_and_no_link_by_name() {
     let mut asks = 0;
@@ -96,7 +97,14 @@ fn every_ask_the_stack_declares_is_answered_and_no_link_by_name() {
     });
 
     assert!(asks > 0, "the shipped stack asks for something");
-    assert_eq!(fillers.asks().len(), asks + 1);
+    assert_eq!(
+        fillers
+            .asks()
+            .iter()
+            .filter(|ask| ask.by != crate::PRODUCT)
+            .count(),
+        asks + 1
+    );
     let unanswered: Vec<(&str, &str)> = fillers
         .asks()
         .iter()

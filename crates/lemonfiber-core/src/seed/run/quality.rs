@@ -29,13 +29,20 @@ struct Holding<'a> {
     curators: Vec<(&'a Filler, Kind, &'a Address)>,
 }
 
-/// Every quality sync and the curators lemonfiber hands it.
+/// The quality sync the core's ask of `quality.sync` settles on, and the curators
+/// lemonfiber hands it: none where nothing fills that ask or it stands contested.
 fn holding(fillers: &Fillers) -> Vec<Holding<'_>> {
+    let Some((synced, _)) = fillers.filling(sync::CAPABILITY) else {
+        return Vec::new();
+    };
     let mut found: Vec<Holding<'_>> = Vec::new();
     for pairing in pairings(fillers) {
         let Ok((Connection::Quality(which), at, asker)) = pairing.made else {
             continue;
         };
+        if asker.answering().id != synced.id {
+            continue;
+        }
         match found.iter_mut().find(|one| one.asker.id == asker.id) {
             Some(one) => one.curators.push((pairing.filler, which, at)),
             None => found.push(Holding {
