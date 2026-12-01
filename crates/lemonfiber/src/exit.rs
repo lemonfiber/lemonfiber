@@ -129,6 +129,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginRecording(read) => held(read.holds),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => restarted(report),
+        Outcome::Substitution(report) => held(report.unran.is_empty()),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
@@ -284,9 +285,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Provenance(_)
         | Outcome::PluginCatalogue(_)
         | Outcome::Catalogue(_)
-        // A substitution was recorded, or worked out and not written; one that
-        // could not be made comes back as a problem.
-        | Outcome::Substitution(_)
         // Putting back what the last repair changed either happened or came back as
         // a problem; there is no third answer for a code to distinguish.
         | Outcome::Undo(_)

@@ -645,14 +645,15 @@ fn a_listing_with_an_ask_nothing_fills_exits_as_a_configuration_problem() {
     );
 }
 
-/// A substitution that was worked out is an answer, whether or not it was written.
+/// A substitution that was worked out is an answer, whether or not it was written; one
+/// that left a part unrun or a service not come up fails.
 #[test]
-fn a_substitution_exits_successfully_whether_it_was_applied_or_only_worked_out() {
-    let made = |applied| {
+fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come_up() {
+    let made = |applied, unran: Vec<lemonfiber_core::model::Unran>| {
         Outcome::Substitution(lemonfiber_core::model::SubstitutionReport {
             rehearsed: false,
             unvetted: None,
-            unran: Vec::new(),
+            unran,
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),
                 was: Some("prowlarr".to_owned()),
@@ -670,8 +671,22 @@ fn a_substitution_exits_successfully_whether_it_was_applied_or_only_worked_out()
             guards: Vec::new(),
         })
     };
-    assert_eq!(settled(&made(true)), std::process::ExitCode::SUCCESS);
-    assert_eq!(settled(&made(false)), std::process::ExitCode::SUCCESS);
+    assert_eq!(
+        settled(&made(true, Vec::new())),
+        std::process::ExitCode::SUCCESS
+    );
+    assert_eq!(
+        settled(&made(false, Vec::new())),
+        std::process::ExitCode::SUCCESS
+    );
+    let unrisen = vec![lemonfiber_core::model::Unran {
+        service: "bindery".to_owned(),
+        because: "it did not become healthy within 120 seconds".to_owned(),
+    }];
+    assert_eq!(
+        settled(&made(true, unrisen)),
+        std::process::ExitCode::from(FAILURE)
+    );
 }
 
 #[test]
