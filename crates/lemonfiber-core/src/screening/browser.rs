@@ -93,10 +93,12 @@ pub(super) async fn played(
             if ctx.dry_run {
                 return Ok(rehearsal());
             }
+            let signed_in_as = signed_in_as(&[&member.id, &device]);
             let session = Session {
                 member: member.id.clone(),
-                token: signed_in(&server, &member, &signed_in_as(&[&member.id, &device])).await?,
+                token: signed_in(&server, &member, &signed_in_as).await?,
             };
+            grants::opened(ctx, &member.id, &signed_in_as);
             ready
                 .key
                 .seal(id, &session, ready.nonce, now)

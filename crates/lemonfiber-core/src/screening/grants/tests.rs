@@ -1,4 +1,4 @@
-use super::{forgotten, lapsed, read, renewed, until, written, Spoken};
+use super::{forgotten, lapsed, opened, read, renewed, until, written, Grant, Kept};
 use crate::test_support::a_context;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::Date;
@@ -25,16 +25,22 @@ fn a_grant_lasts_thirty_days_from_the_day_it_was_renewed() {
 
 #[test]
 fn a_grant_lapses_only_once_its_thirty_days_are_past() {
-    let spoken: Spoken = [
+    let kept: Kept = [
         ("fresh", "2026-10-09"),
         ("last-day", "2026-09-09"),
         ("gone", "2026-09-08"),
         ("torn", "yesterday"),
     ]
     .into_iter()
-    .map(|(member, said)| (member.to_owned(), said.to_owned()))
+    .map(|(member, said)| {
+        let grant = Grant {
+            renewed: said.to_owned(),
+            ..Grant::default()
+        };
+        (member.to_owned(), grant)
+    })
     .collect();
-    assert_eq!(lapsed(&spoken, day("2026-10-09")), vec!["gone", "torn"]);
+    assert_eq!(lapsed(&kept, day("2026-10-09")), vec!["gone", "torn"]);
 }
 
 #[test]
@@ -47,14 +53,24 @@ fn a_renewal_is_kept_beside_the_configuration_and_a_removal_forgets_it() {
     ctx.settings.env_file = Some(dir.join(".env"));
 
     let today = renewed(&ctx, "a7f3");
-    assert_eq!(read(&ctx).get("a7f3"), Some(&written(today)));
+    assert_eq!(
+        read(&ctx).get("a7f3").map(|grant| grant.renewed.clone()),
+        Some(written(today))
+    );
+    let _ = opened(&ctx, "a7f3", "0a");
+    let _ = renewed(&ctx, "a7f3");
+    assert_eq!(
+        read(&ctx).get("a7f3").map(|grant| grant.signed_in_as.len()),
+        Some(1)
+    );
     forgotten(&ctx, "a7f3");
     forgotten(&ctx, "nobody");
     assert!(read(&ctx).is_empty());
 }
 
 /// A client that speaks twice in a day writes the file once: the second renewal finds
-/// the day already kept and leaves the file as it was.
+/// the day already kept, and a session opened again under a kept id finds it kept, and
+/// each leaves the file as it was.
 #[test]
 fn a_second_renewal_on_the_same_day_leaves_the_file_alone() {
     let dir_scratch = Scratch::named("grants-same-day");
@@ -65,9 +81,10 @@ fn a_second_renewal_on_the_same_day_leaves_the_file_alone() {
     ctx.settings.env_file = Some(dir.join(".env"));
     let kept = dir.join("grants.json");
     let today = written(ctx.today());
-    let as_written = format!(r#"{{"a7f3":"{today}"}}"#);
+    let as_written = format!(r#"{{"a7f3":{{"renewed":"{today}","signed_in_as":["0a"]}}}}"#);
     let _ = std::fs::write(&kept, &as_written);
     let _ = renewed(&ctx, "a7f3");
+    let _ = opened(&ctx, "a7f3", "0a");
     assert_eq!(std::fs::read_to_string(&kept).ok(), Some(as_written));
 }
 

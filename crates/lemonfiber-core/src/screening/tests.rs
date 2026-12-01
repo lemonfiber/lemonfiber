@@ -2,14 +2,12 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{
-    a_device, an_item, lapsed, picture, signed_in_as, viewed, Octets, PICTURE_MOST, RASTER,
-};
+use super::{a_device, an_item, picture, signed_in_as, viewed, Octets, PICTURE_MOST, RASTER};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play;
 use crate::ports::service::{
     EpisodeDetail, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium, Picture,
-    SeasonDetail, Session, PLAYER,
+    SeasonDetail,
 };
 use crate::test_support::{a_context, media, moved_household};
 
@@ -417,58 +415,6 @@ async fn progress_is_handed_to_the_server_and_a_silent_server_is_said() {
     assert_eq!(code(silent).as_deref(), Some("PLAY-5"));
 }
 
-#[tokio::test]
-async fn a_lapsed_grant_signs_out_only_the_devices_it_granted() {
-    let device = |id: &str, name: &str, client: &str| Session {
-        device_id: id.to_owned(),
-        device: name.to_owned(),
-        client: client.to_owned(),
-        last_seen: None,
-    };
-    let sessions = vec![
-        device("phone", "Phone", PLAYER),
-        device("web-1", "lemonfiber", "lemonfiber"),
-        device("tv", "TV", "Jellyfin Android TV"),
-    ];
-    let transport = server(vec![
-        (media::identity("sessions"), media::answered(&sessions)),
-        (media::serve("sign_out"), media::taken()),
-    ]);
-    let ctx = ctx_over(Arc::clone(&transport), "lapsed");
-    let kept = crate::app::targets::beside_env(&ctx, "grants.json");
-    if let Some(kept) = &kept {
-        let _ = std::fs::write(kept, r#"{"a7f3":"2020-01-01"}"#);
-    }
-    lapsed(&ctx).await;
-    let signed_out: Vec<serde_json::Value> = asked(&transport)
-        .into_iter()
-        .filter(|(operation, _)| operation == "sign_out")
-        .map(|(_, with)| with)
-        .collect();
-    assert_eq!(signed_out, vec![serde_json::json!({ "device": "phone" })]);
-    let left = kept.and_then(|kept| std::fs::read_to_string(kept).ok());
-    assert_eq!(left.as_deref().map(str::trim), Some("{}"));
-}
-
-/// A lapsed grant whose devices the server will not list is kept, so the next run tries
-/// again rather than forgetting a session that may still be open.
-#[tokio::test]
-async fn a_lapsed_grant_the_server_will_not_list_is_kept() {
-    let transport = server(vec![(media::identity("sessions"), media::unavailable())]);
-    let ctx = ctx_over(Arc::clone(&transport), "lapsed-unlisted");
-    let kept = crate::app::targets::beside_env(&ctx, "grants.json");
-    let lapsed_on = r#"{"a7f3":"2020-01-01"}"#;
-    if let Some(kept) = &kept {
-        let _ = std::fs::write(kept, lapsed_on);
-    }
-    lapsed(&ctx).await;
-    assert!(!asked(&transport)
-        .iter()
-        .any(|(operation, _)| operation == "sign_out"));
-    let left = kept.and_then(|kept| std::fs::read_to_string(kept).ok());
-    assert_eq!(left.as_deref(), Some(lapsed_on));
-}
-
 /// A title asked for a stranger, a title the server will not say, and a part-way list
 /// for a stranger are each refused by name.
 #[tokio::test]
@@ -789,5 +735,6 @@ fn each_raster_opens_only_as_its_own_image_and_never_as_a_drawing() {
     }
 }
 
+pub(in crate::screening) mod lapsing;
 mod live;
 mod spoken;

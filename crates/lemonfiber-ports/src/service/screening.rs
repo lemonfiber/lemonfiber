@@ -13,9 +13,8 @@ use super::{Failure, Playback};
 
 /// The client every session a grant opens is signed in under.
 ///
-/// What tells a device a grant signed in apart from one the member signed in to
-/// themselves, and from the core's own sessions, so a lapse signs out the first and
-/// leaves the rest alone.
+/// What shows, on the media server, a device a grant signed in apart from one the member
+/// signed in to themselves.
 pub const PLAYER: &str = "lemonfiber-player";
 
 /// Playing what the household holds, on a member's own account.
@@ -27,8 +26,7 @@ pub trait Screening: Send + Sync {
     ///
     /// The session is the member's, with the member's limits, and nobody learns the
     /// member's password. It is opened under [`PLAYER`] and `device`, so asking again
-    /// for the same device replaces the session it held, and a lapse can tell the
-    /// sessions it opened from every other.
+    /// for the same device replaces the session it held.
     ///
     /// # Errors
     ///

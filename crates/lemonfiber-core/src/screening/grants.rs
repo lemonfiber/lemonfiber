@@ -1,27 +1,38 @@
-//! How long a member's grant to play lasts, and ending the ones that ran out.
+//! How long a member's grant to play lasts, the sessions it opened, and ending the ones
+//! that ran out.
 //!
-//! The media server's sessions do not lapse on their own, so the core keeps the one
-//! fact that bounds them: the last day each member's client spoke to it. A grant lasts
-//! [`LASTS`] days from then. One that ran out has the devices that played on it signed
-//! out, and only those — a member who also signs in to the media server's own app keeps
-//! that session, which this never granted, and the core keeps its own.
+//! The media server's sessions do not lapse on their own, so the core keeps the facts
+//! that bound them: the last day each member's client spoke to it, and every device id
+//! it signed a session in under for them. A grant lasts [`LASTS`] days from then. One
+//! that ran out has the sessions under those ids ended, and only those: a session the
+//! media server lists for the member that the core did not open is never ended here,
+//! whatever device id or client it names.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::Date;
 
 use crate::app::targets::Media;
 use crate::app::Ctx;
-use crate::ports::service::PLAYER;
 
 /// How many days a grant lasts after the member's client last spoke to the core.
 pub const LASTS: i64 = 30;
 
 use crate::config::paths::GRANTS as KEPT;
 
-/// The last day each member's client spoke to the core, by the id the media server
-/// files them under.
-type Spoken = BTreeMap<String, String>;
+/// One member's grant: the last day their client spoke to the core, and the device ids
+/// the core signed a session in under for them that it has not yet seen ended.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Grant {
+    /// The last day their client spoke to the core, as `YYYY-MM-DD`.
+    renewed: String,
+    /// The device ids of the sessions the core opened on their account.
+    signed_in_as: BTreeSet<String>,
+}
+
+/// Each member's grant, by the id the media server files them under.
+type Kept = BTreeMap<String, Grant>;
 
 /// A date as it is kept and said: `YYYY-MM-DD`.
 #[must_use]
@@ -47,7 +58,7 @@ const EPOCH: Date = Date {
 const SECONDS_A_DAY: i64 = 86_400;
 
 /// What is kept, or nothing kept where there is no file or it will not read.
-fn read(ctx: &Ctx) -> Spoken {
+fn read(ctx: &Ctx) -> Kept {
     crate::app::targets::beside_env(ctx, KEPT)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -55,11 +66,11 @@ fn read(ctx: &Ctx) -> Spoken {
 }
 
 /// Write what is kept.
-fn write(ctx: &Ctx, spoken: &Spoken) {
+fn write(ctx: &Ctx, kept: &Kept) {
     let Some(path) = crate::app::targets::beside_env(ctx, KEPT) else {
         return;
     };
-    let text = serde_json::to_string_pretty(spoken).unwrap_or_default();
+    let text = serde_json::to_string_pretty(kept).unwrap_or_default();
     let _ = crate::config::store::write(&path, &text);
 }
 
@@ -68,64 +79,96 @@ fn write(ctx: &Ctx, spoken: &Spoken) {
 /// Written only where the day moved, so a client asking every few seconds does not
 /// rewrite the file each time.
 pub(crate) fn renewed(ctx: &Ctx, member: &str) -> Date {
+    held(ctx, member, None)
+}
+
+/// Record that the core signed a session in on `member`'s account under the device id
+/// `signed_in_as`, renewing their grant, so the session is ended with it.
+pub(crate) fn opened(ctx: &Ctx, member: &str, signed_in_as: &str) -> Date {
+    held(ctx, member, Some(signed_in_as))
+}
+
+/// Renew `member`'s grant today, keeping `signed_in_as` with it where one is named;
+/// the file is written only where either moved.
+fn held(ctx: &Ctx, member: &str, signed_in_as: Option<&str>) -> Date {
     let today = ctx.today();
-    let mut spoken = read(ctx);
     let said = written(today);
-    if spoken.get(member) != Some(&said) {
-        spoken.insert(member.to_owned(), said);
-        write(ctx, &spoken);
+    let mut kept = read(ctx);
+    let grant = kept.entry(member.to_owned()).or_default();
+    let mut moved = grant.renewed != said;
+    grant.renewed = said;
+    if let Some(id) = signed_in_as {
+        moved |= grant.signed_in_as.insert(id.to_owned());
+    }
+    if moved {
+        write(ctx, &kept);
     }
     today
 }
 
-/// Forget `member`'s grant, where they left the household.
+/// Forget `member`'s grant and every device id kept with it, where they left the
+/// household.
 pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
-    let mut spoken = read(ctx);
-    if spoken.remove(member).is_some() {
-        write(ctx, &spoken);
+    let mut kept = read(ctx);
+    if kept.remove(member).is_some() {
+        write(ctx, &kept);
     }
 }
 
 /// The members whose grant ran out on or before `today`.
 #[must_use]
-fn lapsed(spoken: &Spoken, today: Date) -> Vec<String> {
-    spoken
-        .iter()
-        .filter(|(_, said)| {
-            Date::parse(said).is_none_or(|renewed| renewed.days_until(today) > LASTS)
+fn lapsed(kept: &Kept, today: Date) -> Vec<String> {
+    kept.iter()
+        .filter(|(_, grant)| {
+            Date::parse(&grant.renewed).is_none_or(|renewed| renewed.days_until(today) > LASTS)
         })
         .map(|(member, _)| member.clone())
         .collect()
 }
 
-/// Sign out every device that played on a grant that ran out, and forget the grant.
+/// End the sessions the core opened on every grant that ran out, and forget each grant
+/// once none of them is left.
 ///
-/// A grant whose devices could not all be signed out is kept, so the next run tries
+/// A grant one of whose sessions could not be ended keeps that id, so the next run tries
 /// again rather than forgetting a session that is still open.
 pub(crate) async fn ended(ctx: &Ctx, server: &Media) {
-    let mut spoken = read(ctx);
-    let mut changed = false;
-    for member in lapsed(&spoken, ctx.today()) {
-        if signed_out(server, &member).await {
-            spoken.remove(&member);
-            changed = true;
-        }
-    }
-    if changed {
-        write(ctx, &spoken);
+    for member in lapsed(&read(ctx), ctx.today()) {
+        let _ = signed_out(ctx, server, &member).await;
     }
 }
 
-/// Sign out every device `member` played on through a grant; whether all of them went.
-pub(crate) async fn signed_out(server: &Media, member: &str) -> bool {
-    let Ok(sessions) = server.identity.sessions(member).await else {
-        return false;
-    };
-    let mut all = true;
-    for session in sessions.iter().filter(|session| session.client == PLAYER) {
-        all &= server.serve.sign_out(&session.device_id).await.is_ok();
+/// End every session the core opened on `member`'s account and still keeps, forgetting
+/// each id the media server confirms ended, and the grant with the last of them where it
+/// ran out; whether all of them went.
+pub(crate) async fn signed_out(ctx: &Ctx, server: &Media, member: &str) -> bool {
+    let held = read(ctx)
+        .get(member)
+        .map(|grant| grant.signed_in_as.clone())
+        .unwrap_or_default();
+    let mut ended = BTreeSet::new();
+    for id in &held {
+        if server.serve.sign_out(id).await.is_ok() {
+            ended.insert(id.clone());
+        }
     }
-    all
+    let mut kept = read(ctx);
+    let ran_out = lapsed(&kept, ctx.today()).iter().any(|one| one == member);
+    if let Some(grant) = kept.get_mut(member) {
+        let before = grant.signed_in_as.len();
+        grant.signed_in_as.retain(|id| !ended.contains(id));
+        let gone = grant.signed_in_as.is_empty() && ran_out;
+        if gone {
+            kept.remove(member);
+        }
+        if gone
+            || kept
+                .get(member)
+                .is_some_and(|grant| grant.signed_in_as.len() != before)
+        {
+            write(ctx, &kept);
+        }
+    }
+    ended.len() == held.len()
 }
 
 #[cfg(test)]

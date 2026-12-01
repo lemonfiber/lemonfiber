@@ -238,8 +238,9 @@ async fn part_way(ctx: &Ctx, whose: &Whom, most: u32) -> Result<PartWayReport, B
 /// Open a session on `member`'s own account for one of their devices, under a device id
 /// the core derives from the member and that device, and answer the token it plays with.
 ///
-/// The token is answered once and nothing keeps it: the core records only the day the
-/// member's client last spoke, which is what bounds the grant.
+/// The token is answered once and nothing keeps it: the core records the device id it
+/// signed in under, which is the session a lapse ends, and the day the member's client
+/// last spoke, which is what bounds the grant.
 ///
 /// # Errors
 ///
@@ -263,8 +264,9 @@ async fn granted(ctx: &Ctx, named: &str, device: &str) -> Result<GrantReport, Bo
             ..GrantReport::default()
         });
     }
-    let token = signed_in(&server, &member, &signed_in_as(&[&member.id, device])).await?;
-    grants::renewed(ctx, &member.id);
+    let signed_in_as = signed_in_as(&[&member.id, device]);
+    let token = signed_in(&server, &member, &signed_in_as).await?;
+    grants::opened(ctx, &member.id, &signed_in_as);
     Ok(GrantReport {
         member: member.name,
         granted: true,
@@ -333,7 +335,7 @@ pub(crate) fn spoke(ctx: &Ctx, member: &str) -> Renewed {
     }
 }
 
-/// Sign out the devices that played on grants that ran out.
+/// End the sessions the core opened on grants that ran out.
 ///
 /// Quietly nothing where there is no server to ask: the next run that can reach one
 /// does it.
@@ -349,16 +351,15 @@ pub(crate) async fn lapsed(ctx: &Ctx) {
     }
 }
 
-/// Close every live stream opened for `member`, sign out every device a grant or a
-/// browser's pass opened a session on their account for, and forget every pass of theirs
-/// that was renewed, as they leave the household.
+/// Close every live stream opened for `member`, end every session the core opened on
+/// their account for a grant or a browser's play, and forget every pass of theirs that
+/// was renewed, as they leave the household.
 ///
-/// Asked before their account goes, while the media server can still say which sessions
-/// are theirs. Quietly nothing where there is no server to ask.
+/// Asked before their account goes. Quietly nothing where there is no server to ask.
 pub(crate) async fn leaving(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest, member: &str) {
     if let Some(server) = media(ctx, manifest).await {
         tuned::closed(ctx, server.serve.as_ref(), &|one| one.member == member).await;
-        grants::signed_out(&server, member).await;
+        grants::signed_out(ctx, &server, member).await;
     }
     crate::app::project::passing::unrenewed(ctx, member);
 }
