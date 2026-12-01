@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use lemonfiber_core::app::{offline, Ctx, InstallOffered, InstallsAgreed};
 
-use super::{agreed, answered, is_yes, Agreed, ASK_TO_INSTALL};
+use super::{agreed, answered, approving, is_yes, Agreed, ASK_TO_INSTALL};
 
 /// Only an explicit yes installs; a no, a stray return and any other word start nothing.
 #[test]
@@ -154,4 +154,32 @@ fn an_install_that_could_not_be_read_says_why() {
         ),
         "{said}"
     );
+}
+
+/// Each approval an install on offer lists is put to the operator apart from the offer,
+/// and a no to any of them approves none.
+#[test]
+fn each_approval_on_offer_is_asked_and_a_no_to_one_approves_none() {
+    let installs = [InstallOffered {
+        plugin: "jellyfin".to_owned(),
+        offer: Some("its-install".to_owned()),
+        why: None,
+        taking: Vec::new(),
+        approvals: vec!["render@jellyfin".to_owned()],
+    }];
+    let put = RefCell::new(Vec::new());
+    let yes = |asked: &str| {
+        put.borrow_mut().push(asked.to_owned());
+        "y".to_owned()
+    };
+
+    assert_eq!(
+        approving(&installs, &yes),
+        Some(vec!["render@jellyfin".to_owned()])
+    );
+    assert_eq!(
+        put.into_inner(),
+        ["Approve render@jellyfin, apart from the offer? [y/N]"]
+    );
+    assert_eq!(approving(&installs, &|_| "n".to_owned()), None);
 }

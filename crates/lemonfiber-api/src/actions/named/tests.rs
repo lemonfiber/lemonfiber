@@ -277,6 +277,33 @@ fn a_start_carries_its_offer_and_refuses_it_alongside_named_services() {
     ));
 }
 
+/// A start's approvals stand beside its offer and reach its command with it; approvals
+/// with no offer are refused for the offer they lack.
+#[test]
+fn a_start_carries_its_approvals_beside_its_offer_and_refuses_them_without_one() {
+    let approving = |offer: Option<&str>| Arguments {
+        forms: vec!["tv".to_owned()],
+        offer: offer.map(str::to_owned),
+        approved: vec!["render@jellyfin".to_owned()],
+        ..Arguments::default()
+    };
+    assert!(matches!(
+        carried("up", approving(Some("the-offer"))),
+        Ok(Command::Up { offer: Some(agreed), .. }) if agreed.approved == ["render@jellyfin"]
+    ));
+    assert!(matches!(
+        carried("switch", approving(Some("the-offer"))),
+        Ok(Command::Switch { offer: Some(agreed), .. }) if agreed.approved == ["render@jellyfin"]
+    ));
+    assert_eq!(
+        crate::actions::named("switch", approving(None)).err(),
+        Some(crate::actions::Refused::Missing {
+            action: "switch".to_owned(),
+            argument: "offer".to_owned(),
+        })
+    );
+}
+
 /// Progress without how far in is refused by the argument it lacks, and a grant
 /// without a device likewise.
 #[test]

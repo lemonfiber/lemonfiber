@@ -33461,6 +33461,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "approved": {
+                    "default": [],
+                    "description": "Every value a recipe would carry elsewhere that is approved, as `value@destination`,\nevery privileged shape, as `shape@service`, and every credential granted to a\nplugin, as `setting@plugin`, exactly as the reading lists them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "forms": {
                     "default": [],
                     "description": "The forms to act on.",
@@ -33735,6 +33743,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "approved": {
+                    "default": [],
+                    "description": "Every value a recipe would carry elsewhere that is approved, as `value@destination`,\nevery privileged shape, as `shape@service`, and every credential granted to a\nplugin, as `setting@plugin`, exactly as the reading lists them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "forms": {
                     "default": [],
                     "description": "The forms to act on.",
@@ -33806,6 +33822,14 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "approved": {
+                    "default": [],
+                    "description": "Every value a recipe would carry elsewhere that is approved, as `value@destination`,\nevery privileged shape, as `shape@service`, and every credential granted to a\nplugin, as `setting@plugin`, exactly as the reading lists them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "confirm": {
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",

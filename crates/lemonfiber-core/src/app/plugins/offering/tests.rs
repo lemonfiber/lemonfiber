@@ -1,4 +1,4 @@
-use super::{acting, Consent, Standing, INSTALLING, UPDATING};
+use super::{acting, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING};
 
 /// An offer of five parts, as an install names one.
 fn standing() -> String {
@@ -203,4 +203,14 @@ fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
         crate::agreement::differs(&before, &after, &UPDATING),
         vec!["what it would ask for"]
     );
+}
+
+#[test]
+fn an_approval_given_where_nothing_is_on_offer_is_refused_as_asked_by_nothing() {
+    let said = none_stray(&[], &["render@jellyfin".to_owned()]);
+
+    let Err(problem) = said else {
+        unreachable!("an approval with nothing on offer is refused")
+    };
+    assert!(problem.summary.contains(NOTHING_ON_OFFER), "{problem:?}");
 }
