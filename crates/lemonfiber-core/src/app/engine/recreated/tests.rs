@@ -179,3 +179,42 @@ async fn an_adapter_that_cannot_be_asked_is_named_with_why_rather_than_skipped()
     );
     assert_eq!(readied(&http), 0);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_becomes_healthy_while_waited_on_is_then_asked_through_its_adapter() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-settling",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Unhealthy)
+            .forwarding(&[(
+                media::ADAPTER,
+                "127.0.0.1",
+                media::MOVED.port,
+                media::MOVED.contract(),
+            )])
+            .settling_after(3),
+    );
+
+    assert_eq!(brought(&ctx, &[media::ADAPTER]).await, Vec::new());
+    assert_eq!(readied(&http), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_runs_on_a_schedule_and_exits_is_not_waited_on() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine("started-scheduled", http.clone(), media::running());
+    let register = serde_json::json!({
+        "installed": crate::scheduled::fixtures::installed(&[("configarr", Some("@daily"))])
+    });
+    let written = ctx.settings.env_file.as_ref().map(|env| {
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_string(),
+        )
+    });
+    assert!(matches!(written, Some(Ok(()))));
+
+    assert_eq!(brought(&ctx, &["configarr"]).await, Vec::new());
+    assert_eq!(readied(&http), 0);
+}

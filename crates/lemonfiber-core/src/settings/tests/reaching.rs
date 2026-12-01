@@ -8,7 +8,9 @@ use crate::config::store;
 use crate::credential::{Propagation, Reach};
 use crate::model::SecretFrom;
 use crate::plugin::Installed;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::{Failure, Output};
+use crate::settings::restarting::Unrestarted;
 use crate::settings::Resolved;
 
 const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
@@ -200,6 +202,43 @@ async fn a_restart_over_a_stack_that_cannot_be_read_says_why_and_runs_nothing() 
 
     assert!(said.is_some_and(|said| !said.is_empty()));
     assert!(machine.runner.seen().is_empty());
+}
+
+#[tokio::test]
+async fn whether_a_started_service_came_up_over_a_stack_that_cannot_be_read_is_refused() {
+    let machine = machine("unread-started", running(&["komga"]));
+    let mut unread = machine.ctx.clone();
+    unread.stack = crate::test_support::nowhere();
+
+    let brought = super::super::restarting::brought_up(&unread, &[], &["komga".to_owned()]).await;
+
+    assert!(
+        matches!(&brought, Err(Unrestarted::Refused(because))
+            if because.starts_with("whether they came up could not be asked: ")),
+        "{brought:?}"
+    );
+    assert!(machine.runner.seen().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restarted_service_that_never_becomes_healthy_is_named_with_why() {
+    let machine = machine(
+        "unrisen",
+        Reporting::holding(&["komga"], Lifecycle::Running, Health::Unhealthy)
+            .recreating_after(1, "komga"),
+    );
+
+    let said = super::super::restarting::restarted(&machine.ctx, &["komga".to_owned()]).await;
+
+    let unrisen = format!(
+        "komga did not come up: it did not become healthy within {} seconds",
+        crate::patience::RESTART.longest().as_secs()
+    );
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.starts_with(&unrisen)),
+        "{said:?}"
+    );
 }
 
 #[tokio::test]

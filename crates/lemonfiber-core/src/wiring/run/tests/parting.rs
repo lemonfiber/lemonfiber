@@ -147,6 +147,28 @@ async fn choosing_the_part_back_starts_it_again() {
     assert!(handed(&runner, "up", "prowlarr"));
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
+    let (mut ctx, _) = engine("chosen-back-unhealthy", 0);
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["prowlarr"],
+        Lifecycle::Running,
+        Health::Unhealthy,
+    ));
+    let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();
+
+    let unhealthy = format!(
+        "it did not become healthy within {} seconds",
+        crate::patience::RESTART.longest().as_secs()
+    );
+    assert!(back.is_some_and(|back| back
+        .unran
+        .iter()
+        .any(|one| one.service == "prowlarr" && one.because.starts_with(&unhealthy))));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_part_the_reversal_may_not_start_is_left_named() {
