@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "against": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "checked": {
+      "type": [
+        "integer|null/uint64"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "ref:ProofState"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

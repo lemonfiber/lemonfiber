@@ -105,6 +105,9 @@
     "/lemonfiber/library.curate/v1/catalogued": {
       "$ref": "operations/catalogued.json"
     },
+    "/lemonfiber/library.curate/v1/custom_formats": {
+      "$ref": "operations/custom_formats.json"
+    },
     "/lemonfiber/library.curate/v1/cutoff_unmet": {
       "$ref": "operations/cutoff_unmet.json"
     },
@@ -153,6 +156,9 @@
     "/lemonfiber/library.curate/v1/lookup": {
       "$ref": "operations/lookup.json"
     },
+    "/lemonfiber/library.curate/v1/matched": {
+      "$ref": "operations/matched.json"
+    },
     "/lemonfiber/library.curate/v1/probe_releases": {
       "$ref": "operations/probe_releases.json"
     },
@@ -173,6 +179,9 @@
     },
     "/lemonfiber/library.curate/v1/remove": {
       "$ref": "operations/remove.json"
+    },
+    "/lemonfiber/library.curate/v1/remove_custom_format": {
+      "$ref": "operations/remove_custom_format.json"
     },
     "/lemonfiber/library.curate/v1/request": {
       "$ref": "operations/request.json"

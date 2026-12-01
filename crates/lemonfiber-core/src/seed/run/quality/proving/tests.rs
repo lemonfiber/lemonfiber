@@ -1,0 +1,168 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
+
+use super::{proved, written};
+use crate::app::Ctx;
+use crate::model::{ProofState, QualitySync, SyncState};
+use crate::quality::{Preset, Selection};
+
+/// What the catalogue gives every curator's preset, the sync having last run at `ran`.
+fn catalogue(ran: u64) -> String {
+    format!(
+        r#"{{"catalogue":"read","intended":{{"formats":["WEB Tier 01"],"profiles":[{{"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{{"format":"WEB Tier 01","score":1700}}]}}],"ran":{ran}}}}}"#
+    )
+}
+
+/// A curator holding the catalogue's one format, its profile scoring it `score`, and a
+/// format of the operator's own.
+fn curator(score: i32) -> String {
+    format!(
+        r#"{{"formats":[{{"id":1,"name":"WEB Tier 01"}},{{"id":2,"name":"Mine"}}],"profiles":[{{"id":4,"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{{"format":"WEB Tier 01","score":{score}}}]}}]}}"#
+    )
+}
+
+/// A machine holding a sync speaking `quality.sync` and each curator's adapter keyed and
+/// running, answering as `http` does.
+fn machine(name: &str, http: Arc<Fake>) -> Ctx {
+    let mut ctx = crate::test_support::syncing::machine(name, http, false);
+    for curator in crate::test_support::curators::ALL {
+        curator.moved_in(&ctx);
+    }
+    ctx.seams.engine = Arc::new(
+        crate::test_support::contracted_engine(&["sync"])
+            .alongside(crate::test_support::media::running())
+            .alongside(crate::test_support::adapted::running(
+                &crate::test_support::curators::ALL,
+            )),
+    );
+    ctx
+}
+
+/// The preset every curator is held to.
+fn selection() -> Selection {
+    Selection::everywhere(Preset::default_preset())
+}
+
+/// Where the sync stands with every curator `ctx` holds.
+async fn read(ctx: &Ctx) -> Vec<QualitySync> {
+    let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
+        return Vec::new();
+    };
+    proved(ctx, &fillers, &selection()).await
+}
+
+/// Where the sync stands with each curator.
+fn states(synced: &[QualitySync]) -> Vec<SyncState> {
+    synced.iter().map(|one| one.state).collect()
+}
+
+#[tokio::test]
+async fn a_curator_holding_what_the_catalogue_gives_is_in_sync_and_proved_working() {
+    let http = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]);
+    let ctx = machine("proving-in-sync", http);
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(
+        synced.iter().all(|one| one.state == SyncState::InSync
+            && one.proof.state == ProofState::Working
+            && one.proof.why.is_none()
+            && one.diff.formats_removed.is_empty()),
+        "{synced:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_score_nothing_wrote_differs_by_is_drift_naming_both_scores() {
+    let http = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(50))),
+    ]);
+    let ctx = machine("proving-drift", http);
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    for one in &synced {
+        assert_eq!(one.state, SyncState::Drift);
+        assert_eq!(one.proof.state, ProofState::Unproven);
+        assert_eq!(
+            one.differences,
+            vec!["WEB-1080p gives WEB Tier 01 50 where 1700 was expected".to_owned()]
+        );
+        assert_eq!(one.diff.scores_changed.len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_catalogue_leaves_every_curator_unasked() {
+    let http = Fake::by_path(vec![
+        (
+            "/intended",
+            Answer::reply(200, r#"{"catalogue":"unreadable","why":"no clone"}"#),
+        ),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]);
+    let ctx = machine("proving-unreadable", Arc::clone(&http));
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(synced
+        .iter()
+        .all(|one| one.state == SyncState::SourceUnavailable
+            && one.proof.state == ProofState::Unknown));
+    assert!(!http
+        .requests()
+        .iter()
+        .any(|asked| asked.url.contains("custom_formats")));
+}
+
+#[tokio::test]
+async fn a_write_the_sync_has_not_run_since_waits_rather_than_failing() {
+    let http = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(0))),
+        ("/custom_formats", Answer::reply(200, curator(50))),
+    ]);
+    let ctx = machine("proving-waiting", http);
+    for curator in crate::test_support::curators::ALL {
+        written(&ctx, curator.plugin);
+    }
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(states(&synced)
+        .iter()
+        .all(|state| *state == SyncState::Waiting));
+}
+
+#[tokio::test]
+async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
+    let confirming = machine(
+        "proving-conflict",
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, catalogue(100))),
+            ("/custom_formats", Answer::reply(200, curator(1_700))),
+        ]),
+    );
+    assert!(states(&read(&confirming).await)
+        .iter()
+        .all(|state| *state == SyncState::InSync));
+    let diverged = confirming.with_http(Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(50))),
+    ]));
+
+    let synced = read(&diverged).await;
+
+    assert!(!synced.is_empty());
+    assert!(states(&synced)
+        .iter()
+        .all(|state| *state == SyncState::Conflict));
+}

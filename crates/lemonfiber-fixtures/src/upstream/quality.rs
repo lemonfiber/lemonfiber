@@ -3,7 +3,10 @@
 use async_trait::async_trait;
 use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
-use lemonfiber_ports::service::{Applied, Edited, Failure, Profiled, Reapplied, Syncing};
+use lemonfiber_ports::service::{
+    Applied, Catalogued, Edited, Failure, FormatScore, Intended, IntendedProfile, Profiled,
+    Reapplied, Syncing,
+};
 
 use super::Upstream;
 
@@ -28,7 +31,31 @@ impl Syncing for Upstream {
             applied: Applied::OnRestart,
         })
     }
+    async fn intended(&self, profiled: &Profiled) -> Result<Catalogued, Failure> {
+        self.tell(format!("intended {profiled:?}"));
+        Ok(Catalogued::Read {
+            intended: Intended {
+                formats: vec![FORMAT.to_owned()],
+                profiles: vec![IntendedProfile {
+                    name: PROFILE.to_owned(),
+                    minimum: 0,
+                    cutoff: 10_000,
+                    scores: vec![FormatScore {
+                        format: FORMAT.to_owned(),
+                        score: 1_750,
+                    }],
+                }],
+                ran: Some(1_795_563_600),
+            },
+        })
+    }
 }
+
+/// The custom format the catalogue gives every preset.
+pub const FORMAT: &str = "WEB Tier 01";
+
+/// The quality profile the catalogue gives every preset.
+pub const PROFILE: &str = "WEB-1080p";
 
 /// A hand edit, and what putting the profiles back writes in its place.
 fn edit() -> Edited {

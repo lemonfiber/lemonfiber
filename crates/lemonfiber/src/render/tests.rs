@@ -276,6 +276,7 @@ fn the_first_of_them() -> Vec<Outcome> {
             customised: false,
             overwritten: None,
             offered: lemonfiber_core::model::QualityOffered::default(),
+            sync: Vec::new(),
             changes: None,
             disposition: Disposition::Shown,
         }),

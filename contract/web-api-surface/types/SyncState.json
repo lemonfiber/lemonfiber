@@ -1,0 +1,13 @@
+{
+  "fields": {},
+  "variants": [
+    "\"conflict\"",
+    "\"drift\"",
+    "\"failed\"",
+    "\"in-sync\"",
+    "\"previewed\"",
+    "\"source-unavailable\"",
+    "\"unconfigured\"",
+    "\"waiting\""
+  ]
+}

@@ -64,6 +64,8 @@ pub(crate) const BASELINE: &str = "baseline.json";
 pub(crate) const MATERIALISED: &str = "materialised.json";
 /// The operator's quality choice.
 pub(crate) const QUALITY: &str = "quality.json";
+/// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
+pub(crate) const QUALITY_SYNC: &str = "quality-sync.json";
 /// The operator's notification choice.
 pub(crate) const NOTIFICATIONS: &str = "notifications.json";
 /// The operator's autostart answer.
@@ -240,6 +242,12 @@ impl Paths {
     #[must_use]
     pub fn quality(&self) -> PathBuf {
         self.config.join(QUALITY)
+    }
+
+    /// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
+    #[must_use]
+    pub fn quality_sync(&self) -> PathBuf {
+        self.config.join(QUALITY_SYNC)
     }
 
     /// The operator's notification choice: which appetite is in force, and the

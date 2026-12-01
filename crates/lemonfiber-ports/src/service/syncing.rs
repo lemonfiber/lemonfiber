@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 
-use super::{Applied, Failure};
+use super::{Applied, Failure, FormatScore};
 use crate::media::preset::Preset;
 use crate::media::Kind;
 
@@ -61,6 +61,56 @@ pub struct Reapplied {
     pub applied: Applied,
 }
 
+/// One quality profile as the catalogue gives it, with the score it gives each custom
+/// format.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct IntendedProfile {
+    /// Its name.
+    pub name: String,
+    /// The least total a release must score to be taken.
+    pub minimum: i32,
+    /// The total past which nothing is upgraded.
+    pub cutoff: i32,
+    /// The score it gives each custom format.
+    pub scores: Vec<FormatScore>,
+}
+
+/// What the catalogue, as the sync holds it, gives one curator's preset.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct Intended {
+    /// Each custom format, by name.
+    pub formats: Vec<String>,
+    /// Each quality profile.
+    pub profiles: Vec<IntendedProfile>,
+    /// When the sync last ran against the curator, in whole Unix seconds, or none where it
+    /// never has.
+    pub ran: Option<i64>,
+}
+
+/// What a quality sync read of the catalogue for one curator.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(tag = "catalogue", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Catalogued {
+    /// The catalogue was read.
+    Read {
+        /// What it gives the preset.
+        intended: Intended,
+    },
+    /// The catalogue could not be read, and nothing of it is answered.
+    Unreadable {
+        /// Why, in the sync's words.
+        why: String,
+    },
+}
+
 /// A quality sync, told the preset each curator's profiles are held to.
 #[async_trait]
 pub trait Syncing: Send + Sync {
@@ -94,4 +144,12 @@ pub trait Syncing: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or refuses.
     async fn reapply(&self, profiled: &Profiled) -> Result<Reapplied, Failure>;
+
+    /// What the catalogue, as the sync holds it, gives the preset `profiled` holds its
+    /// curator to, with nothing written.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn intended(&self, profiled: &Profiled) -> Result<Catalogued, Failure>;
 }

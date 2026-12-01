@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "curator": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "diff": {
+      "type": [
+        "ref:SyncDiff"
+      ],
+      "required": true
+    },
+    "differences": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "media_type": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:SyncState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

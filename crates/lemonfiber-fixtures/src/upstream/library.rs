@@ -5,11 +5,11 @@ use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::stage::Stage;
 use lemonfiber_ports::service::{
     AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, ClientProbe, CuratedSeason,
-    CuratedTitle, CutoffUnmet, DownloadClient, DownloadState, DownloadedEpisode, Downloading,
-    Failure, FoundItem, Fulfilling, Grabbed, Identity, Importing, ItemPart, Maintenance,
-    MusicQuality, Pipeline, QualityProfile, QualityReleases, Queue, QueueItem, Queues, Record,
-    RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, StuckItem, TitleRequest,
-    TraceEvent,
+    CuratedTitle, CustomFormat, CustomFormats, CutoffUnmet, DownloadClient, DownloadState,
+    DownloadedEpisode, Downloading, Failure, FormatScore, FoundItem, Fulfilling, Grabbed, Identity,
+    Importing, ItemPart, Maintenance, Matched, MusicQuality, Pipeline, QualityProfile,
+    QualityReleases, Queue, QueueItem, Queues, Record, RegisteredClient, RegisteredFolder,
+    ReleaseProbe, RootFolder, Scored, ScoredProfile, StuckItem, TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::Client;
 
@@ -100,6 +100,39 @@ fn cutoff_unmet(kind: TitleKind) -> Result<CutoffUnmet, Failure> {
         items: 3,
         seconds: 7_200,
     })
+}
+
+#[async_trait]
+impl CustomFormats for Upstream {
+    async fn custom_formats(&self) -> Result<Scored, Failure> {
+        Ok(Scored {
+            formats: vec![CustomFormat {
+                id: 1,
+                name: super::quality::FORMAT.to_owned(),
+            }],
+            profiles: vec![ScoredProfile {
+                id: 1,
+                name: super::quality::PROFILE.to_owned(),
+                minimum: 0,
+                cutoff: 10_000,
+                scores: vec![FormatScore {
+                    format: super::quality::FORMAT.to_owned(),
+                    score: 1_750,
+                }],
+            }],
+        })
+    }
+    async fn remove_custom_format(&self, id: u32) -> Result<(), Failure> {
+        self.tell(format!("remove format {id}"));
+        Ok(())
+    }
+    async fn matched(&self, release: &str) -> Result<Matched, Failure> {
+        self.tell(format!("matched {release}"));
+        Ok(Matched {
+            formats: vec![super::quality::FORMAT.to_owned()],
+            profile: Some(1),
+        })
+    }
 }
 
 #[async_trait]

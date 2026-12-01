@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A quality sync's account of one curator.",
+  "type": "object",
+  "properties": {
+    "curator": {
+      "description": "The curator, by name.",
+      "type": "string"
+    },
+    "diff": {
+      "description": "What reconciling it to the preset would do.",
+      "$ref": "SyncDiff.json"
+    },
+    "differences": {
+      "description": "Each way the curator differs from what the catalogue gives the preset, in the\noperator's words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "media_type": {
+      "description": "What it files.",
+      "type": "string"
+    },
+    "proof": {
+      "description": "Whether the sync is proved.",
+      "$ref": "Proof.json"
+    },
+    "state": {
+      "description": "Where the sync stands with it.",
+      "$ref": "SyncState.json"
+    }
+  },
+  "required": [
+    "curator",
+    "media_type",
+    "state",
+    "diff",
+    "differences",
+    "proof"
+  ]
+}

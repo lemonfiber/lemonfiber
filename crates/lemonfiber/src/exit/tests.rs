@@ -195,6 +195,7 @@ fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
         customised: false,
         overwritten: None,
         offered: lemonfiber_core::model::QualityOffered::default(),
+        sync: Vec::new(),
         changes: None,
         disposition: Disposition::Held,
     };
@@ -206,6 +207,7 @@ fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
         customised: false,
         overwritten: None,
         offered: lemonfiber_core::model::QualityOffered::default(),
+        sync: Vec::new(),
         changes: None,
         disposition: Disposition::Shown,
     };

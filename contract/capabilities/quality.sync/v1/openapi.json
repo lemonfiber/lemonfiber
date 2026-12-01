@@ -99,6 +99,9 @@
     "/lemonfiber/quality.sync/v1/edited": {
       "$ref": "operations/edited.json"
     },
+    "/lemonfiber/quality.sync/v1/intended": {
+      "$ref": "operations/intended.json"
+    },
     "/lemonfiber/quality.sync/v1/reapply": {
       "$ref": "operations/reapply.json"
     }

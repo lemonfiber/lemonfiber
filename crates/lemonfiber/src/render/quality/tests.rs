@@ -38,6 +38,7 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
             customised,
             overwritten: None,
             offered: lemonfiber_core::model::QualityOffered::default(),
+            sync: Vec::new(),
             changes: None,
             disposition,
         };
@@ -52,6 +53,7 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
         customised: false,
         overwritten: None,
         offered: lemonfiber_core::model::QualityOffered::default(),
+        sync: Vec::new(),
         changes: None,
         disposition: Disposition::Shown,
     };
@@ -73,6 +75,7 @@ fn a_reapply_that_replaced_an_edit_shows_which_lines_went() {
             }),
             disposition,
             offered: lemonfiber_core::model::QualityOffered::default(),
+            sync: Vec::new(),
             changes: None,
         };
         let text = quality(&report).text();
@@ -93,6 +96,7 @@ fn a_reapply_with_nothing_to_replace_shows_no_lines() {
         customised: false,
         overwritten: None,
         offered: lemonfiber_core::model::QualityOffered::default(),
+        sync: Vec::new(),
         changes: None,
         disposition: Disposition::Reapplied,
     };

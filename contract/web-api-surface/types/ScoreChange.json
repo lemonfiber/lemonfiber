@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "format": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "from": {
+      "type": [
+        "integer|null/int32"
+      ],
+      "required": false
+    },
+    "profile": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

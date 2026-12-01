@@ -145,6 +145,14 @@ pub const EVERY: &[Entry] = &[
         at: Paths::quality,
     },
     Entry {
+        accessor: "quality_sync",
+        what: "when each curator's quality profiles were last written and read back",
+        why: "So a sync that has not run yet is told from one that failed, and a curator \
+              something else writes from one that drifted.",
+        secret: false,
+        at: Paths::quality_sync,
+    },
+    Entry {
         accessor: "notifications",
         what: "the notification choice",
         why: "How much you asked to be told about, and the individual events you set apart from \

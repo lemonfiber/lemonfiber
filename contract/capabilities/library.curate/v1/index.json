@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "library.curate/v1/openapi.json",
-      "sha256": "20ee692b88bc388bef32120f60f2053fdbf6fc88968d300112d4f290a9038d2e"
+      "sha256": "5620f53f0e3f4ad790dd8abd7071b864781b663db9cb55a70cdea9c1621e2302"
     },
     {
       "path": "library.curate/v1/operations/identity.json",
@@ -56,6 +56,18 @@
     {
       "path": "library.curate/v1/operations/cutoff_unmet.json",
       "sha256": "7ee5f1cfee42c287fb9894e751046d89bd5f5b02b1767780f59d5f6810040810"
+    },
+    {
+      "path": "library.curate/v1/operations/custom_formats.json",
+      "sha256": "655bfc26d618fde2b3aa8e4b0c8d30189054cec639f0ba43e88fef97cdec704c"
+    },
+    {
+      "path": "library.curate/v1/operations/remove_custom_format.json",
+      "sha256": "3399fe4c817550cba52a9c718fdbdb35d8e31e7cfa627fe77657600b790318b3"
+    },
+    {
+      "path": "library.curate/v1/operations/matched.json",
+      "sha256": "bd0b1b65446779bf49861b3e9c8a8d0be2326197e041acea265ad62df6350fea"
     },
     {
       "path": "library.curate/v1/operations/hardlinks.json",
@@ -171,7 +183,7 @@
     },
     {
       "path": "library.curate/v1/conformance.json",
-      "sha256": "f1721fc3b675d1b19595ee85d0651c826dfb95d87a0fd00d942f221886f2028c"
+      "sha256": "2184b3b1911dc9707246bb7e63c71884f9ae5ad829c9b48c207217a11a9b8797"
     }
   ],
   "major": 1

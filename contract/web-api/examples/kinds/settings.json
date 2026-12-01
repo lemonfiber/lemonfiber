@@ -75,6 +75,17 @@
         "choices": null,
         "default": "off",
         "environment": null,
+        "name": "LEMONFIBER_QUALITY_PRUNE",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
+        "default": "off",
+        "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_BY_ADDRESS",
         "readers": [],
         "value": null,

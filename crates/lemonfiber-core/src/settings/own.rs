@@ -61,6 +61,13 @@ pub(crate) const COPY_STALLED: (&str, &str, std::ops::RangeInclusive<u32>, u32) 
     5,
 );
 
+/// Whether a quality sync removes each custom format a curator holds that the preset does
+/// not name.
+pub(crate) const QUALITY_PRUNE: &str = "LEMONFIBER_QUALITY_PRUNE";
+
+/// Whether a quality sync prunes where nothing is recorded.
+pub(crate) const DEFAULT_QUALITY_PRUNE: bool = false;
+
 /// The domain the household's names are under where nothing is recorded.
 pub(crate) const DEFAULT_DOMAIN: &str = "home.local";
 
@@ -110,7 +117,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 12] = [
+pub(crate) const CORE: [(&str, Unset); 13] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
     (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
@@ -118,6 +125,7 @@ pub(crate) const CORE: [(&str, Unset); 12] = [
     (CODE_COUNTS[1].0, Unset::Number(CODE_COUNTS[1].3)),
     (CODE_COUNTS[2].0, Unset::Number(CODE_COUNTS[2].3)),
     (CODES_BY_ADDRESS, Unset::Switch(DEFAULT_BY_ADDRESS)),
+    (QUALITY_PRUNE, Unset::Switch(DEFAULT_QUALITY_PRUNE)),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
     (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
@@ -174,7 +182,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if let Some(counted) = CODE_COUNTS.iter().find(|(counted, ..)| *counted == name) {
         return code_count(counted, value).err();
     }
-    if name == CODES_BY_ADDRESS {
+    if name == CODES_BY_ADDRESS || name == QUALITY_PRUNE {
         return switched(name, value).err();
     }
     if name == BACKUP_LIMIT {

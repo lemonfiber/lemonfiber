@@ -15,6 +15,7 @@
 //! writer are built on.
 
 pub(crate) mod run;
+pub(crate) mod sync;
 
 pub use run::CHANGES;
 
