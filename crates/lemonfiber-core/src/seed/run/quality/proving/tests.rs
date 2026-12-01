@@ -399,3 +399,30 @@ async fn a_rehearsal_or_a_record_whose_hold_cannot_be_taken_keeps_nothing() {
         assert!(!record(ctx).exists());
     }
 }
+
+#[tokio::test]
+async fn a_sync_not_yet_askable_leaves_every_curator_it_holds_unconfigured() {
+    let mut ctx = machine(
+        "proving-sync-unasked",
+        Fake::by_path(vec![(
+            "/custom_formats",
+            Answer::reply(200, curator(1_700)),
+        )]),
+    );
+    ctx.seams.engine = Arc::new(crate::test_support::adapted::running(
+        &crate::test_support::curators::ALL,
+    ));
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(
+        synced.iter().all(|one| one.state == SyncState::Unconfigured
+            && one
+                .proof
+                .why
+                .as_deref()
+                .is_some_and(|said| said.ends_with("cannot be asked yet"))),
+        "{synced:?}"
+    );
+}

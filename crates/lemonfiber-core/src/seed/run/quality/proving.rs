@@ -42,6 +42,17 @@ pub(crate) async fn proved(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
+            let why = format!("{} cannot be asked yet", holding.asker.name);
+            found.extend(holding.curators.iter().map(|(curator, which, _)| {
+                let media_type = which.media_type().to_owned();
+                unproved(
+                    curator,
+                    media_type,
+                    SyncState::Unconfigured,
+                    why.clone(),
+                    ctx,
+                )
+            }));
             continue;
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
