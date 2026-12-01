@@ -130,7 +130,12 @@ async fn a_part_the_engine_will_not_stop_is_named_and_the_choice_stands() {
 
 #[tokio::test]
 async fn choosing_the_part_back_starts_it_again() {
-    let (ctx, runner) = engine("chosen-back", 0);
+    let (mut ctx, runner) = engine("chosen-back", 0);
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["prowlarr"],
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     let _ = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
 
     let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await.ok();

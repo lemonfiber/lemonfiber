@@ -27,7 +27,7 @@
       "$ref": "Substitution.json"
     },
     "unran": {
-      "description": "Each part the change was to stop or start and could not, with why.",
+      "description": "Each part the change was to stop or start and could not, and each service it\nbrought up that did not become healthy or answer, with why.",
       "type": "array",
       "items": {
         "$ref": "SubstitutionUnran.json"

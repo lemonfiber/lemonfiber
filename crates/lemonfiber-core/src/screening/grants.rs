@@ -115,13 +115,16 @@ pub(crate) fn forgotten(ctx: &Ctx, member: &str) {
     }
 }
 
+/// Whether `grant` ran out on or before `today`.
+fn ran_out(grant: &Grant, today: Date) -> bool {
+    Date::parse(&grant.renewed).is_none_or(|renewed| renewed.days_until(today) > LASTS)
+}
+
 /// The members whose grant ran out on or before `today`.
 #[must_use]
 fn lapsed(kept: &Kept, today: Date) -> Vec<String> {
     kept.iter()
-        .filter(|(_, grant)| {
-            Date::parse(&grant.renewed).is_none_or(|renewed| renewed.days_until(today) > LASTS)
-        })
+        .filter(|(_, grant)| ran_out(grant, today))
         .map(|(member, _)| member.clone())
         .collect()
 }
@@ -133,42 +136,56 @@ fn lapsed(kept: &Kept, today: Date) -> Vec<String> {
 /// again rather than forgetting a session that is still open.
 pub(crate) async fn ended(ctx: &Ctx, server: &Media) {
     for member in lapsed(&read(ctx), ctx.today()) {
-        let _ = signed_out(ctx, server, &member).await;
+        signed_out(ctx, server, &member).await;
     }
 }
 
 /// End every session the core opened on `member`'s account and still keeps, forgetting
 /// each id the media server confirms ended, and the grant with the last of them where it
-/// ran out; whether all of them went.
-pub(crate) async fn signed_out(ctx: &Ctx, server: &Media, member: &str) -> bool {
-    let held = read(ctx)
-        .get(member)
-        .map(|grant| grant.signed_in_as.clone())
-        .unwrap_or_default();
+/// ran out.
+pub(crate) async fn signed_out(ctx: &Ctx, server: &Media, member: &str) {
+    let Some(asked) = read(ctx).remove(member) else {
+        return;
+    };
     let mut ended = BTreeSet::new();
-    for id in &held {
+    for id in &asked.signed_in_as {
         if server.serve.sign_out(id).await.is_ok() {
             ended.insert(id.clone());
         }
     }
     let mut kept = read(ctx);
-    let ran_out = lapsed(&kept, ctx.today()).iter().any(|one| one == member);
-    if let Some(grant) = kept.get_mut(member) {
-        let before = grant.signed_in_as.len();
-        grant.signed_in_as.retain(|id| !ended.contains(id));
-        let gone = grant.signed_in_as.is_empty() && ran_out;
-        if gone {
-            kept.remove(member);
-        }
-        if gone
-            || kept
-                .get(member)
-                .is_some_and(|grant| grant.signed_in_as.len() != before)
-        {
-            write(ctx, &kept);
-        }
+    if forgot(&mut kept, member, &asked, &ended, ctx.today()) {
+        write(ctx, &kept);
     }
-    ended.len() == held.len()
+}
+
+/// `ended`, the ids of `asked` whose sessions the media server confirmed ended, forgotten
+/// from `member`'s grant as `kept` reads now, and the grant with them where it ran out
+/// and keeps none; whether `kept` moved.
+///
+/// A grant renewed since `asked` was read keeps every id: the member's client came back
+/// while the sessions were being ended, and may have opened one again under an id just
+/// ended, so the next run that finds the grant lapsed ends it again.
+fn forgot(
+    kept: &mut Kept,
+    member: &str,
+    asked: &Grant,
+    ended: &BTreeSet<String>,
+    today: Date,
+) -> bool {
+    let Some(grant) = kept.get_mut(member) else {
+        return false;
+    };
+    if grant.renewed != asked.renewed {
+        return false;
+    }
+    let before = grant.signed_in_as.len();
+    grant.signed_in_as.retain(|id| !ended.contains(id));
+    if grant.signed_in_as.is_empty() && ran_out(grant, today) {
+        kept.remove(member);
+        return true;
+    }
+    grant.signed_in_as.len() != before
 }
 
 #[cfg(test)]

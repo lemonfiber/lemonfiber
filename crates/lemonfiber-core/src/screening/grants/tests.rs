@@ -1,4 +1,6 @@
-use super::{forgotten, lapsed, opened, read, renewed, until, written, Grant, Kept};
+use std::collections::BTreeSet;
+
+use super::{forgot, forgotten, lapsed, opened, read, renewed, until, written, Grant, Kept};
 use crate::test_support::a_context;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::Date;
@@ -92,5 +94,121 @@ fn a_second_renewal_on_the_same_day_leaves_the_file_alone() {
 fn with_nowhere_to_keep_them_grants_are_neither_read_nor_written() {
     let ctx = a_context().build();
     let _ = renewed(&ctx, "a7f3");
+    assert!(read(&ctx).is_empty());
+}
+
+/// A grant as kept: renewed on `renewed`, keeping `ids`.
+fn grant(renewed: &str, ids: &[&str]) -> Grant {
+    Grant {
+        renewed: renewed.to_owned(),
+        signed_in_as: ids.iter().map(|id| (*id).to_owned()).collect(),
+    }
+}
+
+/// Ada's grant alone, as kept.
+fn adas(held: Grant) -> Kept {
+    [("a7f3".to_owned(), held)].into_iter().collect()
+}
+
+fn ids(of: &[&str]) -> BTreeSet<String> {
+    of.iter().map(|id| (*id).to_owned()).collect()
+}
+
+#[test]
+fn an_id_opened_while_the_sessions_were_being_ended_is_kept() {
+    let asked = grant("2020-01-01", &["0a"]);
+    let mut kept = adas(grant("2020-01-01", &["0a", "0b"]));
+    assert!(forgot(
+        &mut kept,
+        "a7f3",
+        &asked,
+        &ids(&["0a"]),
+        day("2026-10-09")
+    ));
+    assert_eq!(kept, adas(grant("2020-01-01", &["0b"])));
+}
+
+#[test]
+fn a_grant_renewed_while_its_sessions_were_being_ended_keeps_every_id() {
+    let asked = grant("2020-01-01", &["0a", "0b"]);
+    let mut kept = adas(grant("2026-10-09", &["0a", "0b"]));
+    assert!(!forgot(
+        &mut kept,
+        "a7f3",
+        &asked,
+        &ids(&["0a", "0b"]),
+        day("2026-10-09")
+    ));
+    assert_eq!(kept, adas(grant("2026-10-09", &["0a", "0b"])));
+}
+
+#[test]
+fn a_grant_is_forgotten_with_its_last_id_only_once_it_ran_out() {
+    let lapsed_one = grant("2020-01-01", &["0a"]);
+    let mut kept = adas(lapsed_one.clone());
+    assert!(forgot(
+        &mut kept,
+        "a7f3",
+        &lapsed_one,
+        &ids(&["0a"]),
+        day("2026-10-09")
+    ));
+    assert!(kept.is_empty());
+
+    let held = grant("2026-10-09", &["0a"]);
+    let mut kept = adas(held.clone());
+    assert!(forgot(
+        &mut kept,
+        "a7f3",
+        &held,
+        &ids(&["0a"]),
+        day("2026-10-09")
+    ));
+    assert_eq!(kept, adas(grant("2026-10-09", &[])));
+
+    let mut gone = Kept::new();
+    assert!(!forgot(
+        &mut gone,
+        "a7f3",
+        &held,
+        &ids(&["0a"]),
+        day("2026-10-09")
+    ));
+    assert!(gone.is_empty());
+}
+
+#[test]
+fn an_id_not_confirmed_ended_is_kept() {
+    let asked = grant("2020-01-01", &["0a", "0b"]);
+    let mut kept = adas(asked.clone());
+    assert!(forgot(
+        &mut kept,
+        "a7f3",
+        &asked,
+        &ids(&["0a"]),
+        day("2026-10-09")
+    ));
+    assert_eq!(kept, adas(grant("2020-01-01", &["0b"])));
+    let mut unmoved = adas(asked.clone());
+    assert!(!forgot(
+        &mut unmoved,
+        "a7f3",
+        &asked,
+        &BTreeSet::new(),
+        day("2026-10-09")
+    ));
+    assert_eq!(unmoved, adas(asked));
+}
+
+/// A file kept in the shape that held only each member's day reads as no grant kept.
+#[test]
+fn grants_kept_as_days_alone_read_as_nothing_kept() {
+    let dir_scratch = Scratch::named("grants-days-alone");
+    let dir = dir_scratch.to_path_buf();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let mut ctx = a_context().holding(dir_scratch).build();
+    ctx.settings.env_file = Some(dir.join(".env"));
+    let _ = std::fs::write(dir.join("grants.json"), r#"{"a7f3":"2026-10-09"}"#);
     assert!(read(&ctx).is_empty());
 }

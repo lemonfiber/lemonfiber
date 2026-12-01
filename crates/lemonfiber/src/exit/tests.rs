@@ -267,3 +267,4 @@ fn removal(revoked: lemonfiber_core::model::Revoked) -> lemonfiber_core::model::
 
 mod changes;
 mod questions;
+mod rewiring;

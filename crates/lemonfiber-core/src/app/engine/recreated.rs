@@ -56,7 +56,7 @@ pub(crate) async fn answered(
 }
 
 /// Each of `started`, and each service whose container is another than `before` held,
-/// waited on within a restart's patience until the engine reads it healthy, or running
+/// but those that run on a schedule and exit, waited on within a restart's patience until the engine reads it healthy, or running
 /// where it declares no probe, and then until the adapter in front of it, or the one it
 /// is, says its upstream answers; each that did not, with why.
 pub(crate) async fn came_up(
@@ -67,6 +67,12 @@ pub(crate) async fn came_up(
 ) -> Vec<Unran> {
     let mut brought = before.recreated(&Containers::read(ctx).await);
     brought.extend(started.iter().cloned());
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    for scheduled in crate::scheduled::all(&installed) {
+        brought.remove(&scheduled.service);
+    }
     if brought.is_empty() {
         return Vec::new();
     }
@@ -89,13 +95,14 @@ pub(crate) async fn came_up(
             }
         }
     }
+    let unhealthy: BTreeSet<String> = unran.iter().map(|one| one.service.clone()).collect();
     let project = super::super::project::directory(ctx);
     let fillers = super::super::targets::host_fillers(ctx, manifest, project.as_deref());
     let speakers: BTreeSet<&str> = fillers
         .services()
-        .filter(|filler| brought.contains(&filler.id))
-        .filter(|filler| !unran.iter().any(|one| one.service == filler.id))
+        .filter(|filler| brought.contains(&filler.id) && !unhealthy.contains(&filler.id))
         .map(|filler| fillers.fronting(filler).unwrap_or(filler).id.as_str())
+        .filter(|speaker| !unhealthy.contains(*speaker))
         .collect();
     for speaker in fillers
         .services()

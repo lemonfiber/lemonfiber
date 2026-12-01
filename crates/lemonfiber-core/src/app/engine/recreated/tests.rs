@@ -3,8 +3,9 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{answered, Containers};
+use super::{answered, came_up, Containers};
 use crate::app::Ctx;
+use crate::model::Unran;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::media;
 
@@ -87,4 +88,94 @@ async fn a_service_created_again_whose_adapter_publishes_nothing_and_one_kept_ar
 
     let kept = machine("recreated-none", http.clone(), media::running());
     assert_eq!(waited(&kept, &http).await, 0);
+}
+
+/// What bringing up `started`, and every service created again since `ctx`'s engine was
+/// first read, left not come up; one standing for the whole where the stack will not read.
+async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
+    let before = Containers::read(ctx).await;
+    let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
+    match ctx.stack.checked_manifest(ctx.today()) {
+        Ok(manifest) => came_up(ctx, &manifest, &before, &started).await,
+        Err(failure) => vec![Unran {
+            service: "the stack".to_owned(),
+            because: failure.to_string(),
+        }],
+    }
+}
+
+/// Why the first of `unran` did not come up.
+fn why(unran: &[Unran]) -> &str {
+    unran.first().map_or("", |one| one.because.as_str())
+}
+
+/// The services named in `unran`, in order.
+fn named(unran: &[Unran]) -> Vec<&str> {
+    unran.iter().map(|one| one.service.as_str()).collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_started_and_not_created_again_is_waited_on_until_it_answers() {
+    let http = Fake::by_path_in_turn(vec![(
+        READY,
+        vec![Answer::reply(200, "false"), Answer::reply(200, "true")],
+    )]);
+    let ctx = machine("started-asked", http.clone(), media::running());
+
+    assert_eq!(brought(&ctx, &[media::ADAPTER]).await, Vec::new());
+    assert_eq!(readied(&http), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_never_says_its_upstream_answers_is_named_with_why() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "false"))]);
+    let ctx = machine(
+        "recreated-never-ready",
+        http.clone(),
+        media::running().recreating_after(1, media::ADAPTER),
+    );
+
+    let unran = brought(&ctx, &[]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran).starts_with("it did not say its upstream answers within"),
+        "{unran:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_service_that_never_becomes_healthy_is_named_with_how_it_stands_and_not_asked() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-unhealthy",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Unhealthy),
+    );
+
+    let unran = brought(&ctx, &[media::ADAPTER]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran)
+            .starts_with("it did not become healthy within 120 seconds; its container is running"),
+        "{unran:?}"
+    );
+    assert_eq!(readied(&http), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_cannot_be_asked_is_named_with_why_rather_than_skipped() {
+    let http = Fake::by_path(vec![(READY, Answer::reply(200, "true"))]);
+    let ctx = machine(
+        "started-unpublished",
+        http.clone(),
+        Reporting::holding(&[media::ADAPTER], Lifecycle::Running, Health::Healthy),
+    );
+
+    let unran = brought(&ctx, &[media::ADAPTER]).await;
+    assert_eq!(named(&unran), [media::ADAPTER]);
+    assert!(
+        why(&unran).starts_with("it could not be asked whether it answers:"),
+        "{unran:?}"
+    );
+    assert_eq!(readied(&http), 0);
 }

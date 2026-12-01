@@ -20696,7 +20696,7 @@
             "description": "The change itself, and what it would leave with nothing filling it."
           },
           "unran": {
-            "description": "Each part the change was to stop or start and could not, with why.",
+            "description": "Each part the change was to stop or start and could not, and each service it\nbrought up that did not become healthy or answer, with why.",
             "items": {
               "$ref": "#/components/schemas/SubstitutionUnran"
             },

@@ -94,9 +94,11 @@ pub(crate) async fn brought_up(
     if !kept.is_empty() {
         ran(ctx, kept).await.map_err(Unrestarted::Refused)?;
     }
-    let Ok(manifest) = ctx.stack.manifest() else {
-        return Ok(());
-    };
+    let manifest = ctx.stack.manifest().map_err(|failure| {
+        Unrestarted::Refused(format!(
+            "whether they came up could not be asked: {failure}"
+        ))
+    })?;
     let unran = crate::app::engine::came_up(ctx, &manifest, &before, started).await;
     if unran.is_empty() {
         Ok(())
