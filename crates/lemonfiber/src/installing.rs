@@ -6,7 +6,7 @@
 //! are answered with the report that says what is on offer and how to take it, or why it
 //! cannot be taken.
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Outcome};
 use lemonfiber_error::Problem;
 
 /// What is put to the operator when a start would install a part from this build.
@@ -17,8 +17,9 @@ pub(crate) const ASK_TO_INSTALL: &str = "Install from this build, offline, and s
 pub(crate) enum Agreed {
     /// Nothing is on offer, so the start goes ahead as it always has.
     Nothing,
-    /// The operator agreed, and this is the offer the start answers.
-    Yes(String),
+    /// The operator agreed, and this is the offer the start answers with every approval
+    /// its installs list.
+    Yes(InstallsAgreed),
     /// Something is on offer and nobody agreed to it.
     No,
 }
@@ -50,11 +51,23 @@ pub(crate) async fn agreed(
         return Ok(Agreed::No);
     };
     crate::render::moving::installing(&plan.installing, None).print();
-    Ok(if is_yes(&ask(ASK_TO_INSTALL)) {
-        Agreed::Yes(offer)
-    } else {
-        Agreed::No
-    })
+    if !is_yes(&ask(ASK_TO_INSTALL)) {
+        return Ok(Agreed::No);
+    }
+    let mut approved = Vec::new();
+    for approval in plan.installing.iter().flat_map(|one| &one.approvals) {
+        if !is_yes(&ask(&asking_to_approve(approval))) {
+            return Ok(Agreed::No);
+        }
+        approved.push(approval.clone());
+    }
+    Ok(Agreed::Yes(InstallsAgreed { offer, approved }))
+}
+
+/// What is put to the operator for each approval an install on offer lists, apart from
+/// the offer.
+fn asking_to_approve(approval: &str) -> String {
+    format!("Approve {approval}, apart from the offer? [y/N]")
 }
 
 /// The offer a start of `forms` answers, as the operator agrees to it at `ask`: none where
@@ -65,7 +78,7 @@ pub(crate) async fn answered(
     forms: &[String],
     interactive: bool,
     ask: &dyn Fn(&str) -> String,
-) -> Option<String> {
+) -> Option<InstallsAgreed> {
     match agreed(ctx, forms, interactive, ask).await {
         Ok(Agreed::Yes(offer)) => Some(offer),
         Ok(Agreed::Nothing | Agreed::No) | Err(_) => None,

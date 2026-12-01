@@ -23,6 +23,9 @@ Options:
       --offer <NAME>
           The offer being answered, as the rehearsal printed it: the yes to installing the parts this build carries that the forms hold and this machine has never run. Without it, a switch that would install one asks at a terminal and otherwise changes nothing, saying what is on offer
 
+      --approve <VALUE@DESTINATION>
+          A privileged shape an install on offer would have a service take, or anything else its reading lists to approve, approved as itself apart from the offer, as `SHAPE@SERVICE`. Once for each
+
       --dry-run
           Say what would happen, and change nothing
 

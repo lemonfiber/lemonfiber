@@ -154,6 +154,7 @@ fn ctx(machine: &Arc<Machine>, images: Vec<Image>, archive: &Arc<Kept>) -> Ctx {
 /// What was asked of an update: every service, agreed to or not, waiting or not.
 fn asking(confirm: bool, wait: Waiting) -> Command {
     Command::Update(Asked {
+        approved: Vec::new(),
         service: None,
         confirm,
         wait,

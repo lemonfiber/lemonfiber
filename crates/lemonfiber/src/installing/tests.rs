@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use lemonfiber_core::app::{offline, Ctx, InstallOffered};
+use lemonfiber_core::app::{offline, Ctx, InstallOffered, InstallsAgreed};
 
 use super::{agreed, answered, is_yes, Agreed, ASK_TO_INSTALL};
 
@@ -75,12 +75,17 @@ async fn an_install_on_offer_is_asked_and_a_yes_answers_its_offer() {
     let (yes, put) = asked(&ctx, true, "y").await;
     let (no, _) = asked(&ctx, true, "n").await;
 
-    assert_eq!(yes, standing.clone().map(Agreed::Yes));
+    assert_eq!(
+        yes,
+        standing
+            .clone()
+            .map(|offer| Agreed::Yes(InstallsAgreed::to(offer)))
+    );
     assert_eq!(put, [ASK_TO_INSTALL]);
     assert_eq!(no, Some(Agreed::No));
     assert_eq!(
         answered(&ctx, &library(), true, &|_| "yes".to_owned()).await,
-        standing
+        standing.map(InstallsAgreed::to)
     );
     assert_eq!(
         answered(&ctx, &library(), true, &|_| String::new()).await,
@@ -129,6 +134,8 @@ async fn an_install_that_could_not_be_read_is_not_asked() {
 fn an_install_that_could_not_be_read_says_why() {
     let said = crate::render::moving::installing(
         &[InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: None,
             why: Some("its tree could not be written".to_owned()),

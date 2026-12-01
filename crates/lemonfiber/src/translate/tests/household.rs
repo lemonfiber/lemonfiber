@@ -29,14 +29,16 @@ fn the_two_things_an_update_can_mean_go_to_two_commands() {
         confirm: true,
         wait: true,
         offer: Some("1a2b3c4d".to_owned()),
+        approved: vec!["render@jellyfin".to_owned()],
     });
     assert!(
         matches!(stack, Command::Update(asked)
                  if asked.service.as_deref() == Some("sonarr")
                  && asked.confirm
                  && asked.wait == Waiting::ForTheDownloads
-                 && asked.offer.as_deref() == Some("1a2b3c4d")),
-        "the stack's own four fields are carried"
+                 && asked.offer.as_deref() == Some("1a2b3c4d")
+                 && asked.approved == ["render@jellyfin"]),
+        "the stack's own five fields are carried"
     );
     assert_eq!(
         moving(UpdateCommand::Itself { to: None }),

@@ -118,6 +118,7 @@ async fn a_dispatched_update_serialises_under_its_own_kind() {
         .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()));
     let json = dispatch(
         Command::Update(crate::update::run::Asked {
+            approved: Vec::new(),
             service: None,
             confirm: false,
             wait: Waiting::Never,

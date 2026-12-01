@@ -13,7 +13,7 @@ use lemonfiber::cli::{
     Request,
 };
 use lemonfiber_core::app::restore::{Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Restoring, SetupAction};
+use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Restoring, SetupAction};
 
 mod acting;
 mod authoring;
@@ -185,9 +185,11 @@ async fn brought_up(ctx: &Ctx, up: RawUp, json: bool) -> ExitCode {
         forms,
         services,
         offer,
+        approved,
         ..
     } = up;
-    starting(ctx, &forms, &services, offer, json).await
+    let agreed = offer.map(|offer| InstallsAgreed { offer, approved });
+    starting(ctx, &forms, &services, agreed, json).await
 }
 
 /// A translation that may refuse, taken or reported.

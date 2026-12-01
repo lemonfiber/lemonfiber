@@ -533,6 +533,8 @@ fn what_waits_says_what_an_up_will_answer() {
         plugin: "jellyfin".to_owned(),
         offer: None,
         why: Some("its tree could not be written".to_owned()),
+        taking: Vec::new(),
+        approvals: Vec::new(),
     }];
     assert!(super::waits(&report).ends_with("lemonfiber up says why it could not be read"));
     report.offer = Some("the-offer".to_owned());

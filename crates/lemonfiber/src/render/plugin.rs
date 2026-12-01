@@ -31,7 +31,7 @@ mod machine;
 pub(crate) mod offered;
 pub(crate) mod recording;
 
-pub(crate) use machine::installs;
+pub(crate) use machine::{installs, taking};
 
 use super::Lines;
 

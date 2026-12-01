@@ -22,8 +22,8 @@
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{
-    Command, Diagnosing, Gathering, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring,
-    Waiting, HOSTABLE,
+    Command, Diagnosing, Gathering, Hostable, InstallsAgreed, Keeping, LettingGo, Removing,
+    Restarting, Restoring, Waiting, HOSTABLE,
 };
 use lemonfiber_core::bundle::run::{Wanted, LINES};
 use lemonfiber_core::companion::Asked as Paired;
@@ -298,6 +298,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         disruptive,
         offer,
         agreed,
+        approved,
         confirm,
         now,
         item,
@@ -312,10 +313,10 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // Starting named services and bringing a form up are different requests
         // rather than one request with an argument, exactly as stopping them and
         // tearing a form down are, and Compose spells both pairs differently.
-        "up" if services.is_empty() => Ok(Command::Up { forms, offer }),
+        "up" if services.is_empty() => starting(action, forms, (offer, approved)),
         "up" => Ok(Command::Start { forms, services }),
         "down" => Ok(Command::stopping(forms, services, wait)),
-        "switch" => Ok(Command::Switch { forms, offer }),
+        "switch" => starting(action, forms, (offer, approved)),
         "restart" => Ok(Command::Restart(Restarting {
             forms,
             services,
@@ -340,7 +341,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // browser agrees to is what it was shown. Which removal is required: one
         // with none named has lost the only part of it that decides what goes.
         "uninstall" => removing(tier, confirm, offer, wait),
-        "update" => Ok(updating(service, confirm, wait, offer.clone())),
+        "update" => Ok(updating(service, confirm, wait, (offer.clone(), approved))),
         "backup" => Ok(Command::Backup { service }),
         // The two reads this surface serves twice, each reaching the same command its
         // own endpoint reaches and widened by the same word the command line widens
@@ -460,13 +461,14 @@ fn updating(
     service: Option<String>,
     confirm: bool,
     wait: Waiting,
-    offer: Option<String>,
+    (offer, approved): (Option<String>, Vec<String>),
 ) -> Command {
     Command::Update(Asked {
         service,
         confirm,
         wait,
         offer,
+        approved,
     })
 }
 
@@ -475,6 +477,36 @@ fn running(service: Option<String>, now: bool) -> Result<Command, Refused> {
     service
         .map(|service| Command::Run { service, now })
         .ok_or_else(|| missing("run", "service"))
+}
+
+/// A start of whole forms, `up` or `switch` as `action` names it, carrying the yes to the
+/// installs it offers.
+fn starting(
+    action: &str,
+    forms: Vec<String>,
+    (offer, approved): (Option<String>, Vec<String>),
+) -> Result<Command, Refused> {
+    let offer = installing(action, offer, approved)?;
+    Ok(if action == "switch" {
+        Command::Switch { forms, offer }
+    } else {
+        Command::Up { forms, offer }
+    })
+}
+
+/// The yes a start carries to the installs it offers: the offer and every approval given
+/// apart from it, nothing where it carries neither, and refused where it carries approvals
+/// with no offer for them to stand beside.
+fn installing(
+    action: &str,
+    offer: Option<String>,
+    approved: Vec<String>,
+) -> Result<Option<InstallsAgreed>, Refused> {
+    match offer {
+        Some(offer) => Ok(Some(InstallsAgreed { offer, approved })),
+        None if approved.is_empty() => Ok(None),
+        None => Err(missing(action, "offer")),
+    }
 }
 
 /// The refusal of `action` for lacking `argument`.

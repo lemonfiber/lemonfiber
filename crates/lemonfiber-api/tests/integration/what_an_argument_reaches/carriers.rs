@@ -215,13 +215,15 @@ fn carries_offer(command: &Command) -> bool {
         | Command::Space(lemonfiber_core::app::Reclaiming {
             agreement: Some(named),
             ..
-        })
-        | Command::Up {
-            offer: Some(named), ..
+        }) => named == OFFER,
+        Command::Up {
+            offer: Some(agreed),
+            ..
         }
         | Command::Switch {
-            offer: Some(named), ..
-        } => named == OFFER,
+            offer: Some(agreed),
+            ..
+        } => agreed.offer == OFFER,
         // And the removal that reaches the library, where the offer's own name is the
         // only yes it takes: dropped, it is a removal nobody could ask for; kept
         // silently, one nobody read the cost of.

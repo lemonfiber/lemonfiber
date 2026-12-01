@@ -45,6 +45,40 @@ pub struct InstallOffered {
     /// Why its install could not be read, where it could not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// Every service its install has take a privileged shape, with what the shape gives.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taking: Vec<crate::plugin::Taking>,
+    /// Every approval its install's reading lists, each given apart from the offer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approvals: Vec<String>,
+}
+
+/// The yes to the installs a start offers: the offer it answers, and every approval their
+/// readings list, given apart from that offer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallsAgreed {
+    /// The offer's name, as the start's rehearsal gave it.
+    pub offer: String,
+    /// Every approval given apart from the offer, as the installs' readings list them.
+    pub approved: Vec<String>,
+}
+
+impl InstallsAgreed {
+    /// The yes to `offer` with nothing approved apart from it.
+    #[must_use]
+    pub const fn to(offer: String) -> Self {
+        Self {
+            offer,
+            approved: Vec::new(),
+        }
+    }
+}
+
+/// The offer `agreed` answers and the approvals it gives, or neither where there is none.
+pub(crate) fn answering(agreed: Option<&InstallsAgreed>) -> (Option<&str>, &[String]) {
+    agreed.map_or((None, &[]), |agreed| {
+        (Some(agreed.offer.as_str()), agreed.approved.as_slice())
+    })
 }
 
 /// Every install a start offers over a form, and the one offer that answers them all.
@@ -147,8 +181,11 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     for pinned in unrun(ctx, plan).await {
         let plugin = pinned.first_party.plugin;
         let read = crate::app::plugins::read_after(ctx, plugin, &before).await;
+        let (mut taking, mut approvals) = (Vec::new(), Vec::new());
         if let Some(install) = read.as_ref().ok().and_then(|one| one.install.as_ref()) {
             before.push(install.would.clone());
+            taking = crate::plugin::taking(&install.would);
+            approvals = install.would.asked(&taking);
         }
         installs.push(InstallOffered {
             plugin: plugin.to_owned(),
@@ -157,6 +194,8 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
                 .ok()
                 .map(|installs| installs.agreement.clone().unwrap_or_default()),
             why: read.err().map(|problem| problem.summary),
+            taking,
+            approvals,
         });
     }
     if installs.is_empty() {
@@ -195,18 +234,21 @@ pub(crate) async fn pending(ctx: &Ctx, forms: &[String]) -> Option<Offline> {
     offline(ctx, forms).await.ok().flatten()
 }
 
-/// Answer the installs `offline` offers with `answered`: every install taken where it
-/// names the offer standing now, refused where it names another or where no offer stands,
-/// and still on offer, handed back, where it names none.
+/// Answer the installs `offline` offers with `answered` and the approvals given apart from
+/// it, `approved`: every install taken where it names the offer standing now and every
+/// approval their readings list is given, refused where it names another, where no offer
+/// stands, where an approval is missing or names nothing on offer, and still on offer,
+/// handed back, where it names none.
 ///
 /// # Errors
 ///
 /// Where `answered` names an offer that has moved, where an install could not be read,
-/// where one refuses, and where one does not hold.
+/// where an approval is missing or stray, where one refuses, and where one does not hold.
 pub(crate) async fn answer(
     ctx: &Ctx,
     offline: Offline,
     answered: Option<&str>,
+    approved: &[String],
 ) -> Result<Option<Offline>, Box<Problem>> {
     let Some(answered) = answered else {
         return Ok(Some(offline));
@@ -217,9 +259,16 @@ pub(crate) async fn answer(
     if answered != standing {
         return Err(Box::new(moved(answered, standing, &offline)));
     }
+    let asked: Vec<(&str, &[String])> = offline
+        .installs
+        .iter()
+        .map(|one| (one.plugin.as_str(), one.approvals.as_slice()))
+        .collect();
+    crate::app::plugins::all_approved(&asked, approved)?;
     for one in &offline.installs {
         let consent = Consent {
             agreement: one.offer.clone(),
+            approved: one.approvals.clone(),
             ..Consent::default()
         };
         let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;

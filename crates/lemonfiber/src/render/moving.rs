@@ -26,6 +26,7 @@ pub(crate) fn offered(moves: &[MoveOffered]) -> Lines {
                 one.service
             ));
         }
+        lines.extend(crate::render::plugin::taking(&one.taking, false));
     }
     lines
 }
@@ -49,10 +50,17 @@ pub(crate) fn installing(installs: &[InstallOffered], answering: Option<(&str, &
                 one.plugin
             ),
         });
+        lines.extend(crate::render::plugin::taking(&one.taking, false));
     }
     if let Some((action, offer)) = answering.filter(|_| !installs.is_empty()) {
+        let approving: String = installs
+            .iter()
+            .flat_map(|one| &one.approvals)
+            .flat_map(|approval| [" --approve ", approval.as_str()])
+            .collect();
         lines.put(format!(
-            "Run the same `lemonfiber {action}` with `--offer {offer}` to install and start."
+            "Run the same `lemonfiber {action}` with `--offer {offer}`{approving} to install \
+             and start."
         ));
     }
     lines

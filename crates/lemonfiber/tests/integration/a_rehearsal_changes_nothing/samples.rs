@@ -351,6 +351,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
         (
             "update",
             Command::Update(lemonfiber_core::update::run::Asked {
+                approved: Vec::new(),
                 service: None,
                 confirm: true,
                 wait: Waiting::Never,

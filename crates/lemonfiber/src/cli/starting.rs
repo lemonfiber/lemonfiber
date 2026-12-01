@@ -33,6 +33,11 @@ pub struct RawUp {
     /// nothing, saying what is on offer.
     #[arg(long, value_name = "NAME", conflicts_with_all = ["at_boot", "services"])]
     pub offer: Option<String>,
+    /// A privileged shape an install on offer would have a service take, or anything else
+    /// its reading lists to approve, approved as itself apart from the offer, as
+    /// `SHAPE@SERVICE`. Once for each.
+    #[arg(long = "approve", value_name = "VALUE@DESTINATION", requires = "offer")]
+    pub approved: Vec<String>,
 }
 
 /// What to switch to, as the command line spells it.
@@ -47,6 +52,11 @@ pub struct RawSwitch {
     /// changes nothing, saying what is on offer.
     #[arg(long, value_name = "NAME")]
     pub offer: Option<String>,
+    /// A privileged shape an install on offer would have a service take, or anything else
+    /// its reading lists to approve, approved as itself apart from the offer, as
+    /// `SHAPE@SERVICE`. Once for each.
+    #[arg(long = "approve", value_name = "VALUE@DESTINATION", requires = "offer")]
+    pub approved: Vec<String>,
 }
 
 /// What to stop, and whether to wait for downloads first, as the command line spells it.

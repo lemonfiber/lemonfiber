@@ -1,7 +1,7 @@
 use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::app::{unstarted, InstallOffered, Offline};
 
-use super::offered;
+use super::{installing, offered};
 
 /// What a start that answered none of the installs `offline` offers says it did.
 fn unstarted_over(offline: Offline) -> String {
@@ -16,6 +16,8 @@ fn unstarted_over(offline: Offline) -> String {
 fn a_start_with_an_offer_says_how_to_answer_it() {
     let said = unstarted_over(Offline {
         installs: vec![InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: Some("a-part".to_owned()),
             why: None,
@@ -34,6 +36,8 @@ fn a_start_with_an_offer_says_how_to_answer_it() {
 fn a_start_with_no_offer_says_an_install_could_not_be_read() {
     let said = unstarted_over(Offline {
         installs: vec![InstallOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             offer: None,
             why: Some("its tree could not be written".to_owned()),
@@ -58,6 +62,8 @@ fn nothing_on_offer_says_nothing() {
 #[test]
 fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
     let said = offered(&[MoveOffered {
+        taking: Vec::new(),
+        approvals: Vec::new(),
         plugin: "jellyfin".to_owned(),
         service: "jellyfin".to_owned(),
         configured_by: None,
@@ -74,6 +80,8 @@ fn a_move_on_offer_names_the_part_and_the_reading_that_takes_it() {
 #[test]
 fn a_move_whose_adapter_configures_the_part_says_it_starts_without_that() {
     let said = offered(&[MoveOffered {
+        taking: Vec::new(),
+        approvals: Vec::new(),
         plugin: "unpackerr".to_owned(),
         service: "unpackerr".to_owned(),
         configured_by: Some("unpackerr-adapter".to_owned()),
@@ -146,4 +154,54 @@ fn a_guard_moved_still_to_move_or_refused_says_which() {
         "{said}"
     );
     assert!(super::guards(&[]).text().is_empty());
+}
+
+fn render_for_jellyfin() -> lemonfiber_core::plugin::Taking {
+    lemonfiber_core::plugin::Taking {
+        service: "jellyfin".to_owned(),
+        shape: lemonfiber_core::plugin::Shape::Render,
+        grants: Vec::new(),
+        devices: vec!["/dev/dri".to_owned()],
+        grouped: true,
+        approval: "render@jellyfin".to_owned(),
+    }
+}
+
+#[test]
+fn an_install_on_offer_taking_a_shape_says_what_it_gives_and_answers_with_its_approval() {
+    let said = installing(
+        &[InstallOffered {
+            plugin: "jellyfin".to_owned(),
+            offer: Some("its-install".to_owned()),
+            why: None,
+            taking: vec![render_for_jellyfin()],
+            approvals: vec!["render@jellyfin".to_owned()],
+        }],
+        Some(("up", "the-offer")),
+    )
+    .text();
+    assert!(
+        said.contains("approve with --approve render@jellyfin"),
+        "{said}"
+    );
+    assert!(
+        said.contains("with `--offer the-offer` --approve render@jellyfin to install"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_move_taking_a_shape_says_what_it_gives() {
+    let said = offered(&[MoveOffered {
+        plugin: "jellyfin".to_owned(),
+        service: "jellyfin".to_owned(),
+        configured_by: None,
+        taking: vec![render_for_jellyfin()],
+        approvals: vec!["render@jellyfin".to_owned()],
+    }])
+    .text();
+    assert!(
+        said.contains("approve with --approve render@jellyfin"),
+        "{said}"
+    );
 }

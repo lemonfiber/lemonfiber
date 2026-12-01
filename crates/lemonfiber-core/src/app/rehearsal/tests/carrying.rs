@@ -21,6 +21,7 @@ fn a_rehearsal_carries_the_confirmable_commands_without_their_yes() {
             confirmed: true,
         }),
         Command::Update(update::Asked {
+            approved: Vec::new(),
             service: None,
             confirm: true,
             wait: Waiting::Never,

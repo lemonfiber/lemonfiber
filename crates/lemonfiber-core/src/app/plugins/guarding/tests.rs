@@ -310,6 +310,7 @@ const UNMOVED: &str = "flaresolverr";
 /// An update narrowed to a service no part moves in place of, confirmed or only shown.
 fn updating(confirm: bool) -> crate::update::run::Asked {
     crate::update::run::Asked {
+        approved: Vec::new(),
         service: Some(UNMOVED.to_owned()),
         confirm,
         wait: crate::app::Waiting::Never,

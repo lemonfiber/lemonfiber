@@ -2,7 +2,7 @@
 //! came to is the question whether to install, under what is on offer, and the yes is the
 //! same start answering that offer.
 
-use lemonfiber_core::app::Command;
+use lemonfiber_core::app::{Command, InstallsAgreed};
 use lemonfiber_core::model::LifecycleReport;
 
 use super::offer::{Offer, Taken};
@@ -25,7 +25,7 @@ pub(super) fn started(offer: &'static Offer, mut taken: Taken, report: &Lifecycl
             },
             Some(standing),
         ) if unanswered => {
-            *answering = Some(standing.clone());
+            *answering = Some(InstallsAgreed::to(standing.clone()));
             Stage::Installing {
                 offer,
                 taken,

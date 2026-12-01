@@ -123,8 +123,8 @@ pub use setup::SetupAction;
 
 pub use engine::{
     claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
-    unstarted, Claim, Containers, InFlightReport, InstallOffered, LogsReport, Offline, Unfinished,
-    Waiting, INSTALL_REFUSALS,
+    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
+    Offline, Unfinished, Waiting, INSTALL_REFUSALS,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};

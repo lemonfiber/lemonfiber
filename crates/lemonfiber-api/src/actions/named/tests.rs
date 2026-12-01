@@ -269,11 +269,11 @@ fn a_start_carries_its_offer_and_refuses_it_alongside_named_services() {
     );
     assert!(matches!(
         carried("up", answering(&[], &[])),
-        Ok(Command::Up { offer: Some(offer), .. }) if offer == "the-offer"
+        Ok(Command::Up { offer: Some(agreed), .. }) if agreed.offer == "the-offer"
     ));
     assert!(matches!(
         carried("switch", answering(&["tv"], &[])),
-        Ok(Command::Switch { offer: Some(offer), .. }) if offer == "the-offer"
+        Ok(Command::Switch { offer: Some(agreed), .. }) if agreed.offer == "the-offer"
     ));
 }
 

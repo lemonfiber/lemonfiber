@@ -9464,6 +9464,13 @@
       "MoveOffered": {
         "description": "A move in place the bundle offers: the plugin and the stack's own service of its id it\nwould take the place of.",
         "properties": {
+          "approvals": {
+            "description": "Every approval its install's reading lists, each given apart from the offer, where\nan update read its install.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "configured_by": {
             "description": "The part's adapter that writes the configuration the service reads, where one does:\nit runs only once the move is taken, so until then the service starts without what\nthat configuration holds, the credentials it reaches other services with included.",
             "type": [
@@ -9478,6 +9485,13 @@
           "service": {
             "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names.",
             "type": "string"
+          },
+          "taking": {
+            "description": "Every service its install has take a privileged shape, with what the shape gives,\nwhere an update read its install.",
+            "items": {
+              "$ref": "#/components/schemas/PluginTaking"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -22479,6 +22493,13 @@
       "UpInstallOffered": {
         "description": "An install of a part the bundle installs that a start offers, by the plugin and the\noffer its install reads as.",
         "properties": {
+          "approvals": {
+            "description": "Every approval its install's reading lists, each given apart from the offer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "offer": {
             "description": "The name its install's offer goes by, where it could be read.",
             "type": [
@@ -22489,6 +22510,13 @@
           "plugin": {
             "description": "The plugin the bundle installs, in place of the stack's own service of its id.",
             "type": "string"
+          },
+          "taking": {
+            "description": "Every service its install has take a privileged shape, with what the shape gives.",
+            "items": {
+              "$ref": "#/components/schemas/PluginTaking"
+            },
+            "type": "array"
           },
           "why": {
             "description": "Why its install could not be read, where it could not.",
