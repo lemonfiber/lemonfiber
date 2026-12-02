@@ -1,4 +1,4 @@
-"""Make the shell installer refuse a download it cannot check.
+"""Make the shell and PowerShell installers refuse a download they cannot check.
 
 `dist` writes `lemonfiber-installer.sh` at release time, and the function in it
 that checks a download against its pinned SHA-256 has a way out: where the
@@ -15,6 +15,12 @@ This rewrites the generated installer so that none of them is a pass:
   * every other "skipping" branch, an empty digest, and a download with no
     checksum, stop the installer rather than return.
 
+`dist` writes `lemonfiber-installer.ps1` with no check at all: it downloads the
+Windows archive and unpacks it. This writes the SHA-256 of each archive it names,
+read from the `<archive>.sha256` file `dist` wrote beside it, into the installer,
+and a check after the download that stops the installer where the digest is
+missing or the download does not match it.
+
 What it does not do: the check is still a digest carried in the script, not a
 signature. Verifying the release's attestation before placing a binary is what
 `L1-R4` and `L1-R5` ask of `1.0.0`.
@@ -25,7 +31,7 @@ patch that stops applying would publish the installer as generated.
 `the_installer_places_what_it_verified.py` holds the published copy to it.
 
 Usage:
-  the_installer_refuses_what_it_cannot_check.py <installer.sh>
+  the_installer_refuses_what_it_cannot_check.py <installer.sh|installer.ps1>...
   the_installer_refuses_what_it_cannot_check.py --self-test
 Exit 0 = patched (or every proof held), 1 = it could not be, 2 = usage error.
 """
@@ -33,6 +39,7 @@ Exit 0 = patched (or every proof held), 1 = it could not be, 2 = usage error.
 from __future__ import annotations
 
 import hashlib
+import os
 import pathlib
 import re
 import shutil
@@ -118,6 +125,60 @@ def patch(text: str) -> str:
     if "return 0" in body.group(1) or "skipping" in body.group(1):
         raise ValueError("verify_checksum still has a way to return without checking")
     return text
+
+
+# Where `dist` 0.32's PowerShell installer has fetched the archive and not yet
+# unpacked it.
+PS_DOWNLOADED = "  Invoke-DownloadFile -client $wc -url $url -path $dir_path\n"
+
+PS_CHECKED = PS_DOWNLOADED + """  $expected = $info["sha256"]
+  if (-not $expected) {
+    throw "ERROR: no checksum to check $artifact_name against, and a download that cannot be checked is not installed"
+  }
+  $calculated = (Get-FileHash -Algorithm SHA256 -LiteralPath $dir_path).Hash.ToLowerInvariant()
+  if ($calculated -ne $expected) {
+    throw "ERROR: checksum mismatch: $artifact_name is $calculated, and the release published $expected"
+  }
+"""
+
+# Each archive the installer's platform table names.
+PS_ARTIFACT = re.compile(r'^([ \t]*)"artifact_name" = "([^"\n]+)"\n', re.MULTILINE)
+
+SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+
+
+def patch_powershell(text: str, digests: dict[str, str]) -> str:
+    """The PowerShell installer with each archive's digest in its platform table and
+    a download that does not match it, or has none, refused.
+
+    Raises ValueError naming what is missing.
+    """
+    if text.count(PS_DOWNLOADED) != 1:
+        raise ValueError(
+            "the archive download is not in the installer exactly once; `dist` has "
+            "changed what it writes, so read the new installer and decide again"
+        )
+    named = {match.group(2) for match in PS_ARTIFACT.finditer(text)}
+    if not named:
+        raise ValueError("the installer's platform table names no archive")
+    unpinned = sorted(name for name in named if not SHA256_HEX.fullmatch(digests.get(name, "")))
+    if unpinned:
+        raise ValueError(f"no SHA-256 to carry for {', '.join(unpinned)}")
+    text = PS_ARTIFACT.sub(
+        lambda match: f'{match.group(0)}{match.group(1)}"sha256" = "{digests[match.group(2)]}"\n',
+        text,
+    )
+    return text.replace(PS_DOWNLOADED, PS_CHECKED, 1)
+
+
+def digests_beside(installer: pathlib.Path) -> dict[str, str]:
+    """The SHA-256 of each archive whose `<archive>.sha256` lies beside `installer`."""
+    found = {}
+    for sidecar in installer.parent.glob("*.sha256"):
+        words = sidecar.read_text(encoding="utf-8").split()
+        if words:
+            found[sidecar.name.removesuffix(".sha256")] = words[0].lower()
+    return found
 
 
 # A harness around the function as `dist` 0.32 writes it: the helpers it calls,
@@ -235,6 +296,8 @@ def self_test() -> int:
             continue
         problems.append("a patch site that has moved is not refused")
 
+    problems.extend(powershell_proofs())
+
     for problem in problems:
         print(f"::error::{problem}")
     if problems:
@@ -243,23 +306,109 @@ def self_test() -> int:
     return 0
 
 
+PS_HARNESS = """  $platforms = @{
+    "aarch64-pc-windows-msvc" = @{
+      "artifact_name" = "lemonfiber-x86_64-pc-windows-msvc.zip"
+    }
+    "x86_64-pc-windows-msvc" = @{
+      "artifact_name" = "lemonfiber-x86_64-pc-windows-msvc.zip"
+    }
+  }
+""" + PS_DOWNLOADED
+
+
+def powershell_places(digest: str) -> bool | None:
+    """Whether the patched check places the payload held to `digest`; nothing where
+    this machine has no PowerShell to run it."""
+    shell = shutil.which("pwsh")
+    if shell is None:
+        return None
+    with tempfile.TemporaryDirectory() as scratch:
+        payload = pathlib.Path(scratch) / "payload"
+        payload.write_bytes(PAYLOAD)
+        script = pathlib.Path(scratch) / "check.ps1"
+        script.write_text(
+            "$ErrorActionPreference = 'Stop'\n"
+            f'$info = @{{ "sha256" = "{digest}" }}\n'
+            '$artifact_name = "payload"\n'
+            f'$dir_path = "{payload}"\n'
+            "function Invoke-DownloadFile { }\n"
+            + PS_CHECKED
+            + 'Write-Output "placed"\n',
+            encoding="utf-8",
+        )
+        done = subprocess.run(
+            [shell, "-NoProfile", "-NonInteractive", "-File", str(script)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        return done.returncode == 0 and "placed" in done.stdout
+
+
+def powershell_proofs() -> list[str]:
+    """The PowerShell patch carries each digest and refuses what it cannot check."""
+    problems = []
+    name = "lemonfiber-x86_64-pc-windows-msvc.zip"
+    patched = patch_powershell(PS_HARNESS, {name: PAYLOAD_SHA256})
+    if patched.count(f'"sha256" = "{PAYLOAD_SHA256}"') != 2:
+        problems.append("the PowerShell installer does not carry the digest beside each archive it names")
+    if patched.count("Get-FileHash") != 1:
+        problems.append("the PowerShell installer does not check the download once")
+    for digests, what in (
+        ({}, "an archive with no digest"),
+        ({name: "0" * 63}, "an archive whose digest is not a SHA-256"),
+    ):
+        try:
+            patch_powershell(PS_HARNESS, digests)
+        except ValueError:
+            continue
+        problems.append(f"{what} is written into the PowerShell installer")
+    try:
+        patch_powershell(PS_HARNESS.replace(PS_DOWNLOADED, ""), {name: PAYLOAD_SHA256})
+    except ValueError:
+        pass
+    else:
+        problems.append("a PowerShell download site that has moved is not refused")
+
+    runs = {digest: powershell_places(digest) for digest in (PAYLOAD_SHA256, "0" * 64, "")}
+    if None in runs.values():
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            problems.append("there is no pwsh here, so the PowerShell check was never run")
+        else:
+            print("no pwsh here: the PowerShell check was read, not run")
+    else:
+        if not runs[PAYLOAD_SHA256]:
+            problems.append("PowerShell refuses a download matching its digest")
+        if runs["0" * 64]:
+            problems.append("PowerShell places a download that does not match")
+        if runs[""]:
+            problems.append("PowerShell places a download with no digest")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         return self_test()
-    if len(argv) != 2 or argv[1].startswith("--"):
+    if len(argv) < 2 or any(arg.startswith("--") for arg in argv[1:]):
         print(__doc__.strip().splitlines()[-4], file=sys.stderr)
         return 2
-    installer = pathlib.Path(argv[1])
-    if not installer.is_file():
-        print(f"::error::no installer at {installer}", file=sys.stderr)
-        return 1
-    try:
-        text = patch(installer.read_text(encoding="utf-8"))
-    except ValueError as why:
-        print(f"::error::{installer}: {why}", file=sys.stderr)
-        return 1
-    installer.write_text(text, encoding="utf-8")
-    print(f"{installer}: a download that cannot be checked is refused")
+    for named in argv[1:]:
+        installer = pathlib.Path(named)
+        if not installer.is_file():
+            print(f"::error::no installer at {installer}", file=sys.stderr)
+            return 1
+        text = installer.read_text(encoding="utf-8")
+        try:
+            if installer.suffix == ".ps1":
+                text = patch_powershell(text, digests_beside(installer))
+            else:
+                text = patch(text)
+        except ValueError as why:
+            print(f"::error::{installer}: {why}", file=sys.stderr)
+            return 1
+        installer.write_text(text, encoding="utf-8")
+        print(f"{installer}: a download that cannot be checked is refused")
     return 0
 
 

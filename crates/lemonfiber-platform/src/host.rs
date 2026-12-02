@@ -36,6 +36,15 @@ pub enum HostOs {
     Other,
 }
 
+impl HostOs {
+    /// Whether the container engine on this operating system listens on a named pipe
+    /// rather than on a socket in the filesystem.
+    #[must_use]
+    pub const fn engine_listens_on_a_pipe(self) -> bool {
+        matches!(self, Self::Windows)
+    }
+}
+
 /// The operating system this binary was built for.
 ///
 /// A constant rather than a runtime test, so the arms that cannot apply are not

@@ -317,8 +317,8 @@ fn connect(target: &Target) -> Result<Docker, Failure> {
         return Err(refusal);
     }
     let built = match &target.reach {
-        Reach::Socket(endpoint) => {
-            Docker::connect_with_unix(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
+        Reach::Socket(endpoint) | Reach::Pipe(endpoint) => {
+            Docker::connect_with_local(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
         }
         Reach::Tcp(endpoint) => {
             Docker::connect_with_http(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)

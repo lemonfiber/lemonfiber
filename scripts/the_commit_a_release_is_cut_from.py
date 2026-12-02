@@ -80,11 +80,12 @@ INSTALLER_REFUSES = """          jq --raw-output ".upload_files[]" dist-manifest
           echo "EOF" >> "$GITHUB_OUTPUT"
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
-      # `dist` writes an installer that skips its checksum check where the machine
-      # has no `sha256sum`. Rewritten here, before the upload, so the installer
-      # that is published refuses a download it cannot check.
+      # `dist` writes a shell installer that skips its checksum check where the
+      # machine has no `sha256sum`, and a PowerShell installer that checks nothing.
+      # Both are rewritten here, before the upload, so each installer that is
+      # published refuses a download it cannot check.
       - name: The installer refuses what it cannot check
-        run: python3 scripts/the_installer_refuses_what_it_cannot_check.py target/distrib/lemonfiber-installer.sh
+        run: python3 scripts/the_installer_refuses_what_it_cannot_check.py target/distrib/lemonfiber-installer.sh target/distrib/lemonfiber-installer.ps1
 """
 
 PATCHES = (

@@ -33,9 +33,18 @@ before the installer is uploaded, and `unskippable` is what says it did.
 `--self-test` breaks each claim in turn against a copy and fails unless that claim
 refuses the copy. A claim that cannot fail is not a gate.
 
+`lemonfiber-installer.ps1` is held to three of them, read off its own text:
+
+  digests      every archive its platform table names carries a SHA-256
+  verified     the download is hashed with `Get-FileHash` before it is unpacked
+  refuses      a mismatch, and an archive with no digest, each reach `throw`
+
+It is not held to `atomic`: it copies the binary into place, and claims nothing
+about an interruption.
+
 Usage:
-  the_installer_places_what_it_verified.py <installer.sh>
-  the_installer_places_what_it_verified.py --self-test <installer.sh>
+  the_installer_places_what_it_verified.py <installer.sh|installer.ps1>
+  the_installer_places_what_it_verified.py --self-test <installer.sh|installer.ps1>
 Exit 0 = every claim holds, 1 = at least one does not, 2 = usage error.
 """
 
@@ -147,26 +156,79 @@ BREAKAGES = {
 }
 
 
-def check(text):
+def ps_digests(text):
+    """Every archive the platform table names carries a SHA-256 beside it."""
+    named = re.findall(r'"artifact_name" = "[^"]+"\n\s*"sha256" = "([^"]*)"', text)
+    archives = re.findall(r'"artifact_name" = "', text)
+    if not archives:
+        return False, "the platform table names no archive"
+    bad = [value for value in named if not re.fullmatch(r"[0-9a-f]{64}", value)]
+    if len(named) != len(archives) or bad:
+        return False, f"{len(archives)} archive(s), {len(named) - len(bad)} with a SHA-256 beside it"
+    return True, f"{len(archives)} archive(s), each with a SHA-256"
+
+
+PS_DOWNLOAD = "Invoke-DownloadFile -client $wc -url $url -path $dir_path"
+PS_HASHED = "(Get-FileHash -Algorithm SHA256 -LiteralPath $dir_path)"
+PS_UNPACKED = 'Write-Verbose "Unpacking to $tmp"'
+
+
+def ps_verified(text):
+    """The download is hashed after it lands and before it is unpacked."""
+    places = [text.find(mark) for mark in (PS_DOWNLOAD, PS_HASHED, PS_UNPACKED)]
+    if -1 in places:
+        return False, "the download, its hash or its unpacking is not where it was"
+    if not places[0] < places[1] < places[2]:
+        return False, "the download is not hashed between landing and unpacking"
+    return True, "the download path hashes what it fetched before unpacking it"
+
+
+def ps_refuses(text):
+    """A mismatch and a missing digest each reach `throw`."""
+    for guard, what in (
+        (r"if \(\$calculated -ne \$expected\) \{\s*\n\s*throw\b", "a mismatch"),
+        (r"if \(-not \$expected\) \{\s*\n\s*throw\b", "an archive with no digest"),
+    ):
+        if not re.search(guard, text):
+            return False, f"{what} does not reach throw"
+    return True, "a mismatch or a missing digest stops the run before anything is unpacked"
+
+
+PS_CLAIMS = {
+    "digests": ps_digests,
+    "verified": ps_verified,
+    "refuses": ps_refuses,
+}
+
+PS_BREAKAGES = {
+    "digests": lambda text: re.sub(r'"sha256" = "[0-9a-f]{64}"', '"sha256" = ""', text, count=1),
+    "verified": lambda text: text.replace(PS_HASHED, "(Get-Item -LiteralPath $dir_path)", 1),
+    "refuses": lambda text: re.sub(
+        r"(if \(\$calculated -ne \$expected\) \{\s*\n\s*)throw\b", r"\1Write-Warning", text, count=1
+    ),
+}
+
+
+def check(text, claims=CLAIMS):
     """Every claim, against one installer. Returns whether all of them held."""
     held = True
-    for name, claim in CLAIMS.items():
+    for name, claim in claims.items():
         ok, why = claim(text)
         print(f"  {'ok  ' if ok else 'FAIL'} {name:11} {why}")
         held &= ok
     return held
 
 
-def self_test(text):
+def self_test(text, claims=CLAIMS, breakages=BREAKAGES):
     """Each claim has to refuse a copy with that one property broken."""
     sound = True
-    for name, break_it in BREAKAGES.items():
+    for name, break_it in breakages.items():
         broken = break_it(text)
         if broken == text:
             print(f"  FAIL {name:11} the self-test could not break this claim")
             sound = False
             continue
-        ok, why = CLAIMS[name](broken)
+        ok, why = claims[name](broken)
         if ok:
             print(f"  FAIL {name:11} held against a copy with it broken — {why}")
             sound = False
@@ -187,11 +249,14 @@ def main(argv):
         return 2
     text = installer.read_text(encoding="utf-8", errors="replace")
 
+    claims, breakages = (
+        (PS_CLAIMS, PS_BREAKAGES) if installer.suffix == ".ps1" else (CLAIMS, BREAKAGES)
+    )
     print(f"the installer at {installer}:")
-    held = check(text)
+    held = check(text, claims)
     if testing:
         print("each claim against a copy with it broken:")
-        held &= self_test(text)
+        held &= self_test(text, claims, breakages)
     if not held:
         print("::error::the installer does not hold to what is claimed of it")
         return 1

@@ -13,7 +13,7 @@ Regenerating the file without running that recipe drops every patch at once, and
 the result is a workflow that reads as normal: it builds, it signs, it publishes.
 Nothing about it looks different until a release is already out.
 
-Seventeen claims are read from the tree, and each is a claim rather than a string:
+Nineteen claims are read from the tree, and each is a claim rather than a string:
 
   applied      the file carries each patch's output verbatim, comments included
   draft        every `gh release create` carries `--draft`
@@ -30,7 +30,8 @@ Seventeen claims are read from the tree, and each is a claim rather than a strin
   on-main      the plan job refuses a tagged commit that is not on `main`, before
                  anything is built
   installer-refuses
-               the global build rewrites the shell installer before uploading it
+               the global build rewrites the shell and PowerShell installers
+                 before uploading them
   global-attested
                the global build attests what it uploads, after the installer is
                  rewritten and before the upload, holding the grants that
@@ -38,6 +39,12 @@ Seventeen claims are read from the tree, and each is a claim rather than a strin
   superseded-runs-cancel
                a pull request pushed again cancels the run it replaces, and a tag
                  is grouped by its own run so a release is never cancelled
+  matrix-runs-bash
+               the platform builds run a step that names no shell under bash,
+                 which a Windows runner would otherwise run under PowerShell
+  matrix-checks-out-as-committed
+               the platform builds turn off Git's line-ending conversion before
+                 they check out, so a Windows runner builds the bytes committed
   bounded      every job carries the timeout bound_release_jobs.py gives it
   dispatch     a dispatch takes one input, the tag, and before anything is built
                  the plan job holds the name to the version-tag shape before
@@ -131,11 +138,19 @@ def claim_draft(workflow: dict, _cargo: dict) -> list[str]:
 
 
 def pinned_pair(step: dict) -> tuple[str | None, str | None, str | None]:
-    """The URL, the digest, and the name the step reads the digest under."""
+    """The URL, the digest, and the name the step reads the digest under: the one
+    named for the URL, `<NAME>_SHA256` beside `<NAME>_URL`."""
     env = step.get("env") or {}
-    url = next((v for k, v in env.items() if k.endswith("_URL")), None)
-    name = next((k for k in env if k.endswith("_SHA256")), None)
-    return url, env.get(name), name
+    key = next((k for k in env if k.endswith("_URL")), None)
+    if key is None:
+        return None, None, None
+    name = key.removesuffix("_URL") + "_SHA256"
+    return env[key], env.get(name), name
+
+
+# What compares a download with its digest: coreutils' and perl's `--check`, and
+# PowerShell's `Get-FileHash`.
+CHECKS = ("--check", "Get-FileHash")
 
 
 def claim_one_download(job: str, step: dict) -> list[str]:
@@ -153,9 +168,9 @@ def claim_one_download(job: str, step: dict) -> list[str]:
         return [f"{spot} downloads and runs a script with no URL and digest in its env"]
     if installers.PINNED.get(url) != digest:
         return [f"{spot} pins {url} to a digest that is not the one recorded for it"]
-    if f"${name}" not in run:
+    if f"${name}" not in run and f"$env:{name}" not in run:
         return [f"{spot} declares {name} and never reads it"]
-    if "--check" not in run:
+    if not any(check in run for check in CHECKS):
         return [f"{spot} reads {name} and never checks anything against it"]
     return []
 
@@ -367,6 +382,9 @@ ANCESTRY = "git merge-base --is-ancestor"
 ON_A_TAG = "${{ github.event_name == 'push' }}"
 REWRITES_THE_INSTALLER = "scripts/the_installer_refuses_what_it_cannot_check.py"
 
+# Every installer the release publishes.
+INSTALLERS = ("target/distrib/lemonfiber-installer.sh", "target/distrib/lemonfiber-installer.ps1")
+
 
 def claim_version_tag(workflow: dict, _cargo: dict) -> list[str]:
     # PyYAML reads the bare key `on` as the boolean true.
@@ -427,7 +445,12 @@ def claim_installer_refuses(workflow: dict, _cargo: dict) -> list[str]:
     ]
     if not uploads or rewrites[0] > uploads[0]:
         return ["the installer is rewritten after it is uploaded, so the upload is the unchecked one"]
-    return []
+    rewritten = job[rewrites[0]].get("run") or ""
+    return [
+        f"the global build uploads {installer} as `dist` wrote it"
+        for installer in INSTALLERS
+        if installer not in rewritten
+    ]
 
 
 ATTESTS = "actions/attest@"
@@ -634,6 +657,34 @@ def claim_superseded_runs_cancel(workflow: dict, _cargo: dict) -> list[str]:
     ]
 
 
+def claim_matrix_checks_out_as_committed(workflow: dict, _cargo: dict) -> list[str]:
+    job = (workflow.get("jobs") or {}).get("build-local-artifacts") or {}
+    for step in job.get("steps") or []:
+        if str(step.get("uses", "")).startswith("actions/checkout@"):
+            break
+        if installers.AS_COMMITTED in (step.get("run") or ""):
+            return []
+    return [
+        (
+            "build-local-artifacts checks out with Git's line-ending conversion left as "
+            "the runner sets it, which on Windows rewrites what the build holds to digests"
+        )
+    ]
+
+
+def claim_matrix_runs_bash(workflow: dict, _cargo: dict) -> list[str]:
+    job = (workflow.get("jobs") or {}).get("build-local-artifacts") or {}
+    shell = ((job.get("defaults") or {}).get("run") or {}).get("shell")
+    if shell == "bash":
+        return []
+    return [
+        (
+            "build-local-artifacts runs a step that names no shell under the runner's "
+            f"default ({shell!r} is set), which on Windows is PowerShell, and its steps are bash"
+        )
+    ]
+
+
 def unpinned(workflow_text: str) -> str:
     """One action put back on the moving tag `dist generate` reaches it by."""
     ref, (sha, version) = next(iter(PINNED.items()))
@@ -654,6 +705,7 @@ CLAIMS = {
     "applied": claim_applied,
     "draft": claim_draft,
     "installers": claim_installers,
+    "installers-on-windows": claim_installers,
     "pins": claim_pins,
     "pins-at-the-recorded-commit": claim_pins,
     "tag": claim_tag,
@@ -665,10 +717,13 @@ CLAIMS = {
     "on-main": claim_on_main,
     "on-main-behind-a-condition": claim_on_main,
     "installer-refuses": claim_installer_refuses,
+    "installer-refuses-on-windows": claim_installer_refuses,
     "global-attested": claim_global_attested,
     "global-attested-with-grants": claim_global_attested,
     "superseded-runs-cancel": claim_superseded_runs_cancel,
     "bounded": claim_bounded,
+    "matrix-runs-bash": claim_matrix_runs_bash,
+    "matrix-checks-out-as-committed": claim_matrix_checks_out_as_committed,
     "dispatch": claim_dispatch,
     "dispatch-names-a-version-tag-first": claim_dispatch,
     "dispatch-builds-the-tag": claim_dispatch_builds_the_tag,
@@ -736,6 +791,16 @@ BREAKS = {
     ),
     "superseded-runs-cancel": lambda w, c: (w.replace(superseded.GROUPED, superseded.SCOPED), c),
     "bounded": lambda w, c: (w.replace("    timeout-minutes: 120\n", "", 1), c),
+    "installer-refuses-on-windows": lambda w, c: (w.replace(" target/distrib/lemonfiber-installer.ps1", ""), c),
+    "matrix-runs-bash": lambda w, c: (
+        w.replace(installers.MATRIX_SHELL_VERIFIED, installers.MATRIX_SHELL_GENERATED),
+        c,
+    ),
+    "installers-on-windows": lambda w, c: (w.replace("Get-FileHash", "Get-Item"), c),
+    "matrix-checks-out-as-committed": lambda w, c: (
+        w.replace(installers.LONG_PATHS_VERIFIED, installers.LONG_PATHS_GENERATED),
+        c,
+    ),
     "dispatch": lambda w, c: (w.replace(main_builds.SOURCE, cut_from.ON_MAIN), c),
     "dispatch-names-a-version-tag-first": lambda w, c: (w.replace(f"          {NAME_CHECK}\n", ""), c),
     "dispatch-builds-the-tag": lambda w, c: (

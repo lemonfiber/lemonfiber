@@ -1,18 +1,16 @@
-//! Why no Windows binary ships, held where a gate can read it.
+//! What a Windows build waits on, held where a gate can read it.
 //!
-//! The reason was a sentence beside the target list in the workspace manifest, and
-//! a sentence there is a place nothing checks. Two things could happen quietly: a
-//! reason could be fixed and the target stay off, or a second reason could arrive
-//! and the sentence go on naming one.
+//! A sentence beside the target list in the workspace manifest is a place nothing
+//! checks. Two things could happen quietly: a reason could be fixed and the target stay
+//! off, or a second reason could arrive and the sentence go on naming one.
 //!
 //! So the reasons are a register, and the target list is held to it. A call this
 //! names and the source no longer makes is a blocker that has gone — which is news,
-//! because it may be the last one. A target added while anything is still named is
+//! because it may be the last one. A target listed while anything is still named is
 //! a build that would not compile.
 //!
 //! **Neither half is a claim about what the compiler accepts.** Only the compiler
-//! knows that, and asking it means a Windows toolchain and a target that does not
-//! build yet, which is a gate that is red by design. What this holds is the
+//! knows that, and the Windows job in `build.yml` asks it. What this holds is the
 //! narrower thing worth holding: that the account of why and the decision it
 //! justifies cannot drift apart.
 
@@ -34,14 +32,7 @@ struct Blocked {
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
 
 /// Everything a Windows build is waiting on.
-///
-/// This workspace's own: the Windows transport to the container engine is a named pipe
-/// rather than a socket, and nothing here has written that arm yet.
-const WAITING: &[Blocked] = &[Blocked {
-    at: "crates/lemonfiber-adapters/src/docker.rs",
-    call: "connect_with_unix",
-    why: "the engine is reached over a named pipe on Windows, and that arm is unwritten",
-}];
+const WAITING: &[Blocked] = &[];
 
 /// Every call the register names is one the source still makes.
 ///
@@ -51,11 +42,6 @@ const WAITING: &[Blocked] = &[Blocked {
 #[test]
 fn every_call_windows_waits_on_is_one_this_workspace_still_makes() {
     let root = workspace_root();
-    assert!(
-        !WAITING.is_empty(),
-        "nothing is waiting, so the target below is off for a reason nobody has written down"
-    );
-
     for Blocked { at, call, why } in WAITING {
         let Ok(source) = fs::read_to_string(root.join(at)) else {
             unreachable!("the register names {at}, which this workspace carries");
