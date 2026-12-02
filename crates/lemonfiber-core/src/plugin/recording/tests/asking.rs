@@ -114,6 +114,7 @@ pub(super) fn answering(wanted: &str) -> Arc<Fake> {
             "/api/v3/wanted/missing",
             vec![
                 Answer::served(401, "text/plain", "Unauthorized"),
+                Answer::served(401, "text/plain", "Unauthorized"),
                 Answer::served(200, "application/json; charset=utf-8", wanted),
             ],
         ),
@@ -206,7 +207,7 @@ async fn every_request_is_asked_of_one_fresh_container_after_its_first_run_and_w
         .into_iter()
         .filter(|one| one.url.ends_with("/api/v3/wanted/missing"))
         .collect();
-    assert_eq!(asked.len(), 2);
+    assert_eq!(asked.len(), 4);
     assert!(asked
         .iter()
         .all(|one| one.url.starts_with("http://127.0.0.1:49153/")));

@@ -178,7 +178,7 @@ fn checked(
         .zip(crate::plugin::rendered(taken).as_deref().and_then(read))
         .map_or_else(
             || Some(UNREAD.to_owned()),
-            |(held, taken)| parted(held, taken, varying),
+            |(held, taken)| parted(held, taken, varying, RETAKEN),
         );
     match (parting, unnoted) {
         (Some(how), _) => Took::Unreproduced {
@@ -195,19 +195,67 @@ const UNREAD: &str = "it is not JSON";
 /// What is said where the answer taken again holds its instants at other places.
 const MOVED_INSTANTS: &str = "the answer taken again holds its instants at other places";
 
-/// The most of a value said where a recording and what was taken again part.
+/// The most of a value said where two answers part.
 const SHOWN: usize = 240;
 
-/// Where the recording `held` parts from `taken`, in words, each place `varying` names
-/// held to its shape alone; nothing where it holds what was taken.
-fn parted(held: Value, taken: Value, varying: Varying<'_>) -> Option<String> {
+/// The two sides a parting is said between.
+#[derive(Debug, Clone, Copy)]
+struct Sides {
+    /// What the first side is called.
+    held: &'static str,
+    /// What the second side is called.
+    taken: &'static str,
+}
+
+/// A recording and the answer taken again.
+const RETAKEN: Sides = Sides {
+    held: "it",
+    taken: "the answer taken again",
+};
+
+/// One answer and the answer after it.
+const SETTLING: Sides = Sides {
+    held: "one answer",
+    taken: "the next",
+};
+
+/// Where a recording keeps its answer.
+const RESPONSE: &str = "response";
+
+/// Where `next` parts from the answer before it, `before`, in words, as a recording of
+/// `before` parts from `next` taken again; nothing where the two are alike, so the answer
+/// has settled.
+pub(super) fn unsettled(before: &Answer, next: &Answer, varying: Varying<'_>) -> Option<String> {
+    parted(
+        in_a_recording(before),
+        in_a_recording(next),
+        varying,
+        SETTLING,
+    )
+}
+
+/// `answer` where a recording keeps it.
+fn in_a_recording(answer: &Answer) -> Value {
+    Value::Object(
+        [(
+            RESPONSE.to_owned(),
+            serde_json::to_value(answer).unwrap_or_default(),
+        )]
+        .into_iter()
+        .collect(),
+    )
+}
+
+/// Where `held` parts from `taken`, in words naming each as `sides` does, each place
+/// `varying` names held to its shape alone; nothing where it holds what was taken.
+fn parted(held: Value, taken: Value, varying: Varying<'_>, sides: Sides) -> Option<String> {
     let ((held, held_at), (taken, taken_at)) = match (
         unvaried(held.clone(), varying),
         unvaried(taken.clone(), varying),
     ) {
         (Ok(held), Ok(taken)) => (held, taken),
         (Err(unshaped), _) | (_, Err(unshaped)) => {
-            return Some(unshaped.said(held, taken));
+            return Some(unshaped.said(held, taken, sides));
         }
     };
     if held_at != taken_at {
@@ -215,9 +263,11 @@ fn parted(held: Value, taken: Value, varying: Varying<'_>) -> Option<String> {
     }
     apart(&held, &taken).map(|place| {
         format!(
-            "at {} it holds {} where the answer taken again holds {}",
+            "at {} {} holds {} where {} holds {}",
             crate::text::plain(&place),
+            sides.held,
             shown(&place, held),
+            sides.taken,
             shown(&place, taken)
         )
     })
@@ -233,15 +283,16 @@ struct Unshaped<'v> {
 }
 
 impl Unshaped<'_> {
-    /// The refusal, naming the place, its declared shape, and what the recording `held`
-    /// and the answer `taken` again each hold there.
-    fn said(&self, held: Value, taken: Value) -> String {
+    /// The refusal, naming the place, its declared shape, and what `held` and `taken` each
+    /// hold there, each named as `sides` names it.
+    fn said(&self, held: Value, taken: Value, sides: Sides) -> String {
         format!(
-            "at {}, which its request declares varying as {}, it holds {} where the answer \
-             taken again holds {}",
+            "at {}, which its request declares varying as {}, {} holds {} where {} holds {}",
             crate::text::plain(&self.place),
             crate::text::plain(self.shape),
+            sides.held,
             shown(&self.place, held),
+            sides.taken,
             shown(&self.place, taken)
         )
     }

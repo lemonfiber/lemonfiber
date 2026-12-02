@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use super::{checked, Varying};
+use super::{checked, unsettled, Varying};
 use crate::plugin::recorded::{Answer, Asked, Of, Recording};
 use crate::plugin::recording::Took;
 
@@ -365,4 +365,81 @@ fn a_refusal_shows_nothing_a_terminal_obeys() {
     ));
     assert!(!said.contains('\u{9b}'), "{said}");
     assert!(said.contains("it holds \"1.43.42J\""), "{said}");
+}
+
+/// The answer `/identity` gave with `status` and `json`.
+fn gave(status: u16, json: Value) -> Answer {
+    Answer {
+        status,
+        json: Some(json),
+        ..Answer::default()
+    }
+}
+
+#[test]
+fn an_answer_alike_the_one_before_it_has_settled() {
+    let varies: BTreeMap<String, String> = [(PLACE.to_owned(), "[0-9a-f]{40}".to_owned())].into();
+    assert_eq!(
+        unsettled(
+            &gave(200, answering(FIRST, "1.43.4")),
+            &gave(200, answering(SECOND, "1.43.4")),
+            Varying::declared(&varies),
+        ),
+        None
+    );
+}
+
+#[test]
+fn an_answer_parting_from_the_one_before_it_is_named_where_it_parts() {
+    let none = BTreeMap::new();
+    assert_eq!(
+        unsettled(
+            &gave(503, answering(FIRST, "1.43.4")),
+            &gave(200, answering(FIRST, "1.43.4")),
+            Varying::declared(&none),
+        ),
+        Some("at /response/status one answer holds 503 where the next holds 200".to_owned())
+    );
+    assert_eq!(
+        unsettled(
+            &gave(200, answering(FIRST, "1.43.4")),
+            &gave(200, answering(SECOND, "1.43.4")),
+            Varying::declared(&none),
+        ),
+        Some(format!(
+            "at /response/json/MediaContainer/machineIdentifier one answer holds \"{FIRST}\" \
+             where the next holds \"{SECOND}\""
+        ))
+    );
+}
+
+#[test]
+fn an_answer_out_of_a_declared_shape_has_not_settled() {
+    let varies: BTreeMap<String, String> = [(
+        "/Setting/1/enumValues".to_owned(),
+        "^[0-9]+:[A-Za-z]+$".to_owned(),
+    )]
+    .into();
+    let short = json!({ "Setting": [{ "id": "A" }] });
+    let whole = json!({ "Setting": [{ "id": "A" }, { "id": "B", "enumValues": "0:Public" }] });
+    assert_eq!(
+        unsettled(
+            &gave(200, short),
+            &gave(200, whole.clone()),
+            Varying::declared(&varies)
+        ),
+        Some(
+            "at /response/json/Setting/1/enumValues, which its request declares varying as \
+             ^[0-9]+:[A-Za-z]+$, one answer holds nothing where the next holds \"0:Public\""
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        unsettled(
+            &gave(200, whole.clone()),
+            &gave(200, whole),
+            Varying::declared(&varies)
+        ),
+        None
+    );
 }

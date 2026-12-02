@@ -260,6 +260,7 @@ impl Asking<'_> {
                     .map_err(|why| Faulted::new("claim", why, made.clone()))?,
             );
         }
+        let scrub = Scrub::of(&made, Some(self.served)).and_served(self.fronting);
         let mut upstream = Vec::new();
         for item in items {
             let step = format!("asking {}", item.named);
@@ -270,7 +271,7 @@ impl Asking<'_> {
                     made.clone(),
                 )
             })?;
-            let answer = answered(reached.upstream.as_ref(), port, item)
+            let answer = answered(reached.upstream.as_ref(), port, item, &scrub)
                 .await
                 .map_err(|why| Faulted::new(&step, why, made.clone()))?;
             upstream.push(answer);
