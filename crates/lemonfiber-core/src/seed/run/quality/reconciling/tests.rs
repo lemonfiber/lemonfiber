@@ -282,7 +282,15 @@ async fn a_sync_or_curator_that_does_not_answer_is_left_unwritten_saying_why() {
 
 #[tokio::test]
 async fn a_sync_taking_the_preset_up_only_once_it_restarts_is_restarted_once_or_said_not_to_be() {
-    let restarting = || answering(50, vec![("/apply", Answer::reply(200, r#""on-restart""#))]);
+    let restarting = || {
+        answering(
+            50,
+            vec![
+                ("/apply", Answer::reply(200, r#""on-restart""#)),
+                ("/lemonfiber/adapter/v1/ready", Answer::reply(200, "true")),
+            ],
+        )
+    };
     let http = restarting();
     let ctx = machine("reconciling-restart", Arc::clone(&http), false);
 
@@ -302,12 +310,20 @@ async fn a_sync_taking_the_preset_up_only_once_it_restarts_is_restarted_once_or_
             program: "docker".to_owned(),
         },
     )));
+    let keyless = crate::test_support::curators::FILM.installed();
+    if let Some(installed) = &keyless {
+        crate::settings::forgotten(&stuck, installed);
+    }
 
     let unrestarted = reconcile(&stuck).await;
 
-    assert!(!unrestarted.is_empty());
+    assert!(keyless.is_some());
+    let (unwritten, refused): (Vec<_>, Vec<_>) =
+        unrestarted.iter().partition(|one| one.applied.is_none());
+    assert_eq!(unwritten.len(), 1, "{unrestarted:?}");
+    assert!(!refused.is_empty(), "{unrestarted:?}");
     assert!(
-        unrestarted.iter().all(|one| matches!(
+        refused.iter().all(|one| matches!(
             &one.applied,
             Some(SyncApplied::Refused { why }) if why.contains("starts again")
         )),
@@ -353,6 +369,33 @@ async fn a_journal_that_cannot_be_written_stops_the_write() {
         &one.applied,
         Some(SyncApplied::Refused { why }) if why.contains("could not be journalled")
     )));
+    assert_eq!(asked(&http, "/apply"), 0);
+}
+
+#[tokio::test]
+async fn a_stack_with_nowhere_to_journal_writes_nothing() {
+    let http = answering(50, Vec::new());
+    let mut ctx = machine("reconciling-nowhere", Arc::clone(&http), false);
+    let Some((_, _, fillers)) = crate::seed::run::managed(&ctx) else {
+        unreachable!("the machine is managed");
+    };
+    ctx.settings.stack_dir = None;
+
+    let synced = reconciled(
+        &ctx,
+        &fillers,
+        &Selection::everywhere(Preset::default_preset()),
+    )
+    .await;
+
+    assert!(!synced.is_empty());
+    assert!(
+        synced.iter().all(|one| matches!(
+            &one.applied,
+            Some(SyncApplied::Refused { why }) if why == super::NOWHERE
+        )),
+        "{synced:?}"
+    );
     assert_eq!(asked(&http, "/apply"), 0);
 }
 
