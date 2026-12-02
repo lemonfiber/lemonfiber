@@ -1,7 +1,8 @@
 use std::cell::RefCell;
+use std::sync::Arc;
 
 use lemonfiber_core::app::plugins::MoveOffered;
-use lemonfiber_core::app::{Command, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Waiting};
 use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::update::run::{Asked, Report};
 use lemonfiber_core::update::Change;
@@ -162,29 +163,101 @@ fn a_move_in_place_alone_is_asked() {
     );
 }
 
-/// What `answered` makes of `asked`, with `interactive` saying whether anybody is at a
-/// terminal, and every question it put.
-async fn answering(asked: Asked, interactive: bool) -> (Option<Command>, Vec<String>) {
-    let ctx = lemonfiber_testing::a_context()
-        .build()
-        .with_images(Pulled::unreachable("no engine here"));
+/// Where an update is answered: whether it is machine-readable and whether anybody is at
+/// a terminal.
+#[derive(Clone, Copy)]
+struct Where {
+    /// Whether the run answers in machine-readable form.
+    json: bool,
+    /// Whether anybody is at a terminal to ask.
+    at_a_terminal: bool,
+}
+
+/// A run in words with somebody at a terminal.
+const AT_A_TERMINAL: Where = Where {
+    json: false,
+    at_a_terminal: true,
+};
+
+/// A context over the stack this repository carries, its images those of `images`.
+fn holding(images: Arc<Pulled>) -> Ctx {
+    lemonfiber_testing::a_context().build().with_images(images)
+}
+
+/// A context whose stack stands behind the curator's pin, so a rehearsal has a step.
+fn behind() -> Ctx {
+    holding(Pulled::holding(vec![Pulled::image(
+        "lscr.io/linuxserver/sonarr:4.0.14",
+        1,
+        &["lemonfiber"],
+    )]))
+}
+
+/// What `answered` makes of `asked` against `ctx`, answered from `at`, every question
+/// answered yes, and every question it put.
+async fn answering(ctx: &Ctx, asked: Asked, at: Where) -> (Result<Command, ()>, Vec<String>) {
     let put = RefCell::new(Vec::new());
     let ask = |question: &str| {
         put.borrow_mut().push(question.to_owned());
         "y".to_owned()
     };
-    let command = answered(&ctx, asked, interactive, &ask).await.ok();
+    let command = answered(ctx, asked, at.json, at.at_a_terminal, &ask)
+        .await
+        .map_err(|_| ());
     (command, put.into_inner())
 }
 
-/// With nobody at a terminal the update stays the rehearsal it was typed as: nothing is
-/// asked, confirmed or approved.
+/// At a terminal, a stack behind its pins is asked to take the steps, and the yes takes
+/// them with the offer the rehearsal showed.
 #[tokio::test]
-async fn a_run_with_nobody_at_a_terminal_stays_a_rehearsal() {
-    let (command, put) = answering(bare(), false).await;
+async fn a_step_on_offer_at_a_terminal_is_asked_and_takes_the_offer_shown() {
+    let ctx = behind();
+    let shown = match dispatch(Command::Update(bare()), &ctx).await {
+        Ok(Outcome::Update(report)) => Some(report.offer),
+        _ => None,
+    };
 
-    assert_eq!(command, Some(Command::Update(bare())));
-    assert!(put.is_empty(), "{put:?}");
+    let (command, put) = answering(&ctx, bare(), AT_A_TERMINAL).await;
+
+    assert!(shown.is_some(), "the rehearsal was refused");
+    assert_eq!(put, [ASK_TO_UPDATE]);
+    assert_eq!(
+        command,
+        Ok(Command::Update(Asked {
+            confirm: true,
+            offer: shown,
+            ..bare()
+        }))
+    );
+}
+
+/// A machine-readable run, a run with nobody at a terminal and a rehearsal each stay the
+/// update they were typed as, with a step on offer: nothing is asked, confirmed or
+/// approved.
+#[tokio::test]
+async fn a_run_nobody_can_answer_stays_as_typed() {
+    for (ctx, at) in [
+        (
+            behind(),
+            Where {
+                json: true,
+                at_a_terminal: true,
+            },
+        ),
+        (
+            behind(),
+            Where {
+                json: false,
+                at_a_terminal: false,
+            },
+        ),
+        (behind().rehearsing(), AT_A_TERMINAL),
+    ] {
+        let (command, put) = answering(&ctx, bare(), at).await;
+
+        assert_eq!(command, Ok(Command::Update(bare())));
+        assert!(put.is_empty(), "{put:?}");
+    }
 }
 
 /// A run that typed its yes, its offer or an approval goes ahead as typed, and nothing it
@@ -205,9 +278,9 @@ async fn a_typed_answer_is_asked_nothing_and_approves_only_what_it_typed() {
             ..bare()
         },
     ] {
-        let (command, put) = answering(typed.clone(), true).await;
+        let (command, put) = answering(&behind(), typed.clone(), AT_A_TERMINAL).await;
 
-        assert_eq!(command, Some(Command::Update(typed)));
+        assert_eq!(command, Ok(Command::Update(typed)));
         assert!(put.is_empty(), "{put:?}");
     }
 }
@@ -216,28 +289,23 @@ async fn a_typed_answer_is_asked_nothing_and_approves_only_what_it_typed() {
 /// nothing.
 #[tokio::test]
 async fn a_stack_on_every_pin_is_shown_and_asked_nothing_at_a_terminal() {
-    let ctx = lemonfiber_testing::a_context()
-        .build()
-        .with_images(Pulled::holding(Vec::new()));
-    let put = RefCell::new(Vec::new());
-    let ask = |question: &str| {
-        put.borrow_mut().push(question.to_owned());
-        "y".to_owned()
-    };
+    let ctx = holding(Pulled::holding(Vec::new()));
 
-    let answered = answered(&ctx, bare(), true, &ask).await;
+    let (command, put) = answering(&ctx, bare(), AT_A_TERMINAL).await;
 
-    assert!(answered.is_err(), "{answered:?}");
-    assert!(put.into_inner().is_empty());
+    assert!(command.is_err(), "{command:?}");
+    assert!(put.is_empty(), "{put:?}");
 }
 
 /// At a terminal, a rehearsal that is refused is answered as the update typed, which
 /// says why, and nothing is asked.
 #[tokio::test]
 async fn a_refused_rehearsal_at_a_terminal_is_answered_as_typed() {
-    let (command, put) = answering(bare(), true).await;
+    let ctx = holding(Pulled::unreachable("no engine here"));
 
-    assert_eq!(command, Some(Command::Update(bare())));
+    let (command, put) = answering(&ctx, bare(), AT_A_TERMINAL).await;
+
+    assert_eq!(command, Ok(Command::Update(bare())));
     assert!(put.is_empty(), "{put:?}");
 }
 

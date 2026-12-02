@@ -337,8 +337,10 @@ pub(crate) async fn updating(
     asked: lemonfiber_core::update::run::Asked,
     json: bool,
 ) -> Result<Command, ExitCode> {
-    let interactive = !json && !ctx.dry_run && Console.interactive();
-    crate::updating::answered(ctx, asked, interactive, &|question| Keyboard.ask(question)).await
+    crate::updating::answered(ctx, asked, json, Console.interactive(), &|question| {
+        Keyboard.ask(question)
+    })
+    .await
 }
 
 /// A start answering nothing, which writes and starts nothing and says what is on offer.

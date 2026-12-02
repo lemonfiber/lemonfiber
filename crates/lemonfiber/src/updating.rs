@@ -35,8 +35,9 @@ pub(crate) enum Agreed {
     No,
 }
 
-/// The update `asked` names, answered at `ask` where `interactive` says there is one to
-/// ask and nothing of the answer was typed.
+/// The update `asked` names, answered at `ask` where `at_a_terminal` says somebody is
+/// there, the run is neither machine-readable (`json`) nor a rehearsal, and nothing of
+/// the answer was typed.
 ///
 /// A rehearsal that is refused is answered as the update typed, which says why.
 ///
@@ -46,10 +47,11 @@ pub(crate) enum Agreed {
 pub(crate) async fn answered(
     ctx: &Ctx,
     asked: Asked,
-    interactive: bool,
+    json: bool,
+    at_a_terminal: bool,
     ask: &dyn Fn(&str) -> String,
 ) -> Result<Command, ExitCode> {
-    if !interactive || typed(&asked) {
+    if json || ctx.dry_run || !at_a_terminal || typed(&asked) {
         return Ok(Command::Update(asked));
     }
     let Ok(Outcome::Update(report)) = dispatch(Command::Update(asked.clone()), ctx).await else {
