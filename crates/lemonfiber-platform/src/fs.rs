@@ -87,10 +87,10 @@ pub fn unfollowed_unwaiting(options: &mut OpenOptions) -> &mut OpenOptions {
     flagged(options, true)
 }
 
-/// Whether two readings are of one file.
+/// Whether the file `file` holds is the one `path` names, through any link on the way.
 #[must_use]
-pub fn same_file(one: &Metadata, other: &Metadata) -> bool {
-    same(one, other)
+pub fn same_file(file: &File, path: &Path) -> bool {
+    same(file, path)
 }
 
 #[cfg(unix)]
@@ -274,28 +274,39 @@ pub fn hand_over(_at: &Path, _uid: u32, _gid: u32) -> io::Result<()> {
     Ok(())
 }
 
-/// The volume the file `meta` reads sits on, as its device number: the number that
-/// changes when the same path resolves to a different mount.
+/// The volume the file at `at`, read as `meta`, sits on, as its device number: the number
+/// that changes when the same path resolves to a different mount.
 #[cfg(unix)]
 #[must_use]
-pub fn volume(meta: &Metadata) -> u64 {
+pub fn volume(_at: &Path, meta: &Metadata) -> Option<u64> {
     use std::os::unix::fs::MetadataExt as _;
-    meta.dev()
+    Some(meta.dev())
 }
 
-/// The volume, where there is no device number to read: every present path reads as
-/// the same one, so a watch notices a path disappearing but not a mount being swapped
-/// beneath it.
-#[cfg(not(unix))]
+/// The volume the file at `at`, read as `meta`, sits on, as its serial number: the number
+/// that changes when the same path resolves to a different volume. Nothing where the file
+/// cannot be asked, which says nothing about whether the volume is still there.
+#[cfg(windows)]
 #[must_use]
-pub fn volume(_meta: &Metadata) -> u64 {
-    0
+pub fn volume(at: &Path, meta: &Metadata) -> Option<u64> {
+    windows::of_path(at, meta.file_type().is_symlink())
+        .ok()
+        .map(|read| read.volume_serial_number())
 }
 
-/// The file `meta` reads, as Unix numbers it: its inode and how many names point at it.
+/// The volume, where there is no number to read: every present path reads as the same
+/// one, so a watch notices a path disappearing but not a mount being swapped beneath it.
+#[cfg(not(any(unix, windows)))]
+#[must_use]
+pub fn volume(_at: &Path, _meta: &Metadata) -> Option<u64> {
+    Some(0)
+}
+
+/// The file at `at`, read as `meta`, as Unix numbers it: its inode and how many names
+/// point at it.
 #[cfg(unix)]
 #[must_use]
-pub fn numbered(meta: &Metadata) -> Numbered {
+pub fn numbered(_at: &Path, meta: &Metadata) -> Numbered {
     use std::os::unix::fs::MetadataExt as _;
     Numbered {
         file: meta.ino(),
@@ -303,38 +314,49 @@ pub fn numbered(meta: &Metadata) -> Numbered {
     }
 }
 
-/// The file `meta` reads, as Windows numbers it: its file index, and its link count
-/// where the filesystem supplies one.
+/// The file at `at`, read as `meta`, as Windows numbers it: its file index and how many
+/// names point at it, of the link itself where `meta` reads a link.
 ///
-/// A filesystem that reports no index leaves nothing to compare, which the caller
-/// reads as being unable to confirm a link rather than as a failure to make one.
+/// A file that cannot be asked leaves nothing to compare, which the caller reads as being
+/// unable to confirm a link rather than as a failure to make one.
 #[cfg(windows)]
 #[must_use]
-pub fn numbered(meta: &Metadata) -> Numbered {
-    use std::os::windows::fs::MetadataExt as _;
-    Numbered {
-        file: meta.file_index().unwrap_or_default(),
-        links: u64::from(meta.number_of_links().unwrap_or_default()),
-    }
+pub fn numbered(at: &Path, meta: &Metadata) -> Numbered {
+    windows::of_path(at, meta.file_type().is_symlink()).map_or(
+        Numbered { file: 0, links: 0 },
+        |read| Numbered {
+            file: read.file_index(),
+            links: read.number_of_links(),
+        },
+    )
 }
 
 #[cfg(unix)]
-fn same(one: &Metadata, other: &Metadata) -> bool {
+fn same(file: &File, path: &Path) -> bool {
     use std::os::unix::fs::MetadataExt as _;
-    one.dev() == other.dev() && one.ino() == other.ino()
+    match (file.metadata(), std::fs::metadata(path)) {
+        (Ok(one), Ok(other)) => one.dev() == other.dev() && one.ino() == other.ino(),
+        _ => false,
+    }
 }
 
 #[cfg(windows)]
-fn same(one: &Metadata, other: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt as _;
-    one.volume_serial_number() == other.volume_serial_number()
-        && one.file_index() == other.file_index()
-        && one.file_index().is_some()
+fn same(file: &File, path: &Path) -> bool {
+    match (windows::of_file(file), windows::of_path(path, false)) {
+        (Ok(one), Ok(other)) => {
+            one.volume_serial_number() == other.volume_serial_number()
+                && one.file_index() == other.file_index()
+        }
+        _ => false,
+    }
 }
 
 #[cfg(not(any(unix, windows)))]
-fn same(one: &Metadata, other: &Metadata) -> bool {
-    one.len() == other.len()
+fn same(file: &File, path: &Path) -> bool {
+    match (file.metadata(), std::fs::metadata(path)) {
+        (Ok(one), Ok(other)) => one.len() == other.len(),
+        _ => false,
+    }
 }
 
 /// Make a link at `link` to the directory `original`.
@@ -356,6 +378,9 @@ pub fn link_directory(original: &Path, link: &Path) -> io::Result<()> {
 pub fn link_directory(_original: &Path, _link: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
+
+#[cfg(windows)]
+mod windows;
 
 #[cfg(test)]
 mod tests;

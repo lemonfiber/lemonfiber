@@ -35,29 +35,13 @@ const WINDOWS: &str = "x86_64-pc-windows-msvc";
 
 /// Everything a Windows build is waiting on.
 ///
-/// Two kinds, and the difference decides who can clear each. The first two are
-/// stable-compiler gaps: the calls exist, and reaching them means a compiler
-/// feature nobody outside the toolchain can turn on. The third is this workspace's
-/// own: the Windows transport is a named pipe rather than a socket, and nothing
-/// here has written that arm yet.
-const WAITING: &[Blocked] = &[
-    Blocked {
-        at: "crates/lemonfiber-platform/src/fs.rs",
-        call: "file_index",
-        why: "behind an unstable compiler feature, so no stable toolchain has it; it numbers a \
-              file and tells an opened file from the one its name resolves to",
-    },
-    Blocked {
-        at: "crates/lemonfiber-platform/src/fs.rs",
-        call: "number_of_links",
-        why: "behind the same unstable feature as the index beside it",
-    },
-    Blocked {
-        at: "crates/lemonfiber-adapters/src/docker.rs",
-        call: "connect_with_unix",
-        why: "the engine is reached over a named pipe on Windows, and that arm is unwritten",
-    },
-];
+/// This workspace's own: the Windows transport to the container engine is a named pipe
+/// rather than a socket, and nothing here has written that arm yet.
+const WAITING: &[Blocked] = &[Blocked {
+    at: "crates/lemonfiber-adapters/src/docker.rs",
+    call: "connect_with_unix",
+    why: "the engine is reached over a named pipe on Windows, and that arm is unwritten",
+}];
 
 /// Every call the register names is one the source still makes.
 ///

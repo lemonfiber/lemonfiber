@@ -171,8 +171,7 @@ fn standing(file: &std::fs::File, path: &Path, within: &Path) -> Standing {
     ) else {
         return Standing::Gone;
     };
-    let named = std::fs::metadata(&resolved);
-    let plain = opened.is_file() && named.is_ok_and(|named| fs::same_file(&opened, &named));
+    let plain = opened.is_file() && fs::same_file(file, &resolved);
     if plain && resolved.starts_with(&root) {
         Standing::Plain
     } else {

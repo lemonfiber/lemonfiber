@@ -12,12 +12,19 @@ license-file = "../../LICENSE"
 publish = false
 
 # The standard library, and beneath it on Unix the platform's own flags and the
-# directory-handle calls. Nothing of ours, so every crate of the workspace may reach it.
+# directory-handle calls, and on Windows how the system numbers a file. Nothing of ours,
+# so every crate of the workspace may reach it.
 [target.'cfg(unix)'.dependencies]
 # The flags that refuse to open a file through a link or to wait on a pipe.
 libc = { workspace = true }
 # Making, opening and renaming beneath a directory through its own handle.
 rustix = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+# Asking the system for a file's volume serial, index and link count.
+winapi-util = { workspace = true }
+# The flags that open a file to ask only that, a link itself where asked.
+windows-sys = { workspace = true }
 
 [lints]
 workspace = true

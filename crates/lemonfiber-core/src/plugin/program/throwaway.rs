@@ -448,12 +448,10 @@ fn read(at: &Path, top: &Path, named: &str, room: u64) -> Result<Vec<u8>, String
     let read = unfollowed(at).and_then(|file| {
         let kinds = file.metadata().and_then(|kind| {
             std::fs::canonicalize(top).and_then(|inside| {
-                std::fs::canonicalize(at).and_then(|resolved| {
-                    std::fs::metadata(&resolved).map(|named_kind| {
-                        kind.is_file()
-                            && resolved.starts_with(inside)
-                            && fs::same_file(&kind, &named_kind)
-                    })
+                std::fs::canonicalize(at).map(|resolved| {
+                    kind.is_file()
+                        && resolved.starts_with(inside)
+                        && fs::same_file(&file, &resolved)
                 })
             })
         });
