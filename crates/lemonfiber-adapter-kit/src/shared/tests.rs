@@ -2,7 +2,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::PathBuf;
 
-use super::{listed, Shared, SharedName, Unshared, LARGEST};
+use super::{listed, Listing, Shared, SharedName, Unshared, LARGEST};
 
 /// A directory of its own, and one beside it the upstream would like written, both
 /// removed when dropped.
@@ -426,6 +426,34 @@ async fn a_directory_lists_each_plain_file_in_order_passing_over_links_and_direc
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_directory_lists_each_directory_in_it_in_order_passing_over_links_and_files() {
+    let directories = Directories::new("directories");
+    let within = directories.shared.join("cf");
+    let _ = std::fs::create_dir_all(within.join("streaming"));
+    let _ = std::fs::create_dir_all(within.join("anime"));
+    let _ = std::fs::write(within.join("x265.json"), "{}");
+    let _ = symlink(&directories.outside, within.join("planted"));
+    let _ = std::fs::create_dir_all(within.join(".cf.writing"));
+    let shared = Shared::at(&directories.shared).beneath(named("cf"));
+
+    assert_eq!(
+        shared.directories().await.as_deref().map(shown),
+        Ok(vec!["anime", "streaming"])
+    );
+    assert_eq!(
+        shared.beneath(named("absent")).directories().await,
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        listed(&within, &[], 1, Listing::Directories),
+        Err(Unshared::Failed(
+            within.display().to_string(),
+            "it holds more than 1 names".to_owned()
+        ))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_directory_that_is_not_there_lists_nothing_and_a_link_in_its_place_is_refused() {
     let directories = Directories::new("unlisted");
     let _ = symlink(&directories.outside, directories.shared.join("linked"));
@@ -449,11 +477,13 @@ fn a_directory_holding_more_names_than_the_most_is_refused_naming_it() {
     }
 
     assert_eq!(
-        listed(&directories.shared, &[], 3).as_deref().map(shown),
+        listed(&directories.shared, &[], 3, Listing::Files)
+            .as_deref()
+            .map(shown),
         Ok(vec!["one", "three", "two"])
     );
     assert_eq!(
-        listed(&directories.shared, &[], 2),
+        listed(&directories.shared, &[], 2, Listing::Files),
         Err(Unshared::Failed(
             directories.shared.display().to_string(),
             "it holds more than 2 names".to_owned()

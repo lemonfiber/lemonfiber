@@ -5,6 +5,7 @@
 //!
 //! And a release's score explained from the curator's own answers.
 
+use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::proving::{
@@ -54,20 +55,20 @@ pub(crate) async fn reconciled(
             let mut masking = secrets.clone();
             masking.push(asked.api_key.clone());
             let catalogued = adapter.intended(&asked).await;
-            let (held, intended) = match read_one(ctx, fillers, curator, catalogued, &masking).await
-            {
-                Ok(read) => read,
-                Err((standing, why)) => {
-                    ours.push(unproved(curator, media_type, standing, why, ctx));
-                    continue;
-                }
-            };
+            let (held, intended, curate) =
+                match read_one(ctx, fillers, curator, catalogued, &masking).await {
+                    Ok(read) => read,
+                    Err((standing, why)) => {
+                        ours.push(unproved(curator, media_type, standing, why, ctx));
+                        continue;
+                    }
+                };
             let mine = read_kept(ctx).get(&curator.id).copied().unwrap_or_default();
             let account = held_to(ctx, curator, media_type.clone(), &held, &intended, mine);
             let asking = Asking {
                 ctx,
-                fillers,
                 adapter: &adapter,
+                curate: &curate,
                 curator,
                 profiled: &asked,
                 masking: &masking,
@@ -111,10 +112,10 @@ pub(crate) async fn reconciled(
 struct Asking<'a> {
     /// The run asking.
     ctx: &'a Ctx,
-    /// Every filler, the curator among them.
-    fillers: &'a Fillers,
     /// The sync, over `quality.sync`.
     adapter: &'a sync::Adapter,
+    /// The curator, over `library.curate`.
+    curate: &'a curate::Adapter,
     /// The curator.
     curator: &'a Filler,
     /// The curator as the sync is asked about it.
@@ -190,23 +191,12 @@ impl Asking<'_> {
     /// Each custom format named in `removed` taken off the curator by the id it holds it
     /// under, or why one was not.
     async fn pruned(&self, removed: &[String], held: &Scored) -> Result<(), String> {
-        if removed.is_empty() {
-            return Ok(());
-        }
-        let Some(curate) =
-            super::super::curating::curated(self.ctx, self.fillers, self.curator).await
-        else {
-            return Err(format!(
-                "the preset was written, and {} cannot be asked to remove a custom format",
-                self.curator.name
-            ));
-        };
         for format in held
             .formats
             .iter()
             .filter(|format| removed.contains(&format.name))
         {
-            if let Err(failure) = curate.remove_custom_format(format.id).await {
+            if let Err(failure) = self.curate.remove_custom_format(format.id).await {
                 return Err(format!(
                     "the preset was written, and removing the custom format {} failed: {}",
                     format.name,

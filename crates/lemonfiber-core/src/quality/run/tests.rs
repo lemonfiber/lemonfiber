@@ -350,3 +350,18 @@ async fn only_an_answer_to_a_choice_says_it_shapes_future_acquisitions_alone() {
     assert!(super::CHANGES.contains("Nothing already in the library changes"));
     assert_eq!(shown.changes, None);
 }
+
+#[tokio::test]
+async fn a_sync_on_a_machine_with_no_stack_reconciles_nothing_and_a_rehearsed_one_would_sync() {
+    let synced = run(&ctx(None, Environment::LinuxNative), QualityAction::Sync).await;
+    let rehearsed = run(
+        &ctx(None, Environment::LinuxNative).rehearsing(),
+        QualityAction::Sync,
+    )
+    .await;
+
+    assert_eq!(synced.disposition, Disposition::Synced);
+    assert!(synced.sync.is_empty());
+    assert_eq!(rehearsed.disposition, Disposition::WouldSync);
+    assert!(rehearsed.sync.is_empty());
+}

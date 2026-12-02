@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::{holding, keyed, syncer, Ctx, Holding};
@@ -55,7 +56,9 @@ pub(crate) async fn proved(
             let catalogued = adapter.intended(&asked).await;
             let mine = kept.get(&curator.id).copied().unwrap_or_default();
             let account = match read_one(ctx, fillers, curator, catalogued, &secrets).await {
-                Ok((held, intended)) => held_to(ctx, curator, media_type, &held, &intended, mine),
+                Ok((held, intended, _)) => {
+                    held_to(ctx, curator, media_type, &held, &intended, mine)
+                }
                 Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
             };
             if account.state == SyncState::InSync {
@@ -143,15 +146,16 @@ pub(super) fn held_to(
     }
 }
 
-/// The curator's answer and the catalogue's, or where the sync stands without them and
-/// why, anything the sync said masked against `secrets`.
+/// The curator's answer, the catalogue's and the client the curator answered through, or
+/// where the sync stands without them and why, anything the sync said masked against
+/// `secrets`.
 pub(super) async fn read_one(
     ctx: &Ctx,
     fillers: &Fillers,
     curator: &Filler,
     catalogued: Result<Catalogued, Failure>,
     secrets: &[String],
-) -> Result<(Scored, Intended), (SyncState, String)> {
+) -> Result<(Scored, Intended, curate::Adapter), (SyncState, String)> {
     let intended = match catalogued {
         Ok(Catalogued::Read { intended }) => intended,
         Ok(Catalogued::Unreadable { why }) => {
@@ -187,7 +191,7 @@ pub(super) async fn read_one(
         ));
     };
     match curate.custom_formats().await {
-        Ok(held) => Ok((held, intended)),
+        Ok(held) => Ok((held, intended, curate)),
         Err(Failure::Unsupported { .. }) => Err((
             SyncState::Unconfigured,
             format!(

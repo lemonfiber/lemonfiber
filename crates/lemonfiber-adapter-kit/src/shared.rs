@@ -14,8 +14,9 @@
 //! the upstream keeps in a directory of its own beneath the shared one is reached by
 //! naming each directory on the way, and each is opened through the handle of the one
 //! above it, refusing a link there. A directory is listed through its handle too: only
-//! the names of plain files with one name are given, each looked at without following a
-//! link, and the list is bounded. When a file was last written is looked at the same way,
+//! the names of plain files with one name are given, or asked for the directories in it,
+//! only those of directories, each looked at without following a link, so a link is
+//! never among them, and the list is bounded. When a file was last written is looked at the same way,
 //! refusing anything but a plain file with one name.
 
 use std::io::{Read as _, Write as _};
@@ -199,9 +200,48 @@ impl Shared {
     pub async fn names(&self) -> Result<Vec<SharedName>, Unshared> {
         let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
         let shown = directory.display().to_string();
-        tokio::task::spawn_blocking(move || listed(&directory, &beneath, MOST_NAMES))
-            .await
-            .map_err(failed(&shown))?
+        tokio::task::spawn_blocking(move || {
+            listed(&directory, &beneath, MOST_NAMES, Listing::Files)
+        })
+        .await
+        .map_err(failed(&shown))?
+    }
+
+    /// The name of each directory in this directory, in order, or none where no directory
+    /// on the way to it is there, following no link; a link, a file or anything else in it
+    /// is passed over.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way is a link, the directory holds more than
+    /// [`MOST_NAMES`] directories, or a step fails.
+    pub async fn directories(&self) -> Result<Vec<SharedName>, Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let shown = directory.display().to_string();
+        tokio::task::spawn_blocking(move || {
+            listed(&directory, &beneath, MOST_NAMES, Listing::Directories)
+        })
+        .await
+        .map_err(failed(&shown))?
+    }
+}
+
+/// What a directory is listed for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Listing {
+    /// The plain files with one name in it.
+    Files,
+    /// The directories in it.
+    Directories,
+}
+
+impl Listing {
+    /// Whether `name`, seen as `held` without following a link, is listed.
+    fn lists(self, held: &Stat, name: &str) -> bool {
+        match self {
+            Self::Files => alone(held, name).is_ok(),
+            Self::Directories => FileType::from_raw_mode(held.st_mode) == FileType::Directory,
+        }
     }
 }
 
@@ -343,9 +383,14 @@ fn modified(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<i6
     Ok(seen(&directory, name)?.map(|seen| seen.st_mtime))
 }
 
-/// The name of each plain file with one name in the directory at `path`, or beneath it,
+/// The name of each entry `listing` lists in the directory at `path`, or beneath it,
 /// through its handle alone, in order, refused where there are more than `most`.
-fn listed(path: &Path, beneath: &[SharedName], most: usize) -> Result<Vec<SharedName>, Unshared> {
+fn listed(
+    path: &Path,
+    beneath: &[SharedName],
+    most: usize,
+    listing: Listing,
+) -> Result<Vec<SharedName>, Unshared> {
     let Some(directory) = opened(path, beneath)? else {
         return Ok(Vec::new());
     };
@@ -362,9 +407,9 @@ fn listed(path: &Path, beneath: &[SharedName], most: usize) -> Result<Vec<Shared
         let Ok(name) = SharedName::new(name) else {
             continue;
         };
-        let plain = statat(&directory, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)
-            .is_ok_and(|seen| alone(&seen, name.as_str()).is_ok());
-        if !plain {
+        let listed = statat(&directory, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)
+            .is_ok_and(|seen| listing.lists(&seen, name.as_str()));
+        if !listed {
             continue;
         }
         if names.len() == most {

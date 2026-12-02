@@ -220,6 +220,25 @@ async fn a_hand_edit_to_the_syncs_configuration_is_kept_rather_than_written_over
 }
 
 #[tokio::test]
+async fn a_hand_edit_answered_under_a_name_that_is_not_a_path_is_refused() {
+    let edit = r#"{"path":"","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
+    let http = answering(50, vec![("/edited", Answer::reply(200, edit))]);
+    let ctx = machine("reconciling-unnamed", Arc::clone(&http), false);
+
+    let synced = reconcile(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(
+        synced.iter().all(|one| matches!(
+            &one.applied,
+            Some(SyncApplied::Refused { why }) if why.contains("not a path")
+        )),
+        "{synced:?}"
+    );
+    assert_eq!(asked(&http, "/apply"), 0);
+}
+
+#[tokio::test]
 async fn a_sync_or_curator_that_does_not_answer_is_left_unwritten_saying_why() {
     for (name, instead, pruned) in [
         (
@@ -363,6 +382,10 @@ async fn a_curator_not_yet_askable_or_holding_no_key_is_unconfigured() {
         answering(50, Vec::new()),
         false,
     );
+    let mut unasked_sync = machine("reconciling-sync-unasked", answering(50, Vec::new()), false);
+    unasked_sync.seams.engine = Arc::new(crate::test_support::adapted::running(
+        &crate::test_support::curators::ALL,
+    ));
     let keyless = machine("reconciling-keyless", answering(50, Vec::new()), false);
     for curator in crate::test_support::curators::ALL {
         if let Some(installed) = curator.installed() {
@@ -371,6 +394,7 @@ async fn a_curator_not_yet_askable_or_holding_no_key_is_unconfigured() {
     }
     for (ctx, why) in [
         (&unasked, "cannot be asked yet"),
+        (&unasked_sync, "cannot be asked yet"),
         (&keyless, "holds no key"),
     ] {
         let synced = reconcile(ctx).await;
