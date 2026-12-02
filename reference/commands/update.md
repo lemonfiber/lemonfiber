@@ -45,7 +45,7 @@ Options:
 ```text
 Move the stack onto the image versions this build of lemonfiber pins.
 
-A bare run changes nothing. It says which services would move, from which version to which, how large each step is, and which of them migrate state and so cannot be walked back. Run it again with `--confirm` to take the steps: a backup is taken first, and the services move one at a time with each proven to be answering before the next is touched.
+It first says which services would move, from which version to which, how large each step is, and which of them migrate state and so cannot be walked back. At a terminal it then asks whether to take the steps, and asks each approval a move in place lists on its own, apart from that yes; anywhere else a bare run changes nothing, and `--confirm` takes the steps. Either way a backup is taken first, and the services move one at a time with each proven to be answering before the next is touched.
 
 Usage: lemonfiber update stack [OPTIONS]
 

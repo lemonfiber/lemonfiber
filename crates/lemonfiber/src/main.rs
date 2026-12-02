@@ -35,6 +35,7 @@ mod stopping;
 mod terminal;
 mod translate;
 mod ui;
+mod updating;
 
 use crate::say::{complain, say};
 use context::{context, here};
@@ -350,7 +351,10 @@ async fn main() -> ExitCode {
         // Which of the two was named is the whole of what tells them apart, and clap
         // has already refused a run that named neither — which is the only place
         // somebody can be told what the two objects are while they are still typing.
-        Request::Update { object } => translate::moving(object),
+        Request::Update { object } => match translate::moving(object) {
+            Command::Update(asked) => taken!(engine::updating(&ctx, asked, cli.json).await),
+            other => other,
+        },
         Request::Backup { service } => Command::Backup { service },
         Request::Support(asked) => bundling(asked),
         // The web surface holds the process until it is stopped, and answers many

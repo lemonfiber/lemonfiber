@@ -174,12 +174,12 @@ fn each_approval_on_offer_is_asked_and_a_no_to_one_approves_none() {
     };
 
     assert_eq!(
-        approving(&installs, &yes),
+        approving(installs.iter().flat_map(|one| &one.approvals), &yes),
         Some(vec!["render@jellyfin".to_owned()])
     );
     assert_eq!(
         put.into_inner(),
         ["Approve render@jellyfin, apart from the offer? [y/N]"]
     );
-    assert_eq!(approving(&installs, &|_| "n".to_owned()), None);
+    assert_eq!(approving(&installs[0].approvals, &|_| "n".to_owned()), None);
 }
