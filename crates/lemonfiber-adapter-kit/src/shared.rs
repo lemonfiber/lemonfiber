@@ -15,7 +15,8 @@
 //! naming each directory on the way, and each is opened through the handle of the one
 //! above it, refusing a link there. A directory is listed through its handle too: only
 //! the names of plain files with one name are given, each looked at without following a
-//! link, and the list is bounded.
+//! link, and the list is bounded. When a file was last written is looked at the same way,
+//! refusing anything but a plain file with one name.
 
 use std::io::{Read as _, Write as _};
 use std::os::fd::OwnedFd;
@@ -171,6 +172,22 @@ impl Shared {
             .map_err(failed(name.as_str()))?
     }
 
+    /// When the file `name` was last written, in whole Unix seconds, or none where nothing
+    /// is there, or no directory on the way to it beneath the shared one, following no
+    /// link.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way or the file is a link, the file is not a
+    /// plain file with one name, or a step fails.
+    pub async fn modified(&self, name: &SharedName) -> Result<Option<i64>, Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let owned = name.clone();
+        tokio::task::spawn_blocking(move || modified(&directory, &beneath, owned.as_str()))
+            .await
+            .map_err(failed(name.as_str()))?
+    }
+
     /// The name of each plain file with no other name in this directory, in order, or none
     /// where no directory on the way to it is there, following no link; a link, a
     /// directory or anything else in it is passed over.
@@ -285,10 +302,8 @@ fn read(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<Vec<u8
     let Some(directory) = opened(path, beneath)? else {
         return Ok(None);
     };
-    match statat(&directory, name, AtFlags::SYMLINK_NOFOLLOW) {
-        Ok(seen) => alone(&seen, name)?,
-        Err(Errno::NOENT) => return Ok(None),
-        Err(why) => return Err(failed(name)(why)),
+    if seen(&directory, name)?.is_none() {
+        return Ok(None);
     }
     let file = openat(
         &directory,
@@ -307,6 +322,25 @@ fn read(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<Vec<u8
         return Err(Unshared::Large(name.to_owned()));
     }
     Ok(Some(bytes))
+}
+
+/// `name` in `directory`, looked at without following a link, or none where nothing is
+/// there; refused unless it is a plain file with one name.
+fn seen(directory: &OwnedFd, name: &str) -> Result<Option<Stat>, Unshared> {
+    match statat(directory, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(seen) => alone(&seen, name).map(|()| Some(seen)),
+        Err(Errno::NOENT) => Ok(None),
+        Err(why) => Err(failed(name)(why)),
+    }
+}
+
+/// When `name` in the directory at `path`, or beneath it, was last written, in whole Unix
+/// seconds, looked at through the directory's handle without following a link.
+fn modified(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<i64>, Unshared> {
+    let Some(directory) = opened(path, beneath)? else {
+        return Ok(None);
+    };
+    Ok(seen(&directory, name)?.map(|seen| seen.st_mtime))
 }
 
 /// The name of each plain file with one name in the directory at `path`, or beneath it,

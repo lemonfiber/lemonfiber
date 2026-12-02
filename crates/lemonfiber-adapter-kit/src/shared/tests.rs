@@ -460,3 +460,38 @@ fn a_directory_holding_more_names_than_the_most_is_refused_naming_it() {
         ))
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn when_a_plain_file_was_last_written_is_read_and_a_link_is_refused() {
+    let directories = Directories::new("modified");
+    let within = directories.shared.join("state");
+    let _ = std::fs::create_dir_all(&within);
+    let _ = std::fs::write(within.join("mappings.json"), "{}");
+    let _ = std::fs::write(directories.outside.join("target"), "theirs");
+    let _ = symlink(
+        directories.outside.join("target"),
+        within.join("planted.json"),
+    );
+    let written = std::fs::metadata(within.join("mappings.json"))
+        .and_then(|held| held.modified())
+        .ok()
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|since| i64::try_from(since.as_secs()).ok());
+    let shared = Shared::at(&directories.shared);
+    let state = shared.beneath(named("state"));
+
+    assert!(written.is_some());
+    assert_eq!(state.modified(&named("mappings.json")).await, Ok(written));
+    assert_eq!(state.modified(&named("absent.json")).await, Ok(None));
+    assert_eq!(
+        shared
+            .beneath(named("absent"))
+            .modified(&named("mappings.json"))
+            .await,
+        Ok(None)
+    );
+    assert_eq!(
+        state.modified(&named("planted.json")).await,
+        Err(Unshared::Linked("planted.json".to_owned()))
+    );
+}
