@@ -180,6 +180,8 @@ that it is a fault of the stack.
 | `DOCKER-6` | `ENDPOINT_UNSUPPORTED` | error | 1 | 500 | 0.15.0 | Raised when an endpoint names a transport this build cannot drive. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `DOCKER-7` | `UNKNOWN_CONTEXT` | error | 1 | 500 | 0.15.0 | Raised when a named Docker context is not one this machine records. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `DOCKER-8` | `HOST_SILENT` | error | 1 | 500 | 0.15.0 | Raised when a remote host does not answer for a reason nothing here recognises. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DOCKER-9` | `ENDPOINT_MISSHAPEN` | error | 1 | 500 | 0.19.0 | Raised when an ssh:// endpoint carries something no ssh destination may. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DOCKER-10` | `CLIENT_MISSING` | error | 1 | 500 | 0.19.0 | Raised when the ssh program an ssh:// endpoint is reached through is not on this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `ENV` — the container engine
 

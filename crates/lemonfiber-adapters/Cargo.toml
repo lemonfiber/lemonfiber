@@ -27,6 +27,9 @@ lemonfiber-platform = { workspace = true }
 async-trait = { workspace = true }
 bollard = { workspace = true }
 futures-util = { workspace = true }
+hyper = { workspace = true, features = ["client"] }
+hyper-util = { workspace = true, features = ["client-legacy", "http1"] }
+tower-service = { workspace = true }
 reqwest = { workspace = true }
 # Docker writes what it remembers about contexts as JSON; confined to
 # `docker/context.rs`.

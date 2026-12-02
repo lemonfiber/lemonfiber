@@ -14,15 +14,17 @@ use thiserror::Error;
 use tokio::sync::mpsc::Receiver;
 
 use lemonfiber_error::codes::docker::{
-    ENDPOINT_UNSUPPORTED, ENGINE_UNREACHABLE, HOST_REFUSED, HOST_SILENT, HOST_UNRESOLVED,
-    LOGIN_REJECTED, NO_SUCH_CONTAINER, UNKNOWN_CONTEXT,
+    CLIENT_MISSING, ENDPOINT_MISSHAPEN, ENDPOINT_UNSUPPORTED, ENGINE_UNREACHABLE, HOST_REFUSED,
+    HOST_SILENT, HOST_UNRESOLVED, LOGIN_REJECTED, NO_SUCH_CONTAINER, UNKNOWN_CONTEXT,
 };
 use lemonfiber_error::{Diagnose, Problem, Remedy, State};
 
+mod destination;
 mod held;
 mod locations;
 mod target;
 
+pub use destination::Destination;
 pub use held::{Endpoint, EngineVolumes, Image, Images, Joining, Network, Networks, Shape, Wanted};
 pub use locations::{Locations, Mount, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
@@ -294,6 +296,20 @@ pub enum Failure {
         /// The endpoint as it may be shown.
         endpoint: String,
     },
+    /// An `ssh://` endpoint carries something no ssh destination may.
+    #[error("{endpoint} cannot be reached over SSH: {why}")]
+    Misshapen {
+        /// The endpoint as it may be shown.
+        endpoint: String,
+        /// What it carries that a destination may not.
+        why: String,
+    },
+    /// The program an `ssh://` endpoint is reached through is not on this machine.
+    #[error("no {program} program was found on this machine")]
+    NoClient {
+        /// The program that was looked for.
+        program: String,
+    },
     /// A Docker context was named and this machine records no such context.
     #[error("no Docker context named {name} is recorded on this machine")]
     NoSuchContext {
@@ -398,6 +414,29 @@ fn unsupported(endpoint: &str) -> Problem {
     .in_state(State::Guided)
 }
 
+/// What to tell an operator whose `ssh://` endpoint no ssh destination can be.
+fn misshapen(endpoint: &str, why: &str) -> Problem {
+    Problem::new(
+        ENDPOINT_MISSHAPEN,
+        format!("{endpoint} cannot be reached over SSH"),
+        "An ssh:// endpoint names a user, a host and a port, and nothing else reaches the ssh command line. Nothing was run, read or changed.",
+        Remedy::new("Write the endpoint as ssh://user@host or ssh://user@host:port"),
+    )
+    .in_state(State::Guided)
+    .with_detail(why.to_owned())
+}
+
+/// What to tell an operator with no ssh program to reach an `ssh://` endpoint through.
+fn clientless(program: &str) -> Problem {
+    Problem::new(
+        CLIENT_MISSING,
+        format!("no {program} program was found on this machine"),
+        "An ssh:// engine is reached through the system ssh client, found where this machine looks for programs. Nothing was read or changed.",
+        Remedy::new("Install the OpenSSH client, so that ssh runs when typed in a terminal"),
+    )
+    .in_state(State::Guided)
+}
+
 /// What to tell an operator whose context this machine has never heard of.
 ///
 /// Refused rather than quietly answered with the local daemon. A context name is
@@ -440,6 +479,8 @@ impl Diagnose for Failure {
             Self::Refused { host, reason } => declined(host, reason),
             Self::Rejected { host, reason } => rejected(host, reason),
             Self::Unsupported { endpoint } => unsupported(endpoint),
+            Self::Misshapen { endpoint, why } => misshapen(endpoint, why),
+            Self::NoClient { program } => clientless(program),
             Self::NoSuchContext { name } => unknown(name),
             Self::Unanswered { host, reason } => silent(host, reason),
         }
