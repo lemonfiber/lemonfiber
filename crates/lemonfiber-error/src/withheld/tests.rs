@@ -1,5 +1,6 @@
 use super::{
-    is_secret, withheld, withheld_by, withheld_text, without_credentials, without_query, REDACTED,
+    is_secret, names_a_secret, withheld, withheld_by, withheld_text, without_credentials,
+    without_query, REDACTED,
 };
 
 /// A stand-in for a credential, assembled rather than written out so no value
@@ -484,4 +485,14 @@ fn an_address_that_carries_no_password_is_shown_exactly_as_it_was_written() {
 fn a_vpn_account_name_reads_as_a_credential() {
     assert!(super::is_secret("OPENVPN_USER"));
     assert!(super::is_secret("USENET_USER"));
+}
+
+#[test]
+fn a_setting_is_named_secret_only_as_one_word_naming_a_credential() {
+    for named in ["apiKey", "PlexOnlineToken", "SONARR_API_KEY", "X-Api-Key"] {
+        assert!(names_a_secret(named), "{named} names a credential");
+    }
+    for unnamed in ["", "the api key", "ButlerUpdateChannel", "api key"] {
+        assert!(!names_a_secret(unnamed), "{unnamed} does not");
+    }
 }

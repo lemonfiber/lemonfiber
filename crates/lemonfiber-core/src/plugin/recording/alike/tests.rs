@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::alike;
+use super::{alike, apart};
 
 #[test]
 fn the_same_answer_is_alike() {
@@ -85,4 +85,39 @@ fn a_list_or_an_object_of_another_size_is_not_alike() {
 fn values_of_another_kind_are_not_alike() {
     assert!(!alike(&json!("1"), &json!(1)));
     assert!(!alike(&json!(null), &json!(false)));
+}
+
+#[test]
+fn where_two_answers_part_is_named_by_the_first_place_they_do() {
+    assert_eq!(
+        apart(
+            &json!({"list": [{"id": "a"}, {"id": "b"}], "n": 1}),
+            &json!({"list": [{"id": "a"}, {"id": "c"}, {"id": "b"}], "n": 1})
+        ),
+        Some("/list/1/id".to_owned())
+    );
+    assert_eq!(
+        apart(&json!({"list": [1]}), &json!({"list": [1, 2]})),
+        Some("/list".to_owned())
+    );
+    assert_eq!(
+        apart(&json!({"a/b": {"~": 1}}), &json!({"a/b": {"~": 2}})),
+        Some("/a~1b/~0".to_owned())
+    );
+    assert_eq!(
+        apart(&json!({"a": 1}), &json!({"b": 1})),
+        Some("/a".to_owned())
+    );
+    assert_eq!(
+        apart(&json!({"a": 1}), &json!({"a": 1, "b": 2})),
+        Some("/b".to_owned())
+    );
+    assert_eq!(apart(&json!("1"), &json!("2")), Some(String::new()));
+    assert_eq!(
+        apart(
+            &json!({"id": "3f2b8c1e-9a4d-4f6b-8e2a-1c5d7e9f0a3b"}),
+            &json!({"id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"})
+        ),
+        None
+    );
 }
