@@ -225,16 +225,33 @@ fn a_refusal_names_the_first_place_the_recording_parts_and_both_values() {
 }
 
 #[test]
-fn a_refusal_says_where_no_place_can_be_named() {
+fn a_place_out_of_its_declared_shape_is_named_with_both_values() {
     assert_eq!(
         why(held_to(
             &answering(FIRST, "1.43.4"),
             answering("946d83ff", "1.43.4"),
             &[(PLACE, "[0-9a-f]{40}")],
         )),
-        "identity.json is not what was taken again: a place its request declares varying \
-         does not hold its shape"
+        "identity.json is not what was taken again: at \
+         /response/json/MediaContainer/machineIdentifier, which its request declares varying \
+         as [0-9a-f]{40}, it holds \"946d83ffdbc9067a9ff34de253bff49bec92708f\" where the \
+         answer taken again holds \"946d83ff\""
     );
+    assert_eq!(
+        why(held_to(
+            &answering(FIRST, "1.43.4"),
+            json!({ "MediaContainer": { "version": "1.43.4" } }),
+            &[(PLACE, "[0-9a-f]{40}")],
+        )),
+        "identity.json is not what was taken again: at \
+         /response/json/MediaContainer/machineIdentifier, which its request declares varying \
+         as [0-9a-f]{40}, it holds \"946d83ffdbc9067a9ff34de253bff49bec92708f\" where the \
+         answer taken again holds nothing"
+    );
+}
+
+#[test]
+fn a_refusal_says_where_no_place_can_be_named() {
     assert_eq!(
         why(household_held_to(
             200,
@@ -310,6 +327,33 @@ fn a_refusal_shows_no_credential_the_recording_or_the_answer_holds() {
     for credential in [token, other] {
         assert!(!said.contains(credential), "{said}");
     }
+}
+
+#[test]
+fn a_place_declared_varying_shows_no_credential_out_of_its_shape() {
+    let token = "Zq81-held-token-value";
+    let other = "Ys72-taken token value";
+    let said = why(held_to(
+        &json!({ "MediaContainer": { "PlexOnlineToken": token } }),
+        json!({ "MediaContainer": { "PlexOnlineToken": other } }),
+        &[("/MediaContainer/PlexOnlineToken", "[A-Za-z0-9-]+")],
+    ));
+    assert_eq!(
+        said,
+        "identity.json is not what was taken again: at \
+         /response/json/MediaContainer/PlexOnlineToken, which its request declares varying as \
+         [A-Za-z0-9-]+, it holds (set, not shown) where the answer taken again holds (set, not \
+         shown)"
+    );
+    let said = why(held_to(
+        &json!({ "Setting": [{ "id": "PlexOnlineToken", "value": token }] }),
+        json!({ "Setting": [{ "id": "PlexOnlineToken", "value": other }] }),
+        &[("/Setting/0/value", "[A-Za-z0-9-]+")],
+    ));
+    for credential in [token, other] {
+        assert!(!said.contains(credential), "{said}");
+    }
+    assert!(said.contains("(set, not shown)"), "{said}");
 }
 
 #[test]
