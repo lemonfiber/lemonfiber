@@ -15,6 +15,7 @@
 
 use super::{Destination, Failure};
 use lemonfiber_error::withheld::without_credentials;
+use lemonfiber_platform::host::{HostOs, HOST_OS};
 
 /// The context name Docker gives the machine's own defaults.
 ///
@@ -36,6 +37,8 @@ pub enum Reach {
     Local,
     /// A socket on this machine's filesystem.
     Socket(String),
+    /// A named pipe on this machine, which is how the engine listens on Windows.
+    Pipe(String),
     /// A daemon answering over TCP.
     Tcp(String),
     /// A daemon reached through the system `ssh`, which is how a laptop reaches a server.
@@ -125,7 +128,7 @@ impl Target {
     /// about the remote trap applies.
     #[must_use]
     pub fn is_remote(&self) -> bool {
-        !matches!(self.reach, Reach::Local | Reach::Socket(_))
+        !matches!(self.reach, Reach::Local | Reach::Socket(_) | Reach::Pipe(_))
     }
 
     /// The endpoint, as both the client library and the Docker command line take it.
@@ -137,9 +140,11 @@ impl Target {
     pub fn endpoint(&self) -> Option<&str> {
         match &self.reach {
             Reach::Local | Reach::Missing(_) => None,
-            Reach::Socket(url) | Reach::Tcp(url) | Reach::Ssh(url) | Reach::Beyond(url) => {
-                Some(url)
-            }
+            Reach::Socket(url)
+            | Reach::Pipe(url)
+            | Reach::Tcp(url)
+            | Reach::Ssh(url)
+            | Reach::Beyond(url) => Some(url),
         }
     }
 
@@ -154,13 +159,22 @@ impl Target {
     /// `None` for every endpoint that can be driven, which is the ordinary case.
     #[must_use]
     pub fn refusal(&self) -> Option<Failure> {
+        self.refused_on(HOST_OS)
+    }
+
+    /// Why nothing may be done against this engine from a build for `host`: a socket
+    /// where the engine listens on a named pipe, and a named pipe where it listens on a
+    /// socket, are each an endpoint that build has no transport for.
+    #[must_use]
+    pub fn refused_on(&self, host: HostOs) -> Option<Failure> {
+        let piped = host.engine_listens_on_a_pipe();
         match &self.reach {
-            Reach::Beyond(endpoint) => Some(Failure::Unsupported {
-                endpoint: named(endpoint),
-            }),
+            Reach::Beyond(endpoint) => Some(unsupported(endpoint)),
+            Reach::Socket(endpoint) if piped => Some(unsupported(endpoint)),
+            Reach::Pipe(endpoint) if !piped => Some(unsupported(endpoint)),
             Reach::Missing(name) => Some(Failure::NoSuchContext { name: name.clone() }),
             Reach::Ssh(endpoint) => Destination::within(endpoint).err(),
-            Reach::Local | Reach::Socket(_) | Reach::Tcp(_) => None,
+            Reach::Local | Reach::Socket(_) | Reach::Pipe(_) | Reach::Tcp(_) => None,
         }
     }
 
@@ -210,6 +224,7 @@ fn reach(endpoint: &str) -> Reach {
     let scheme = endpoint.split_once("://").map(|(scheme, _)| scheme);
     match scheme {
         Some("unix") => Reach::Socket(endpoint.to_owned()),
+        Some("npipe") => Reach::Pipe(endpoint.to_owned()),
         Some("tcp" | "http") => Reach::Tcp(endpoint.to_owned()),
         Some("ssh") => Reach::Ssh(endpoint.to_owned()),
         // A bare path is how `DOCKER_HOST` is sometimes written, and it means a
@@ -225,6 +240,13 @@ fn qualified(path: &str) -> String {
         return path.to_owned();
     }
     format!("unix://{path}")
+}
+
+/// The refusal of an endpoint this build has no transport for.
+fn unsupported(endpoint: &str) -> Failure {
+    Failure::Unsupported {
+        endpoint: named(endpoint),
+    }
 }
 
 /// The endpoint as it may be shown, with anything a credential rides in taken out.

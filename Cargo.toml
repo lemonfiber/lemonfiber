@@ -211,14 +211,13 @@ duration_suboptimal_units = "allow"
 cargo-dist-version = "0.32.0"
 # CI backends to support
 ci = "github"
-# Only the shell installer. Homebrew needs a HOMEBREW_TAP_TOKEN to push to the
-# tap, and PowerShell installs the Windows binary, which is not a target.
-installers = ["shell"]
+# The shell installer, and the PowerShell one for the Windows binary. Homebrew needs a
+# HOMEBREW_TAP_TOKEN to push to the tap.
+installers = ["shell", "powershell"]
 # Target platforms to build apps for (Rust target-triple syntax)
-# Windows is not a target: the native binary does not compile. What it waits on is
-# a register in `what_windows_is_waiting_on.rs`, held to this list by a test: the
-# target may be added here exactly when that register is empty.
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl"]
+# What a Windows build waits on is a register in `what_windows_is_waiting_on.rs`, held
+# to this list by a test: the Windows target is here exactly when that register is empty.
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "aarch64-unknown-linux-musl", "x86_64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "x86_64-pc-windows-msvc"]
 # The Apple silicon build runs on macOS 15: dist's own default is the macOS 14 image,
 # which GitHub no longer runs.
 github-custom-runners = { aarch64-apple-darwin = "macos-15" }

@@ -317,9 +317,7 @@ fn connect(target: &Target) -> Result<Docker, Failure> {
         return Err(refusal);
     }
     let built = match &target.reach {
-        Reach::Socket(endpoint) => {
-            Docker::connect_with_unix(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
-        }
+        Reach::Socket(endpoint) | Reach::Pipe(endpoint) => on_this_machine(endpoint),
         Reach::Tcp(endpoint) => {
             Docker::connect_with_http(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
         }
@@ -339,6 +337,21 @@ fn connect(target: &Target) -> Result<Docker, Failure> {
 /// What a failure from this engine's client means: a missing `ssh` by name, anything else by what the transport said.
 fn failed(target: &Target, error: &bollard::errors::Error) -> Failure {
     ssh::missing(error).unwrap_or_else(|| refusal::classify(target, &wording(error)))
+}
+
+/// A client for an engine listening on this machine: on a socket, which is how it listens
+/// on Unix. The refusal before it has taken a named pipe, which no Unix build drives.
+#[cfg(unix)]
+fn on_this_machine(endpoint: &str) -> Result<Docker, bollard::errors::Error> {
+    Docker::connect_with_unix(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
+}
+
+/// A client for an engine listening on this machine: on a named pipe, which is how it
+/// listens on Windows. The refusal before it has taken a socket, which no Windows build
+/// drives.
+#[cfg(windows)]
+fn on_this_machine(endpoint: &str) -> Result<Docker, bollard::errors::Error> {
+    Docker::connect_with_named_pipe(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
 }
 
 /// Everything the transport said about a failure, causes included.

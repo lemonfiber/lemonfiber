@@ -156,3 +156,11 @@ fn orbstack_is_told_apart_by_where_its_engine_was_found() {
         assert!(!Environment::engine_is_orbstack(context, socket));
     }
 }
+
+#[test]
+fn only_windows_engines_listen_on_a_named_pipe() {
+    assert!(HostOs::Windows.engine_listens_on_a_pipe());
+    for host in [HostOs::MacOs, HostOs::Linux, HostOs::Other] {
+        assert!(!host.engine_listens_on_a_pipe(), "{host:?}");
+    }
+}

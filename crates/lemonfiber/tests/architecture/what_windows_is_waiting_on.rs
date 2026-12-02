@@ -34,14 +34,7 @@ struct Blocked {
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
 
 /// Everything a Windows build is waiting on.
-///
-/// This workspace's own: the Windows transport to the container engine is a named pipe
-/// rather than a socket, and nothing here has written that arm yet.
-const WAITING: &[Blocked] = &[Blocked {
-    at: "crates/lemonfiber-adapters/src/docker.rs",
-    call: "connect_with_unix",
-    why: "the engine is reached over a named pipe on Windows, and that arm is unwritten",
-}];
+const WAITING: &[Blocked] = &[];
 
 /// Every call the register names is one the source still makes.
 ///
@@ -51,11 +44,6 @@ const WAITING: &[Blocked] = &[Blocked {
 #[test]
 fn every_call_windows_waits_on_is_one_this_workspace_still_makes() {
     let root = workspace_root();
-    assert!(
-        !WAITING.is_empty(),
-        "nothing is waiting, so the target below is off for a reason nobody has written down"
-    );
-
     for Blocked { at, call, why } in WAITING {
         let Ok(source) = fs::read_to_string(root.join(at)) else {
             unreachable!("the register names {at}, which this workspace carries");

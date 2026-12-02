@@ -14,6 +14,7 @@ fn nothing_chosen_is_this_machines_own_daemon() {
 fn each_scheme_is_recognised_as_the_transport_it_names() {
     let cases = [
         ("unix:///var/run/docker.sock", Reach::Socket(String::new())),
+        ("npipe:////./pipe/docker_engine", Reach::Pipe(String::new())),
         ("tcp://nas.local:2375", Reach::Tcp(String::new())),
         ("http://nas.local:2375", Reach::Tcp(String::new())),
         ("ssh://media@nas.local", Reach::Ssh(String::new())),
@@ -168,4 +169,37 @@ fn asking_for_the_local_context_is_not_a_reason_to_read_the_file() {
         Choice::Defaults
     );
     assert_eq!(chosen(None, None, Some("default")), Choice::Defaults);
+}
+
+/// A named pipe is on this machine, and each build drives only the local transport its
+/// engine listens on: a pipe where Windows' does, a socket where Unix's does, and the
+/// other is refused before anything is reached.
+#[test]
+fn each_build_drives_only_the_local_transport_its_engine_listens_on() {
+    use lemonfiber_platform::host::HostOs;
+
+    let pipe = Target::at("npipe:////./pipe/docker_engine", Origin::Variable);
+    let socket = Target::at("unix:///var/run/docker.sock", Origin::Variable);
+    assert!(!pipe.is_remote(), "a named pipe is on this machine");
+    assert_eq!(pipe.host(), None);
+
+    assert!(pipe.refused_on(HostOs::Windows).is_none());
+    assert!(socket.refused_on(HostOs::Linux).is_none());
+    assert!(socket.refused_on(HostOs::MacOs).is_none());
+    for (target, host) in [
+        (&pipe, HostOs::Linux),
+        (&pipe, HostOs::MacOs),
+        (&socket, HostOs::Windows),
+    ] {
+        assert!(
+            matches!(
+                target.refused_on(host),
+                Some(super::Failure::Unsupported { .. })
+            ),
+            "{target:?} on {host:?}"
+        );
+    }
+    assert!(Target::at("tcp://nas.local:2375", Origin::Variable)
+        .refused_on(HostOs::Windows)
+        .is_none());
 }
