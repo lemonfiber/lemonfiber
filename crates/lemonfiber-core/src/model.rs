@@ -13,6 +13,7 @@ pub const API_VERSION: u32 = 1;
 
 mod alerts;
 mod asking;
+mod automations;
 mod booted;
 mod catalogue;
 mod checking;
@@ -51,6 +52,7 @@ mod wishing;
 
 pub use alerts::*;
 pub use asking::*;
+pub use automations::*;
 pub use booted::*;
 pub use catalogue::*;
 pub use checking::*;

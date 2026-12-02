@@ -1,0 +1,155 @@
+use lemonfiber_fixtures::http::{Answer, Fake};
+
+use super::{listed, syncing, HOLDS_NONE, NO_CURATOR, THE_PRESET};
+use crate::model::{AutomationKind, Proof, ProofState, QualitySync, SyncDiff, SyncState};
+
+/// A curator `curator` whose read-back came to `state`, last run at `checked`.
+fn curator(curator: &str, state: ProofState, checked: Option<u64>) -> QualitySync {
+    QualitySync {
+        curator: curator.to_owned(),
+        media_type: "tv".to_owned(),
+        state: SyncState::InSync,
+        diff: SyncDiff::default(),
+        differences: Vec::new(),
+        proof: Proof {
+            state,
+            checked,
+            against: format!("{curator}'s scores"),
+            why: (state != ProofState::Working).then(|| format!("{curator} was not read back")),
+        },
+    }
+}
+
+#[test]
+fn a_sync_holding_no_curator_is_unproven_saying_so() {
+    assert_eq!(
+        syncing(&[]),
+        Proof {
+            state: ProofState::Unproven,
+            checked: None,
+            against: NO_CURATOR.to_owned(),
+            why: Some(HOLDS_NONE.to_owned()),
+        }
+    );
+}
+
+#[test]
+fn a_sync_works_where_every_curator_was_read_back_and_was_checked_when_the_oldest_was() {
+    assert_eq!(
+        syncing(&[
+            curator("sonarr", ProofState::Working, Some(200)),
+            curator("radarr", ProofState::Working, Some(100)),
+        ]),
+        Proof {
+            state: ProofState::Working,
+            checked: Some(100),
+            against: "sonarr's scores, radarr's scores".to_owned(),
+            why: None,
+        }
+    );
+}
+
+#[test]
+fn one_curator_not_read_back_leaves_the_sync_unproven_before_unknown_naming_it() {
+    let proof = syncing(&[
+        curator("sonarr", ProofState::Unknown, Some(200)),
+        curator("radarr", ProofState::Unproven, None),
+    ]);
+    assert_eq!(proof.state, ProofState::Unproven);
+    assert_eq!(proof.checked, None);
+    assert_eq!(
+        proof.why.as_deref(),
+        Some("radarr: radarr was not read back")
+    );
+
+    let unknown = syncing(&[
+        curator("sonarr", ProofState::Working, Some(200)),
+        curator("radarr", ProofState::Unknown, Some(300)),
+    ]);
+    assert_eq!(unknown.state, ProofState::Unknown);
+    assert_eq!(unknown.checked, Some(200));
+    assert_eq!(
+        unknown.why.as_deref(),
+        Some("radarr: radarr was not read back")
+    );
+}
+
+/// What the catalogue gives every curator's preset, the sync having last run at 100.
+const CATALOGUE: &str = r#"{"catalogue":"read","intended":{"formats":["WEB Tier 01"],"profiles":[{"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{"format":"WEB Tier 01","score":1700}]}],"ran":100}}"#;
+
+/// A curator holding what the catalogue gives.
+const HELD: &str = r#"{"formats":[{"id":1,"name":"WEB Tier 01"}],"profiles":[{"id":4,"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{"format":"WEB Tier 01","score":1700}]}]}"#;
+
+#[tokio::test]
+async fn a_stack_whose_quality_sync_is_read_back_lists_it_working_by_its_service() {
+    let http = Fake::by_path(vec![
+        ("/intended", Answer::reply(200, CATALOGUE)),
+        ("/custom_formats", Answer::reply(200, HELD)),
+    ]);
+    let ctx = crate::test_support::syncing::running("automations-working", http);
+
+    let listed = listed(&ctx).await.unwrap_or_default();
+
+    assert_eq!(listed.automations.len(), 1, "{listed:?}");
+    let Some(sync) = listed.automations.first() else {
+        return;
+    };
+    assert_eq!(sync.kind, AutomationKind::QualitySync);
+    assert_eq!(sync.name, "sync");
+    assert_eq!(sync.proof.state, ProofState::Working, "{sync:?}");
+}
+
+#[tokio::test]
+async fn a_preset_that_cannot_be_read_leaves_the_sync_unknown_saying_why() {
+    let http = Fake::by_path(vec![]);
+    let ctx = crate::test_support::syncing::running("automations-unread-preset", http);
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::QUALITY);
+    let _ = std::fs::write(at.unwrap_or_default(), "not a selection");
+
+    let listed = listed(&ctx).await.unwrap_or_default();
+
+    let Some(sync) = listed.automations.first() else {
+        unreachable!("the sync is listed: {listed:?}");
+    };
+    assert_eq!(sync.proof.state, ProofState::Unknown);
+    assert_eq!(sync.proof.against, THE_PRESET);
+    assert!(sync.proof.why.is_some());
+}
+
+#[tokio::test]
+async fn the_stacks_own_quality_sync_holding_no_curator_is_listed_unproven() {
+    let http = Fake::by_path(vec![]);
+    let ctx = crate::test_support::syncing::running("automations-own", http);
+    let register = crate::plugin::Register::empty()
+        .to_json()
+        .unwrap_or_default();
+    let directory = ctx.settings.stack_dir.clone().unwrap_or_default();
+    let _ = std::fs::write(directory.join(crate::config::paths::PLUGINS), register);
+
+    let listed = listed(&ctx).await.unwrap_or_default();
+
+    let Some(sync) = listed.automations.first() else {
+        unreachable!("the stack's own sync is listed: {listed:?}");
+    };
+    assert_eq!(sync.name, "recyclarr");
+    assert_eq!(sync.proof, syncing(&[]));
+}
+
+#[tokio::test]
+async fn a_stack_running_no_quality_sync_lists_none_and_one_that_cannot_be_read_is_refused() {
+    let http = Fake::by_path(vec![]);
+    let mut ctx = crate::test_support::syncing::running("automations-none", http);
+    ctx.settings.unmanaged = vec![
+        ("sync".to_owned(), "mine".to_owned()),
+        ("recyclarr".to_owned(), "mine".to_owned()),
+    ];
+
+    assert_eq!(
+        listed(&ctx).await.map(|listed| listed.automations),
+        Ok(Vec::new())
+    );
+
+    let directory = ctx.settings.stack_dir.clone().unwrap_or_default();
+    let _ = std::fs::write(directory.join(crate::config::paths::PLUGINS), "not json");
+    assert!(listed(&ctx).await.is_err());
+}

@@ -185,6 +185,9 @@ pub const TRACE: &str = "/api/trace";
 /// The items whose downloads have stopped.
 pub const STUCK: &str = "/api/stuck";
 
+/// Each automation the stack runs beside its services, with whether it works.
+pub const AUTOMATIONS: &str = "/api/automations";
+
 /// When this machine last started, and what the run after it came to.
 pub const BOOT: &str = "/api/boot";
 
@@ -365,6 +368,7 @@ pub const OFFERED: &[&str] = &[
     NEWS,
     TRACE,
     STUCK,
+    AUTOMATIONS,
     BOOT,
     WATCHER,
     COPYING,
@@ -460,6 +464,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         NEWS => Ok(Command::News),
         TRACE => following(term, season.as_deref()),
         STUCK => Ok(Command::Stuck),
+        AUTOMATIONS => Ok(Command::Automations),
         BOOT => Ok(Command::Boot),
         WATCHER => Ok(Command::Watcher),
         COPYING => Ok(Command::Copying),

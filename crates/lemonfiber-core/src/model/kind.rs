@@ -246,6 +246,8 @@ kinds! {
     STORED = "stored",
     /// The items whose downloads are stuck.
     STUCK = "stuck",
+    /// Each automation the stack runs, with whether it works.
+    AUTOMATIONS = "automations",
     /// Where one item is in the pipeline.
     TRACE = "trace",
     /// What putting back the last repair came to.

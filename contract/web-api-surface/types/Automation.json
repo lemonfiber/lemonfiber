@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "kind": {
+      "type": [
+        "ref:AutomationKind"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

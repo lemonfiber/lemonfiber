@@ -53,6 +53,7 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::News => &[kind::NEWS_ITEMS],
         Command::Trace(_) => &[kind::TRACE],
         Command::Stuck => &[kind::STUCK],
+        Command::Automations => &[kind::AUTOMATIONS],
         Command::Boot => &[kind::BOOT],
         Command::Watcher => &[kind::WATCHER],
         Command::Copying => &[kind::COPYING],

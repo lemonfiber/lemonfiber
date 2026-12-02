@@ -42,6 +42,7 @@ Commands:
   history        Show everything lemonfiber changed, newest first, and how far each could be put back
   undo           Put back one run of changes, named by the stamp `lemonfiber history` shows
   stuck          List the items whose downloads are stuck — the landing point for "N stuck", each named so `lemonfiber trace` follows it on its own
+  automations    Say each automation running beside the stack, and whether it is proved to work
   boot           Say when this machine last started, and whether the stack, its tunnel and its forwarded port came back after it
   watcher        Say what the outside watcher sees beside what each of its monitors covers, and what no active monitor covers
   copying        Say the backup or restore running here now, how far it has got and how it is moving
@@ -141,6 +142,7 @@ Options:
 - [`lemonfiber history`](commands/history.md)
 - [`lemonfiber undo`](commands/undo.md)
 - [`lemonfiber stuck`](commands/stuck.md)
+- [`lemonfiber automations`](commands/automations.md)
 - [`lemonfiber boot`](commands/boot.md)
 - [`lemonfiber watcher`](commands/watcher.md)
 - [`lemonfiber copying`](commands/copying.md)

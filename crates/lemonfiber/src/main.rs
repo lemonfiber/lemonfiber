@@ -314,6 +314,7 @@ async fn main() -> ExitCode {
         Request::History => Command::History,
         Request::Undo { at } => Command::Undo { run: Some(at) },
         Request::Stuck => Command::Stuck,
+        Request::Automations => Command::Automations,
         Request::Boot => Command::Boot,
         Request::Watcher => Command::Watcher,
         Request::Copying => Command::Copying,

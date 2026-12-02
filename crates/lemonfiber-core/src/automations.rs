@@ -1,0 +1,98 @@
+//! The automations this stack runs beside its services, each read with its proof.
+//!
+//! A stack runs quality-profile sync wherever a filler of `quality.sync` is settled,
+//! named by that filler's service id, and its proof is the read-back of the scores it
+//! wrote, held against each curator it reaches.
+
+use lemonfiber_contract::capabilities::quality::sync;
+
+use crate::app::{Ctx, Outcome};
+use crate::error::Problem;
+use crate::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState, QualitySync};
+
+#[cfg(test)]
+mod tests;
+
+/// What a quality sync's proof runs against where it holds no curator.
+const NO_CURATOR: &str = "the curators it holds to a preset";
+
+/// Why a quality sync holding no curator is not proved.
+const HOLDS_NONE: &str = "it holds no curator to a preset yet, so nothing has read its scores back";
+
+/// What a quality sync's proof runs against where the preset chosen cannot be read.
+const THE_PRESET: &str = "the preset chosen";
+
+/// Each automation this stack runs, with whether it works.
+///
+/// # Errors
+///
+/// Where the stack or the record of what is installed cannot be read.
+pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>> {
+    let (_, _, fillers) = crate::seed::run::read_managed(ctx)?;
+    let mut automations = Vec::new();
+    if let Some((syncer, _)) = fillers.filling(sync::CAPABILITY) {
+        let proof = match crate::quality::run::load_selection(ctx) {
+            Ok(selection) => syncing(&crate::seed::run::proved(ctx, &fillers, &selection).await),
+            Err(problem) => Proof {
+                state: ProofState::Unknown,
+                checked: None,
+                against: THE_PRESET.to_owned(),
+                why: Some(problem.summary),
+            },
+        };
+        automations.push(Automation {
+            kind: AutomationKind::QualitySync,
+            name: syncer.id.clone(),
+            proof,
+        });
+    }
+    Ok(AutomationsReport { automations })
+}
+
+/// [`listed`], as the outcome a dispatch answers.
+///
+/// # Errors
+///
+/// Where the stack or the record of what is installed cannot be read.
+pub(crate) async fn answered(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
+    listed(ctx).await.map(Outcome::Automations)
+}
+
+/// A quality sync's proof, from the read-back against each curator it holds: working
+/// where every curator's held, unproven where any curator's has not, and otherwise
+/// unknown where any could not be told; checked when the least recent of them ran, and
+/// absent where any never has.
+pub(crate) fn syncing(curators: &[QualitySync]) -> Proof {
+    if curators.is_empty() {
+        return Proof {
+            state: ProofState::Unproven,
+            checked: None,
+            against: NO_CURATOR.to_owned(),
+            why: Some(HOLDS_NONE.to_owned()),
+        };
+    }
+    let against = curators
+        .iter()
+        .map(|one| one.proof.against.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let checked = curators
+        .iter()
+        .map(|one| one.proof.checked)
+        .collect::<Option<Vec<u64>>>()
+        .and_then(|every| every.into_iter().min());
+    let first = |state: ProofState| curators.iter().find(|one| one.proof.state == state);
+    let short = first(ProofState::Unproven)
+        .map(|one| (ProofState::Unproven, one))
+        .or_else(|| first(ProofState::Unknown).map(|one| (ProofState::Unknown, one)));
+    let (state, why) = short.map_or((ProofState::Working, None), |(state, one)| {
+        let why = one.proof.why.as_deref().unwrap_or_default();
+        (state, Some(format!("{}: {why}", one.curator)))
+    });
+    Proof {
+        state,
+        checked,
+        against,
+        why,
+    }
+}

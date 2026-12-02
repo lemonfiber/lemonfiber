@@ -1,5 +1,5 @@
-use super::{all, asked_at, every, Narrows, Needed, Question, CONFIG, FORMS, OPENS_ON, TRACE};
-use lemonfiber_api::read::table::OFFERED as SERVED;
+use super::{all, asked_at, every, Narrows, Needed, Question, OPENS_ON};
+use lemonfiber_api::read::table::{CONFIG, FORMS, OFFERED as SERVED, TRACE};
 use lemonfiber_api::refusal::Refusal;
 use lemonfiber_core::app::{Command, Tracing};
 use lemonfiber_core::uninstall::Tier;

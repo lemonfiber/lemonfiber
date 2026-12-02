@@ -31,6 +31,7 @@ const STACK: &[&str] = &[
     "/api/stuck",
     "/api/boot",
     "/api/watcher",
+    "/api/automations",
     "/api/queue",
     "/api/config",
     "/api/quality",

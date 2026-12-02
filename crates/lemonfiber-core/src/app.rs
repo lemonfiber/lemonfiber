@@ -68,6 +68,7 @@ pub(crate) mod held;
 pub(crate) mod history;
 pub(crate) mod hosting;
 mod household_commands;
+use household_commands::removed;
 pub(crate) mod import;
 pub(crate) mod invite;
 pub(crate) mod letting;
@@ -458,6 +459,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::News => Ok(Outcome::News(crate::news::run::news(ctx).await)),
         Command::Companion(asked) => crate::companion::asked(ctx, asked).await,
         Command::Stuck => trace::stuck(ctx).await.map(Outcome::Stuck),
+        Command::Automations => crate::automations::answered(ctx).await,
         Command::Boot => boot::booted(ctx).await.map(Outcome::Boot),
         Command::Watcher => watcher::watcher(ctx).await.map(Outcome::Watcher),
         Command::Copying => Ok(Outcome::Copying(crate::copying::run::now(ctx))),
@@ -468,9 +470,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
         Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),
         Command::Handoff { name } => handoff::handoff(ctx, name).await.map(Outcome::Handoff),
-        Command::Remove { name, agreement } => {
-            household_commands::removed(ctx, name, agreement).await
-        }
+        Command::Remove { name, agreement } => removed(ctx, name, agreement).await,
         Command::Catalogue => engine::catalogue(ctx).map(Outcome::Catalogue),
         Command::Wiring(asked) => wiring::wiring(ctx, &asked).await,
         Command::Settings(asked) => crate::settings::run::settings(ctx, &asked).await,

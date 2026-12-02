@@ -51,7 +51,8 @@ pub(crate) fn exit_code(problem: &Problem) -> u8 {
 }
 
 /// A restore that only listed what it would put back is waiting on an agreement; one that
-/// put something back succeeded, and a reading of the copy running arrived.
+/// put something back succeeded, and a reading of the copy running, or of the automations
+/// running beside the stack, arrived.
 fn copied(outcome: &Outcome) -> ExitCode {
     match outcome {
         Outcome::Restore(report) if report.done.is_none() => ExitCode::from(VALIDATION),
@@ -184,7 +185,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // A restore that overwrote nothing listed what it would overwrite and
         // stopped — like an unconfirmed reset, it is waiting on the operator's
         // say-so, so a script sees a non-zero result rather than a false success.
-        Outcome::Restore(_) | Outcome::Copying(_) => copied(outcome),
+        Outcome::Restore(_) | Outcome::Copying(_) | Outcome::Automations(_) => copied(outcome),
         Outcome::Update(report) => moving(report),
         Outcome::Lifecycle(report) => lifecycle(report),
         Outcome::Wizard(report) => setting_up(report),

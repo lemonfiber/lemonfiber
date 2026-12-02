@@ -220,6 +220,7 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
         ("boot", Command::Boot),
         ("watcher", Command::Watcher),
         ("copying", Command::Copying),
+        ("automations", Command::Automations),
         ("queue", Command::Queue(Queueing::Heal)),
         (
             "front-door",

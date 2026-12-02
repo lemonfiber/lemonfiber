@@ -257,7 +257,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Stuck(report) => trace::stuck(report),
         Outcome::Boot(report) => booted::booted(report),
         Outcome::Ran(report) => ran::ran(report),
-        Outcome::Watcher(report) => watcher::watcher(report),
+        Outcome::Watcher(_) | Outcome::Automations(_) => watcher::beside(outcome),
         Outcome::Queue(report) => queue::queue(report),
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
