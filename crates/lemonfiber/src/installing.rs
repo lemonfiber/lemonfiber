@@ -77,7 +77,13 @@ fn approving(installs: &[InstallOffered], ask: &dyn Fn(&str) -> String) -> Optio
 /// What is put to the operator for each approval an install on offer lists, apart from
 /// the offer.
 fn asking_to_approve(approval: &str) -> String {
-    format!("Approve {approval}, apart from the offer? [y/N]")
+    format!("{}? [y/N]", to_approve(approval))
+}
+
+/// The question whether to give `approval`, one an install on offer lists, apart from the
+/// offer.
+pub(crate) fn to_approve(approval: &str) -> String {
+    format!("Approve {approval}, apart from the offer")
 }
 
 /// The offer a start of `forms` answers, as the operator agrees to it at `ask`: none where

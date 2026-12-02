@@ -418,7 +418,8 @@ impl Acting {
                 offer,
                 taken,
                 account,
-            } => installing::installing(&mut self.stage, offer, taken, account, press),
+                asking,
+            } => installing::installing(&mut self.stage, offer, taken, account, asking, press),
             Stage::Wondering(chooser) => question::wondering(&mut self.stage, chooser, press),
             Stage::Typing {
                 question,

@@ -35,6 +35,7 @@ use super::bundling::Held;
 use super::chooser::Chooser;
 use super::disturbing::{Widened, Widening};
 use super::errand::{Errand, Given};
+use super::installing::Asking;
 use super::inviting::{Limit, Unrated};
 use super::lasting::{Begun, Lasting};
 use super::mending::{Agreed, Mending, Offering, Warning};
@@ -77,7 +78,8 @@ pub(super) enum Stage {
         taken: Taken,
     },
     /// Holding the question before a start installs the parts this build carries that
-    /// what was taken holds and this machine has never run, under what is on offer.
+    /// what was taken holds and this machine has never run, under what is on offer, or
+    /// before it gives one approval those installs list.
     Installing {
         /// The action that asked to start them.
         offer: &'static Offer,
@@ -85,6 +87,8 @@ pub(super) enum Stage {
         taken: Taken,
         /// What is on offer, and where in it the box is.
         account: Reading,
+        /// Whether the install itself is asked about, or one approval its installs list.
+        asking: Asking,
     },
     /// The action is with the core.
     Running {

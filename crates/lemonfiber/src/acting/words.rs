@@ -70,6 +70,10 @@ const INSTALLS: &str = "Install from this build, offline, and start";
 const INSTALLS_ABOUT: &str =
     "each part is installed as a plugin before anything else of the form is written or started";
 
+/// What giving one approval an install lists comes to, under the question.
+const APPROVING_ABOUT: &str =
+    "what it gives is said above; a no to any approval installs and starts nothing";
+
 /// What the box says while a question is with the stack.
 const ANSWERING: &str = "waiting for this stack to answer";
 
@@ -113,9 +117,23 @@ fn on_a_key(stage: &Stage, rows: usize, across: usize) -> Option<(String, Vec<Li
         Stage::Confirming { offer, taken } => {
             (titled(offer), confirming(offer, taken, rows, across))
         }
-        Stage::Installing { offer, account, .. } => (
+        Stage::Installing {
+            offer,
+            account,
+            asking,
+            ..
+        } => (
             titled(offer),
-            agreed(INSTALLS, INSTALLS_ABOUT, Some(account), rows, across),
+            match asking.at() {
+                None => agreed(INSTALLS, INSTALLS_ABOUT, Some(account), rows, across),
+                Some(approval) => agreed(
+                    &crate::installing::to_approve(approval),
+                    APPROVING_ABOUT,
+                    Some(account),
+                    rows,
+                    across,
+                ),
+            },
         ),
         Stage::Came(reading) => (CAME.to_owned(), read(reading, rows, across)),
         Stage::Door(reading) => (DOOR.to_owned(), read(reading, rows, across)),
