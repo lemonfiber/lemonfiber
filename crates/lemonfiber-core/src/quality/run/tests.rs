@@ -352,14 +352,18 @@ async fn only_an_answer_to_a_choice_says_it_shapes_future_acquisitions_alone() {
 }
 
 #[tokio::test]
-async fn a_sync_on_a_machine_with_no_stack_reconciles_nothing_and_a_rehearsed_one_would_sync() {
-    let synced = run(&ctx(None, Environment::LinuxNative), QualityAction::Sync).await;
-    let rehearsed = run(
-        &ctx(None, Environment::LinuxNative).rehearsing(),
-        QualityAction::Sync,
-    )
-    .await;
+async fn a_sync_whose_record_of_plugins_cannot_be_read_reconciles_nothing_and_a_rehearsed_one_would_sync(
+) {
+    let env = scratch("sync-unreadable-plugins");
+    let context = ctx(Some(env.to_path_buf()), Environment::LinuxNative);
+    let register = crate::app::plugins::kept_at(&context).unwrap_or_default();
+    let _ = std::fs::create_dir_all(register.parent().unwrap_or(&register));
+    let _ = std::fs::write(&register, "not a register");
 
+    let synced = run(&context, QualityAction::Sync).await;
+    let rehearsed = run(&context.clone().rehearsing(), QualityAction::Sync).await;
+
+    assert!(crate::seed::run::managed(&context).is_none());
     assert_eq!(synced.disposition, Disposition::Synced);
     assert!(synced.sync.is_empty());
     assert_eq!(rehearsed.disposition, Disposition::WouldSync);
