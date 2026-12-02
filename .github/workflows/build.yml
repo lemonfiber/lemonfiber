@@ -182,25 +182,29 @@ jobs:
         run: |
           rustc --version
           cargo check --workspace --locked
-  # The platform crate on Windows itself: its Windows half compiles only for a Windows
-  # target, so no other runner here builds or tests it.
+  # The binary on Windows itself: every crate it is built from is linted for a Windows
+  # target, which no other runner here compiles, and the crates whose Windows half
+  # differs, the platform and the engine's transport, are tested there.
   windows:
     needs: scope
     if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.code == 'true') }}
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
+      - name: enable windows longpaths
+        run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: recursive
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Clippy, on the platform crate
-        run: cargo clippy -p lemonfiber-platform --all-targets --locked -- -D warnings
-      - name: Tests, on the platform crate
-        run: cargo test -p lemonfiber-platform --locked
+      - name: Clippy, on every crate the binary is built from
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate and the engine's transport
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
   # cargo-deny as a binary rather than through its action, which builds a Docker
   # image from a Docker Hub base on every run and fails whenever Hub rate-limits
   # the runners. The version and the arguments are the ones that action ran.

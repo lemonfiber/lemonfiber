@@ -259,6 +259,9 @@ jobs:
       matrix: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix }}
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container && matrix.container.image || null }}
+    defaults:
+      run:
+        shell: bash
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
@@ -308,6 +311,7 @@ jobs:
             echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           fi
       - name: Install dist
+        if: ${{ runner.os != 'Windows' }}
         shell: bash
         env:
           DIST_INSTALLER_URL: "https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/cargo-dist-installer.sh"
@@ -324,6 +328,29 @@ jobs:
               | shasum -a 256 --check -
           fi
           sh "$installer"
+      - name: Install dist on Windows
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        env:
+          DIST_INSTALLER_URL: "https://github.com/axodotdev/cargo-dist/releases/download/v0.32.0/cargo-dist-installer.ps1"
+          DIST_INSTALLER_SHA256: "a3435e9944f1a1297add11c6a8ac1f543c14a5ea88879ee05b24ff8218d46d87"
+          DIST_PLACED_SHA256: "919e7e820ff2a05c12a27a1e6cb584602507d9573be5e77fb560d01e908f2031"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'dist-installer.ps1'
+          Invoke-WebRequest -Uri $env:DIST_INSTALLER_URL -OutFile $installer
+          $held = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()
+          if ($held -ne $env:DIST_INSTALLER_SHA256) {
+            throw "$installer is $held, and the pin is $env:DIST_INSTALLER_SHA256"
+          }
+          & $installer
+          $home_dir = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+          $placed = Join-Path $home_dir 'bin\dist.exe'
+          $held = (Get-FileHash -Algorithm SHA256 -LiteralPath $placed).Hash.ToLowerInvariant()
+          if ($held -ne $env:DIST_PLACED_SHA256) {
+            Remove-Item -LiteralPath $placed
+            throw "$placed is $held, and the pin is $env:DIST_PLACED_SHA256"
+          }
       # Get the dist-manifest
       - name: Fetch local artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -454,11 +481,12 @@ jobs:
           echo "EOF" >> "$GITHUB_OUTPUT"
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
-      # `dist` writes an installer that skips its checksum check where the machine
-      # has no `sha256sum`. Rewritten here, before the upload, so the installer
-      # that is published refuses a download it cannot check.
+      # `dist` writes a shell installer that skips its checksum check where the
+      # machine has no `sha256sum`, and a PowerShell installer that checks nothing.
+      # Both are rewritten here, before the upload, so each installer that is
+      # published refuses a download it cannot check.
       - name: The installer refuses what it cannot check
-        run: python3 scripts/the_installer_refuses_what_it_cannot_check.py target/distrib/lemonfiber-installer.sh
+        run: python3 scripts/the_installer_refuses_what_it_cannot_check.py target/distrib/lemonfiber-installer.sh target/distrib/lemonfiber-installer.ps1
       # `dist` attests what each platform built and nothing this job makes. Here,
       # after the installer is rewritten and before the upload, so the attestation
       # is of the file that is published.

@@ -12,6 +12,12 @@ execute it, in jobs that build and sign what people download:
                                          while the job runs
   build-local-artifacts / Install Rust   `https://sh.rustup.rs`, piped into `sh`
 
+On a Windows runner the matrix step installs through cargo-dist's PowerShell
+installer instead, fetched to a file and checked against its own pinned digest;
+that installer checks nothing it downloads, so the binary it places is held to a
+pinned digest too before anything runs it. The matrix job runs its steps under
+bash, which the other patches write, unless a step names PowerShell.
+
 A release asset can be replaced in place and `sh.rustup.rs` serves whatever
 rustup released last, so in every case the URL names the script rather than
 fixing its contents: what runs is whatever those URLs serve at the moment the tag
@@ -43,6 +49,17 @@ DIST_URL = (
 )
 DIST_SHA256 = "b657cf8c04a8b7bc28f39d220f7e6dd11bbd2bdb072c552262bd9ccf597261b5"
 
+DIST_PS1_URL = (
+    "https://github.com/axodotdev/cargo-dist/releases/download/"
+    f"v{DIST_VERSION}/cargo-dist-installer.ps1"
+)
+DIST_PS1_SHA256 = "a3435e9944f1a1297add11c6a8ac1f543c14a5ea88879ee05b24ff8218d46d87"
+
+# The binary the PowerShell installer places. That installer checks nothing it
+# downloads, where the shell one checks each archive against a digest it carries, so
+# the Windows runner holds what was placed to this digest before anything runs it.
+DIST_EXE_SHA256 = "919e7e820ff2a05c12a27a1e6cb584602507d9573be5e77fb560d01e908f2031"
+
 RUSTUP_URL = (
     "https://raw.githubusercontent.com/rust-lang/rustup/"
     "28d1352dbcb436d3111c3594b9e1588e94950464/rustup-init.sh"
@@ -52,11 +69,17 @@ RUSTUP_SHA256 = "6c30b75a75b28a96fd913a037c8581b580080b6ee9b8169a3c0feb1af7fe8ca
 # Every URL the release workflow may fetch and run, against the digest it must
 # check first. Read here to patch the workflow, and by
 # scripts/verify_release_workflow.py to check that the patch is still in it.
-PINNED = {DIST_URL: DIST_SHA256, RUSTUP_URL: RUSTUP_SHA256}
+PINNED = {DIST_URL: DIST_SHA256, DIST_PS1_URL: DIST_PS1_SHA256, RUSTUP_URL: RUSTUP_SHA256}
 
 # What `${{ matrix.install_dist.run }}` must resolve to for the replacement below
 # to be the same installation. Checked against `dist plan`, not assumed.
 DIST_INSTALL_RUN = f"curl --proto '=https' --tlsv1.2 -LsSf {DIST_URL} | sh"
+
+# What it must resolve to on a Windows runner, which installs through PowerShell.
+DIST_PS1_INSTALL_RUN = f"irm {DIST_PS1_URL} | iex"
+
+# Which installer each runner's operating system is given in place of the expression.
+INSTALL_RUN = {"windows": DIST_PS1_INSTALL_RUN, "unix": DIST_INSTALL_RUN}
 
 
 def fetch_and_check(indent: str, name: str, filename: str) -> str:
@@ -110,12 +133,39 @@ MATRIX_GENERATED = (
 
 MATRIX_VERIFIED = (
     "      - name: Install dist\n"
+    "        if: ${{ runner.os != 'Windows' }}\n"
     "        shell: bash\n"
     + pinned_env("        ", "DIST_INSTALLER", DIST_URL)
     + "        run: |\n"
     + "          set -euo pipefail\n"
     + fetch_and_check("          ", "DIST_INSTALLER", "dist-installer.sh")
     + '          sh "$installer"\n'
+    + "      - name: Install dist on Windows\n"
+    + "        if: ${{ runner.os == 'Windows' }}\n"
+    + "        shell: pwsh\n"
+    + pinned_env("        ", "DIST_INSTALLER", DIST_PS1_URL)
+    + f'          DIST_PLACED_SHA256: "{DIST_EXE_SHA256}"\n'
+    + "        run: |\n"
+    + "".join(
+        f"          {line}\n" if line else "\n"
+        for line in (
+            "$ErrorActionPreference = 'Stop'",
+            "$installer = Join-Path $env:RUNNER_TEMP 'dist-installer.ps1'",
+            "Invoke-WebRequest -Uri $env:DIST_INSTALLER_URL -OutFile $installer",
+            "$held = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()",
+            "if ($held -ne $env:DIST_INSTALLER_SHA256) {",
+            '  throw "$installer is $held, and the pin is $env:DIST_INSTALLER_SHA256"',
+            "}",
+            "& $installer",
+            "$home_dir = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }",
+            "$placed = Join-Path $home_dir 'bin\\dist.exe'",
+            "$held = (Get-FileHash -Algorithm SHA256 -LiteralPath $placed).Hash.ToLowerInvariant()",
+            "if ($held -ne $env:DIST_PLACED_SHA256) {",
+            '  Remove-Item -LiteralPath $placed',
+            '  throw "$placed is $held, and the pin is $env:DIST_PLACED_SHA256"',
+            "}",
+        )
+    )
 )
 
 RUSTUP_GENERATED = """\
@@ -137,10 +187,20 @@ RUSTUP_VERIFIED = (
     + "          fi\n"
 )
 
+MATRIX_SHELL_GENERATED = (
+    "    runs-on: ${{ matrix.runner }}\n"
+    "    container: ${{ matrix.container && matrix.container.image || null }}\n"
+)
+
+# A Windows runner runs a step with no shell under PowerShell, and the steps the other
+# patches write are bash.
+MATRIX_SHELL_VERIFIED = MATRIX_SHELL_GENERATED + "    defaults:\n      run:\n        shell: bash\n"
+
 SITES = {
     "plan / Install dist": (DIST_GENERATED, DIST_VERIFIED),
     "build-local-artifacts / Install dist": (MATRIX_GENERATED, MATRIX_VERIFIED),
     "build-local-artifacts / Install Rust": (RUSTUP_GENERATED, RUSTUP_VERIFIED),
+    "build-local-artifacts / its shell": (MATRIX_SHELL_GENERATED, MATRIX_SHELL_VERIFIED),
 }
 
 
@@ -197,10 +257,12 @@ def runners_install_what_is_pinned(plan: dict) -> list[str]:
     problems = []
     for entry in entries:
         install = entry.get("install_dist") or {}
-        if install.get("run") != DIST_INSTALL_RUN:
+        runner = str(entry.get("runner"))
+        family = "windows" if runner.startswith("windows") else "unix"
+        if install.get("run") != INSTALL_RUN[family]:
             problems.append(
-                f"{entry.get('runner')} installs dist with {install.get('run')!r}, "
-                f"and the pin covers {DIST_INSTALL_RUN!r}"
+                f"{runner} installs dist with {install.get('run')!r}, "
+                f"and the pin covers {INSTALL_RUN[family]!r}"
             )
     return problems
 
@@ -212,7 +274,14 @@ def planned(*runners: str) -> dict:
             "github": {
                 "artifacts_matrix": {
                     "include": [
-                        {"runner": runner, "install_dist": {"run": DIST_INSTALL_RUN}}
+                        {
+                            "runner": runner,
+                            "install_dist": {
+                                "run": INSTALL_RUN[
+                                    "windows" if runner.startswith("windows") else "unix"
+                                ]
+                            },
+                        }
                         for runner in runners
                     ]
                 }
@@ -230,8 +299,18 @@ def self_test() -> int:
     """
     broken: list[str] = []
 
-    if runners_install_what_is_pinned(planned("ubuntu-latest", "macos-14")):
+    if runners_install_what_is_pinned(planned("ubuntu-latest", "macos-14", "windows-2022")):
         broken.append("a plan whose every runner installs the pin was refused")
+
+    crossed = planned("windows-2022", "ubuntu-latest")
+    entries = crossed["ci"]["github"]["artifacts_matrix"]["include"]
+    entries[0]["install_dist"], entries[1]["install_dist"] = (
+        entries[1]["install_dist"],
+        entries[0]["install_dist"],
+    )
+    said = runners_install_what_is_pinned(crossed)
+    if len(said) != 2:
+        broken.append("a runner given the other operating system's installer was not named")
 
     for name, plan in (
         ("an empty plan", {}),

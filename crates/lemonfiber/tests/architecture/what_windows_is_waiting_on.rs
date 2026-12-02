@@ -1,18 +1,16 @@
-//! Why no Windows binary ships, held where a gate can read it.
+//! What a Windows build waits on, held where a gate can read it.
 //!
-//! The reason was a sentence beside the target list in the workspace manifest, and
-//! a sentence there is a place nothing checks. Two things could happen quietly: a
-//! reason could be fixed and the target stay off, or a second reason could arrive
-//! and the sentence go on naming one.
+//! A sentence beside the target list in the workspace manifest is a place nothing
+//! checks. Two things could happen quietly: a reason could be fixed and the target stay
+//! off, or a second reason could arrive and the sentence go on naming one.
 //!
 //! So the reasons are a register, and the target list is held to it. A call this
 //! names and the source no longer makes is a blocker that has gone — which is news,
-//! because it may be the last one. A target added while anything is still named is
+//! because it may be the last one. A target listed while anything is still named is
 //! a build that would not compile.
 //!
 //! **Neither half is a claim about what the compiler accepts.** Only the compiler
-//! knows that, and asking it means a Windows toolchain and a target that does not
-//! build yet, which is a gate that is red by design. What this holds is the
+//! knows that, and the Windows job in `build.yml` asks it. What this holds is the
 //! narrower thing worth holding: that the account of why and the decision it
 //! justifies cannot drift apart.
 

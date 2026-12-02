@@ -43,7 +43,7 @@ written in Rust.
 
 You need:
 
-- macOS or Linux. There is no native Windows build.
+- macOS, Linux or Windows.
 - Docker with Compose v2.20 or newer, running.
 
 Install the newest release with its installer. Every release is on the
@@ -53,6 +53,15 @@ Install the newest release with its installer. Every release is on the
 curl --proto '=https' --tlsv1.2 -LsSf \
   https://github.com/lemonfiber/lemonfiber/releases/latest/download/lemonfiber-installer.sh | sh
 ```
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/lemonfiber/lemonfiber/releases/latest/download/lemonfiber-installer.ps1 | iex"
+```
+
+The PowerShell installer ships unsigned until a decision on signing it is made, so
+Windows may ask before it runs.
 
 The installer puts `lemonfiber` in `~/.cargo/bin` (or `$CARGO_HOME/bin`). Check
 it worked:
