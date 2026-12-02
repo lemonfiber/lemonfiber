@@ -298,6 +298,20 @@ async fn a_service_that_never_answers_a_request_fails_it_at_its_limit() {
     );
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_service_that_answers_once_and_never_again_fails_the_request_at_its_limit() {
+    let http = Fake::in_turn(vec![Answer::reply(200, r#"{"version":"1.43.4"}"#)]);
+    let asked = request("/identity", None);
+
+    let said = answered(http.as_ref(), 8, &item(&asked, false), &unscrubbed()).await;
+
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("it answered once and not again within 30 seconds")),
+        "{said:?}"
+    );
+}
+
 /// A list of settings holding `count` settings, each with its declared choices.
 fn settings(count: usize) -> String {
     let each: Vec<serde_json::Value> = (0..count)
