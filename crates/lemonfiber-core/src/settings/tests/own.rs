@@ -424,3 +424,74 @@ fn the_backup_limit_and_the_stall_are_those_recorded_and_a_bad_one_is_refused() 
     assert!(refusal(COPY_STALLED.0, "0").is_some());
     assert_eq!(refusal(COPY_STALLED.0, "1440"), None);
 }
+
+#[test]
+fn the_subtitle_languages_are_iso_639_1_codes_each_named_once_and_anything_else_is_refused() {
+    use crate::settings::own::{subtitle_languages, SUBTITLE_LANGUAGES};
+
+    assert!(is_core(SUBTITLE_LANGUAGES));
+    assert_eq!(
+        crate::settings::own::unset(SUBTITLE_LANGUAGES),
+        Some(Unset::Nothing)
+    );
+    assert_eq!(
+        subtitle_languages("nl, en,de"),
+        Ok(vec!["nl".to_owned(), "en".to_owned(), "de".to_owned()])
+    );
+    assert_eq!(refusal(SUBTITLE_LANGUAGES, "en"), None);
+    for wrong in ["eng", "EN", "xx", "en,,nl", "en,en", ""] {
+        assert!(refusal(SUBTITLE_LANGUAGES, wrong)
+            .is_some_and(|why| why.starts_with(SUBTITLE_LANGUAGES)));
+    }
+    assert!(refusal(SUBTITLE_LANGUAGES, "en,eng,")
+        .is_some_and(|why| why.ends_with("eng, an empty entry is not one")));
+}
+
+#[test]
+fn the_subtitle_providers_are_names_each_given_once_and_an_empty_or_repeated_one_is_refused() {
+    use crate::settings::own::{subtitle_providers, SUBTITLE_PROVIDERS};
+
+    assert!(is_core(SUBTITLE_PROVIDERS));
+    assert_eq!(
+        subtitle_providers("opensubtitlescom, addic7ed"),
+        Ok(vec!["opensubtitlescom".to_owned(), "addic7ed".to_owned()])
+    );
+    assert_eq!(refusal(SUBTITLE_PROVIDERS, "addic7ed"), None);
+    for wrong in ["", "addic7ed,,", "addic7ed,addic7ed"] {
+        assert!(refusal(SUBTITLE_PROVIDERS, wrong)
+            .is_some_and(|why| why.starts_with(SUBTITLE_PROVIDERS)));
+    }
+}
+
+#[test]
+fn the_subtitle_settings_are_those_recorded_or_none_where_none_or_no_list_is() {
+    use crate::settings::own::{SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS};
+
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("subtitle-settings");
+    let env = scratch.path().join(".env");
+    let _ = std::fs::write(&env, "");
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env.clone()),
+            ..crate::config::Settings::default()
+        })
+        .build();
+    let settings = env.with_file_name(crate::config::paths::SETTINGS);
+    let record = |name: &str, value: &str| {
+        crate::settings::store::recorded(&settings, &[(name, Some(value))].into()).is_ok()
+    };
+
+    assert!(crate::settings::subtitle_languages(&ctx).codes.is_empty());
+    assert!(crate::settings::subtitle_providers(&ctx).is_empty());
+    assert!(record(SUBTITLE_LANGUAGES, "nl,en"));
+    assert!(record(SUBTITLE_PROVIDERS, "addic7ed"));
+    assert_eq!(
+        crate::settings::subtitle_languages(&ctx).codes,
+        ["nl", "en"]
+    );
+    assert_eq!(crate::settings::subtitle_providers(&ctx), ["addic7ed"]);
+    assert!(record(SUBTITLE_LANGUAGES, "dutch"));
+    assert!(record(SUBTITLE_PROVIDERS, ","));
+    assert!(crate::settings::subtitle_languages(&ctx).codes.is_empty());
+    assert!(crate::settings::subtitle_providers(&ctx).is_empty());
+}

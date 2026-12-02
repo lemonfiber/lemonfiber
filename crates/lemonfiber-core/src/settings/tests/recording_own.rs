@@ -36,7 +36,9 @@ async fn a_core_setting_is_recorded_in_the_store_and_read_back_as_the_cores() {
 
 #[tokio::test]
 async fn every_core_setting_is_read_with_what_the_core_reads_while_none_is_recorded() {
-    use crate::settings::own::{refusal, CORE, DEVICE_KEY_APPS, GUIDE_HOURS};
+    use crate::settings::own::{
+        refusal, CORE, DEVICE_KEY_APPS, GUIDE_HOURS, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS,
+    };
     let machine = machine("core-defaults", running(&[]));
     let read = |machine: &Machine| {
         crate::settings::run::listing(&machine.ctx)
@@ -47,7 +49,11 @@ async fn every_core_setting_is_read_with_what_the_core_reads_while_none_is_recor
     let unset = read(&machine);
     for (name, declared) in CORE {
         let default = declared.written();
-        assert!(default.is_some() || name == DEVICE_KEY_APPS, "{name}");
+        assert!(
+            default.is_some()
+                || [DEVICE_KEY_APPS, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS].contains(&name),
+            "{name}"
+        );
         assert_eq!(
             unset
                 .iter()

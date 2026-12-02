@@ -130,7 +130,7 @@ pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
     SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,
-    SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
+    SubtitlesFetched, UnfoundSubtitle, Watched, Watching, ISO_639_1,
 };
 pub use syncing::{Catalogued, Edited, Intended, IntendedProfile, Profiled, Reapplied, Syncing};
 pub use throttling::{Hours, Rates, Throttled, Throttling, Wanted, Window};

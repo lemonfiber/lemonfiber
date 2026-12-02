@@ -168,3 +168,64 @@ fn what_a_pass_told_the_finder_is_each_watch_it_asked_and_nothing_else() {
 
     assert_eq!(told(&sent), vec![tv]);
 }
+
+#[test]
+fn the_hand_over_is_answered_on_its_operations_paths_with_what_the_script_says() {
+    use lemonfiber_core::ports::service::{
+        SubtitleLanguages, SubtitleProvider, SubtitleProviderState,
+    };
+
+    let profile = SubtitleLanguages {
+        codes: vec!["nl".to_owned()],
+    };
+    let offered = vec![SubtitleProvider {
+        name: "podnapisi".to_owned(),
+        paid: false,
+        account: false,
+        state: SubtitleProviderState::Working,
+    }];
+    let (held_at, held) = super::holding_languages(&profile);
+    let (offered_at, offering) = super::offering(&offered);
+    let (use_at, used) = super::use_providers(taken());
+
+    assert_eq!(held_at, operation("languages"));
+    assert!(
+        matches!(held, Answer::Reply(200, body) if serde_json::from_str::<SubtitleLanguages>(&body).ok() == Some(profile))
+    );
+    assert_eq!(offered_at, operation("providers"));
+    assert!(
+        matches!(offering, Answer::Reply(200, body) if serde_json::from_str::<Vec<SubtitleProvider>>(&body).ok() == Some(offered))
+    );
+    assert_eq!(use_at, operation("use_providers"));
+    assert!(matches!(used, Answer::Reply(204, _)));
+    assert_eq!(super::providers(taken()).0, operation("providers"));
+    assert_eq!(super::languages(taken()).0, operation("languages"));
+    assert!(!matches!(super::unsupported(), Answer::Reply(..)));
+}
+
+#[test]
+fn what_a_pass_handed_the_finder_is_each_profile_and_choice_it_asked_and_nothing_else() {
+    use lemonfiber_core::ports::service::{ChosenProviders, SubtitleLanguages};
+
+    let profile = SubtitleLanguages {
+        codes: vec!["nl".to_owned(), "en".to_owned()],
+    };
+    let choice = ChosenProviders {
+        names: vec!["podnapisi".to_owned()],
+    };
+    let sent = vec![
+        posted(
+            operation("languages"),
+            &serde_json::json!({ "languages": profile }).to_string(),
+        ),
+        posted(operation("languages"), r#"{"something":"else"}"#),
+        posted(
+            operation("use_providers"),
+            &serde_json::json!({ "chosen": choice }).to_string(),
+        ),
+        posted(operation("use_providers"), r#"{"something":"else"}"#),
+    ];
+
+    assert_eq!(super::held_to(&sent), vec![profile]);
+    assert_eq!(super::chosen(&sent), vec![choice]);
+}
