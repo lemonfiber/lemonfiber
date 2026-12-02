@@ -196,7 +196,7 @@ pub(super) async fn read_one(
             ),
         )),
         Err(failure) => Err((
-            SyncState::Failed,
+            SyncState::Unreached,
             format!(
                 "{}'s custom formats could not be read: {}",
                 curator.name,

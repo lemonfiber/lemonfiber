@@ -17,6 +17,7 @@ fn curator(curator: &str, state: ProofState, checked: Option<u64>) -> QualitySyn
             against: format!("{curator}'s scores"),
             why: (state != ProofState::Working).then(|| format!("{curator} was not read back")),
         },
+        applied: None,
     }
 }
 

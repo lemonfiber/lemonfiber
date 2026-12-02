@@ -33,6 +33,11 @@
       "const": "failed"
     },
     {
+      "description": "The read-back could not read the curator: it did not answer, or refused.",
+      "type": "string",
+      "const": "unreached"
+    },
+    {
       "description": "The read-back diverged after one that confirmed it, with no write by lemonfiber\nbetween: something else writes the curator.",
       "type": "string",
       "const": "conflict"

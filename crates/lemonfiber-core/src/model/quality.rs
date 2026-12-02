@@ -170,6 +170,8 @@ pub enum SyncState {
     Waiting,
     /// The sync ran after lemonfiber wrote, and the read-back did not confirm it.
     Failed,
+    /// The read-back could not read the curator: it did not answer, or refused.
+    Unreached,
     /// The read-back diverged after one that confirmed it, with no write by lemonfiber
     /// between: something else writes the curator.
     Conflict,

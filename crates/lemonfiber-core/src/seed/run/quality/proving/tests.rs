@@ -281,7 +281,13 @@ async fn an_answer_neither_side_can_give_is_told_apart_from_one_that_failed() {
             "proving-curator-failed",
             Answer::reply(200, catalogue(100)),
             Answer::reply(500, "down"),
-            SyncState::Failed,
+            SyncState::Unreached,
+        ),
+        (
+            "proving-curator-refused",
+            Answer::reply(200, catalogue(100)),
+            Answer::reply(401, "no"),
+            SyncState::Unreached,
         ),
     ] {
         let synced = standing(name, intended, custom_formats).await;

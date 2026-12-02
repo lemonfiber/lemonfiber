@@ -208,6 +208,7 @@ fn sync_line(synced: &QualitySync) -> Lines {
         SyncState::Previewed => "drifted from the preset; a rehearsal showed the changes",
         SyncState::Waiting => "waiting for the quality sync to run",
         SyncState::Failed => "not in step after the quality sync ran",
+        SyncState::Unreached => "not read back: it could not be read",
         SyncState::Conflict => "changed by something else after it was in step",
         SyncState::SourceUnavailable => "left as it was: the quality catalogue could not be read",
     };

@@ -233,6 +233,7 @@ fn each_curator_s_sync_is_said_with_why_where_it_is_not_in_step() {
         (SyncState::Previewed, "a rehearsal showed the changes"),
         (SyncState::Waiting, "waiting for the quality sync to run"),
         (SyncState::Failed, "not in step after the quality sync ran"),
+        (SyncState::Unreached, "not read back: it could not be read"),
         (SyncState::Conflict, "changed by something else"),
         (
             SyncState::SourceUnavailable,
