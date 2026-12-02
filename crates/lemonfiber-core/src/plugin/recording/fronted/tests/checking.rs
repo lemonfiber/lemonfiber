@@ -123,7 +123,10 @@ async fn a_check_names_what_differs_what_is_missing_and_what_no_case_asks_and_wr
             Took::Reproduced,
             Took::Reproduced,
             Took::Unreproduced {
-                why: format!("{WATCH} is not what was taken again"),
+                why: format!(
+                    "{WATCH} is not what was taken again: at /response/body_starts_with it \
+                     holds \"[]\" where the answer taken again holds \"null\""
+                ),
             },
             Took::Unasked,
         ]

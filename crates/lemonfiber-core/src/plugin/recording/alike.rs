@@ -18,24 +18,49 @@ enum Shape {
 /// Whether `held` holds what `taken` does, each string in a shape a service makes afresh
 /// on every run differing only where its shape does.
 pub(super) fn alike(held: &Value, taken: &Value) -> bool {
+    apart(held, taken).is_none()
+}
+
+/// The first place, as a JSON pointer, where `held` does not hold what `taken` does by the
+/// measure [`alike`] takes; nothing where it does.
+pub(super) fn apart(held: &Value, taken: &Value) -> Option<String> {
+    apart_at(held, taken, "")
+}
+
+/// [`apart`], beneath the place `at`.
+fn apart_at(held: &Value, taken: &Value, at: &str) -> Option<String> {
     match (held, taken) {
-        (Value::String(held), Value::String(taken)) => {
-            held == taken
-                || shaped(held).is_some_and(|shape| shaped(taken) == Some(shape))
-                || encoded(held, taken)
-        }
-        (Value::Array(held), Value::Array(taken)) => {
-            held.len() == taken.len()
-                && held.iter().zip(taken).all(|(one, other)| alike(one, other))
-        }
-        (Value::Object(held), Value::Object(taken)) => {
-            held.len() == taken.len()
-                && held
-                    .iter()
-                    .all(|(key, one)| taken.get(key).is_some_and(|other| alike(one, other)))
-        }
-        _ => held == taken,
+        (Value::String(one), Value::String(other)) => (one != other
+            && shaped(one).is_none_or(|shape| shaped(other) != Some(shape))
+            && !encoded(one, other))
+        .then(|| at.to_owned()),
+        (Value::Array(held), Value::Array(taken)) => held
+            .iter()
+            .zip(taken)
+            .enumerate()
+            .find_map(|(index, (one, other))| apart_at(one, other, &format!("{at}/{index}")))
+            .or_else(|| (held.len() != taken.len()).then(|| at.to_owned())),
+        (Value::Object(held), Value::Object(taken)) => held
+            .iter()
+            .find_map(|(key, one)| {
+                let below = format!("{at}/{}", escaped(key));
+                taken
+                    .get(key)
+                    .map_or(Some(below.clone()), |other| apart_at(one, other, &below))
+            })
+            .or_else(|| {
+                taken
+                    .keys()
+                    .find(|key| !held.contains_key(*key))
+                    .map(|key| format!("{at}/{}", escaped(key)))
+            }),
+        _ => (held != taken).then(|| at.to_owned()),
     }
+}
+
+/// `key` as one step of a JSON pointer.
+fn escaped(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
 }
 
 /// Whether `held` and `taken` each hold a JSON list or object as text, and are alike.

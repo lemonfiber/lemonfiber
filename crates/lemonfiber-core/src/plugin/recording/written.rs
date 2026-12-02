@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::alike::alike;
+use super::alike::apart;
 use super::{Retaking, Took};
+use crate::error::withheld::{is_secret, names_a_secret, withheld, REDACTED};
 use crate::plugin::recorded::{self, Answer, Of, Recording};
 
 /// Where `fixture` lands beneath `root`, refused where it leads outside the source or
@@ -172,19 +173,112 @@ fn checked(
             why: format!("{fixture} is not there"),
         };
     };
-    let read = |text: &str| serde_json::from_str::<serde_json::Value>(text).ok();
-    let same = read(held)
+    let read = |text: &str| serde_json::from_str::<Value>(text).ok();
+    let parting = read(held)
         .zip(crate::plugin::rendered(taken).as_deref().and_then(read))
-        .and_then(|(held, taken)| Some((unvaried(held, varying)?, unvaried(taken, varying)?)))
-        .is_some_and(|((held, held_at), (taken, taken_at))| {
-            held_at == taken_at && alike(&held, &taken)
-        });
-    match (same, unnoted) {
-        (false, _) => Took::Unreproduced {
-            why: format!("{fixture} is not what was taken again"),
+        .map_or_else(
+            || Some(UNREAD.to_owned()),
+            |(held, taken)| parted(held, taken, varying),
+        );
+    match (parting, unnoted) {
+        (Some(how), _) => Took::Unreproduced {
+            why: format!("{fixture} is not what was taken again: {how}"),
         },
-        (true, true) => Took::Unnoted,
-        (true, false) => Took::Reproduced,
+        (None, true) => Took::Unnoted,
+        (None, false) => Took::Reproduced,
+    }
+}
+
+/// What is said of a recording that is not JSON.
+const UNREAD: &str = "it is not JSON";
+
+/// What is said where a place a request declares varying does not hold its shape.
+const UNSHAPED: &str = "a place its request declares varying does not hold its shape";
+
+/// What is said where the answer taken again holds its instants at other places.
+const MOVED_INSTANTS: &str = "the answer taken again holds its instants at other places";
+
+/// The most of a value said where a recording and what was taken again part.
+const SHOWN: usize = 240;
+
+/// Where the recording `held` parts from `taken`, in words, each place `varying` names
+/// held to its shape alone; nothing where it holds what was taken.
+fn parted(held: Value, taken: Value, varying: Varying<'_>) -> Option<String> {
+    let (Some((held, held_at)), Some((taken, taken_at))) =
+        (unvaried(held, varying), unvaried(taken, varying))
+    else {
+        return Some(UNSHAPED.to_owned());
+    };
+    if held_at != taken_at {
+        return Some(MOVED_INSTANTS.to_owned());
+    }
+    apart(&held, &taken).map(|place| {
+        format!(
+            "at {} it holds {} where the answer taken again holds {}",
+            crate::text::plain(&place),
+            shown(&place, held),
+            shown(&place, taken)
+        )
+    })
+}
+
+/// What is said where a recording or the answer taken again holds nothing at a place.
+const NOTHING: &str = "nothing";
+
+/// What `whole` holds at `place`, as compact JSON with every credential `whole` names
+/// withheld and nothing a terminal obeys, cut at [`SHOWN`] characters: [`NOTHING`] where
+/// it holds nothing there, and only that it is withheld where `place` is a credential's
+/// or lies beneath one.
+fn shown(place: &str, whole: Value) -> String {
+    let masked = masked(whole);
+    let mut at = &masked;
+    for step in place.split('/').skip(1) {
+        if at.as_str() == Some(REDACTED) {
+            break;
+        }
+        let Some(next) = at.pointer(&format!("/{step}")) else {
+            return NOTHING.to_owned();
+        };
+        at = next;
+    }
+    if at.as_str() == Some(REDACTED) {
+        return REDACTED.to_owned();
+    }
+    let text = crate::text::plain(&withheld(&at.to_string()));
+    if text.chars().count() <= SHOWN {
+        return text;
+    }
+    let cut: String = text.chars().take(SHOWN).collect();
+    format!("{cut}…")
+}
+
+/// `value` with what each key naming a credential holds withheld, and each object one of
+/// whose strings names a credential, as a list of settings holds one beside its name,
+/// withheld whole.
+fn masked(value: Value) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.into_iter().map(masked).collect()),
+        Value::Object(fields)
+            if fields
+                .values()
+                .any(|field| field.as_str().is_some_and(names_a_secret)) =>
+        {
+            Value::String(REDACTED.to_owned())
+        }
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(key, field)| {
+                    let field = if is_secret(&key) {
+                        Value::String(REDACTED.to_owned())
+                    } else {
+                        masked(field)
+                    };
+                    (key, field)
+                })
+                .collect(),
+        ),
+        other => other,
     }
 }
 

@@ -183,3 +183,142 @@ fn a_number_the_answer_does_not_type_an_instant_has_to_match() {
     );
     assert!(matches!(took, Took::Unreproduced { .. }), "{took:?}");
 }
+
+/// Why holding `took` was refused, or nothing where it was not.
+fn why(took: Took) -> String {
+    match took {
+        Took::Unreproduced { why } => why,
+        other => format!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_refusal_names_the_first_place_the_recording_parts_and_both_values() {
+    assert_eq!(
+        why(held_to(
+            &answering(FIRST, "1.43.4"),
+            answering(SECOND, "1.43.5"),
+            &[(PLACE, "[0-9a-f]{40}")],
+        )),
+        "identity.json is not what was taken again: at /response/json/MediaContainer/version \
+         it holds \"1.43.4\" where the answer taken again holds \"1.43.5\""
+    );
+    assert_eq!(
+        why(held_to(
+            &answering(FIRST, "1.43.4"),
+            json!({ "MediaContainer": { "machineIdentifier": FIRST } }),
+            &[],
+        )),
+        "identity.json is not what was taken again: at /response/json/MediaContainer/version \
+         it holds \"1.43.4\" where the answer taken again holds nothing"
+    );
+    let long = "x".repeat(300);
+    let said = why(held_to(
+        &answering(FIRST, &long),
+        answering(FIRST, "1.43.4"),
+        &[],
+    ));
+    assert!(
+        said.contains(&format!("it holds \"{}…", "x".repeat(239))),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_refusal_says_where_no_place_can_be_named() {
+    assert_eq!(
+        why(held_to(
+            &answering(FIRST, "1.43.4"),
+            answering("946d83ff", "1.43.4"),
+            &[(PLACE, "[0-9a-f]{40}")],
+        )),
+        "identity.json is not what was taken again: a place its request declares varying \
+         does not hold its shape"
+    );
+    assert_eq!(
+        why(household_held_to(
+            200,
+            &seen_at(&json!(1_790_000_000)),
+            seen_at(&Value::Null),
+        )),
+        "household.json is not what was taken again: the answer taken again holds its \
+         instants at other places"
+    );
+    assert_eq!(
+        why(checked(
+            "identity.json",
+            Some("not a recording"),
+            &identity(answering(FIRST, "1.43.4")),
+            false,
+            Varying::declared(&BTreeMap::new()),
+        )),
+        "identity.json is not what was taken again: it is not JSON"
+    );
+}
+
+#[test]
+fn a_refusal_shows_no_credential_the_recording_or_the_answer_holds() {
+    let token = "Zq81-held-token-value";
+    let other = "Ys72-taken-token-value";
+    let said = why(held_to(
+        &json!({ "MediaContainer": { "PlexOnlineToken": token } }),
+        json!({ "MediaContainer": { "PlexOnlineToken": other } }),
+        &[],
+    ));
+    assert_eq!(
+        said,
+        "identity.json is not what was taken again: at \
+         /response/json/MediaContainer/PlexOnlineToken it holds (set, not shown) where the \
+         answer taken again holds (set, not shown)"
+    );
+    let said = why(held_to(
+        &json!({ "Setting": [{ "id": "PlexOnlineToken", "value": token, "hidden": true }] }),
+        json!({ "Setting": [{ "id": "PlexOnlineToken", "value": other, "hidden": true }] }),
+        &[],
+    ));
+    assert_eq!(
+        said,
+        "identity.json is not what was taken again: at /response/json/Setting/0/value it \
+         holds (set, not shown) where the answer taken again holds (set, not shown)"
+    );
+    let said = why(held_to(
+        &json!({ "Setting": [{ "id": "PlexOnlineToken", "value": token }] }),
+        json!({ "Setting": [] }),
+        &[],
+    ));
+    assert!(
+        said.contains("it holds [\"(set, not shown)\"] where"),
+        "{said}"
+    );
+    let said = why(held_to(
+        &json!({ "fields": [{ "name": "apiKey", "value": token }], "user": { "password": token } }),
+        json!({ "fields": [] }),
+        &[],
+    ));
+    assert!(
+        said.contains("it holds [\"(set, not shown)\"] where"),
+        "{said}"
+    );
+    for credential in [token, other] {
+        assert!(!said.contains(credential), "{said}");
+    }
+    let said = why(held_to(
+        &json!({ "user": { "password": token }, "url": format!("https://ana:{other}@example.com/") }),
+        json!({ "user": { "password": other } }),
+        &[],
+    ));
+    for credential in [token, other] {
+        assert!(!said.contains(credential), "{said}");
+    }
+}
+
+#[test]
+fn a_refusal_shows_nothing_a_terminal_obeys() {
+    let said = why(held_to(
+        &answering(FIRST, "1.43.4\u{9b}2J"),
+        answering(FIRST, "1.43.4"),
+        &[],
+    ));
+    assert!(!said.contains('\u{9b}'), "{said}");
+    assert!(said.contains("it holds \"1.43.42J\""), "{said}");
+}

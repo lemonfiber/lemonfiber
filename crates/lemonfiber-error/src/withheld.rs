@@ -88,6 +88,13 @@ pub fn is_secret(key: &str) -> bool {
             .any(|word| SECRET_WORDS.contains(&word))
 }
 
+/// Whether `text` is one word written the way a setting is named, and names a
+/// credential: what a list of settings holds beside the value it withholds.
+#[must_use]
+pub fn names_a_secret(text: &str) -> bool {
+    reads_as_name(text) && is_secret(text)
+}
+
 /// Whether a name is a header whose whole value is a credential.
 fn hides_the_line(name: &str) -> bool {
     SECRET_HEADERS.contains(&name.to_ascii_uppercase().as_str())
