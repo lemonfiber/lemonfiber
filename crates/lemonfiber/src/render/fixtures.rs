@@ -165,7 +165,7 @@ const QUIET: &str = r#"{
 }"#;
 
 /// What that record tells a build of the named version.
-pub(super) fn notes(running: &str) -> Notes {
+pub(crate) fn notes(running: &str) -> Notes {
     Notes::told(
         Record::read(&[
             ("0.4.0.json", NEWEST),

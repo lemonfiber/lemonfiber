@@ -5,10 +5,10 @@
 //! what each of them costs; after, it is which services moved and how to get back
 //! from the ones that did not.
 //!
-//! A stack already on every pinned version ends after one line. Nothing is offered,
-//! nothing is suggested, and there is no second sentence asking again — staying on
-//! the versions you have is a position this product supports rather than one it
-//! argues with.
+//! A stack already on every pinned version, with no move in place on offer or taken, ends
+//! after one line. Nothing is offered, nothing is suggested, and there is no second
+//! sentence asking again — staying on the versions you have is a position this product
+//! supports rather than one it argues with.
 
 use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::update::run::Report;
@@ -18,18 +18,33 @@ use super::Lines;
 
 /// What an update would change, or what one did.
 pub(crate) fn update(report: &Report) -> Lines {
+    read(report, true)
+}
+
+/// What an update would change, as it is shown before the operator is asked to take it at
+/// a terminal: the same reading without the command that takes it.
+pub(crate) fn asking(report: &Report) -> Lines {
+    read(report, false)
+}
+
+/// What an update would change, or what one did, with the command that takes the steps
+/// where `telling` says so.
+fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = Lines::default();
-    if report.state == State::Current {
+    let current = report.state == State::Current;
+    if current {
         lines.put("Every service is on the version this build of lemonfiber pins.");
+    } else {
+        lines.put(heading(report.state));
+        for change in &report.changes {
+            lines.extend(step(change));
+        }
+        lines.extend(transfers(&report.in_flight));
+    }
+    if current && report.moves.is_empty() && report.moved.is_empty() {
         lines.extend(super::moving::guards(&report.guards));
         return lines;
     }
-
-    lines.put(heading(report.state));
-    for change in &report.changes {
-        lines.extend(step(change));
-    }
-    lines.extend(transfers(&report.in_flight));
     lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(super::moving::moved(&report.moved));
     lines.extend(super::moving::guards(&report.guards));
@@ -41,7 +56,9 @@ pub(crate) fn update(report: &Report) -> Lines {
         // somebody deciding is weighing; somebody reading a finished run wants to
         // know which services moved, and this would be between them and it.
         lines.extend(super::changelog::brought(&report.changelog));
-        lines.spaced("Take them with:  lemonfiber update stack --confirm");
+        if telling {
+            lines.spaced("Take them with:  lemonfiber update stack --confirm");
+        }
     }
     lines
 }

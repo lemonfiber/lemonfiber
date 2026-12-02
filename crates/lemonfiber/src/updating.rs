@@ -1,0 +1,129 @@
+//! Whether an update takes the steps it rehearses, as the operator answers it at a terminal.
+//!
+//! A run that typed none of its answer, at a terminal, is rehearsed first and shown; the
+//! operator is then asked to take the steps, and each approval a move in place on offer
+//! lists is asked on its own, apart from that yes. Only a yes to every one of them takes
+//! anything, and the update then carries the offer it was shown, so a release that arrived
+//! in between is refused rather than taken. A run with nobody at a terminal, a
+//! machine-readable run, a rehearsal and a run that typed `--confirm`, `--offer` or
+//! `--approve` are asked nothing and go ahead as they were typed.
+
+use std::process::ExitCode;
+
+use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::update::run::{Asked, Report};
+
+use crate::exit::settled;
+use crate::installing::{approving, is_yes};
+use crate::keyboard::{Console, Keyboard};
+use crate::prompt::Answers as _;
+use crate::render::Lines;
+use crate::setup::Surface as _;
+
+/// What is put to the operator once the steps an update would take are shown.
+pub(crate) const ASK_TO_UPDATE: &str = "Take these steps now? [y/N]";
+
+/// What is said once the operator turned the steps down.
+const TURNED_DOWN: &str = "Nothing was updated.";
+
+/// What the operator made of the steps an update rehearsed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Agreed {
+    /// Nothing is there to take, so nothing is asked.
+    Nothing,
+    /// The operator agreed to the steps and to every approval, and this is the update
+    /// that takes them.
+    Yes(Asked),
+    /// Something is there to take and the operator turned it, or an approval, down.
+    No,
+}
+
+/// The update `asked` names, answered at the terminal where there is one and nothing of
+/// the answer was typed.
+///
+/// A rehearsal that is refused is answered as the update typed, which says why.
+///
+/// # Errors
+///
+/// The code to exit with where the operator took nothing, once the rehearsal is shown.
+pub(crate) async fn updating(ctx: &Ctx, asked: Asked, json: bool) -> Result<Command, ExitCode> {
+    let interactive = !json && !ctx.dry_run && Console.interactive();
+    answered(ctx, asked, interactive, &|question| Keyboard.ask(question)).await
+}
+
+/// The update `asked` names, answered at `ask` where `interactive` says there is one to
+/// ask and nothing of the answer was typed.
+///
+/// # Errors
+///
+/// As [`updating`].
+async fn answered(
+    ctx: &Ctx,
+    asked: Asked,
+    interactive: bool,
+    ask: &dyn Fn(&str) -> String,
+) -> Result<Command, ExitCode> {
+    if !interactive || typed(&asked) {
+        return Ok(Command::Update(asked));
+    }
+    let Ok(Outcome::Update(report)) = dispatch(Command::Update(asked.clone()), ctx).await else {
+        return Ok(Command::Update(asked));
+    };
+    crate::render::update::asking(&report).print();
+    let agreed = agreed(asked, &report, ask);
+    settled_by(agreed, report)
+}
+
+/// The update `agreed` takes, or the code to exit with where it takes nothing, once a
+/// turned-down update says that nothing was updated.
+///
+/// # Errors
+///
+/// Where the operator took nothing, with the code `report`, the rehearsal, exits with.
+fn settled_by(agreed: Agreed, report: Report) -> Result<Command, ExitCode> {
+    match agreed {
+        Agreed::Yes(confirmed) => Ok(Command::Update(confirmed)),
+        Agreed::No => {
+            let mut said = Lines::default();
+            said.spaced(TURNED_DOWN);
+            said.print();
+            Err(settled(&Outcome::Update(report)))
+        }
+        Agreed::Nothing => Err(settled(&Outcome::Update(report))),
+    }
+}
+
+/// Whether any of the answer to an update was typed: its yes, the offer it answers or an
+/// approval.
+const fn typed(asked: &Asked) -> bool {
+    asked.confirm || asked.offer.is_some() || !asked.approved.is_empty()
+}
+
+/// What the operator makes of `report`, the rehearsal of `asked`, at `ask`: the steps put
+/// first, then each approval its moves in place list, each on its own.
+pub(crate) fn agreed(asked: Asked, report: &Report, ask: &dyn Fn(&str) -> String) -> Agreed {
+    if !takes_anything(report) {
+        return Agreed::Nothing;
+    }
+    if !is_yes(&ask(ASK_TO_UPDATE)) {
+        return Agreed::No;
+    }
+    let listed = report.moves.iter().flat_map(|one| &one.approvals);
+    approving(listed, ask).map_or(Agreed::No, |approved| {
+        Agreed::Yes(Asked {
+            confirm: true,
+            offer: Some(report.offer.clone()),
+            approved,
+            ..asked
+        })
+    })
+}
+
+/// Whether a confirmed run of `report` would take anything: a step not refused, or a move
+/// in place.
+fn takes_anything(report: &Report) -> bool {
+    report.changes.iter().any(|change| !change.refused) || !report.moves.is_empty()
+}
+
+#[cfg(test)]
+mod tests;

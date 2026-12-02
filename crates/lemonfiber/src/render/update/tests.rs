@@ -1,4 +1,4 @@
-use super::{back, size, update};
+use super::{asking, back, size, update};
 use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::model::StackEdit;
 use lemonfiber_core::update::run::Report;
@@ -142,4 +142,27 @@ fn what_is_still_coming_down_is_named_with_the_way_to_let_it_finish() {
 fn the_way_back_is_the_one_that_can_work_for_how_the_service_ended() {
     assert!(back(Reversal::Rollback).contains("starting it again"));
     assert!(back(Reversal::Restore).contains("lemonfiber restore"));
+}
+
+/// A move in place on offer is shown with every service on its pin, with how to take it,
+/// and the reading put before the question at a terminal leaves that command out.
+#[test]
+fn a_move_in_place_is_shown_on_every_pin_and_asked_without_the_command() {
+    let mut on_offer = report(Vec::new(), Vec::new(), false);
+    on_offer.moves = vec![lemonfiber_core::app::plugins::MoveOffered {
+        plugin: "jellyfin".to_owned(),
+        service: "jellyfin".to_owned(),
+        configured_by: None,
+        taking: Vec::new(),
+        approvals: Vec::new(),
+    }];
+
+    let told = update(&on_offer).text();
+    let asked = asking(&on_offer).text();
+
+    assert!(told.contains("Every service is on the version"), "{told}");
+    assert!(told.contains("runs jellyfin as a plugin"), "{told}");
+    assert!(told.contains("lemonfiber update stack --confirm"), "{told}");
+    assert!(asked.contains("runs jellyfin as a plugin"), "{asked}");
+    assert!(!asked.contains("--confirm"), "{asked}");
 }

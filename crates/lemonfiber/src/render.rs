@@ -58,7 +58,7 @@ mod stored;
 mod stores;
 mod trace;
 mod uninstall;
-mod update;
+pub(crate) mod update;
 mod viewing;
 mod waiting;
 pub(crate) mod walkthrough;

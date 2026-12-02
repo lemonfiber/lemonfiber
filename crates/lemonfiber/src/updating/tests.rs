@@ -1,0 +1,258 @@
+use std::cell::RefCell;
+
+use lemonfiber_core::app::plugins::MoveOffered;
+use lemonfiber_core::app::{Command, Waiting};
+use lemonfiber_core::migration::version::Jump;
+use lemonfiber_core::update::run::{Asked, Report};
+use lemonfiber_core::update::Change;
+
+use lemonfiber_fixtures::pulled::Pulled;
+
+use super::{agreed, answered, settled_by, Agreed, ASK_TO_UPDATE};
+
+/// An update of every service, rehearsed, letting the downloads finish first.
+fn bare() -> Asked {
+    Asked {
+        service: None,
+        confirm: false,
+        wait: Waiting::ForTheDownloads,
+        offer: None,
+        approved: Vec::new(),
+    }
+}
+
+/// One step of sonarr's, refused where `refused` says so.
+fn step(refused: bool) -> Change {
+    Change {
+        service: "sonarr".to_owned(),
+        current: "4.0.15".to_owned(),
+        target: "4.0.16".to_owned(),
+        jump: Jump::Patch,
+        irreversible: false,
+        refused,
+        because: String::new(),
+    }
+}
+
+/// A move in place of `plugin`'s, its install listing `approvals`.
+fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
+    MoveOffered {
+        plugin: plugin.to_owned(),
+        service: plugin.to_owned(),
+        configured_by: None,
+        taking: Vec::new(),
+        approvals: approvals.iter().map(|one| (*one).to_owned()).collect(),
+    }
+}
+
+/// The rehearsal of an update carrying `changes` and `moves`.
+fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
+    Report {
+        rehearsed: false,
+        state: lemonfiber_core::update::state(&changes, &[]),
+        changes,
+        in_flight: Vec::new(),
+        confirmed: false,
+        backup: None,
+        stack_edits: Vec::new(),
+        applied: Vec::new(),
+        halted: None,
+        changelog: crate::render::fixtures::notes("0.4.0"),
+        offer: "the-offer".to_owned(),
+        unvetted: None,
+        moved: Vec::new(),
+        moves,
+        guards: Vec::new(),
+    }
+}
+
+/// A rehearsal with a step and two moves in place, one approval each.
+fn on_offer() -> Report {
+    rehearsed(
+        vec![step(false)],
+        vec![
+            moving("jellyfin", &["render@jellyfin"]),
+            moving("seerr", &["egress@seerr"]),
+        ],
+    )
+}
+
+/// What `agreed` makes of `report`, the answers given in turn from `says`, and every
+/// question it put.
+fn put_to(report: &Report, says: &[&str]) -> (Agreed, Vec<String>) {
+    let put = RefCell::new(Vec::new());
+    let ask = |question: &str| {
+        let mut put = put.borrow_mut();
+        let said = says.get(put.len()).copied().unwrap_or_default();
+        put.push(question.to_owned());
+        said.to_owned()
+    };
+    let agreed = agreed(bare(), report, &ask);
+    (agreed, put.into_inner())
+}
+
+/// The steps are asked first and each approval after it on its own, and the yes to all
+/// of them takes the offer shown with exactly the approvals given.
+#[test]
+fn each_approval_is_asked_on_its_own_after_the_steps() {
+    let (agreed, put) = put_to(&on_offer(), &["y", "y", "y"]);
+
+    assert_eq!(
+        put,
+        [
+            ASK_TO_UPDATE,
+            "Approve render@jellyfin, apart from the offer? [y/N]",
+            "Approve egress@seerr, apart from the offer? [y/N]",
+        ]
+    );
+    assert_eq!(
+        agreed,
+        Agreed::Yes(Asked {
+            confirm: true,
+            offer: Some("the-offer".to_owned()),
+            approved: vec!["render@jellyfin".to_owned(), "egress@seerr".to_owned()],
+            ..bare()
+        })
+    );
+}
+
+/// A no, or a stray return, to the steps or to any one approval takes nothing, and
+/// nothing is asked after it.
+#[test]
+fn any_no_takes_nothing() {
+    for (says, asked) in [
+        (&["n"][..], 1),
+        (&[""][..], 1),
+        (&["y", "n"][..], 2),
+        (&["y", "y", "no"][..], 3),
+        (&["y", "y", ""][..], 3),
+    ] {
+        let (agreed, put) = put_to(&on_offer(), says);
+
+        assert_eq!(agreed, Agreed::No, "{says:?}");
+        assert_eq!(put.len(), asked, "{says:?}: {put:?}");
+    }
+}
+
+/// A stack with nothing to take, or only steps that are refused, is asked nothing.
+#[test]
+fn nothing_to_take_is_asked_nothing() {
+    for report in [
+        rehearsed(Vec::new(), Vec::new()),
+        rehearsed(vec![step(true)], Vec::new()),
+    ] {
+        let (agreed, put) = put_to(&report, &["y"]);
+
+        assert_eq!(agreed, Agreed::Nothing);
+        assert!(put.is_empty(), "{put:?}");
+    }
+}
+
+/// A move in place alone, with every service on its pin, is still asked, approval
+/// included.
+#[test]
+fn a_move_in_place_alone_is_asked() {
+    let report = rehearsed(Vec::new(), vec![moving("jellyfin", &["render@jellyfin"])]);
+
+    let (agreed, put) = put_to(&report, &["y", "y"]);
+
+    assert_eq!(put.len(), 2, "{put:?}");
+    assert!(
+        matches!(agreed, Agreed::Yes(Asked { ref approved, .. }) if approved == &["render@jellyfin"])
+    );
+}
+
+/// What `answered` makes of `asked`, with `interactive` saying whether anybody is at a
+/// terminal, and every question it put.
+async fn answering(asked: Asked, interactive: bool) -> (Option<Command>, Vec<String>) {
+    let ctx = lemonfiber_testing::a_context()
+        .build()
+        .with_images(Pulled::unreachable("no engine here"));
+    let put = RefCell::new(Vec::new());
+    let ask = |question: &str| {
+        put.borrow_mut().push(question.to_owned());
+        "y".to_owned()
+    };
+    let command = answered(&ctx, asked, interactive, &ask).await.ok();
+    (command, put.into_inner())
+}
+
+/// With nobody at a terminal the update stays the rehearsal it was typed as: nothing is
+/// asked, confirmed or approved.
+#[tokio::test]
+async fn a_run_with_nobody_at_a_terminal_stays_a_rehearsal() {
+    let (command, put) = answering(bare(), false).await;
+
+    assert_eq!(command, Some(Command::Update(bare())));
+    assert!(put.is_empty(), "{put:?}");
+}
+
+/// A run that typed its yes, its offer or an approval goes ahead as typed, and nothing it
+/// did not type is approved for it.
+#[tokio::test]
+async fn a_typed_answer_is_asked_nothing_and_approves_only_what_it_typed() {
+    for typed in [
+        Asked {
+            confirm: true,
+            ..bare()
+        },
+        Asked {
+            offer: Some("the-offer".to_owned()),
+            ..bare()
+        },
+        Asked {
+            approved: vec!["render@jellyfin".to_owned()],
+            ..bare()
+        },
+    ] {
+        let (command, put) = answering(typed.clone(), true).await;
+
+        assert_eq!(command, Some(Command::Update(typed)));
+        assert!(put.is_empty(), "{put:?}");
+    }
+}
+
+/// At a terminal, a stack already on every pin is shown and asked nothing, and moves
+/// nothing.
+#[tokio::test]
+async fn a_stack_on_every_pin_is_shown_and_asked_nothing_at_a_terminal() {
+    let ctx = lemonfiber_testing::a_context()
+        .build()
+        .with_images(Pulled::holding(Vec::new()));
+    let put = RefCell::new(Vec::new());
+    let ask = |question: &str| {
+        put.borrow_mut().push(question.to_owned());
+        "y".to_owned()
+    };
+
+    let answered = answered(&ctx, bare(), true, &ask).await;
+
+    assert!(answered.is_err(), "{answered:?}");
+    assert!(put.into_inner().is_empty());
+}
+
+/// At a terminal, a rehearsal that is refused is answered as the update typed, which
+/// says why, and nothing is asked.
+#[tokio::test]
+async fn a_refused_rehearsal_at_a_terminal_is_answered_as_typed() {
+    let (command, put) = answering(bare(), true).await;
+
+    assert_eq!(command, Some(Command::Update(bare())));
+    assert!(put.is_empty(), "{put:?}");
+}
+
+/// A yes takes the update agreed; a no and nothing to take each take nothing.
+#[test]
+fn only_a_yes_is_taken() {
+    let confirmed = Asked {
+        confirm: true,
+        ..bare()
+    };
+
+    assert_eq!(
+        settled_by(Agreed::Yes(confirmed.clone()), on_offer()).ok(),
+        Some(Command::Update(confirmed))
+    );
+    assert!(settled_by(Agreed::No, on_offer()).is_err());
+    assert!(settled_by(Agreed::Nothing, on_offer()).is_err());
+}

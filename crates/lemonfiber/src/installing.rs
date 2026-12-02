@@ -6,7 +6,7 @@
 //! are answered with the report that says what is on offer and how to take it, or why it
 //! cannot be taken.
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, InstallOffered, InstallsAgreed, Outcome};
+use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Outcome};
 use lemonfiber_error::Problem;
 
 /// What is put to the operator when a start would install a part from this build.
@@ -54,18 +54,20 @@ pub(crate) async fn agreed(
     if !is_yes(&ask(ASK_TO_INSTALL)) {
         return Ok(Agreed::No);
     }
-    Ok(
-        approving(&plan.installing, ask).map_or(Agreed::No, |approved| {
-            Agreed::Yes(InstallsAgreed { offer, approved })
-        }),
-    )
+    let listed = plan.installing.iter().flat_map(|one| &one.approvals);
+    Ok(approving(listed, ask).map_or(Agreed::No, |approved| {
+        Agreed::Yes(InstallsAgreed { offer, approved })
+    }))
 }
 
-/// Every approval `installs` list, each put to the operator at `ask` apart from the offer:
-/// none where they refuse one.
-fn approving(installs: &[InstallOffered], ask: &dyn Fn(&str) -> String) -> Option<Vec<String>> {
+/// Every approval `listed`, each put to the operator at `ask` apart from the offer: none
+/// where they refuse one.
+pub(crate) fn approving<'a>(
+    listed: impl IntoIterator<Item = &'a String>,
+    ask: &dyn Fn(&str) -> String,
+) -> Option<Vec<String>> {
     let mut approved = Vec::new();
-    for approval in installs.iter().flat_map(|one| &one.approvals) {
+    for approval in listed {
         if !is_yes(&ask(&asking_to_approve(approval))) {
             return None;
         }
