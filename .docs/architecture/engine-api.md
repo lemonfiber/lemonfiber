@@ -204,7 +204,24 @@ anything the shell exported. Neither half can be aimed anywhere by itself.
 endpoint this build cannot drive — a scheme it does not speak, a TCP endpoint the
 operator asked to have verified with TLS, a context this machine has no record of
 — is refused by *both* halves before anything is attempted, because an endpoint
-the reads cannot use must never become one the writes do.
+the reads cannot use must never become one the writes do. An `ssh://` endpoint
+that carries a password, a path, a query or a fragment, or a user or host no ssh
+destination may be, is refused there too (`ports::docker::Destination`).
+
+### Reaching an `ssh://` engine
+
+`adapters::docker::ssh` reaches it the way the Docker command line does, on every
+platform: each connection the client opens is a new system `ssh`, spawned by
+`adapters::process` with no shell as
+`ssh -T -o BatchMode=yes [-l user] [-p port] -- host docker system dial-stdio`,
+and the Engine API is spoken over its standard input and output. Idle
+connections, each an `ssh`, are kept for `IDLE_FOR` and `IDLE_AT_MOST` at most. Nothing else from
+the endpoint reaches the command line. The operator's own ssh configuration, agent
+and known hosts apply; no key, password or host-key option is passed. When `ssh`
+ends badly, what it wrote to its standard error (withheld like other output) is
+the cause the refusal is read from, a missing `ssh` is refused by name, and the
+process is ended and reaped whether the connection ends, fails, times out or is
+dropped.
 
 ### Telling refusals apart
 

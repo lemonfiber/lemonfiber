@@ -31,8 +31,8 @@ use tokio::sync::OnceCell;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{
-    Container, Engine, ExecOutput, Failure, Image, Images, Lifecycle, Locations, LogLine, LogQuery,
-    Mount, Presence, Reach, Stats, Stream, Target,
+    Container, Destination, Engine, ExecOutput, Failure, Image, Images, Lifecycle, Locations,
+    LogLine, LogQuery, Mount, Presence, Reach, Stats, Stream, Target,
 };
 
 pub mod context;
@@ -44,6 +44,7 @@ mod presence;
 mod program;
 mod refusal;
 mod serving;
+mod ssh;
 mod standing_in;
 mod translate;
 mod volumes;
@@ -111,7 +112,7 @@ impl Daemon {
     /// rather than of a free function because the target is the half of the question
     /// the error does not carry.
     fn refused(&self, error: &bollard::errors::Error) -> Failure {
-        refusal::classify(&self.target, &wording(error))
+        failed(&self.target, error)
     }
 
     /// The connected client, built and version-matched on first use.
@@ -133,9 +134,7 @@ impl Daemon {
                 // `.docs/architecture/engine-api.md` on what it does with the
                 // answer today.
                 match tokio::time::timeout(ANSWERS, docker.negotiate_version()).await {
-                    Ok(answered) => {
-                        answered.map_err(|error| refusal::classify(target, &wording(&error)))
-                    }
+                    Ok(answered) => answered.map_err(|error| failed(target, &error)),
                     Err(_) => Err(refusal::classify(target, &unanswered())),
                 }
             })
@@ -305,9 +304,9 @@ fn unanswered() -> String {
 
 /// Build a client for wherever this run's engine is.
 ///
-/// One arm per transport, and the endpoint handed over whole: the client library
-/// parses it, and a second parser here would be a second opinion about somebody
-/// else's address.
+/// One arm per transport. An `ssh://` endpoint is read into its destination by the
+/// same reading the refusal below makes, and every other endpoint is handed to the
+/// client library whole.
 ///
 /// An endpoint nothing here can drive is refused before a connection is attempted,
 /// which is the property the whole target exists for. Reaching for it anyway and
@@ -325,7 +324,7 @@ fn connect(target: &Target) -> Result<Docker, Failure> {
             Docker::connect_with_http(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION)
         }
         Reach::Ssh(endpoint) => {
-            Docker::connect_with_ssh(endpoint, TIMEOUT, bollard::API_DEFAULT_VERSION, None)
+            ssh::connected(ssh::PROGRAM, &Destination::within(endpoint)?, TIMEOUT)
         }
         // This machine's own conventions, which is what is left once the refusal
         // above has taken the two endpoints that have no transport.
@@ -335,6 +334,11 @@ fn connect(target: &Target) -> Result<Docker, Failure> {
         }
     };
     built.map_err(|error| refusal::classify(target, &wording(&error)))
+}
+
+/// What a failure from this engine's client means: a missing `ssh` by name, anything else by what the transport said.
+fn failed(target: &Target, error: &bollard::errors::Error) -> Failure {
+    ssh::missing(error).unwrap_or_else(|| refusal::classify(target, &wording(error)))
 }
 
 /// Everything the transport said about a failure, causes included.

@@ -88,4 +88,24 @@ codes! {
         remedy: "Read what the transport said. It is the most specific thing known about this.",
         household: fault,
     }
+    /// Raised when an ssh:// endpoint carries something no ssh destination may.
+    ENDPOINT_MISSHAPEN = "DOCKER-9" {
+        severity: Error,
+        status: 500,
+        since: "0.19.0",
+        meaning: "An ssh:// endpoint carries a password, a path, a query or a fragment, or a \
+            user, host or port no ssh destination may be. Nothing was run, read or changed.",
+        remedy: "Write the endpoint as ssh://user@host or ssh://user@host:port.",
+        household: fault,
+    }
+    /// Raised when the ssh program an ssh:// endpoint is reached through is not on this machine.
+    CLIENT_MISSING = "DOCKER-10" {
+        severity: Error,
+        status: 500,
+        since: "0.19.0",
+        meaning: "An ssh:// engine is reached through the system ssh client, and no ssh program \
+            was found where this machine looks for programs. Nothing was read or changed.",
+        remedy: "Install the OpenSSH client, so that ssh runs when typed in a terminal.",
+        household: fault,
+    }
 }

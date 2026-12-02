@@ -196,3 +196,96 @@ async fn a_run_given_up_on_ends_its_child() {
     tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     assert!(!marker.exists());
 }
+
+mod bridging {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+    use super::super::{bridged, Bridged, Failure};
+    use super::argv;
+
+    fn spawned(script: &str) -> Option<Bridged> {
+        bridged(&argv(&["sh", "-c", script])).ok()
+    }
+
+    async fn read_out(stream: Option<Bridged>) -> Result<String, String> {
+        let Some(mut stream) = stream else {
+            return Err("it did not start".to_owned());
+        };
+        let mut out = String::new();
+        stream
+            .read_to_string(&mut out)
+            .await
+            .map_err(|error| error.to_string())?;
+        let mut more = [0_u8; 8];
+        match stream.read(&mut more).await {
+            Ok(0) => Ok(out),
+            other => Err(format!("a stream that ended read on: {other:?}")),
+        }
+    }
+
+    #[tokio::test]
+    async fn what_is_written_reaches_the_program_and_what_it_says_comes_back() {
+        let mut stream = spawned("read line; printf '%s' \"$line\"");
+        if let Some(stream) = stream.as_mut() {
+            assert!(stream.write_all(b"hello\n").await.is_ok());
+            assert!(stream.flush().await.is_ok());
+        }
+        assert_eq!(read_out(stream).await, Ok("hello".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn a_program_that_ends_badly_says_why_and_withholds_what_it_must() {
+        let said = read_out(spawned(
+            "echo 'password: hunter2' >&2; echo 'no route to nas' >&2; exit 3",
+        ))
+        .await;
+        let said = said.err().unwrap_or_default();
+        assert!(said.starts_with("sh ended with exit status: 3: "), "{said}");
+        assert!(said.contains("no route to nas"), "{said}");
+        assert!(!said.contains("hunter2"), "{said}");
+    }
+
+    #[tokio::test]
+    async fn a_program_that_ends_badly_in_silence_is_named_with_its_status() {
+        assert_eq!(
+            read_out(spawned("exit 4")).await,
+            Err("sh ended with exit status: 4".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn a_program_that_closes_its_output_and_runs_on_is_given_up_on() {
+        assert_eq!(
+            read_out(spawned("exec 1>&-; sleep 30")).await,
+            Err("sh closed its output and gave no exit status within 5 seconds".to_owned())
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_is_written_once_the_input_is_shut() {
+        let stream = spawned("cat > /dev/null");
+        assert!(stream.is_some(), "sh did not start");
+        let Some(mut stream) = stream else {
+            return;
+        };
+        assert!(stream.shutdown().await.is_ok());
+        assert!(stream.shutdown().await.is_ok());
+        let written = stream.write(b"late").await.map_err(|error| error.kind());
+        assert_eq!(written, Err(std::io::ErrorKind::BrokenPipe));
+        let flushed = stream.flush().await.map_err(|error| error.kind());
+        assert_eq!(flushed, Err(std::io::ErrorKind::BrokenPipe));
+        assert_eq!(read_out(Some(stream)).await, Ok(String::new()));
+    }
+
+    #[tokio::test]
+    async fn a_program_that_is_not_there_or_not_named_is_refused() {
+        assert!(matches!(
+            bridged(&argv(&["lemonfiber-no-such-program"])),
+            Err(Failure::NotFound { program }) if program == "lemonfiber-no-such-program"
+        ));
+        assert!(matches!(
+            bridged(&[]),
+            Err(Failure::Unusable { reason, .. }) if reason == "no program was given"
+        ));
+    }
+}

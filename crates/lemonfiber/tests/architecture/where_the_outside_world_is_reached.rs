@@ -117,6 +117,7 @@ fn talking_to_the_outside_world_only_happens_in_adapters() {
                 "lemonfiber-adapters/src/docker/mounts.rs",
                 "lemonfiber-adapters/src/docker/program.rs",
                 "lemonfiber-adapters/src/docker/serving.rs",
+                "lemonfiber-adapters/src/docker/ssh.rs",
                 "lemonfiber-adapters/src/docker/standing_in.rs",
             ],
         ),

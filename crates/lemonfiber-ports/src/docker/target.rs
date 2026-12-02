@@ -13,7 +13,7 @@
 //! case outright, because the operator is shown a stack that is not the one they
 //! are changing.
 
-use super::Failure;
+use super::{Destination, Failure};
 use lemonfiber_error::withheld::without_credentials;
 
 /// The context name Docker gives the machine's own defaults.
@@ -26,10 +26,9 @@ pub const DEFAULT_CONTEXT: &str = "default";
 
 /// Where the engine a run operates is listening.
 ///
-/// The endpoint is kept whole rather than split into its parts, because every
-/// consumer wants it whole: the client library parses it, the Docker command line
-/// takes it as one argument, and a refusal quotes it. Splitting it here would mean
-/// reassembling it three times, and three reassemblies are three ways to differ.
+/// The endpoint is kept whole: the Docker command line takes it as one argument, a
+/// refusal quotes it, and an `ssh://` one is read into its [`Destination`] where it is
+/// refused or reached.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum Reach {
     /// Whatever this machine's own conventions say, which is the ordinary case.
@@ -39,7 +38,7 @@ pub enum Reach {
     Socket(String),
     /// A daemon answering over TCP.
     Tcp(String),
-    /// A daemon reached over SSH, which is how a laptop reaches a server.
+    /// A daemon reached through the system `ssh`, which is how a laptop reaches a server.
     Ssh(String),
     /// An endpoint this build cannot drive, kept whole so the refusal names it.
     ///
@@ -160,7 +159,8 @@ impl Target {
                 endpoint: named(endpoint),
             }),
             Reach::Missing(name) => Some(Failure::NoSuchContext { name: name.clone() }),
-            Reach::Local | Reach::Socket(_) | Reach::Tcp(_) | Reach::Ssh(_) => None,
+            Reach::Ssh(endpoint) => Destination::within(endpoint).err(),
+            Reach::Local | Reach::Socket(_) | Reach::Tcp(_) => None,
         }
     }
 

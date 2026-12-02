@@ -14,4 +14,6 @@ requirement = [
   { id = "B6-R10", state = "done", evidence = ["crates/lemonfiber-core/tests/integration/one_stack_one_host.rs", "crates/lemonfiber-api/tests/integration/nothing_is_carried_through.rs", "crates/lemonfiber-core/src/app/ctx.rs", "crates/lemonfiber-core/src/stack/compose.rs"] },
   { id = "B6-R11", state = "done", evidence = ["crates/lemonfiber-ports/src/docker/target.rs", "crates/lemonfiber-adapters/src/docker/context.rs", "crates/lemonfiber/src/context.rs", "crates/lemonfiber-core/src/stack/compose.rs", "crates/lemonfiber-core/src/model/envelope.rs", "crates/lemonfiber/src/render/host.rs"] },
   { id = "B6-R12", state = "done", evidence = ["crates/lemonfiber-api/src/jobs.rs"] },
+  { id = "B6-R13", state = "done", evidence = ["crates/lemonfiber-adapters/src/docker/ssh.rs", "crates/lemonfiber-adapters/src/docker/ssh/tests.rs", "crates/lemonfiber-adapters/src/process.rs", "crates/lemonfiber-ports/src/docker/destination.rs"] },
+  { id = "B6-R14", state = "done", evidence = ["crates/lemonfiber-ports/src/docker/destination.rs", "crates/lemonfiber-ports/src/docker/destination/tests.rs", "crates/lemonfiber-ports/src/docker/target.rs", "crates/lemonfiber-adapters/src/docker/ssh/tests.rs", "crates/lemonfiber-adapters/src/process.rs"] },
 ]
