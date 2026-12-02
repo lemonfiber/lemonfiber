@@ -326,6 +326,36 @@ async fn a_rehearsed_reapply_reports_it_would_reapply() {
 }
 
 #[tokio::test]
+async fn an_explained_release_is_answered_beside_the_choice() {
+    let report = run(
+        &ctx(None, Environment::LinuxNative),
+        QualityAction::Explain {
+            kind: crate::ports::media::Kind::Tv,
+            release: "Show.S01E01.1080p.WEB-DL".to_owned(),
+        },
+    )
+    .await;
+    assert_eq!(report.disposition, Disposition::Shown);
+    assert!(report.explained.is_some());
+}
+
+#[tokio::test]
+async fn a_rehearsed_sync_on_a_managed_stack_answers_each_curator_the_sync_holds() {
+    let managed = crate::test_support::syncing::machine(
+        "run-rehearsed-sync",
+        lemonfiber_fixtures::http::Fake::by_path(Vec::new()),
+        true,
+    );
+    let report = quality(&managed, QualityAction::Sync).await;
+    assert_eq!(
+        report
+            .map(|report| (report.disposition, report.sync.is_empty()))
+            .ok(),
+        Some((Disposition::WouldSync, false))
+    );
+}
+
+#[tokio::test]
 async fn every_answer_offers_the_presets_formats_and_media_types_the_command_takes() {
     let report = run(&ctx(None, Environment::LinuxNative), QualityAction::Show).await;
 
