@@ -113,6 +113,7 @@
       "Episode",
       "Failed",
       "Filling",
+      "FormatContribution",
       "Forwarded",
       "FrontDoorReaches",
       "GrantReport",
@@ -134,6 +135,7 @@
       "LeftAfter",
       "LeftBehind",
       "Library",
+      "LimitChange",
       "ListedDeviceKey",
       "ListedPushEndpoint",
       "Locale",
@@ -195,6 +197,7 @@
       "PluginTaking",
       "ProbeRan",
       "ProblemStep",
+      "ProfileLimit",
       "Programme",
       "Proof",
       "ProofState",
@@ -221,6 +224,8 @@
       "ScheduledRun",
       "ScheduledService",
       "ScoreChange",
+      "ScoreExplained",
+      "ScoreStanding",
       "Searchable",
       "Season",
       "SecretFrom",
@@ -267,6 +272,7 @@
       "StepCame",
       "StorageFinding",
       "SubstitutionUnran",
+      "SyncApplied",
       "SyncDiff",
       "SyncState",
       "Title",
@@ -452,7 +458,9 @@
       "/api/watching"
     ],
     "removed": [],
-    "changed": []
+    "changed": [
+      "/api/quality"
+    ]
   },
   "actions": {
     "added": [
@@ -493,6 +501,7 @@
       "push-woken",
       "quality-reapply",
       "quality-set",
+      "quality-sync",
       "quality-upgrade",
       "reissue",
       "remove",
@@ -627,6 +636,7 @@
       "RATE-4",
       "RATE-5",
       "RATE-6",
+      "READ-17",
       "REHEARSE-1",
       "REHEARSE-2",
       "REMOVE-7",

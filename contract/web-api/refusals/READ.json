@@ -39,6 +39,11 @@
     "status": 400,
     "description": "Raised where a household read named a member and asked for the household's defaults as well."
   },
+  "READ-17": {
+    "name": "NO_RELEASE_TO_EXPLAIN",
+    "status": 400,
+    "description": "Raised where a release's score was asked about without both the release and the media type that scores it, or with a media type that is neither tv nor movies."
+  },
   "READ-2": {
     "name": "REPEATED",
     "status": 400,

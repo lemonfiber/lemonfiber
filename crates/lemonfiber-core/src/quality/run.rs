@@ -54,6 +54,8 @@ pub(crate) async fn quality(
     let mut selection = load_selection(ctx)?;
     let chose = matches!(action, QualityAction::Set { .. });
     let playback = playback(ctx);
+    let mut asked_sync = false;
+    let mut explaining = None;
 
     let (disposition, customised, overwritten) = match action {
         QualityAction::Show => (
@@ -61,6 +63,27 @@ pub(crate) async fn quality(
             reapplying::customised(ctx, &selection).await,
             None,
         ),
+        QualityAction::Explain { kind, release } => {
+            explaining = Some((kind, release));
+            (
+                Disposition::Shown,
+                reapplying::customised(ctx, &selection).await,
+                None,
+            )
+        }
+        QualityAction::Sync => {
+            asked_sync = true;
+            let disposition = if ctx.dry_run {
+                Disposition::WouldSync
+            } else {
+                Disposition::Synced
+            };
+            (
+                disposition,
+                reapplying::customised(ctx, &selection).await,
+                None,
+            )
+        }
         QualityAction::Set {
             preset,
             media_type,
@@ -102,11 +125,38 @@ pub(crate) async fn quality(
     };
 
     let mut answered = report(&selection, playback, customised, disposition, overwritten);
-    answered.sync = synced(ctx, &selection).await;
+    answered.sync = if asked_sync {
+        reconciled(ctx, &selection).await
+    } else {
+        synced(ctx, &selection).await
+    };
+    if let Some((kind, release)) = explaining {
+        answered.explained = Some(explained(ctx, kind, release).await);
+    }
     if chose {
         answered.changes = Some(CHANGES.to_owned());
     }
     Ok(answered)
+}
+
+/// Each curator a quality sync holds to `selection` reconciled to what the catalogue gives
+/// its preset, or on a rehearsal only its diff: none where no sync speaks the contract or
+/// the operator declared the stack unmanaged.
+async fn reconciled(ctx: &Ctx, selection: &Selection) -> Vec<crate::model::QualitySync> {
+    let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
+        return Vec::new();
+    };
+    crate::seed::run::reconciled(ctx, &fillers, selection).await
+}
+
+/// `release` explained as the curator filing `kind` scores it.
+async fn explained(
+    ctx: &Ctx,
+    kind: crate::ports::media::Kind,
+    release: String,
+) -> crate::model::ScoreExplained {
+    let fillers = crate::seed::run::managed(ctx).map(|(_, _, fillers)| fillers);
+    crate::seed::run::explained(ctx, fillers.as_ref(), kind, release).await
 }
 
 /// Where the quality sync stands with each curator it holds to `selection`: none where no
@@ -239,6 +289,7 @@ fn report(
         offered: QualityOffered::all(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
     }
 }
 

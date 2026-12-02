@@ -17,6 +17,9 @@
 pub(crate) mod run;
 pub(crate) mod sync;
 
+/// The operation a quality sync's apply is journalled under.
+pub(crate) const OPERATION: &str = "quality sync";
+
 pub use run::CHANGES;
 
 use std::collections::BTreeMap;

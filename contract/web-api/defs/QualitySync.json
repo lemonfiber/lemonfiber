@@ -3,6 +3,17 @@
   "description": "A quality sync's account of one curator.",
   "type": "object",
   "properties": {
+    "applied": {
+      "description": "What a sync asked of lemonfiber did with it; absent where none was asked.",
+      "anyOf": [
+        {
+          "$ref": "SyncApplied.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "curator": {
       "description": "The curator, by name.",
       "type": "string"

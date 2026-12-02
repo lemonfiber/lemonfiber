@@ -4,7 +4,7 @@
 //! separate files and are re-exported as one, so `crate::model::X` reads the same as it
 //! always did.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{Disposition, Triggered};
 
@@ -92,6 +92,9 @@ pub struct QualityReport {
     /// What a choice changes, in the stack's words; present where this answers one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<String>,
+    /// A release's score explained, where one was asked about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explained: Option<ScoreExplained>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by
@@ -175,7 +178,7 @@ pub enum SyncState {
 }
 
 /// One score a diff changes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct ScoreChange {
     /// The quality profile, by name.
     pub profile: String,
@@ -188,8 +191,31 @@ pub struct ScoreChange {
     pub to: i32,
 }
 
+/// Which of a quality profile's two limits a change is to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProfileLimit {
+    /// The least total a release must score to be taken.
+    Minimum,
+    /// The total past which nothing is upgraded.
+    Cutoff,
+}
+
+/// One quality profile limit a diff changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct LimitChange {
+    /// The quality profile, by name.
+    pub profile: String,
+    /// Which limit.
+    pub limit: ProfileLimit,
+    /// What the curator holds now.
+    pub from: i32,
+    /// What the catalogue gives.
+    pub to: i32,
+}
+
 /// What reconciling one curator to the preset creates, changes and removes.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SyncDiff {
     /// Each custom format to create, by name.
     pub formats_created: Vec<String>,
@@ -197,6 +223,9 @@ pub struct SyncDiff {
     pub profiles_created: Vec<String>,
     /// Each score to change.
     pub scores_changed: Vec<ScoreChange>,
+    /// Each quality profile's minimum or cutoff score to change.
+    #[serde(default)]
+    pub limits_changed: Vec<LimitChange>,
     /// Each custom format the preset does not name that pruning removes, by name; empty
     /// while pruning is off.
     pub formats_removed: Vec<String>,
@@ -218,4 +247,97 @@ pub struct QualitySync {
     pub differences: Vec<String>,
     /// Whether the sync is proved.
     pub proof: Proof,
+    /// What a sync asked of lemonfiber did with it; absent where none was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied: Option<SyncApplied>,
+}
+
+impl SyncDiff {
+    /// Whether it changes nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.formats_created.is_empty()
+            && self.profiles_created.is_empty()
+            && self.scores_changed.is_empty()
+            && self.limits_changed.is_empty()
+            && self.formats_removed.is_empty()
+    }
+}
+
+/// What a sync asked of lemonfiber did with one curator.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(tag = "outcome", rename_all = "kebab-case")]
+pub enum SyncApplied {
+    /// The diff was recorded in the journal and the preset written, each removal made;
+    /// the sync takes the preset up when it next runs against the curator.
+    Written,
+    /// A rehearsal computed the diff and wrote nothing.
+    Rehearsed,
+    /// The curator already holds what the catalogue gives, so nothing was written.
+    Unchanged,
+    /// A hand edit to the sync's configuration stands, so nothing was written over it.
+    Kept {
+        /// The edited configuration, named as it may be shown.
+        path: String,
+    },
+    /// Nothing was written, or not all of it.
+    Refused {
+        /// Why, in the operator's words.
+        why: String,
+    },
+}
+
+/// How a release's total stands against the profile it answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ScoreStanding {
+    /// Below the profile's minimum: the curator does not take it.
+    BelowMinimum,
+    /// At or past the minimum and short of the cutoff: taken, and upgraded past.
+    Taken,
+    /// At or past the cutoff: taken, and nothing upgrades it.
+    AtCutoff,
+    /// The curator parses it as nothing it holds, so no profile scores it.
+    Unprofiled,
+    /// The curator could not be asked.
+    Unknown,
+}
+
+/// One custom format a release matches, and what the profile gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct FormatContribution {
+    /// The custom format, by name.
+    pub format: String,
+    /// What the profile gives it; zero where it gives it nothing.
+    pub score: i32,
+}
+
+/// A release's score explained from the curator's own answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ScoreExplained {
+    /// The release, by its title.
+    pub release: String,
+    /// What it was asked of.
+    pub media_type: String,
+    /// The curator that scored it; absent where none files that media type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curator: Option<String>,
+    /// The quality profile that scores it, by name; absent where none does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// Each custom format it matches.
+    pub formats: Vec<FormatContribution>,
+    /// What they come to.
+    pub total: i32,
+    /// The profile's minimum score; absent where no profile scores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum: Option<i32>,
+    /// The profile's cutoff score; absent where no profile scores it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cutoff: Option<i32>,
+    /// How the total stands against them.
+    pub standing: ScoreStanding,
+    /// Why it could not be explained, in the operator's words; absent where it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }

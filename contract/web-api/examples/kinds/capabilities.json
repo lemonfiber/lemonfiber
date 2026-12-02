@@ -39,6 +39,7 @@
       "/api/actions/push-woken": "available",
       "/api/actions/quality-reapply": "available",
       "/api/actions/quality-set": "available",
+      "/api/actions/quality-sync": "available",
       "/api/actions/quality-upgrade": "available",
       "/api/actions/reissue": "available",
       "/api/actions/remove": "available",

@@ -259,13 +259,9 @@ pub fn standing(
         } => bounded(path, owner, *written, reads),
         Kind::Certified { service, .. } => withdrawn_for_good(service),
         Kind::MovedInPlace { service, release } => moved_for_good(service, release),
+        Kind::QualitySynced { curator, .. } => synced_again(curator),
         Kind::Overlaid { path, .. } => the_operators(path),
-        // A key is revoked because something should stop holding it, and making it good
-        // again would hand back exactly what the revoke took away.
-        Kind::KeyRevoked { name, .. } => Standing::refused(
-            &format!("the key {name} was revoked, and a revoked key is never made good again"),
-            Some("mint a new key for whatever still needs one"),
-        ),
+        Kind::KeyRevoked { name, .. } => key_revoked(name),
         Kind::DeviceKeyRevoked { name } => device_key_revoked(name),
         Kind::Asked {
             kept, whole: false, ..
@@ -334,6 +330,24 @@ fn the_operators(path: &str) -> Standing {
     Standing::refused(
         &format!("the overlay {path} is the operator's own file, and lemonfiber does not write it"),
         Some("edit the overlay yourself if it should hold something else"),
+    )
+}
+
+/// A key is revoked because something should stop holding it, and making it good again
+/// would hand back exactly what the revoke took away.
+fn key_revoked(name: &str) -> Standing {
+    Standing::refused(
+        &format!("the key {name} was revoked, and a revoked key is never made good again"),
+        Some("mint a new key for whatever still needs one"),
+    )
+}
+
+/// A quality sync: what a curator held before it is the community catalogue's to put
+/// back, by syncing again.
+fn synced_again(curator: &str) -> Standing {
+    Standing::refused(
+        &format!("{curator}'s custom formats and scores are the community catalogue's"),
+        Some("sync again: lemonfiber quality sync"),
     )
 }
 

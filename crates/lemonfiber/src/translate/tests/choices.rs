@@ -116,6 +116,31 @@ fn showing_and_reapplying_the_quality_choice_need_no_argument() {
         quality(QualityCommand::Reapply),
         Ok(Command::Quality(QualityAction::Reapply))
     );
+    assert_eq!(
+        quality(QualityCommand::Sync),
+        Ok(Command::Quality(QualityAction::Sync))
+    );
+}
+
+#[test]
+fn a_release_is_explained_for_tv_or_movies_and_nothing_else() {
+    assert_eq!(
+        quality(QualityCommand::Explain {
+            release: "Show.S01E01".to_owned(),
+            media_type: "tv".to_owned(),
+        }),
+        Ok(Command::Quality(QualityAction::Explain {
+            kind: lemonfiber_core::ports::media::Kind::Tv,
+            release: "Show.S01E01".to_owned(),
+        }))
+    );
+    assert_eq!(
+        quality(QualityCommand::Explain {
+            release: "Album".to_owned(),
+            media_type: "music".to_owned(),
+        }),
+        Err(crate::exit::USAGE)
+    );
 }
 
 #[test]

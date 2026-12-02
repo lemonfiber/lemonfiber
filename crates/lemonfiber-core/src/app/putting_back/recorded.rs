@@ -129,6 +129,7 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::Restarted { .. }
         | Kind::Certified { .. }
         | Kind::MovedInPlace { .. }
+        | Kind::QualitySynced { .. }
         | Kind::Unqueued { .. }
         | Kind::Asked { .. } => None,
     }

@@ -286,6 +286,22 @@ pub enum QualityCommand {
     /// An ordinary run keeps your edits; this is the explicit consent to let the
     /// preset win instead.
     Reapply,
+    /// Reconcile each curator's custom formats and scores to what the community catalogue
+    /// gives its preset, recording the diff in the journal first.
+    ///
+    /// With `--dry-run` it lists each curator's diff and writes nothing. Custom formats the
+    /// preset does not name are removed only while `LEMONFIBER_QUALITY_PRUNE` is on, each
+    /// listed in the diff.
+    Sync,
+    /// Explain a release's score: each custom format it matches, what the profile gives
+    /// it, and how the total stands against the profile's minimum and cutoff.
+    Explain {
+        /// The release, by its title.
+        release: String,
+        /// The media type whose curator scores it: tv or movies.
+        #[arg(long = "for", value_name = "MEDIA_TYPE")]
+        media_type: String,
+    },
     /// Upgrade existing content to the chosen quality — re-download what is already
     /// here at the higher quality.
     ///

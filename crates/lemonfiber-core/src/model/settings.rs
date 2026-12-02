@@ -195,6 +195,10 @@ pub enum Disposition {
     /// A re-assert that was a rehearsal: it reports whether it would overwrite a
     /// hand-edit, and writes nothing.
     WouldReapply,
+    /// Each curator's diff was recorded and applied.
+    Synced,
+    /// A sync that was a rehearsal: each curator's diff is answered, and nothing written.
+    WouldSync,
 }
 
 /// How a setup run ended.

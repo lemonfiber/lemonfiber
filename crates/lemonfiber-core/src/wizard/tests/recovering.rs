@@ -431,6 +431,13 @@ fn a_device_key_is_named_as_a_key_is() {
         "the internal certificate of jellyfin"
     );
     assert_eq!(
+        described(&change(Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+        })),
+        "the quality sync of Sonarr"
+    );
+    assert_eq!(
         described(&change(Kind::Ran {
             service: "prowlarr".to_owned(),
             running: false,

@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A release's score explained from the curator's own answers.",
+  "type": "object",
+  "properties": {
+    "curator": {
+      "description": "The curator that scored it; absent where none files that media type.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cutoff": {
+      "description": "The profile's cutoff score; absent where no profile scores it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32"
+    },
+    "formats": {
+      "description": "Each custom format it matches.",
+      "type": "array",
+      "items": {
+        "$ref": "FormatContribution.json"
+      }
+    },
+    "media_type": {
+      "description": "What it was asked of.",
+      "type": "string"
+    },
+    "minimum": {
+      "description": "The profile's minimum score; absent where no profile scores it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32"
+    },
+    "profile": {
+      "description": "The quality profile that scores it, by name; absent where none does.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "release": {
+      "description": "The release, by its title.",
+      "type": "string"
+    },
+    "standing": {
+      "description": "How the total stands against them.",
+      "$ref": "ScoreStanding.json"
+    },
+    "total": {
+      "description": "What they come to.",
+      "type": "integer",
+      "format": "int32"
+    },
+    "why": {
+      "description": "Why it could not be explained, in the operator's words; absent where it was.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "release",
+    "media_type",
+    "formats",
+    "total",
+    "standing"
+  ]
+}

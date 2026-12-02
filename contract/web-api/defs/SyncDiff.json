@@ -17,6 +17,14 @@
         "type": "string"
       }
     },
+    "limits_changed": {
+      "description": "Each quality profile's minimum or cutoff score to change.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "LimitChange.json"
+      }
+    },
     "profiles_created": {
       "description": "Each quality profile to create, by name.",
       "type": "array",

@@ -25,6 +25,17 @@
       "description": "What became of the choice.",
       "$ref": "Disposition.json"
     },
+    "explained": {
+      "description": "A release's score explained, where one was asked about.",
+      "anyOf": [
+        {
+          "$ref": "ScoreExplained.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "music": {
       "description": "The audio-format choice for music, where one is set — media that has no\nresolution, so it is reported apart from the resolution presets rather than\nforced into their shape.",
       "anyOf": [

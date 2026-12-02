@@ -190,6 +190,7 @@ fn did(kind: &Kind) -> String {
         Kind::MovedInPlace { service, release } => {
             format!("moved {service} onto its plugin for good, in {release}")
         }
+        Kind::QualitySynced { curator, diff } => synced(curator, diff),
         Kind::Unqueued { kind, title, .. } => format!(
             "dropped a stuck download of {} title {title} and searched for it again",
             kind.media_type()
@@ -214,6 +215,18 @@ fn asked(unit: crate::collected::Unit, reference: &str, kept: &str, whole: bool)
     format!(
         "asked for the {} {reference}, kept as {kept}{rest}",
         unit.noun()
+    )
+}
+
+/// What a quality sync of `curator` recorded, counted.
+fn synced(curator: &str, diff: &crate::model::SyncDiff) -> String {
+    format!(
+        "synced {curator}'s custom formats: {} created, {} profiles created, {} scores \
+         changed, {} removed",
+        diff.formats_created.len(),
+        diff.profiles_created.len(),
+        diff.scores_changed.len(),
+        diff.formats_removed.len()
     )
 }
 

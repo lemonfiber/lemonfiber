@@ -10,8 +10,10 @@ use lemonfiber_contract::capabilities::quality::sync;
 
 mod masked;
 mod proving;
+mod reconciling;
 
 pub(crate) use proving::proved;
+pub(crate) use reconciling::{explained, reconciled};
 
 use super::connecting::{pairings, Cleared, Connection};
 use super::restarting::Restarting;

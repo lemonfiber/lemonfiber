@@ -1,5 +1,11 @@
 {
   "fields": {
+    "curator": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "current": {
       "type": [
         "string"
@@ -32,6 +38,7 @@
         "const:\"unask\"",
         "const:\"unmoved\"",
         "const:\"unreplaced\"",
+        "const:\"unsynced\"",
         "const:\"withdraw\""
       ],
       "required": true
@@ -243,6 +250,7 @@
     "\"unask\"",
     "\"unmoved\"",
     "\"unreplaced\"",
+    "\"unsynced\"",
     "\"withdraw\""
   ]
 }

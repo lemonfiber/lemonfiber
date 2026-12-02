@@ -31,6 +31,16 @@
       "description": "A re-assert that was a rehearsal: it reports whether it would overwrite a\nhand-edit, and writes nothing.",
       "type": "string",
       "const": "would-reapply"
+    },
+    {
+      "description": "Each curator's diff was recorded and applied.",
+      "type": "string",
+      "const": "synced"
+    },
+    {
+      "description": "A sync that was a rehearsal: each curator's diff is answered, and nothing written.",
+      "type": "string",
+      "const": "would-sync"
     }
   ]
 }

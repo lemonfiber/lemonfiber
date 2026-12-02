@@ -214,4 +214,18 @@ codes! {
             remedy: "Try again, and tell whoever runs the house if it keeps happening.",
         },
     }
+    /// Raised where a release's score was asked about without both the release and the
+    /// media type that scores it, or with a media type that is neither tv nor movies.
+    NO_RELEASE_TO_EXPLAIN = "READ-17" {
+        severity: Error,
+        status: 400,
+        since: "0.19.0",
+        meaning: "A release's score is explained only given the release's title and the media \
+            type whose curator scores it, tv or movies.",
+        remedy: "Ask again with both, or with neither for the quality choice alone.",
+        household: {
+            said: "The house didn't understand what was asked.",
+            remedy: "Try again, and tell whoever runs the house if it keeps happening.",
+        },
+    }
 }

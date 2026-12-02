@@ -749,6 +749,12 @@ fn a_key_is_left_standing_and_named() {
             "decline on its plugin",
         ),
         (
+            Action::Unsynced {
+                curator: "Sonarr".to_owned(),
+            },
+            "Sonarr's custom formats and scores",
+        ),
+        (
             Action::Regrab {
                 kind: crate::ports::media::TitleKind::Tv,
                 title: 9,

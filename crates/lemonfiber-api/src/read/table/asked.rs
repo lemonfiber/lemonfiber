@@ -94,6 +94,12 @@ const KIND: &str = "kind";
 /// a series.
 const UNIT: &str = "unit";
 
+/// A release's title, whose score is explained.
+const RELEASE: &str = "release";
+
+/// The media type whose curator scores that release.
+const MEDIA_TYPE: &str = "media_type";
+
 /// What each read takes, and nothing else.
 ///
 /// In the order the endpoints declare them, so this reads beside the routes rather
@@ -146,7 +152,7 @@ const TAKEN: &[(&str, &[&str])] = &[
     (COPYING, &[]),
     (QUEUE, &[]),
     (CONFIG, &[KEY]),
-    (QUALITY, &[]),
+    (QUALITY, &[RELEASE, MEDIA_TYPE]),
     (EXPLAIN, &[WORD]),
     (BACKUPS, &[]),
     (OUTBOUND, &[]),
@@ -257,6 +263,8 @@ impl Asked {
             kind: self.one(KIND).map(str::to_owned),
             unit: self.one(UNIT).map(str::to_owned),
             title: None,
+            release: self.one(RELEASE).map(str::to_owned),
+            media_type: self.one(MEDIA_TYPE).map(str::to_owned),
         }
     }
 }

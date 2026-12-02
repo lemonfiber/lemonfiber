@@ -197,6 +197,7 @@ fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
         offered: lemonfiber_core::model::QualityOffered::default(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
         disposition: Disposition::Held,
     };
     assert_ne!(format!("{:?}", settled(&Outcome::Quality(held))), success());
@@ -209,12 +210,51 @@ fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
         offered: lemonfiber_core::model::QualityOffered::default(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
         disposition: Disposition::Shown,
     };
     assert_eq!(
         format!("{:?}", settled(&Outcome::Quality(shown))),
         success()
     );
+}
+
+#[test]
+fn a_sync_that_could_not_write_a_curator_is_a_failure() {
+    use lemonfiber_core::model::{Proof, ProofState, QualitySync, SyncApplied, SyncState};
+    let syncing = |applied: SyncApplied, disposition| {
+        Outcome::Quality(QualityReport {
+            sync: vec![QualitySync {
+                curator: "Sonarr".to_owned(),
+                media_type: "tv".to_owned(),
+                state: SyncState::Drift,
+                diff: lemonfiber_core::model::SyncDiff::default(),
+                differences: Vec::new(),
+                proof: Proof {
+                    state: ProofState::Unproven,
+                    checked: None,
+                    against: "Sonarr".to_owned(),
+                    why: None,
+                },
+                applied: Some(applied),
+            }],
+            disposition,
+            ..QualityReport::default()
+        })
+    };
+    let refused = || SyncApplied::Refused {
+        why: "down".to_owned(),
+    };
+    for disposition in [Disposition::Synced, Disposition::WouldSync] {
+        assert_ne!(
+            format!("{:?}", settled(&syncing(refused(), disposition))),
+            success()
+        );
+        assert_eq!(
+            format!("{:?}", settled(&syncing(SyncApplied::Written, disposition))),
+            success()
+        );
+    }
 }
 
 #[test]

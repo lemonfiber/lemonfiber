@@ -11,7 +11,7 @@
 //! rather than an omission: there is nothing for them to mean.
 
 use lemonfiber_core::app::{
-    Command, Diagnosing, Removing, Shelf, Tracing, Viewing, Waiting, Whom, Wishing,
+    Command, Diagnosing, QualityAction, Removing, Shelf, Tracing, Viewing, Waiting, Whom, Wishing,
 };
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::Tier;
@@ -97,6 +97,30 @@ pub(super) fn setting(key: Option<String>) -> Result<Command, Refusal> {
         None => Ok(Command::ConfigShow),
         Some(key) if key.is_empty() => Err(Refusal::NoSetting),
         Some(key) => Ok(Command::ConfigGet { key }),
+    }
+}
+
+/// The quality choice, and with a release and the media type scoring it, that release's
+/// score explained.
+///
+/// Both or neither: a release without the media type has no curator to ask, and a media
+/// type without a release has nothing to explain. An empty release, or a media type that
+/// is neither `tv` nor `movies`, names nothing.
+pub(super) fn scored(
+    release: Option<String>,
+    media_type: Option<String>,
+) -> Result<Command, Refusal> {
+    match (release, media_type) {
+        (None, None) => Ok(Command::Quality(QualityAction::Show)),
+        (Some(release), Some(media_type)) => {
+            match lemonfiber_core::ports::media::Kind::for_media_type(&media_type) {
+                Some(kind) if !release.trim().is_empty() => {
+                    Ok(Command::Quality(QualityAction::Explain { kind, release }))
+                }
+                _ => Err(Refusal::NoReleaseToExplain),
+            }
+        }
+        _ => Err(Refusal::NoReleaseToExplain),
     }
 }
 

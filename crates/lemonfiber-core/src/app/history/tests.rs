@@ -136,6 +136,23 @@ fn a_replaced_certificate_reads_as_its_service() {
     );
 }
 
+/// A quality sync reads as what it recorded, counted.
+#[test]
+fn a_quality_sync_reads_as_what_it_recorded() {
+    let diff = crate::model::SyncDiff {
+        formats_created: vec!["WEB Tier 01".to_owned()],
+        ..crate::model::SyncDiff::default()
+    };
+    assert_eq!(
+        did(&crate::journal::Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff,
+        }),
+        "synced Sonarr's custom formats: 1 created, 0 profiles created, 0 scores changed, 0 \
+         removed"
+    );
+}
+
 /// A guard moved onto its plugin reads as moved for good, in the release that moved it.
 #[test]
 fn a_guard_moved_in_place_reads_as_moved_for_good() {

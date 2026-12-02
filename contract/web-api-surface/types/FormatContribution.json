@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "format": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "score": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

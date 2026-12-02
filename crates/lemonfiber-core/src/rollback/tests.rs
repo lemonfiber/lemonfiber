@@ -529,6 +529,18 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
     assert!(replaced.refusal.is_some_and(|refusal| refusal
         .because
         .contains("the internal certificate of jellyfin was replaced")));
+    let synced = standing(
+        &key(Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+        }),
+        &[],
+        &holding(&[]),
+        &unread,
+    );
+    assert!(synced.refusal.is_some_and(|refusal| refusal
+        .because
+        .contains("Sonarr's custom formats and scores are the community catalogue's")));
 }
 
 /// A plugin's document a choice of filler wrote over, holding `written` in its place.
