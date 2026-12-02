@@ -220,7 +220,7 @@ the endpoint reaches the command line. The operator's own ssh configuration, age
 and known hosts apply; no key, password or host-key option is passed. When `ssh`
 ends badly, what it wrote to its standard error (withheld like other output) is
 the cause the refusal is read from, a missing `ssh` is refused by name, and the
-process is ended and awaited whether the connection ends, fails, times out or is
+process is ended and reaped whether the connection ends, fails, times out or is
 dropped.
 
 ### Telling refusals apart

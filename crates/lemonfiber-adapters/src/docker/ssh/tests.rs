@@ -249,3 +249,22 @@ async fn a_dropped_client_ends_and_reaps_its_idle_program() {
     assert_eq!(answered.as_deref(), Ok("OK"));
     assert!(fake.reaped().await, "an idle program outlived its client");
 }
+
+#[tokio::test]
+async fn a_program_that_will_not_start_is_refused_in_the_systems_words_not_as_missing() {
+    let dir = Scratch::new("ssh-unstartable");
+    let program = dir.join("ssh");
+    assert!(std::fs::write(&program, "not a program").is_ok());
+    let program = program.display().to_string();
+    let refused = match connected(&program, &nas(), 30) {
+        Ok(docker) => docker.ping().await.err(),
+        Err(error) => Some(error),
+    };
+
+    assert!(refused.as_ref().and_then(missing).is_none(), "{refused:?}");
+    let said = refused
+        .map(|error| failed(&Target::at("ssh://nas.local", Origin::Variable), &error).to_string())
+        .unwrap_or_default();
+    assert!(said.contains(&program), "{said}");
+    assert!(said.contains("could not be started"), "{said}");
+}

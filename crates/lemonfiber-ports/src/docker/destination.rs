@@ -136,10 +136,10 @@ fn located(hostport: &str) -> Result<(&str, Option<u16>), Misshapen> {
         let (address, after) = bracketed
             .split_once(']')
             .ok_or(Misshapen::Disallowed(Part::Host, '['))?;
-        let port = match after.strip_prefix(':') {
-            Some(port) => Some(numbered(port)?),
-            None if after.is_empty() => None,
-            None => return Err(first_fault(after, Part::Host, |_| false)),
+        let port = match after.chars().next() {
+            None => None,
+            Some(':') => Some(numbered(after.get(1..).unwrap_or_default())?),
+            Some(character) => return Err(fault(character, Part::Host)),
         };
         return Ok((held(address, Part::Host, addressed)?, port));
     }
@@ -167,19 +167,19 @@ fn held(value: &str, part: Part, allowed: fn(char) -> bool) -> Result<&str, Miss
     if value.starts_with('-') {
         return Err(Misshapen::Dash(part));
     }
-    if value.chars().all(allowed) {
-        Ok(value)
-    } else {
-        Err(first_fault(value, part, allowed))
+    match value.chars().find(|character| !allowed(*character)) {
+        None => Ok(value),
+        Some(character) => Err(fault(character, part)),
     }
 }
 
-fn first_fault(value: &str, part: Part, allowed: fn(char) -> bool) -> Misshapen {
-    match value.chars().find(|character| !allowed(*character)) {
-        Some(character) if character.is_whitespace() => Misshapen::Whitespace(part),
-        Some(character) if character.is_control() => Misshapen::Control(part),
-        Some(character) => Misshapen::Disallowed(part, character),
-        None => Misshapen::Empty(part),
+fn fault(character: char, part: Part) -> Misshapen {
+    if character.is_whitespace() {
+        Misshapen::Whitespace(part)
+    } else if character.is_control() {
+        Misshapen::Control(part)
+    } else {
+        Misshapen::Disallowed(part, character)
     }
 }
 

@@ -10,6 +10,7 @@ use std::task::{ready, Context, Poll};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::future::OptionFuture;
 use lemonfiber_error::withheld::withheld_text;
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader, ReadBuf,
@@ -173,13 +174,13 @@ fn stream(argv: &[String]) -> Result<tokio::sync::mpsc::Receiver<Progress>, Fail
     // start or a pull nobody is waiting on any more. One that outlasts
     // [`RUN_WITHIN`] is killed too, and ends with no exit status, as a run does.
     tokio::spawn(async move {
-        let mut readers = Vec::new();
-        if let Some(out) = stdout {
-            readers.push(tokio::spawn(forward(out, sender.clone())));
-        }
-        if let Some(err) = stderr {
-            readers.push(tokio::spawn(forward(err, sender.clone())));
-        }
+        let readers: Vec<_> = [
+            stdout.map(|out| tokio::spawn(forward(out, sender.clone()))),
+            stderr.map(|err| tokio::spawn(forward(err, sender.clone()))),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
         let ended = {
             let ending = async {
                 for reader in readers {
@@ -213,35 +214,6 @@ const ENDS_WITHIN: Duration = Duration::from_secs(5);
 /// How long what an ended program wrote to its standard error may take to be read.
 const SAID_WITHIN: Duration = Duration::from_secs(1);
 
-/// A child whose end is awaited, or which is killed and awaited in the background when dropped.
-struct Reaped(Option<Child>);
-
-impl Reaped {
-    async fn ended(&mut self) -> io::Result<ExitStatus> {
-        match self.0.as_mut() {
-            Some(child) => child.wait().await,
-            None => Err(io::ErrorKind::BrokenPipe.into()),
-        }
-    }
-}
-
-impl Drop for Reaped {
-    fn drop(&mut self) {
-        let Some(mut child) = self.0.take() else {
-            return;
-        };
-        if matches!(child.try_wait(), Ok(Some(_))) {
-            return;
-        }
-        let _killed = child.start_kill();
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            drop(runtime.spawn(async move {
-                let _ended = child.wait().await;
-            }));
-        }
-    }
-}
-
 /// A program that ended badly while its standard output was bridged, with what it wrote to its standard error.
 #[derive(Debug)]
 pub(crate) struct Ended {
@@ -252,20 +224,19 @@ pub(crate) struct Ended {
 
 impl fmt::Display for Ended {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let said = withheld_text(self.said.trim());
-        match self.status {
-            Some(status) => write!(formatter, "{} ended with {status}", self.program)?,
-            None => write!(
-                formatter,
-                "{} did not end within {} seconds of closing its output",
+        let head = match self.status {
+            Some(status) => format!("{} ended with {status}", self.program),
+            None => format!(
+                "{} closed its output and gave no exit status within {} seconds",
                 self.program,
                 ENDS_WITHIN.as_secs()
-            )?,
-        }
+            ),
+        };
+        let said = withheld_text(self.said.trim());
         if said.is_empty() {
-            Ok(())
+            formatter.write_str(&head)
         } else {
-            write!(formatter, ": {said}")
+            write!(formatter, "{head}: {said}")
         }
     }
 }
@@ -275,15 +246,16 @@ impl std::error::Error for Ended {}
 type Ending = Pin<Box<dyn Future<Output = io::Result<()>> + Send>>;
 
 /// A running program whose standard input and output are one stream, and whose standard error is kept for its refusal.
+///
+/// Dropped before it ends, the program is killed and reaped by the runtime.
 pub(crate) struct Bridged {
     program: String,
     stdin: Option<ChildStdin>,
-    stdout: ChildStdout,
-    child: Option<Reaped>,
+    stdout: Option<ChildStdout>,
+    child: Option<Child>,
     said: Arc<Mutex<Vec<u8>>>,
     reading: Option<JoinHandle<()>>,
     ending: Option<Ending>,
-    ended: bool,
 }
 
 /// Spawn the program with its standard input and output bridged to the returned stream.
@@ -306,25 +278,19 @@ pub(crate) fn bridged(argv: &[String]) -> Result<Bridged, Failure> {
         .kill_on_drop(true)
         .spawn()
         .map_err(|err| started(program, &err))?;
-    let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
-    let reaped = Reaped(Some(child));
-    let Some(stdout) = stdout else {
-        return Err(Failure::Unusable {
-            program: program.clone(),
-            reason: "its standard output could not be read".to_owned(),
-        });
-    };
     let said = Arc::new(Mutex::new(Vec::new()));
-    let reading = stderr.map(|stderr| tokio::spawn(kept(stderr, Arc::clone(&said))));
+    let reading = child
+        .stderr
+        .take()
+        .map(|stderr| tokio::spawn(kept(stderr, Arc::clone(&said))));
     Ok(Bridged {
         program: program.clone(),
-        stdin,
-        stdout,
-        child: Some(reaped),
+        stdin: child.stdin.take(),
+        stdout: child.stdout.take(),
+        child: Some(child),
         said,
         reading,
         ending: None,
-        ended: false,
     })
 }
 
@@ -346,20 +312,17 @@ impl Bridged {
         let said = Arc::clone(&self.said);
         let reading = self.reading.take();
         Box::pin(async move {
-            let status = match child.as_mut() {
-                Some(child) => tokio::time::timeout(ENDS_WITHIN, child.ended()).await,
-                None => return Ok(()),
-            };
-            let status = match status {
-                Ok(Ok(status)) if status.success() => return Ok(()),
-                Ok(Ok(status)) => Some(status),
-                Ok(Err(error)) => return Err(error),
-                Err(_overran) => None,
-            };
-            drop(child);
-            if let Some(reading) = reading {
-                let _read = tokio::time::timeout(SAID_WITHIN, reading).await;
+            let waiting = child.as_mut().map(Child::wait);
+            let status = tokio::time::timeout(ENDS_WITHIN, OptionFuture::from(waiting))
+                .await
+                .ok()
+                .flatten()
+                .and_then(Result::ok);
+            if status.is_some_and(|status| status.success()) {
+                return Ok(());
             }
+            drop(child);
+            let _read = tokio::time::timeout(SAID_WITHIN, OptionFuture::from(reading)).await;
             let said =
                 String::from_utf8_lossy(&said.lock().unwrap_or_else(PoisonError::into_inner))
                     .into_owned();
@@ -386,23 +349,23 @@ impl AsyncRead for Bridged {
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
         let this = self.get_mut();
-        if this.ended {
+        let Some(stdout) = this.stdout.as_mut() else {
             return Poll::Ready(Ok(()));
-        }
+        };
         if this.ending.is_none() {
             let before = buf.filled().len();
-            ready!(Pin::new(&mut this.stdout).poll_read(context, buf))?;
-            if buf.filled().len() > before || buf.remaining() == 0 {
-                return Poll::Ready(Ok(()));
+            let read = ready!(Pin::new(stdout).poll_read(context, buf));
+            if read.is_err() || buf.filled().len() > before || buf.remaining() == 0 {
+                return Poll::Ready(read);
             }
             this.ending = Some(this.ending());
         }
-        let ended = match this.ending.as_mut() {
-            Some(ending) => ready!(ending.as_mut().poll(context)),
-            None => Ok(()),
-        };
+        let ended = ready!(this
+            .ending
+            .as_mut()
+            .map_or(Poll::Ready(Ok(())), |ending| ending.as_mut().poll(context)));
         this.ending = None;
-        this.ended = true;
+        this.stdout = None;
         Poll::Ready(ended)
     }
 }
@@ -422,11 +385,11 @@ impl AsyncWrite for Bridged {
 
     fn poll_shutdown(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<io::Result<()>> {
         let this = self.get_mut();
-        if this.stdin.is_some() {
-            ready!(this.stdin()?.poll_shutdown(context))?;
-            this.stdin = None;
-        }
-        Poll::Ready(Ok(()))
+        let shut = this.stdin.as_mut().map_or(Poll::Ready(Ok(())), |stdin| {
+            Pin::new(stdin).poll_shutdown(context)
+        });
+        this.stdin = this.stdin.take().filter(|_| shut.is_pending());
+        shut
     }
 }
 

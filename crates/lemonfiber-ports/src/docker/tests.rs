@@ -168,6 +168,44 @@ fn an_endpoint_that_cannot_be_driven_is_refused_by_name() {
 }
 
 #[test]
+fn an_ssh_endpoint_no_destination_can_be_is_refused_with_what_it_carries() {
+    let problem = Failure::Misshapen {
+        endpoint: "ssh://nas.local/var/run".to_owned(),
+        why: "it carries a path after the host".to_owned(),
+    }
+    .problem();
+    assert_eq!(problem.code, super::ENDPOINT_MISSHAPEN);
+    assert!(problem.summary.contains("ssh://nas.local/var/run"));
+    assert_eq!(
+        problem.detail.as_deref(),
+        Some("it carries a path after the host")
+    );
+    assert!(problem
+        .remedies
+        .iter()
+        .any(|remedy| remedy.action.contains("ssh://user@host:port")));
+    assert!(problem.meaning.contains("Nothing was run"));
+}
+
+#[test]
+fn no_ssh_program_is_refused_by_name() {
+    let refusal = Failure::NoClient {
+        program: "ssh".to_owned(),
+    };
+    assert_eq!(
+        refusal.to_string(),
+        "no ssh program was found on this machine"
+    );
+    let problem = refusal.problem();
+    assert_eq!(problem.code, super::CLIENT_MISSING);
+    assert_eq!(problem.summary, "no ssh program was found on this machine");
+    assert!(problem
+        .remedies
+        .iter()
+        .any(|remedy| remedy.action.contains("OpenSSH client")));
+}
+
+#[test]
 fn a_missing_container_is_named_and_is_not_an_error() {
     let problem = Failure::NoSuchContainer {
         name: "sonarr".to_owned(),
