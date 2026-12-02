@@ -9,6 +9,9 @@
 use lemonfiber_contract::capabilities::quality::sync;
 
 mod masked;
+mod proving;
+
+pub(crate) use proving::proved;
 
 use super::connecting::{pairings, Cleared, Connection};
 use super::restarting::Restarting;
@@ -161,7 +164,7 @@ pub(super) async fn seed_quality(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
             let profiled = profiled(*which, at, api_key, selection);
             wirings.push(Wiring::settled(
                 connection,
-                hold(ctx, &syncer, &profiled).await,
+                hold(ctx, &syncer, &curator.id, &profiled).await,
             ));
         }
     }
@@ -198,6 +201,9 @@ pub(crate) async fn reprofile(
                 let applied = sync::Adapter(syncer.adapter().clone())
                     .apply(&profiled(*which, at, api_key, &selection))
                     .await;
+                if applied.is_ok() {
+                    proving::written(ctx, &curator.id).await;
+                }
                 syncer.taken_up(ctx, applied).await
             }
             Err(problem) => State::Failed {
@@ -218,6 +224,18 @@ fn kept(ctx: &Ctx, edit: &Edited) -> State {
     }
 }
 
+/// The curator `curator` of `which` at `at`, answering to the key lemonfiber minted for it,
+/// held to the preset `selection` chooses: none where lemonfiber holds no key for it.
+fn keyed(
+    ctx: &Ctx,
+    curator: &Filler,
+    which: Kind,
+    at: &Address,
+    selection: &Selection,
+) -> Option<Profiled> {
+    super::keys::minted_key(ctx, curator).map(|api_key| profiled(which, at, api_key, selection))
+}
+
 /// The curator of `which` at `at`, answering to `api_key`, held to the preset `selection`
 /// chooses for what it files.
 fn profiled(which: Kind, at: &Address, api_key: String, selection: &Selection) -> Profiled {
@@ -236,7 +254,7 @@ fn profiled(which: Kind, at: &Address, api_key: String, selection: &Selection) -
 /// Read first, so a sync already holding the preset is not written again to report a
 /// change to nothing, and an edit is put back over only through [`reapplied`]. A
 /// replaced key reaches it through [`reprofile`], which the key's replacement runs.
-async fn hold(ctx: &Ctx, restarting: &Restarting, profiled: &Profiled) -> State {
+async fn hold(ctx: &Ctx, restarting: &Restarting, curator: &str, profiled: &Profiled) -> State {
     let syncer = sync::Adapter(restarting.adapter().clone());
     match syncer.edited(profiled).await {
         Ok(Some(edit)) => return kept(ctx, &edit),
@@ -256,5 +274,9 @@ async fn hold(ctx: &Ctx, restarting: &Restarting, profiled: &Profiled) -> State 
             profiled.preset.label(),
         );
     }
-    restarting.taken_up(ctx, syncer.apply(profiled).await).await
+    let applied = syncer.apply(profiled).await;
+    if applied.is_ok() {
+        proving::written(ctx, curator).await;
+    }
+    restarting.taken_up(ctx, applied).await
 }

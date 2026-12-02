@@ -4,8 +4,8 @@
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
 use lemonfiber_core::model::{
-    Disposition, MusicChoice, MusicReport, PresetChoice, QualityReport, Total, Triggered,
-    UpgradeReport,
+    Disposition, MusicChoice, MusicReport, PresetChoice, QualityReport, QualitySync, SyncState,
+    Total, Triggered, UpgradeReport,
 };
 use lemonfiber_core::PRODUCT;
 use lemonfiber_words::bytes::humanize;
@@ -90,6 +90,32 @@ pub(super) fn quality(report: &QualityReport) -> Lines {
     // where they are shown it while it is still a question. Empty everywhere else,
     // because nothing but a reapply carries an edit to report.
     lines.extend(replaced(report));
+    for synced in &report.sync {
+        lines.extend(sync_line(synced));
+    }
+    lines
+}
+
+/// Where the quality sync stands with one curator, and why where it is not in step.
+fn sync_line(synced: &QualitySync) -> Lines {
+    let mut lines = Lines::default();
+    let standing = match synced.state {
+        SyncState::Unconfigured => "cannot be proved",
+        SyncState::InSync => "in step with the preset, read back",
+        SyncState::Drift => "drifted from the preset",
+        SyncState::Previewed => "drifted from the preset; a rehearsal showed the changes",
+        SyncState::Waiting => "waiting for the quality sync to run",
+        SyncState::Failed => "not in step after the quality sync ran",
+        SyncState::Conflict => "changed by something else after it was in step",
+        SyncState::SourceUnavailable => "left as it was: the quality catalogue could not be read",
+    };
+    lines.spaced(format!(
+        "{}'s quality profiles: {standing}.",
+        synced.curator
+    ));
+    if let Some(why) = &synced.proof.why {
+        lines.put(why.clone());
+    }
     lines
 }
 

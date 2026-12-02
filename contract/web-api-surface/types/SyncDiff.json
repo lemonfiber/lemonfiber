@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "formats_created": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "formats_removed": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "profiles_created": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "scores_changed": {
+      "type": [
+        "array[ref:ScoreChange]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

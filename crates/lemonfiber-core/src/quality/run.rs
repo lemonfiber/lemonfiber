@@ -102,10 +102,20 @@ pub(crate) async fn quality(
     };
 
     let mut answered = report(&selection, playback, customised, disposition, overwritten);
+    answered.sync = synced(ctx, &selection).await;
     if chose {
         answered.changes = Some(CHANGES.to_owned());
     }
     Ok(answered)
+}
+
+/// Where the quality sync stands with each curator it holds to `selection`: none where no
+/// sync speaks the contract, the operator declared the stack unmanaged, or it cannot be read.
+async fn synced(ctx: &Ctx, selection: &Selection) -> Vec<crate::model::QualitySync> {
+    let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
+        return Vec::new();
+    };
+    crate::seed::run::proved(ctx, &fillers, selection).await
 }
 
 /// The choice on record, or the default where none has been made.
@@ -227,6 +237,7 @@ fn report(
         overwritten,
         disposition,
         offered: QualityOffered::all(),
+        sync: Vec::new(),
         changes: None,
     }
 }

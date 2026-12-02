@@ -14743,6 +14743,60 @@
         ],
         "type": "object"
       },
+      "Proof": {
+        "description": "Whether an automation works, in the one shape every automation's read carries it.",
+        "properties": {
+          "against": {
+            "description": "What it ran against, named.",
+            "type": "string"
+          },
+          "checked": {
+            "description": "When it last ran, in whole Unix seconds; absent where it never has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProofState",
+            "description": "What the proof came to."
+          },
+          "why": {
+            "description": "Why it is not working, in the operator's words; absent where it is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "against"
+        ],
+        "type": "object"
+      },
+      "ProofState": {
+        "description": "What a proof came to.",
+        "oneOf": [
+          {
+            "const": "working",
+            "description": "It held against real data.",
+            "type": "string"
+          },
+          {
+            "const": "unproven",
+            "description": "It has not held, or has not run.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "It could not be told.",
+            "type": "string"
+          }
+        ]
+      },
       "Propagation": {
         "description": "One consumer, and how far the rotation reached it.",
         "properties": {
@@ -14994,6 +15048,13 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "sync": {
+            "description": "For each curator a quality sync holds to the preset, where the sync stands with it.",
+            "items": {
+              "$ref": "#/components/schemas/QualitySync"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -15002,6 +15063,47 @@
           "disposition",
           "offered",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "QualitySync": {
+        "description": "A quality sync's account of one curator.",
+        "properties": {
+          "curator": {
+            "description": "The curator, by name.",
+            "type": "string"
+          },
+          "diff": {
+            "$ref": "#/components/schemas/SyncDiff",
+            "description": "What reconciling it to the preset would do."
+          },
+          "differences": {
+            "description": "Each way the curator differs from what the catalogue gives the preset, in the\noperator's words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "media_type": {
+            "description": "What it files.",
+            "type": "string"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the sync is proved."
+          },
+          "state": {
+            "$ref": "#/components/schemas/SyncState",
+            "description": "Where the sync stands with it."
+          }
+        },
+        "required": [
+          "curator",
+          "media_type",
+          "state",
+          "diff",
+          "differences",
+          "proof"
         ],
         "type": "object"
       },
@@ -17127,6 +17229,38 @@
             "type": "object"
           }
         ]
+      },
+      "ScoreChange": {
+        "description": "One score a diff changes.",
+        "properties": {
+          "format": {
+            "description": "The custom format, by name.",
+            "type": "string"
+          },
+          "from": {
+            "description": "What the curator gives it now; absent where it gives it nothing.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "description": "The quality profile, by name.",
+            "type": "string"
+          },
+          "to": {
+            "description": "What the catalogue gives it.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile",
+          "format",
+          "to"
+        ],
+        "type": "object"
       },
       "Searchable": {
         "description": "What a search that could tell this trace's stall apart would spend, and what it covers.",
@@ -20862,6 +20996,91 @@
           "kept"
         ],
         "type": "object"
+      },
+      "SyncDiff": {
+        "description": "What reconciling one curator to the preset creates, changes and removes.",
+        "properties": {
+          "formats_created": {
+            "description": "Each custom format to create, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "formats_removed": {
+            "description": "Each custom format the preset does not name that pruning removes, by name; empty\nwhile pruning is off.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "profiles_created": {
+            "description": "Each quality profile to create, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scores_changed": {
+            "description": "Each score to change.",
+            "items": {
+              "$ref": "#/components/schemas/ScoreChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "formats_created",
+          "profiles_created",
+          "scores_changed",
+          "formats_removed"
+        ],
+        "type": "object"
+      },
+      "SyncState": {
+        "description": "Where a quality sync stands with one curator.",
+        "oneOf": [
+          {
+            "const": "unconfigured",
+            "description": "Nothing holds the curator to the preset, or it cannot be proved.",
+            "type": "string"
+          },
+          {
+            "const": "in-sync",
+            "description": "The read-back confirmed the curator holds what the catalogue gives the preset.",
+            "type": "string"
+          },
+          {
+            "const": "drift",
+            "description": "The curator diverges from the preset, and a diff is there to apply.",
+            "type": "string"
+          },
+          {
+            "const": "previewed",
+            "description": "A rehearsal computed a diff that has not been applied.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "lemonfiber wrote the preset and the sync has not run against the curator since.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The sync ran after lemonfiber wrote, and the read-back did not confirm it.",
+            "type": "string"
+          },
+          {
+            "const": "conflict",
+            "description": "The read-back diverged after one that confirmed it, with no write by lemonfiber\nbetween: something else writes the curator.",
+            "type": "string"
+          },
+          {
+            "const": "source-unavailable",
+            "description": "The catalogue could not be read, and the curator was left as it was.",
+            "type": "string"
+          }
+        ]
       },
       "Taken": {
         "description": "What a reader needs to know before reading a word of the bundle.\n\nAn operator pasting last week's bundle into this week's thread is the commonest way one\nof those threads goes wrong, and nothing in the contents tells either of them.",

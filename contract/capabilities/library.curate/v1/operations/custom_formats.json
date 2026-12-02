@@ -1,0 +1,168 @@
+{
+  "post": {
+    "operationId": "custom_formats",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "CustomFormat": {
+                  "additionalProperties": false,
+                  "description": "One custom format a curator holds.",
+                  "properties": {
+                    "id": {
+                      "description": "The identifier the curator assigned.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Its name.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "FormatScore": {
+                  "additionalProperties": false,
+                  "description": "The score a quality profile gives one custom format, by the format's name.",
+                  "properties": {
+                    "format": {
+                      "description": "The custom format, by name.",
+                      "type": "string"
+                    },
+                    "score": {
+                      "description": "The score.",
+                      "format": "int32",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "format",
+                    "score"
+                  ],
+                  "type": "object"
+                },
+                "ScoredProfile": {
+                  "additionalProperties": false,
+                  "description": "One quality profile a curator holds, with the score it gives each custom format.",
+                  "properties": {
+                    "cutoff": {
+                      "description": "The total past which nothing is upgraded.",
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "id": {
+                      "description": "The identifier the curator assigned.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "minimum": {
+                      "description": "The least total a release must score to be taken.",
+                      "format": "int32",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "Its name.",
+                      "type": "string"
+                    },
+                    "scores": {
+                      "description": "The score it gives each custom format.",
+                      "items": {
+                        "$ref": "#/$defs/FormatScore"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "minimum",
+                    "cutoff",
+                    "scores"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "Every custom format a curator holds, and every quality profile with its scores.",
+              "properties": {
+                "formats": {
+                  "description": "Each custom format.",
+                  "items": {
+                    "$ref": "#/$defs/CustomFormat"
+                  },
+                  "type": "array"
+                },
+                "profiles": {
+                  "description": "Each quality profile.",
+                  "items": {
+                    "$ref": "#/$defs/ScoredProfile"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "formats",
+                "profiles"
+              ],
+              "title": "Scored",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 6
+  }
+}

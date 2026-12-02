@@ -68,7 +68,7 @@ fn contracted_beside(
 
 /// The engine's account of each of `services` running healthy, published on loopback
 /// [`CONTRACTED_PORT`].
-fn contracted_engine(services: &[&str]) -> Reporting {
+pub(crate) fn contracted_engine(services: &[&str]) -> Reporting {
     let published: Vec<(&str, &str, u16)> = services
         .iter()
         .map(|service| (*service, "127.0.0.1", CONTRACTED_PORT))

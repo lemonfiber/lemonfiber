@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether an automation works, in the one shape every automation's read carries it.",
+  "type": "object",
+  "properties": {
+    "against": {
+      "description": "What it ran against, named.",
+      "type": "string"
+    },
+    "checked": {
+      "description": "When it last ran, in whole Unix seconds; absent where it never has.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "state": {
+      "description": "What the proof came to.",
+      "$ref": "ProofState.json"
+    },
+    "why": {
+      "description": "Why it is not working, in the operator's words; absent where it is.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "state",
+    "against"
+  ]
+}

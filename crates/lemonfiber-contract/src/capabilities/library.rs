@@ -9,11 +9,11 @@
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
     AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Category, ClientProbe,
-    Credential, CuratedTitle, CutoffUnmet, DownloadClient, Downloading, FoundItem, Fulfilling,
-    Grabbed, Heard, Identity, Importing, ItemPart, Maintenance, MusicQuality, Pipeline, Protocol,
-    QualityProfile, QualityReleases, Queue, QueueItem, Queues, Record, Recounting,
-    RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, StuckItem, TitleRequest,
-    TraceEvent,
+    Credential, CuratedTitle, CustomFormats, CutoffUnmet, DownloadClient, Downloading, FoundItem,
+    Fulfilling, Grabbed, Heard, Identity, Importing, ItemPart, Maintenance, Matched, MusicQuality,
+    Pipeline, Protocol, QualityProfile, QualityReleases, Queue, QueueItem, Queues, Record,
+    Recounting, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, Scored, StuckItem,
+    TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::serving::Said;
 use lemonfiber_ports::Client;
@@ -111,6 +111,13 @@ const NO_ITEM: i64 = 0;
 
 /// A download client no curator holds.
 const NO_CLIENT: &str = "0";
+
+/// The custom format every case removes: one no curator assigns, so a conformance run removes
+/// nothing it holds.
+const NO_FORMAT: u32 = 0;
+
+/// The release title every case asks a curator to match.
+const RELEASE: &str = "Conformance.S01E01.1080p.WEB-DL.H.264-LEMONFIBER";
 
 /// The fingerprint a case asks to grab, of a release no curator holds.
 const FINGERPRINT: &str = "0000000000000000000000000000000000000000000000000000000000000000";
@@ -239,6 +246,14 @@ crate::contract! {
             fn wanting() -> bool where asks = Asked {};
             /// How many items of one kind it holds below the cutoff, and their runtime.
             fn cutoff_unmet(value kind: TitleKind) -> CutoffUnmet where since = 4, asks = Asked { kind: TitleKind::Tv };
+        }
+        impl CustomFormats {
+            /// Every custom format it holds, and every quality profile with its scores.
+            fn custom_formats() -> Scored where since = 6, asks = Asked {};
+            /// Remove one custom format, by the id it gave it.
+            fn remove_custom_format(value id: u32) -> () where since = 6, asks = Asked { id: NO_FORMAT };
+            /// The custom formats a release's title matches.
+            fn matched(str release: &str) -> Matched where since = 6, asks = Asked { release: RELEASE.to_owned() };
         }
         impl Importing {
             /// Whether it imports by hard link.

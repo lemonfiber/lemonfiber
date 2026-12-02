@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What reconciling one curator to the preset creates, changes and removes.",
+  "type": "object",
+  "properties": {
+    "formats_created": {
+      "description": "Each custom format to create, by name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "formats_removed": {
+      "description": "Each custom format the preset does not name that pruning removes, by name; empty\nwhile pruning is off.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "profiles_created": {
+      "description": "Each quality profile to create, by name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scores_changed": {
+      "description": "Each score to change.",
+      "type": "array",
+      "items": {
+        "$ref": "ScoreChange.json"
+      }
+    }
+  },
+  "required": [
+    "formats_created",
+    "profiles_created",
+    "scores_changed",
+    "formats_removed"
+  ]
+}

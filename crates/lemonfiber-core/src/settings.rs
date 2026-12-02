@@ -107,6 +107,15 @@ pub(crate) fn guide_hours(ctx: &Ctx) -> u32 {
         .unwrap_or(own::DEFAULT_GUIDE_HOURS)
 }
 
+/// Whether a quality sync removes each custom format a curator holds that the preset does not
+/// name: as recorded, or off where nothing is or what is recorded is neither on nor off.
+pub(crate) fn quality_prune(ctx: &Ctx) -> bool {
+    recorded::Recorded::of(ctx)
+        .value(own::QUALITY_PRUNE)
+        .and_then(|value| own::switched(own::QUALITY_PRUNE, value).ok())
+        .unwrap_or(own::DEFAULT_QUALITY_PRUNE)
+}
+
 /// How many codes to sign a member in by each source may ask for and have waiting, over
 /// what period, and whether finishing must come from the address that asked: each as
 /// recorded, or its default where none is or what is recorded is not one.

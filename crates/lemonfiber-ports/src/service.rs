@@ -42,6 +42,7 @@ mod proxying;
 mod quality;
 mod recounting;
 mod requests;
+mod scoring;
 mod screening;
 mod searching;
 mod showing;
@@ -118,6 +119,7 @@ pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,
 };
+pub use scoring::{CustomFormat, CustomFormats, FormatScore, Matched, Scored, ScoredProfile};
 pub use screening::{
     EpisodeDetail, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium, Picture,
     Screening, SeasonDetail, PICTURE_MOST, PLAYER,
@@ -126,7 +128,7 @@ pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
 pub use subtitles::{Subtitles, Watched, Watching};
-pub use syncing::{Edited, Profiled, Reapplied, Syncing};
+pub use syncing::{Catalogued, Edited, Intended, IntendedProfile, Profiled, Reapplied, Syncing};
 pub use throttling::{Hours, Rates, Throttled, Throttling, Wanted, Window};
 pub use trace::{FoundItem, ItemPart, Library, Pipeline, QueueItem, StuckItem, TraceEvent};
 pub use tuning::{Airing, Channel, Listing, Programme, Tuned, Tuning, GUIDE_HOURS};

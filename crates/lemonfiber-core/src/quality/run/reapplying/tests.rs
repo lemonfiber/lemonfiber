@@ -3,11 +3,9 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{customised, reapplied};
-use crate::app::Ctx;
 use crate::model::StackEdit;
-use crate::plugin::Register;
 use crate::quality::{Preset, Selection};
-use crate::test_support::syncing::{a_trusted_sync, minted_for_every_part};
+use crate::test_support::syncing::{machine, minted_for_every_part};
 
 /// A hand edit, as the sync answers it.
 const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
@@ -15,38 +13,6 @@ const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"
 /// The preset every curator is put back to.
 fn selection() -> Selection {
     Selection::everywhere(Preset::default_preset())
-}
-
-/// A machine whose register holds a sync speaking `quality.sync` beside the curators of
-/// film and television, each keyed, rehearsing where `dry_run`, answering as `http` does.
-fn machine(name: &str, http: Arc<Fake>, dry_run: bool) -> Ctx {
-    let scratch = lemonfiber_fixtures::scratch::Scratch::new(name);
-    let project = scratch.path().to_path_buf();
-    std::mem::forget(scratch);
-    let mut ctx = crate::test_support::contracted_context(&project, "sync", true)
-        .over(crate::test_support::embedded())
-        .build()
-        .with_http(http);
-    ctx.settings.stack_dir = Some(project.clone());
-    ctx.settings.env_file = Some(project.join(".env"));
-    ctx.dry_run = dry_run;
-    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
-    let key = crate::plugin::key_file(&directory, "sync");
-    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
-    let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
-    let mut register = Register::empty();
-    let _ = register.record(a_trusted_sync());
-    for curator in crate::test_support::curators::ALL {
-        if let Some(installed) = curator.installed() {
-            let _ = register.record(installed);
-        }
-    }
-    let _ = std::fs::write(
-        project.join(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default(),
-    );
-    minted_for_every_part(&ctx, "the-key");
-    ctx
 }
 
 #[tokio::test]

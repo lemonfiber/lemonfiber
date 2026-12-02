@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a quality sync stands with one curator.",
+  "oneOf": [
+    {
+      "description": "Nothing holds the curator to the preset, or it cannot be proved.",
+      "type": "string",
+      "const": "unconfigured"
+    },
+    {
+      "description": "The read-back confirmed the curator holds what the catalogue gives the preset.",
+      "type": "string",
+      "const": "in-sync"
+    },
+    {
+      "description": "The curator diverges from the preset, and a diff is there to apply.",
+      "type": "string",
+      "const": "drift"
+    },
+    {
+      "description": "A rehearsal computed a diff that has not been applied.",
+      "type": "string",
+      "const": "previewed"
+    },
+    {
+      "description": "lemonfiber wrote the preset and the sync has not run against the curator since.",
+      "type": "string",
+      "const": "waiting"
+    },
+    {
+      "description": "The sync ran after lemonfiber wrote, and the read-back did not confirm it.",
+      "type": "string",
+      "const": "failed"
+    },
+    {
+      "description": "The read-back diverged after one that confirmed it, with no write by lemonfiber\nbetween: something else writes the curator.",
+      "type": "string",
+      "const": "conflict"
+    },
+    {
+      "description": "The catalogue could not be read, and the curator was left as it was.",
+      "type": "string",
+      "const": "source-unavailable"
+    }
+  ]
+}

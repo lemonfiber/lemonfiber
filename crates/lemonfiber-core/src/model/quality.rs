@@ -86,6 +86,9 @@ pub struct QualityReport {
     pub disposition: Disposition,
     /// What a choice may be made from.
     pub offered: QualityOffered,
+    /// For each curator a quality sync holds to the preset, where the sync stands with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sync: Vec<QualitySync>,
     /// What a choice changes, in the stack's words; present where this answers one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changes: Option<String>,
@@ -119,4 +122,100 @@ pub struct MusicReport {
     /// Said in a field of its own so that a rehearsal is never told from the real run by
     /// its wording alone.
     pub rehearsed: bool,
+}
+
+/// Whether an automation works, in the one shape every automation's read carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Proof {
+    /// What the proof came to.
+    pub state: ProofState,
+    /// When it last ran, in whole Unix seconds; absent where it never has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked: Option<u64>,
+    /// What it ran against, named.
+    pub against: String,
+    /// Why it is not working, in the operator's words; absent where it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
+/// What a proof came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProofState {
+    /// It held against real data.
+    Working,
+    /// It has not held, or has not run.
+    Unproven,
+    /// It could not be told.
+    Unknown,
+}
+
+/// Where a quality sync stands with one curator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SyncState {
+    /// Nothing holds the curator to the preset, or it cannot be proved.
+    Unconfigured,
+    /// The read-back confirmed the curator holds what the catalogue gives the preset.
+    InSync,
+    /// The curator diverges from the preset, and a diff is there to apply.
+    Drift,
+    /// A rehearsal computed a diff that has not been applied.
+    Previewed,
+    /// lemonfiber wrote the preset and the sync has not run against the curator since.
+    Waiting,
+    /// The sync ran after lemonfiber wrote, and the read-back did not confirm it.
+    Failed,
+    /// The read-back diverged after one that confirmed it, with no write by lemonfiber
+    /// between: something else writes the curator.
+    Conflict,
+    /// The catalogue could not be read, and the curator was left as it was.
+    SourceUnavailable,
+}
+
+/// One score a diff changes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ScoreChange {
+    /// The quality profile, by name.
+    pub profile: String,
+    /// The custom format, by name.
+    pub format: String,
+    /// What the curator gives it now; absent where it gives it nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<i32>,
+    /// What the catalogue gives it.
+    pub to: i32,
+}
+
+/// What reconciling one curator to the preset creates, changes and removes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SyncDiff {
+    /// Each custom format to create, by name.
+    pub formats_created: Vec<String>,
+    /// Each quality profile to create, by name.
+    pub profiles_created: Vec<String>,
+    /// Each score to change.
+    pub scores_changed: Vec<ScoreChange>,
+    /// Each custom format the preset does not name that pruning removes, by name; empty
+    /// while pruning is off.
+    pub formats_removed: Vec<String>,
+}
+
+/// A quality sync's account of one curator.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct QualitySync {
+    /// The curator, by name.
+    pub curator: String,
+    /// What it files.
+    pub media_type: String,
+    /// Where the sync stands with it.
+    pub state: SyncState,
+    /// What reconciling it to the preset would do.
+    pub diff: SyncDiff,
+    /// Each way the curator differs from what the catalogue gives the preset, in the
+    /// operator's words.
+    pub differences: Vec<String>,
+    /// Whether the sync is proved.
+    pub proof: Proof,
 }

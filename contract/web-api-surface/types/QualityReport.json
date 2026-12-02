@@ -47,6 +47,12 @@
         "boolean"
       ],
       "required": true
+    },
+    "sync": {
+      "type": [
+        "array[ref:QualitySync]"
+      ],
+      "required": false
     }
   },
   "variants": []

@@ -107,6 +107,12 @@
         "why": "Which preset is in force, for everything and per media type, so a later run applies the choice you made rather than the default."
       },
       {
+        "at": "/srv/lemonfiber/quality-sync.json",
+        "secret": false,
+        "what": "when each curator's quality profiles were last written and read back",
+        "why": "So a sync that has not run yet is told from one that failed, and a curator something else writes from one that drifted."
+      },
+      {
         "at": "/srv/lemonfiber/notifications.json",
         "secret": false,
         "what": "the notification choice",

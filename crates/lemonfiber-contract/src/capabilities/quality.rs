@@ -3,7 +3,7 @@
 
 use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
-use lemonfiber_ports::service::{Applied, Edited, Profiled, Reapplied, Syncing};
+use lemonfiber_ports::service::{Applied, Catalogued, Edited, Profiled, Reapplied, Syncing};
 
 use super::{CURATOR, CURATOR_PORT};
 use crate::conformance::Placeholder;
@@ -28,6 +28,10 @@ crate::contract! {
             /// Put one curator's profiles back over a hand edit, and the configuration it
             /// replaced and what it wrote.
             fn reapply(refer profiled: &Profiled as Profiled) -> Reapplied where asks = Asked {
+                profiled: profiled(),
+            };
+            /// What the catalogue gives one curator's preset, with nothing written.
+            fn intended(refer profiled: &Profiled as Profiled) -> Catalogued where since = 1, asks = Asked {
                 profiled: profiled(),
             };
         }
