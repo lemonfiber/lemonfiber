@@ -336,10 +336,9 @@ async fn asked(
                 "it publishes no port, so there is nowhere to ask it".to_owned(),
             )
         })?;
-        let answer = answered(plain.as_ref(), port, item)
+        let answer = answered(plain.as_ref(), port, item, scrub)
             .await
             .map_err(|why| (step.clone(), why))?;
-        let answer = scrub.answer(answer);
         let text = serde_json::to_string(&answer).unwrap_or_default();
         if scrub.holds(&text) {
             return Err((

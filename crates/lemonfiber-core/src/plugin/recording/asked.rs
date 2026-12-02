@@ -10,16 +10,17 @@ use lemonfiber_plugin::{Manifest, Request};
 use tokio::time::Instant;
 
 use super::fronted::{self, Fronting};
+use super::scrubbed::Scrub;
 use super::served::{answers, POLL};
 use super::stood_in;
-use super::written::{answered_before, landing, written, Varying};
+use super::written::{answered_before, landing, unsettled, written, Varying};
 use super::{Failed, Recorder, Taken, Took};
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::{Installed, Placed};
 use crate::plugin::recorded::{Answer, Asked, Of};
 use crate::ports::http::{Http, Response};
 
-/// How long one request may take to be answered.
+/// How long one request may take to be answered in a settled form.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(30);
 
 /// The one header a recording keeps.
@@ -338,11 +339,19 @@ fn case_written(
 }
 
 /// What the served service answered `item` through `http`, on the loopback interface at
-/// `port`, presenting no credential.
+/// `port`, presenting no credential, once it has settled: asked again until two answers in a
+/// row, each scrubbed by `scrub`, are alike under the places `item` declares varying, and
+/// the later of the two kept.
+///
+/// # Errors
+///
+/// Why it was not sent, or why it did not answer in a settled form within
+/// [`ANSWERED_WITHIN`].
 pub(super) async fn answered(
     http: &dyn Http,
     port: u16,
     item: &Item<'_>,
+    scrub: &Scrub,
 ) -> Result<Answer, String> {
     let asked = item.request;
     let method = crate::plugin::judging::method(&asked.method)
@@ -359,18 +368,58 @@ pub(super) async fn answered(
         pinned: None,
         deadline: None,
     };
+    let varying = Varying::declared(&asked.varies);
     let until = Instant::now() + ANSWERED_WITHIN;
+    let mut so_far = Unsettled::default();
     loop {
         match http.send(&request).await {
-            Ok(response) => return Ok(kept(&response)),
-            Err(unreachable) if Instant::now() >= until => {
-                return Err(format!(
-                    "it did not answer within {} seconds: {}",
-                    ANSWERED_WITHIN.as_secs(),
-                    unreachable.reason
-                ))
+            Ok(response) => {
+                let answer = scrub.answer(kept(&response));
+                if let Some(before) = &so_far.answer {
+                    match unsettled(before, &answer, varying) {
+                        None => return Ok(answer),
+                        changed => so_far.changed = changed,
+                    }
+                }
+                so_far.answer = Some(answer);
             }
-            Err(_) => tokio::time::sleep(POLL).await,
+            Err(unreachable) => so_far.unreached = Some(unreachable.reason),
+        }
+        let now = Instant::now();
+        if now >= until {
+            return Err(so_far.said());
+        }
+        tokio::time::sleep_until((now + POLL).min(until)).await;
+    }
+}
+
+/// What has kept a request from an answer that settled.
+#[derive(Default)]
+struct Unsettled {
+    /// The last answer it gave.
+    answer: Option<Answer>,
+    /// Where that answer parted from the one before it, in words.
+    changed: Option<String>,
+    /// Why it was last not reached.
+    unreached: Option<String>,
+}
+
+impl Unsettled {
+    /// Why no answer settled within [`ANSWERED_WITHIN`].
+    fn said(self) -> String {
+        let within = ANSWERED_WITHIN.as_secs();
+        let why = self
+            .unreached
+            .map(|why| format!(": {why}"))
+            .unwrap_or_default();
+        match (self.answer, self.changed) {
+            (_, Some(changed)) => {
+                format!("its answers did not settle within {within} seconds: {changed}")
+            }
+            (Some(_), None) => {
+                format!("it answered once and not again within {within} seconds{why}")
+            }
+            (None, None) => format!("it did not answer within {within} seconds{why}"),
         }
     }
 }
