@@ -77,3 +77,237 @@ pub trait Subtitles: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses.
     async fn watch(&self, watched: &Watched) -> Result<(), Failure>;
 }
+
+/// The household's language profile: the wanted languages as ISO 639-1 codes, in
+/// preference order, none where the profile is unset.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitleLanguages {
+    /// Each wanted language, most wanted first.
+    pub codes: Vec<String>,
+}
+
+/// Where a provider a subtitle finder offers stands.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum SubtitleProviderState {
+    /// It answers.
+    Working,
+    /// It turned the finder away for asking too often.
+    RateLimited {
+        /// When it may be asked again, in whole Unix seconds.
+        until: i64,
+    },
+    /// It cannot be reached.
+    Unavailable {
+        /// Why, in the finder's words.
+        why: String,
+    },
+    /// It does not take the credential the finder holds for it.
+    Refused {
+        /// Why, in the finder's words.
+        why: String,
+    },
+    /// The finder does not use it.
+    Off,
+}
+
+/// One provider a subtitle finder offers.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitleProvider {
+    /// Its name, as the finder names it.
+    pub name: String,
+    /// Whether it needs a paid tier.
+    pub paid: bool,
+    /// Whether it needs an account.
+    pub account: bool,
+    /// Where it stands.
+    pub state: SubtitleProviderState,
+}
+
+/// The providers a subtitle finder is to use, by name; every other is switched off.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct ChosenProviders {
+    /// Each provider to use.
+    pub names: Vec<String>,
+}
+
+/// One title a curator files, named by the kind it files it as and the curator's own id
+/// for it.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitledItem {
+    /// The kind of video it is filed as.
+    pub which: Kind,
+    /// The curator's own id for it.
+    pub id: i64,
+}
+
+/// One subtitle a finder placed.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitlePlacement {
+    /// Its language, as an ISO 639-1 code.
+    pub language: String,
+    /// The provider it came from.
+    pub provider: String,
+    /// The file beside the media it was placed in.
+    pub file: String,
+}
+
+/// A wanted language a fetch found no subtitle in.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct UnfoundSubtitle {
+    /// The language, as an ISO 639-1 code.
+    pub language: String,
+    /// Why none was placed, in the finder's words.
+    pub why: String,
+}
+
+/// What one fetch came to.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitlesFetched {
+    /// Each subtitle placed.
+    pub placed: Vec<SubtitlePlacement>,
+    /// Each wanted language none was found in.
+    pub unfound: Vec<UnfoundSubtitle>,
+}
+
+/// One tracked item that lacks a wanted language.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct MissingSubtitles {
+    /// The item.
+    pub item: SubtitledItem,
+    /// Each wanted language it lacks, as ISO 639-1 codes.
+    pub languages: Vec<String>,
+}
+
+/// One placement flagged as wrong, for the item it was placed for.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct SubtitleFlag {
+    /// The item.
+    pub item: SubtitledItem,
+    /// The placement.
+    pub placement: SubtitlePlacement,
+}
+
+/// What flagging a placement came to.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum SubtitleFlagged {
+    /// Another subtitle was placed in its language.
+    Replaced {
+        /// What was placed.
+        placement: SubtitlePlacement,
+    },
+    /// None was placed in its place.
+    Unreplaced {
+        /// Why, in the finder's words.
+        why: String,
+    },
+}
+
+/// A subtitle finder, held to the household's languages and the providers it may use, and
+/// asked what it fetches and placed.
+#[async_trait]
+pub trait Finding: Send + Sync {
+    /// Hold the finder to seek exactly `languages`, in their order, and answer the
+    /// languages it held before.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses.
+    async fn languages(&self, languages: &SubtitleLanguages) -> Result<SubtitleLanguages, Failure>;
+
+    /// Each provider the finder offers.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses.
+    async fn providers(&self) -> Result<Vec<SubtitleProvider>, Failure>;
+
+    /// Use the providers `chosen` names and switch every other off.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses.
+    async fn use_providers(&self, chosen: &ChosenProviders) -> Result<(), Failure>;
+
+    /// Fetch `item`'s wanted languages now.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot, and [`Failure`] when it
+    /// is unreachable or refuses.
+    async fn fetch(&self, item: SubtitledItem) -> Result<SubtitlesFetched, Failure>;
+
+    /// Each tracked item lacking a wanted language.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot say, and [`Failure`] when
+    /// it is unreachable or refuses.
+    async fn missing(&self) -> Result<Vec<MissingSubtitles>, Failure>;
+
+    /// What the finder placed for `item`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot say, and [`Failure`] when
+    /// it is unreachable or refuses.
+    async fn placed(&self, item: SubtitledItem) -> Result<Vec<SubtitlePlacement>, Failure>;
+
+    /// Remove the flagged placement, keep it from being placed again for its item, and
+    /// fetch its language again.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot, and [`Failure`] when it
+    /// is unreachable or refuses.
+    async fn flag(&self, flag: &SubtitleFlag) -> Result<SubtitleFlagged, Failure>;
+
+    /// Remove every subtitle placed for `item`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot, and [`Failure`] when it
+    /// is unreachable or refuses.
+    async fn forget(&self, item: SubtitledItem) -> Result<(), Failure>;
+}

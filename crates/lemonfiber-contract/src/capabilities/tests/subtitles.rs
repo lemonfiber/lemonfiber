@@ -2,26 +2,83 @@
 //! process and through the contract, which must answer alike and be told alike.
 
 use lemonfiber_ports::media::Kind;
-use lemonfiber_ports::service::{Subtitles, Watched};
+use lemonfiber_ports::service::{
+    ChosenProviders, Finding, SubtitleFlag, SubtitleLanguages, SubtitlePlacement, SubtitledItem,
+    Subtitles, Watched,
+};
 
 use super::{crosses_alike, fetch};
 
 /// Every operation of the capability, each answer written down.
-async fn script<S: Subtitles>(finder: &S) -> Vec<String> {
+async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
     let watched = Watched {
         which: Kind::Movies,
         host: "films".to_owned(),
         port: 7878,
         api_key: "films-key".to_owned(),
     };
+    let item = SubtitledItem {
+        which: Kind::Tv,
+        id: 1,
+    };
+    let flag = SubtitleFlag {
+        item,
+        placement: SubtitlePlacement {
+            language: "en".to_owned(),
+            provider: "opensubtitlescom".to_owned(),
+            file: "/data/media/tv/Show/Season 01/Show - S01E01.en.srt".to_owned(),
+        },
+    };
     vec![
         format!("{:?}", finder.watching(Kind::Tv).await),
         format!("{:?}", finder.watching(Kind::Movies).await),
         format!("{:?}", finder.watch(&watched).await),
+        format!(
+            "{:?}",
+            finder
+                .languages(&SubtitleLanguages {
+                    codes: vec!["en".to_owned(), "nl".to_owned()],
+                })
+                .await
+        ),
+        format!("{:?}", finder.providers().await),
+        format!(
+            "{:?}",
+            finder
+                .use_providers(&ChosenProviders {
+                    names: vec!["podnapisi".to_owned()],
+                })
+                .await
+        ),
+        format!("{:?}", finder.fetch(item).await),
+        format!("{:?}", finder.missing().await),
+        format!("{:?}", finder.placed(item).await),
+        format!(
+            "{:?}",
+            finder
+                .placed(SubtitledItem {
+                    which: Kind::Movies,
+                    id: 7,
+                })
+                .await
+        ),
+        format!("{:?}", finder.flag(&flag).await),
+        format!("{:?}", finder.forget(item).await),
     ]
 }
 
 #[tokio::test]
 async fn a_subtitle_finder_answers_and_is_told_through_its_contract_as_it_is_in_process() {
-    crosses_alike!(script, fetch::Adapter, ["watch"]);
+    crosses_alike!(
+        script,
+        fetch::Adapter,
+        [
+            "watch",
+            "languages",
+            "use_providers",
+            "fetch",
+            "flag",
+            "forget"
+        ]
+    );
 }

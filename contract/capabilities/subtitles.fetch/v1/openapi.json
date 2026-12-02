@@ -90,6 +90,30 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/lemonfiber/subtitles.fetch/v1/fetch": {
+      "$ref": "operations/fetch.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/flag": {
+      "$ref": "operations/flag.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/forget": {
+      "$ref": "operations/forget.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/languages": {
+      "$ref": "operations/languages.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/missing": {
+      "$ref": "operations/missing.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/placed": {
+      "$ref": "operations/placed.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/providers": {
+      "$ref": "operations/providers.json"
+    },
+    "/lemonfiber/subtitles.fetch/v1/use_providers": {
+      "$ref": "operations/use_providers.json"
+    },
     "/lemonfiber/subtitles.fetch/v1/watch": {
       "$ref": "operations/watch.json"
     },

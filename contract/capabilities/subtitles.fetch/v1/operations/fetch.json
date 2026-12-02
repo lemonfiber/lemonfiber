@@ -1,0 +1,175 @@
+{
+  "post": {
+    "operationId": "fetch",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "Kind": {
+                "description": "The two kinds of video a household files by resolution.",
+                "oneOf": [
+                  {
+                    "const": "tv",
+                    "description": "Television: series, seasons and episodes.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "movies",
+                    "description": "Film.",
+                    "type": "string"
+                  }
+                ]
+              },
+              "SubtitledItem": {
+                "additionalProperties": false,
+                "description": "One title a curator files, named by the kind it files it as and the curator's own id\nfor it.",
+                "properties": {
+                  "id": {
+                    "description": "The curator's own id for it.",
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "which": {
+                    "$ref": "#/$defs/Kind",
+                    "description": "The kind of video it is filed as."
+                  }
+                },
+                "required": [
+                  "which",
+                  "id"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "item": {
+                "$ref": "#/$defs/SubtitledItem",
+                "description": "The port's `item`."
+              }
+            },
+            "required": [
+              "item"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "SubtitlePlacement": {
+                  "additionalProperties": false,
+                  "description": "One subtitle a finder placed.",
+                  "properties": {
+                    "file": {
+                      "description": "The file beside the media it was placed in.",
+                      "type": "string"
+                    },
+                    "language": {
+                      "description": "Its language, as an ISO 639-1 code.",
+                      "type": "string"
+                    },
+                    "provider": {
+                      "description": "The provider it came from.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "provider",
+                    "file"
+                  ],
+                  "type": "object"
+                },
+                "UnfoundSubtitle": {
+                  "additionalProperties": false,
+                  "description": "A wanted language a fetch found no subtitle in.",
+                  "properties": {
+                    "language": {
+                      "description": "The language, as an ISO 639-1 code.",
+                      "type": "string"
+                    },
+                    "why": {
+                      "description": "Why none was placed, in the finder's words.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "why"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "description": "What one fetch came to.",
+              "properties": {
+                "placed": {
+                  "description": "Each subtitle placed.",
+                  "items": {
+                    "$ref": "#/$defs/SubtitlePlacement"
+                  },
+                  "type": "array"
+                },
+                "unfound": {
+                  "description": "Each wanted language none was found in.",
+                  "items": {
+                    "$ref": "#/$defs/UnfoundSubtitle"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "placed",
+                "unfound"
+              ],
+              "title": "SubtitlesFetched",
+              "type": "object"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

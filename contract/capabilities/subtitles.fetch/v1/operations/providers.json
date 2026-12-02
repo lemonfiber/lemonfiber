@@ -1,0 +1,181 @@
+{
+  "post": {
+    "operationId": "providers",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "SubtitleProvider": {
+                  "additionalProperties": false,
+                  "description": "One provider a subtitle finder offers.",
+                  "properties": {
+                    "account": {
+                      "description": "Whether it needs an account.",
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "description": "Its name, as the finder names it.",
+                      "type": "string"
+                    },
+                    "paid": {
+                      "description": "Whether it needs a paid tier.",
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SubtitleProviderState",
+                      "description": "Where it stands."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "paid",
+                    "account",
+                    "state"
+                  ],
+                  "type": "object"
+                },
+                "SubtitleProviderState": {
+                  "description": "Where a provider a subtitle finder offers stands.",
+                  "oneOf": [
+                    {
+                      "const": "working",
+                      "description": "It answers.",
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It turned the finder away for asking too often.",
+                      "properties": {
+                        "rate-limited": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "until": {
+                              "description": "When it may be asked again, in whole Unix seconds.",
+                              "format": "int64",
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "until"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "rate-limited"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It cannot be reached.",
+                      "properties": {
+                        "unavailable": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "why": {
+                              "description": "Why, in the finder's words.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "why"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "unavailable"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "It does not take the credential the finder holds for it.",
+                      "properties": {
+                        "refused": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "why": {
+                              "description": "Why, in the finder's words.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "why"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "refused"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "const": "off",
+                      "description": "The finder does not use it.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/SubtitleProvider"
+              },
+              "title": "Array_of_SubtitleProvider",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 1
+  }
+}

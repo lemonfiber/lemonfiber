@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "subtitles.fetch/v1/openapi.json",
-      "sha256": "d75c59ad0e99b8b15f1158d8b7d3915fcca5570cb397ba4178c347cc6034d0ff"
+      "sha256": "fa13dad34b37bc92ffc535b1d266ff402f5ac1e9ad303ab3ab14e45e56c06d9a"
     },
     {
       "path": "subtitles.fetch/v1/operations/watching.json",
@@ -14,12 +14,44 @@
       "sha256": "3d7a8fb7e3f348255998caf48f50c4afa2dc8b04431797332e64c9912e18b2db"
     },
     {
+      "path": "subtitles.fetch/v1/operations/languages.json",
+      "sha256": "0532e767d659f39c5df3fbd6dab667f54beb0d947550f3cbcd5238403d3a0cfb"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/providers.json",
+      "sha256": "769665c6fca73a9325449f42f87186fbcd61dd8b36d4f85db6e5ae7d9d046caf"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/use_providers.json",
+      "sha256": "1a6d09011cca72a7fc16c4e863bbc394e99c311eb43d204741a6794bed6d9d3c"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/fetch.json",
+      "sha256": "95a943d815331c98e9095f0e95c79921f6808f96547b8c1039e6066b0777894e"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/missing.json",
+      "sha256": "2410c5a043c7179aa042d7fbc0a52f986f6bb0c4217f7ea130e49ed62f36e66c"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/placed.json",
+      "sha256": "8b464afa608f78c2491f25d1ecabdf5409b7bfd1ffbd66894f2369403a910ed6"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/flag.json",
+      "sha256": "68e42b95bc29b23df7bad5e7e19cf62a2565b2993c4a0e8ddd9ea6520325a2e6"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/forget.json",
+      "sha256": "d1bd1c6c6dccc8eb709a5b50dd38ed39dbc6f2373f13539c048fb520d24f3bee"
+    },
+    {
       "path": "subtitles.fetch/v1/holds.json",
       "sha256": "a0be173ad9d75cec79306f63d479406e7aaaec4b3b87d260a5583a5540c2286c"
     },
     {
       "path": "subtitles.fetch/v1/conformance.json",
-      "sha256": "9d416c480dadb6c82b16c3de2e33991bf5e88442331dfcd5c094b20b604a2201"
+      "sha256": "48b6241f7c5f8c64bb95e5d7f01efa800f9aaa97ff76b53d89ab39b8de7a9bac"
     }
   ],
   "major": 1
