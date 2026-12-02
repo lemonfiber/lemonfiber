@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "limits_changed": {
+      "type": [
+        "array[ref:LimitChange]"
+      ],
+      "required": false
+    },
     "profiles_created": {
       "type": [
         "array[string]"

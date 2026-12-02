@@ -4,8 +4,9 @@
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
 use lemonfiber_core::model::{
-    Disposition, MusicChoice, MusicReport, PresetChoice, QualityReport, QualitySync, SyncState,
-    Total, Triggered, UpgradeReport,
+    Disposition, MusicChoice, MusicReport, PresetChoice, ProfileLimit, QualityReport, QualitySync,
+    ScoreExplained, ScoreStanding, SyncApplied, SyncDiff, SyncState, Total, Triggered,
+    UpgradeReport,
 };
 use lemonfiber_core::PRODUCT;
 use lemonfiber_words::bytes::humanize;
@@ -74,6 +75,15 @@ pub(super) fn quality(report: &QualityReport) -> Lines {
                 );
             }
         }
+        Disposition::Synced => {
+            lines
+                .spaced("Synced: each curator's changes were recorded in the journal and written.");
+        }
+        Disposition::WouldSync => {
+            lines.spaced(
+                "Would sync: each curator's changes are listed below, and nothing was written.",
+            );
+        }
         // A plain show reports the state; a customised config is worth naming.
         Disposition::Shown => {
             if report.customised {
@@ -93,7 +103,99 @@ pub(super) fn quality(report: &QualityReport) -> Lines {
     for synced in &report.sync {
         lines.extend(sync_line(synced));
     }
+    if let Some(explained) = &report.explained {
+        lines.extend(explained_lines(explained));
+    }
     lines
+}
+
+/// A release's score: each format it matches with what the profile gives it, the total,
+/// and how that stands against the profile's minimum and cutoff.
+fn explained_lines(explained: &ScoreExplained) -> Lines {
+    let mut lines = Lines::default();
+    let by = explained.curator.as_deref().unwrap_or("no curator");
+    lines.spaced(format!(
+        "{} ({}), as {by} scores it:",
+        explained.release, explained.media_type
+    ));
+    for one in &explained.formats {
+        lines.put(format!("  {:+} {}", one.score, one.format));
+    }
+    let standing = match (explained.standing, explained.minimum, explained.cutoff) {
+        (ScoreStanding::BelowMinimum, Some(minimum), _) => {
+            format!("below the minimum of {minimum}, so it is not taken")
+        }
+        (ScoreStanding::Taken, Some(minimum), Some(cutoff)) => format!(
+            "at or past the minimum of {minimum} and short of the cutoff of {cutoff}, so it \
+             is taken and a better release still replaces it"
+        ),
+        (ScoreStanding::AtCutoff, _, Some(cutoff)) => {
+            format!("at or past the cutoff of {cutoff}, so it is taken and kept")
+        }
+        (ScoreStanding::Unprofiled, _, _) => {
+            "not scored: the curator parses it as nothing it holds".to_owned()
+        }
+        _ => "not known".to_owned(),
+    };
+    let profile = explained
+        .profile
+        .as_deref()
+        .map_or_else(String::new, |profile| format!(" under {profile}"));
+    lines.put(format!("  total {}{profile}: {standing}.", explained.total));
+    if let Some(why) = &explained.why {
+        lines.put(format!("  {why}"));
+    }
+    lines
+}
+
+/// What a diff creates, changes and removes, one line each.
+fn diff_lines(diff: &SyncDiff) -> Lines {
+    let mut lines = Lines::default();
+    for format in &diff.formats_created {
+        lines.put(format!("  + custom format {format}"));
+    }
+    for profile in &diff.profiles_created {
+        lines.put(format!("  + quality profile {profile}"));
+    }
+    for change in &diff.scores_changed {
+        let from = change
+            .from
+            .map_or_else(|| "no score".to_owned(), |from| from.to_string());
+        lines.put(format!(
+            "  ~ {} gives {} {} (was {from})",
+            change.profile, change.format, change.to
+        ));
+    }
+    for change in &diff.limits_changed {
+        let limit = match change.limit {
+            ProfileLimit::Minimum => "minimum score",
+            ProfileLimit::Cutoff => "cutoff score",
+        };
+        lines.put(format!(
+            "  ~ {} {limit} {} (was {})",
+            change.profile, change.to, change.from
+        ));
+    }
+    for format in &diff.formats_removed {
+        lines.put(format!("  - custom format {format}"));
+    }
+    lines
+}
+
+/// What a sync asked of lemonfiber did with one curator.
+fn applied_line(applied: &SyncApplied) -> String {
+    match applied {
+        SyncApplied::Written => {
+            "Recorded and written; the quality sync takes it up when it next runs.".to_owned()
+        }
+        SyncApplied::Rehearsed => "Nothing written: this was a rehearsal.".to_owned(),
+        SyncApplied::Unchanged => "Nothing to write.".to_owned(),
+        SyncApplied::Kept { path } => format!(
+            "Nothing written: your edit to {path} stands. Run `{PRODUCT} quality reapply` to \
+             put the preset back over it."
+        ),
+        SyncApplied::Refused { why } => format!("Not written: {why}"),
+    }
 }
 
 /// Where the quality sync stands with one curator, and why where it is not in step.
@@ -106,6 +208,7 @@ fn sync_line(synced: &QualitySync) -> Lines {
         SyncState::Previewed => "drifted from the preset; a rehearsal showed the changes",
         SyncState::Waiting => "waiting for the quality sync to run",
         SyncState::Failed => "not in step after the quality sync ran",
+        SyncState::Unreached => "not read back: it could not be read",
         SyncState::Conflict => "changed by something else after it was in step",
         SyncState::SourceUnavailable => "left as it was: the quality catalogue could not be read",
     };
@@ -115,6 +218,10 @@ fn sync_line(synced: &QualitySync) -> Lines {
     ));
     if let Some(why) = &synced.proof.why {
         lines.put(why.clone());
+    }
+    lines.extend(diff_lines(&synced.diff));
+    if let Some(applied) = &synced.applied {
+        lines.put(applied_line(applied));
     }
     lines
 }

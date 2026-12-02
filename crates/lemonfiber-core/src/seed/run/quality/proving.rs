@@ -8,9 +8,10 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
-use super::{holding, keyed, syncer, Ctx};
+use super::{holding, keyed, syncer, Ctx, Holding};
 use crate::model::{Proof, ProofState, QualitySync, SyncDiff, SyncState};
 use crate::ports::service::{Catalogued, CustomFormats, Failure, Intended, Scored, Syncing};
 use crate::quality::sync::{diff, differences, state, Kept};
@@ -42,37 +43,22 @@ pub(crate) async fn proved(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
-            let why = format!("{} cannot be asked yet", holding.asker.name);
-            found.extend(holding.curators.iter().map(|(curator, which, _)| {
-                let media_type = which.media_type().to_owned();
-                unproved(
-                    curator,
-                    media_type,
-                    SyncState::Unconfigured,
-                    why.clone(),
-                    ctx,
-                )
-            }));
+            found.extend(unasked(ctx, &holding));
             continue;
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
         for (curator, which, at) in &holding.curators {
             let media_type = which.media_type().to_owned();
             let Some(asked) = keyed(ctx, curator, *which, at, selection) else {
-                let why = format!("lemonfiber holds no key for {}", curator.name);
-                found.push(unproved(
-                    curator,
-                    media_type,
-                    SyncState::Unconfigured,
-                    why,
-                    ctx,
-                ));
+                found.push(keyless(ctx, curator, media_type));
                 continue;
             };
             let catalogued = adapter.intended(&asked).await;
             let mine = kept.get(&curator.id).copied().unwrap_or_default();
             let account = match read_one(ctx, fillers, curator, catalogued, &secrets).await {
-                Ok((held, intended)) => held_to(ctx, curator, media_type, &held, &intended, mine),
+                Ok((held, intended, _)) => {
+                    held_to(ctx, curator, media_type, &held, &intended, mine)
+                }
                 Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
             };
             if account.state == SyncState::InSync {
@@ -90,9 +76,36 @@ pub(crate) async fn proved(
     found
 }
 
+/// Every curator `holding` holds, answered unconfigured because its sync cannot be asked
+/// yet.
+pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>) -> Vec<QualitySync> {
+    let why = format!("{} cannot be asked yet", holding.asker.name);
+    holding
+        .curators
+        .iter()
+        .map(|(curator, which, _)| {
+            let media_type = which.media_type().to_owned();
+            unproved(
+                curator,
+                media_type,
+                SyncState::Unconfigured,
+                why.clone(),
+                ctx,
+            )
+        })
+        .collect()
+}
+
+/// `curator`, filing `media_type`, answered unconfigured because lemonfiber holds no key
+/// for it.
+pub(super) fn keyless(ctx: &Ctx, curator: &Filler, media_type: String) -> QualitySync {
+    let why = format!("lemonfiber holds no key for {}", curator.name);
+    unproved(curator, media_type, SyncState::Unconfigured, why, ctx)
+}
+
 /// Every curator a quality sync holds, answered unconfigured because the secrets its words
 /// are masked against could not be read, `why` being the core's own words.
-fn unmasked(ctx: &Ctx, fillers: &Fillers, why: &str) -> Vec<QualitySync> {
+pub(super) fn unmasked(ctx: &Ctx, fillers: &Fillers, why: &str) -> Vec<QualitySync> {
     holding(fillers)
         .iter()
         .flat_map(|holding| holding.curators.iter())
@@ -110,7 +123,7 @@ fn unmasked(ctx: &Ctx, fillers: &Fillers, why: &str) -> Vec<QualitySync> {
 
 /// Where the sync stands with `curator`, holding `held` to `intended`, given what was
 /// `mine` kept of it.
-fn held_to(
+pub(super) fn held_to(
     ctx: &Ctx,
     curator: &Filler,
     media_type: String,
@@ -129,18 +142,20 @@ fn held_to(
         diff: diff(held, intended, crate::settings::quality_prune(ctx)),
         proof: proof(&curator.name, standing, checked, &found, ran),
         differences: found,
+        applied: None,
     }
 }
 
-/// The curator's answer and the catalogue's, or where the sync stands without them and
-/// why, anything the sync said masked against `secrets`.
-async fn read_one(
+/// The curator's answer, the catalogue's and the client the curator answered through, or
+/// where the sync stands without them and why, anything the sync said masked against
+/// `secrets`.
+pub(super) async fn read_one(
     ctx: &Ctx,
     fillers: &Fillers,
     curator: &Filler,
     catalogued: Result<Catalogued, Failure>,
     secrets: &[String],
-) -> Result<(Scored, Intended), (SyncState, String)> {
+) -> Result<(Scored, Intended, curate::Adapter), (SyncState, String)> {
     let intended = match catalogued {
         Ok(Catalogued::Read { intended }) => intended,
         Ok(Catalogued::Unreadable { why }) => {
@@ -176,7 +191,7 @@ async fn read_one(
         ));
     };
     match curate.custom_formats().await {
-        Ok(held) => Ok((held, intended)),
+        Ok(held) => Ok((held, intended, curate)),
         Err(Failure::Unsupported { .. }) => Err((
             SyncState::Unconfigured,
             format!(
@@ -185,7 +200,7 @@ async fn read_one(
             ),
         )),
         Err(failure) => Err((
-            SyncState::Failed,
+            SyncState::Unreached,
             format!(
                 "{}'s custom formats could not be read: {}",
                 curator.name,
@@ -196,7 +211,7 @@ async fn read_one(
 }
 
 /// A curator's account where nothing could be held to the catalogue.
-fn unproved(
+pub(super) fn unproved(
     curator: &Filler,
     media_type: String,
     standing: SyncState,
@@ -215,6 +230,7 @@ fn unproved(
             against: against(&curator.name),
             why: Some(why),
         },
+        applied: None,
     }
 }
 
@@ -261,8 +277,20 @@ pub(super) async fn written(ctx: &Ctx, curator: &str) {
     .await;
 }
 
+/// Note that a rehearsal computed a diff for `curator` now: kept on a rehearsal too, since
+/// it is lemonfiber's own record of what it showed and writes nothing to the stack.
+pub(super) async fn previewed(ctx: &Ctx, curator: &str) {
+    let (curator, at) = (curator.to_owned(), ctx.seconds());
+    if let Some(path) = kept_path(ctx) {
+        kept_at(path, move |kept| {
+            kept.entry(curator).or_default().previewed = Some(at);
+        })
+        .await;
+    }
+}
+
 /// What is kept of each curator, by its id: none where nothing is, or it cannot be read.
-fn read_kept(ctx: &Ctx) -> BTreeMap<String, Kept> {
+pub(super) fn read_kept(ctx: &Ctx) -> BTreeMap<String, Kept> {
     kept_path(ctx)
         .map(|path| read_at(&path))
         .unwrap_or_default()
@@ -284,6 +312,15 @@ async fn update(ctx: &Ctx, change: impl FnOnce(&mut BTreeMap<String, Kept>) + Se
     let (false, Some(path)) = (ctx.dry_run, kept_path(ctx)) else {
         return;
     };
+    kept_at(path, change).await;
+}
+
+/// Make `change` to the record at `path`, read again and written while its hold is taken:
+/// nothing where the hold cannot be taken.
+async fn kept_at(
+    path: std::path::PathBuf,
+    change: impl FnOnce(&mut BTreeMap<String, Kept>) + Send + 'static,
+) {
     let _ = tokio::task::spawn_blocking(move || {
         let hold = crate::config::held::Hold::taken(&path);
         let mut kept = read_at(&path);

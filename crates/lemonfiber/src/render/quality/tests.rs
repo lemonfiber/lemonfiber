@@ -30,6 +30,8 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
         ),
         (Disposition::WouldReapply, false, "already in step"),
         (Disposition::Shown, true, "no longer authoritative"),
+        (Disposition::Synced, false, "Synced:"),
+        (Disposition::WouldSync, false, "Would sync:"),
     ] {
         let report = QualityReport {
             rehearsed: false,
@@ -40,6 +42,7 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
             offered: lemonfiber_core::model::QualityOffered::default(),
             sync: Vec::new(),
             changes: None,
+            explained: None,
             disposition,
         };
         let text = quality(&report).text();
@@ -55,6 +58,7 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
         offered: lemonfiber_core::model::QualityOffered::default(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
         disposition: Disposition::Shown,
     };
     assert!(!quality(&plain).text().contains("authoritative"));
@@ -77,6 +81,7 @@ fn a_reapply_that_replaced_an_edit_shows_which_lines_went() {
             offered: lemonfiber_core::model::QualityOffered::default(),
             sync: Vec::new(),
             changes: None,
+            explained: None,
         };
         let text = quality(&report).text();
         assert!(text.contains("What went, in config/recyclarr"), "{text}");
@@ -98,6 +103,7 @@ fn a_reapply_with_nothing_to_replace_shows_no_lines() {
         offered: lemonfiber_core::model::QualityOffered::default(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
         disposition: Disposition::Reapplied,
     };
     assert!(!quality(&report).text().contains("What went"));
@@ -227,6 +233,7 @@ fn each_curator_s_sync_is_said_with_why_where_it_is_not_in_step() {
         (SyncState::Previewed, "a rehearsal showed the changes"),
         (SyncState::Waiting, "waiting for the quality sync to run"),
         (SyncState::Failed, "not in step after the quality sync ran"),
+        (SyncState::Unreached, "not read back: it could not be read"),
         (SyncState::Conflict, "changed by something else"),
         (
             SyncState::SourceUnavailable,
@@ -247,6 +254,7 @@ fn each_curator_s_sync_is_said_with_why_where_it_is_not_in_step() {
                     against: "Sonarr".to_owned(),
                     why: why.clone(),
                 },
+                applied: None,
             }],
             ..QualityReport::default()
         };
@@ -255,4 +263,155 @@ fn each_curator_s_sync_is_said_with_why_where_it_is_not_in_step() {
         assert!(said.contains(expected), "{state:?}: {said}");
         assert_eq!(said.contains("the reason"), why.is_some(), "{said}");
     }
+}
+
+/// One curator's account, with what a sync did with it.
+fn synced(applied: Option<lemonfiber_core::model::SyncApplied>) -> QualityReport {
+    use lemonfiber_core::model::{
+        LimitChange, ProfileLimit, Proof, ProofState, QualitySync, ScoreChange, SyncDiff, SyncState,
+    };
+    QualityReport {
+        sync: vec![QualitySync {
+            curator: "Sonarr".to_owned(),
+            media_type: "tv".to_owned(),
+            state: SyncState::Waiting,
+            diff: SyncDiff {
+                formats_created: vec!["WEB Tier 01".to_owned()],
+                profiles_created: vec!["WEB-1080p".to_owned()],
+                scores_changed: vec![
+                    ScoreChange {
+                        profile: "WEB-1080p".to_owned(),
+                        format: "x265".to_owned(),
+                        from: None,
+                        to: -10_000,
+                    },
+                    ScoreChange {
+                        profile: "WEB-1080p".to_owned(),
+                        format: "WEB Tier 02".to_owned(),
+                        from: Some(50),
+                        to: 1_650,
+                    },
+                ],
+                limits_changed: vec![
+                    LimitChange {
+                        profile: "WEB-1080p".to_owned(),
+                        limit: ProfileLimit::Minimum,
+                        from: 100,
+                        to: 0,
+                    },
+                    LimitChange {
+                        profile: "WEB-1080p".to_owned(),
+                        limit: ProfileLimit::Cutoff,
+                        from: 2_000,
+                        to: 10_000,
+                    },
+                ],
+                formats_removed: vec!["Mine".to_owned()],
+            },
+            differences: Vec::new(),
+            proof: Proof {
+                state: ProofState::Unproven,
+                checked: None,
+                against: "Sonarr".to_owned(),
+                why: None,
+            },
+            applied,
+        }],
+        ..QualityReport::default()
+    }
+}
+
+#[test]
+fn a_sync_lists_each_change_and_what_became_of_it() {
+    use lemonfiber_core::model::SyncApplied;
+    let said = quality(&synced(None)).text();
+    for line in [
+        "+ custom format WEB Tier 01",
+        "+ quality profile WEB-1080p",
+        "~ WEB-1080p gives x265 -10000 (was no score)",
+        "~ WEB-1080p gives WEB Tier 02 1650 (was 50)",
+        "- custom format Mine",
+        "~ WEB-1080p minimum score 0 (was 100)",
+        "~ WEB-1080p cutoff score 10000 (was 2000)",
+    ] {
+        assert!(said.contains(line), "{line}: {said}");
+    }
+    for (applied, expected) in [
+        (SyncApplied::Written, "Recorded and written"),
+        (SyncApplied::Rehearsed, "this was a rehearsal"),
+        (SyncApplied::Unchanged, "Nothing to write."),
+        (
+            SyncApplied::Kept {
+                path: "recyclarr.yml".to_owned(),
+            },
+            "your edit to recyclarr.yml stands",
+        ),
+        (
+            SyncApplied::Refused {
+                why: "the reason".to_owned(),
+            },
+            "Not written: the reason",
+        ),
+    ] {
+        let said = quality(&synced(Some(applied))).text();
+        assert!(said.contains(expected), "{expected}: {said}");
+    }
+}
+
+#[test]
+fn an_explained_release_names_each_format_and_where_its_total_stands() {
+    use lemonfiber_core::model::{FormatContribution, ScoreExplained, ScoreStanding};
+    let explained = |standing, minimum: Option<i32>, cutoff: Option<i32>| ScoreExplained {
+        release: "Show.S01E01".to_owned(),
+        media_type: "tv".to_owned(),
+        curator: Some("Sonarr".to_owned()),
+        profile: minimum.map(|_| "WEB-1080p".to_owned()),
+        formats: vec![FormatContribution {
+            format: "WEB Tier 01".to_owned(),
+            score: 1_700,
+        }],
+        total: 1_700,
+        minimum,
+        cutoff,
+        standing,
+        why: (standing == ScoreStanding::Unknown).then(|| "Sonarr did not answer".to_owned()),
+    };
+    for (one, expected) in [
+        (
+            explained(ScoreStanding::BelowMinimum, Some(2_000), Some(3_000)),
+            "below the minimum of 2000",
+        ),
+        (
+            explained(ScoreStanding::Taken, Some(0), Some(3_000)),
+            "short of the cutoff of 3000",
+        ),
+        (
+            explained(ScoreStanding::AtCutoff, Some(0), Some(1_000)),
+            "at or past the cutoff of 1000",
+        ),
+        (
+            explained(ScoreStanding::Unprofiled, None, None),
+            "parses it as nothing it holds",
+        ),
+        (explained(ScoreStanding::Unknown, None, None), "not known"),
+    ] {
+        let said = quality(&QualityReport {
+            explained: Some(one),
+            ..QualityReport::default()
+        })
+        .text();
+        assert!(said.contains(expected), "{expected}: {said}");
+        assert!(said.contains("+1700 WEB Tier 01"), "{said}");
+    }
+    let nobody = ScoreExplained {
+        curator: None,
+        ..explained(ScoreStanding::Unknown, None, None)
+    };
+    let said = quality(&QualityReport {
+        explained: Some(nobody),
+        ..QualityReport::default()
+    })
+    .text();
+    assert!(said.contains("as no curator scores it"), "{said}");
+    assert!(said.contains("Sonarr did not answer"), "{said}");
 }

@@ -140,7 +140,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // A held quality choice was not recorded — it needs the operator to
         // confirm a preset this machine would software-transcode, so a script sees
         // a non-zero result it can act on rather than a false success.
-        Outcome::Quality(report) => choosing(report.disposition),
+        Outcome::Quality(report) => choosing(report),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // The music choice is recorded even when the service could not be reached, so
         // only a service that refused the change is a failure; a rehearsal or a service
@@ -331,15 +331,25 @@ pub(crate) fn success() -> String {
     shown(std::process::ExitCode::SUCCESS)
 }
 
-/// A quality choice held for the operator's confirmation is a non-zero result.
-fn choosing(disposition: Disposition) -> ExitCode {
-    match disposition {
+/// A quality choice held for the operator's confirmation is a non-zero result, and so is
+/// a sync that could not write a curator it was asked to.
+fn choosing(report: &lemonfiber_core::model::QualityReport) -> ExitCode {
+    let refused = report.sync.iter().any(|synced| {
+        matches!(
+            synced.applied,
+            Some(lemonfiber_core::model::SyncApplied::Refused { .. })
+        )
+    });
+    match report.disposition {
         Disposition::Held => ExitCode::from(VALIDATION),
+        Disposition::Synced | Disposition::WouldSync if refused => ExitCode::from(FAILURE),
         Disposition::Shown
         | Disposition::Recorded
         | Disposition::Rehearsed
         | Disposition::Reapplied
-        | Disposition::WouldReapply => ExitCode::SUCCESS,
+        | Disposition::WouldReapply
+        | Disposition::Synced
+        | Disposition::WouldSync => ExitCode::SUCCESS,
     }
 }
 

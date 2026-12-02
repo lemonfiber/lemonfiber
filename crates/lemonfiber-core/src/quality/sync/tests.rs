@@ -197,3 +197,31 @@ fn an_absent_profile_and_a_format_held_but_unscored_are_each_named() {
         vec!["WEB-1080p gives BR-DISK no score where -10000 was expected".to_owned()]
     );
 }
+
+#[test]
+fn a_profile_whose_minimum_or_cutoff_drifted_has_each_changed_from_what_is_held() {
+    let mut curator = matching();
+    for profile in &mut curator.profiles {
+        profile.minimum = 100;
+        profile.cutoff = 2_000;
+    }
+    let found = diff(&curator, &intended(), false);
+    assert_eq!(
+        found.limits_changed,
+        vec![
+            crate::model::LimitChange {
+                profile: "WEB-1080p".to_owned(),
+                limit: crate::model::ProfileLimit::Minimum,
+                from: 100,
+                to: 0,
+            },
+            crate::model::LimitChange {
+                profile: "WEB-1080p".to_owned(),
+                limit: crate::model::ProfileLimit::Cutoff,
+                from: 2_000,
+                to: 10_000,
+            },
+        ]
+    );
+    assert!(!found.is_empty());
+}

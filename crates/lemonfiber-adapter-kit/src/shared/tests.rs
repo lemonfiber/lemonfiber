@@ -1,7 +1,8 @@
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::{symlink, PermissionsExt as _};
 use std::path::PathBuf;
 
-use super::{Shared, SharedName, Unshared, LARGEST};
+use super::{listed, Listing, Shared, SharedName, Unshared, LARGEST};
 
 /// A directory of its own, and one beside it the upstream would like written, both
 /// removed when dropped.
@@ -396,4 +397,131 @@ async fn a_link_or_a_file_in_place_of_a_directory_beneath_is_refused_naming_it()
         );
     }
     assert_eq!(directories.outside(), "theirs");
+}
+
+fn shown(names: &[SharedName]) -> Vec<&str> {
+    names.iter().map(SharedName::as_str).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_directory_lists_each_plain_file_in_order_passing_over_links_and_directories() {
+    let directories = Directories::new("listed");
+    let within = directories.shared.join("cf");
+    let _ = std::fs::create_dir_all(within.join("nested"));
+    let _ = std::fs::write(within.join("x265.json"), "{}");
+    let _ = std::fs::write(within.join("av1.json"), "{}");
+    let _ = std::fs::write(directories.outside.join("target"), "theirs");
+    let _ = symlink(
+        directories.outside.join("target"),
+        within.join("planted.json"),
+    );
+    let _ = std::fs::hard_link(within.join("av1.json"), directories.outside.join("again"));
+    let _ = std::fs::write(within.join(".cf.writing"), "{}");
+    let _ = std::fs::write(within.join(std::ffi::OsStr::from_bytes(b"\xff.json")), "{}");
+    let shared = Shared::at(&directories.shared).beneath(named("cf"));
+
+    let names = shared.names().await;
+
+    assert_eq!(names.as_deref().map(shown), Ok(vec!["x265.json"]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_directory_lists_each_directory_in_it_in_order_passing_over_links_and_files() {
+    let directories = Directories::new("directories");
+    let within = directories.shared.join("cf");
+    let _ = std::fs::create_dir_all(within.join("streaming"));
+    let _ = std::fs::create_dir_all(within.join("anime"));
+    let _ = std::fs::write(within.join("x265.json"), "{}");
+    let _ = symlink(&directories.outside, within.join("planted"));
+    let _ = std::fs::create_dir_all(within.join(".cf.writing"));
+    let shared = Shared::at(&directories.shared).beneath(named("cf"));
+
+    assert_eq!(
+        shared.directories().await.as_deref().map(shown),
+        Ok(vec!["anime", "streaming"])
+    );
+    assert_eq!(
+        shared.beneath(named("absent")).directories().await,
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        listed(&within, &[], 1, Listing::Directories),
+        Err(Unshared::Failed(
+            within.display().to_string(),
+            "it holds more than 1 names".to_owned()
+        ))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_directory_that_is_not_there_lists_nothing_and_a_link_in_its_place_is_refused() {
+    let directories = Directories::new("unlisted");
+    let _ = symlink(&directories.outside, directories.shared.join("linked"));
+    let shared = Shared::at(&directories.shared);
+
+    assert_eq!(
+        shared.beneath(named("absent")).names().await,
+        Ok(Vec::new())
+    );
+    assert_eq!(
+        shared.beneath(named("linked")).names().await,
+        Err(Unshared::Linked("linked".to_owned()))
+    );
+}
+
+#[test]
+fn a_directory_holding_more_names_than_the_most_is_refused_naming_it() {
+    let directories = Directories::new("crowded");
+    for name in ["one", "two", "three"] {
+        let _ = std::fs::write(directories.shared.join(name), "");
+    }
+
+    assert_eq!(
+        listed(&directories.shared, &[], 3, Listing::Files)
+            .as_deref()
+            .map(shown),
+        Ok(vec!["one", "three", "two"])
+    );
+    assert_eq!(
+        listed(&directories.shared, &[], 2, Listing::Files),
+        Err(Unshared::Failed(
+            directories.shared.display().to_string(),
+            "it holds more than 2 names".to_owned()
+        ))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn when_a_plain_file_was_last_written_is_read_and_a_link_is_refused() {
+    let directories = Directories::new("modified");
+    let within = directories.shared.join("state");
+    let _ = std::fs::create_dir_all(&within);
+    let _ = std::fs::write(within.join("mappings.json"), "{}");
+    let _ = std::fs::write(directories.outside.join("target"), "theirs");
+    let _ = symlink(
+        directories.outside.join("target"),
+        within.join("planted.json"),
+    );
+    let written = std::fs::metadata(within.join("mappings.json"))
+        .and_then(|held| held.modified())
+        .ok()
+        .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+        .and_then(|since| i64::try_from(since.as_secs()).ok());
+    let shared = Shared::at(&directories.shared);
+    let state = shared.beneath(named("state"));
+
+    assert!(written.is_some());
+    assert_eq!(state.modified(&named("mappings.json")).await, Ok(written));
+    assert_eq!(state.modified(&named("absent.json")).await, Ok(None));
+    assert_eq!(
+        shared
+            .beneath(named("absent"))
+            .modified(&named("mappings.json"))
+            .await,
+        Ok(None)
+    );
+    assert_eq!(
+        state.modified(&named("planted.json")).await,
+        Err(Unshared::Linked("planted.json".to_owned()))
+    );
 }

@@ -319,6 +319,9 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             "the internal certificate of {service}"
         ))),
         Action::Unmoved { service } => Ok(Step::BeyondReach(format!("{service} on its plugin"))),
+        Action::Unsynced { curator } => Ok(Step::BeyondReach(format!(
+            "{curator}'s custom formats and scores"
+        ))),
         Action::Regrab { .. } => Ok(Step::BeyondReach("a stuck download dropped".to_owned())),
         Action::Unask { kept, whole, .. } => Ok(Step::BeyondReach(if *whole {
             format!("the ask {kept}")

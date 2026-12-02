@@ -1,0 +1,33 @@
+{
+  "fields": {
+    "outcome": {
+      "type": [
+        "const:\"kept\"",
+        "const:\"refused\"",
+        "const:\"rehearsed\"",
+        "const:\"unchanged\"",
+        "const:\"written\""
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"kept\"",
+    "\"refused\"",
+    "\"rehearsed\"",
+    "\"unchanged\"",
+    "\"written\""
+  ]
+}

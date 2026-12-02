@@ -278,6 +278,7 @@ fn the_first_of_them() -> Vec<Outcome> {
             offered: lemonfiber_core::model::QualityOffered::default(),
             sync: Vec::new(),
             changes: None,
+            explained: None,
             disposition: Disposition::Shown,
         }),
         Outcome::Upgrade(UpgradeReport {

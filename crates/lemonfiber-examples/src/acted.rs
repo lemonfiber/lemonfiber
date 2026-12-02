@@ -66,6 +66,7 @@ fn stack() -> Vec<(&'static str, About, Value)> {
             json!({ "preset": "balanced", "media_type": "tv", "confirm": true }),
         ),
         ("quality-reapply", Stack, json!({})),
+        ("quality-sync", Stack, json!({})),
         ("quality-upgrade", Stack, json!({ "confirm": true })),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),

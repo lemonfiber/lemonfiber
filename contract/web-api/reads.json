@@ -382,7 +382,16 @@
   },
   {
     "path": "/api/quality",
-    "parameters": [],
+    "parameters": [
+      {
+        "name": "release",
+        "repeatable": false
+      },
+      {
+        "name": "media_type",
+        "repeatable": false
+      }
+    ],
     "kinds": [
       "quality"
     ],

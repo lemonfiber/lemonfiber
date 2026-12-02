@@ -149,6 +149,25 @@ fn a_member_is_refused_a_read_that_is_not_theirs() {
 }
 
 #[test]
+fn a_member_is_refused_a_quality_sync_and_a_score_explained_at_either_door() {
+    use lemonfiber_core::app::QualityAction;
+    for door in [Door::Reading, Door::Acting] {
+        for action in [
+            QualityAction::Sync,
+            QualityAction::Explain {
+                kind: lemonfiber_core::ports::media::Kind::Tv,
+                release: "Show.S01E01".to_owned(),
+            },
+        ] {
+            assert_eq!(
+                may(&member(), door, Command::Quality(action)),
+                Permitted::Nothing
+            );
+        }
+    }
+}
+
+#[test]
 fn a_member_is_refused_something_that_changes_the_machine() {
     assert_eq!(
         may(&member(), Door::Reading, Command::AtBoot),

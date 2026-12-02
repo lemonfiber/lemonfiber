@@ -603,6 +603,21 @@ fn a_guard_moved_in_place_is_said_to_be_left_on_its_plugin() {
 }
 
 #[test]
+fn a_quality_sync_is_said_to_be_left_as_it_left_the_curator() {
+    let undos = vec![Undo {
+        target: "Sonarr".to_owned(),
+        action: Action::Unsynced {
+            curator: "Sonarr".to_owned(),
+        },
+    }];
+    let said = reversed(&putting_back(undos, Vec::new())).text();
+    assert!(
+        said.contains("Sonarr left as the quality sync left it"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_dropped_stuck_download_is_said_to_be_grabbed_again_by_its_title() {
     let undos = vec![Undo {
         target: "sonarr".to_owned(),

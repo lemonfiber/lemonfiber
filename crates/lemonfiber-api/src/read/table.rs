@@ -35,7 +35,7 @@ mod wanted;
 pub(crate) use naming::{askable, THE_STACK, THIS_BINARY};
 use naming::{
     askable_kinds, channels, diagnosing, following, guide, household, moving, narrowed, part_way,
-    removing, setting, shelf, titled, watching,
+    removing, scored, setting, shelf, titled, watching,
 };
 
 /// How much of a shelf a read answers with, and the most it ever will.
@@ -48,8 +48,8 @@ pub use naming::{A_SHELF, MOST_AT_ONCE};
 
 use lemonfiber_core::app::plugins::Asked as Installing;
 use lemonfiber_core::app::{
-    AlertAction, Asking, BandwidthAsked, Command, Keeping, Linking, MigrateAction, QualityAction,
-    Queueing, Settling,
+    AlertAction, Asking, BandwidthAsked, Command, Keeping, Linking, MigrateAction, Queueing,
+    Settling,
 };
 use lemonfiber_core::doctor::{Category, Narrowing};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -430,6 +430,8 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         title,
         kind,
         unit,
+        release,
+        media_type,
     } = given;
     match read {
         VERSION => Ok(Command::Version),
@@ -470,7 +472,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         COPYING => Ok(Command::Copying),
         QUEUE => Ok(Command::Queue(Queueing::Read)),
         CONFIG => setting(key),
-        QUALITY => Ok(Command::Quality(QualityAction::Show)),
+        QUALITY => scored(release, media_type),
         // Naming an empty word is naming one this product does not explain, and is
         // refused for that by the command rather than read as having named none.
         EXPLAIN => Ok(word.map_or(Command::Glossary, |word| Command::Explain { word })),

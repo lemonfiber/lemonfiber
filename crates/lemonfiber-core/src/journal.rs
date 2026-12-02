@@ -35,7 +35,7 @@ pub(crate) use sealing::{scrubbed, store_of};
 /// plugin's bare id, and whether such an entry is the plugin's is asked by whether that
 /// id is one of these. An operation missing here is one a plugin of the same name
 /// could take changes from on its way out.
-pub const OPERATIONS: [&str; 11] = [
+pub const OPERATIONS: [&str; 12] = [
     crate::wizard::APPLY,
     crate::app::project::OPERATION,
     crate::overlay::OPERATION,
@@ -47,6 +47,7 @@ pub const OPERATIONS: [&str; 11] = [
     crate::app::forwarding::OPERATION,
     crate::settings::OPERATION,
     crate::app::credentials::OPERATION,
+    crate::quality::OPERATION,
 ];
 
 /// A change lemonfiber made, recorded so it can be reversed — exactly this one.
@@ -363,6 +364,15 @@ pub enum Kind {
         kept: String,
         /// Whether the curator held none of it before.
         whole: bool,
+    },
+    /// A quality sync's diff for one curator, recorded before it was applied. Nothing undoes
+    /// it: what a curator held before a sync is the catalogue's to put back, by syncing
+    /// again.
+    QualitySynced {
+        /// The curator, by name.
+        curator: String,
+        /// What the apply creates, changes and removes.
+        diff: crate::model::SyncDiff,
     },
     /// A service was started again so it takes up what its adapter applied.
     Restarted {

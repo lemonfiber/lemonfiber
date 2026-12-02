@@ -96,6 +96,30 @@ async fn the_quality_in_force_is_the_envelope_the_command_renders() {
 }
 
 #[tokio::test]
+async fn a_release_asked_about_is_the_explanation_the_command_renders() {
+    let expected = as_the_command_renders_it(
+        &world(running(), stack()),
+        Command::Quality(QualityAction::Explain {
+            kind: lemonfiber_core::ports::media::Kind::Tv,
+            release: "Show.S01E01".to_owned(),
+        }),
+    )
+    .await;
+
+    assert!(expected
+        .as_deref()
+        .is_some_and(|body| body.contains("\"explained\"")));
+    assert_eq!(
+        asked(
+            world(running(), stack()),
+            "/api/quality?release=Show.S01E01&media_type=tv"
+        )
+        .await,
+        expected.map(|body| (StatusCode::OK, body))
+    );
+}
+
+#[tokio::test]
 async fn the_quality_in_force_is_carried_in_its_own_envelope() {
     let seen = asked(world(running(), stack()), "/api/quality").await;
     assert!(

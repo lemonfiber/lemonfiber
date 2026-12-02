@@ -60,6 +60,22 @@ async fn a_sync_that_will_not_answer_is_refused_by_its_code_and_reads_as_unedite
 }
 
 #[tokio::test]
+async fn a_reapply_the_sync_will_not_answer_is_refused_by_the_quality_run() {
+    let ctx = machine(
+        "reapplying-run-refused",
+        Fake::by_path(vec![("/reapply", Answer::reply(500, ""))]),
+        false,
+    );
+
+    let report = super::super::quality(&ctx, crate::app::QualityAction::Reapply).await;
+
+    assert_eq!(
+        report.err().map(|problem| problem.code.to_string()),
+        Some("QUAL-4".to_owned())
+    );
+}
+
+#[tokio::test]
 async fn a_configuration_the_operator_declared_their_own_is_never_put_back() {
     let http = Fake::by_path(vec![("/reapply", Answer::reply(500, ""))]);
     let mut ctx = machine("reapplying-unmanaged", Arc::clone(&http), false);

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{proved, written};
+use super::{previewed, proved, written};
 use crate::app::Ctx;
 use crate::model::{ProofState, QualitySync, SyncState};
 use crate::quality::{Preset, Selection};
@@ -281,7 +281,13 @@ async fn an_answer_neither_side_can_give_is_told_apart_from_one_that_failed() {
             "proving-curator-failed",
             Answer::reply(200, catalogue(100)),
             Answer::reply(500, "down"),
-            SyncState::Failed,
+            SyncState::Unreached,
+        ),
+        (
+            "proving-curator-refused",
+            Answer::reply(200, catalogue(100)),
+            Answer::reply(401, "no"),
+            SyncState::Unreached,
         ),
     ] {
         let synced = standing(name, intended, custom_formats).await;
@@ -425,4 +431,17 @@ async fn a_sync_not_yet_askable_leaves_every_curator_it_holds_unconfigured() {
                 .is_some_and(|said| said.ends_with("cannot be asked yet"))),
         "{synced:?}"
     );
+}
+
+#[tokio::test]
+async fn a_rehearsal_with_no_environment_file_keeps_no_preview() {
+    let mut ctx = machine_rehearsing("proving-nowhere", Fake::by_path(Vec::new()), true);
+    let record = crate::app::targets::beside_env(&ctx, crate::config::paths::QUALITY_SYNC)
+        .unwrap_or_default();
+    ctx.settings.env_file = None;
+
+    previewed(&ctx, "sonarr").await;
+
+    assert!(!record.as_os_str().is_empty());
+    assert!(!record.exists());
 }

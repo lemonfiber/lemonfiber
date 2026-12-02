@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "from": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    },
+    "limit": {
+      "type": [
+        "ref:ProfileLimit"
+      ],
+      "required": true
+    },
+    "profile": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "integer/int32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

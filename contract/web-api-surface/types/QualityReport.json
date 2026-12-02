@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "explained": {
+      "type": [
+        "anyOf(null,ref:ScoreExplained)"
+      ],
+      "required": false
+    },
     "music": {
       "type": [
         "anyOf(null,ref:MusicChoice)"

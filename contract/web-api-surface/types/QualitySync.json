@@ -1,5 +1,11 @@
 {
   "fields": {
+    "applied": {
+      "type": [
+        "anyOf(null,ref:SyncApplied)"
+      ],
+      "required": false
+    },
     "curator": {
       "type": [
         "string"

@@ -4,8 +4,11 @@
 //! Made here from the two reads alone, the curator's and the sync's, so the proof never
 //! rests on what the sync says it wrote.
 
-use crate::model::{ScoreChange, SyncDiff, SyncState};
-use crate::ports::service::{FormatScore, Intended, Scored};
+use crate::model::{
+    FormatContribution, LimitChange, ProfileLimit, ScoreChange, ScoreExplained, ScoreStanding,
+    SyncDiff, SyncState,
+};
+use crate::ports::service::{FormatScore, Intended, Matched, Scored};
 
 /// When lemonfiber last wrote the preset for one curator, last confirmed it, and last
 /// rehearsed it, each in whole Unix seconds.
@@ -36,6 +39,19 @@ pub(crate) fn diff(held: &Scored, intended: &Intended, prune: bool) -> SyncDiff 
             diff.profiles_created.push(profile.name.clone());
             continue;
         };
+        for (limit, from, to) in [
+            (ProfileLimit::Minimum, holding.minimum, profile.minimum),
+            (ProfileLimit::Cutoff, holding.cutoff, profile.cutoff),
+        ] {
+            if from != to {
+                diff.limits_changed.push(LimitChange {
+                    profile: profile.name.clone(),
+                    limit,
+                    from,
+                    to,
+                });
+            }
+        }
         for wanted in &profile.scores {
             let from = score_of(&holding.scores, &wanted.format);
             if from != Some(wanted.score) {
@@ -141,6 +157,50 @@ pub(crate) fn state(differs: bool, kept: Kept, ran: Option<u64>) -> SyncState {
         return SyncState::Previewed;
     }
     SyncState::Drift
+}
+
+/// `asked` explained from what the curator matches the release against and the scores
+/// it holds: each format with what the profile it parses the release under gives it, their
+/// total, and how that stands against the profile's minimum and cutoff.
+pub(crate) fn explain(held: &Scored, matched: &Matched, asked: ScoreExplained) -> ScoreExplained {
+    let profile = matched
+        .profile
+        .and_then(|id| held.profiles.iter().find(|one| one.id == id));
+    let formats: Vec<FormatContribution> = matched
+        .formats
+        .iter()
+        .map(|format| FormatContribution {
+            format: format.clone(),
+            score: profile
+                .and_then(|profile| score_of(&profile.scores, format))
+                .unwrap_or(0),
+        })
+        .collect();
+    let total = formats.iter().map(|one| one.score).sum();
+    let Some(profile) = profile else {
+        return ScoreExplained {
+            formats,
+            total,
+            standing: ScoreStanding::Unprofiled,
+            ..asked
+        };
+    };
+    let standing = if total < profile.minimum {
+        ScoreStanding::BelowMinimum
+    } else if total < profile.cutoff {
+        ScoreStanding::Taken
+    } else {
+        ScoreStanding::AtCutoff
+    };
+    ScoreExplained {
+        profile: Some(profile.name.clone()),
+        formats,
+        total,
+        minimum: Some(profile.minimum),
+        cutoff: Some(profile.cutoff),
+        standing,
+        ..asked
+    }
 }
 
 /// The score `scores` gives `format`, where it gives one.

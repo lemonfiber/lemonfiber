@@ -326,6 +326,36 @@ async fn a_rehearsed_reapply_reports_it_would_reapply() {
 }
 
 #[tokio::test]
+async fn an_explained_release_is_answered_beside_the_choice() {
+    let report = run(
+        &ctx(None, Environment::LinuxNative),
+        QualityAction::Explain {
+            kind: crate::ports::media::Kind::Tv,
+            release: "Show.S01E01.1080p.WEB-DL".to_owned(),
+        },
+    )
+    .await;
+    assert_eq!(report.disposition, Disposition::Shown);
+    assert!(report.explained.is_some());
+}
+
+#[tokio::test]
+async fn a_rehearsed_sync_on_a_managed_stack_answers_each_curator_the_sync_holds() {
+    let managed = crate::test_support::syncing::machine(
+        "run-rehearsed-sync",
+        lemonfiber_fixtures::http::Fake::by_path(Vec::new()),
+        true,
+    );
+    let report = quality(&managed, QualityAction::Sync).await;
+    assert_eq!(
+        report
+            .map(|report| (report.disposition, report.sync.is_empty()))
+            .ok(),
+        Some((Disposition::WouldSync, false))
+    );
+}
+
+#[tokio::test]
 async fn every_answer_offers_the_presets_formats_and_media_types_the_command_takes() {
     let report = run(&ctx(None, Environment::LinuxNative), QualityAction::Show).await;
 
@@ -349,4 +379,23 @@ async fn only_an_answer_to_a_choice_says_it_shapes_future_acquisitions_alone() {
     assert!(super::CHANGES.contains("from now on"));
     assert!(super::CHANGES.contains("Nothing already in the library changes"));
     assert_eq!(shown.changes, None);
+}
+
+#[tokio::test]
+async fn a_sync_whose_record_of_plugins_cannot_be_read_reconciles_nothing_and_a_rehearsed_one_would_sync(
+) {
+    let env = scratch("sync-unreadable-plugins");
+    let context = ctx(Some(env.to_path_buf()), Environment::LinuxNative);
+    let register = crate::app::plugins::kept_at(&context).unwrap_or_default();
+    let _ = std::fs::create_dir_all(register.parent().unwrap_or(&register));
+    let _ = std::fs::write(&register, "not a register");
+
+    let synced = run(&context, QualityAction::Sync).await;
+    let rehearsed = run(&context.clone().rehearsing(), QualityAction::Sync).await;
+
+    assert!(crate::seed::run::managed(&context).is_none());
+    assert_eq!(synced.disposition, Disposition::Synced);
+    assert!(synced.sync.is_empty());
+    assert_eq!(rehearsed.disposition, Disposition::WouldSync);
+    assert!(rehearsed.sync.is_empty());
 }

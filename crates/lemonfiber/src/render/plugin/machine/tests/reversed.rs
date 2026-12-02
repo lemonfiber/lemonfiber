@@ -551,6 +551,12 @@ fn a_device_key_put_back_is_said_by_its_name() {
         "left decline on its plugin"
     );
     assert_eq!(
+        undone(Action::Unsynced {
+            curator: "Sonarr".to_owned()
+        }),
+        "left Sonarr as the quality sync left it"
+    );
+    assert_eq!(
         undone(Action::Regrab {
             kind: lemonfiber_core::ports::media::TitleKind::Tv,
             title: 9,

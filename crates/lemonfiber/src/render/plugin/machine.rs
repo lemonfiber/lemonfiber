@@ -423,6 +423,7 @@ fn undone(undo: &Undo) -> String {
             format!("left the internal certificate of {service} as it is")
         }
         Action::Unmoved { service } => format!("left {service} on its plugin"),
+        Action::Unsynced { curator } => format!("left {curator} as the quality sync left it"),
         Action::Regrab { kind, title, .. } => format!(
             "grabbed the dropped release of {} title {title} again",
             kind.media_type()

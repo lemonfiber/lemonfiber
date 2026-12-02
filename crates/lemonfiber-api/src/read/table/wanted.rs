@@ -48,6 +48,10 @@ pub struct Wanted {
     pub unit: Option<String>,
     /// The title a read is about, as its path names it.
     pub title: Option<String>,
+    /// A release's title, whose score is explained.
+    pub release: Option<String>,
+    /// The media type whose curator scores that release, as it was written.
+    pub media_type: Option<String>,
 }
 
 impl Wanted {

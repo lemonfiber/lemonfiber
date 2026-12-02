@@ -115,6 +115,13 @@ impl Action {
         }
     }
 
+    /// Leave `curator` as a quality sync left it.
+    fn unsynced(curator: &str) -> Self {
+        Self::Unsynced {
+            curator: curator.to_owned(),
+        }
+    }
+
     /// Leave the guard that took `service`'s place on its plugin.
     fn unmoved(service: &str) -> Self {
         Self::Unmoved {
@@ -231,6 +238,7 @@ impl Change {
             Kind::Restarted { service } => Action::run(service, true),
             Kind::Certified { service, .. } => Action::unreplaced(service),
             Kind::MovedInPlace { service, .. } => Action::unmoved(service),
+            Kind::QualitySynced { curator, .. } => Action::unsynced(curator),
             Kind::Unqueued {
                 kind,
                 title,

@@ -42,7 +42,8 @@ impl Refusal {
             | Self::NoUpdateObject
             | Self::NotALineCount
             | Self::NotAChoice
-            | Self::MemberAndDefaults => {
+            | Self::MemberAndDefaults
+            | Self::NoReleaseToExplain => {
                 "The read cannot be answered as it was asked, and answering a different \
                  question in its place would read like the answer to this one."
             }

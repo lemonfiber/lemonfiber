@@ -258,6 +258,14 @@ pub enum Action {
         /// Whether it is left running.
         running: bool,
     },
+    /// Leave a curator as a quality sync left it.
+    ///
+    /// Worked out so the record of a sync has a reversal to name, and never carried out:
+    /// a curator is put back by syncing it again.
+    Unsynced {
+        /// The curator, by name.
+        curator: String,
+    },
     /// Leave the operator's overlay as it is.
     ///
     /// Worked out so the record of a change to it has a reversal to name, and never

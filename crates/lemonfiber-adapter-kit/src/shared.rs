@@ -13,14 +13,18 @@
 //! A name is a [`SharedName`], one path component, built only by validating it. A file
 //! the upstream keeps in a directory of its own beneath the shared one is reached by
 //! naming each directory on the way, and each is opened through the handle of the one
-//! above it, refusing a link there.
+//! above it, refusing a link there. A directory is listed through its handle too: only
+//! the names of plain files with one name are given, or asked for the directories in it,
+//! only those of directories, each looked at without following a link, so a link is
+//! never among them, and the list is bounded. When a file was last written is looked at the same way,
+//! refusing anything but a plain file with one name.
 
 use std::io::{Read as _, Write as _};
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{
-    fchmod, fstat, fsync, openat, renameat, statat, unlinkat, AtFlags, FileType, Mode, OFlags,
+    fchmod, fstat, fsync, openat, renameat, statat, unlinkat, AtFlags, Dir, FileType, Mode, OFlags,
     Stat, CWD,
 };
 use rustix::io::Errno;
@@ -35,6 +39,10 @@ const KEPT: u32 = 0o644;
 
 /// The longest file name, in bytes, one path component holds.
 const LONGEST_NAME: usize = 255;
+
+/// The most names a directory is listed with, so a directory the upstream filled
+/// without bound is refused rather than held.
+pub const MOST_NAMES: usize = 100_000;
 
 /// What a staging file is named beside its target: hidden, and never a target's name.
 const STAGING: &str = ".writing";
@@ -164,6 +172,77 @@ impl Shared {
             .await
             .map_err(failed(name.as_str()))?
     }
+
+    /// When the file `name` was last written, in whole Unix seconds, or none where nothing
+    /// is there, or no directory on the way to it beneath the shared one, following no
+    /// link.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way or the file is a link, the file is not a
+    /// plain file with one name, or a step fails.
+    pub async fn modified(&self, name: &SharedName) -> Result<Option<i64>, Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let owned = name.clone();
+        tokio::task::spawn_blocking(move || modified(&directory, &beneath, owned.as_str()))
+            .await
+            .map_err(failed(name.as_str()))?
+    }
+
+    /// The name of each plain file with no other name in this directory, in order, or none
+    /// where no directory on the way to it is there, following no link; a link, a
+    /// directory or anything else in it is passed over.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way is a link, the directory holds more than
+    /// [`MOST_NAMES`] names, or a step fails.
+    pub async fn names(&self) -> Result<Vec<SharedName>, Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let shown = directory.display().to_string();
+        tokio::task::spawn_blocking(move || {
+            listed(&directory, &beneath, MOST_NAMES, Listing::Files)
+        })
+        .await
+        .map_err(failed(&shown))?
+    }
+
+    /// The name of each directory in this directory, in order, or none where no directory
+    /// on the way to it is there, following no link; a link, a file or anything else in it
+    /// is passed over.
+    ///
+    /// # Errors
+    ///
+    /// [`Unshared`] where a directory on the way is a link, the directory holds more than
+    /// [`MOST_NAMES`] directories, or a step fails.
+    pub async fn directories(&self) -> Result<Vec<SharedName>, Unshared> {
+        let (directory, beneath) = (self.directory.clone(), self.beneath.clone());
+        let shown = directory.display().to_string();
+        tokio::task::spawn_blocking(move || {
+            listed(&directory, &beneath, MOST_NAMES, Listing::Directories)
+        })
+        .await
+        .map_err(failed(&shown))?
+    }
+}
+
+/// What a directory is listed for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Listing {
+    /// The plain files with one name in it.
+    Files,
+    /// The directories in it.
+    Directories,
+}
+
+impl Listing {
+    /// Whether `name`, seen as `held` without following a link, is listed.
+    fn lists(self, held: &Stat, name: &str) -> bool {
+        match self {
+            Self::Files => alone(held, name).is_ok(),
+            Self::Directories => FileType::from_raw_mode(held.st_mode) == FileType::Directory,
+        }
+    }
 }
 
 /// What a step that failed on the file `name` is reported as.
@@ -263,10 +342,8 @@ fn read(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<Vec<u8
     let Some(directory) = opened(path, beneath)? else {
         return Ok(None);
     };
-    match statat(&directory, name, AtFlags::SYMLINK_NOFOLLOW) {
-        Ok(seen) => alone(&seen, name)?,
-        Err(Errno::NOENT) => return Ok(None),
-        Err(why) => return Err(failed(name)(why)),
+    if seen(&directory, name)?.is_none() {
+        return Ok(None);
     }
     let file = openat(
         &directory,
@@ -285,6 +362,66 @@ fn read(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<Vec<u8
         return Err(Unshared::Large(name.to_owned()));
     }
     Ok(Some(bytes))
+}
+
+/// `name` in `directory`, looked at without following a link, or none where nothing is
+/// there; refused unless it is a plain file with one name.
+fn seen(directory: &OwnedFd, name: &str) -> Result<Option<Stat>, Unshared> {
+    match statat(directory, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(seen) => alone(&seen, name).map(|()| Some(seen)),
+        Err(Errno::NOENT) => Ok(None),
+        Err(why) => Err(failed(name)(why)),
+    }
+}
+
+/// When `name` in the directory at `path`, or beneath it, was last written, in whole Unix
+/// seconds, looked at through the directory's handle without following a link.
+fn modified(path: &Path, beneath: &[SharedName], name: &str) -> Result<Option<i64>, Unshared> {
+    let Some(directory) = opened(path, beneath)? else {
+        return Ok(None);
+    };
+    Ok(seen(&directory, name)?.map(|seen| seen.st_mtime))
+}
+
+/// The name of each entry `listing` lists in the directory at `path`, or beneath it,
+/// through its handle alone, in order, refused where there are more than `most`.
+fn listed(
+    path: &Path,
+    beneath: &[SharedName],
+    most: usize,
+    listing: Listing,
+) -> Result<Vec<SharedName>, Unshared> {
+    let Some(directory) = opened(path, beneath)? else {
+        return Ok(Vec::new());
+    };
+    let shown = beneath.last().map_or_else(
+        || path.display().to_string(),
+        |name| name.as_str().to_owned(),
+    );
+    let mut names = Vec::new();
+    for entry in Dir::read_from(&directory).map_err(failed(&shown))? {
+        let entry = entry.map_err(failed(&shown))?;
+        let Ok(name) = entry.file_name().to_str() else {
+            continue;
+        };
+        let Ok(name) = SharedName::new(name) else {
+            continue;
+        };
+        let listed = statat(&directory, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)
+            .is_ok_and(|seen| listing.lists(&seen, name.as_str()));
+        if !listed {
+            continue;
+        }
+        if names.len() == most {
+            return Err(Unshared::Failed(
+                shown,
+                format!("it holds more than {most} names"),
+            ));
+        }
+        names.push(name);
+    }
+    names.sort_by(|one, other| one.as_str().cmp(other.as_str()));
+    Ok(names)
 }
 
 #[cfg(test)]

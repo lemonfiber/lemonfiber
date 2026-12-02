@@ -701,6 +701,24 @@
             "type": "object"
           },
           {
+            "description": "Leave a curator as a quality sync left it.\n\nWorked out so the record of a sync has a reversal to name, and never carried out:\na curator is put back by syncing it again.",
+            "properties": {
+              "curator": {
+                "description": "The curator, by name.",
+                "type": "string"
+              },
+              "does": {
+                "const": "unsynced",
+                "type": "string"
+              }
+            },
+            "required": [
+              "does",
+              "curator"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Leave the operator's overlay as it is.\n\nWorked out so the record of a change to it has a reversal to name, and never\ncarried out: lemonfiber does not write the operator's own file.",
             "properties": {
               "does": {
@@ -4536,6 +4554,16 @@
             "const": "would-reapply",
             "description": "A re-assert that was a rehearsal: it reports whether it would overwrite a\nhand-edit, and writes nothing.",
             "type": "string"
+          },
+          {
+            "const": "synced",
+            "description": "Each curator's diff was recorded and applied.",
+            "type": "string"
+          },
+          {
+            "const": "would-sync",
+            "description": "A sync that was a rehearsal: each curator's diff is answered, and nothing written.",
+            "type": "string"
           }
         ]
       },
@@ -5794,6 +5822,25 @@
           "name",
           "description",
           "composable"
+        ],
+        "type": "object"
+      },
+      "FormatContribution": {
+        "description": "One custom format a release matches, and what the profile gives it.",
+        "properties": {
+          "format": {
+            "description": "The custom format, by name.",
+            "type": "string"
+          },
+          "score": {
+            "description": "What the profile gives it; zero where it gives it nothing.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "score"
         ],
         "type": "object"
       },
@@ -8504,6 +8551,36 @@
             "type": "object"
           }
         ]
+      },
+      "LimitChange": {
+        "description": "One quality profile limit a diff changes.",
+        "properties": {
+          "from": {
+            "description": "What the curator holds now.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/ProfileLimit",
+            "description": "Which limit."
+          },
+          "profile": {
+            "description": "The quality profile, by name.",
+            "type": "string"
+          },
+          "to": {
+            "description": "What the catalogue gives.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "profile",
+          "limit",
+          "from",
+          "to"
+        ],
+        "type": "object"
       },
       "Line": {
         "description": "One narrated line: a step, and what was specifically true of it.",
@@ -14784,6 +14861,21 @@
         ],
         "type": "object"
       },
+      "ProfileLimit": {
+        "description": "Which of a quality profile's two limits a change is to.",
+        "oneOf": [
+          {
+            "const": "minimum",
+            "description": "The least total a release must score to be taken.",
+            "type": "string"
+          },
+          {
+            "const": "cutoff",
+            "description": "The total past which nothing is upgraded.",
+            "type": "string"
+          }
+        ]
+      },
       "Programme": {
         "additionalProperties": false,
         "description": "A programme on a channel.",
@@ -15093,6 +15185,17 @@
             "$ref": "#/components/schemas/Disposition",
             "description": "What became of the choice."
           },
+          "explained": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoreExplained"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A release's score explained, where one was asked about."
+          },
           "music": {
             "anyOf": [
               {
@@ -15143,6 +15246,17 @@
       "QualitySync": {
         "description": "A quality sync's account of one curator.",
         "properties": {
+          "applied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncApplied"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a sync asked of lemonfiber did with it; absent where none was asked."
+          },
           "curator": {
             "description": "The curator, by name.",
             "type": "string"
@@ -17335,6 +17449,110 @@
           "to"
         ],
         "type": "object"
+      },
+      "ScoreExplained": {
+        "description": "A release's score explained from the curator's own answers.",
+        "properties": {
+          "curator": {
+            "description": "The curator that scored it; absent where none files that media type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cutoff": {
+            "description": "The profile's cutoff score; absent where no profile scores it.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "formats": {
+            "description": "Each custom format it matches.",
+            "items": {
+              "$ref": "#/components/schemas/FormatContribution"
+            },
+            "type": "array"
+          },
+          "media_type": {
+            "description": "What it was asked of.",
+            "type": "string"
+          },
+          "minimum": {
+            "description": "The profile's minimum score; absent where no profile scores it.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "profile": {
+            "description": "The quality profile that scores it, by name; absent where none does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "release": {
+            "description": "The release, by its title.",
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/ScoreStanding",
+            "description": "How the total stands against them."
+          },
+          "total": {
+            "description": "What they come to.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "why": {
+            "description": "Why it could not be explained, in the operator's words; absent where it was.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "release",
+          "media_type",
+          "formats",
+          "total",
+          "standing"
+        ],
+        "type": "object"
+      },
+      "ScoreStanding": {
+        "description": "How a release's total stands against the profile it answers.",
+        "oneOf": [
+          {
+            "const": "below-minimum",
+            "description": "Below the profile's minimum: the curator does not take it.",
+            "type": "string"
+          },
+          {
+            "const": "taken",
+            "description": "At or past the minimum and short of the cutoff: taken, and upgraded past.",
+            "type": "string"
+          },
+          {
+            "const": "at-cutoff",
+            "description": "At or past the cutoff: taken, and nothing upgrades it.",
+            "type": "string"
+          },
+          {
+            "const": "unprofiled",
+            "description": "The curator parses it as nothing it holds, so no profile scores it.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "The curator could not be asked.",
+            "type": "string"
+          }
+        ]
       },
       "Searchable": {
         "description": "What a search that could tell this trace's stall apart would spend, and what it covers.",
@@ -21071,6 +21289,86 @@
         ],
         "type": "object"
       },
+      "SyncApplied": {
+        "description": "What a sync asked of lemonfiber did with one curator.",
+        "oneOf": [
+          {
+            "description": "The diff was recorded in the journal and the preset written, each removal made;\nthe sync takes the preset up when it next runs against the curator.",
+            "properties": {
+              "outcome": {
+                "const": "written",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A rehearsal computed the diff and wrote nothing.",
+            "properties": {
+              "outcome": {
+                "const": "rehearsed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The curator already holds what the catalogue gives, so nothing was written.",
+            "properties": {
+              "outcome": {
+                "const": "unchanged",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A hand edit to the sync's configuration stands, so nothing was written over it.",
+            "properties": {
+              "outcome": {
+                "const": "kept",
+                "type": "string"
+              },
+              "path": {
+                "description": "The edited configuration, named as it may be shown.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "path"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Nothing was written, or not all of it.",
+            "properties": {
+              "outcome": {
+                "const": "refused",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the operator's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "SyncDiff": {
         "description": "What reconciling one curator to the preset creates, changes and removes.",
         "properties": {
@@ -21085,6 +21383,14 @@
             "description": "Each custom format the preset does not name that pruning removes, by name; empty\nwhile pruning is off.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "limits_changed": {
+            "default": [],
+            "description": "Each quality profile's minimum or cutoff score to change.",
+            "items": {
+              "$ref": "#/components/schemas/LimitChange"
             },
             "type": "array"
           },
@@ -21142,6 +21448,11 @@
           {
             "const": "failed",
             "description": "The sync ran after lemonfiber wrote, and the read-back did not confirm it.",
+            "type": "string"
+          },
+          {
+            "const": "unreached",
+            "description": "The read-back could not read the curator: it did not answer, or refused.",
             "type": "string"
           },
           {
@@ -32842,6 +33153,52 @@
         }
       }
     },
+    "/api/actions/quality-sync": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/quality-upgrade": {
       "post": {
         "requestBody": {
@@ -36978,7 +37335,22 @@
     },
     "/api/quality": {
       "get": {
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "release",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media_type",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

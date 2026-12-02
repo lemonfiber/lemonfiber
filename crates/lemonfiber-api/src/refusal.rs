@@ -75,6 +75,8 @@ pub enum Refusal {
     NotAChoice,
     /// A household read named a member and asked for the household's defaults as well.
     MemberAndDefaults,
+    /// A release's score was asked about without both the release and its media type.
+    NoReleaseToExplain,
     /// No action goes by the name that was asked for.
     NoSuchAction,
     /// An action was not given an argument it needs.
@@ -124,7 +126,7 @@ impl Refusal {
     ///
     /// What the contract lists, so a variant added above and not here is a code no
     /// client can name. A test holds the two together.
-    pub const EVERY: [Self; 39] = [
+    pub const EVERY: [Self; 40] = [
         Self::NotAdmitted,
         Self::Elsewhere,
         Self::NotAPassword,
@@ -147,6 +149,7 @@ impl Refusal {
         Self::NotALineCount,
         Self::NotAChoice,
         Self::MemberAndDefaults,
+        Self::NoReleaseToExplain,
         Self::NoSuchAction,
         Self::MissingArgument,
         Self::UnrecognisedArgument,
@@ -192,6 +195,7 @@ impl Refusal {
             Self::NotALineCount => read::NOT_A_LINE_COUNT,
             Self::NotAChoice => read::NOT_A_CHOICE,
             Self::MemberAndDefaults => read::MEMBER_AND_DEFAULTS,
+            Self::NoReleaseToExplain => read::NO_RELEASE_TO_EXPLAIN,
             Self::NoSuchAction => ask::NO_SUCH_ACTION,
             Self::MissingArgument => ask::MISSING_ARGUMENT,
             Self::UnrecognisedArgument => ask::UNRECOGNISED_ARGUMENT,
@@ -271,6 +275,9 @@ impl Refusal {
             Self::NotAChoice => "A parameter that takes a yes or a no must be true or false.",
             Self::MemberAndDefaults => {
                 "Name a member or ask for the household's defaults, not both."
+            }
+            Self::NoReleaseToExplain => {
+                "A release's score is asked with the release and its media type, tv or movies."
             }
             Self::NoSuchAction => {
                 "There is no action by that name. \
@@ -356,7 +363,8 @@ impl Refusal {
             | Self::NoUpdateObject
             | Self::NotALineCount
             | Self::NotAChoice
-            | Self::MemberAndDefaults => Remedy::new("Ask again as the sentence says"),
+            | Self::MemberAndDefaults
+            | Self::NoReleaseToExplain => Remedy::new("Ask again as the sentence says"),
             Self::NoSuchAction => Remedy::new("Ask for one of the actions the contract names"),
             Self::MissingArgument
             | Self::UnrecognisedArgument

@@ -618,6 +618,38 @@ fn a_replaced_certificate_is_reversed_by_leaving_it() {
     );
 }
 
+/// A quality sync survives the log format with its diff, and is reversed by leaving the
+/// curator as it left it.
+#[test]
+fn a_quality_sync_round_trips_and_is_reversed_by_leaving_it() {
+    let synced = Change {
+        at: Instant::from_seconds(1),
+        operation: crate::quality::OPERATION.to_owned(),
+        target: "Sonarr".to_owned(),
+        kind: Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff {
+                scores_changed: vec![crate::model::ScoreChange {
+                    profile: "WEB-1080p".to_owned(),
+                    format: "WEB Tier 01".to_owned(),
+                    from: Some(50),
+                    to: 1_700,
+                }],
+                ..crate::model::SyncDiff::default()
+            },
+        },
+    };
+    let read: Result<Change, _> =
+        serde_json::from_str(&serde_json::to_string(&synced).unwrap_or_default());
+    assert_eq!(read.ok(), Some(synced.clone()));
+    assert_eq!(
+        synced.undo().action,
+        Action::Unsynced {
+            curator: "Sonarr".to_owned()
+        }
+    );
+}
+
 /// A guard moved onto its plugin survives the log format with the release that moved it,
 /// and is reversed by leaving it on its plugin.
 #[test]

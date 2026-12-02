@@ -39,6 +39,7 @@ fn a_quality(disposition: Disposition) -> QualityReport {
         offered: lemonfiber_core::model::QualityOffered::default(),
         sync: Vec::new(),
         changes: None,
+        explained: None,
         disposition,
     }
 }

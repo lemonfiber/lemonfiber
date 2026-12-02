@@ -61,6 +61,7 @@ pub const OFFERED: &[&str] = &[
     "config-set",
     "quality-set",
     "quality-reapply",
+    "quality-sync",
     "quality-upgrade",
     "seed",
     "adopt",

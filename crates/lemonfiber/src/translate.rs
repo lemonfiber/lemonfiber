@@ -231,6 +231,20 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
             }
         }
         QualityCommand::Reapply => QualityAction::Reapply,
+        QualityCommand::Sync => QualityAction::Sync,
+        QualityCommand::Explain {
+            release,
+            media_type,
+        } => {
+            let Some(kind) = Kind::for_media_type(&media_type) else {
+                complain!(
+                    "error: no media type named `{media_type}` (try {})",
+                    offered(&Kind::ALL.map(Kind::media_type))
+                );
+                return Err(USAGE);
+            };
+            QualityAction::Explain { kind, release }
+        }
         // Upgrade is its own command, not a quality action, since it reaches the
         // services rather than only reading or writing the recorded choice.
         QualityCommand::Upgrade { confirm } => return Ok(Command::QualityUpgrade { confirm }),

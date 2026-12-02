@@ -618,6 +618,24 @@
       ]
     },
     {
+      "description": "Leave a curator as a quality sync left it.\n\nWorked out so the record of a sync has a reversal to name, and never carried out:\na curator is put back by syncing it again.",
+      "type": "object",
+      "properties": {
+        "curator": {
+          "description": "The curator, by name.",
+          "type": "string"
+        },
+        "does": {
+          "type": "string",
+          "const": "unsynced"
+        }
+      },
+      "required": [
+        "does",
+        "curator"
+      ]
+    },
+    {
       "description": "Leave the operator's overlay as it is.\n\nWorked out so the record of a change to it has a reversal to name, and never\ncarried out: lemonfiber does not write the operator's own file.",
       "type": "object",
       "properties": {

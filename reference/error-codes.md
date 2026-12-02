@@ -505,6 +505,7 @@ that it is a fault of the stack.
 | `READ-14` | `NOT_A_LINE_COUNT` | error | 1 | 400 | 0.17.0 | Raised where how many log lines to begin with is not a number within the ceiling. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 | `READ-15` | `NOT_A_CHOICE` | error | 1 | 400 | 0.17.0 | Raised where a parameter that takes a yes or a no is neither true nor false. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 | `READ-16` | `MEMBER_AND_DEFAULTS` | error | 1 | 400 | 0.17.0 | Raised where a household read named a member and asked for the household's defaults as well. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
+| `READ-17` | `NO_RELEASE_TO_EXPLAIN` | error | 1 | 400 | 0.19.0 | Raised where a release's score was asked about without both the release and the media type that scores it, or with a media type that is neither tv nor movies. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 
 ## `REHEARSE` — asking what a command would do
 

@@ -558,6 +558,27 @@ fn both_household_reads_answer_as_the_defaults_where_asked() {
     );
 }
 
+/// A release's score is asked with the release and its media type, or neither: one
+/// without the other, an empty release, or a media type neither tv nor movies is refused.
+#[tokio::test]
+async fn a_release_question_without_both_halves_is_refused() {
+    for path in [
+        "/api/quality?release=Show.S01E01",
+        "/api/quality?media_type=tv",
+        "/api/quality?release=&media_type=tv",
+        "/api/quality?release=Album&media_type=music",
+    ] {
+        assert_eq!(
+            asked(world(running(), stack()), path).await,
+            refused(
+                Refusal::NoReleaseToExplain,
+                "A release's score is asked with the release and its media type, tv or movies."
+            ),
+            "{path}"
+        );
+    }
+}
+
 /// A member and the defaults together are two answers asked for at once, refused
 /// rather than either dropped — and on the shelf as on the household.
 #[tokio::test]
