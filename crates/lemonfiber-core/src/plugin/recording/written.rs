@@ -192,9 +192,6 @@ fn checked(
 /// What is said of a recording that is not JSON.
 const UNREAD: &str = "it is not JSON";
 
-/// What is said where a place a request declares varying does not hold its shape.
-const UNSHAPED: &str = "a place its request declares varying does not hold its shape";
-
 /// What is said where the answer taken again holds its instants at other places.
 const MOVED_INSTANTS: &str = "the answer taken again holds its instants at other places";
 
@@ -204,10 +201,14 @@ const SHOWN: usize = 240;
 /// Where the recording `held` parts from `taken`, in words, each place `varying` names
 /// held to its shape alone; nothing where it holds what was taken.
 fn parted(held: Value, taken: Value, varying: Varying<'_>) -> Option<String> {
-    let (Some((held, held_at)), Some((taken, taken_at))) =
-        (unvaried(held, varying), unvaried(taken, varying))
-    else {
-        return Some(UNSHAPED.to_owned());
+    let ((held, held_at), (taken, taken_at)) = match (
+        unvaried(held.clone(), varying),
+        unvaried(taken.clone(), varying),
+    ) {
+        (Ok(held), Ok(taken)) => (held, taken),
+        (Err(unshaped), _) | (_, Err(unshaped)) => {
+            return Some(unshaped.said(held, taken));
+        }
     };
     if held_at != taken_at {
         return Some(MOVED_INSTANTS.to_owned());
@@ -220,6 +221,30 @@ fn parted(held: Value, taken: Value, varying: Varying<'_>) -> Option<String> {
             shown(&place, taken)
         )
     })
+}
+
+/// A place a request declares varying, and the shape it declares, where a recording or
+/// the answer taken again does not hold that shape.
+struct Unshaped<'v> {
+    /// The place, as a JSON pointer into the recording.
+    place: String,
+    /// The shape its request declares for it.
+    shape: &'v str,
+}
+
+impl Unshaped<'_> {
+    /// The refusal, naming the place, its declared shape, and what the recording `held`
+    /// and the answer `taken` again each hold there.
+    fn said(&self, held: Value, taken: Value) -> String {
+        format!(
+            "at {}, which its request declares varying as {}, it holds {} where the answer \
+             taken again holds {}",
+            crate::text::plain(&self.place),
+            crate::text::plain(self.shape),
+            shown(&self.place, held),
+            shown(&self.place, taken)
+        )
+    }
 }
 
 /// What is said where a recording or the answer taken again holds nothing at a place.
@@ -293,15 +318,26 @@ const SUCCEEDED: std::ops::Range<u64> = 200..300;
 
 /// `recording` with the value at each place `varying` names taken out, where each is a
 /// string its declared shape matches whole or a whole number of seconds where an answer
-/// that succeeded holds an instant, and each place an instant was taken out at; nothing
-/// where a declared place does not hold its shape.
-fn unvaried(mut recording: Value, varying: Varying<'_>) -> Option<(Value, Vec<String>)> {
+/// that succeeded holds an instant, and each place an instant was taken out at.
+///
+/// # Errors
+///
+/// The first declared place that does not hold its shape, or holds nothing.
+fn unvaried(
+    mut recording: Value,
+    varying: Varying<'_>,
+) -> Result<(Value, Vec<String>), Unshaped<'_>> {
     for (place, shape) in varying.declared {
-        let at = recording.pointer_mut(&format!("{ANSWERED}{place}"))?;
-        if !lemonfiber_plugin::varying::held(shape, Some(at)) {
-            return None;
+        let pointer = format!("{ANSWERED}{place}");
+        match recording.pointer_mut(&pointer) {
+            Some(at) if lemonfiber_plugin::varying::held(shape, Some(at)) => *at = Value::Null,
+            _ => {
+                return Err(Unshaped {
+                    place: pointer,
+                    shape,
+                })
+            }
         }
-        *at = Value::Null;
     }
     let succeeded = recording
         .pointer(STATUS)
@@ -318,7 +354,7 @@ fn unvaried(mut recording: Value, varying: Varying<'_>) -> Option<(Value, Vec<St
             *at = Value::Null;
         }
     }
-    Some((recording, instants))
+    Ok((recording, instants))
 }
 
 #[cfg(test)]
