@@ -77,9 +77,10 @@ impl Fake {
         let pid = self.pid();
         assert!(!pid.is_empty(), "the fake never ran");
         for _ in 0..50 {
-            let listed = std::process::Command::new("ps")
+            let listed = tokio::process::Command::new("ps")
                 .args(["-o", "stat=", "-p", &pid])
                 .output()
+                .await
                 .map(|listed| String::from_utf8_lossy(&listed.stdout).trim().to_owned());
             if matches!(listed.as_deref(), Ok("")) {
                 return true;

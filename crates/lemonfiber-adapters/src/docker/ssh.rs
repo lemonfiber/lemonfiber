@@ -87,7 +87,7 @@ pub(super) fn missing(error: &bollard::errors::Error) -> Option<Failure> {
         let unstarted = under
             .downcast_ref::<io::Error>()
             .and_then(io::Error::get_ref)
-            .and_then(|inner| inner.downcast_ref::<Unstarted>());
+            .and_then(<dyn std::error::Error + Send + Sync>::downcast_ref::<Unstarted>);
         if let Some(Unstarted::NotFound { program }) = unstarted {
             return Some(Failure::NoClient {
                 program: program.clone(),
