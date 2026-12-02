@@ -87,6 +87,19 @@ pub fn steps<'a>(path: &'a Path, within: &Path) -> Result<Vec<&'a OsStr>, Refusa
         .collect()
 }
 
+/// The last name of `path` beneath `within` and the names of the directories above it.
+fn ends<'a>(path: &'a Path, within: &Path) -> Result<(&'a OsStr, Vec<&'a OsStr>), Refusal> {
+    let mut names = steps(path, within)?;
+    let last = names.pop().ok_or_else(|| {
+        Refusal::Said(format!(
+            "{} names {} itself, and lemonfiber moves only what lies beneath it",
+            path.display(),
+            within.display()
+        ))
+    })?;
+    Ok((last, names))
+}
+
 /// The refusal of a directory that does not lie beneath the one it is made in.
 fn outside(path: &Path, within: &Path) -> Refusal {
     Refusal::Said(format!(

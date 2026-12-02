@@ -13,7 +13,9 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 
-use super::{staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal};
+use super::{
+    ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
+};
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 
 /// Why a move is refused where what it found is not what it looked at.
@@ -155,19 +157,6 @@ fn moving(from: &Path, to: &Path, within: &Path, meanwhile: &dyn Fn()) -> Result
         return Err(unmoved(from, to, REPLACED));
     }
     Ok(())
-}
-
-/// The last name of `path` beneath `within` and the names of the directories above it.
-fn ends<'a>(path: &'a Path, within: &Path) -> Result<(&'a OsStr, Vec<&'a OsStr>), Refusal> {
-    let mut names = steps(path, within)?;
-    let last = names.pop().ok_or_else(|| {
-        Refusal::Said(format!(
-            "{} names {} itself, and lemonfiber moves only what lies beneath it",
-            path.display(),
-            within.display()
-        ))
-    })?;
-    Ok((last, names))
 }
 
 /// How every directory on the way of a move is opened: as a directory, never waiting on

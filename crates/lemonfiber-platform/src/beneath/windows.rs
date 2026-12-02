@@ -6,7 +6,9 @@ use std::fs::File;
 use std::io::Write as _;
 use std::path::Path;
 
-use super::{staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal};
+use super::{
+    ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
+};
 use crate::fs::PERMISSION_BITS;
 
 /// Make `path` and every directory missing above it, one at a time from `within` down,
@@ -78,8 +80,11 @@ pub fn lies(path: &Path, within: &Path) -> Lies {
 ///
 /// # Errors
 ///
-/// Where nothing stands at `from`, something stands at `to`, or a link is on the way.
+/// Where either names `within` itself, nothing stands at `from`, something stands at `to`,
+/// or a link is on the way.
 pub fn moved(from: &Path, to: &Path, within: &Path) -> Result<(), Refusal> {
+    ends(from, within)?;
+    ends(to, within)?;
     match (lies(from, within), lies(to, within)) {
         (Lies::Plain, Lies::Absent) => {}
         (Lies::Absent, _) => return Err(unmoved(from, to, "nothing stands there")),
