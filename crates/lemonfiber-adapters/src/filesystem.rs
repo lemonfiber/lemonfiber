@@ -60,11 +60,17 @@ impl FileSystem for Disk {
             .map_err(|error| fault(&error))
     }
 
+    /// Read on a thread that may block: where the platform numbers a file only through
+    /// a handle, reading the number opens the file.
     async fn identify(&self, path: &Path) -> Result<Identity, Fault> {
-        tokio::fs::metadata(path)
-            .await
-            .map(|meta| identity_of(&meta))
-            .map_err(|error| fault(&error))
+        let asked = path.to_path_buf();
+        tokio::task::spawn_blocking(move || {
+            std::fs::metadata(&asked)
+                .map(|meta| identity_of(&asked, &meta))
+                .map_err(|error| fault(&error))
+        })
+        .await
+        .unwrap_or(Err(Fault::new("the file was not identified")))
     }
 
     async fn remove(&self, path: &Path) {
@@ -279,12 +285,19 @@ impl Volume for Disk {
 /// Only a plain "not there" is `Gone`. A permission error or an interrupted call says
 /// nothing about whether the volume is still mounted, so it is `Unknown` and the watch
 /// holds rather than acting.
+///
+/// A volume that cannot be numbered is `Unknown` for the same reason. Read on a thread
+/// that may block, since where the platform numbers a volume only through a handle,
+/// reading the number opens the path.
 async fn present(path: &Path) -> Presence {
-    match tokio::fs::metadata(path).await {
-        Ok(meta) => Presence::On(volume_of(&meta)),
+    let asked = path.to_path_buf();
+    tokio::task::spawn_blocking(move || match std::fs::metadata(&asked) {
+        Ok(meta) => volume_of(&asked, &meta).map_or(Presence::Unknown, Presence::On),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Presence::Gone,
         Err(_) => Presence::Unknown,
-    }
+    })
+    .await
+    .unwrap_or(Presence::Unknown)
 }
 
 /// A filesystem error in the platform's own words.
@@ -292,10 +305,10 @@ fn fault(error: &std::io::Error) -> Fault {
     Fault::new(error.to_string())
 }
 
-/// A file's identity as the platform numbers it: its number on its volume and how many
-/// names point at it.
-pub(super) fn identity_of(meta: &std::fs::Metadata) -> Identity {
-    let numbered = fs::numbered(meta);
+/// The identity of the file at `at`, read as `meta`, as the platform numbers it: its
+/// number on its volume and how many names point at it.
+pub(super) fn identity_of(at: &Path, meta: &std::fs::Metadata) -> Identity {
+    let numbered = fs::numbered(at, meta);
     Identity {
         file: numbered.file,
         links: numbered.links,
@@ -318,11 +331,12 @@ fn ownership_of(path: &Path) -> Option<Ownership> {
     })
 }
 
-/// The volume a file sits on: the number that changes when the same path resolves to a
-/// different mount, which a watch reads to tell a drive that is still there from one
-/// that was pulled and left its mount point behind.
-fn volume_of(meta: &std::fs::Metadata) -> u64 {
-    fs::volume(meta)
+/// The volume the file at `at`, read as `meta`, sits on: the number that changes when the
+/// same path resolves to a different mount, which a watch reads to tell a drive that is
+/// still there from one that was pulled and left its mount point behind. Nothing where
+/// it cannot be read.
+fn volume_of(at: &Path, meta: &std::fs::Metadata) -> Option<u64> {
+    fs::volume(at, meta)
 }
 
 mod confined;

@@ -182,6 +182,25 @@ jobs:
         run: |
           rustc --version
           cargo check --workspace --locked
+  # The platform crate on Windows itself: its Windows half compiles only for a Windows
+  # target, so no other runner here builds or tests it.
+  windows:
+    needs: scope
+    if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.code == 'true') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, on the platform crate
+        run: cargo clippy -p lemonfiber-platform --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate
+        run: cargo test -p lemonfiber-platform --locked
   # cargo-deny as a binary rather than through its action, which builds a Docker
   # image from a Docker Hub base on every run and fails whenever Hub rate-limits
   # the runners. The version and the arguments are the ones that action ran.

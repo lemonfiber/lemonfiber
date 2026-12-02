@@ -126,13 +126,14 @@ fn sort_into(
 /// and is not now, which is a gap in a count rather than a failure.
 fn gathered(entry: &std::fs::DirEntry) -> Option<Result<PathBuf, Occupant>> {
     let meta = entry.metadata().ok()?;
+    let path = entry.path();
     Some(if meta.is_dir() {
-        Ok(entry.path())
+        Ok(path)
     } else {
         Err(Occupant {
-            path: entry.path(),
+            identity: Some(super::filesystem::identity_of(&path, &meta)),
+            path,
             bytes: meta.len(),
-            identity: Some(super::filesystem::identity_of(&meta)),
         })
     })
 }

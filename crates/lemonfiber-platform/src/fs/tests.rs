@@ -102,15 +102,22 @@ fn two_names_of_one_file_read_as_one_and_another_file_does_not() {
     let _ = std::fs::hard_link(&one, &linked);
     let read = |at: &PathBuf| std::fs::metadata(at).ok();
 
-    let (Some(one), Some(other), Some(linked)) = (read(&one), read(&other), read(&linked)) else {
+    let (Ok(held), Some(one_read), Some(other_read), Some(linked_read)) =
+        (File::open(&one), read(&one), read(&other), read(&linked))
+    else {
         unreachable!("the three files were just written");
     };
 
-    assert!(same_file(&one, &linked));
-    assert!(!same_file(&one, &other));
-    assert_eq!(numbered(&one).file, numbered(&linked).file);
-    assert_eq!(numbered(&one).links, 2);
-    assert_eq!(volume(&one), volume(&other));
+    assert!(same_file(&held, &linked));
+    assert!(!same_file(&held, &other));
+    assert!(!same_file(&held, &dir.path().join("absent")));
+    assert_eq!(
+        numbered(&one, &one_read).file,
+        numbered(&linked, &linked_read).file
+    );
+    assert_eq!(numbered(&one, &one_read).links, 2);
+    assert!(volume(&one, &one_read).is_some());
+    assert_eq!(volume(&one, &one_read), volume(&other, &other_read));
 }
 
 #[test]

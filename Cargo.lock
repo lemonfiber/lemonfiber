@@ -1909,6 +1909,8 @@ version = "0.18.0"
 dependencies = [
  "libc",
  "rustix",
+ "winapi-util",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
