@@ -17,6 +17,9 @@ installer instead, fetched to a file and checked against its own pinned digest;
 that installer checks nothing it downloads, so the binary it places is held to a
 pinned digest too before anything runs it. The matrix job runs its steps under
 bash, which the other patches write, unless a step names PowerShell.
+Git for Windows checks text files out with CRLF line endings unless told otherwise,
+and the build holds the bundled plugins to digests of their bytes as committed, so
+the matrix job checks every file out as committed.
 
 A release asset can be replaced in place and `sh.rustup.rs` serves whatever
 rustup released last, so in every case the URL names the script rather than
@@ -196,11 +199,29 @@ MATRIX_SHELL_GENERATED = (
 # patches write are bash.
 MATRIX_SHELL_VERIFIED = MATRIX_SHELL_GENERATED + "    defaults:\n      run:\n        shell: bash\n"
 
+LONG_PATHS_GENERATED = (
+    "      - name: enable windows longpaths\n"
+    "        run: |\n"
+    "          git config --global core.longpaths true\n"
+)
+
+# Git for Windows converts LF to CRLF on checkout by default, and the build compares
+# the bundled plugins' bytes with the digests they are pinned to.
+AS_COMMITTED = "git config --global core.autocrlf false"
+
+LONG_PATHS_VERIFIED = (
+    "      - name: enable windows longpaths, and check files out as committed\n"
+    "        run: |\n"
+    "          git config --global core.longpaths true\n"
+    f"          {AS_COMMITTED}\n"
+)
+
 SITES = {
     "plan / Install dist": (DIST_GENERATED, DIST_VERIFIED),
     "build-local-artifacts / Install dist": (MATRIX_GENERATED, MATRIX_VERIFIED),
     "build-local-artifacts / Install Rust": (RUSTUP_GENERATED, RUSTUP_VERIFIED),
     "build-local-artifacts / its shell": (MATRIX_SHELL_GENERATED, MATRIX_SHELL_VERIFIED),
+    "build-local-artifacts / its line endings": (LONG_PATHS_GENERATED, LONG_PATHS_VERIFIED),
 }
 
 
@@ -365,7 +386,7 @@ def main() -> int:
     for generated, verified in SITES.values():
         text = text.replace(generated, verified)
     WORKFLOW.write_text(text, encoding="utf-8")
-    print(f"verified {len(SITES)} installer downloads in {WORKFLOW}")
+    print(f"patched {len(SITES)} sites in {WORKFLOW}")
     return 0
 
 

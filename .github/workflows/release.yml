@@ -271,9 +271,10 @@ jobs:
       "id-token": "write"
     timeout-minutes: 120
     steps:
-      - name: enable windows longpaths
+      - name: enable windows longpaths, and check files out as committed
         run: |
           git config --global core.longpaths true
+          git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.commit }}

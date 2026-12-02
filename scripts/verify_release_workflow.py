@@ -13,7 +13,7 @@ Regenerating the file without running that recipe drops every patch at once, and
 the result is a workflow that reads as normal: it builds, it signs, it publishes.
 Nothing about it looks different until a release is already out.
 
-Seventeen claims are read from the tree, and each is a claim rather than a string:
+Nineteen claims are read from the tree, and each is a claim rather than a string:
 
   applied      the file carries each patch's output verbatim, comments included
   draft        every `gh release create` carries `--draft`
@@ -42,6 +42,9 @@ Seventeen claims are read from the tree, and each is a claim rather than a strin
   matrix-runs-bash
                the platform builds run a step that names no shell under bash,
                  which a Windows runner would otherwise run under PowerShell
+  matrix-checks-out-as-committed
+               the platform builds turn off Git's line-ending conversion before
+                 they check out, so a Windows runner builds the bytes committed
   bounded      every job carries the timeout bound_release_jobs.py gives it
   dispatch     a dispatch takes one input, the tag, and before anything is built
                  the plan job holds the name to the version-tag shape before
@@ -654,6 +657,21 @@ def claim_superseded_runs_cancel(workflow: dict, _cargo: dict) -> list[str]:
     ]
 
 
+def claim_matrix_checks_out_as_committed(workflow: dict, _cargo: dict) -> list[str]:
+    job = (workflow.get("jobs") or {}).get("build-local-artifacts") or {}
+    for step in job.get("steps") or []:
+        if str(step.get("uses", "")).startswith("actions/checkout@"):
+            break
+        if installers.AS_COMMITTED in (step.get("run") or ""):
+            return []
+    return [
+        (
+            "build-local-artifacts checks out with Git's line-ending conversion left as "
+            "the runner sets it, which on Windows rewrites what the build holds to digests"
+        )
+    ]
+
+
 def claim_matrix_runs_bash(workflow: dict, _cargo: dict) -> list[str]:
     job = (workflow.get("jobs") or {}).get("build-local-artifacts") or {}
     shell = ((job.get("defaults") or {}).get("run") or {}).get("shell")
@@ -705,6 +723,7 @@ CLAIMS = {
     "superseded-runs-cancel": claim_superseded_runs_cancel,
     "bounded": claim_bounded,
     "matrix-runs-bash": claim_matrix_runs_bash,
+    "matrix-checks-out-as-committed": claim_matrix_checks_out_as_committed,
     "dispatch": claim_dispatch,
     "dispatch-names-a-version-tag-first": claim_dispatch,
     "dispatch-builds-the-tag": claim_dispatch_builds_the_tag,
@@ -778,6 +797,10 @@ BREAKS = {
         c,
     ),
     "installers-on-windows": lambda w, c: (w.replace("Get-FileHash", "Get-Item"), c),
+    "matrix-checks-out-as-committed": lambda w, c: (
+        w.replace(installers.LONG_PATHS_VERIFIED, installers.LONG_PATHS_GENERATED),
+        c,
+    ),
     "dispatch": lambda w, c: (w.replace(main_builds.SOURCE, cut_from.ON_MAIN), c),
     "dispatch-names-a-version-tag-first": lambda w, c: (w.replace(f"          {NAME_CHECK}\n", ""), c),
     "dispatch-builds-the-tag": lambda w, c: (
