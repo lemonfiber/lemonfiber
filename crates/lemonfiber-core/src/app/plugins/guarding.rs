@@ -73,7 +73,7 @@ pub(crate) async fn taken(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
         return Vec::new();
     }
     let read = crate::update::run::moving::reading(ctx, offered).await;
-    crate::update::run::moving::taken(ctx, read).await
+    crate::update::run::moving::taken(ctx, &read, &[]).await
 }
 
 /// Every guard move on offer, each read as its install would go and none taken: what an

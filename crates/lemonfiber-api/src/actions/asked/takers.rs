@@ -530,6 +530,18 @@ pub const TAKES_SOURCE: &[&str] = &["plugin-install", "plugin-update"];
 /// sends. A removal sends nothing anywhere, so it approves nothing.
 pub const TAKES_APPROVED: &[&str] = &["plugin-install", "plugin-update", "plugin-run"];
 
+/// The actions whose command carries approvals given apart from an offer: a plugin's
+/// install, update and recipe, and a start, a switch and a stack update over the installs
+/// and moves they offer.
+pub const TAKES_APPROVALS: &[&str] = &[
+    "plugin-install",
+    "plugin-update",
+    "plugin-run",
+    "up",
+    "switch",
+    "update",
+];
+
 /// The action whose command carries each way to be told a member chooses.
 pub const TAKES_BACKENDS: &[&str] = &["notify-choose"];
 

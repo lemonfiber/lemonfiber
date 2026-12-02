@@ -3,6 +3,13 @@
   "description": "A move in place the bundle offers: the plugin and the stack's own service of its id it\nwould take the place of.",
   "type": "object",
   "properties": {
+    "approvals": {
+      "description": "Every approval its install's reading lists, each given apart from the offer, where\nan update read its install.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "configured_by": {
       "description": "The part's adapter that writes the configuration the service reads, where one does:\nit runs only once the move is taken, so until then the service starts without what\nthat configuration holds, the credentials it reaches other services with included.",
       "type": [
@@ -17,6 +24,13 @@
     "service": {
       "description": "The stack's own service it would take the place of, under the same container name,\nconfiguration directory, data and names.",
       "type": "string"
+    },
+    "taking": {
+      "description": "Every service its install has take a privileged shape, with what the shape gives,\nwhere an update read its install.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginTaking.json"
+      }
     }
   },
   "required": [

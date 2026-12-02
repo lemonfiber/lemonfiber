@@ -173,7 +173,7 @@ pub async fn pull_progress(
 /// The images come down here too, where a start needs any: Compose pulls what is
 /// missing before it starts anything, and that is the part that takes the minutes.
 ///
-/// A start of whole forms answers what it offers to install with `offer` first, as the
+/// A start of whole forms answers what it offers to install with `agreed` first, as the
 /// waited-on path does, and writes and starts nothing where it answers none.
 ///
 /// Answers the stream with each service's container as it stood before the start ran,
@@ -188,13 +188,16 @@ pub async fn start_progress(
     ctx: &Ctx,
     forms: &[String],
     services: &[String],
-    offer: Option<&str>,
+    agreed: Option<&super::InstallsAgreed>,
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
     let action = aimed(services);
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             Box::pin(readied(&ctx.clone().rehearsing(), forms, &action)).await?;
-            if let Some(offline) = Box::pin(super::installing::answer(ctx, offline, offer)).await? {
+            let (offer, approved) = super::installing::answering(agreed);
+            if let Some(offline) =
+                Box::pin(super::installing::answer(ctx, offline, offer, approved)).await?
+            {
                 return Err(Box::new(super::installing::unanswered(&offline)));
             }
         }

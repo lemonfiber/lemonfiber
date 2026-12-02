@@ -1,7 +1,7 @@
 //! A start the dashboard sent that offers to install a part this build carries: the
 //! question put under what is on offer, and the yes carried with the offer as answered.
 
-use lemonfiber_core::app::{Command, InstallOffered};
+use lemonfiber_core::app::{Command, InstallOffered, InstallsAgreed};
 
 use lemonfiber_core::app::Outcome;
 
@@ -31,6 +31,8 @@ fn unanswered() -> lemonfiber_core::model::LifecycleReport {
         plugin: "jellyfin".to_owned(),
         offer: Some("its-install".to_owned()),
         why: None,
+        taking: Vec::new(),
+        approvals: Vec::new(),
     }];
     report
 }
@@ -57,7 +59,7 @@ fn an_unanswered_install_is_asked_and_a_yes_carries_the_offer() {
     let carried = installing(&mut stage, offer, taken, account, &Press::Typed('y'));
     assert!(matches!(
         carried,
-        Wanted::Carry(Command::Up { offer: Some(answered), .. }) if answered == "the-offer"
+        Wanted::Carry(Command::Up { offer: Some(answered), .. }) if answered.offer == "the-offer"
     ));
     assert!(matches!(stage, Stage::Running { .. }));
 }
@@ -140,7 +142,7 @@ fn the_dashboard_asks_about_the_install_and_a_yes_sends_the_answer() {
         acting.pressed(&Press::Typed('y')),
         Wanted::Carry(Command::Up {
             forms: Vec::new(),
-            offer: Some("the-offer".to_owned()),
+            offer: Some(InstallsAgreed::to("the-offer".to_owned())),
         })
     );
 }
@@ -174,7 +176,7 @@ fn an_unanswered_switch_is_asked_and_a_yes_carries_the_offer() {
         installing(&mut stage, offer, taken, account, &Press::Typed('Y')),
         Wanted::Carry(Command::Switch {
             forms: vec!["library".to_owned()],
-            offer: Some("the-offer".to_owned()),
+            offer: Some(InstallsAgreed::to("the-offer".to_owned())),
         })
     );
 }

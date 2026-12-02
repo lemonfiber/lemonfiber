@@ -51,7 +51,9 @@ pub(crate) use inflight::{halt, teardown};
 pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
 #[cfg(test)]
 pub(crate) use installing::left_out;
-pub use installing::{offline, unstarted, InstallOffered, Offline, REFUSALS as INSTALL_REFUSALS};
+pub use installing::{
+    offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
+};
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub use lock::{claimed, released, Claim};
 pub(crate) use recreated::came_up;
@@ -368,7 +370,7 @@ pub(crate) async fn lifecycle(
     forms: &[String],
     action: &Action,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    answering(ctx, forms, action, None).await
+    answering(ctx, forms, action, None, &[]).await
 }
 
 /// The operation itself, with the stack already claimed for it.
@@ -377,12 +379,15 @@ async fn worked(
     forms: &[String],
     action: &Action,
     offer: Option<&str>,
+    approved: &[String],
 ) -> Result<LifecycleReport, Box<Problem>> {
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
                 Box::pin(readied(&ctx.clone().rehearsing(), forms, action)).await?;
-            if let Some(offline) = Box::pin(installing::answer(ctx, offline, offer)).await? {
+            if let Some(offline) =
+                Box::pin(installing::answer(ctx, offline, offer, approved)).await?
+            {
                 return Ok(installing::unstarted(action.name(), report.plan, offline));
             }
         }

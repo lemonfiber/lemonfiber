@@ -74,6 +74,9 @@ Options:
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 
+      --approve <VALUE@DESTINATION>
+          A privileged shape a move in place would have a service take, or anything else its install's reading lists to approve, approved as itself apart from the offer, as `SHAPE@SERVICE`. Once for each
+
       --config-dir <PATH>
           Keep lemonfiber's own configuration under a directory of your own
 

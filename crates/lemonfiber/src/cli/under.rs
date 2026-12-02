@@ -408,6 +408,11 @@ pub enum UpdateCommand {
         /// is refused where the steps it would take are no longer those.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
+        /// A privileged shape a move in place would have a service take, or anything else
+        /// its install's reading lists to approve, approved as itself apart from the
+        /// offer, as `SHAPE@SERVICE`. Once for each.
+        #[arg(long = "approve", value_name = "VALUE@DESTINATION")]
+        approved: Vec<String>,
     },
     /// Say where this copy of lemonfiber stands, and what moving it would come to.
     ///

@@ -599,6 +599,7 @@ fn answering_twice() -> Vec<Command> {
             agreement: Some("00000000-00000000".to_owned()),
         },
         Command::Update(crate::update::run::Asked {
+            approved: Vec::new(),
             service: None,
             confirm: true,
             wait: Waiting::Never,

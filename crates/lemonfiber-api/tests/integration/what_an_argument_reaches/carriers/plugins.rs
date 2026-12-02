@@ -64,14 +64,23 @@ pub(super) fn give_source(given: &mut Arguments) {
 
 /// Whether the command has the approval it was given, apart from the offer.
 pub(super) fn carries_approved(command: &Command) -> bool {
-    matches!(
-        command,
+    match command {
         Command::Plugins(
             Installing::Install { consent, .. }
-                | Installing::Update { consent, .. }
-                | Installing::Run { consent, .. }
-        ) if consent.approved == [APPROVAL]
-    )
+            | Installing::Update { consent, .. }
+            | Installing::Run { consent, .. },
+        ) => consent.approved == [APPROVAL],
+        Command::Up {
+            offer: Some(agreed),
+            ..
+        }
+        | Command::Switch {
+            offer: Some(agreed),
+            ..
+        } => agreed.approved == [APPROVAL],
+        Command::Update(asked) => asked.approved == [APPROVAL],
+        _ => false,
+    }
 }
 
 pub(super) fn give_approved(given: &mut Arguments) {

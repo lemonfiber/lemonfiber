@@ -6,7 +6,7 @@
 //! a restart rehearsed against one set of services is never carried out against
 //! another.
 
-use super::{addressed, lock, worked};
+use super::{addressed, lock, worked, InstallsAgreed};
 use crate::agreement::over;
 use crate::app::{Ctx, Outcome, Restarting};
 use crate::error::codes::life::RESTART_MOVED;
@@ -26,9 +26,15 @@ pub(crate) async fn restarted(ctx: &Ctx, restart: Restarting) -> Result<Outcome,
         services,
         offer,
     } = restart;
-    answering(ctx, &forms, &Action::Restart(services), offer.as_deref())
-        .await
-        .map(Outcome::from)
+    answering(
+        ctx,
+        &forms,
+        &Action::Restart(services),
+        offer.as_deref(),
+        &[],
+    )
+    .await
+    .map(Outcome::from)
 }
 
 /// Bring forms up, answering what the start offers to install with `offer`.
@@ -39,9 +45,10 @@ pub(crate) async fn restarted(ctx: &Ctx, restart: Restarting) -> Result<Outcome,
 pub(crate) async fn up(
     ctx: &Ctx,
     forms: &[String],
-    offer: Option<String>,
+    agreed: Option<InstallsAgreed>,
 ) -> Result<Outcome, Box<Problem>> {
-    answering(ctx, forms, &Action::Up, offer.as_deref())
+    let (offer, approved) = super::installing::answering(agreed.as_ref());
+    answering(ctx, forms, &Action::Up, offer, approved)
         .await
         .map(Outcome::from)
 }
@@ -54,9 +61,9 @@ pub(crate) async fn up(
 pub(crate) async fn switched(
     ctx: &Ctx,
     forms: &[String],
-    offer: Option<String>,
+    agreed: Option<InstallsAgreed>,
 ) -> Result<Outcome, Box<Problem>> {
-    super::switch(ctx, forms, offer.as_deref())
+    super::switch(ctx, forms, agreed.as_ref())
         .await
         .map(Outcome::from)
 }
@@ -74,6 +81,7 @@ pub(crate) async fn answering(
     forms: &[String],
     action: &Action,
     offer: Option<&str>,
+    approved: &[String],
 ) -> Result<LifecycleReport, Box<Problem>> {
     // Claimed around the whole operation, and given back whether it worked or not —
     // an early return between the two would leave the stack claimed by a run that has
@@ -83,7 +91,7 @@ pub(crate) async fn answering(
     // surface was given, because that is the word the next run to ask is shown and it
     // has to mean something to somebody who did not type it.
     let claim = lock::claimed(ctx, action.name()).await?;
-    let outcome = worked(ctx, forms, action, offer).await;
+    let outcome = worked(ctx, forms, action, offer, approved).await;
     lock::released(claim).await;
     outcome
 }

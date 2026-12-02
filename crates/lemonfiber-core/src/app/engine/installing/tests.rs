@@ -1,4 +1,4 @@
-use super::{held_back, unheld};
+use super::{answer, held_back, unheld, InstallOffered, Offline};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -100,4 +100,69 @@ fn a_part_is_installed_after_the_parts_providing_what_it_asks_for_and_otherwise_
         named(&ordered),
         ["audiobookshelf", "flaresolverr", "jellyfin", "door"]
     );
+}
+
+/// Installs on offer over gluetun, whose reading lists its egress guard to approve.
+fn guarding() -> Offline {
+    Offline {
+        installs: vec![InstallOffered {
+            plugin: "gluetun".to_owned(),
+            offer: Some("gluetun-offer".to_owned()),
+            why: None,
+            taking: Vec::new(),
+            approvals: vec!["egress-guard@gluetun".to_owned()],
+        }],
+        offer: Some("the-offer".to_owned()),
+    }
+}
+
+#[tokio::test]
+async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs(
+) {
+    let ctx = crate::test_support::a_context().build();
+
+    let said = answer(&ctx, guarding(), Some("the-offer"), &[]).await;
+
+    let Err(problem) = said else {
+        unreachable!("an install whose shape was not approved is refused")
+    };
+    assert_eq!(problem.code, lemonfiber_error::codes::plugin::UNAPPROVED);
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_deref() == Some("egress-guard@gluetun")),
+        "{problem:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_start_approving_a_shape_no_install_on_offer_takes_is_refused_before_it_installs() {
+    let ctx = crate::test_support::a_context().build();
+    let given = [
+        "egress-guard@gluetun".to_owned(),
+        "render@jellyfin".to_owned(),
+    ];
+
+    let said = answer(&ctx, guarding(), Some("the-offer"), &given).await;
+
+    let Err(problem) = said else {
+        unreachable!("an approval naming nothing on offer is refused")
+    };
+    assert_eq!(problem.code, lemonfiber_error::codes::plugin::UNAPPROVED);
+    assert!(
+        problem
+            .summary
+            .starts_with("render@jellyfin is not something gluetun"),
+        "{problem:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_approves() {
+    let ctx = crate::test_support::a_context().build();
+
+    let said = answer(&ctx, guarding(), None, &[]).await;
+
+    assert_eq!(said.ok().flatten(), Some(guarding()));
 }

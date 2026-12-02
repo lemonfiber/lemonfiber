@@ -109,6 +109,7 @@ mod updating;
 pub(crate) mod writing;
 
 pub use moving_in::MoveOffered;
+pub(crate) use offering::{all_approved, none_stray};
 pub use offering::{Consent, Inputs};
 pub use refusals::REFUSALS;
 

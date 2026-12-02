@@ -28,6 +28,14 @@ pub struct MoveOffered {
     /// that configuration holds, the credentials it reaches other services with included.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub configured_by: Option<String>,
+    /// Every service its install has take a privileged shape, with what the shape gives,
+    /// where an update read its install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub taking: Vec<crate::plugin::Taking>,
+    /// Every approval its install's reading lists, each given apart from the offer, where
+    /// an update read its install.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub approvals: Vec<String>,
 }
 
 /// Every part `pinned` installs whose plugin is not among `installed` while `stack` still
@@ -48,6 +56,8 @@ pub fn offered(
         })
         .filter(|one| ran.has_run(one.first_party.plugin))
         .map(|one| MoveOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
             plugin: one.first_party.plugin.to_owned(),
             service: one.first_party.plugin.to_owned(),
             configured_by: configuring(one.copy, one.first_party.plugin),

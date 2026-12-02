@@ -387,11 +387,13 @@ pub(crate) fn moving(object: UpdateCommand) -> Command {
             confirm,
             wait,
             offer,
+            approved,
         } => Command::Update(Updating {
             service,
             confirm,
             wait: wait.into(),
             offer,
+            approved,
         }),
         UpdateCommand::Itself { to } => Command::SelfUpdate { to },
     }

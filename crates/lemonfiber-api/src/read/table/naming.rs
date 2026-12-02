@@ -53,6 +53,7 @@ pub(super) fn moving(what: Option<&str>, to: Option<String>) -> Result<Command, 
             confirm: false,
             wait: Waiting::Never,
             offer: None,
+            approved: Vec::new(),
         })),
         _ => Err(Refusal::NoUpdateObject),
     }

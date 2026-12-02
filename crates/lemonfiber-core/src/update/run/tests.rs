@@ -9,6 +9,7 @@ use lemonfiber_fixtures::pulled::Pulled;
 /// What was asked, with nothing narrowed and nothing agreed to.
 fn asking() -> Asked {
     Asked {
+        approved: Vec::new(),
         service: None,
         confirm: false,
         wait: Waiting::Never,
@@ -69,6 +70,7 @@ async fn a_service_the_stack_does_not_declare_is_refused_by_name() {
     let read = update(
         &ctx,
         Asked {
+            approved: Vec::new(),
             service: Some("not-a-service".to_owned()),
             ..asking()
         },
@@ -140,6 +142,7 @@ async fn an_update_answering_the_offer_it_was_rehearsed_with_goes_ahead() {
     let answered = update(
         &ctx,
         Asked {
+            approved: Vec::new(),
             offer: Some(offer.clone()),
             ..asking()
         },
@@ -155,6 +158,7 @@ async fn an_update_answering_an_offer_that_moved_is_refused() {
     let refused = update(
         &ctx,
         Asked {
+            approved: Vec::new(),
             confirm: true,
             offer: Some("ffffffff".to_owned()),
             ..asking()
@@ -202,6 +206,7 @@ async fn a_confirmed_update_with_nothing_to_move_moves_nothing() {
     let confirmed = update(
         &ctx,
         Asked {
+            approved: Vec::new(),
             confirm: true,
             ..asking()
         },

@@ -79,9 +79,10 @@ pub enum Command {
     Up {
         /// The forms to start, resolved to the union of their closures.
         forms: Vec<String>,
-        /// The offer a rehearsal named to install the parts this build carries that the
-        /// forms hold and this machine has never run, which is the yes to installing them.
-        offer: Option<String>,
+        /// The yes to installing the parts this build carries that the forms hold and this
+        /// machine has never run: the offer a rehearsal named, and every approval their
+        /// readings list, given apart from it.
+        offer: Option<crate::app::engine::InstallsAgreed>,
     },
     /// Bring back what this machine was running, because it has just restarted.
     ///
@@ -122,9 +123,10 @@ pub enum Command {
     Switch {
         /// The forms to switch to, resolved to the union of their closures.
         forms: Vec<String>,
-        /// The offer a rehearsal named to install the parts this build carries that the
-        /// forms hold and this machine has never run, which is the yes to installing them.
-        offer: Option<String>,
+        /// The yes to installing the parts this build carries that the forms hold and this
+        /// machine has never run: the offer a rehearsal named, and every approval their
+        /// readings list, given apart from it.
+        offer: Option<crate::app::engine::InstallsAgreed>,
     },
     /// Restart services without touching the rest.
     Restart(Restarting),

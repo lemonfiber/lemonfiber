@@ -50,7 +50,7 @@ const SWITCH: &str = "switch";
 pub(crate) async fn switch(
     ctx: &Ctx,
     forms: &[String],
-    offer: Option<&str>,
+    agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     // Claimed for the same reason `lifecycle` claims: a switch stops services and
     // starts others, and two of them against one stack interleave a teardown with a
@@ -61,7 +61,7 @@ pub(crate) async fn switch(
     // invocations it runs, because a run waiting behind it is shown that word and
     // "down" would be half of what is in the way.
     let claim = lock::claimed(ctx, SWITCH).await?;
-    let outcome = answered(ctx, forms, offer).await;
+    let outcome = answered(ctx, forms, agreed).await;
     lock::released(claim).await;
     outcome
 }
@@ -71,12 +71,15 @@ pub(crate) async fn switch(
 async fn answered(
     ctx: &Ctx,
     forms: &[String],
-    offer: Option<&str>,
+    agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms)).await?;
-            if let Some(offline) = Box::pin(super::installing::answer(ctx, offline, offer)).await? {
+            let (offer, approved) = super::installing::answering(agreed);
+            if let Some(offline) =
+                Box::pin(super::installing::answer(ctx, offline, offer, approved)).await?
+            {
                 return Ok(super::installing::unstarted(
                     SWITCH,
                     rehearsed.plan,

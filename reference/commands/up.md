@@ -37,6 +37,9 @@ Options:
 
           Without it, a start that would install one asks at a terminal and otherwise starts nothing, saying what is on offer.
 
+      --approve <VALUE@DESTINATION>
+          A privileged shape an install on offer would have a service take, or anything else its reading lists to approve, approved as itself apart from the offer, as `SHAPE@SERVICE`. Once for each
+
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 

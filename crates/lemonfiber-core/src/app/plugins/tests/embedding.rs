@@ -199,6 +199,7 @@ async fn a_failed_install_beside_an_installed_plugin_takes_only_its_own_director
 /// An update of `service`, or of every service where absent, confirmed or only shown.
 fn updating(service: Option<&str>, confirm: bool) -> crate::update::run::Asked {
     crate::update::run::Asked {
+        approved: Vec::new(),
         service: service.map(str::to_owned),
         confirm,
         wait: crate::app::Waiting::Never,

@@ -40,6 +40,7 @@ mod migrating;
 mod notifying;
 mod settling;
 mod sharing;
+mod starting;
 mod viewing;
 mod wishing;
 
@@ -298,6 +299,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         disruptive,
         offer,
         agreed,
+        approved,
         confirm,
         now,
         item,
@@ -312,10 +314,10 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // Starting named services and bringing a form up are different requests
         // rather than one request with an argument, exactly as stopping them and
         // tearing a form down are, and Compose spells both pairs differently.
-        "up" if services.is_empty() => Ok(Command::Up { forms, offer }),
+        "up" if services.is_empty() => starting::starting(action, forms, (offer, approved)),
         "up" => Ok(Command::Start { forms, services }),
         "down" => Ok(Command::stopping(forms, services, wait)),
-        "switch" => Ok(Command::Switch { forms, offer }),
+        "switch" => starting::starting(action, forms, (offer, approved)),
         "restart" => Ok(Command::Restart(Restarting {
             forms,
             services,
@@ -340,7 +342,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // browser agrees to is what it was shown. Which removal is required: one
         // with none named has lost the only part of it that decides what goes.
         "uninstall" => removing(tier, confirm, offer, wait),
-        "update" => Ok(updating(service, confirm, wait, offer.clone())),
+        "update" => Ok(updating(service, confirm, wait, (offer.clone(), approved))),
         "backup" => Ok(Command::Backup { service }),
         // The two reads this surface serves twice, each reaching the same command its
         // own endpoint reaches and widened by the same word the command line widens
@@ -460,13 +462,14 @@ fn updating(
     service: Option<String>,
     confirm: bool,
     wait: Waiting,
-    offer: Option<String>,
+    (offer, approved): (Option<String>, Vec<String>),
 ) -> Command {
     Command::Update(Asked {
         service,
         confirm,
         wait,
         offer,
+        approved,
     })
 }
 
@@ -523,12 +526,20 @@ fn beforehand(action: &str, given: &Arguments) -> Option<Refused> {
     if let Some(refused) = viewing::alongside(action, given) {
         return Some(refused);
     }
-    (action == "up" && given.offer.is_some() && !given.services.is_empty()).then(|| {
-        Refused::Together {
-            action: action.to_owned(),
-            argument: "offer".to_owned(),
-            alongside: "services".to_owned(),
-        }
+    if action != "up" || given.services.is_empty() {
+        return None;
+    }
+    let beside = if given.offer.is_some() {
+        "offer"
+    } else if given.approved.is_empty() {
+        return None;
+    } else {
+        "approved"
+    };
+    Some(Refused::Together {
+        action: action.to_owned(),
+        argument: beside.to_owned(),
+        alongside: "services".to_owned(),
     })
 }
 

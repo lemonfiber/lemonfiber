@@ -3,6 +3,13 @@
   "description": "An install of a part the bundle installs that a start offers, by the plugin and the\noffer its install reads as.",
   "type": "object",
   "properties": {
+    "approvals": {
+      "description": "Every approval its install's reading lists, each given apart from the offer.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "offer": {
       "description": "The name its install's offer goes by, where it could be read.",
       "type": [
@@ -13,6 +20,13 @@
     "plugin": {
       "description": "The plugin the bundle installs, in place of the stack's own service of its id.",
       "type": "string"
+    },
+    "taking": {
+      "description": "Every service its install has take a privileged shape, with what the shape gives.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginTaking.json"
+      }
     },
     "why": {
       "description": "Why its install could not be read, where it could not.",

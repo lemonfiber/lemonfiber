@@ -1,5 +1,11 @@
 {
   "fields": {
+    "approvals": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "offer": {
       "type": [
         "null|string"
@@ -11,6 +17,12 @@
         "string"
       ],
       "required": true
+    },
+    "taking": {
+      "type": [
+        "array[ref:PluginTaking]"
+      ],
+      "required": false
     },
     "why": {
       "type": [

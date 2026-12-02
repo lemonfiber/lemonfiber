@@ -1,5 +1,11 @@
 {
   "fields": {
+    "approvals": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "configured_by": {
       "type": [
         "null|string"
@@ -17,6 +23,12 @@
         "string"
       ],
       "required": true
+    },
+    "taking": {
+      "type": [
+        "array[ref:PluginTaking]"
+      ],
+      "required": false
     }
   },
   "variants": []

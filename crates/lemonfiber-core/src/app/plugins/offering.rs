@@ -238,6 +238,58 @@ pub(super) fn acting(
     Ok(!ctx.dry_run)
 }
 
+/// Who an approval is refused as not asked by, where nothing is on offer.
+const NOTHING_ON_OFFER: &str = "nothing on offer";
+
+/// Whether `approved` is every approval each of `asked` lists, by the plugin whose reading
+/// lists them, and nothing else: what a start or an update answers for the installs it
+/// offers, before any of them is acted on.
+///
+/// # Errors
+///
+/// Where a reading lists an approval `approved` does not give, naming that plugin and each
+/// it was not given, and where an approval names something no reading lists.
+pub(crate) fn all_approved(
+    asked: &[(&str, &[String])],
+    approved: &[String],
+) -> Result<(), Box<Problem>> {
+    for (plugin, listed) in asked {
+        let missing: Vec<&str> = listed
+            .iter()
+            .filter(|pair| !approved.contains(pair))
+            .map(String::as_str)
+            .collect();
+        if !missing.is_empty() {
+            return Err(Box::new(unapproved(plugin, &missing)));
+        }
+    }
+    none_stray(asked, approved)
+}
+
+/// Whether every one of `approved` is an approval one of `asked` lists.
+///
+/// # Errors
+///
+/// Where an approval names something no reading lists.
+pub(crate) fn none_stray(
+    asked: &[(&str, &[String])],
+    approved: &[String],
+) -> Result<(), Box<Problem>> {
+    if let Some(stray) = approved
+        .iter()
+        .find(|given| !asked.iter().any(|(_, listed)| listed.contains(given)))
+    {
+        let plugins: Vec<&str> = asked.iter().map(|(plugin, _)| *plugin).collect();
+        let whose = if plugins.is_empty() {
+            NOTHING_ON_OFFER.to_owned()
+        } else {
+            plugins.join(" or ")
+        };
+        return Err(Box::new(approves_nothing(&whose, stray)));
+    }
+    Ok(())
+}
+
 /// Whether this run acts on an install's or an update's reading, refused as [`acting`]
 /// refuses, and every service that reading has taking a privileged shape. Each grant the
 /// reading names is asked for as `<setting>@<plugin>` beside the rest.

@@ -50,6 +50,9 @@ pub struct Asked {
     /// The offer a rehearsal answered, where the update carries one back: refused where
     /// the steps it would take are no longer those. None acts as without one.
     pub offer: Option<String>,
+    /// Every approval the moves in place on offer list, given apart from the offer, each
+    /// as its install's reading names it.
+    pub approved: Vec<String>,
 }
 
 /// What updating the stack would change, or what a run of it came to.
@@ -179,6 +182,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     if let Some(answered) = asked.offer.as_deref().filter(|answered| *answered != offer) {
         return Err(Box::new(moved(answered, &offer)));
     }
+    moving::unstray(&moving_in, &asked.approved)?;
 
     let guards = if asked.confirm {
         crate::app::plugins::guarding::taken(ctx, &manifest).await
@@ -192,14 +196,17 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         Report::proposed(changes, active, false)
     };
     let moved = if asked.confirm && !ctx.dry_run && report.halted.is_none() {
-        Box::pin(moving::taken(ctx, moving_in)).await
+        Box::pin(moving::taken(ctx, &moving_in, &asked.approved)).await
     } else {
         Vec::new()
     };
     Ok(Report {
         offer,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
+        moves: moving::stated(
+            crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
+            &moving_in,
+        ),
         moved,
         guards,
         ..report

@@ -48,6 +48,8 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         unvetted: None,
         moved: Vec::new(),
         moves: vec![lemonfiber_core::app::plugins::MoveOffered {
+            taking: Vec::new(),
+            approvals: Vec::new(),
             plugin: "jellyfin".to_owned(),
             service: "jellyfin".to_owned(),
             configured_by: None,

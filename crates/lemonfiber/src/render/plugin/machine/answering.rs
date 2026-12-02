@@ -86,7 +86,7 @@ pub(super) fn recipes(declared: &[Recipe]) -> Lines {
 
 /// Every service taking a privileged shape, with what it is given and, before it is
 /// given it, what approving it is written as.
-pub(super) fn taking(taken: &[Taking], acted: bool) -> Lines {
+pub(crate) fn taking(taken: &[Taking], acted: bool) -> Lines {
     let mut lines = Lines::default();
     if taken.is_empty() {
         return lines;

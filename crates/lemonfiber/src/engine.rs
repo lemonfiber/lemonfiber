@@ -5,7 +5,7 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, ReadingLogs, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Outcome, ReadingLogs, Waiting};
 use lemonfiber_core::logs::Line;
 use lemonfiber_core::model::kind::{Kind, LOG, PULL, START};
 use lemonfiber_core::model::Envelope;
@@ -197,13 +197,13 @@ pub(crate) async fn start(
     ctx: &Ctx,
     forms: &[String],
     services: &[String],
-    offer: Option<&str>,
+    agreed: Option<InstallsAgreed>,
     json: bool,
 ) -> ExitCode {
     let command = if services.is_empty() {
         Command::Up {
             forms: forms.to_vec(),
-            offer: offer.map(str::to_owned),
+            offer: agreed,
         }
     } else {
         Command::Start {
@@ -225,7 +225,7 @@ pub(crate) async fn starting(
     ctx: &Ctx,
     forms: &[String],
     services: &[String],
-    offer: Option<String>,
+    agreed: Option<InstallsAgreed>,
     json: bool,
 ) -> ExitCode {
     // Not announced where services are named. The announcement is about what a form
@@ -237,13 +237,13 @@ pub(crate) async fn starting(
             forms: forms.to_vec(),
             offer: None,
         };
-        answered = match answered_installs(ctx, forms, offer, json, unanswered).await {
+        answered = match answered_installs(ctx, forms, agreed, json, unanswered).await {
             Ok(answered) => answered,
             Err(code) => return code,
         };
         announce(ctx, forms, json, Doing::Starting).await;
     }
-    start(ctx, forms, services, answered.as_deref(), json).await
+    start(ctx, forms, services, answered, json).await
 }
 
 /// Announce what stopping would affect, put the question about anything still coming
@@ -285,7 +285,12 @@ pub(crate) async fn switching(
     asked: RawSwitch,
     json: bool,
 ) -> Result<Command, ExitCode> {
-    let RawSwitch { forms, offer } = asked;
+    let RawSwitch {
+        forms,
+        offer,
+        approved,
+    } = asked;
+    let offer = offer.map(|offer| InstallsAgreed { offer, approved });
     let unanswered = Command::Switch {
         forms: forms.clone(),
         offer: None,
@@ -305,10 +310,10 @@ pub(crate) async fn switching(
 async fn answered_installs(
     ctx: &Ctx,
     forms: &[String],
-    offer: Option<String>,
+    offer: Option<InstallsAgreed>,
     json: bool,
     unanswered: Command,
-) -> Result<Option<String>, ExitCode> {
+) -> Result<Option<InstallsAgreed>, ExitCode> {
     if offer.is_some() || ctx.dry_run {
         return Ok(offer);
     }

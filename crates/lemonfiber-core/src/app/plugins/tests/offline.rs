@@ -5,7 +5,7 @@
 use super::embedding::ran;
 use super::fetching::Serving;
 use super::*;
-use crate::app::{Command, Outcome};
+use crate::app::{Command, InstallsAgreed, Outcome};
 use crate::model::LifecycleReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::Reporting;
@@ -63,7 +63,7 @@ async fn up(
 ) -> Result<LifecycleReport, Box<crate::error::Problem>> {
     let up = Command::Up {
         forms: library(),
-        offer,
+        offer: offer.map(InstallsAgreed::to),
     };
     match crate::app::dispatch(up, ctx).await? {
         Outcome::Lifecycle(report) => Ok(*report),
@@ -341,7 +341,13 @@ async fn a_streamed_start_answering_the_offer_installs_and_starts() {
     let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
     assert!(offer.is_some());
 
-    let opened = crate::app::start_progress(&ctx, &library(), &[], offer.as_deref()).await;
+    let opened = crate::app::start_progress(
+        &ctx,
+        &library(),
+        &[],
+        offer.map(InstallsAgreed::to).as_ref(),
+    )
+    .await;
 
     assert!(opened.is_ok(), "{:?}", opened.err());
     assert_eq!(counted(reading(&ctx).await), Some(1));
@@ -461,7 +467,7 @@ async fn switch(
 ) -> Result<LifecycleReport, Box<crate::error::Problem>> {
     let switch = Command::Switch {
         forms: library(),
-        offer,
+        offer: offer.map(InstallsAgreed::to),
     };
     match crate::app::dispatch(switch, ctx).await? {
         Outcome::Lifecycle(report) => Ok(*report),
