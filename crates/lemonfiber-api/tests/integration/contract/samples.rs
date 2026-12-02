@@ -10,6 +10,7 @@ mod installed;
 mod keys;
 mod notifying;
 mod offered;
+mod watched;
 mod watching;
 
 use lemonfiber_core::app::Outcome;
@@ -31,6 +32,7 @@ use built::{
 use configured::the_configuration;
 use installed::what_is_installed;
 use keys::{a_device_key, a_key_claim, a_minted_key, every_device_key, every_key};
+use watched::{a_watcher, an_automation};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -264,6 +266,7 @@ fn serving() -> Vec<Outcome> {
         Outcome::AskableKinds(the_kinds()),
         Outcome::Asked(an_ask()),
         Outcome::Stuck(StuckReport::default()),
+        Outcome::Automations(an_automation()),
         Outcome::Boot(a_boot()),
         Outcome::Watcher(a_watcher()),
         Outcome::Copying(a_copy()),
@@ -696,68 +699,6 @@ fn an_invitation() -> lemonfiber_core::model::Invitation {
             asking: Some(lemonfiber_core::asking::Policy::EverythingWaits),
             filtering: "These limits are a content filter, not a lock".to_owned(),
         }),
-    }
-}
-
-/// A watcher whose entry point's monitor watches the stack's own network, beside a
-/// heartbeat, an operator's monitor and a service nothing watches.
-fn a_watcher() -> lemonfiber_core::model::WatcherReport {
-    use lemonfiber_core::model::{
-        Heartbeat, Unconfigured, WatchPath, WatchState, WatchedTarget, WatcherReport,
-    };
-    use lemonfiber_core::ports::service::{Covers, MonitorKind};
-    WatcherReport {
-        watcher: Some("uptime-kuma".to_owned()),
-        reachable: true,
-        read_at: 1_762_500_300,
-        unreachable_because: None,
-        monitors: vec![
-            WatchedTarget {
-                covers: Some(Covers::EntryPoint("seerr".to_owned())),
-                name: "Requests".to_owned(),
-                kind: MonitorKind::Http,
-                state: WatchState::NotReporting,
-                since: 1_762_500_000,
-                last_reading: Some(1_762_500_000),
-                heartbeat: None,
-                active: true,
-                path: Some(WatchPath::Internal),
-                unconfigured: Some(Unconfigured {
-                    wanted: "the address the household is handed".to_owned(),
-                    watches: "http://seerr:5055".to_owned(),
-                    why: "Set DOMAIN to a domain whose addresses point at this machine".to_owned(),
-                }),
-            },
-            WatchedTarget {
-                covers: Some(Covers::Job("guard".to_owned())),
-                name: "The guard".to_owned(),
-                kind: MonitorKind::Heartbeat,
-                state: WatchState::Up,
-                since: 1_762_500_000,
-                last_reading: Some(1_762_500_280),
-                heartbeat: Some(Heartbeat {
-                    every_s: 60,
-                    grace_s: 60,
-                    last_check_in: Some(1_762_500_280),
-                }),
-                active: true,
-                path: None,
-                unconfigured: None,
-            },
-            WatchedTarget {
-                covers: None,
-                name: "The router".to_owned(),
-                kind: MonitorKind::Ping,
-                state: WatchState::Paused,
-                since: 1_762_400_000,
-                last_reading: None,
-                heartbeat: None,
-                active: false,
-                path: None,
-                unconfigured: None,
-            },
-        ],
-        uncovered: vec![Covers::Service("sonarr".to_owned())],
     }
 }
 

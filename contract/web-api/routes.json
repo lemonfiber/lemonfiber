@@ -80,6 +80,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/automations",
+    "body": false,
+    "kinds": [
+      "automations"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/backups",
     "body": false,
     "kinds": [

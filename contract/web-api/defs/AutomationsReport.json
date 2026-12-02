@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Each automation this stack runs, and none it does not.",
+  "type": "object",
+  "properties": {
+    "automations": {
+      "description": "Each automation, by its kind, its name and its proof.",
+      "type": "array",
+      "items": {
+        "$ref": "Automation.json"
+      }
+    }
+  },
+  "required": [
+    "automations"
+  ]
+}

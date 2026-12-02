@@ -54,6 +54,7 @@ pub mod app_keys;
 pub mod archive;
 pub mod asking;
 pub mod audio;
+pub(crate) mod automations;
 pub mod autostart;
 pub mod backup;
 pub mod bandwidth;

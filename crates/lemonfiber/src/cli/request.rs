@@ -166,8 +166,7 @@ pub enum Request {
     /// and nothing on this machine can tell them apart: the indexers carry nothing for
     /// it, or they carry releases the quality you chose rejects. `--search` asks them.
     Trace(RawTrace),
-    /// Show who is in the household, what each may watch and ask for, and what each
-    /// asked for.
+    /// Show who is in the household, what each may watch and ask for, and what each asked for.
     ///
     /// Everybody the media server holds an account for — including those who have
     /// asked for nothing, and the invitations nobody has taken up yet. Each person
@@ -253,6 +252,8 @@ pub enum Request {
     /// List the items whose downloads are stuck — the landing point for "N stuck", each
     /// named so `lemonfiber trace` follows it on its own.
     Stuck,
+    /// Say each automation running beside the stack, and whether it is proved to work.
+    Automations,
     /// Say when this machine last started, and whether the stack, its tunnel and its
     /// forwarded port came back after it.
     Boot,
@@ -538,8 +539,7 @@ pub enum Request {
     /// overwritten. A restore onto a different data root is refused until
     /// `--repoint` accepts moving it to this machine's.
     ///
-    /// Name an archive, or name nothing and be told which backups this machine has
-    /// kept.
+    /// Name an archive, or name nothing and be told which backups this machine has kept.
     Restore {
         /// The archive to restore from.
         archive: Option<PathBuf>,

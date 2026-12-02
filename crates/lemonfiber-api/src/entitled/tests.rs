@@ -746,3 +746,26 @@ fn a_surface_command_is_nobodys_to_ask_but_the_surfaces() {
         Permitted::This(gather())
     );
 }
+
+/// The automations are the operator's: answered to them and to a key whose scope reaches
+/// reads, refused to a member and to a key scoped to a member.
+#[test]
+fn the_automations_are_read_by_the_operator_and_a_reading_key_alone() {
+    use lemonfiber_core::keys::Scope;
+    for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {
+        assert_eq!(
+            may(&caller, Door::Reading, Command::Automations),
+            Permitted::This(Command::Automations)
+        );
+    }
+    let theirs = key(Scope::Member {
+        id: ASKING.to_owned(),
+        name: "ana".to_owned(),
+    });
+    for caller in [member(), theirs] {
+        assert_eq!(
+            may(&caller, Door::Reading, Command::Automations),
+            Permitted::Nothing
+        );
+    }
+}

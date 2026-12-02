@@ -199,6 +199,8 @@ outcomes! {
     News(crate::news::News) => NEWS_ITEMS,
     /// The items whose downloads are stuck, each linkable to its trace.
     Stuck(StuckReport) => STUCK,
+    /// Each automation the stack runs, with whether it works.
+    Automations(crate::model::AutomationsReport) => AUTOMATIONS,
     /// When this machine last started, and what the run after it came to.
     Boot(crate::model::BootReport) => BOOT,
     /// What one minute's look at a run-and-exit service came to.

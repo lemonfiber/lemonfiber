@@ -117,3 +117,20 @@ pub(crate) fn machine(
     minted_for_every_part(&ctx, "the-key");
     ctx
 }
+
+/// [`machine`], every curator moved in and its adapter, the sync and the media server
+/// running.
+pub(crate) fn running(name: &str, http: std::sync::Arc<lemonfiber_fixtures::http::Fake>) -> Ctx {
+    let mut ctx = machine(name, http, false);
+    for curator in crate::test_support::curators::ALL {
+        curator.moved_in(&ctx);
+    }
+    ctx.seams.engine = std::sync::Arc::new(
+        crate::test_support::contracted_engine(&["sync"])
+            .alongside(crate::test_support::media::running())
+            .alongside(crate::test_support::adapted::running(
+                &crate::test_support::curators::ALL,
+            )),
+    );
+    ctx
+}

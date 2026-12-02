@@ -293,6 +293,7 @@ const fn described(command: &Command) -> Asked {
         Command::History => reads("history"),
         Command::Status { .. } => reads("ps"),
         Command::Stuck => reads("stuck"),
+        Command::Automations => reads("automations"),
         Command::Boot => reads("boot"),
         Command::Watcher => reads("watcher"),
         Command::Copying => reads("copying"),

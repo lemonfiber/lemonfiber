@@ -328,6 +328,14 @@
     "file": false
   },
   {
+    "path": "/api/automations",
+    "parameters": [],
+    "kinds": [
+      "automations"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/boot",
     "parameters": [],
     "kinds": [

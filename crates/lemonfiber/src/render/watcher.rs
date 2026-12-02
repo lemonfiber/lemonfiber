@@ -6,6 +6,10 @@ use lemonfiber_core::ports::service::{Covers, MonitorKind};
 use super::news::moment;
 use super::Lines;
 
+mod automations;
+
+pub(super) use automations::beside;
+
 /// Which part watches, whether it answers, each monitor beside what it covers, and what
 /// nothing watches.
 pub(super) fn watcher(report: &WatcherReport) -> Lines {

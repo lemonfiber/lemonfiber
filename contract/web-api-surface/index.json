@@ -9,6 +9,7 @@
     "askable": "ref:AskableReport",
     "askable-kinds": "ref:AskableKindsReport",
     "asked": "ref:AskedReport",
+    "automations": "ref:AutomationsReport",
     "backup": "ref:BackupReport",
     "bandwidth": "ref:Sharing",
     "beside": "ref:BesideReport",

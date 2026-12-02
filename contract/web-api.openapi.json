@@ -1517,6 +1517,80 @@
           }
         ]
       },
+      "Automation": {
+        "description": "One automation this stack runs.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AutomationKind",
+            "description": "What it does."
+          },
+          "name": {
+            "description": "What runs it, by the service id it runs under.",
+            "type": "string"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether it works."
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "proof"
+        ],
+        "type": "object"
+      },
+      "AutomationKind": {
+        "description": "What an automation does.",
+        "oneOf": [
+          {
+            "const": "cross-seed",
+            "description": "Seeding what is already held to other trackers.",
+            "type": "string"
+          },
+          {
+            "const": "announce",
+            "description": "Grabbing a release from an announce line as it is announced.",
+            "type": "string"
+          },
+          {
+            "const": "quality-sync",
+            "description": "Holding each curator's quality profiles to the preset chosen.",
+            "type": "string"
+          },
+          {
+            "const": "cleanup",
+            "description": "Clearing the library of what nobody watches.",
+            "type": "string"
+          },
+          {
+            "const": "playback-stats",
+            "description": "Counting what is played.",
+            "type": "string"
+          },
+          {
+            "const": "metrics",
+            "description": "Carrying the stack's metrics to a target.",
+            "type": "string"
+          }
+        ]
+      },
+      "AutomationsReport": {
+        "description": "Each automation this stack runs, and none it does not.",
+        "properties": {
+          "automations": {
+            "description": "Each automation, by its kind, its name and its proof.",
+            "items": {
+              "$ref": "#/components/schemas/Automation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "automations"
+        ],
+        "type": "object"
+      },
       "Awaiting": {
         "description": "What an operation with no bound on it is waiting for.\n\nA case rather than a sentence, so what an operation is waiting for is a value\nsomething can be asked about. The words are built from it in one place below;\na phrase carried here instead would be a phrase every later surface had to\nparse back into the fact it came from.",
         "oneOf": [
@@ -25248,6 +25322,9 @@
             "$ref": "#/components/schemas/kind-asked"
           },
           {
+            "$ref": "#/components/schemas/kind-automations"
+          },
+          {
             "$ref": "#/components/schemas/kind-backup"
           },
           {
@@ -25873,6 +25950,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/AskedReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-automations": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AutomationsReport",
             "description": "The payload."
           },
           "host": {
@@ -34554,6 +34671,33 @@
               }
             },
             "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/automations": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-automations"
+                }
+              }
+            },
+            "description": "Answered."
           },
           "default": {
             "content": {

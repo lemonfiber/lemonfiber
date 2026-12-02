@@ -197,6 +197,10 @@ pub const ASKS: &[Reach] = &[
         through: "/api/watcher",
     },
     Reach {
+        request: "automations",
+        through: "/api/automations",
+    },
+    Reach {
         request: "copying",
         through: "/api/copying",
     },

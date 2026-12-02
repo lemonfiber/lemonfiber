@@ -68,6 +68,7 @@
       "/api/askable": "available",
       "/api/askable/kinds": "available",
       "/api/askable/{id}/poster": "available",
+      "/api/automations": "available",
       "/api/backups": "available",
       "/api/bandwidth": "available",
       "/api/boot": "available",
