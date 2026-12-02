@@ -200,6 +200,14 @@ fn the_hand_over_is_answered_on_its_operations_paths_with_what_the_script_says()
     assert!(matches!(used, Answer::Reply(204, _)));
     assert_eq!(super::providers(taken()).0, operation("providers"));
     assert_eq!(super::languages(taken()).0, operation("languages"));
+    let held = SubtitleLanguages {
+        codes: vec!["nl".to_owned()],
+    };
+    let (now_at, now) = super::holding_now(&held);
+    assert_eq!(now_at, operation("held_languages"));
+    assert!(
+        matches!(now, Answer::Reply(200, body) if serde_json::from_str::<SubtitleLanguages>(&body).ok() == Some(held))
+    );
     assert!(!matches!(super::unsupported(), Answer::Reply(..)));
 }
 

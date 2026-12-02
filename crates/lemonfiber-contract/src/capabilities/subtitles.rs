@@ -40,6 +40,8 @@ crate::contract! {
             fn languages(refer languages: &SubtitleLanguages as SubtitleLanguages) -> SubtitleLanguages where since = 1, asks = Asked {
                 languages: SubtitleLanguages { codes: vec![LANGUAGE.to_owned()] },
             };
+            /// The languages it seeks now, in order, writing nothing.
+            fn held_languages() -> SubtitleLanguages where since = 1, asks = Asked {};
             /// Each provider it offers, whether it needs a paid tier or an account, and
             /// where it stands.
             fn providers() -> Vec<SubtitleProvider> where since = 1, asks = Asked {};

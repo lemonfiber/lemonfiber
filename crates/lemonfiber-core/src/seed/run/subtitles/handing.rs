@@ -46,10 +46,7 @@ pub(super) async fn hold_languages(
     rehearsing: bool,
 ) -> Option<crate::seed::State> {
     if rehearsing {
-        return Some(crate::seed::State::WouldWire {
-            yours: None,
-            ours: Some(listed(&profile.codes)),
-        });
+        return Some(rehearsed(finder, profile).await);
     }
     match finder.languages(profile).await {
         Ok(before) if before == *profile => Some(crate::seed::State::AlreadyWired),
@@ -58,6 +55,24 @@ pub(super) async fn hold_languages(
         Err(failure) => Some(super::unreached(&failure)),
     }
 }
+
+/// What holding `finder` to `profile` would change, read without writing: what it holds
+/// now beside `profile`, `not told` where it cannot say.
+async fn rehearsed(finder: &dyn fetch::Fills, profile: &SubtitleLanguages) -> crate::seed::State {
+    let held = match finder.held_languages().await {
+        Ok(held) if held == *profile => return crate::seed::State::AlreadyWired,
+        Ok(held) => listed(&held.codes),
+        Err(Failure::Unsupported { .. }) => NOT_TOLD.to_owned(),
+        Err(failure) => return super::unreached(&failure),
+    };
+    crate::seed::State::WouldWire {
+        yours: Some(held),
+        ours: Some(listed(&profile.codes)),
+    }
+}
+
+/// What a rehearsal shows a finder holding where it cannot say which languages it holds.
+const NOT_TOLD: &str = "not told";
 
 /// Hand `finder` every provider it offers that needs neither a paid tier nor an account,
 /// and those needing an account that `opted` names, never one needing a paid tier, less

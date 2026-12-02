@@ -34,6 +34,11 @@ impl Finding for Upstream {
             codes: vec![HELD_LANGUAGE.to_owned()],
         })
     }
+    async fn held_languages(&self) -> Result<SubtitleLanguages, Failure> {
+        Ok(SubtitleLanguages {
+            codes: vec![HELD_LANGUAGE.to_owned()],
+        })
+    }
     async fn providers(&self) -> Result<Vec<SubtitleProvider>, Failure> {
         Ok(providers())
     }
@@ -165,6 +170,9 @@ impl Finding for WatchingNothing {
         &self,
         _languages: &SubtitleLanguages,
     ) -> Result<SubtitleLanguages, Failure> {
+        Ok(SubtitleLanguages::default())
+    }
+    async fn held_languages(&self) -> Result<SubtitleLanguages, Failure> {
         Ok(SubtitleLanguages::default())
     }
     async fn providers(&self) -> Result<Vec<SubtitleProvider>, Failure> {

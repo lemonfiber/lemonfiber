@@ -99,6 +99,9 @@
     "/lemonfiber/subtitles.fetch/v1/forget": {
       "$ref": "operations/forget.json"
     },
+    "/lemonfiber/subtitles.fetch/v1/held_languages": {
+      "$ref": "operations/held_languages.json"
+    },
     "/lemonfiber/subtitles.fetch/v1/languages": {
       "$ref": "operations/languages.json"
     },

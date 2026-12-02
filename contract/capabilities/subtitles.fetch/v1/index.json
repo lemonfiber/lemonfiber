@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "subtitles.fetch/v1/openapi.json",
-      "sha256": "fa13dad34b37bc92ffc535b1d266ff402f5ac1e9ad303ab3ab14e45e56c06d9a"
+      "sha256": "93aa9d41db0069b9350e74d26e2ea135a5afcc4527dffe413c232797165ee22d"
     },
     {
       "path": "subtitles.fetch/v1/operations/watching.json",
@@ -16,6 +16,10 @@
     {
       "path": "subtitles.fetch/v1/operations/languages.json",
       "sha256": "0532e767d659f39c5df3fbd6dab667f54beb0d947550f3cbcd5238403d3a0cfb"
+    },
+    {
+      "path": "subtitles.fetch/v1/operations/held_languages.json",
+      "sha256": "f7a878001769a192875a6de1615a3fea1eee0a27c7b851ca61920bebbec598b1"
     },
     {
       "path": "subtitles.fetch/v1/operations/providers.json",
@@ -51,7 +55,7 @@
     },
     {
       "path": "subtitles.fetch/v1/conformance.json",
-      "sha256": "48b6241f7c5f8c64bb95e5d7f01efa800f9aaa97ff76b53d89ab39b8de7a9bac"
+      "sha256": "f4306bab7c231873e9238a67585c25ba3e446af0b473df1a1d7270366f302427"
     }
   ],
   "major": 1

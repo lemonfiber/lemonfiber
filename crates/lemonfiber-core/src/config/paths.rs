@@ -38,8 +38,7 @@ pub const PLUGINS: &str = "plugins.json";
 /// outside its contract, named once for the reason the install record's is.
 pub(crate) const NONCONFORMING: &str = "nonconforming.json";
 
-/// The directory kept for each installed plugin: its manifest and the starting files of
-/// its run proofs.
+/// The directory kept for each installed plugin: its manifest and its run proofs' starting files.
 pub const STARTING_KEPT: &str = "plugin-starting";
 
 /// The file name of the verdicts the doctor keeps for installed plugins' run proofs.

@@ -154,6 +154,10 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
         held.map(|held| held.codes).ok(),
         Some(vec![subtitles::HELD_LANGUAGE.to_owned()])
     );
+    assert_eq!(
+        upstream.held_languages().await.map(|held| held.codes).ok(),
+        Some(vec![subtitles::HELD_LANGUAGE.to_owned()])
+    );
     assert_eq!(providers, subtitles::providers());
     assert!(providers.iter().any(|one| one.paid) && providers.iter().any(|one| one.account));
     assert!(upstream
@@ -211,6 +215,10 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         .languages(&SubtitleLanguages {
             codes: vec!["en".to_owned()],
         })
+        .await
+        .is_ok_and(|held| held.codes.is_empty()));
+    assert!(WatchingNothing
+        .held_languages()
         .await
         .is_ok_and(|held| held.codes.is_empty()));
     assert!(WatchingNothing

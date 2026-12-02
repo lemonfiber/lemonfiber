@@ -41,6 +41,7 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
                 })
                 .await
         ),
+        format!("{:?}", finder.held_languages().await),
         format!("{:?}", finder.providers().await),
         format!(
             "{:?}",

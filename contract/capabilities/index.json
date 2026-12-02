@@ -93,8 +93,8 @@
         1
       ],
       "openapi": "subtitles.fetch/v1/openapi.json",
-      "operations": 10,
-      "sha256": "3e707bd0209f551db144174ac793d75ec6644113fe5a893b679a588bc42a3aa6"
+      "operations": 11,
+      "sha256": "61ae9dd5a69c0f50f20525cf6ea62228f3fcf293bd0d4131ae01aaef9c138111"
     },
     {
       "capability": "request.intake",

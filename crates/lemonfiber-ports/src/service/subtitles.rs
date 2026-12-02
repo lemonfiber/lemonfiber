@@ -272,6 +272,13 @@ pub trait Finding: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses.
     async fn languages(&self, languages: &SubtitleLanguages) -> Result<SubtitleLanguages, Failure>;
 
+    /// The languages the finder seeks now, in their order, read without changing them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses.
+    async fn held_languages(&self) -> Result<SubtitleLanguages, Failure>;
+
     /// Each provider the finder offers.
     ///
     /// # Errors

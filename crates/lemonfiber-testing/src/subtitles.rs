@@ -131,6 +131,19 @@ pub fn holding_languages(held: &SubtitleLanguages) -> (&'static str, Answer) {
     languages(answered(held))
 }
 
+/// The route answering `subtitles.fetch`'s `held_languages` with `answer`.
+#[must_use]
+pub fn held_languages(answer: Answer) -> (&'static str, Answer) {
+    (operation("held_languages"), answer)
+}
+
+/// The route answering `subtitles.fetch`'s `held_languages` with `held`, the profile held
+/// now.
+#[must_use]
+pub fn holding_now(held: &SubtitleLanguages) -> (&'static str, Answer) {
+    held_languages(answered(held))
+}
+
 /// The route answering `subtitles.fetch`'s `providers` with `answer`.
 #[must_use]
 pub fn providers(answer: Answer) -> (&'static str, Answer) {

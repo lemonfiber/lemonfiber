@@ -6,6 +6,7 @@
     {"asked":{"which":"tv"},"case":"watching-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"watching","since":0},
     {"asked":{"watched":{"api_key":"{minted}","host":"conformance-curator","port":58989,"which":"tv"}},"case":"watch-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"watch","since":0},
     {"asked":{"languages":{"codes":["en"]}},"case":"languages-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"languages","since":1},
+    {"asked":{},"case":"held_languages-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"held_languages","since":1},
     {"asked":{},"case":"providers-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"providers","since":1},
     {"asked":{"chosen":{"names":[]}},"case":"use_providers-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_providers","since":1},
     {"asked":{"item":{"id":0,"which":"tv"}},"case":"fetch-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"fetch","since":1},
