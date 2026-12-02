@@ -60,12 +60,12 @@ jobs:
         run: |
           set -euo pipefail
           gh release download "$TAG" \
-            --repo "${{ github.repository }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --pattern 'lemonfiber-installer.sh' \
             --output installer.sh
           test -s installer.sh
           gh release download "$TAG" \
-            --repo "${{ github.repository }}" \
+            --repo "$GITHUB_REPOSITORY" \
             --pattern 'lemonfiber-installer.ps1' \
             --output installer.ps1
           test -s installer.ps1
