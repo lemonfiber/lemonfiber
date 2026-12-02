@@ -79,8 +79,7 @@ impl Open {
 /// one declared, and each file within one that is a directory.
 #[must_use]
 pub fn guarded(paths: &Paths) -> Vec<Guarded> {
-    crate::stored::EVERY
-        .iter()
+    crate::stored::every()
         .filter(|entry| entry.secret && entry.accessor != THE_SERVICES_OWN)
         .flat_map(|entry| {
             let at = (entry.at)(paths);

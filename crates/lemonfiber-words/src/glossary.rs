@@ -294,6 +294,12 @@ pub const TERMS: &[Term] = &[
         "Where it is not set, the services run in the group of whoever owns the stack's \
              directory.",
     ),
+    Term::new(
+        "ISO",
+        "The standards body whose ISO 639-1 list gives each language a two-letter code, such \
+                as en for English or nl for Dutch. The household's subtitle languages are \
+                written in those codes.",
+    ),
 ];
 
 /// Every word this product explains, for somebody who asked what there is to ask

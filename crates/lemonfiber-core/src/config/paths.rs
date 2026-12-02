@@ -237,20 +237,6 @@ impl Paths {
         self.config.join("acknowledged.json")
     }
 
-    /// The operator's quality choice: which preset is in force, globally and per
-    /// media type. Kept with configuration so a backup carries it, and so a later
-    /// run applies the same choice rather than falling back to the default.
-    #[must_use]
-    pub fn quality(&self) -> PathBuf {
-        self.config.join(QUALITY)
-    }
-
-    /// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
-    #[must_use]
-    pub fn quality_sync(&self) -> PathBuf {
-        self.config.join(QUALITY_SYNC)
-    }
-
     /// The operator's notification choice: which appetite is in force, and the
     /// individual events they set apart from it. Kept with configuration for the
     /// same reasons the quality choice is — a backup carries it, and a later run
@@ -545,6 +531,7 @@ impl Paths {
 mod household;
 mod machine;
 mod notifying;
+mod wiring;
 
 #[cfg(test)]
 mod tests;

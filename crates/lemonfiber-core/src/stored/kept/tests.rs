@@ -1,4 +1,4 @@
-use super::EVERY;
+use super::every;
 
 /// The layout's own source, every file of it, read at compile time.
 ///
@@ -10,7 +10,8 @@ const LAYOUT: &str = concat!(
     include_str!("../../config/paths.rs"),
     include_str!("../../config/paths/household.rs"),
     include_str!("../../config/paths/machine.rs"),
-    include_str!("../../config/paths/notifying.rs")
+    include_str!("../../config/paths/notifying.rs"),
+    include_str!("../../config/paths/wiring.rs")
 );
 
 /// Every location the layout names, by the accessor that names it.
@@ -42,7 +43,7 @@ fn every_place_the_layout_names_is_disclosed() {
         "the layout was read as naming {counted} places, which means this is reading the \
          wrong file and is about to agree with itself"
     );
-    let disclosed: Vec<&str> = EVERY.iter().map(|entry| entry.accessor).collect();
+    let disclosed: Vec<&str> = every().map(|entry| entry.accessor).collect();
     let unsaid: Vec<&&str> = places
         .iter()
         .filter(|place| !disclosed.contains(place))
@@ -59,8 +60,7 @@ fn every_place_the_layout_names_is_disclosed() {
 #[test]
 fn nothing_is_disclosed_that_the_layout_no_longer_names() {
     let places = located();
-    let gone: Vec<&str> = EVERY
-        .iter()
+    let gone: Vec<&str> = every()
         .map(|entry| entry.accessor)
         .filter(|accessor| !places.contains(accessor))
         .collect();
@@ -72,8 +72,7 @@ fn nothing_is_disclosed_that_the_layout_no_longer_names() {
 
 #[test]
 fn every_entry_is_named_something_and_says_why_it_is_kept() {
-    let silent: Vec<&str> = EVERY
-        .iter()
+    let silent: Vec<&str> = every()
         .filter(|entry| {
             entry.what.split_whitespace().count() < 2 || entry.why.split_whitespace().count() < 8
         })

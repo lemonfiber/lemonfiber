@@ -66,11 +66,7 @@ impl Finding for Upstream {
         }])
     }
     async fn placed(&self, item: SubtitledItem) -> Result<Vec<SubtitlePlacement>, Failure> {
-        Ok(if item.which == Kind::Tv {
-            vec![placement()]
-        } else {
-            Vec::new()
-        })
+        Ok(placed(&item))
     }
     async fn flag(&self, flag: &SubtitleFlag) -> Result<SubtitleFlagged, Failure> {
         self.tell(format!("flag {flag:?}"));
@@ -84,6 +80,16 @@ impl Finding for Upstream {
     async fn forget(&self, item: SubtitledItem) -> Result<(), Failure> {
         self.tell(format!("forget {item:?}"));
         Ok(())
+    }
+}
+
+/// What the upstream placed for `item`: one subtitle for an item of television, nothing
+/// for anything else.
+fn placed(item: &SubtitledItem) -> Vec<SubtitlePlacement> {
+    if item.which == Kind::Tv {
+        vec![placement()]
+    } else {
+        Vec::new()
     }
 }
 

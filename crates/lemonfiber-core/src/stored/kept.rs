@@ -41,7 +41,7 @@ mod every;
 mod outside;
 mod roots;
 
-pub use every::EVERY;
+pub use every::every;
 pub use outside::beside;
 pub(super) use roots::roots;
 
