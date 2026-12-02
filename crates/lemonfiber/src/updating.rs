@@ -15,10 +15,7 @@ use lemonfiber_core::update::run::{Asked, Report};
 
 use crate::exit::settled;
 use crate::installing::{approving, is_yes};
-use crate::keyboard::{Console, Keyboard};
-use crate::prompt::Answers as _;
 use crate::render::Lines;
-use crate::setup::Surface as _;
 
 /// What is put to the operator once the steps an update would take are shown.
 pub(crate) const ASK_TO_UPDATE: &str = "Take these steps now? [y/N]";
@@ -38,26 +35,15 @@ pub(crate) enum Agreed {
     No,
 }
 
-/// The update `asked` names, answered at the terminal where there is one and nothing of
-/// the answer was typed.
+/// The update `asked` names, answered at `ask` where `interactive` says there is one to
+/// ask and nothing of the answer was typed.
 ///
 /// A rehearsal that is refused is answered as the update typed, which says why.
 ///
 /// # Errors
 ///
 /// The code to exit with where the operator took nothing, once the rehearsal is shown.
-pub(crate) async fn updating(ctx: &Ctx, asked: Asked, json: bool) -> Result<Command, ExitCode> {
-    let interactive = !json && !ctx.dry_run && Console.interactive();
-    answered(ctx, asked, interactive, &|question| Keyboard.ask(question)).await
-}
-
-/// The update `asked` names, answered at `ask` where `interactive` says there is one to
-/// ask and nothing of the answer was typed.
-///
-/// # Errors
-///
-/// As [`updating`].
-async fn answered(
+pub(crate) async fn answered(
     ctx: &Ctx,
     asked: Asked,
     interactive: bool,

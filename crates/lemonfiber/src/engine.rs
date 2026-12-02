@@ -326,6 +326,21 @@ async fn answered_installs(
     }
 }
 
+/// The update `asked` names, answered at the terminal where there is one and nothing of
+/// the answer was typed.
+///
+/// # Errors
+///
+/// The code to exit with where the operator took nothing, once the rehearsal is shown.
+pub(crate) async fn updating(
+    ctx: &Ctx,
+    asked: lemonfiber_core::update::run::Asked,
+    json: bool,
+) -> Result<Command, ExitCode> {
+    let interactive = !json && !ctx.dry_run && Console.interactive();
+    crate::updating::answered(ctx, asked, interactive, &|question| Keyboard.ask(question)).await
+}
+
 /// A start answering nothing, which writes and starts nothing and says what is on offer.
 async fn unstarted(ctx: &Ctx, unanswered: Command, json: bool) -> ExitCode {
     match dispatch(unanswered, ctx).await {

@@ -352,7 +352,7 @@ async fn main() -> ExitCode {
         // has already refused a run that named neither — which is the only place
         // somebody can be told what the two objects are while they are still typing.
         Request::Update { object } => match translate::moving(object) {
-            Command::Update(asked) => taken!(updating::updating(&ctx, asked, cli.json).await),
+            Command::Update(asked) => taken!(engine::updating(&ctx, asked, cli.json).await),
             other => other,
         },
         Request::Backup { service } => Command::Backup { service },
