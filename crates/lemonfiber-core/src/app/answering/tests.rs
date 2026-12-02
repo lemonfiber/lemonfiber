@@ -52,6 +52,7 @@ fn reading() -> Vec<(Command, Kind)> {
             kind::TRACE,
         ),
         (Command::Stuck, kind::STUCK),
+        (Command::Automations, kind::AUTOMATIONS),
         (
             Command::ConfigGet {
                 key: "DATA_ROOT".to_owned(),
