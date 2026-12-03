@@ -27,13 +27,20 @@ pub(crate) enum Skipped {
     },
 }
 
-/// What lemonfiber keeps of the subtitle providers.
+/// What lemonfiber keeps of the subtitle providers and of the watched curators' libraries.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Kept {
     /// Each provider left out of use, by name.
     #[serde(default)]
     pub(crate) skipped: BTreeMap<String, Skipped>,
+    /// When the watched curators' libraries were last read, in whole Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) libraries_read: Option<u64>,
+    /// Each watched curator's library as it was last read, by the finder's id, then the
+    /// curator's.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) libraries: BTreeMap<String, BTreeMap<String, super::forgetting::Library>>,
 }
 
 /// Hold `finder` to the household's languages: the setting's codes, or none while it is

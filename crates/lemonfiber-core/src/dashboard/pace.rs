@@ -68,6 +68,12 @@ pub(crate) const VPN_EVERY: Duration = Duration::from_secs(5 * 60);
 /// only as often as the operator's setting says.
 pub(crate) const HEALED_EVERY: Duration = Duration::from_secs(60);
 
+/// How often the guard asks whether the curators' libraries are due to be read for the
+/// subtitles of what they no longer hold.
+///
+/// Each minute; the pass itself reads the libraries only as often as its own settling says.
+pub(crate) const FORGOTTEN_EVERY: Duration = Duration::from_secs(60);
+
 /// A panel, or the forwarded port's pass, read at a pace of its own rather than on
 /// every refresh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -88,13 +94,15 @@ pub(crate) enum Paced {
     Forwarded,
     /// The queue, healed at its own pace.
     Healed,
+    /// The subtitles of what a curator no longer holds, forgotten at their own pace.
+    Forgotten,
     /// The guard's check-in to its heartbeat in the outside watcher.
     CheckedIn,
 }
 
 impl Paced {
     /// Every paced panel.
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Queues,
         Self::FreeSpace,
         Self::Hardlink,
@@ -103,6 +111,7 @@ impl Paced {
         Self::Vpn,
         Self::Forwarded,
         Self::Healed,
+        Self::Forgotten,
         Self::CheckedIn,
     ];
 
@@ -117,6 +126,7 @@ impl Paced {
             Self::Vpn => VPN_EVERY,
             Self::Forwarded => crate::app::forwarding::EVERY,
             Self::Healed => HEALED_EVERY,
+            Self::Forgotten => FORGOTTEN_EVERY,
             Self::CheckedIn => Duration::from_secs(crate::app::watcher::covering::GUARD.every_s),
         }
     }

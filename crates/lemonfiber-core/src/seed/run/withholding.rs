@@ -112,3 +112,10 @@ pub(crate) fn read_managed(
     .numbered(crate::app::targets::ordinals(ctx));
     Ok((manifest.services, installed, fillers))
 }
+
+/// Who fills each ask as a seed pass settles it, less every service the operator keeps
+/// unmanaged: nothing where the stack or the record of what is installed will not read,
+/// since a pass acting outside a seed then cannot tell what it may act on.
+pub(crate) fn settled_fillers(ctx: &crate::app::Ctx) -> Option<crate::wiring::Fillers> {
+    read_managed(ctx).ok().map(|(_, _, fillers)| fillers)
+}
