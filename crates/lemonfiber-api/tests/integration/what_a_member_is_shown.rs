@@ -28,6 +28,8 @@ fn the_film() -> ItemDetail {
                 backdrop: true,
                 ..Holds::default()
             },
+            reference: None,
+            episode: None,
         },
         overview: None,
         minutes: None,

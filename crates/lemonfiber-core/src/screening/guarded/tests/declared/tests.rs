@@ -164,6 +164,8 @@ fn each_location_built_from_its_template_is_where_the_door_locates_the_item() {
             backdrop: true,
             plays: true,
         },
+        reference: None,
+        episode: None,
     };
     let door = Door::At {
         base: DOOR.to_owned(),

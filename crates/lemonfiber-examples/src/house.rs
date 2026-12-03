@@ -70,6 +70,8 @@ fn held() -> ItemDetail {
                 backdrop: true,
                 ..Holds::default()
             },
+            reference: None,
+            episode: None,
         },
         overview: Some("A girl searches for the dragon she raised.".to_owned()),
         minutes: Some(15),

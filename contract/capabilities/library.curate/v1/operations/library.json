@@ -92,6 +92,14 @@
                       "description": "Whether the service is monitoring it — an unmonitored item is one nobody asked\nfor, the first of the stages a trace tells apart.",
                       "type": "boolean"
                     },
+                    "reference": {
+                      "description": "Its catalogue reference, its `TheTVDB` id for a series and its `TMDB` id for a film,\nfrom minor 8; none where the service holds none.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
                     "title": {
                       "description": "The item's title, as a person would name it.",
                       "type": "string"

@@ -121,8 +121,8 @@ pub use requests::{
 };
 pub use scoring::{CustomFormat, CustomFormats, FormatScore, Matched, Scored, ScoredProfile};
 pub use screening::{
-    EpisodeDetail, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium, Picture,
-    Screening, SeasonDetail, PICTURE_MOST, PLAYER,
+    EpisodeDetail, EpisodeNumbers, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium,
+    Picture, Screening, SeasonDetail, PICTURE_MOST, PLAYER,
 };
 pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};

@@ -40,6 +40,8 @@ fn title(seasons: Vec<SeasonDetail>) -> ItemDetail {
             year: None,
             medium: Medium::Series,
             holds: Holds::default(),
+            reference: None,
+            episode: None,
         },
         overview: None,
         minutes: None,

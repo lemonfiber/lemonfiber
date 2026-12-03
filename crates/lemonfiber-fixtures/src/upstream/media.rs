@@ -33,6 +33,8 @@ fn item(id: &str) -> Item {
             backdrop: false,
             plays: true,
         },
+        reference: None,
+        episode: None,
     }
 }
 

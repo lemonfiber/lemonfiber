@@ -37,6 +37,29 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "EpisodeNumbers": {
+                  "additionalProperties": false,
+                  "description": "Where one episode falls in its series.",
+                  "properties": {
+                    "number": {
+                      "description": "Its number in that season.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "season": {
+                      "description": "The season it is in.",
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "season",
+                    "number"
+                  ],
+                  "type": "object"
+                },
                 "Holds": {
                   "additionalProperties": false,
                   "description": "What the media server holds for one item: its pictures, and whether it streams.",
@@ -65,6 +88,17 @@
                   "additionalProperties": false,
                   "description": "One thing the household holds, as the server holds it.",
                   "properties": {
+                    "episode": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/EpisodeNumbers"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where an episode falls in its series, from minor 8; none for anything else and where\nthe server does not say."
+                    },
                     "holds": {
                       "$ref": "#/$defs/Holds",
                       "description": "What the server holds for it."
@@ -76,6 +110,14 @@
                     "medium": {
                       "$ref": "#/$defs/Medium",
                       "description": "Which of the kinds this product deals in it is."
+                    },
+                    "reference": {
+                      "description": "Its catalogue reference, from minor 8: its `TMDB` id for a film, its `TheTVDB` id for\na series and its series' `TheTVDB` id for an episode; none where the server holds none.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
                     },
                     "title": {
                       "description": "What it is called, in the words the server holds it under.",

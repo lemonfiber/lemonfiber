@@ -209,6 +209,26 @@ pub struct Item {
     pub medium: Medium,
     /// What the server holds for it.
     pub holds: Holds,
+    /// Its catalogue reference, from minor 8: its `TMDB` id for a film, its `TheTVDB` id for
+    /// a series and its series' `TheTVDB` id for an episode; none where the server holds none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<i64>,
+    /// Where an episode falls in its series, from minor 8; none for anything else and where
+    /// the server does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode: Option<EpisodeNumbers>,
+}
+
+/// Where one episode falls in its series.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct EpisodeNumbers {
+    /// The season it is in.
+    pub season: u32,
+    /// Its number in that season.
+    pub number: u32,
 }
 
 /// What the media server holds for one item: its pictures, and whether it streams.

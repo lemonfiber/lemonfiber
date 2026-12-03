@@ -28,6 +28,10 @@ pub struct FoundItem {
     /// any of them, from minor 7; none where it does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub has_file: Option<bool>,
+    /// Its catalogue reference, its `TheTVDB` id for a series and its `TMDB` id for a film,
+    /// from minor 8; none where the service holds none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<i64>,
 }
 
 /// One notable event in an item's history: what happened and when. The forward-moving
