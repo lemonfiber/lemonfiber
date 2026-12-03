@@ -372,11 +372,11 @@ async fn a_run_the_engine_could_not_make_is_unproven_naming_why() {
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_run_whose_starting_files_are_refused_is_unproven_and_never_made() {
     let source = Scratch::new("program-linked");
     let _ = std::fs::create_dir_all(source.join("config"));
-    #[cfg(unix)]
     let _ = std::os::unix::fs::symlink("/etc", source.join("config/qualitysync"));
     let program = Proving::exiting(0, "v8.7.3 (");
     let Some(placed) = placed(RUNNING) else {
@@ -397,11 +397,8 @@ async fn a_run_whose_starting_files_are_refused_is_unproven_and_never_made() {
         &lemonfiber_fixtures::ports::Chance::cycling(),
     )
     .await;
-    #[cfg(unix)]
-    {
-        assert!(matches!(came, Came::Unproven(why) if why.contains("is a link")));
-        assert!(program.asked().is_empty());
-    }
+    assert!(matches!(came, Came::Unproven(why) if why.contains("is a link")));
+    assert!(program.asked().is_empty());
 }
 
 #[test]

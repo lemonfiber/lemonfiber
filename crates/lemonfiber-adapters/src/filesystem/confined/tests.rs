@@ -157,11 +157,10 @@ fn a_write_that_failed_part_way_is_said_in_the_platforms_words() {
 }
 
 /// A file or a directory reached through no link lies plainly beneath; one not there
-/// yet is absent; one outside, or reached through a link at its name or on the way, has
-/// escaped.
+/// yet is absent; one outside has escaped.
 #[test]
 fn a_mount_source_lies_beneath_only_through_no_link() {
-    let (dir, owned, operator) = owned();
+    let (_dir, owned, operator) = owned();
     let _ = std::fs::create_dir_all(owned.join("cache").join("deep"));
     assert_eq!(Disk.lies(&owned.join("kept.yml"), &owned), Lying::Plain);
     assert_eq!(
@@ -180,23 +179,28 @@ fn a_mount_source_lies_beneath_only_through_no_link() {
         Disk.lies(&owned.join("..").join("x"), &owned),
         Lying::Escaped
     );
-    #[cfg(unix)]
-    {
-        let _ = std::os::unix::fs::symlink(dir.join("config"), owned.join("linked"));
-        let _ = std::os::unix::fs::symlink(&operator, owned.join("pointer"));
-        assert_eq!(Disk.lies(&owned.join("linked"), &owned), Lying::Escaped);
-        assert_eq!(
-            Disk.lies(&owned.join("linked").join("stand-in"), &owned),
-            Lying::Escaped
-        );
-        assert_eq!(Disk.lies(&owned.join("pointer"), &owned), Lying::Escaped);
-        assert_eq!(
-            Disk.lies(&owned.join("x".repeat(300)), &owned),
-            Lying::Escaped,
-            "a name nothing can be looked up by is not one that lies plainly beneath"
-        );
-    }
     assert_eq!(Disk.lies(&owned, &owned), Lying::Plain);
+}
+
+/// A mount source reached through a link at its name or on the way has escaped, and so
+/// has a name nothing can be looked up by.
+#[cfg(unix)]
+#[test]
+fn a_mount_source_reached_through_a_link_has_escaped() {
+    let (dir, owned, operator) = owned();
+    let _ = std::os::unix::fs::symlink(dir.join("config"), owned.join("linked"));
+    let _ = std::os::unix::fs::symlink(&operator, owned.join("pointer"));
+    assert_eq!(Disk.lies(&owned.join("linked"), &owned), Lying::Escaped);
+    assert_eq!(
+        Disk.lies(&owned.join("linked").join("stand-in"), &owned),
+        Lying::Escaped
+    );
+    assert_eq!(Disk.lies(&owned.join("pointer"), &owned), Lying::Escaped);
+    assert_eq!(
+        Disk.lies(&owned.join("x".repeat(300)), &owned),
+        Lying::Escaped,
+        "a name nothing can be looked up by is not one that lies plainly beneath"
+    );
 }
 
 /// A file written is made with every directory missing above it, and held to the mode
