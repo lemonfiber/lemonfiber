@@ -7,11 +7,14 @@
 //!
 //! The stack is the one `lemonfiber-bundled` assembles and carries from the bundle,
 //! whose build refuses one the runtime's own parser does not read; this build holds
-//! the app to the wire version this binary serves, and stages it for embedding without
-//! the files its tree keeps for itself.
+//! the app to the wire version this binary serves and to the commit the core pins for
+//! it, and stages it for embedding without the files its tree keeps for itself.
 
 use std::path::{Path, PathBuf};
 use std::process::exit;
+
+#[path = "build/app.rs"]
+mod app;
 
 /// Where the embedded app lives, from the workspace root.
 const APP: &str = "assets/web";
@@ -31,6 +34,7 @@ include!("../lemonfiber-core/src/frontend/kept.rs");
 
 fn main() {
     app_speaks_this_version();
+    app_as_pinned();
     app_staged();
 }
 
@@ -94,6 +98,62 @@ fn app_speaks_this_version() {
             "browser in front of a server that answers it in another language.",
         ]);
     }
+}
+
+/// Refuse to embed an app that cannot be shown to be exactly the commit the core pins
+/// for it, file for file as it would be embedded. An app that cannot be compared is not
+/// embedded either; an empty directory is no app, and passes.
+fn app_as_pinned() {
+    let root = workspace_root();
+    let app = Path::new(APP);
+    for watched in app::watched(&root, app) {
+        println!("cargo::rerun-if-changed={}", watched.display());
+    }
+    let why = match app::as_committed(&root, app, kept_by_the_tree) {
+        Ok(app::Checked::Empty | app::Checked::AsCommitted) => return,
+        Err(app::Unchecked::Unread(why)) => vec![format!("It cannot be read: {why}")],
+        Err(app::Unchecked::NoGit(why)) => vec![
+            format!("`git` cannot be run to compare it with its commit: {why}"),
+            "An app that cannot be compared is not embedded. Install git, or empty".to_owned(),
+            format!("{APP} to build with no app."),
+        ],
+        Err(app::Unchecked::NoCheckout(why)) => vec![
+            format!("It is not a checkout of its own, so it has no commit to compare with: {why}"),
+            format!(
+                "Run `git submodule update --init {APP}`, or empty {APP} to build with no app."
+            ),
+        ],
+        Err(app::Unchecked::NoPin(why)) => vec![
+            format!("Which commit it must be is unknown: {why}"),
+            format!("Build from a checkout of the core, or empty {APP} to build with no app."),
+        ],
+        Err(app::Unchecked::Unanswered(why)) => {
+            vec![format!("git could not compare it with its commit: {why}")]
+        }
+        Err(app::Unchecked::NotPinned {
+            pinned,
+            checked_out,
+        }) => vec![
+            format!("{checked_out} is checked out there, and the core pins {pinned}."),
+            format!(
+                "Run `git submodule update {APP}` to check the pin out, or `git add {APP}` to pin"
+            ),
+            "the commit checked out.".to_owned(),
+        ],
+        Err(app::Unchecked::Differs(differs)) => {
+            let mut why = vec!["Its files are not the commit's:".to_owned()];
+            why.extend(differs.into_iter().map(|one| format!("  {one}")));
+            why.push(format!("Run `git -C {APP} status` to see what changed."));
+            why
+        }
+    };
+    let mut lines = vec![
+        "the app this build would embed is not shown to be the commit the core pins".to_owned(),
+        String::new(),
+        format!("App: {}", root.join(APP).display()),
+    ];
+    lines.extend(why);
+    refuse(&lines.iter().map(String::as_str).collect::<Vec<_>>());
 }
 
 /// Copy the app into this build's output without a file its tree keeps for itself or
