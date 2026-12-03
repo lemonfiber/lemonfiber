@@ -113,6 +113,12 @@
         "why": "So a sync that has not run yet is told from one that failed, and a curator something else writes from one that drifted."
       },
       {
+        "at": "/srv/lemonfiber/subtitles.json",
+        "secret": false,
+        "what": "which subtitle providers are left out",
+        "why": "Each provider a subtitle finder is left without, because it refused the credential the finder holds for it or turned the finder away for asking too often, and until when, so a later run does not hand the finder a provider that stopped answering it."
+      },
+      {
         "at": "/srv/lemonfiber/notifications.json",
         "secret": false,
         "what": "the notification choice",

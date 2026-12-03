@@ -43,11 +43,13 @@ fn finder_ctx(name: &str, http: Arc<Fake>, keyed: bool) -> Ctx {
     subtitles::asking(minted_ctx(name, curators, MINTED)).with_http(http)
 }
 
-/// A finder answering `watching` with `held` for every curator, and taking every watch.
+/// A finder answering `watching` with `held` for every curator, taking every watch, and
+/// speaking the contract from before it took languages and providers.
 fn holding(held: &crate::ports::service::Watching) -> Arc<Fake> {
     Fake::by_path(vec![
         subtitles::watching(held),
         subtitles::watch(subtitles::taken()),
+        subtitles::providers(subtitles::unsupported()),
     ])
 }
 
@@ -202,13 +204,19 @@ async fn a_contracted_finder_untrusted_or_unreachable_is_asked_nothing() {
 /// A finder already pointed at a curator is left alone rather than written again.
 #[tokio::test]
 async fn a_curator_the_finder_already_watches_is_left_as_it_is() {
-    let http = Fake::by_path_in_turn(vec![(
-        subtitles::operation("watching"),
-        vec![
-            subtitles::answered(&subtitles::watching_at("sonarr", 8989)),
-            subtitles::answered(&subtitles::watching_at("radarr", 7878)),
-        ],
-    )]);
+    let http = Fake::by_path_in_turn(vec![
+        (
+            subtitles::operation("watching"),
+            vec![
+                subtitles::answered(&subtitles::watching_at("sonarr", 8989)),
+                subtitles::answered(&subtitles::watching_at("radarr", 7878)),
+            ],
+        ),
+        (
+            subtitles::operation("providers"),
+            vec![subtitles::unsupported()],
+        ),
+    ]);
     let ctx = finder_ctx(
         "a_curator_the_finder_already_watches_is_left_as_it_is",
         http.clone(),
@@ -360,10 +368,10 @@ async fn a_curator_with_no_port_declared_is_passed_over() {
 /// A finder that will not answer is reported as failed, in its own words.
 #[tokio::test]
 async fn a_finder_that_refuses_is_reported_rather_than_passed_over() {
-    let http = Fake::by_path(vec![(
-        subtitles::operation("watching"),
-        subtitles::unavailable(),
-    )]);
+    let http = Fake::by_path(vec![
+        (subtitles::operation("watching"), subtitles::unavailable()),
+        subtitles::providers(subtitles::unsupported()),
+    ]);
     let ctx = finder_ctx(
         "a_finder_that_refuses_is_reported_rather_than_passed_over",
         http,
@@ -391,6 +399,7 @@ async fn a_write_the_finder_refuses_is_reported() {
     let http = Fake::by_path(vec![
         subtitles::watching(&subtitles::unwatched()),
         subtitles::watch(subtitles::refusing()),
+        subtitles::providers(subtitles::unsupported()),
     ]);
     let ctx = finder_ctx("a_write_the_finder_refuses_is_reported", http.clone(), true);
 
@@ -418,13 +427,19 @@ async fn a_write_the_finder_refuses_is_reported() {
 /// addresses on their own would read as a change to nothing.
 #[tokio::test]
 async fn a_rehearsed_pass_says_where_the_finder_looks_now_and_points_it_nowhere() {
-    let http = Fake::by_path_in_turn(vec![(
-        subtitles::operation("watching"),
-        vec![
-            subtitles::answered(&subtitles::watching_at("somewhere-else", 1234)),
-            subtitles::answered(&subtitles::unwatched()),
-        ],
-    )]);
+    let http = Fake::by_path_in_turn(vec![
+        (
+            subtitles::operation("watching"),
+            vec![
+                subtitles::answered(&subtitles::watching_at("somewhere-else", 1234)),
+                subtitles::answered(&subtitles::unwatched()),
+            ],
+        ),
+        (
+            subtitles::operation("providers"),
+            vec![subtitles::unsupported()],
+        ),
+    ]);
     let ctx = finder_ctx(
         "a_rehearsed_pass_says_where_the_finder_looks_now_and_points_it_nowhere",
         http.clone(),
@@ -577,3 +592,5 @@ async fn a_replaced_key_a_finder_will_not_take_is_said_as_failed() {
         "{rewatched:?}"
     );
 }
+
+mod handing;

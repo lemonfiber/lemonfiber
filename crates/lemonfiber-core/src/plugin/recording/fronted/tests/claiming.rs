@@ -35,6 +35,7 @@ fn owned(claim: Vec<Answer>, owner: Vec<Answer>) -> Arc<Fake> {
         ("/watch", vec![json("null")]),
         ("/claim", claim),
         ("/owner", owner),
+        super::since_published(),
     ])
 }
 

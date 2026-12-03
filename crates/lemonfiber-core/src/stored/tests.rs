@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{stored, Removal, EVERY};
+use super::{every, stored, Removal};
 use crate::config::paths::Paths;
 
 fn a_layout() -> Paths {
@@ -14,7 +14,7 @@ fn a_layout() -> Paths {
 fn everything_kept_is_named_where_it_is_and_why() {
     let disclosed = stored(&a_layout(), Removal::NotAsked);
 
-    assert_eq!(disclosed.kept.len(), EVERY.len());
+    assert_eq!(disclosed.kept.len(), every().count());
     for entry in &disclosed.kept {
         assert!(entry.at.starts_with("/home/op/"), "{entry:?}");
         assert!(

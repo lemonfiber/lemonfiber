@@ -121,3 +121,129 @@ async fn the_upstream_answers_scores_and_the_catalogue_and_writes_down_what_it_r
         .is_ok_and(|read| matches!(read, Catalogued::Read { .. })));
     assert_eq!(upstream.operations(), ["remove", "matched", "intended"]);
 }
+
+#[tokio::test]
+async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_told() {
+    use lemonfiber_ports::service::{
+        ChosenProviders, Finding, SubtitleFlag, SubtitleFlagged, SubtitleLanguages, SubtitledItem,
+    };
+
+    let upstream = Upstream::default();
+    let tv = SubtitledItem {
+        which: Kind::Tv,
+        id: 1,
+    };
+    let films = SubtitledItem {
+        which: Kind::Movies,
+        id: 7,
+    };
+
+    let held = upstream
+        .languages(&SubtitleLanguages {
+            codes: vec!["en".to_owned()],
+        })
+        .await;
+    let providers = upstream.providers().await.unwrap_or_default();
+    let placed = upstream.placed(tv).await.unwrap_or_default();
+    let flagged = placed.first().map(|placement| SubtitleFlag {
+        item: tv,
+        placement: placement.clone(),
+    });
+
+    assert_eq!(
+        held.map(|held| held.codes).ok(),
+        Some(vec![subtitles::HELD_LANGUAGE.to_owned()])
+    );
+    assert_eq!(
+        upstream.held_languages().await.map(|held| held.codes).ok(),
+        Some(vec![subtitles::HELD_LANGUAGE.to_owned()])
+    );
+    assert_eq!(providers, subtitles::providers());
+    assert!(providers.iter().any(|one| one.paid) && providers.iter().any(|one| one.account));
+    assert!(upstream
+        .use_providers(&ChosenProviders::default())
+        .await
+        .is_ok());
+    assert!(upstream
+        .fetch(tv)
+        .await
+        .is_ok_and(|fetched| fetched.placed == placed && fetched.unfound.len() == 1));
+    assert!(upstream
+        .missing()
+        .await
+        .is_ok_and(|missing| missing.iter().all(|one| one.item == films)));
+    assert!(upstream
+        .placed(films)
+        .await
+        .is_ok_and(|placed| placed.is_empty()));
+    if let Some(flag) = flagged {
+        assert!(matches!(
+            upstream.flag(&flag).await,
+            Ok(SubtitleFlagged::Replaced { placement }) if placement.provider == subtitles::FREE_PROVIDER
+        ));
+    }
+    assert!(upstream.forget(films).await.is_ok());
+    assert_eq!(
+        upstream.operations(),
+        ["languages", "use_providers", "fetch", "flag", "forget"]
+    );
+}
+
+/// A finder watching nothing holds no language and no provider, has placed nothing and
+/// replaces nothing it is asked to.
+#[tokio::test]
+async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
+    use lemonfiber_ports::service::{
+        ChosenProviders, Finding, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
+        SubtitlePlacement, SubtitledItem,
+    };
+
+    let item = SubtitledItem {
+        which: Kind::Tv,
+        id: 1,
+    };
+    let flag = SubtitleFlag {
+        item,
+        placement: SubtitlePlacement {
+            language: "en".to_owned(),
+            provider: subtitles::FREE_PROVIDER.to_owned(),
+            file: "/data/media/tv/Show.en.srt".to_owned(),
+        },
+    };
+
+    assert!(WatchingNothing
+        .languages(&SubtitleLanguages {
+            codes: vec!["en".to_owned()],
+        })
+        .await
+        .is_ok_and(|held| held.codes.is_empty()));
+    assert!(WatchingNothing
+        .held_languages()
+        .await
+        .is_ok_and(|held| held.codes.is_empty()));
+    assert!(WatchingNothing
+        .providers()
+        .await
+        .is_ok_and(|providers| providers.is_empty()));
+    assert!(WatchingNothing
+        .use_providers(&ChosenProviders::default())
+        .await
+        .is_ok());
+    assert!(WatchingNothing
+        .fetch(item)
+        .await
+        .is_ok_and(|fetched| fetched.placed.is_empty() && fetched.unfound.is_empty()));
+    assert!(WatchingNothing
+        .missing()
+        .await
+        .is_ok_and(|missing| missing.is_empty()));
+    assert!(WatchingNothing
+        .placed(item)
+        .await
+        .is_ok_and(|placed| placed.is_empty()));
+    assert!(matches!(
+        WatchingNothing.flag(&flag).await,
+        Ok(SubtitleFlagged::Unreplaced { why }) if why == subtitles::NOTHING_PLACED
+    ));
+    assert!(WatchingNothing.forget(item).await.is_ok());
+}

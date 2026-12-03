@@ -2,10 +2,16 @@
 //! for what the curators it watches file.
 //!
 //! It is told which curators to watch, each by the kind of video it files, and is read
-//! back so a curator already watched is left alone.
+//! back so a curator already watched is left alone. From minor `1` it is held to the
+//! household's languages and the providers it may use, and asked to fetch, what it
+//! placed, what is missing, to replace a placement flagged as wrong and to forget an item.
 
 use lemonfiber_ports::media::Kind;
-use lemonfiber_ports::service::{Subtitles, Watched, Watching};
+use lemonfiber_ports::service::{
+    ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
+    SubtitlePlacement, SubtitleProvider, SubtitledItem, Subtitles, SubtitlesFetched, Watched,
+    Watching,
+};
 
 use super::{CURATOR, CURATOR_PORT};
 use crate::conformance::Placeholder;
@@ -29,5 +35,55 @@ crate::contract! {
                 },
             };
         }
+        impl Finding {
+            /// Seek exactly these languages in this order, answering those held before.
+            fn languages(refer languages: &SubtitleLanguages as SubtitleLanguages) -> SubtitleLanguages where since = 1, asks = Asked {
+                languages: SubtitleLanguages { codes: vec![LANGUAGE.to_owned()] },
+            };
+            /// The languages it seeks now, in order, writing nothing.
+            fn held_languages() -> SubtitleLanguages where since = 1, asks = Asked {};
+            /// Each provider it offers, whether it needs a paid tier or an account, and
+            /// where it stands.
+            fn providers() -> Vec<SubtitleProvider> where since = 1, asks = Asked {};
+            /// Use these providers and switch every other off.
+            fn use_providers(refer chosen: &ChosenProviders as ChosenProviders) -> () where since = 1, asks = Asked {
+                chosen: ChosenProviders::default(),
+            };
+            /// Fetch one item's wanted languages now.
+            fn fetch(value item: SubtitledItem) -> SubtitlesFetched where since = 1, asks = Asked { item: NO_ITEM };
+            /// Each tracked item lacking a wanted language.
+            fn missing() -> Vec<MissingSubtitles> where since = 1, asks = Asked {};
+            /// What it placed for one item.
+            fn placed(value item: SubtitledItem) -> Vec<SubtitlePlacement> where since = 1, asks = Asked { item: NO_ITEM };
+            /// Remove a placement flagged as wrong, keep it from being placed again and
+            /// fetch its language again.
+            fn flag(refer flag: &SubtitleFlag as SubtitleFlag) -> SubtitleFlagged where since = 1, asks = Asked {
+                flag: SubtitleFlag {
+                    item: NO_ITEM,
+                    placement: SubtitlePlacement {
+                        language: LANGUAGE.to_owned(),
+                        provider: NO_PROVIDER.to_owned(),
+                        file: NO_FILE.to_owned(),
+                    },
+                },
+            };
+            /// Remove every subtitle placed for one item.
+            fn forget(value item: SubtitledItem) -> () where since = 1, asks = Asked { item: NO_ITEM };
+        }
     }
 }
+
+/// The language every case that names one asks for.
+const LANGUAGE: &str = "en";
+
+/// An item no finder tracks, as every case naming one asks for it.
+const NO_ITEM: SubtitledItem = SubtitledItem {
+    which: Kind::Tv,
+    id: 0,
+};
+
+/// A provider no finder offers.
+const NO_PROVIDER: &str = "no-such-provider";
+
+/// A file no finder placed.
+const NO_FILE: &str = "/no/such/subtitle.srt";

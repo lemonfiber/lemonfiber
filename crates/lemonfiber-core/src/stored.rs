@@ -27,7 +27,7 @@ use serde::Serialize;
 
 use crate::config::paths::Paths;
 
-pub use kept::{beside, EVERY};
+pub use kept::{beside, every};
 
 /// One thing lemonfiber keeps on this machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -114,7 +114,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
     Stored {
         rehearsed: false,
         roots: kept::roots(paths),
-        kept: EVERY.iter().map(|entry| entry.against(paths)).collect(),
+        kept: every().map(|entry| entry.against(paths)).collect(),
         beside: beside(),
         removal,
     }

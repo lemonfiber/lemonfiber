@@ -68,6 +68,17 @@ pub(crate) const QUALITY_PRUNE: &str = "LEMONFIBER_QUALITY_PRUNE";
 /// Whether a quality sync prunes where nothing is recorded.
 pub(crate) const DEFAULT_QUALITY_PRUNE: bool = false;
 
+/// The household's subtitle language profile: ISO 639-1 codes, comma-separated, in
+/// preference order.
+pub(crate) const SUBTITLE_LANGUAGES: &str = "LEMONFIBER_SUBTITLE_LANGUAGES";
+
+/// The subtitle providers needing an account that the operator opts into, by name,
+/// comma-separated.
+pub(crate) const SUBTITLE_PROVIDERS: &str = "LEMONFIBER_SUBTITLE_PROVIDERS";
+
+/// What separates the entries of a setting holding a list.
+const LISTED: char = ',';
+
 /// The domain the household's names are under where nothing is recorded.
 pub(crate) const DEFAULT_DOMAIN: &str = "home.local";
 
@@ -117,7 +128,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 13] = [
+pub(crate) const CORE: [(&str, Unset); 15] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
     (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
@@ -126,6 +137,8 @@ pub(crate) const CORE: [(&str, Unset); 13] = [
     (CODE_COUNTS[2].0, Unset::Number(CODE_COUNTS[2].3)),
     (CODES_BY_ADDRESS, Unset::Switch(DEFAULT_BY_ADDRESS)),
     (QUALITY_PRUNE, Unset::Switch(DEFAULT_QUALITY_PRUNE)),
+    (SUBTITLE_LANGUAGES, Unset::Nothing),
+    (SUBTITLE_PROVIDERS, Unset::Nothing),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
     (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
@@ -188,6 +201,12 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == BACKUP_LIMIT {
         return backup_limit(value).err();
     }
+    if name == SUBTITLE_LANGUAGES {
+        return subtitle_languages(value).err();
+    }
+    if name == SUBTITLE_PROVIDERS {
+        return subtitle_providers(value).err();
+    }
     if name == COPY_STALLED.0 {
         return code_count(&COPY_STALLED, value).err();
     }
@@ -200,15 +219,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
             "{name} is a comma-separated list of android:<package>@<the signing certificate's \
              fingerprint, 64 hexadecimal digits> and ios:<team>.<bundle>, and {} is in neither \
              form",
-            wrong
-                .iter()
-                .map(|one| if one.is_empty() {
-                    "an empty entry"
-                } else {
-                    one.as_str()
-                })
-                .collect::<Vec<_>>()
-                .join(", ")
+            entries(&wrong)
         )
     })
 }
@@ -241,6 +252,71 @@ pub(crate) fn guide_hours(value: &str) -> Result<u32, String> {
 /// # Errors
 ///
 /// Why `value` is not one, naming the setting.
+/// The language codes `value` holds, in its order, where each entry is an ISO 639-1 code
+/// named once.
+///
+/// # Errors
+///
+/// Why `value` is not one, naming the setting and each entry that is not.
+pub(crate) fn subtitle_languages(value: &str) -> Result<Vec<String>, String> {
+    let mut codes: Vec<String> = Vec::new();
+    let mut wrong = Vec::new();
+    for entry in value.split(LISTED).map(str::trim) {
+        if crate::ports::service::ISO_639_1.contains(&entry)
+            && !codes.iter().any(|held| held == entry)
+        {
+            codes.push(entry.to_owned());
+        } else {
+            wrong.push(entry);
+        }
+    }
+    if wrong.is_empty() {
+        return Ok(codes);
+    }
+    Err(format!(
+        "{SUBTITLE_LANGUAGES} is the household's subtitle languages, ISO 639-1 codes such as \
+         en or nl, comma-separated in preference order and each named once, and {} is not one",
+        entries(&wrong)
+    ))
+}
+
+/// The provider names `value` holds, in its order, where none is empty or named twice.
+///
+/// # Errors
+///
+/// Why `value` is not one, naming the setting.
+pub(crate) fn subtitle_providers(value: &str) -> Result<Vec<String>, String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut wrong = Vec::new();
+    for entry in value.split(LISTED).map(str::trim) {
+        if entry.is_empty() || names.iter().any(|held| held == entry) {
+            wrong.push(entry);
+        } else {
+            names.push(entry.to_owned());
+        }
+    }
+    if wrong.is_empty() {
+        return Ok(names);
+    }
+    Err(format!(
+        "{SUBTITLE_PROVIDERS} is the subtitle providers needing an account that the household \
+         uses, by name, comma-separated and each named once, and {} is not one",
+        entries(&wrong)
+    ))
+}
+
+/// The entries `wrong` names, an empty one named as such.
+fn entries<S: AsRef<str>>(wrong: &[S]) -> String {
+    wrong
+        .iter()
+        .map(|one| match one.as_ref() {
+            "" => "an empty entry",
+            named => named,
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The limit `value` holds for a backup in MiB a second, none for `off`, or why it holds neither.
 pub(crate) fn backup_limit(value: &str) -> Result<Option<u32>, String> {
     if value == UNLIMITED {

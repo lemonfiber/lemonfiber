@@ -104,19 +104,14 @@ fn the_guarded_files_are_the_declared_secret_ones_the_services_do_not_write() {
     assert!(!files.is_empty());
     assert_eq!(
         files.len(),
-        crate::stored::EVERY
-            .iter()
-            .filter(|entry| entry.secret)
-            .count()
-            - 1,
+        crate::stored::every().filter(|entry| entry.secret).count() - 1,
         "{what:?}"
     );
     assert!(what.contains(&"the settings file"), "{what:?}");
     // Named rather than inferred from a path: the directory the services write
     // their own keys into is the one deliberate omission, and a count alone would
     // not say which one was left out.
-    let excluded = crate::stored::EVERY
-        .iter()
+    let excluded = crate::stored::every()
         .find(|entry| entry.accessor == "service_config")
         .map(|entry| entry.what);
     assert!(

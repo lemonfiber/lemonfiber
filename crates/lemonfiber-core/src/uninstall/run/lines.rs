@@ -167,8 +167,7 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
         // operator is told where to look — and every one of them kept, because a
         // path this run had to fall back to is one it must not remove.
         let usual = conventional();
-        return crate::stored::EVERY
-            .iter()
+        return crate::stored::every()
             .map(|entry| Item {
                 name: (entry.at)(&usual).display().to_string(),
                 sort: Sort::Path,
@@ -201,7 +200,7 @@ fn configuration(gathered: &Gathered) -> Vec<Item> {
     })
     .collect();
 
-    lines.extend(crate::stored::EVERY.iter().map(|entry| Item {
+    lines.extend(crate::stored::every().map(|entry| Item {
         name: (entry.at)(paths).display().to_string(),
         sort: Sort::Path,
         what: entry.what.to_owned(),

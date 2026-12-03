@@ -94,6 +94,15 @@ async fn judged(root: &std::path::Path) -> Conformed {
     }
 }
 
+/// Every case `published` holds, each passed.
+fn each_passed(published: &[lemonfiber_contract::Capability]) -> Vec<(String, Verdict)> {
+    published
+        .iter()
+        .flat_map(lemonfiber_contract::conformance::cases)
+        .map(|case| (case.case, Verdict::Passed))
+        .collect()
+}
+
 /// Each case's verdict, by case.
 fn verdicts(read: &Conformed) -> Vec<(String, Verdict)> {
     read.cases
@@ -110,11 +119,7 @@ async fn an_adapter_whose_recordings_answer_every_case_conforms() {
     assert_eq!(read.id, "subber");
     assert_eq!(
         verdicts(&read),
-        vec![
-            ("refuses-without-the-key".to_owned(), Verdict::Passed),
-            ("watching-answers".to_owned(), Verdict::Passed),
-            ("watch-answers".to_owned(), Verdict::Passed),
-        ]
+        each_passed(&[lemonfiber_contract::capabilities::subtitles::fetch::capability()])
     );
     assert!(read
         .cases
@@ -151,8 +156,10 @@ async fn an_answer_outside_the_contract_fails_its_case_and_a_declared_refusal_pa
         (_, Verdict::Failed { faults: unkeyed }),
         (_, Verdict::Passed),
         (_, Verdict::Failed { faults: keyed }),
+        added @ ..
     ] if unkeyed.iter().any(|fault| fault.contains("answered 200"))
-        && keyed.iter().any(|fault| fault.contains("own key"))));
+        && keyed.iter().any(|fault| fault.contains("own key"))
+        && added.iter().all(|(_, verdict)| *verdict == Verdict::Passed)));
 
     let unread = vec![(
         "watching-answers",
@@ -203,7 +210,8 @@ async fn a_recording_of_another_build_or_another_request_is_unproven_and_one_abs
 #[tokio::test]
 async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_judged_unproven() {
     let unfronted = MANIFEST.replace("fronts      = \"subber\"\n", "fronts      = \"nowhere\"\n");
-    let read = judged(&source("unfronted", &unfronted, &conforming())).await;
+    let first = fetch_adding(&[]);
+    let read = judged_against(&source("unfronted", &unfronted, &conforming()), &first).await;
     assert!(!read.conforms);
     assert!(read
         .refusals
@@ -215,7 +223,7 @@ async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_ju
     )));
 
     let alone = MANIFEST.replace("fronts      = \"subber\"\n", "");
-    let read = judged(&source("alone", &alone, &conforming())).await;
+    let read = judged_against(&source("alone", &alone, &conforming()), &first).await;
     assert!(
         !read.cases.is_empty()
             && read.cases.iter().all(|one| matches!(
@@ -280,9 +288,11 @@ async fn an_upstream_refusing_the_adapters_credential_passes_as_a_declared_refus
     assert!(read.conforms, "{read:?}");
 }
 
-/// `subtitles.fetch@1` with each operation named in `added` added to it at minor 1.
+/// `subtitles.fetch@1` as its major was first published, with each operation named in
+/// `added` added to it at minor 1.
 fn fetch_adding(added: &[&str]) -> Vec<lemonfiber_contract::Capability> {
     let mut fetch = lemonfiber_contract::capabilities::subtitles::fetch::capability();
+    fetch.operations.retain(|operation| operation.since == 0);
     for operation in &mut fetch.operations {
         if added.contains(&operation.name) {
             operation.since = 1;
@@ -315,17 +325,11 @@ fn conforming_but(left_out: &[&str]) -> Vec<(&'static str, String)> {
 #[tokio::test]
 async fn a_case_of_an_operation_added_since_the_recordings_passes_unrecorded() {
     let root = source("added-since", MANIFEST, &conforming_but(&["watch-answers"]));
-    let read = judged_against(&root, &fetch_adding(&["watch"])).await;
+    let published = fetch_adding(&["watch"]);
+    let read = judged_against(&root, &published).await;
 
     assert!(read.conforms, "{read:?}");
-    assert_eq!(
-        verdicts(&read),
-        vec![
-            ("refuses-without-the-key".to_owned(), Verdict::Passed),
-            ("watching-answers".to_owned(), Verdict::Passed),
-            ("watch-answers".to_owned(), Verdict::Passed),
-        ]
-    );
+    assert_eq!(verdicts(&read), each_passed(&published));
 }
 
 /// A recording of an operation added at a minor holds the adapter to every operation at

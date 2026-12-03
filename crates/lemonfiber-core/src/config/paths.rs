@@ -38,8 +38,7 @@ pub const PLUGINS: &str = "plugins.json";
 /// outside its contract, named once for the reason the install record's is.
 pub(crate) const NONCONFORMING: &str = "nonconforming.json";
 
-/// The directory kept for each installed plugin: its manifest and the starting files of
-/// its run proofs.
+/// The directory kept for each installed plugin: its manifest and its run proofs' starting files.
 pub const STARTING_KEPT: &str = "plugin-starting";
 
 /// The file name of the verdicts the doctor keeps for installed plugins' run proofs.
@@ -66,6 +65,8 @@ pub(crate) const MATERIALISED: &str = "materialised.json";
 pub(crate) const QUALITY: &str = "quality.json";
 /// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
 pub(crate) const QUALITY_SYNC: &str = "quality-sync.json";
+/// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why.
+pub(crate) const SUBTITLES: &str = "subtitles.json";
 /// The operator's notification choice.
 pub(crate) const NOTIFICATIONS: &str = "notifications.json";
 /// The operator's autostart answer.
@@ -234,20 +235,6 @@ impl Paths {
     #[must_use]
     pub fn acknowledged(&self) -> PathBuf {
         self.config.join("acknowledged.json")
-    }
-
-    /// The operator's quality choice: which preset is in force, globally and per
-    /// media type. Kept with configuration so a backup carries it, and so a later
-    /// run applies the same choice rather than falling back to the default.
-    #[must_use]
-    pub fn quality(&self) -> PathBuf {
-        self.config.join(QUALITY)
-    }
-
-    /// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
-    #[must_use]
-    pub fn quality_sync(&self) -> PathBuf {
-        self.config.join(QUALITY_SYNC)
     }
 
     /// The operator's notification choice: which appetite is in force, and the
@@ -544,6 +531,7 @@ impl Paths {
 mod household;
 mod machine;
 mod notifying;
+mod wiring;
 
 #[cfg(test)]
 mod tests;

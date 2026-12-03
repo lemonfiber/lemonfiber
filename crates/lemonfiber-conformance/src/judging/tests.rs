@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use lemonfiber_contract::conformance::{cases, filed};
 use lemonfiber_contract::Capability;
 
 use super::{judged, judged_now, owed, recording_of, Judged, Speaker, Verdict};
@@ -67,15 +68,26 @@ fn source(tag: &str, recorded: &[(&str, String)]) -> PathBuf {
     root
 }
 
-/// `subtitles.fetch@1`, with each operation in `added` added to it at minor 1.
+/// `subtitles.fetch@1` as its major was first published, with each operation in `added`
+/// added to it at minor 1.
 fn fetch_adding(added: &[&str]) -> Vec<Capability> {
     let mut fetch = lemonfiber_contract::capabilities::subtitles::fetch::capability();
+    fetch.operations.retain(|operation| operation.since == 0);
     for operation in &mut fetch.operations {
         if added.contains(&operation.name) {
             operation.since = 1;
         }
     }
     vec![fetch]
+}
+
+/// Every case `published` holds, each with `verdict`.
+fn each(published: &[Capability], verdict: &Verdict) -> Vec<(String, Verdict)> {
+    published
+        .iter()
+        .flat_map(cases)
+        .map(|case| (case.case, verdict.clone()))
+        .collect()
 }
 
 /// The verdict of `case`, where it was judged.
@@ -97,21 +109,19 @@ fn an_adapter_owes_a_recording_of_each_case_of_each_contract_published_it_speaks
 
     let owed = owed(&speaker(Some(PINNED)), &published);
 
+    let fetch = lemonfiber_contract::capabilities::subtitles::fetch::capability();
     assert_eq!(
         owed.iter()
-            .map(|one| (one.contract.as_str(), one.recording.as_str()))
+            .map(|one| (one.contract.clone(), one.recording.clone()))
             .collect::<Vec<_>>(),
-        vec![
-            (
-                CONTRACT,
-                "conformance/subtitles.fetch@1/refuses-without-the-key.json"
-            ),
-            (
-                CONTRACT,
-                "conformance/subtitles.fetch@1/watching-answers.json"
-            ),
-            (CONTRACT, "conformance/subtitles.fetch@1/watch-answers.json"),
-        ]
+        filed(&fetch, &[])
+            .iter()
+            .map(|case| (CONTRACT.to_owned(), recording_of(CONTRACT, &case.case)))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        owed.first().map(|one| one.recording.as_str()),
+        Some("conformance/subtitles.fetch@1/refuses-without-the-key.json")
     );
     assert!(owed
         .iter()
@@ -120,18 +130,15 @@ fn an_adapter_owes_a_recording_of_each_case_of_each_contract_published_it_speaks
 
 #[tokio::test]
 async fn every_case_answered_as_the_contract_declares_passes() {
-    let judged = read(&source("conforms", &conforming()), &fetch_adding(&[])).await;
+    let published = fetch_adding(&[]);
+    let judged = read(&source("conforms", &conforming()), &published).await;
 
     assert_eq!(
         judged
             .iter()
-            .map(|one| (one.case.as_str(), &one.verdict))
+            .map(|one| (one.case.clone(), one.verdict.clone()))
             .collect::<Vec<_>>(),
-        vec![
-            ("refuses-without-the-key", &Verdict::Passed),
-            ("watching-answers", &Verdict::Passed),
-            ("watch-answers", &Verdict::Passed),
-        ]
+        each(&published, &Verdict::Passed)
     );
 }
 
@@ -262,10 +269,17 @@ fn a_case_is_named_with_its_contract_and_what_it_came_to() {
 fn a_build_script_with_no_runtime_of_its_own_judges_it_to_the_end() {
     let root = source("now", &conforming());
 
-    let judged = judged_now(&root, &speaker(Some(PINNED)), &fetch_adding(&[])).unwrap_or_default();
+    let published = fetch_adding(&[]);
 
-    assert_eq!(judged.len(), 3);
-    assert!(judged.iter().all(|one| one.verdict == Verdict::Passed));
+    let judged = judged_now(&root, &speaker(Some(PINNED)), &published).unwrap_or_default();
+
+    assert_eq!(
+        judged
+            .into_iter()
+            .map(|one| (one.case, one.verdict))
+            .collect::<Vec<_>>(),
+        each(&published, &Verdict::Passed)
+    );
 }
 
 #[tokio::test]

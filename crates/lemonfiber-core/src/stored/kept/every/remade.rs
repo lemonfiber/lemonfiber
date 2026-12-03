@@ -1,0 +1,72 @@
+//! What can be made again: the stack as written, the services' own configuration, and
+//! what is copied or kept for a browser.
+
+use crate::config::paths::Paths;
+
+use super::super::Entry;
+
+pub(super) const REMADE: &[Entry] = &[
+    Entry {
+        accessor: "stack",
+        what: "the materialised stack",
+        why: "The project Compose is pointed at and every service's starting files, written \
+              out of the stack description this build carries. Any run that starts something \
+              writes them again.",
+        secret: false,
+        at: Paths::stack,
+    },
+    Entry {
+        accessor: "service_config",
+        what: "each service's own configuration",
+        why: "The directories the containers mount and write their own settings, databases and \
+              API keys into. What is in them is theirs rather than lemonfiber's, and this is the \
+              largest thing here by far.",
+        secret: true,
+        at: Paths::service_config,
+    },
+    Entry {
+        accessor: "backups",
+        what: "the backup archives",
+        why: "Each one a copy of the configuration above, so an archive holds whatever that held \
+              — the credentials included. Nothing sends one anywhere.",
+        secret: true,
+        at: Paths::backups,
+    },
+    Entry {
+        accessor: "copying",
+        what: "the reading of the backup or restore running now",
+        why: "How far the copy running on this machine has got, and the lock it holds while it \
+              runs, so any process can say so whoever started it. It names what is copied and \
+              never what the files hold, and the reading goes when the copy ends.",
+        secret: false,
+        at: Paths::copying,
+    },
+    Entry {
+        accessor: "bundles",
+        what: "the support bundles kept for a browser",
+        why: "A bundle asked for from the web surface is written here so it can be handed back \
+              to the browser that asked for it. Every value in one is replaced by a stand-in \
+              before it is written, and nothing sends one anywhere either.",
+        secret: false,
+        at: Paths::bundles,
+    },
+    Entry {
+        accessor: "hosted",
+        what: "what a command this machine keeps running has said",
+        why: "A command handed to this machine's service manager has no terminal to speak in, so \
+              what it would have said goes here instead — one file per command, appended to. It \
+              is the only record of what a guard or a clock did while nobody was watching. \
+              Removing it loses that history and stops nothing.",
+        secret: false,
+        at: Paths::hosted,
+    },
+    Entry {
+        accessor: "storage_state",
+        what: "what the disk could do last time",
+        why: "Whether importing by hardlink worked when it was last looked at, so losing that \
+              capability is noticed rather than showing up as a disk filling twice as fast. \
+              Losing this costs one run's history and nothing else.",
+        secret: false,
+        at: Paths::storage_state,
+    },
+];

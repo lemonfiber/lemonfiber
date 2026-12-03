@@ -11,7 +11,9 @@ use lemonfiber_contract::capabilities::subtitles::fetch;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Watched, Watching};
+use lemonfiber_core::ports::service::{
+    ChosenProviders, SubtitleLanguages, SubtitleProvider, Watched, Watching,
+};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
@@ -107,6 +109,75 @@ pub fn watching(held: &Watching) -> (&'static str, Answer) {
 #[must_use]
 pub fn watch(answer: Answer) -> (&'static str, Answer) {
     (operation("watch"), answer)
+}
+
+/// What an adapter speaking `subtitles.fetch` before minor `1` answers each operation
+/// it added.
+#[must_use]
+pub fn unsupported() -> Answer {
+    super::adapted::refused(lemonfiber_contract::wire::Kind::Unsupported)
+}
+
+/// The route answering `subtitles.fetch`'s `languages` with `answer`.
+#[must_use]
+pub fn languages(answer: Answer) -> (&'static str, Answer) {
+    (operation("languages"), answer)
+}
+
+/// The route answering `subtitles.fetch`'s `languages` with `held`, the profile held
+/// before.
+#[must_use]
+pub fn holding_languages(held: &SubtitleLanguages) -> (&'static str, Answer) {
+    languages(answered(held))
+}
+
+/// The route answering `subtitles.fetch`'s `held_languages` with `answer`.
+#[must_use]
+pub fn held_languages(answer: Answer) -> (&'static str, Answer) {
+    (operation("held_languages"), answer)
+}
+
+/// The route answering `subtitles.fetch`'s `held_languages` with `held`, the profile held
+/// now.
+#[must_use]
+pub fn holding_now(held: &SubtitleLanguages) -> (&'static str, Answer) {
+    held_languages(answered(held))
+}
+
+/// The route answering `subtitles.fetch`'s `providers` with `answer`.
+#[must_use]
+pub fn providers(answer: Answer) -> (&'static str, Answer) {
+    (operation("providers"), answer)
+}
+
+/// The route answering `subtitles.fetch`'s `providers` with `offered`.
+#[must_use]
+pub fn offering(offered: &[SubtitleProvider]) -> (&'static str, Answer) {
+    providers(answered(&offered))
+}
+
+/// The route answering `subtitles.fetch`'s `use_providers` with `answer`.
+#[must_use]
+pub fn use_providers(answer: Answer) -> (&'static str, Answer) {
+    (operation("use_providers"), answer)
+}
+
+/// Each language profile `subtitles.fetch`'s `languages` was handed in `sent`, in order.
+#[must_use]
+pub fn held_to(sent: &[Request]) -> Vec<SubtitleLanguages> {
+    asked_at(sent, operation("languages"))
+        .into_iter()
+        .filter_map(|asked| serde_json::from_value(asked.get("languages")?.clone()).ok())
+        .collect()
+}
+
+/// Each choice `subtitles.fetch`'s `use_providers` was handed in `sent`, in order.
+#[must_use]
+pub fn chosen(sent: &[Request]) -> Vec<ChosenProviders> {
+    asked_at(sent, operation("use_providers"))
+        .into_iter()
+        .filter_map(|asked| serde_json::from_value(asked.get("chosen")?.clone()).ok())
+        .collect()
 }
 
 /// Each curator `subtitles.fetch`'s `watch` was told about in `sent`, in order.

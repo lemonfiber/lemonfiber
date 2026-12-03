@@ -128,6 +128,28 @@
       },
       {
         "choices": null,
+        "default": null,
+        "environment": null,
+        "name": "LEMONFIBER_SUBTITLE_LANGUAGES",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
+        "default": null,
+        "environment": null,
+        "name": "LEMONFIBER_SUBTITLE_PROVIDERS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "managed",
         "environment": null,
         "name": "PLEX_LINK_MODE",

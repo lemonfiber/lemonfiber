@@ -116,6 +116,26 @@ pub(crate) fn quality_prune(ctx: &Ctx) -> bool {
         .unwrap_or(own::DEFAULT_QUALITY_PRUNE)
 }
 
+/// The household's subtitle language profile: the codes recorded, in their order, or none
+/// where nothing is or what is recorded is not one.
+pub(crate) fn subtitle_languages(ctx: &Ctx) -> crate::ports::service::SubtitleLanguages {
+    crate::ports::service::SubtitleLanguages {
+        codes: recorded::Recorded::of(ctx)
+            .value(own::SUBTITLE_LANGUAGES)
+            .and_then(|value| own::subtitle_languages(value).ok())
+            .unwrap_or_default(),
+    }
+}
+
+/// The subtitle providers needing an account that the operator opted into: the names
+/// recorded, or none where nothing is or what is recorded is not a list of them.
+pub(crate) fn subtitle_providers(ctx: &Ctx) -> Vec<String> {
+    recorded::Recorded::of(ctx)
+        .value(own::SUBTITLE_PROVIDERS)
+        .and_then(|value| own::subtitle_providers(value).ok())
+        .unwrap_or_default()
+}
+
 /// How many codes to sign a member in by each source may ask for and have waiting, over
 /// what period, and whether finishing must come from the address that asked: each as
 /// recorded, or its default where none is or what is recorded is not one.

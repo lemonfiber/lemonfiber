@@ -12,6 +12,7 @@ use super::super::{record, Failed, Recorded, Recorder, Took};
 use crate::ports::http::{Http, Request};
 use crate::ports::program::Unran;
 use crate::ports::serving::Served;
+use spoken::{cases, since_published, written};
 
 pub(in crate::plugin::recording) const FRONTED: &str = r#"
 schema_version = 1
@@ -77,6 +78,7 @@ const PROVED: &str = "fixtures/system-info-public.json";
 const WATCH: &str = "conformance/subtitles.fetch@1/watch-answers.json";
 const WATCHING: &str = "conformance/subtitles.fetch@1/watching-answers.json";
 const REFUSES: &str = "conformance/subtitles.fetch@1/refuses-without-the-key.json";
+
 const MINTED: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 /// `manifest` with its upstream declaring that it files `media`.
@@ -127,6 +129,7 @@ fn settling(ready: Vec<Answer>, watching: Vec<Answer>, watch: Answer) -> Arc<Fak
         ),
         ("/watching", watching),
         ("/watch", vec![watch]),
+        since_published(),
     ])
 }
 
@@ -232,21 +235,14 @@ async fn every_case_the_adapter_speaks_is_asked_of_it_beside_its_upstream_and_wr
         .collect();
     assert_eq!(
         named,
-        vec![
-            ("proof jellyfin.identifies".to_owned(), Took::Unnoted),
-            (
-                "conformance subtitles.fetch@1/refuses-without-the-key".to_owned(),
-                Took::Unnoted
-            ),
-            (
-                "conformance subtitles.fetch@1/watching-answers".to_owned(),
-                Took::Unnoted
-            ),
-            (
-                "conformance subtitles.fetch@1/watch-answers".to_owned(),
-                Took::Unnoted
-            ),
-        ]
+        std::iter::once("proof jellyfin.identifies".to_owned())
+            .chain(
+                cases()
+                    .iter()
+                    .map(|case| format!("conformance subtitles.fetch@1/{case}"))
+            )
+            .map(|name| (name, Took::Unnoted))
+            .collect::<Vec<_>>()
     );
     let watch = json_at(&at, WATCH);
     assert_eq!(watch.pointer("/recorded_from"), Some(&json!(PINNED)));
@@ -327,7 +323,7 @@ async fn an_adapter_that_cannot_be_started_leaves_every_case_unrecorded_and_its_
         &taken.took,
         Took::Unrecorded { why } if why == "jellyfin was not recorded: it failed at adapter's container"
     )));
-    assert_eq!(read.recordings.len(), 4);
+    assert_eq!(read.recordings.len(), written().len());
     assert_eq!(serving.removed().len(), 1);
     assert!(!at.join(WATCH).exists() && !at.join(PROVED).exists());
 }
@@ -622,7 +618,7 @@ async fn an_adapter_fronting_a_minted_upstream_credential_is_handed_it_and_recor
     let at = source("fronted-minted-upstream", &minting);
     let read = recorded(&at, &engine(), &answering(), Some(7)).await;
     assert_eq!(failed_at(&read), Vec::new());
-    assert_eq!(read.recordings.len(), 4);
+    assert_eq!(read.recordings.len(), written().len());
 }
 
 #[tokio::test]
@@ -765,5 +761,6 @@ mod media_types;
 mod outside;
 mod scheduled;
 mod sharing;
+mod spoken;
 mod standing_in;
 mod unoffered;

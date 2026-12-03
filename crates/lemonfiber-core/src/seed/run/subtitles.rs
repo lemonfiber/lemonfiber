@@ -19,6 +19,8 @@ use crate::ports::media::Kind;
 use crate::ports::service::Watched;
 use crate::wiring::{Address, Filler, Fillers};
 
+mod handing;
+
 /// One subtitle finder, and every curator it is told about with where it reaches each.
 struct Watching<'a> {
     /// The finder that asks.
@@ -61,17 +63,31 @@ async fn finder(ctx: &Ctx, asker: Cleared<'_>) -> Option<Box<dyn fetch::Fills>> 
     }
 }
 
+/// What holding a subtitle finder to the household's languages is called where it is
+/// reported.
+fn languages_of(finder: &str) -> String {
+    format!("{finder} held to the household's subtitle languages")
+}
+
+/// What choosing a subtitle finder's providers is called where it is reported.
+fn providers_of(finder: &str) -> String {
+    format!("{finder}'s subtitle providers")
+}
+
 /// What a curator's watch in a subtitle finder is called where it is reported.
 fn for_subtitles(curator: &str) -> String {
     format!("{curator} watched for subtitles")
 }
 
-/// Tell each subtitle finder about every curator whose media has subtitles.
+/// Tell each subtitle finder about every curator whose media has subtitles, and hand it
+/// the household's languages and the providers it may use.
 ///
 /// Nothing to do where the stack has no subtitle finder; a curator lemonfiber holds no
 /// minted key for is skipped.
 pub(super) async fn seed_subtitles(ctx: &Ctx, fillers: &Fillers) -> Vec<crate::seed::Wiring> {
     let mut wirings = Vec::new();
+    let profile = crate::settings::subtitle_languages(ctx);
+    let opted = crate::settings::subtitle_providers(ctx);
     for watching in watching(fillers) {
         let Some(finder) = finder(ctx, watching.asker).await else {
             continue;
@@ -93,6 +109,14 @@ pub(super) async fn seed_subtitles(ctx: &Ctx, fillers: &Fillers) -> Vec<crate::s
                 watch(finder.as_ref(), &watched, ctx.dry_run).await,
             ));
         }
+        let Some(providers) = handing::choose_providers(ctx, finder.as_ref(), &opted).await else {
+            continue;
+        };
+        let name = &watching.asker.name;
+        if let Some(state) = handing::hold_languages(finder.as_ref(), &profile, ctx.dry_run).await {
+            wirings.push(crate::seed::Wiring::settled(languages_of(name), state));
+        }
+        wirings.push(crate::seed::Wiring::settled(providers_of(name), providers));
     }
     wirings
 }
