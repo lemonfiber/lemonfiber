@@ -1,6 +1,8 @@
 //! What the engine holds for a project beside its containers: the networks it made, and
 //! the volumes a service kept.
 
+#![cfg(unix)]
+
 use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_fixtures::scratch::Scratch;
@@ -9,7 +11,6 @@ use lemonfiber_ports::docker::{
 };
 
 /// Two networks the project made, and one Compose did not name.
-#[cfg(unix)]
 const NETWORKS: &str = concat!(
     r#"[{"Name":"lemonfiber_own__sonarr","Labels":{"com.docker.compose.network":"own__sonarr"}},"#,
     r#"{"Name":"lemonfiber_link__a__b","Labels":{"com.docker.compose.network":"link__a__b"}},"#,
@@ -17,10 +18,8 @@ const NETWORKS: &str = concat!(
 );
 
 /// A network one container is still on.
-#[cfg(unix)]
 const HELD: &str = r#"{"Name":"lemonfiber_old","Containers":{"c1":{"Name":"sonarr"}}}"#;
 
-#[cfg(unix)]
 #[tokio::test]
 async fn the_networks_a_project_made_are_listed_by_the_name_its_file_declares() {
     let engine = fake::engine(
@@ -46,7 +45,6 @@ async fn the_networks_a_project_made_are_listed_by_the_name_its_file_declares() 
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_network_is_taken_away_after_every_container_on_it_is_disconnected() {
     let mut engine = fake::engine(
@@ -79,7 +77,6 @@ async fn a_network_is_taken_away_after_every_container_on_it_is_disconnected() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_network_the_engine_will_not_let_go_of_is_said_to_be_refused() {
     let refusing = fake::engine(
@@ -139,7 +136,6 @@ async fn a_network_the_engine_will_not_let_go_of_is_said_to_be_refused() {
     unknown.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_network_is_created_and_one_the_engine_will_not_create_is_said_to_be_refused() {
     let shape = lemonfiber_ports::docker::Shape {
@@ -181,7 +177,6 @@ async fn a_network_is_created_and_one_the_engine_will_not_create_is_said_to_be_r
     refusing.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_container_is_connected_and_disconnected_and_a_refusal_is_said() {
     let aliases = ["sonarr".to_owned(), "shows".to_owned()];
@@ -237,7 +232,6 @@ async fn a_container_is_connected_and_disconnected_and_a_refusal_is_said() {
 }
 
 /// A container on two networks, as the engine inspects it.
-#[cfg(unix)]
 const INSPECTED: &str = concat!(
     r#"{"Id":"c1abcdef0123456789","Name":"/lemonfiber-web-1","NetworkSettings":{"Networks":{"#,
     r#""lemonfiber_a":{"IPAMConfig":{"IPv4Address":"10.80.0.5"},"#,
@@ -245,7 +239,6 @@ const INSPECTED: &str = concat!(
     r#""lemonfiber_b":{"IPAMConfig":{"IPv4Address":""},"Aliases":null}}}}"#
 );
 
-#[cfg(unix)]
 #[tokio::test]
 async fn how_a_container_stands_on_each_network_is_read_apart_from_its_own_names() {
     let holding = fake::engine(
@@ -288,7 +281,6 @@ async fn how_a_container_stands_on_each_network_is_read_apart_from_its_own_names
     refusing.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_image_a_reference_names_is_identified_and_one_it_names_none_of_is_none() {
     let holding = fake::engine(
@@ -326,13 +318,11 @@ async fn an_image_a_reference_names_is_identified_and_one_it_names_none_of_is_no
 }
 
 /// A volume as the engine describes one.
-#[cfg(unix)]
 const VOLUME: &str = concat!(
     r#"{"Name":"lemonfiber_caddy_data","Driver":"local","Mountpoint":"/var/lib/docker/v","#,
     r#""Labels":{},"Scope":"local","Options":{}}"#
 );
 
-#[cfg(unix)]
 #[tokio::test]
 async fn whether_a_volume_is_kept_is_answered_and_an_engine_that_fails_says_so() {
     let engine = fake::engine(
@@ -357,7 +347,6 @@ async fn whether_a_volume_is_kept_is_answered_and_an_engine_that_fails_says_so()
 }
 
 /// The archive the engine hands over for a volume holding one file.
-#[cfg(unix)]
 fn archived() -> String {
     let mut out = tar::Builder::new(Vec::new());
     let mut header = tar::Header::new_ustar();
@@ -368,7 +357,6 @@ fn archived() -> String {
     String::from_utf8(out.into_inner().unwrap_or_default()).unwrap_or_default()
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
     let dir = Scratch::new("engine-copied");
@@ -406,7 +394,6 @@ async fn a_volume_is_copied_out_through_a_container_that_is_removed_after() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_image_the_engine_has_not_got_is_pulled_before_the_container_is_made_again() {
     let dir = Scratch::new("engine-pulled");
@@ -452,7 +439,6 @@ async fn an_image_the_engine_has_not_got_is_pulled_before_the_container_is_made_
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_archive_that_cannot_be_written_where_it_goes_is_refused() {
     let dir = Scratch::new("engine-unwritten");
@@ -483,7 +469,6 @@ async fn an_archive_that_cannot_be_written_where_it_goes_is_refused() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_image_that_cannot_be_pulled_is_refused_without_a_second_container() {
     let dir = Scratch::new("engine-unpulled");
@@ -528,7 +513,6 @@ async fn an_image_that_cannot_be_pulled_is_refused_without_a_second_container() 
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_archive_cut_off_half_way_is_refused_and_its_container_removed() {
     let dir = Scratch::new("engine-cut");

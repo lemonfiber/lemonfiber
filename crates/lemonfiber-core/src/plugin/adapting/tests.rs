@@ -90,6 +90,7 @@ fn what_is_written_beneath_a_stack_root_owns_is_handed_to_the_fallback_user() {
 
 /// A tree with a directory whose entries cannot be read is not handed over whole, and says
 /// which.
+#[cfg(unix)]
 #[test]
 fn a_tree_that_cannot_be_read_says_where() {
     use std::os::unix::fs::PermissionsExt as _;

@@ -1,7 +1,10 @@
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use super::unlinked;
 use crate::app::Ctx;
+#[cfg(unix)]
 use crate::error::codes::life::MOUNT_LINKED;
 use crate::project::FILE;
 use crate::test_support::Holds as _;

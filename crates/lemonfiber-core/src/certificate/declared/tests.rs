@@ -1,9 +1,12 @@
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
 
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Certificate;
 
-use super::{declaring, kept_or_made, served_with, throwaway, unmade};
+#[cfg(unix)]
+use super::throwaway;
+use super::{declaring, kept_or_made, served_with, unmade};
 use crate::certificate::Unkept;
 
 fn laid() -> Certificate {
@@ -14,6 +17,7 @@ fn laid() -> Certificate {
     }
 }
 
+#[cfg(unix)]
 fn mode(at: &std::path::Path) -> Option<u32> {
     std::fs::metadata(at)
         .ok()
@@ -55,8 +59,11 @@ fn a_declared_certificate_is_made_once_where_it_says_for_its_names_and_kept() {
     let again = kept_or_made(&lemonfiber_adapters::Disk, &at, &laid());
     assert!(made.is_ok(), "{made:?}");
     assert_eq!(made, again);
-    assert_eq!(mode(&at.join("tls/key.pem")), Some(0o600));
-    assert_eq!(mode(&at.join("tls/certificate.pem")), Some(0o600));
+    #[cfg(unix)]
+    {
+        assert_eq!(mode(&at.join("tls/key.pem")), Some(0o600));
+        assert_eq!(mode(&at.join("tls/certificate.pem")), Some(0o600));
+    }
     assert_eq!(
         named(&at.join("tls/certificate.pem")),
         vec!["gateway", "gateway.home"]

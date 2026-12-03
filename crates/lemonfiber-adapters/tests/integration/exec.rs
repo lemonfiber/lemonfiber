@@ -6,12 +6,12 @@
 //! differently. The leak check compares what two of these said, so half an answer
 //! reported as a whole one is the failure worth the most care here.
 
+#![cfg(unix)]
+
 use crate::fake;
-#[cfg(unix)]
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::docker::{Engine as _, Failure};
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_command_run_inside_a_container_reports_what_it_wrote() {
     let engine = fake::engine(
@@ -41,7 +41,6 @@ async fn a_command_run_inside_a_container_reports_what_it_wrote() {
 }
 
 /// An engine that is not there cannot run a command inside anything.
-#[cfg(unix)]
 #[tokio::test]
 async fn an_absent_engine_cannot_run_a_command_inside_anything() {
     let nowhere = std::path::PathBuf::from("/lemonfiber/no/such/engine.sock");
@@ -58,7 +57,6 @@ async fn an_absent_engine_cannot_run_a_command_inside_anything() {
 /// operator acts on differently: this one says the engine took the request and then
 /// failed, and an empty answer here would read as a command that ran and printed
 /// nothing.
-#[cfg(unix)]
 #[tokio::test]
 async fn an_exec_that_will_not_start_is_refused_rather_than_reported_empty() {
     let engine = fake::engine(
@@ -87,7 +85,6 @@ async fn an_exec_that_will_not_start_is_refused_rather_than_reported_empty() {
 /// The status is half of what an exec means. A command whose output arrived and
 /// whose exit is unknown is not a command that succeeded, and reporting the output
 /// alone would let a caller read a failure as a result.
-#[cfg(unix)]
 #[tokio::test]
 async fn an_exec_whose_outcome_cannot_be_read_is_refused() {
     let engine = fake::engine(
@@ -138,7 +135,6 @@ async fn an_exec_whose_outcome_cannot_be_read_is_refused() {
 /// `/exec/e1/json` — so a test that leaves the inspection out does not get a 404 for
 /// it, it gets the creation reply and an exit status of nothing, which would pass
 /// this for a reason that has nothing to do with the cut.
-#[cfg(unix)]
 #[tokio::test]
 async fn an_exec_whose_stream_was_cut_is_not_reported_as_a_clean_answer() {
     let engine = fake::engine(
@@ -182,7 +178,6 @@ async fn an_exec_whose_stream_was_cut_is_not_reported_as_a_clean_answer() {
 /// link — and a path entered in one of them is counted as never run in the other. The
 /// refusal is the same refusal; the copy of it that a real exec goes through is this
 /// one.
-#[cfg(unix)]
 #[tokio::test]
 async fn a_daemon_that_will_not_create_the_exec_is_unreachable_rather_than_missing() {
     let engine = fake::engine(
@@ -203,7 +198,6 @@ async fn a_daemon_that_will_not_create_the_exec_is_unreachable_rather_than_missi
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_command_aimed_at_a_container_that_is_not_there_says_which() {
     let engine = fake::engine(

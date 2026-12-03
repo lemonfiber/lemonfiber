@@ -1,9 +1,12 @@
 use std::collections::BTreeMap;
+#[cfg(unix)]
 use std::path::Path;
 
 use super::{bundle, catalogue, files, names, refused, unread, PART, TABLES};
-use crate::copies::{self, Copy};
-use crate::{rules, Bundle, Refused, COPIES, FILE};
+use crate::copies::Copy;
+#[cfg(unix)]
+use crate::{copies, Refused, FILE};
+use crate::{rules, Bundle, COPIES};
 
 #[cfg(unix)]
 #[test]

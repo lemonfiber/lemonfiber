@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use super::{digest, of};
 use crate::{Refused, MANIFEST};
@@ -31,6 +33,7 @@ fn held(files: &[(&str, &str)]) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
+#[cfg(unix)]
 fn refused(root: &Path) -> Vec<String> {
     match of(root, MANIFEST_TEXT) {
         Err(Refused::Rules(said)) => said,

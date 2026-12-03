@@ -190,6 +190,7 @@ fn a_name_a_certificate_cannot_be_made_out_to_is_refused_naming_it() {
 }
 
 /// Every entry beneath `dir`, so a test can see nothing was written there.
+#[cfg(unix)]
 fn entries(dir: &std::path::Path) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(dir)
         .into_iter()

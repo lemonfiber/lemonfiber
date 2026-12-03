@@ -502,6 +502,7 @@ async fn a_journal_that_cannot_be_written_mints_and_revokes_nothing() {
     assert!(!heard.said().iter().any(|said| said.contains("revoked")));
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn keys_that_cannot_be_written_are_not_put_back() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -530,6 +531,7 @@ async fn keys_that_cannot_be_written_are_not_put_back() {
 }
 
 /// The directory the machine keeps its keys in.
+#[cfg(unix)]
 fn at_path(ctx: &Ctx) -> Option<std::path::PathBuf> {
     at(ctx).and_then(|path| path.parent().map(std::path::Path::to_path_buf))
 }

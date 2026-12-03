@@ -7,9 +7,11 @@ use lemonfiber_plugin::{Expect, Manifest};
 use super::super::installed::{Installed, Placed};
 use super::super::recorded::RunResult;
 use super::super::Verdict;
+#[cfg(unix)]
+use super::Throwaway;
 use super::{
     contained, limit, performed, pinned, recorded, settled, verdict, Asking, Came, Operator,
-    Starting, Throwaway,
+    Starting,
 };
 use crate::ports::program::{Bound, Unran};
 
@@ -372,11 +374,11 @@ async fn a_run_the_engine_could_not_make_is_unproven_naming_why() {
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_run_whose_starting_files_are_refused_is_unproven_and_never_made() {
     let source = Scratch::new("program-linked");
     let _ = std::fs::create_dir_all(source.join("config"));
-    #[cfg(unix)]
     let _ = std::os::unix::fs::symlink("/etc", source.join("config/qualitysync"));
     let program = Proving::exiting(0, "v8.7.3 (");
     let Some(placed) = placed(RUNNING) else {
@@ -397,11 +399,8 @@ async fn a_run_whose_starting_files_are_refused_is_unproven_and_never_made() {
         &lemonfiber_fixtures::ports::Chance::cycling(),
     )
     .await;
-    #[cfg(unix)]
-    {
-        assert!(matches!(came, Came::Unproven(why) if why.contains("is a link")));
-        assert!(program.asked().is_empty());
-    }
+    assert!(matches!(came, Came::Unproven(why) if why.contains("is a link")));
+    assert!(program.asked().is_empty());
 }
 
 #[test]
@@ -484,6 +483,7 @@ fn the_operator_is_what_this_machines_settings_write_each_falling_back_as_the_en
 /// [`RUNNING`] with its service declaring the certificate it serves with.
 const DECLARING: &str = "user_mode     = \"uid\"\ncertificate   = { key = \"tls/key.pem\", certificate = \"tls/certificate.pem\", names = [\"qualitysync\"] }\n";
 
+#[cfg(unix)]
 #[test]
 fn a_declared_certificate_is_written_into_the_copy_readable_by_the_service() {
     use std::os::unix::fs::PermissionsExt as _;

@@ -1,3 +1,4 @@
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -29,6 +30,7 @@ fn verified(gate: &Path, requests: &Path, host: &str) -> bool {
 }
 
 /// The permission bits of `at`.
+#[cfg(unix)]
 fn mode(at: &Path) -> u32 {
     std::fs::metadata(at).map_or(0, |held| held.permissions().mode() & 0o777)
 }
@@ -48,8 +50,11 @@ fn the_authority_signs_one_certificate_for_plex_tv_alone_and_the_gate_alone_read
     assert!(verified(&gate, &requests, "plex.tv"));
     assert!(verified(&gate, &requests, "discover.provider.plex.tv"));
     assert!(!verified(&gate, &requests, "example.com"));
-    assert_eq!(mode(&gate.join(KEY)), 0o600);
-    assert_eq!(mode(&gate.join(CERTIFICATE)), 0o600);
+    #[cfg(unix)]
+    {
+        assert_eq!(mode(&gate.join(KEY)), 0o600);
+        assert_eq!(mode(&gate.join(CERTIFICATE)), 0o600);
+    }
 }
 
 #[test]
@@ -161,6 +166,7 @@ fn an_authority_that_is_none_or_a_certificate_naming_more_is_not_kept() {
     assert_eq!(kept(&Disk, at), Ok(false));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_file_reached_through_a_link_is_neither_read_written_nor_taken_away() {
     let scratch = Scratch::new("fronted-linked");

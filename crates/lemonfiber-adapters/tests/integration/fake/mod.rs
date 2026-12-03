@@ -8,6 +8,8 @@
 //! listing, streaming and exec tests all drive it, and two engines meant to answer the
 //! same way are two engines that eventually do not.
 
+#![cfg(unix)]
+
 use std::path::PathBuf;
 
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};

@@ -327,6 +327,7 @@ async fn a_code_whose_upstream_cannot_be_written_again_fails_lapsing_and_droppin
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_lapsed_code_the_store_cannot_drop_fails_the_claim_before_it_is_asked() {
     use std::os::unix::fs::PermissionsExt as _;

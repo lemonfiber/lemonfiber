@@ -1,8 +1,11 @@
 //! What the engine lists: containers, images, and the API it agrees on.
 
+#[cfg(unix)]
 use super::{fake, LISTING};
 use lemonfiber_adapters::Daemon;
-use lemonfiber_ports::docker::{Engine as _, Failure, Health, Images as _, Lifecycle};
+use lemonfiber_ports::docker::{Engine as _, Failure};
+#[cfg(unix)]
+use lemonfiber_ports::docker::{Health, Images as _, Lifecycle};
 
 #[cfg(unix)]
 #[tokio::test]

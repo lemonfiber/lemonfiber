@@ -143,6 +143,7 @@ async fn an_update_that_will_not_start_says_what_the_old_version_came_back_as() 
 /// A disk that refuses partway through the old version going back does not leave the
 /// machine between the two: the new one is never put on, the old one is put back on,
 /// and the report says what stopped it.
+#[cfg(unix)]
 #[tokio::test]
 async fn an_update_whose_old_version_will_not_come_fully_off_puts_it_back() {
     use std::os::unix::fs::PermissionsExt as _;

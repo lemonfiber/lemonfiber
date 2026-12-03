@@ -1,6 +1,7 @@
 //! What a capture leaves out of the archive: what an item names, a source that is not
 //! there, and a link planted in a captured directory.
 
+#[cfg(unix)]
 use std::fs::File;
 use std::path::PathBuf;
 

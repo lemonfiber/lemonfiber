@@ -183,8 +183,8 @@ jobs:
           rustc --version
           cargo check --workspace --locked
   # The binary on Windows itself: every crate it is built from is linted for a Windows
-  # target, which no other runner here compiles, and the crates whose Windows half
-  # differs, the platform and the engine's transport, are tested there.
+  # target, which no other runner here compiles, its tests included, and the crates
+  # whose Windows half differs, the platform and the engine's transport, are tested there.
   windows:
     needs: scope
     if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.code == 'true') }}
@@ -203,10 +203,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Clippy, on every crate the binary is built from
-        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --locked -- -D warnings
-      - name: Clippy, on the tests that run here
-        run: cargo clippy -p lemonfiber-platform -p lemonfiber-ports --all-targets --locked -- -D warnings
+      - name: Clippy, on every target of every crate the binary is built from
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
       - name: Tests, on the platform crate and the engine's transport
         run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
   # cargo-deny as a binary rather than through its action, which builds a Docker
