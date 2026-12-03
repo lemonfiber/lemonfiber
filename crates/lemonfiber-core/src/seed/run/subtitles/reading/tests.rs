@@ -14,9 +14,9 @@ use crate::ports::service::{
     SubtitlesFetched, UnfoundSubtitle,
 };
 use crate::seed::run::subtitles::proving::{NOTHING_TO_FETCH, NOT_RUN};
-use crate::test_support::adapted::{answered as answer, asked_at, refusing, taken};
+use crate::test_support::adapted::{answered as answer, asked_at, refusing, running, taken};
 use crate::test_support::curators::{curating, TELEVISION};
-use crate::test_support::subtitles::{operation, unsupported, unwatched, watching_at};
+use crate::test_support::subtitles::{operation, unsupported, unwatched, watching_at, MOVED};
 
 const ITEM: SubtitledItem = SubtitledItem {
     which: Kind::Tv,
@@ -406,6 +406,44 @@ async fn an_item_without_a_file_on_disk_is_never_picked() {
             "a test fetch for an item a watched curator holds a file of"
         );
     }
+}
+
+fn library_reads(http: &Fake) -> usize {
+    http.requests()
+        .iter()
+        .filter(|one| one.url.ends_with(curating(TELEVISION, "library")))
+        .count()
+}
+
+#[tokio::test]
+async fn an_item_of_a_curator_whose_library_does_not_answer_is_never_picked() {
+    let ctx = stack("an_item_of_a_curator_whose_library_does_not_answer_is_never_picked");
+    profiled(&ctx, "nl");
+    let finder = Finder {
+        library: refusing(),
+        ..Finder::proving(&ctx)
+    };
+    let http = finder.faked();
+
+    let report = asked(&ctx, &http, SubtitlesAction::Prove).await;
+
+    assert_eq!(library_reads(&http), 1);
+    assert!(fetches(&http).is_empty());
+    assert_eq!(report.proof.why.as_deref(), Some(NOTHING_TO_FETCH));
+}
+
+#[tokio::test]
+async fn an_item_of_a_curator_that_cannot_be_asked_is_never_picked() {
+    let mut ctx = stack("an_item_of_a_curator_that_cannot_be_asked_is_never_picked");
+    ctx.seams.engine = Arc::new(running(&[MOVED]));
+    profiled(&ctx, "nl");
+    let http = Finder::proving(&ctx).faked();
+
+    let report = asked(&ctx, &http, SubtitlesAction::Prove).await;
+
+    assert_eq!(library_reads(&http), 0);
+    assert!(fetches(&http).is_empty());
+    assert_eq!(report.proof.why.as_deref(), Some(NOTHING_TO_FETCH));
 }
 
 #[tokio::test]

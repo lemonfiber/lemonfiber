@@ -127,6 +127,57 @@ async fn a_refused_provider_refusing_once_handed_is_left_out_again() {
 }
 
 #[tokio::test]
+async fn a_provider_skipped_for_asking_too_often_is_not_handed_with_a_refused_one() {
+    let ctx = stack("a_provider_skipped_for_asking_too_often_is_not_handed_with_a_refused_one");
+    skipping(&ctx).await;
+    let throttled = SubtitleProviderState::RateLimited { until: i64::MAX };
+    handing::update(&ctx, |held| {
+        held.skipped.insert(
+            "throttled".to_owned(),
+            Skipped::RateLimited { until: i64::MAX },
+        );
+    })
+    .await;
+    let with_throttled = |again: SubtitleProviderState| {
+        let mut providers = offered(again);
+        providers.push(SubtitleProvider {
+            name: "throttled".to_owned(),
+            paid: false,
+            account: false,
+            state: throttled.clone(),
+        });
+        providers
+    };
+    let http = finder(
+        &ctx,
+        vec![
+            answer(&with_throttled(refused())),
+            answer(&with_throttled(SubtitleProviderState::Working)),
+        ],
+        vec![taken()],
+    );
+
+    let _ = proved(&ctx, &http).await;
+
+    let handed = chosen(&http.requests());
+    assert_eq!(handed.len(), 1);
+    assert_eq!(
+        handed.first().map(names),
+        Some(vec!["podnapisi", "refusing"])
+    );
+    assert_eq!(
+        handing::read_kept(&ctx)
+            .skipped
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![(
+            "throttled".to_owned(),
+            Skipped::RateLimited { until: i64::MAX }
+        )]
+    );
+}
+
+#[tokio::test]
 async fn nothing_is_handed_where_no_provider_is_skipped_as_refused() {
     let ctx = stack("nothing_is_handed_where_no_provider_is_skipped_as_refused");
     let http = finder(&ctx, vec![answer(&offered(refused()))], vec![taken()]);
