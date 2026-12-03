@@ -252,17 +252,21 @@ impl Throwaway {
     pub(crate) fn laid(&self, files: &[(String, Vec<u8>)]) -> Result<(), String> {
         files.iter().try_for_each(|(path, bytes)| {
             let at = self.copy.join(path);
-            match std::fs::symlink_metadata(&at) {
-                Ok(kind) if !kind.is_file() => {
-                    return Err(format!(
-                        "{path} is not a file among the starting files, so nothing is laid \
-                         over it"
-                    ));
-                }
-                Ok(_) => std::fs::remove_file(&at).map_err(|why| unmade(&at, &why))?,
-                Err(_) => {}
+            if std::fs::symlink_metadata(&at).is_ok_and(|kind| !kind.is_file()) {
+                return Err(format!(
+                    "{path} is not a file among the starting files, so nothing is laid over it"
+                ));
             }
-            self.placed(path, bytes).map_err(|why| unmade(&at, &why))
+            std::fs::remove_file(&at)
+                .or_else(|why| {
+                    if why.kind() == std::io::ErrorKind::NotFound {
+                        Ok(())
+                    } else {
+                        Err(why)
+                    }
+                })
+                .and_then(|()| self.placed(path, bytes))
+                .map_err(|why| unmade(&at, &why))
         })
     }
 

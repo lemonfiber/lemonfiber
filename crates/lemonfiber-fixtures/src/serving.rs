@@ -24,12 +24,11 @@ fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, 
     for entry in std::fs::read_dir(directory).into_iter().flatten().flatten() {
         let at = entry.path();
         let named = format!("{landing}/{}", entry.file_name().to_string_lossy());
-        match entry.file_type() {
-            Ok(kind) if kind.is_dir() => beneath(&at, &named, found),
-            Ok(kind) if kind.is_file() => {
-                found.push((named, std::fs::read(&at).unwrap_or_default()));
-            }
-            _ => {}
+        let kind = entry.file_type();
+        if kind.as_ref().is_ok_and(std::fs::FileType::is_dir) {
+            beneath(&at, &named, found);
+        } else if kind.as_ref().is_ok_and(std::fs::FileType::is_file) {
+            found.push((named, std::fs::read(&at).unwrap_or_default()));
         }
     }
 }

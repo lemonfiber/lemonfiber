@@ -590,8 +590,13 @@ fn files_laid_over_a_copy_replace_a_starting_file_and_never_a_directory() {
         ("repos/guide.json".to_owned(), b"{}".to_vec()),
     ]);
     let over_a_directory = copy.laid(&[("includes".to_owned(), b"a file\n".to_vec())]);
+    let beneath_a_file = copy.laid(&[("recyclarr.yml/beneath".to_owned(), b"a file\n".to_vec())]);
 
     assert_eq!(laid, Ok(()));
+    assert!(
+        beneath_a_file.is_err_and(|why| why.contains("recyclarr.yml/beneath")),
+        "a file laid beneath a starting file is refused naming it"
+    );
     let read = |relative: &str| std::fs::read(copy.path().join(relative)).ok();
     assert_eq!(
         read("recyclarr.yml"),
