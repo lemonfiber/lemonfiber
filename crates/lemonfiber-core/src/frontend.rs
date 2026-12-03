@@ -94,11 +94,19 @@ impl Source {
 ///
 /// The rule about what a supplied name may reach is [`crate::within`]'s, shared
 /// with the other caller that turns request text into a path beneath a directory
-/// lemonfiber chose. What is decided here is only what naming nothing means, which
-/// is about the app rather than about paths: a path with no file in it is a route
-/// the app's own router reads once the page is loaded, so the app is the answer.
+/// lemonfiber chose. What is decided here is what naming nothing means, which is
+/// about the app rather than about paths: a path with no file in it is a route the
+/// app's own router reads once the page is loaded, so the app is the answer. And a
+/// name led by a dot is refused: it is a file the tree keeps for itself, such as
+/// `.git` or `.gitattributes`, never one of the app's.
 fn within(asked: &str) -> Option<PathBuf> {
     let path = crate::within::beneath(asked)?;
+    if path
+        .components()
+        .any(|part| part.as_os_str().as_encoded_bytes().starts_with(b"."))
+    {
+        return None;
+    }
     if path.as_os_str().is_empty() {
         return Some(PathBuf::from(INDEX));
     }

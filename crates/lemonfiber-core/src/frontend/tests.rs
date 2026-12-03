@@ -69,6 +69,18 @@ fn a_named_file_that_is_not_here_is_not_the_app_instead() {
 }
 
 #[test]
+fn a_file_of_the_trees_own_keeping_is_never_served() {
+    assert!(EMBEDDED.get_file(".gitattributes").is_some());
+    for source in both() {
+        assert_eq!(source.asset("/.gitattributes"), None);
+        assert_eq!(source.asset(".gitattributes"), None);
+        assert_eq!(source.asset("/.git"), None);
+        assert_eq!(source.asset("/assets/.gitattributes"), None);
+        assert_eq!(source.asset("/.well-known/anything"), None);
+    }
+}
+
+#[test]
 fn a_path_climbing_out_of_the_app_is_refused() {
     for source in both() {
         assert_eq!(source.asset("/../../Cargo.toml"), None);
