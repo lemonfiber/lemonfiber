@@ -5,9 +5,7 @@
 use std::fs::File;
 use std::path::PathBuf;
 
-#[cfg(unix)]
-use lemonfiber_core::archive::Archive;
-use lemonfiber_core::archive::Reader;
+use lemonfiber_core::archive::{Archive, Reader};
 use lemonfiber_core::backup::{self, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 
