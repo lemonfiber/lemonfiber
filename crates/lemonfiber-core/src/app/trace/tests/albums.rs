@@ -14,6 +14,7 @@ fn album() -> FoundItem {
         title: "Kind of Blue".to_owned(),
         year: Some(1959),
         monitored: true,
+        has_file: None,
     }
 }
 
@@ -170,6 +171,7 @@ async fn a_book_is_followed_through_the_curator_of_books_with_the_book_as_the_it
                 title: "Dune".to_owned(),
                 year: Some(1965),
                 monitored: true,
+                has_file: None,
             }]),
         ),
         (curated("find_items"), answered(&Vec::<FoundItem>::new())),

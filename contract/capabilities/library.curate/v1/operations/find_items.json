@@ -81,6 +81,13 @@
                   "additionalProperties": false,
                   "description": "One library item a trace could follow: its id, the title it was found by, and\nwhether the service is monitoring it — the entry point for \"where is my show?\".",
                   "properties": {
+                    "has_file": {
+                      "description": "Whether the service holds a file of it on disk, for a title with parts a file of\nany of them, from minor 7; none where it does not say.",
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "id": {
                       "description": "The service's own id for the item, used to read its history.",
                       "format": "int64",

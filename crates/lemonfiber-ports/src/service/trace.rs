@@ -24,6 +24,10 @@ pub struct FoundItem {
     /// Whether the service is monitoring it — an unmonitored item is one nobody asked
     /// for, the first of the stages a trace tells apart.
     pub monitored: bool,
+    /// Whether the service holds a file of it on disk, for a title with parts a file of
+    /// any of them, from minor 7; none where it does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub has_file: Option<bool>,
 }
 
 /// One notable event in an item's history: what happened and when. The forward-moving
