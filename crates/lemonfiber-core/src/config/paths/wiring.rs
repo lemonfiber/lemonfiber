@@ -21,7 +21,8 @@ impl Paths {
         self.config.join(QUALITY_SYNC)
     }
 
-    /// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why.
+    /// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why, and
+    /// what each watched curator's library held when it was last read.
     #[must_use]
     pub fn subtitles(&self) -> PathBuf {
         self.config.join(SUBTITLES)

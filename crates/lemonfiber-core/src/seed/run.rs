@@ -85,7 +85,7 @@ pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
 pub(crate) use showing::reshow;
-pub(crate) use subtitles::rewatch;
+pub(crate) use subtitles::{forget_settled, rewatch};
 pub(crate) use watching::{remonitor, remonitored};
 pub(crate) use withholding::{managed, read_managed};
 use withholding::{withheld, withheld_brought};
@@ -404,6 +404,22 @@ async fn reading(
         .numbered(crate::app::targets::ordinals(ctx));
     let held = held(ctx, &fillers);
     (fillers, held)
+}
+
+/// Who fills each ask as a seed pass settles it, less every service the operator keeps
+/// unmanaged: nothing where the stack or the record of what is installed will not read,
+/// since a pass acting outside a seed then cannot tell what it may act on.
+pub(crate) fn settled_fillers(ctx: &Ctx) -> Option<crate::wiring::Fillers> {
+    let mut manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    let _ = withheld(&mut manifest.services, &ctx.settings.unmanaged);
+    let register = crate::app::plugins::read(ctx).ok()?;
+    let (installed, _) = withheld_brought(register.installed(), &ctx.settings.unmanaged);
+    let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    Some(
+        crate::wiring::Fillers::of(&manifest, &installed, &chosen, project.as_deref())
+            .numbered(crate::app::targets::ordinals(ctx)),
+    )
 }
 
 /// The curators the request service hands a request to. Without this the household can

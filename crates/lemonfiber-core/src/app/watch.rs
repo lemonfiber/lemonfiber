@@ -99,6 +99,10 @@ async fn watch_until_lost(
             readings.read(Paced::Healed, now);
             super::healing::paced(ctx).await;
         }
+        if readings.due(Paced::Forgotten, now) {
+            readings.read(Paced::Forgotten, now);
+            crate::seed::run::forget_settled(ctx).await;
+        }
         if readings.due(Paced::CheckedIn, now) {
             readings.read(Paced::CheckedIn, now);
             super::watcher::checking::checked_in(ctx, super::watcher::covering::GUARD).await;
