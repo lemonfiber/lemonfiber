@@ -28,6 +28,8 @@ fn on_the_shelf() -> ItemDetail {
             year: None,
             medium: Medium::Film,
             holds: Holds::default(),
+            reference: None,
+            episode: None,
         },
         overview: None,
         minutes: None,

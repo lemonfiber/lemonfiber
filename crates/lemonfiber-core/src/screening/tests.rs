@@ -69,6 +69,8 @@ fn called(id: &str, title: &str, medium: Medium) -> Item {
         year: None,
         medium,
         holds: Holds::default(),
+        reference: None,
+        episode: None,
     }
 }
 

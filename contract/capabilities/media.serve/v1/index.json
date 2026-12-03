@@ -11,11 +11,11 @@
     },
     {
       "path": "media.serve/v1/operations/title.json",
-      "sha256": "3491d30e4eddf70e72e0b4204ad782fbe72591cd62a42966bcd7da21a22dcc8a"
+      "sha256": "11a2d06722d3cd32c92be434effaac742216491f30a806ccbf57a6d8cc5db97c"
     },
     {
       "path": "media.serve/v1/operations/part_way.json",
-      "sha256": "73b446ecf024189fd930c625ca294f077ba7853ac2956c65c4e9a1134beeefc5"
+      "sha256": "bb90c9aaf33307bcb133847273f20e3e64ebede0944cf9b2cafe76c5709e00a4"
     },
     {
       "path": "media.serve/v1/operations/progressed.json",
@@ -31,7 +31,7 @@
     },
     {
       "path": "media.serve/v1/operations/holdings.json",
-      "sha256": "9cc3eadb88799facdd3aa99bdb46695d4c48cd3c2923e1493bd66d36c2979925"
+      "sha256": "3a56dc8369dc2569d36e294c4c59b991b256d49f96c8d1a78505a8f8a4fbca94"
     },
     {
       "path": "media.serve/v1/operations/playing.json",

@@ -80,6 +80,7 @@ fn the_expanse() -> FoundItem {
         year: None,
         monitored: true,
         has_file: None,
+        reference: None,
     }
 }
 

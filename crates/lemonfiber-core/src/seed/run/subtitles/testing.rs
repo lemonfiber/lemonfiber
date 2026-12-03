@@ -20,6 +20,7 @@ pub(super) fn found(held: &[i64], has_file: Option<bool>) -> Answer {
             year: None,
             monitored: true,
             has_file,
+            reference: None,
         })
         .collect();
     answered(&found)

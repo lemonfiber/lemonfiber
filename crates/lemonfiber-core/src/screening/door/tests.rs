@@ -23,6 +23,8 @@ fn held(medium: Medium, holds: Holds) -> Item {
         year: None,
         medium,
         holds,
+        reference: None,
+        episode: None,
     }
 }
 

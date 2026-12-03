@@ -91,6 +91,7 @@ fn monitored() -> Answer {
         year: None,
         monitored: true,
         has_file: None,
+        reference: None,
     }])
 }
 

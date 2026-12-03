@@ -1,6 +1,7 @@
 use super::{
-    Application, ApplicationKind, Category, Credential, Diagnose, DownloadClient, Failure,
-    FoundItem, Identity, Image, Protocol, RegisteredApplication, RootFolder, Signed,
+    Application, ApplicationKind, Category, Credential, Diagnose, DownloadClient, EpisodeNumbers,
+    Failure, FoundItem, Identity, Image, Item, Medium, Protocol, RegisteredApplication, RootFolder,
+    Signed,
 };
 use lemonfiber_error::{Severity, State};
 
@@ -197,4 +198,49 @@ fn an_item_answered_without_its_file_is_not_told_and_written_without_one() {
     assert_eq!(item.has_file, None);
     assert!(told.is_ok_and(|told| told.has_file == Some(false)));
     assert!(serde_json::to_value(&item).is_ok_and(|written| written.get("has_file").is_none()));
+}
+
+#[test]
+fn an_item_answered_without_its_reference_is_not_told_and_written_without_one() {
+    let read: Result<FoundItem, _> =
+        serde_json::from_str(r#"{"id": 7, "title": "Dune", "year": 2021, "monitored": true}"#);
+    let Ok(item) = read else {
+        unreachable!("an answer without a reference is read: {read:?}");
+    };
+    let told: Result<FoundItem, _> = serde_json::from_str(
+        r#"{"id": 7, "title": "Dune", "year": 2021, "monitored": true, "reference": 438631}"#,
+    );
+
+    assert_eq!(item.reference, None);
+    assert!(told.is_ok_and(|told| told.reference == Some(438_631)));
+    assert!(serde_json::to_value(&item).is_ok_and(|written| written.get("reference").is_none()));
+}
+
+#[test]
+fn a_shelf_item_answered_without_its_reference_or_place_is_not_told_of_either() {
+    let bare = r#"{"id": "e1", "title": "Pilot", "year": null, "medium": "episode",
+        "holds": {"poster": false, "backdrop": false, "plays": false}}"#;
+    let told = r#"{"id": "e1", "title": "Pilot", "year": null, "medium": "episode",
+        "holds": {"poster": false, "backdrop": false, "plays": false},
+        "reference": 81189, "episode": {"season": 1, "number": 2}}"#;
+    let read: Result<Item, _> = serde_json::from_str(bare);
+    let Ok(item) = read else {
+        unreachable!("an answer without a reference is read: {read:?}");
+    };
+
+    assert_eq!(
+        (item.medium, item.reference, item.episode),
+        (Medium::Episode, None, None)
+    );
+    assert!(
+        serde_json::from_str::<Item>(told).is_ok_and(|told| told.reference == Some(81_189)
+            && told.episode
+                == Some(EpisodeNumbers {
+                    season: 1,
+                    number: 2
+                }))
+    );
+    assert!(serde_json::to_value(&item).is_ok_and(|written| {
+        written.get("reference").is_none() && written.get("episode").is_none()
+    }));
 }

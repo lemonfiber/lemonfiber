@@ -14,6 +14,8 @@ fn shelf() -> Vec<Item> {
         year,
         medium,
         holds: Holds::default(),
+        reference: None,
+        episode: None,
     };
     vec![
         item("i1", "Arrival", Some(2016), Medium::Film),
