@@ -91,10 +91,8 @@ fn a_file_replaced_reads_back_whole_and_goes_when_taken_away() {
     assert!(replaced(&at, within, b"second", Kept::SHARED).is_ok());
 
     assert_eq!(bytes(&at, within, 64), Ok(Some(b"second".to_vec())));
-    assert!(
-        bytes(&at, within, 3).is_err(),
-        "it is larger than asked for"
-    );
+    assert_eq!(bytes(&at, within, 3), Err(Refusal::Larger(3)));
+    assert_eq!(bytes(&at, within, 6), Ok(Some(b"second".to_vec())));
     assert!(removed(&at, within).is_ok());
     assert_eq!(bytes(&at, within, 64), Ok(None));
     assert!(

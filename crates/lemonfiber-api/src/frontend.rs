@@ -26,7 +26,7 @@ use axum::http::{header, HeaderValue, Response, StatusCode};
 use axum::routing::any;
 use axum::Router;
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::frontend::{Asset, Source};
+use lemonfiber_core::frontend::{Asset, Larger, Source};
 use lemonfiber_core::screening::Origin;
 
 use crate::refusal::Refusal;
@@ -109,6 +109,12 @@ pub fn missing() -> Response<Body> {
     plainly(StatusCode::NOT_FOUND, "This app holds no such file.")
 }
 
+/// There is such a file on disk, and it is larger than a file of the app may be, which
+/// the operator sets.
+fn too_large(larger: &Larger) -> Response<Body> {
+    plainly(StatusCode::INTERNAL_SERVER_ERROR, &larger.said())
+}
+
 /// There is no app in this build to serve anything from.
 ///
 /// Said rather than answered with an empty document, because the two are
@@ -145,7 +151,11 @@ pub fn page(app: Option<Source>, asked: &str) -> Response<Body> {
     let Some(source) = app.filter(|source| source.holds_an_app()) else {
         return absent();
     };
-    source.asset(asked).map_or_else(missing, served)
+    match source.asset(asked) {
+        Ok(Some(asset)) => served(asset),
+        Ok(None) => missing(),
+        Err(larger) => too_large(&larger),
+    }
 }
 
 /// What a path is answered with, a page of the app saying it may play a title from the

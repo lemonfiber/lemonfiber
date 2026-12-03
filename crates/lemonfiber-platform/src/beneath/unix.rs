@@ -259,7 +259,8 @@ pub fn replaced(path: &Path, within: &Path, contents: &[u8], kept: Kept) -> Resu
 ///
 /// # Errors
 ///
-/// Where a step is a link, it is not a plain file, or it is larger than `limit`.
+/// Where a step is a link, it is not a plain file, it cannot be read, or it is larger
+/// than `limit`.
 pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, Refusal> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Err(unread(path, "it names no file"));
@@ -279,14 +280,14 @@ pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, 
         return Err(unread(path, "it is not a plain file"));
     }
     let mut held = Vec::new();
-    let read = File::from(file).take(limit + 1).read_to_end(&mut held).ok();
-    match read {
-        Some(length) if length as u64 <= limit => Ok(Some(held)),
-        _ => Err(unread(
-            path,
-            "it could not be read whole, or is larger than lemonfiber reads",
-        )),
+    let length = File::from(file)
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut held)
+        .map_err(|error| unread(path, &error.to_string()))?;
+    if length as u64 > limit {
+        return Err(Refusal::Larger(limit));
     }
+    Ok(Some(held))
 }
 
 /// Take away the file `path`, through the handle of the directory it is in.

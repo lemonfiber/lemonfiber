@@ -230,6 +230,10 @@ pub(super) fn steps<'a>(path: &'a Path, within: &Path) -> Result<Vec<&'a std::ff
 fn fault(refusal: Refusal, path: &Path, within: &Path) -> Fault {
     match refusal {
         Refusal::Escaped => Fault::escaped(path, within),
+        Refusal::Larger(limit) => Fault::new(format!(
+            "{} is larger than the {limit} bytes lemonfiber reads",
+            path.display()
+        )),
         Refusal::Said(message) => Fault::new(message),
     }
 }

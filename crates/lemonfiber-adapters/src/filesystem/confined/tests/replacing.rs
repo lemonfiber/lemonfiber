@@ -123,7 +123,10 @@ fn nothing_there_reads_as_nothing_and_what_is_not_a_plain_file_is_refused() {
     assert!(Disk.bytes(&owned.join("directory"), &owned).is_err());
     let large = vec![b'x'; usize::try_from(READ_LIMIT + 1).unwrap_or(usize::MAX)];
     let _ = std::fs::write(owned.join("large"), large);
-    assert!(Disk.bytes(&owned.join("large"), &owned).is_err());
+    assert!(matches!(
+        Disk.bytes(&owned.join("large"), &owned),
+        Err(fault) if fault.message.ends_with(&format!("is larger than the {READ_LIMIT} bytes lemonfiber reads"))
+    ));
     assert!(Disk.bytes(&owned.join(".."), &owned).is_err());
     assert!(Disk
         .replaced(&owned.join(".."), &owned, b"x", Readable::Owner)

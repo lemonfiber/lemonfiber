@@ -3,7 +3,7 @@
 
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::path::Path;
 
 use super::{
@@ -143,9 +143,12 @@ pub fn bytes(path: &Path, within: &Path, limit: u64) -> Result<Option<Vec<u8>>, 
         Lies::Escaped => return Err(unread(path, "a link stands on the way")),
         Lies::Plain => {}
     }
-    let held = std::fs::read(path).map_err(|error| unread(path, &error.to_string()))?;
+    let mut held = Vec::new();
+    File::open(path)
+        .and_then(|file| file.take(limit.saturating_add(1)).read_to_end(&mut held))
+        .map_err(|error| unread(path, &error.to_string()))?;
     if held.len() as u64 > limit {
-        return Err(unread(path, "it is larger than lemonfiber reads"));
+        return Err(Refusal::Larger(limit));
     }
     Ok(Some(held))
 }

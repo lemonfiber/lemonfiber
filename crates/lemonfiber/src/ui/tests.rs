@@ -33,7 +33,7 @@ use lemonfiber_fixtures::typing::Typing;
 
 #[test]
 fn a_named_directory_is_the_app_instead_of_the_embedded_one() {
-    let named = app(None, Some("/srv/app".into()));
+    let named = app(None, Some("/srv/app".into()), 1);
     assert!(
         matches!(named, Some(lemonfiber_core::frontend::Source::External(walked))
             if walked.root() == std::path::Path::new("/srv/app"))
@@ -41,8 +41,21 @@ fn a_named_directory_is_the_app_instead_of_the_embedded_one() {
 }
 
 #[test]
+fn the_largest_file_served_from_a_directory_is_the_operators_to_set_and_never_nothing() {
+    let largest = |given: &str| {
+        asked_for(&["lemonfiber", "ui", "--largest-asset", given]).map(|asked| asked.largest)
+    };
+    assert_eq!(largest("2"), Some(2));
+    assert_eq!(largest("0"), None);
+    assert_eq!(
+        asked_for(&["lemonfiber", "ui"]).map(|asked| asked.largest),
+        Some(lemonfiber_core::frontend::LARGEST_MIB)
+    );
+}
+
+#[test]
 fn a_build_with_no_app_and_no_directory_has_none() {
-    assert!(app(None, None).is_none());
+    assert!(app(None, None, 1).is_none());
 }
 
 #[test]
@@ -93,6 +106,7 @@ fn each_flag_reaches_the_choice_it_names() {
             port: Some(7171),
             browser: false,
             assets: Some(PathBuf::from("/srv/app")),
+            largest: lemonfiber_core::frontend::LARGEST_MIB,
             password: true,
             reach: Reach::Network,
             tls: true,
@@ -177,6 +191,7 @@ fn filling_one_choice_leaves_the_other_four_alone() {
             port: Some(7171),
             browser: false,
             assets: Some(PathBuf::from("/srv/app")),
+            largest: lemonfiber_core::frontend::LARGEST_MIB,
             password: true,
             reach: Reach::Network,
             tls: false,

@@ -58,7 +58,7 @@ use holding::{holding, Held};
 use lemonfiber_error::codes::serve::NO_TOKEN;
 
 /// What `ui` was asked for.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Asked {
     /// The port to listen on, or nothing to be given a free one.
     pub port: Option<u16>,
@@ -66,6 +66,8 @@ pub(crate) struct Asked {
     pub browser: bool,
     /// A directory holding a built app, for a build that carries none.
     pub assets: Option<PathBuf>,
+    /// The largest file served from that directory, in mebibytes.
+    pub largest: u64,
     /// Whether to ask for a password for this surface before starting it.
     pub password: bool,
     /// How far this surface was asked to be reachable.
@@ -95,6 +97,7 @@ impl Asked {
             port: None,
             browser: true,
             assets: None,
+            largest: lemonfiber_core::frontend::LARGEST_MIB,
             password: false,
             reach: Reach::Machine,
             tls: false,
@@ -164,6 +167,17 @@ impl Asked {
     }
 }
 
+impl Default for Asked {
+    /// The conservative reading of the flags: nothing asked for, and no browser opened
+    /// where nothing asked for one.
+    fn default() -> Self {
+        Self {
+            browser: false,
+            ..Self::unsaid()
+        }
+    }
+}
+
 impl From<RawUi> for Asked {
     /// What the flags come to.
     ///
@@ -175,6 +189,7 @@ impl From<RawUi> for Asked {
             port: raw.port,
             browser: !raw.no_browser,
             assets: raw.assets,
+            largest: raw.largest_asset,
             password: raw.set_password,
             reach: if raw.lan {
                 Reach::Network
@@ -191,10 +206,15 @@ impl From<RawUi> for Asked {
 /// A build carries the app it was built with. Naming a directory instead is for
 /// somebody building the app itself, and the surface below this stops being able
 /// to tell the difference. The directory is walked once, here: a file it gains
-/// later is served after a restart.
-pub(crate) fn app(embedded: Option<Source>, assets: Option<PathBuf>) -> Option<Source> {
+/// later is served after a restart. No file larger than `largest` mebibytes is served
+/// from it.
+pub(crate) fn app(
+    embedded: Option<Source>,
+    assets: Option<PathBuf>,
+    largest: u64,
+) -> Option<Source> {
     match assets {
-        Some(path) => Some(Source::on_disk(path)),
+        Some(path) => Some(Source::on_disk(path, largest)),
         None => embedded,
     }
 }
@@ -378,7 +398,7 @@ async fn serving(
     // polling a drive until this process stops.
     tokio::spawn(jobs.clone().sweeping(LEASE));
     tokio::spawn(untuning(Arc::clone(&ctx)));
-    let app = app(embedded, asked.assets.clone());
+    let app = app(embedded, asked.assets.clone(), asked.largest);
     if let Err(problem) = encrypted::port_settled(asked.tls, asked.port) {
         return complain(&problem);
     }

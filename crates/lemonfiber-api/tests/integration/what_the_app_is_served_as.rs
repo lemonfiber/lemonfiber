@@ -18,15 +18,18 @@ use axum::http::{header, StatusCode};
 use lemonfiber_api::frontend::{
     absent, content_type, missing, page, page_playing, playing_from, routes, served, unanswered,
 };
-use lemonfiber_core::frontend::{Asset, Source};
+use lemonfiber_core::frontend::{Asset, Source, LARGEST_MIB};
 use lemonfiber_core::screening::Origin;
 
 /// The app a build would embed, read from disk instead.
 fn app() -> Source {
-    Source::on_disk(PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../lemonfiber-core/tests/fixtures/frontend"
-    )))
+    Source::on_disk(
+        PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../lemonfiber-core/tests/fixtures/frontend"
+        )),
+        LARGEST_MIB,
+    )
 }
 
 /// What a header on a response says, as text.
@@ -151,7 +154,10 @@ async fn a_build_carrying_no_app_says_so_rather_than_answering_with_nothing() {
 #[tokio::test]
 async fn a_directory_that_is_not_an_app_is_the_same_as_no_app_at_all() {
     let response = page(
-        Some(Source::on_disk(PathBuf::from("/lemonfiber/no/such/app"))),
+        Some(Source::on_disk(
+            PathBuf::from("/lemonfiber/no/such/app"),
+            LARGEST_MIB,
+        )),
         "/assets/app.js",
     );
     let body = to_bytes(response.into_body(), usize::MAX).await;
@@ -229,7 +235,7 @@ fn a_page_that_plays_from_the_front_door_may_load_from_it() {
 
 #[tokio::test]
 async fn one_file_served_on_its_own_carries_the_same_guarantees() {
-    let Some(asset) = app().asset("/assets/app.css") else {
+    let Ok(Some(asset)) = app().asset("/assets/app.css") else {
         unreachable!("the fixture holds a stylesheet");
     };
     let response = served(asset);
