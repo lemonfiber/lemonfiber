@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+#[cfg(unix)]
 use super::super::undo;
 use super::scratch;
 use crate::journal::{Action, Undo};

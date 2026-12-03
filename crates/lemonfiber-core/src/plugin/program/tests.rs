@@ -7,9 +7,11 @@ use lemonfiber_plugin::{Expect, Manifest};
 use super::super::installed::{Installed, Placed};
 use super::super::recorded::RunResult;
 use super::super::Verdict;
+#[cfg(unix)]
+use super::Throwaway;
 use super::{
     contained, limit, performed, pinned, recorded, settled, verdict, Asking, Came, Operator,
-    Starting, Throwaway,
+    Starting,
 };
 use crate::ports::program::{Bound, Unran};
 

@@ -6,8 +6,10 @@ use lemonfiber_fixtures::ports::STAMPED;
 
 use super::undo;
 use crate::config::store;
+#[cfg(unix)]
+use crate::error::codes::setup::NOT_REMOVED;
 use crate::error::codes::setup::{
-    NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, NOT_REMOVED, NOT_WITHDRAWN, STILL_HOLDING,
+    NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, NOT_WITHDRAWN, STILL_HOLDING,
 };
 use crate::journal::{Action, Change, Journal, Kind, Undo};
 

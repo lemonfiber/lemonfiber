@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::super::super::putting_back::{Left, Reversal};
+#[cfg(unix)]
+use super::UNREMOVED;
 use super::{
     judged, lexically_within, naming, removed, taken, topmost, Emptied, Using, LINKED, UNREAD,
-    UNREMOVED, UNTOLD, USED,
+    UNTOLD, USED,
 };
 
 /// What uses nothing but `services` and the engine's `containers`.
