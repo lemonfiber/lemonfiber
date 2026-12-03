@@ -13,9 +13,24 @@ pub struct Serves {
     standing: Result<Standing, Unran>,
     log: String,
     asked: Mutex<Vec<Serve>>,
+    mounted: Mutex<Vec<(String, Vec<u8>)>>,
     removed: Mutex<Vec<Served>>,
     stood_in: Mutex<Vec<StandIn>>,
     unanswering: Option<Unran>,
+}
+
+/// Each file beneath `directory`, at its path beneath `landing`, into `found`.
+fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, Vec<u8>)>) {
+    for entry in std::fs::read_dir(directory).into_iter().flatten().flatten() {
+        let at = entry.path();
+        let named = format!("{landing}/{}", entry.file_name().to_string_lossy());
+        let kind = entry.file_type();
+        if kind.as_ref().is_ok_and(std::fs::FileType::is_dir) {
+            beneath(&at, &named, found);
+        } else if kind.as_ref().is_ok_and(std::fs::FileType::is_file) {
+            found.push((named, std::fs::read(&at).unwrap_or_default()));
+        }
+    }
 }
 
 /// A stand-in that answers nothing, standing for one the engine would answer.
@@ -33,6 +48,7 @@ impl Serves {
             standing: Ok(Standing::Running),
             log: String::new(),
             asked: Mutex::new(Vec::new()),
+            mounted: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             stood_in: Mutex::new(Vec::new()),
             unanswering: None,
@@ -169,15 +185,35 @@ impl Serves {
 
     /// The one answer, with `serve` kept.
     fn serving(&self, serve: &Serve) -> Result<Served, Unran> {
-        let _ = self.asked.lock().map(|mut held| held.push(serve.clone()));
+        self.keeping(serve);
         self.answer.clone()
+    }
+
+    /// `serve` kept as asked, with every file each directory it mounts held then.
+    fn keeping(&self, serve: &Serve) {
+        let _ = self.asked.lock().map(|mut held| held.push(serve.clone()));
+        let mut found = Vec::new();
+        for bound in &serve.binds {
+            beneath(&bound.source, &bound.target, &mut found);
+        }
+        let _ = self.mounted.lock().map(|mut held| held.extend(found));
+    }
+
+    /// Every file a served container was handed through a mount, at the path it lands at
+    /// inside the container, with what it held when the container was served.
+    #[must_use]
+    pub fn mounted(&self) -> Vec<(String, Vec<u8>)> {
+        self.mounted
+            .lock()
+            .map(|held| held.clone())
+            .unwrap_or_default()
     }
 
     /// The answer to a container started beside another, with `serve` kept.
     fn answered_beside(&self, serve: &Serve) -> Result<Served, Unran> {
         match &self.beside {
             Some(answer) => {
-                let _ = self.asked.lock().map(|mut held| held.push(serve.clone()));
+                self.keeping(serve);
                 answer.clone()
             }
             None => self.serving(serve),
