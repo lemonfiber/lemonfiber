@@ -139,6 +139,8 @@ outcomes! {
     Config(ConfigReport) => CONFIG [rehearsed],
     /// The quality choice, what it means, and what a command did with it.
     Quality(QualityReport) => QUALITY [rehearsed],
+    /// The subtitle finder, and what a subtitles command did with it.
+    Subtitles(crate::model::SubtitlesReport) => SUBTITLES [rehearsed],
     /// What the operator is told about, and what changing it came to.
     Alerts(AlertReport) => ALERTS [rehearsed],
     /// Everything lemonfiber changed, and how far each could be put back.

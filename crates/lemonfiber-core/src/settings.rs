@@ -177,6 +177,17 @@ pub(crate) fn copy_stalled(ctx: &Ctx) -> u64 {
     u64::from(minutes) * crate::instant::MINUTE
 }
 
+/// How many seconds apart the libraries a subtitle finder watches are read, and how long an
+/// item stays missing before its subtitles are removed: the minutes recorded, or the default
+/// where none is or what is recorded is not one.
+pub(crate) fn subtitle_settle(ctx: &Ctx) -> u64 {
+    let minutes = recorded::Recorded::of(ctx)
+        .value(own::SUBTITLE_SETTLE.0)
+        .and_then(|value| own::code_count(&own::SUBTITLE_SETTLE, value).ok())
+        .unwrap_or(own::SUBTITLE_SETTLE.3);
+    u64::from(minutes) * crate::instant::MINUTE
+}
+
 pub(crate) fn recorded_value(ctx: &Ctx, name: &str) -> Option<String> {
     recorded::Recorded::of(ctx).value(name).map(str::to_owned)
 }

@@ -11,8 +11,8 @@ pub(crate) use lemonfiber_api::actions::{
     TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_KEPT, TAKES_KEY, TAKES_NAME, TAKES_NARROWING,
     TAKES_NOW, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
     TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
-    TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_SHARING, TAKES_SOURCE, TAKES_SUBTITLED, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -164,11 +164,19 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         stream: None,
         stop: None,
         pass: None,
+        subtitled: takes(TAKES_SUBTITLED).then_some(SUBTITLED),
         // Never handed here: a rehearsal is carried on the run rather than on the
         // command, so it changes no command these sweeps could compare.
         dry_run: false.into(),
     }
 }
+
+/// The one item a subtitle fetch is for.
+pub(crate) const SUBTITLED: lemonfiber_core::ports::service::SubtitledItem =
+    lemonfiber_core::ports::service::SubtitledItem {
+        which: lemonfiber_core::ports::media::Kind::Tv,
+        id: 7,
+    };
 
 /// The id a player keeps for the device a grant opens a session for.
 pub(crate) const DEVICE: &str = "a-phone-2468";

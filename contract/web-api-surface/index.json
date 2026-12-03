@@ -104,6 +104,7 @@
     "stored": "ref:Stored",
     "stuck": "ref:StuckReport",
     "substitution": "ref:SubstitutionReport",
+    "subtitles": "ref:SubtitlesReport",
     "title": "ref:TitleReport",
     "trace": "ref:TraceReport",
     "tuned": "ref:TunedReport",

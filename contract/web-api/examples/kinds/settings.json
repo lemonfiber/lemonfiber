@@ -150,6 +150,17 @@
       },
       {
         "choices": null,
+        "default": "60",
+        "environment": null,
+        "name": "LEMONFIBER_SUBTITLE_SETTLE_MINUTES",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "managed",
         "environment": null,
         "name": "PLEX_LINK_MODE",

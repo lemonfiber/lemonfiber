@@ -24,6 +24,10 @@ fn everything(confirm: bool) -> Arguments {
         stream: Some("0123456789abcdef0123456789abcdef".to_owned()),
         stop: Some(true),
         pass: Some(Handed("a-pass".to_owned())),
+        subtitled: Some(lemonfiber_core::ports::service::SubtitledItem {
+            which: lemonfiber_core::ports::media::Kind::Tv,
+            id: 7,
+        }),
         kind: Some("movies".to_owned()),
         unit: None,
         seasons: Vec::new(),

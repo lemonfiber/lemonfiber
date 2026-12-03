@@ -167,6 +167,10 @@ fn over_the_stack() -> Vec<(&'static str, Command)> {
             }),
         ),
         (
+            "subtitles",
+            Command::Subtitles(lemonfiber_core::app::SubtitlesAction::Prove),
+        ),
+        (
             "doctor",
             Command::Doctor(Diagnosing {
                 narrowing: Narrowing::Suite,

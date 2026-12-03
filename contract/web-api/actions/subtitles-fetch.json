@@ -1,0 +1,22 @@
+{
+  "action": "subtitles-fetch",
+  "arguments": [
+    {
+      "name": "subtitled",
+      "type": {
+        "anyOf": [
+          {
+            "$ref": "../defs/SubtitledItem.json"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Whether to say what the action would do and do none of it.\n\nThe one item a subtitle fetch is for, by the kind it is filed as and the curator's\nown id for it, as the subtitles read lists each item missing a language; every item\nmissing a wanted language where absent."
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

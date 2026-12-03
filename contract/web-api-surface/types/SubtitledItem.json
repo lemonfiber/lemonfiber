@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "integer/int64"
+      ],
+      "required": true
+    },
+    "which": {
+      "type": [
+        "ref:Kind"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

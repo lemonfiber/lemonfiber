@@ -5508,6 +5508,71 @@
         ],
         "type": "object"
       },
+      "FetchOutcome": {
+        "description": "What a fetch came to.",
+        "oneOf": [
+          {
+            "description": "The finder fetched.",
+            "properties": {
+              "placed": {
+                "description": "Each subtitle placed.",
+                "items": {
+                  "$ref": "#/components/schemas/SubtitlePlacement"
+                },
+                "type": "array"
+              },
+              "state": {
+                "const": "fetched",
+                "type": "string"
+              },
+              "unfound": {
+                "description": "Each wanted language none was found in.",
+                "items": {
+                  "$ref": "#/components/schemas/UnfoundSubtitle"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "state",
+              "placed",
+              "unfound"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A rehearsal: the fetch a real run would ask for.",
+            "properties": {
+              "state": {
+                "const": "rehearsed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The finder did not fetch.",
+            "properties": {
+              "state": {
+                "const": "unanswered",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the finder's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Filenames": {
         "description": "Whether media filenames are shown as they are.\n\nReplaced unless asked otherwise. A library's contents are not a credential, but they\nare the one thing in a bundle that says something about the person rather than about\nthe machine, and replacing them costs a diagnostic a reader can still follow — the\nmarks keep two mentions of one file recognisable as one file.\n\nRead from the bare flag a surface carries rather than from a name of its own,\nbecause that is what both surfaces have: `--filenames` on a command line and a\n`filenames` in a request body are one word that is there or is not. Which way\nround it reads is decided here, once — a surface that read it the other way\nround would put a library's contents in a file people post in public.",
         "type": "boolean"
@@ -7833,6 +7898,24 @@
         ],
         "type": "object"
       },
+      "ItemFetched": {
+        "description": "What a fetch for one item came to.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SubtitledItem",
+            "description": "The item."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/FetchOutcome",
+            "description": "What the fetch came to."
+          }
+        },
+        "required": [
+          "item",
+          "outcome"
+        ],
+        "type": "object"
+      },
       "JobEnding": {
         "description": "Why work ended before it finished.",
         "oneOf": [
@@ -8046,6 +8129,21 @@
           {
             "const": "unconfirmed",
             "description": "A member's key whose account the media server could not be asked about just now.",
+            "type": "string"
+          }
+        ]
+      },
+      "Kind": {
+        "description": "The two kinds of video a household files by resolution.",
+        "oneOf": [
+          {
+            "const": "tv",
+            "description": "Television: series, seasons and episodes.",
+            "type": "string"
+          },
+          {
+            "const": "movies",
+            "description": "Film.",
             "type": "string"
           }
         ]
@@ -9526,6 +9624,28 @@
           "scope",
           "purpose",
           "secret"
+        ],
+        "type": "object"
+      },
+      "MissingSubtitles": {
+        "additionalProperties": false,
+        "description": "One tracked item that lacks a wanted language.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/SubtitledItem",
+            "description": "The item."
+          },
+          "languages": {
+            "description": "Each wanted language it lacks, as ISO 639-1 codes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item",
+          "languages"
         ],
         "type": "object"
       },
@@ -21180,6 +21300,269 @@
         ],
         "type": "object"
       },
+      "SubtitlePlacement": {
+        "additionalProperties": false,
+        "description": "One subtitle a finder placed.",
+        "properties": {
+          "file": {
+            "description": "The file beside the media it was placed in.",
+            "type": "string"
+          },
+          "language": {
+            "description": "Its language, as an ISO 639-1 code.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The provider it came from.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "provider",
+          "file"
+        ],
+        "type": "object"
+      },
+      "SubtitleProviderRead": {
+        "description": "One provider a subtitle finder offers, and whether it is in use.",
+        "properties": {
+          "account": {
+            "description": "Whether it needs an account.",
+            "type": "boolean"
+          },
+          "in_use": {
+            "description": "Whether the finder uses it.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Its name, as the finder names it.",
+            "type": "string"
+          },
+          "paid": {
+            "description": "Whether it needs a paid tier.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubtitleProviderState",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "name",
+          "paid",
+          "account",
+          "state",
+          "in_use"
+        ],
+        "type": "object"
+      },
+      "SubtitleProviderState": {
+        "description": "Where a provider a subtitle finder offers stands.",
+        "oneOf": [
+          {
+            "const": "working",
+            "description": "It answers.",
+            "type": "string"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It turned the finder away for asking too often.",
+            "properties": {
+              "rate-limited": {
+                "additionalProperties": false,
+                "properties": {
+                  "until": {
+                    "description": "When it may be asked again, in whole Unix seconds.",
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "until"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "rate-limited"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It cannot be reached.",
+            "properties": {
+              "unavailable": {
+                "additionalProperties": false,
+                "properties": {
+                  "why": {
+                    "description": "Why, in the finder's words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "why"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "unavailable"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It does not take the credential the finder holds for it.",
+            "properties": {
+              "refused": {
+                "additionalProperties": false,
+                "properties": {
+                  "why": {
+                    "description": "Why, in the finder's words.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "why"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "refused"
+            ],
+            "type": "object"
+          },
+          {
+            "const": "off",
+            "description": "The finder does not use it.",
+            "type": "string"
+          }
+        ]
+      },
+      "SubtitledItem": {
+        "additionalProperties": false,
+        "description": "One title a curator files, named by the kind it files it as and the curator's own id\nfor it.",
+        "properties": {
+          "id": {
+            "description": "The curator's own id for it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "which": {
+            "$ref": "#/components/schemas/Kind",
+            "description": "The kind of video it is filed as."
+          }
+        },
+        "required": [
+          "which",
+          "id"
+        ],
+        "type": "object"
+      },
+      "SubtitlesReport": {
+        "description": "The subtitle finder, and what a subtitles command did with it.",
+        "properties": {
+          "fetched": {
+            "description": "What each fetch asked for came to; empty where none was asked.",
+            "items": {
+              "$ref": "#/components/schemas/ItemFetched"
+            },
+            "type": "array"
+          },
+          "finder": {
+            "description": "The finder, by the service id it runs under; absent where the stack has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "languages": {
+            "description": "The household's language profile: each wanted language as an ISO 639-1 code, most\nwanted first; empty where it is unset.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "description": "Each item the finder tracks that lacks a wanted language.",
+            "items": {
+              "$ref": "#/components/schemas/MissingSubtitles"
+            },
+            "type": "array"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the wiring is proved."
+          },
+          "providers": {
+            "description": "Each provider the finder offers.",
+            "items": {
+              "$ref": "#/components/schemas/SubtitleProviderRead"
+            },
+            "type": "array"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubtitlesState",
+            "description": "Where the finder stands."
+          }
+        },
+        "required": [
+          "state",
+          "languages",
+          "providers",
+          "missing",
+          "proof",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "SubtitlesState": {
+        "description": "Where a subtitle finder stands.",
+        "oneOf": [
+          {
+            "const": "unconfigured",
+            "description": "No provider is in use, a curator is not watched, or the stack has no finder.",
+            "type": "string"
+          },
+          {
+            "const": "no-profile",
+            "description": "No language profile is set, so nothing is sought.",
+            "type": "string"
+          },
+          {
+            "const": "unproven",
+            "description": "No test fetch has placed a subtitle in a wanted language.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "The test fetch placed a subtitle in a wanted language.",
+            "type": "string"
+          },
+          {
+            "const": "fetching",
+            "description": "A fetch is running.",
+            "type": "string"
+          },
+          {
+            "const": "complete",
+            "description": "Proved, and no tracked item lacks a wanted language.",
+            "type": "string"
+          },
+          {
+            "const": "degraded",
+            "description": "A provider in use is refused, rate-limited or unavailable.",
+            "type": "string"
+          }
+        ]
+      },
       "SupervisionReport": {
         "description": "What a watch saw, once the data root it was guarding was lost.",
         "properties": {
@@ -22672,6 +23055,25 @@
           "protocol",
           "name",
           "progress"
+        ],
+        "type": "object"
+      },
+      "UnfoundSubtitle": {
+        "additionalProperties": false,
+        "description": "A wanted language a fetch found no subtitle in.",
+        "properties": {
+          "language": {
+            "description": "The language, as an ISO 639-1 code.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why none was placed, in the finder's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "why"
         ],
         "type": "object"
       },
@@ -25916,6 +26318,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-substitution"
+          },
+          {
+            "$ref": "#/components/schemas/kind-subtitles"
           },
           {
             "$ref": "#/components/schemas/kind-title"
@@ -30090,6 +30495,46 @@
         "title": "Envelope",
         "type": "object"
       },
+      "kind-subtitles": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SubtitlesReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "kind-title": {
         "description": "The wrapper every machine-readable payload arrives in.",
         "properties": {
@@ -34067,6 +34512,111 @@
         }
       }
     },
+    "/api/actions/subtitles-fetch": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "subtitled": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/SubtitledItem"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Whether to say what the action would do and do none of it.\n\nThe one item a subtitle fetch is for, by the kind it is filed as and the curator's\nown id for it, as the subtitles read lists each item missing a language; every item\nmissing a wanted language where absent."
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/subtitles-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/support": {
       "post": {
         "requestBody": {
@@ -36293,6 +36843,9 @@
                       "$ref": "#/components/schemas/kind-substitution"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-subtitles"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-trace"
                     },
                     {
@@ -36465,6 +37018,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-substitution"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-subtitles"
                     },
                     {
                       "$ref": "#/components/schemas/kind-trace"
@@ -36641,6 +37197,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-substitution"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-subtitles"
                     },
                     {
                       "$ref": "#/components/schemas/kind-trace"
@@ -38014,6 +38573,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-stuck"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/subtitles": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-subtitles"
                 }
               }
             },

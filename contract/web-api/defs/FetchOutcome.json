@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a fetch came to.",
+  "oneOf": [
+    {
+      "description": "The finder fetched.",
+      "type": "object",
+      "properties": {
+        "placed": {
+          "description": "Each subtitle placed.",
+          "type": "array",
+          "items": {
+            "$ref": "SubtitlePlacement.json"
+          }
+        },
+        "state": {
+          "type": "string",
+          "const": "fetched"
+        },
+        "unfound": {
+          "description": "Each wanted language none was found in.",
+          "type": "array",
+          "items": {
+            "$ref": "UnfoundSubtitle.json"
+          }
+        }
+      },
+      "required": [
+        "state",
+        "placed",
+        "unfound"
+      ]
+    },
+    {
+      "description": "A rehearsal: the fetch a real run would ask for.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "rehearsed"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "The finder did not fetch.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unanswered"
+        },
+        "why": {
+          "description": "Why, in the finder's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

@@ -355,6 +355,9 @@ pub const TAKES_SETTINGS: &[&str] = &["settings-clear"];
 /// a far larger download than the one the agreement beside it was given for.
 pub const TAKES_PRESET: &[&str] = &["quality-set"];
 
+/// The action whose command carries the one item it fetches subtitles for.
+pub const TAKES_SUBTITLED: &[&str] = &["subtitles-fetch"];
+
 /// The action whose command carries the archive it is from.
 ///
 /// A restore and nothing else. The name and the acceptance of a re-point are one

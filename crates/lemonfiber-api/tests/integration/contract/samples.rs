@@ -32,7 +32,7 @@ use built::{
 use configured::the_configuration;
 use installed::what_is_installed;
 use keys::{a_device_key, a_key_claim, a_minted_key, every_device_key, every_key};
-use watched::{a_watcher, an_automation};
+use watched::{a_subtitle_finder, a_watcher, an_automation};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -352,6 +352,7 @@ fn serving() -> Vec<Outcome> {
 /// What keeping, moving and accounting for things answers with.
 fn keeping() -> Vec<Outcome> {
     vec![
+        Outcome::Subtitles(a_subtitle_finder()),
         Outcome::Adoption(AdoptReport::default()),
         Outcome::Beside(BesideReport::default()),
         Outcome::Replacement(ReplaceReport::default()),

@@ -114,7 +114,7 @@ pub use command::{
     Diagnosing, Doorway, Downloading, Exporting, Fetching, Filling, Gathering, Halting, Hostable,
     Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled, QualityAction,
     Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Setting, Settling, Shelf,
-    Surfacing, Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,
+    SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
@@ -431,6 +431,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::ConfigSet(change) => configuring::set(ctx, change).await.map(Outcome::Config),
         Command::ConfigShow => configuring::get(ctx, None).await.map(Outcome::Config),
         Command::Quality(action) => quality::quality(ctx, action).await.map(Outcome::Quality),
+        Command::Subtitles(action) => crate::seed::run::subtitled(ctx, action).await,
         Command::Alerts(action) => appetite::alerts(ctx, action).map(Outcome::Alerts),
         Command::History => history::history(ctx).map(Outcome::History),
         Command::Migrate(action) => migration::migrate(ctx, action).await,

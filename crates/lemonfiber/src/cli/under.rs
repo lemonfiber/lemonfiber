@@ -315,6 +315,26 @@ pub enum QualityCommand {
     },
 }
 
+/// What to do with the subtitle finder.
+#[derive(Debug, Subcommand)]
+pub enum SubtitlesCommand {
+    /// Show where the subtitle finder stands, the language profile, each provider, each item
+    /// missing a wanted language, and the proof of its wiring.
+    Show,
+    /// Fetch subtitles now: for one item, or for every item missing a wanted language.
+    Fetch {
+        /// The media type of the one item to fetch for: tv or movies.
+        #[arg(long = "for", value_name = "MEDIA_TYPE", requires = "item")]
+        media_type: Option<String>,
+        /// The curator's own id of the one item to fetch for.
+        #[arg(long, requires = "media_type")]
+        item: Option<i64>,
+    },
+    /// Prove the wiring: each provider's state, every curator watched, the language profile,
+    /// and a test fetch for an item lemonfiber picks from the library.
+    Prove,
+}
+
 /// What to do with one setting, or with all of them.
 #[derive(Debug, Subcommand)]
 pub enum ConfigAction {

@@ -20,8 +20,8 @@ pub use takers::{
     TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_KEPT, TAKES_KEY,
     TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
     TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_SUBTITLED,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -243,6 +243,10 @@ pub struct Arguments {
     pub backends: Vec<String>,
     /// Whether to say what the action would do and do none of it.
     ///
+    /// The one item a subtitle fetch is for, by the kind it is filed as and the curator's
+    /// own id for it, as the subtitles read lists each item missing a language; every item
+    /// missing a wanted language where absent.
+    pub subtitled: Option<lemonfiber_core::ports::service::SubtitledItem>,
     /// The command line's `--dry-run`, taken by every action. It is carried on the
     /// run rather than on the command, so no command gains a field for it: an action
     /// whose command reports a rehearsal answers with that report, and one whose

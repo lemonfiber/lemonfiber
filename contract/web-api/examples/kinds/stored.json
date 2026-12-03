@@ -115,8 +115,14 @@
       {
         "at": "/srv/lemonfiber/subtitles.json",
         "secret": false,
-        "what": "which subtitle providers are left out",
-        "why": "Each provider a subtitle finder is left without, because it refused the credential the finder holds for it or turned the finder away for asking too often, and until when, so a later run does not hand the finder a provider that stopped answering it."
+        "what": "which subtitle providers are left out, what the watched libraries held, and the last test fetch",
+        "why": "Each provider a subtitle finder is left without, because it refused the credential the finder holds for it or turned the finder away for asking too often, and until when, so a later run does not hand the finder a provider that stopped answering it; each item the watched curators' libraries held, so the subtitles of one removed are removed only once it has stayed gone; and what the last test fetch came to, so a read shows the proof without fetching again."
+      },
+      {
+        "at": "/srv/lemonfiber/subtitles-fetch.lock",
+        "secret": false,
+        "what": "whether a subtitle fetch is running",
+        "why": "Held while lemonfiber fetches subtitles, so a second fetch does not run beside it and a read can say one is running."
       },
       {
         "at": "/srv/lemonfiber/notifications.json",

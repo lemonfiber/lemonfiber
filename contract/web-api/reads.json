@@ -336,6 +336,14 @@
     "file": false
   },
   {
+    "path": "/api/subtitles",
+    "parameters": [],
+    "kinds": [
+      "subtitles"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/boot",
     "parameters": [],
     "kinds": [

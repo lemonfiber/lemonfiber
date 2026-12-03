@@ -81,3 +81,65 @@ pub(super) fn an_automation() -> lemonfiber_core::model::AutomationsReport {
         }],
     }
 }
+
+/// A subtitle finder proved by a test fetch, one provider rate-limited out of use and one
+/// item still missing a wanted language.
+pub(super) fn a_subtitle_finder() -> lemonfiber_core::model::SubtitlesReport {
+    use lemonfiber_core::model::{
+        FetchOutcome, ItemFetched, Proof, ProofState, SubtitleProviderRead, SubtitlesReport,
+        SubtitlesState,
+    };
+    use lemonfiber_core::ports::media::Kind;
+    use lemonfiber_core::ports::service::{
+        MissingSubtitles, SubtitlePlacement, SubtitleProviderState, SubtitledItem,
+    };
+    let item = SubtitledItem {
+        which: Kind::Tv,
+        id: 7,
+    };
+    SubtitlesReport {
+        state: SubtitlesState::Ready,
+        finder: Some("bazarr".to_owned()),
+        languages: vec!["nl".to_owned(), "en".to_owned()],
+        providers: vec![
+            SubtitleProviderRead {
+                name: "podnapisi".to_owned(),
+                paid: false,
+                account: false,
+                state: SubtitleProviderState::Working,
+                in_use: true,
+            },
+            SubtitleProviderRead {
+                name: "opensubtitlescom".to_owned(),
+                paid: false,
+                account: true,
+                state: SubtitleProviderState::RateLimited {
+                    until: 1_762_503_900,
+                },
+                in_use: false,
+            },
+        ],
+        missing: vec![MissingSubtitles {
+            item,
+            languages: vec!["en".to_owned()],
+        }],
+        proof: Proof {
+            state: ProofState::Working,
+            checked: Some(1_762_500_300),
+            against: "a test fetch for tv item 7".to_owned(),
+            why: None,
+        },
+        fetched: vec![ItemFetched {
+            item,
+            outcome: FetchOutcome::Fetched {
+                placed: vec![SubtitlePlacement {
+                    language: "nl".to_owned(),
+                    provider: "podnapisi".to_owned(),
+                    file: "/data/media/tv/Show/Season 01/Show - S01E01.nl.srt".to_owned(),
+                }],
+                unfound: Vec::new(),
+            },
+        }],
+        rehearsed: false,
+    }
+}

@@ -3,8 +3,8 @@
 use lemonfiber_api::read::table::{
     ALERTS, AUTOMATIONS, BANDWIDTH, BOOT, CATALOGUE, CHECKS, CLIENTS, CONFIG, COPYING, CREDENTIALS,
     FORMS, FRONT_DOOR, HELD, HISTORY, HOSTING, MIGRATION, NEWS, OUTBOUND, PLAYING, PROVENANCE,
-    QUALITY, QUEUE, REQUESTS, SETTLED, STACK, STORED, STUCK, TRACE, UNINSTALL, UPDATE, VERSION,
-    WATCHER,
+    QUALITY, QUEUE, REQUESTS, SETTLED, STACK, STORED, STUCK, SUBTITLES, TRACE, UNINSTALL, UPDATE,
+    VERSION, WATCHER,
 };
 
 use super::{Narrows, Needed, Question, Wants};
@@ -296,6 +296,13 @@ pub(super) static AFTER: &[Question] = &[
         about: "each automation the stack runs beside its services, whether it is proved to \
                 work against real data, what it was proved against and why it is not working",
         read: AUTOMATIONS,
+        needs: Needed::Nothing,
+    },
+    Question {
+        name: "where the subtitles stand",
+        about: "whether the subtitle finder is set up and proved, the language profile, each \
+                provider and whether it is in use, and each item still missing a wanted language",
+        read: SUBTITLES,
         needs: Needed::Nothing,
     },
     Question {

@@ -255,6 +255,31 @@ async fn a_stack_without_a_subtitle_finder_has_nothing_to_wire() {
     );
 }
 
+/// A stack with no subtitle finder reads unconfigured, naming no finder.
+#[tokio::test]
+async fn a_stack_without_a_subtitle_finder_reads_unconfigured() {
+    let ctx = finder_ctx(
+        "a_stack_without_a_subtitle_finder_reads_unconfigured",
+        holding(&subtitles::unwatched()),
+        true,
+    );
+    let without = vec![curator("sonarr", 8989, "tv")];
+
+    let report = super::super::subtitles::answered_with(
+        &ctx,
+        &fillers_of(without),
+        crate::app::SubtitlesAction::Show,
+    )
+    .await;
+
+    assert_eq!(report.state, crate::model::SubtitlesState::Unconfigured);
+    assert_eq!(report.finder, None);
+    assert_eq!(
+        report.proof.why.as_deref(),
+        Some("no subtitle finder watches a curator")
+    );
+}
+
 /// The stack's own finder, which speaks no contract, is asked nothing, and neither is a
 /// moved one whose adapter holds no key yet: a service still starting, which a later run
 /// completes.

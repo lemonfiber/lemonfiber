@@ -65,8 +65,11 @@ pub(crate) const MATERIALISED: &str = "materialised.json";
 pub(crate) const QUALITY: &str = "quality.json";
 /// When lemonfiber last wrote, confirmed and rehearsed each curator's quality profiles.
 pub(crate) const QUALITY_SYNC: &str = "quality-sync.json";
-/// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why.
+/// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why, what
+/// each watched curator's library held, and what each finder's last test fetch came to.
 pub(crate) const SUBTITLES: &str = "subtitles.json";
+/// What a subtitle fetch holds while it runs.
+pub(crate) const SUBTITLES_FETCH: &str = "subtitles-fetch.lock";
 /// The operator's notification choice.
 pub(crate) const NOTIFICATIONS: &str = "notifications.json";
 /// The operator's autostart answer.

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a fetch for one item came to.",
+  "type": "object",
+  "properties": {
+    "item": {
+      "description": "The item.",
+      "$ref": "SubtitledItem.json"
+    },
+    "outcome": {
+      "description": "What the fetch came to.",
+      "$ref": "FetchOutcome.json"
+    }
+  },
+  "required": [
+    "item",
+    "outcome"
+  ]
+}

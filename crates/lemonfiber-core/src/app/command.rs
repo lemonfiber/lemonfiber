@@ -36,6 +36,7 @@ mod restarting;
 mod restoring;
 mod setting;
 mod settling;
+mod subtitles;
 mod surfacing;
 mod teardown;
 mod tracing;
@@ -49,8 +50,8 @@ pub use self::{
     fetching::Fetching, gathering::Gathering, halting::Halting, inviting::Inviting,
     letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction, queueing::Queueing,
     reading_logs::ReadingLogs, reclaiming::Reclaiming, restarting::Restarting,
-    restoring::Restoring, setting::Setting, settling::Settling, teardown::Teardown,
-    tracing::Tracing, uninstall::Removing, wishing::Wishing,
+    restoring::Restoring, setting::Setting, settling::Settling, subtitles::SubtitlesAction,
+    teardown::Teardown, tracing::Tracing, uninstall::Removing, wishing::Wishing,
 };
 pub use filling::{Filling, Linking};
 pub use hosting::{Hostable, Keeping, HOSTABLE};
@@ -186,6 +187,8 @@ pub enum Command {
     /// Show or change the quality preset — how good media should look, and how
     /// much disk it should cost — in plain language.
     Quality(QualityAction),
+    /// Show the subtitle finder, fetch subtitles now, or prove its wiring.
+    Subtitles(SubtitlesAction),
     /// Show or change what the operator is told about, which setup asks for once
     /// and nothing else could revise.
     Alerts(AlertAction),

@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
 use super::super::testing::{items, stack, television_at, unmoved};
-use super::{forget_settled, settled, Library, SETTLING};
+use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
 use crate::ports::service::SubtitledItem;
@@ -13,7 +13,7 @@ use crate::test_support::adapted::{answered, asked_at, refusing, running, taken,
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
 
-const HOUR: u64 = SETTLING.as_secs();
+const HOUR: u64 = crate::instant::HOUR;
 
 fn ids(held: &[i64]) -> BTreeSet<i64> {
     held.iter().copied().collect()
@@ -55,7 +55,7 @@ fn library_reads(http: &Fake) -> usize {
 
 #[test]
 fn a_first_read_misses_nothing() {
-    let (library, due) = settled(&Library::default(), ids(&[1, 2]), HOUR);
+    let (library, due) = settled(&Library::default(), ids(&[1, 2]), HOUR, HOUR);
 
     assert_eq!(library.held, ids(&[1, 2]));
     assert!(library.missed.is_empty());
@@ -68,15 +68,15 @@ fn an_item_is_due_only_once_two_reads_an_hour_apart_lack_it() {
         held: ids(&[1, 2]),
         ..Library::default()
     };
-    let (missed, due) = settled(&first, ids(&[1]), HOUR);
+    let (missed, due) = settled(&first, ids(&[1]), HOUR, HOUR);
     assert!(due.is_empty());
     assert_eq!(missed.missed.get(&2), Some(&HOUR));
 
-    let (early, due) = settled(&missed, ids(&[1]), 2 * HOUR - 1);
+    let (early, due) = settled(&missed, ids(&[1]), 2 * HOUR - 1, HOUR);
     assert!(due.is_empty());
     assert_eq!(early.missed.get(&2), Some(&HOUR));
 
-    let (_, due) = settled(&early, ids(&[1]), 2 * HOUR);
+    let (_, due) = settled(&early, ids(&[1]), 2 * HOUR, HOUR);
     assert_eq!(due, [2]);
 }
 
@@ -87,7 +87,7 @@ fn an_item_read_again_is_missed_no_longer() {
         missed: [(2, HOUR)].into(),
     };
 
-    let (library, due) = settled(&missed, ids(&[1, 2]), 3 * HOUR);
+    let (library, due) = settled(&missed, ids(&[1, 2]), 3 * HOUR, HOUR);
 
     assert!(library.missed.is_empty());
     assert!(due.is_empty());
@@ -211,7 +211,7 @@ async fn a_stack_that_will_not_read_is_left_alone() {
 }
 
 #[tokio::test]
-async fn a_finder_speaking_no_contract_is_left_alone() {
+async fn a_stack_whose_finder_watches_no_curator_reads_no_library() {
     let ctx = unmoved("forgetting-unspoken");
     let http = finder(
         &("sonarr".to_owned(), 8989),
@@ -281,4 +281,38 @@ async fn a_curator_that_cannot_be_asked_forgets_nothing() {
 
     assert_eq!(library_reads(&http), 0);
     assert!(forgotten(&http).is_empty());
+}
+
+#[tokio::test]
+async fn the_settle_interval_the_operator_records_paces_the_reads_and_the_forgetting() {
+    const QUARTER: u64 = 15 * crate::instant::MINUTE;
+    let ctx = stack("forgetting-settle-recorded");
+    if let Some(env) = ctx.settings.env_file.as_deref() {
+        let settings = env.with_file_name(crate::config::paths::SETTINGS);
+        let recorded = crate::settings::store::recorded(
+            &settings,
+            &[(crate::settings::own::SUBTITLE_SETTLE.0, Some("15"))].into(),
+        );
+        assert!(recorded.is_ok());
+    }
+    let http = finder(
+        &television_at(&ctx),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+
+    for seconds in [QUARTER, 2 * QUARTER - 1, 2 * QUARTER, 3 * QUARTER] {
+        let mut at = ctx.clone().with_http(http.clone());
+        at.seams.clock = Stopped::into_today(seconds);
+        forget_settled(&at).await;
+    }
+
+    assert_eq!(library_reads(&http), 3);
+    assert_eq!(
+        forgotten(&http),
+        [SubtitledItem {
+            which: Kind::Tv,
+            id: 2
+        }]
+    );
 }
