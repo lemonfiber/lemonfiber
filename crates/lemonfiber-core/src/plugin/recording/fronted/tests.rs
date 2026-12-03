@@ -77,6 +77,44 @@ const PROVED: &str = "fixtures/system-info-public.json";
 const WATCH: &str = "conformance/subtitles.fetch@1/watch-answers.json";
 const WATCHING: &str = "conformance/subtitles.fetch@1/watching-answers.json";
 const REFUSES: &str = "conformance/subtitles.fetch@1/refuses-without-the-key.json";
+
+/// The path every operation of the contract the adapter speaks is posted beneath.
+const SPOKEN: &str = "/lemonfiber/subtitles.fetch/v1/";
+
+/// The adapter answering each operation its contract gained after the major was first
+/// published as an adapter built before then answers it.
+fn since_published() -> (&'static str, Vec<Answer>) {
+    (
+        SPOKEN,
+        vec![Answer::served(
+            500,
+            crate::ports::http::PROBLEM,
+            r#"{"type": "unsupported", "detail": "it was built before this operation"}"#,
+        )],
+    )
+}
+
+/// Each case of the contract the adapter speaks, in the order a run asks them.
+fn cases() -> Vec<String> {
+    lemonfiber_contract::conformance::cases(
+        &lemonfiber_contract::capabilities::subtitles::fetch::capability(),
+    )
+    .into_iter()
+    .map(|case| case.case)
+    .collect()
+}
+
+/// Where a run writes each recording: the proof's, then each case's in turn.
+fn written() -> Vec<String> {
+    std::iter::once(PROVED.to_owned())
+        .chain(
+            cases()
+                .iter()
+                .map(|case| format!("conformance/subtitles.fetch@1/{case}.json")),
+        )
+        .collect()
+}
+
 const MINTED: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
 /// `manifest` with its upstream declaring that it files `media`.
@@ -127,6 +165,7 @@ fn settling(ready: Vec<Answer>, watching: Vec<Answer>, watch: Answer) -> Arc<Fak
         ),
         ("/watching", watching),
         ("/watch", vec![watch]),
+        since_published(),
     ])
 }
 
@@ -232,21 +271,14 @@ async fn every_case_the_adapter_speaks_is_asked_of_it_beside_its_upstream_and_wr
         .collect();
     assert_eq!(
         named,
-        vec![
-            ("proof jellyfin.identifies".to_owned(), Took::Unnoted),
-            (
-                "conformance subtitles.fetch@1/refuses-without-the-key".to_owned(),
-                Took::Unnoted
-            ),
-            (
-                "conformance subtitles.fetch@1/watching-answers".to_owned(),
-                Took::Unnoted
-            ),
-            (
-                "conformance subtitles.fetch@1/watch-answers".to_owned(),
-                Took::Unnoted
-            ),
-        ]
+        std::iter::once("proof jellyfin.identifies".to_owned())
+            .chain(
+                cases()
+                    .iter()
+                    .map(|case| format!("conformance subtitles.fetch@1/{case}"))
+            )
+            .map(|name| (name, Took::Unnoted))
+            .collect::<Vec<_>>()
     );
     let watch = json_at(&at, WATCH);
     assert_eq!(watch.pointer("/recorded_from"), Some(&json!(PINNED)));
@@ -327,7 +359,7 @@ async fn an_adapter_that_cannot_be_started_leaves_every_case_unrecorded_and_its_
         &taken.took,
         Took::Unrecorded { why } if why == "jellyfin was not recorded: it failed at adapter's container"
     )));
-    assert_eq!(read.recordings.len(), 4);
+    assert_eq!(read.recordings.len(), written().len());
     assert_eq!(serving.removed().len(), 1);
     assert!(!at.join(WATCH).exists() && !at.join(PROVED).exists());
 }
@@ -622,7 +654,7 @@ async fn an_adapter_fronting_a_minted_upstream_credential_is_handed_it_and_recor
     let at = source("fronted-minted-upstream", &minting);
     let read = recorded(&at, &engine(), &answering(), Some(7)).await;
     assert_eq!(failed_at(&read), Vec::new());
-    assert_eq!(read.recordings.len(), 4);
+    assert_eq!(read.recordings.len(), written().len());
 }
 
 #[tokio::test]

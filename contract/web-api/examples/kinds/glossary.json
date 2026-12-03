@@ -198,6 +198,13 @@
         "forms": [],
         "short": "The number of the group the stack's services run as, beside PUID. You can set it in the stack's environment file.",
         "word": "PGID"
+      },
+      {
+        "also_called": [],
+        "deep": null,
+        "forms": [],
+        "short": "The standards body whose ISO 639-1 list gives each language a two-letter code, such as en for English or nl for Dutch. The household's subtitle languages are written in those codes.",
+        "word": "ISO"
       }
     ]
   },

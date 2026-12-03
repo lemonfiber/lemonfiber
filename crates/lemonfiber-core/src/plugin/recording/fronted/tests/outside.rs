@@ -67,6 +67,7 @@ fn claiming(claims: Vec<Answer>) -> Arc<Fake> {
                 json("\"open\""),
             ],
         ),
+        super::since_published(),
     ])
 }
 

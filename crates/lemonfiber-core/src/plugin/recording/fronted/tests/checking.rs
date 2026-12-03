@@ -6,7 +6,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
-use super::{answering, engine, recorded, source, FRONTED, PROVED, WATCH};
+use super::{answering, engine, recorded, source, written, FRONTED, PROVED, WATCH};
 use crate::plugin::recording::{record, Recorded, Recorder, Retaking, Took};
 use crate::ports::http::Http;
 
@@ -39,7 +39,7 @@ async fn checked(at: &Path, serving: &Serves, http: &Arc<Fake>, adapter: Option<
 }
 
 fn noted(at: &Path) {
-    for fixture in [PROVED, WATCH, super::WATCHING, super::REFUSES] {
+    for fixture in written() {
         let at = at.join(fixture);
         let text = std::fs::read_to_string(&at).unwrap_or_default();
         let _ = std::fs::write(
@@ -50,7 +50,7 @@ fn noted(at: &Path) {
 }
 
 fn texts(at: &Path) -> Vec<String> {
-    [PROVED, WATCH, super::WATCHING, super::REFUSES]
+    written()
         .iter()
         .map(|fixture| std::fs::read_to_string(at.join(fixture)).unwrap_or_default())
         .collect()
@@ -70,7 +70,7 @@ async fn a_check_asks_the_adapter_it_names_and_holds_every_recording_to_it() {
     let serving = engine();
     let read = checked(&at, &serving, &answering(), Some(BUILT)).await;
 
-    assert_eq!(outcomes(&read), vec![Took::Reproduced; 4]);
+    assert_eq!(outcomes(&read), vec![Took::Reproduced; written().len()]);
     assert!(read.holds);
     assert_eq!(texts(&at), before);
     let images: Vec<String> = serving.asked().into_iter().map(|one| one.image).collect();
@@ -114,23 +114,22 @@ async fn a_check_names_what_differs_what_is_missing_and_what_no_case_asks_and_wr
     let read = checked(&at, &engine(), &answering(), Some(BUILT)).await;
 
     assert!(!read.holds);
-    assert_eq!(
-        outcomes(&read),
-        vec![
-            Took::Unreproduced {
-                why: format!("{PROVED} is not there"),
-            },
-            Took::Reproduced,
-            Took::Reproduced,
-            Took::Unreproduced {
-                why: format!(
-                    "{WATCH} is not what was taken again: at /response/body_starts_with it \
-                     holds \"[]\" where the answer taken again holds \"null\""
-                ),
-            },
-            Took::Unasked,
-        ]
-    );
+    let mut expected = vec![
+        Took::Unreproduced {
+            why: format!("{PROVED} is not there"),
+        },
+        Took::Reproduced,
+        Took::Reproduced,
+        Took::Unreproduced {
+            why: format!(
+                "{WATCH} is not what was taken again: at /response/body_starts_with it \
+                 holds \"[]\" where the answer taken again holds \"null\""
+            ),
+        },
+    ];
+    expected.resize(written().len(), Took::Reproduced);
+    expected.push(Took::Unasked);
+    assert_eq!(outcomes(&read), expected);
     assert_eq!(std::fs::read_to_string(&watch).unwrap_or_default(), changed);
     assert!(!at.join(PROVED).exists());
     assert!(at.join(STRAY).exists());
@@ -159,7 +158,7 @@ async fn a_check_names_a_recording_taken_again_that_holds_no_note() {
     let read = checked(&at, &engine(), &answering(), Some(BUILT)).await;
 
     assert!(!read.holds);
-    assert_eq!(outcomes(&read), vec![Took::Unnoted; 4]);
+    assert_eq!(outcomes(&read), vec![Took::Unnoted; written().len()]);
     assert_eq!(texts(&at), before);
 }
 
