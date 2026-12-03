@@ -6,8 +6,6 @@ use lemonfiber_fixtures::ports::STAMPED;
 
 use super::undo;
 use crate::config::store;
-#[cfg(unix)]
-use crate::error::codes::setup::NOT_REMOVED;
 use crate::error::codes::setup::{
     NEEDS_SERVICE, NOT_OPENED, NOT_PUT_BACK, NOT_WITHDRAWN, STILL_HOLDING,
 };
@@ -428,6 +426,7 @@ fn a_directory_holding_something_else_is_named_and_left_where_it_is() {
 #[cfg(unix)]
 #[test]
 fn a_directory_the_machine_refuses_to_remove_stops_the_reversal() {
+    use crate::error::codes::setup::NOT_REMOVED;
     use std::os::unix::fs::PermissionsExt as _;
 
     let dir = scratch("refused");
