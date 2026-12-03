@@ -11,7 +11,7 @@
 //! things to keep in step.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use axum::body::to_bytes;
 use axum::http::{header, StatusCode};
@@ -23,7 +23,7 @@ use lemonfiber_core::screening::Origin;
 
 /// The app a build would embed, read from disk instead.
 fn app() -> Source {
-    Source::External(Path::new(concat!(
+    Source::on_disk(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../lemonfiber-core/tests/fixtures/frontend"
     )))
@@ -151,7 +151,7 @@ async fn a_build_carrying_no_app_says_so_rather_than_answering_with_nothing() {
 #[tokio::test]
 async fn a_directory_that_is_not_an_app_is_the_same_as_no_app_at_all() {
     let response = page(
-        Some(Source::External(Path::new("/lemonfiber/no/such/app"))),
+        Some(Source::on_disk(PathBuf::from("/lemonfiber/no/such/app"))),
         "/assets/app.js",
     );
     let body = to_bytes(response.into_body(), usize::MAX).await;

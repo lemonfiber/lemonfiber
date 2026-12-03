@@ -96,8 +96,9 @@ fn app_speaks_this_version() {
     }
 }
 
-/// Copy the app into this build's output without a file its tree keeps for itself, so
-/// what the binary embeds is the app's own files and nothing beside them.
+/// Copy the app into this build's output without a file its tree keeps for itself or
+/// one reached through a link, so what the binary embeds is the app's own files and
+/// nothing beside them: what a directory the frontend is pointed at would serve.
 ///
 /// A submodule's checkout holds a `.git` file naming where the core's repository keeps
 /// it, and a published tree carries a `.gitattributes`; neither is the app's.
@@ -120,22 +121,16 @@ fn app_staged() {
     }
 }
 
-/// Every file and directory beneath `from` copied to `to`, but those whose name the
-/// tree keeps for itself and everything beneath one.
+/// Every plain file beneath `from` copied to the same place beneath `to`, but those
+/// with a name the tree keeps for itself on the way, and any reached through a link.
 fn staged(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if kept_by_the_tree(&name) {
-            continue;
+    for file in lemonfiber_platform::fs::plain_files(from, kept_by_the_tree)? {
+        let into = to.join(&file);
+        if let Some(directory) = into.parent() {
+            std::fs::create_dir_all(directory)?;
         }
-        let path = entry.path();
-        if path.is_dir() {
-            staged(&path, &to.join(&name))?;
-        } else {
-            std::fs::copy(&path, to.join(&name))?;
-        }
+        std::fs::copy(from.join(&file), into)?;
     }
     Ok(())
 }
