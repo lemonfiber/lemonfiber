@@ -285,8 +285,8 @@ async fn main() -> ExitCode {
         Request::Config { action } => configuration(action),
         Request::Migrate { action } => Command::Migrate(translate::migrating(action.as_ref())),
         Request::Alerts { action } => taken!(translate::alerts(action)),
-        Request::Quality { action } => taken!(quality(action)),
-        Request::Subtitles { action } => taken!(translate::subtitles(action)),
+        Request::Quality(action) => taken!(quality(action)),
+        Request::Subtitles(action) => taken!(translate::subtitles(action)),
         Request::Doctor(asked) => taken!(doctoring(&ctx, asked, cli.json).await),
         Request::Plugin { read } => match taken!(translate::plugin(read)) {
             translate::Under::Dispatched(command) => keyed(&mut ctx, command, cli.json),

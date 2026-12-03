@@ -420,14 +420,14 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
     assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: None,
-            item: None,
+            item_id: None,
         }),
         Ok(Command::Subtitles(SubtitlesAction::Fetch { item: None }))
     );
     assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: Some("movies".to_owned()),
-            item: Some(42),
+            item_id: Some(42),
         }),
         Ok(Command::Subtitles(SubtitlesAction::Fetch {
             item: Some(SubtitledItem {
@@ -439,7 +439,7 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
     assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: Some("music".to_owned()),
-            item: Some(42),
+            item_id: Some(42),
         }),
         Err(crate::exit::USAGE)
     );

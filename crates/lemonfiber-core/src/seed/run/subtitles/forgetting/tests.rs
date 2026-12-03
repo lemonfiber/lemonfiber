@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
-use super::super::testing::{items, stack, television_at, unmoved};
+use super::super::testing::{items, stack, television_at, unwatching};
 use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
@@ -47,9 +47,13 @@ fn forgotten(http: &Fake) -> Vec<SubtitledItem> {
 }
 
 fn library_reads(http: &Fake) -> usize {
+    asks_of(http, curating(TELEVISION, "library"))
+}
+
+fn asks_of(http: &Fake, path: &str) -> usize {
     http.requests()
         .iter()
-        .filter(|one| one.url.ends_with(curating(TELEVISION, "library")))
+        .filter(|one| one.url.ends_with(path))
         .count()
 }
 
@@ -212,7 +216,12 @@ async fn a_stack_that_will_not_read_is_left_alone() {
 
 #[tokio::test]
 async fn a_stack_whose_finder_watches_no_curator_reads_no_library() {
-    let ctx = unmoved("forgetting-unspoken");
+    let ctx = unwatching("forgetting-unwatching");
+    let fillers = crate::seed::run::settled_fillers(&ctx);
+    assert!(fillers
+        .as_ref()
+        .is_some_and(|fillers| fillers.service(subtitles::ADAPTER).is_some()
+            && super::super::watching(fillers).is_empty()));
     let http = finder(
         &("sonarr".to_owned(), 8989),
         vec![items(&[1, 2]), items(&[1])],
@@ -252,6 +261,7 @@ async fn a_watch_the_finder_will_not_say_forgets_nothing() {
 
     passes(&ctx, &http, &[1, 2, 3]).await;
 
+    assert_eq!(asks_of(&http, operation("watching")), 3);
     assert_eq!(library_reads(&http), 0);
     assert!(forgotten(&http).is_empty());
 }
@@ -279,6 +289,7 @@ async fn a_curator_that_cannot_be_asked_forgets_nothing() {
 
     passes(&ctx, &http, &[1, 2, 3]).await;
 
+    assert_eq!(asks_of(&http, operation("watching")), 3);
     assert_eq!(library_reads(&http), 0);
     assert!(forgotten(&http).is_empty());
 }

@@ -6,8 +6,6 @@
 //! without the routing in the way. The dispatcher lives beside it and matches on
 //! every variant here, so nothing can be added without somewhere to send it.
 
-use crate::audio::Format;
-
 use super::{authoring, plugins, repair, setup::SetupAction, update, Waiting};
 
 mod alerts;
@@ -36,7 +34,6 @@ mod restarting;
 mod restoring;
 mod setting;
 mod settling;
-mod subtitles;
 mod surfacing;
 mod teardown;
 mod tracing;
@@ -48,10 +45,11 @@ pub use self::{
     alerts::AlertAction, allowance::Allowance, bandwidth::BandwidthAsked, credentials::Asking,
     diagnosing::Diagnosing, doorway::Doorway, downloading::Downloading, exporting::Exporting,
     fetching::Fetching, gathering::Gathering, halting::Halting, inviting::Inviting,
-    letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction, queueing::Queueing,
-    reading_logs::ReadingLogs, reclaiming::Reclaiming, restarting::Restarting,
-    restoring::Restoring, setting::Setting, settling::Settling, subtitles::SubtitlesAction,
-    teardown::Teardown, tracing::Tracing, uninstall::Removing, wishing::Wishing,
+    letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
+    quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
+    reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,
+    settling::Settling, teardown::Teardown, tracing::Tracing, uninstall::Removing,
+    wishing::Wishing,
 };
 pub use filling::{Filling, Linking};
 pub use hosting::{Hostable, Keeping, HOSTABLE};
@@ -211,7 +209,7 @@ pub enum Command {
     /// service asynchronously rather than only recording a choice.
     QualityMusic {
         /// The audio format to record and apply.
-        format: Format,
+        format: crate::audio::Format,
     },
     /// Follow one item across the services and report where it is — "where is my
     /// show?" — searched for by a human term rather than an internal id.
@@ -533,8 +531,7 @@ pub enum Command {
     /// Gather everything somebody helping would ask for, with every value not named
     /// safe replaced by a stand-in.
     Support(Gathering),
-    /// List the backup archives this machine has kept, by the names they were
-    /// written under.
+    /// List the backup archives this machine has kept, by the names they were written under.
     ///
     /// The half of a restore that comes before naming one, apart from it the way
     /// listing forms is apart from resolving them: a surface that has to name an

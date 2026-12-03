@@ -86,7 +86,7 @@ Options:
       --dry-run
           Say what would happen, and change nothing
 
-      --item <ITEM>
+      --item-id <ITEM_ID>
           The curator's own id of the one item to fetch for
 
       --force

@@ -87,15 +87,15 @@
     },
     {
       "path": "library.curate/v1/operations/lookup.json",
-      "sha256": "000f019349b02f0c04d86ee5805dba4bb87e3a7953c822371689e6f76c381fc0"
+      "sha256": "2fa92756b5b7c02bfd4e9b7bdefccb8652f956bd24d6cfdd810d8f060370e8bc"
     },
     {
       "path": "library.curate/v1/operations/add_plan.json",
-      "sha256": "72ff0923f168f19b50f6c1516488b80bfb5d427ed4f6db9573bef83604b5e792"
+      "sha256": "8e28ed1731e2a41d15e679c49bafef1929068bff11b63f840d009d248f2ccc0c"
     },
     {
       "path": "library.curate/v1/operations/add.json",
-      "sha256": "fefdb2e2d69e08b00440bbbcfc8b4768bb95692ba4995afd61a61e09e4fa9037"
+      "sha256": "4d8160738f5e6647391c9fb4684c328a16b784e9f5805476f75f5382daf33db5"
     },
     {
       "path": "library.curate/v1/operations/indexer_count.json",
@@ -139,7 +139,7 @@
     },
     {
       "path": "library.curate/v1/operations/catalogued.json",
-      "sha256": "633eb0373f457e1d8db78b7df3cd90e16343a5ad6b4f8df11c863f9e8baeb342"
+      "sha256": "4b6baca1d80776e974562669de552cafdd9d069cf62ccd7654e5a927198d8fd1"
     },
     {
       "path": "library.curate/v1/operations/titles.json",
@@ -147,11 +147,11 @@
     },
     {
       "path": "library.curate/v1/operations/held_title.json",
-      "sha256": "c320a48fb1908d24a6078b1b816aca7c183b4ca7d0437774666d26c18315f6b5"
+      "sha256": "1bbebb10f8b07c17faebc14f22cec224275a2ba4612a523dd579e2574862af60"
     },
     {
       "path": "library.curate/v1/operations/request.json",
-      "sha256": "c00c56a630c3aa396059296ec609823e1fde99f81d861fc5f8b2b48655276894"
+      "sha256": "19e80954405b13f628a0c29ccdec8db47d8bdf4dcb64fe34014834e930c71ea9"
     },
     {
       "path": "library.curate/v1/operations/search.json",
@@ -159,7 +159,7 @@
     },
     {
       "path": "library.curate/v1/operations/remove.json",
-      "sha256": "773c84f9ba6bca121633d1c033c67c0992c121a25837598b2301821408bb0760"
+      "sha256": "326c7d32ec3b839e8385557ec9242c83daa43dd00b55e67f0bae588b33391777"
     },
     {
       "path": "library.curate/v1/operations/downloading.json",

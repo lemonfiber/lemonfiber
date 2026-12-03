@@ -192,7 +192,7 @@ no terminal form that anybody is still to build. That last figure stood at zero 
 a slice and is at twelve, which are `wiring`, `plugin`, `companion`, `key`, `push-endpoint`,
 `notify`, `settings`, `channels`, `guide`, `tune`, `play` and `run` and are gaps rather than arguments:
 three stood there nine slices ago, nine before the one ahead of that, and twenty
-before the one that began it. All but twenty-one of them are reachable whole. `pass`
+before the one that began it. All but twenty-two of them are reachable whole. `pass`
 is run by the stack and reached by no surface, and the one that is an exception
 rather than a gap is `support`, which is whole on a screen but for the one thing a
 screen has nowhere to put.

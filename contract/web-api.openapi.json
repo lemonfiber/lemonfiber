@@ -8133,21 +8133,6 @@
           }
         ]
       },
-      "Kind": {
-        "description": "The two kinds of video a household files by resolution.",
-        "oneOf": [
-          {
-            "const": "tv",
-            "description": "Television: series, seasons and episodes.",
-            "type": "string"
-          },
-          {
-            "const": "movies",
-            "description": "Film.",
-            "type": "string"
-          }
-        ]
-      },
       "Leaving": {
         "description": "Everything that leaves this machine: lemonfiber's own requests, those it makes on an\ninstalled plugin's behalf, and the stack's.",
         "properties": {
@@ -9126,6 +9111,21 @@
           {
             "const": "unsupported",
             "description": "A platform lemonfiber does not configure.",
+            "type": "string"
+          }
+        ]
+      },
+      "MediaKind": {
+        "description": "The two kinds of video a household files by resolution.",
+        "oneOf": [
+          {
+            "const": "tv",
+            "description": "Television: series, seasons and episodes.",
+            "type": "string"
+          },
+          {
+            "const": "movies",
+            "description": "Film.",
             "type": "string"
           }
         ]
@@ -21452,7 +21452,7 @@
             "type": "integer"
           },
           "which": {
-            "$ref": "#/components/schemas/Kind",
+            "$ref": "#/components/schemas/MediaKind",
             "description": "The kind of video it is filed as."
           }
         },
@@ -33544,7 +33544,7 @@
                   },
                   "media_type": {
                     "default": null,
-                    "description": "The media type a quality choice applies to.",
+                    "description": "The media type a quality choice applies to, or the one item a subtitle fetch is for\nis filed as.",
                     "type": [
                       "string",
                       "null"
@@ -34519,17 +34519,22 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "subtitled": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/SubtitledItem"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
+                  "item_id": {
                     "default": null,
-                    "description": "Whether to say what the action would do and do none of it.\n\nThe one item a subtitle fetch is for, by the kind it is filed as and the curator's\nown id for it, as the subtitles read lists each item missing a language; every item\nmissing a wanted language where absent."
+                    "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "media_type": {
+                    "default": null,
+                    "description": "The media type a quality choice applies to, or the one item a subtitle fetch is for\nis filed as.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

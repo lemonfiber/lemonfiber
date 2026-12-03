@@ -48,7 +48,7 @@
                   ],
                   "type": "object"
                 },
-                "Kind": {
+                "MediaKind": {
                   "description": "The two kinds of video a household files by resolution.",
                   "oneOf": [
                     {
@@ -80,7 +80,7 @@
                       "type": "string"
                     },
                     "kind": {
-                      "$ref": "#/$defs/Kind",
+                      "$ref": "#/$defs/MediaKind",
                       "description": "The kind of video the list it is in fetches."
                     }
                   },

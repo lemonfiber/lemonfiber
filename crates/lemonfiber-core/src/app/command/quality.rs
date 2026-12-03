@@ -1,10 +1,12 @@
-//! What one run was asked about how good the media should look.
+//! What one run was asked about how the media is held: how good it should look, and the
+//! subtitle finder beside it.
 //!
 //! Its own file beside the other command actions. Showing states what each preset
 //! means and what it costs; the rest act, and each carries only what its own act
 //! needs rather than a shared bag of fields most of them would leave empty.
 
 use crate::ports::media::Kind;
+use crate::ports::service::SubtitledItem;
 use crate::quality::Preset;
 
 /// What a quality command asks for.
@@ -35,4 +37,20 @@ pub enum QualityAction {
         /// The release, by its title.
         release: String,
     },
+}
+
+/// What a subtitles command asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SubtitlesAction {
+    /// Show where the finder stands, the language profile, each provider, each item missing
+    /// a wanted language, and the proof of its wiring.
+    Show,
+    /// Fetch now: for the one item named, or for every item missing a wanted language.
+    Fetch {
+        /// The item, or every item missing a wanted language where absent.
+        item: Option<SubtitledItem>,
+    },
+    /// Prove the wiring: the finder's own answers and a test fetch for an item the core
+    /// picks.
+    Prove,
 }

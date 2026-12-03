@@ -8,11 +8,11 @@ pub(crate) use lemonfiber_api::actions::{
     named, Arguments, Only, Refused, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE,
     TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING,
     TAKES_CAPABILITY, TAKES_CHECK, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION,
-    TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_KEPT, TAKES_KEY, TAKES_NAME, TAKES_NARROWING,
-    TAKES_NOW, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
-    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
-    TAKES_SHARING, TAKES_SOURCE, TAKES_SUBTITLED, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE,
-    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY,
+    TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PLUGIN, TAKES_POLICY,
+    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
+    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -87,7 +87,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         settings: settings_for(action, TAKES_SETTINGS).collect(),
         credential: takes(TAKES_CREDENTIAL).then(|| CREDENTIAL.to_owned()),
         preset: takes(TAKES_PRESET).then(|| "balanced".to_owned()),
-        media_type: takes(TAKES_PRESET).then(|| "tv".to_owned()),
+        media_type: takes(TAKES_MEDIA_TYPE).then(|| "tv".to_owned()),
         archive: takes(TAKES_ARCHIVE).then(|| ARCHIVE.to_owned()),
         at: takes(TAKES_RUN).then_some(STAMP),
         name: takes(TAKES_NAME).then(|| "ana".to_owned()),
@@ -164,19 +164,15 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         stream: None,
         stop: None,
         pass: None,
-        subtitled: takes(TAKES_SUBTITLED).then_some(SUBTITLED),
+        item_id: takes(TAKES_ITEM_ID).then_some(ITEM_ID),
         // Never handed here: a rehearsal is carried on the run rather than on the
         // command, so it changes no command these sweeps could compare.
         dry_run: false.into(),
     }
 }
 
-/// The one item a subtitle fetch is for.
-pub(crate) const SUBTITLED: lemonfiber_core::ports::service::SubtitledItem =
-    lemonfiber_core::ports::service::SubtitledItem {
-        which: lemonfiber_core::ports::media::Kind::Tv,
-        id: 7,
-    };
+/// The curator's own id for the one item a subtitle fetch is for.
+pub(crate) const ITEM_ID: i64 = 7;
 
 /// The id a player keeps for the device a grant opens a session for.
 pub(crate) const DEVICE: &str = "a-phone-2468";

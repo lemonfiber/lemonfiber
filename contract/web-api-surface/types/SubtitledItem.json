@@ -8,7 +8,7 @@
     },
     "which": {
       "type": [
-        "ref:Kind"
+        "ref:MediaKind"
       ],
       "required": true
     }

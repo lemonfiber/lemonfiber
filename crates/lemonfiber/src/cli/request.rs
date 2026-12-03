@@ -109,17 +109,11 @@ pub enum Request {
         action: AlertCommand,
     },
     /// Choose how good your media should look, in plain language.
-    Quality {
-        /// Which of the four things to do with the quality choice.
-        #[command(subcommand)]
-        action: QualityCommand,
-    },
+    #[command(subcommand)]
+    Quality(QualityCommand),
     /// Show the subtitle finder, fetch subtitles now, or prove its wiring.
-    Subtitles {
-        /// Which of the three things to do with the subtitle finder.
-        #[command(subcommand)]
-        action: SubtitlesCommand,
-    },
+    #[command(subcommand)]
+    Subtitles(SubtitlesCommand),
     /// Run the checks that prove the stack is doing what it should.
     Doctor(RawDoctor),
     /// Install, update, remove and prove plugins, and read what one may declare.

@@ -280,13 +280,26 @@ async fn a_stack_without_a_subtitle_finder_reads_unconfigured() {
     );
 }
 
-/// The stack's own finder, which speaks no contract, is asked nothing, and neither is a
-/// moved one whose adapter holds no key yet: a service still starting, which a later run
-/// completes.
+/// The finder's plugin with nothing in front of the finder speaking the contract: the
+/// finder still asks every curator in `services` for their libraries.
+fn unfronted_finder(mut services: Vec<lemonfiber_manifest::Service>) -> crate::wiring::Fillers {
+    let mut installed = curators_moved(&services);
+    installed.extend(subtitles::moved().map(|mut plugin| {
+        plugin
+            .services
+            .retain(|placed| placed.service != subtitles::ADAPTER);
+        plugin
+    }));
+    services.push(subtitle_finder_svc());
+    fillers_beside(services, &installed, stack_root())
+}
+
+/// A finder speaking no contract is asked nothing though it asks the curators, and neither
+/// is a moved one whose adapter holds no key yet: a service still starting, which a later
+/// run completes.
 #[tokio::test]
 async fn a_finder_that_cannot_be_asked_over_its_contract_is_asked_nothing() {
-    let mut stack = curators();
-    stack.push(subtitle_finder_svc());
+    let unspoken = unfronted_finder(curators());
     let http = holding(&subtitles::unwatched());
     let asking = finder_ctx(
         "a_finder_that_cannot_be_asked_over_its_contract_is_asked_nothing",
@@ -295,11 +308,19 @@ async fn a_finder_that_cannot_be_asked_over_its_contract_is_asked_nothing() {
     );
     let mut unkeyed = seed_ctx(true, None, None).with_http(http.clone());
     unkeyed.seams.engine = Arc::new(subtitles::running());
+    let asked: Vec<usize> = unspoken
+        .asks()
+        .iter()
+        .filter(|ask| ask.by == subtitles::PLUGIN && ask.capability == "library.curate")
+        .map(|ask| ask.fillers.len())
+        .collect();
 
-    let own = super::super::subtitles::seed_subtitles(&asking, &fillers_of(stack)).await;
+    let own = super::super::subtitles::seed_subtitles(&asking, &unspoken).await;
     let starting =
         super::super::subtitles::seed_subtitles(&unkeyed, &moved_finder(curators())).await;
 
+    assert_eq!(asked, [2], "the finder asks both curators");
+    assert!(unspoken.service(subtitles::ADAPTER).is_none());
     assert!(own.is_empty(), "{own:?}");
     assert!(starting.is_empty(), "{starting:?}");
     assert!(http.requests().is_empty(), "{:?}", http.requests());

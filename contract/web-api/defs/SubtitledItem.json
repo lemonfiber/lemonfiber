@@ -10,7 +10,7 @@
     },
     "which": {
       "description": "The kind of video it is filed as.",
-      "$ref": "Kind.json"
+      "$ref": "MediaKind.json"
     }
   },
   "additionalProperties": false,

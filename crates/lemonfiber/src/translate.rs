@@ -266,8 +266,11 @@ pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
     let action = match action {
         SubtitlesCommand::Show => SubtitlesAction::Show,
         SubtitlesCommand::Prove => SubtitlesAction::Prove,
-        SubtitlesCommand::Fetch { media_type, item } => SubtitlesAction::Fetch {
-            item: match (media_type, item) {
+        SubtitlesCommand::Fetch {
+            media_type,
+            item_id,
+        } => SubtitlesAction::Fetch {
+            item: match (media_type, item_id) {
                 (Some(media_type), Some(id)) => {
                     let Some(which) = Kind::for_media_type(&media_type) else {
                         complain!(

@@ -53,7 +53,7 @@
                     "kind": {
                       "anyOf": [
                         {
-                          "$ref": "#/$defs/Kind"
+                          "$ref": "#/$defs/MediaKind"
                         },
                         {
                           "type": "null"
@@ -134,7 +134,7 @@
                   "minimum": 0,
                   "type": "integer"
                 },
-                "Kind": {
+                "MediaKind": {
                   "description": "The two kinds of video a household files by resolution.",
                   "oneOf": [
                     {

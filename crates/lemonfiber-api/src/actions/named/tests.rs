@@ -24,10 +24,7 @@ fn everything(confirm: bool) -> Arguments {
         stream: Some("0123456789abcdef0123456789abcdef".to_owned()),
         stop: Some(true),
         pass: Some(Handed("a-pass".to_owned())),
-        subtitled: Some(lemonfiber_core::ports::service::SubtitledItem {
-            which: lemonfiber_core::ports::media::Kind::Tv,
-            id: 7,
-        }),
+        item_id: Some(7),
         kind: Some("movies".to_owned()),
         unit: None,
         seasons: Vec::new(),
@@ -591,5 +588,45 @@ fn a_handed_pass_is_withheld_where_it_is_debugged() {
     assert_eq!(
         format!("{:?}", Handed("a-sealed-pass".to_owned())),
         lemonfiber_core::model::WITHHELD
+    );
+}
+
+/// A subtitle fetch names its one item by its media type and the curator's id together,
+/// refusing either alone by the one it lacks and a media type that is neither `tv` nor
+/// `movies`; neither asks for every item.
+#[test]
+fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
+    let asked = |media_type: Option<&str>, item_id: Option<i64>| {
+        let given = Arguments {
+            media_type: media_type.map(str::to_owned),
+            item_id,
+            ..Arguments::default()
+        };
+        super::choosing::asked_for("subtitles-fetch", &given)
+    };
+    let missing = |argument: &str| crate::actions::Refused::Missing {
+        action: "subtitles-fetch".to_owned(),
+        argument: argument.to_owned(),
+    };
+    let fetching = |item| Command::Subtitles(lemonfiber_core::app::SubtitlesAction::Fetch { item });
+
+    assert_eq!(asked(None, None).ok(), Some(fetching(None)));
+    assert_eq!(
+        asked(Some("movies"), Some(7)).ok(),
+        Some(fetching(Some(
+            lemonfiber_core::ports::service::SubtitledItem {
+                which: lemonfiber_core::ports::media::Kind::Movies,
+                id: 7,
+            }
+        )))
+    );
+    assert_eq!(asked(Some("tv"), None).err(), Some(missing("item_id")));
+    assert_eq!(asked(None, Some(7)).err(), Some(missing("media_type")));
+    assert_eq!(
+        asked(Some("music"), Some(7)).err(),
+        Some(crate::actions::Refused::Unrecognised {
+            argument: "media_type".to_owned(),
+            offered: "try tv or movies".to_owned(),
+        })
     );
 }
