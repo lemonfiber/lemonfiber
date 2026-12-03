@@ -9,6 +9,7 @@ use lemonfiber_manifest::container::Secret;
 
 use lemonfiber_contract::adapter::KEY_FILE;
 
+use super::super::left;
 use super::super::minted::{environment, known, valued, Minting};
 use super::super::stood_in::{StandIns, STAND_INS};
 use super::{refused, Faulted, Fronting, Placed, Recorder, Starting, Throwaway};
@@ -90,6 +91,11 @@ impl Prepared {
             recorder.random,
         )
         .map_err(refused("starting files"))?;
+        left::scheduled(root, upstream).map_err(refused(left::LEFT))?;
+        if upstream.fields.schedule.is_some() && adapter.placed.service != upstream.service {
+            let left = left::read(root, &upstream.service).map_err(refused(left::LEFT))?;
+            copy.laid(&left).map_err(refused(left::LEFT))?;
+        }
         let data = super::super::served::library(upstream, &copy).map_err(refused("data"))?;
         let fingerprint = crate::plugin::program::certified(upstream, &copy, recorder.confined)
             .map_err(refused("certificate"))?;

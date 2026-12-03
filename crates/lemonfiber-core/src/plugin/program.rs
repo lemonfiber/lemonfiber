@@ -20,7 +20,7 @@ use crate::ports::program::{Bound, Ended, Joined, Program, Run, Unran};
 use crate::project::entry::{configuration, DROPPED, KEPT, OPERATOR_FALLBACK, PROCESSES, SECURITY};
 
 pub(crate) use throwaway::{
-    digest as starting_digest, held as shipped, keep, unlinked, Starting, Throwaway,
+    digest as starting_digest, held as shipped, keep, tree, unlinked, Starting, Throwaway,
 };
 
 /// The most of a run's standard output that is read.

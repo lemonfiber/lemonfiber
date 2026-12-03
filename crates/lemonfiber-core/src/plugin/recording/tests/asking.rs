@@ -494,3 +494,16 @@ async fn a_recording_that_would_be_written_through_a_link_stops_the_service_befo
         Some(Failed { step, why, .. }) if *step == format!("writing {GUARDED}") && why.contains("is a link"))));
     assert!(serving.asked().is_empty());
 }
+
+#[tokio::test]
+async fn recording_files_under_a_service_with_no_schedule_fail_it_before_it_starts() {
+    let at = source("asking-left", SERVED);
+    let files = at.join("recordings/sonarr/files");
+    let _ = std::fs::create_dir_all(&files);
+    let _ = std::fs::write(files.join("left.json"), "{}");
+    let serving = sonarr();
+    let read = recorded(&at, &serving, &answering("{}")).await;
+    assert!(read.is_some_and(|read| matches!(read.failed.first(),
+        Some(Failed { step, why, .. }) if step == "recording files" && why.contains("declares no schedule"))));
+    assert!(serving.asked().is_empty());
+}

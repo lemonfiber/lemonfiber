@@ -247,6 +247,25 @@ impl Throwaway {
         Ok(Some(bytes))
     }
 
+    /// Each of `files` written at its path beneath the copy as it is, in place of any file
+    /// there, every directory open to whoever the run is.
+    pub(crate) fn laid(&self, files: &[(String, Vec<u8>)]) -> Result<(), String> {
+        files.iter().try_for_each(|(path, bytes)| {
+            let at = self.copy.join(path);
+            match std::fs::symlink_metadata(&at) {
+                Ok(kind) if !kind.is_file() => {
+                    return Err(format!(
+                        "{path} is not a file among the starting files, so nothing is laid \
+                         over it"
+                    ));
+                }
+                Ok(_) => std::fs::remove_file(&at).map_err(|why| unmade(&at, &why))?,
+                Err(_) => {}
+            }
+            self.placed(path, bytes).map_err(|why| unmade(&at, &why))
+        })
+    }
+
     /// Every file written beneath the copy, every directory open to whoever the run is.
     fn filled(&self, files: &[(String, Vec<u8>)]) -> std::io::Result<()> {
         std::fs::create_dir(&self.copy)
@@ -323,19 +342,37 @@ fn reopened(at: &Path, mode: u32) -> Result<(), String> {
 /// anywhere from the source down, where anything is neither a file nor a directory, or
 /// where they pass the bounds.
 pub(crate) fn held(starting: Option<Starting<'_>>) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let mut found = Vec::new();
     let Some(starting) = starting else {
-        return Ok(found);
+        return Ok(Vec::new());
     };
-    let top = starting.at();
-    if linkless(starting.root, &top, &STARTING)? == Reached::Absent {
+    tree(
+        starting.root,
+        &starting.at(),
+        (MOST_FILES, MOST_BYTES),
+        &format!("service {}'s starting files", starting.service),
+    )
+}
+
+/// Every file beneath `top`, with its path beneath it, sorted; none where `top` is not
+/// there, and refused where a link stands anywhere from `root` down, where anything is
+/// neither a file nor a directory, or where they pass `bounds`, files and bytes in all,
+/// naming them as `what`.
+pub(crate) fn tree(
+    root: &Path,
+    top: &Path,
+    bounds: (usize, u64),
+    what: &str,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let (most_files, most_bytes) = bounds;
+    let mut found = Vec::new();
+    if linkless(root, top, &STARTING)? == Reached::Absent {
         return Ok(found);
     }
     let mut weight = 0_u64;
-    let mut waiting = vec![top.clone()];
+    let mut waiting = vec![top.to_path_buf()];
     while let Some(dir) = waiting.pop() {
         for (at, kind) in listed(&dir).map_err(|why| unread(&dir, &why))? {
-            let named = at.strip_prefix(&top).unwrap_or(&at).display().to_string();
+            let named = at.strip_prefix(top).unwrap_or(&at).display().to_string();
             if kind.is_dir() {
                 waiting.push(at);
                 continue;
@@ -343,13 +380,12 @@ pub(crate) fn held(starting: Option<Starting<'_>>) -> Result<Vec<(String, Vec<u8
             if !kind.is_file() {
                 return Err(unkind(&named));
             }
-            let bytes = read(&at, &top, &named, MOST_BYTES.saturating_sub(weight))?;
+            let bytes = read(&at, top, &named, most_bytes.saturating_sub(weight))?;
             weight = weight.saturating_add(bytes.len() as u64);
             found.push((named, bytes));
-            if found.len() > MOST_FILES || weight > MOST_BYTES {
+            if found.len() > most_files || weight > most_bytes {
                 return Err(format!(
-                    "service {}'s starting files pass {MOST_FILES} files or {MOST_BYTES} bytes",
-                    starting.service
+                    "{what} pass {most_files} files or {most_bytes} bytes"
                 ));
             }
         }

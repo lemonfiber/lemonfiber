@@ -74,6 +74,7 @@ pub(super) async fn answers(
         recorder.random,
     )
     .map_err(failing("starting files"))?;
+    super::left::scheduled(root, placed).map_err(failing(super::left::LEFT))?;
     let fingerprint =
         certified(placed, &copy, recorder.confined).map_err(failing("certificate"))?;
     let data = library(placed, &copy).map_err(failing("data"))?;

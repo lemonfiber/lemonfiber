@@ -574,3 +574,34 @@ fn a_link_on_the_way_to_a_directory_a_container_is_handed_starts_nothing() {
         "{said}"
     );
 }
+
+#[test]
+fn files_laid_over_a_copy_replace_a_starting_file_and_never_a_directory() {
+    let source = Scratch::new("throwaway-laid");
+    put(&source, "config/recyclarr/recyclarr.yml", b"shipped\n");
+    put(&source, "config/recyclarr/includes/a.yml", b"a\n");
+    let made = Throwaway::of(of(&source), &lemonfiber_fixtures::ports::Chance::cycling());
+    let Ok(copy) = made else {
+        unreachable!("the copy is made: {made:?}");
+    };
+
+    let laid = copy.laid(&[
+        ("recyclarr.yml".to_owned(), b"as a run leaves it\n".to_vec()),
+        ("repos/guide.json".to_owned(), b"{}".to_vec()),
+    ]);
+    let over_a_directory = copy.laid(&[("includes".to_owned(), b"a file\n".to_vec())]);
+
+    assert_eq!(laid, Ok(()));
+    let read = |relative: &str| std::fs::read(copy.path().join(relative)).ok();
+    assert_eq!(
+        read("recyclarr.yml"),
+        Some(b"as a run leaves it\n".to_vec())
+    );
+    assert_eq!(read("repos/guide.json"), Some(b"{}".to_vec()));
+    assert_eq!(read("includes/a.yml"), Some(b"a\n".to_vec()));
+    assert!(
+        over_a_directory
+            .is_err_and(|why| why.contains("includes is not a file among the starting files")),
+        "a directory standing where a file is laid is refused"
+    );
+}
