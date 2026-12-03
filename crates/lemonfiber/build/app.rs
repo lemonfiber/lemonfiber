@@ -14,6 +14,14 @@ const PLAIN: [&str; 2] = ["100644", "100755"];
 /// The mode of a commit a tree pins, another repository's, as `ls-files` names it.
 const PINNED: &str = "160000";
 
+/// Where a repository keeps which commit its checkout has, as `git rev-parse
+/// --git-path` names them: `HEAD`, and the refs it may name, loose, packed or in a
+/// reftable.
+const CHECKED_OUT_FROM: [&str; 4] = ["HEAD", "refs", "packed-refs", "reftable"];
+
+/// Where a repository keeps its index, as `git rev-parse --git-path` names it.
+const PINNED_IN: &str = "index";
+
 /// How many paths one `git hash-object` is given, so no command line outgrows what a
 /// platform starts.
 const HASHED_AT_ONCE: usize = 64;
@@ -97,20 +105,30 @@ pub fn as_committed(
     }
 }
 
-/// The files whose change can change what [`as_committed`] finds while no file of the
-/// app changes: the app's own `HEAD` and the core's index, which holds the pin. Those
-/// git cannot name are left out.
+/// The files and directories whose change can change what [`as_committed`] finds while
+/// no file of the app changes: where the app's checkout keeps the commit it has checked
+/// out, in every form git stores a ref in, and the core's index, which holds the pin.
+/// Those git cannot name, and those not there, are left out.
 #[must_use]
 pub fn watched(core: &Path, app: &Path) -> Vec<PathBuf> {
+    let dir = core.join(app);
     Git::new()
         .map(|git| {
-            [(core.join(app), "HEAD"), (core.to_path_buf(), "index")]
-                .into_iter()
+            let checked_out: &[&str] = if git.top(&dir) {
+                &CHECKED_OUT_FROM
+            } else {
+                &[]
+            };
+            checked_out
+                .iter()
+                .map(|name| (dir.as_path(), *name))
+                .chain([(core, PINNED_IN)])
                 .filter_map(|(dir, name)| {
                     let at = ["rev-parse", "--path-format=absolute", "--git-path", name];
-                    git.answer(&dir, &at).ok()
+                    git.answer(dir, &at).ok()
                 })
                 .map(|path| PathBuf::from(path.trim()))
+                .filter(|path| path.exists())
                 .collect()
         })
         .unwrap_or_default()

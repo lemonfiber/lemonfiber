@@ -236,21 +236,102 @@ fn an_app_of_more_files_than_one_question_holds_is_compared_whole() {
     );
 }
 
+/// Every file beneath `paths`, with what it holds.
+fn held(paths: &[PathBuf]) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut held = Vec::new();
+    let mut left = paths.to_vec();
+    while let Some(path) = left.pop() {
+        if let Ok(entries) = std::fs::read_dir(&path) {
+            left.extend(entries.flatten().map(|entry| entry.path()));
+        } else {
+            let bytes = std::fs::read(&path).unwrap_or_default();
+            held.push((path, bytes));
+        }
+    }
+    held.sort();
+    held
+}
+
+/// Whether `moving` changes a file the build watches in the checkouts at `core`.
+fn seen(core: &Path, moving: impl FnOnce()) -> bool {
+    let watching = watched(core, Path::new(APP));
+    let before = held(&watching);
+    moving();
+    held(&watching) != before
+}
+
 #[test]
-fn the_build_runs_again_when_the_pin_or_the_commit_checked_out_moves() {
+fn the_build_watches_only_what_is_there() {
     let scratch = Scratch::new("as-pinned-watched");
     let core = pinned(&scratch);
     let watching = watched(&core, Path::new(APP));
-    assert_eq!(watching.len(), 2, "{watching:?}");
-    for file in &watching {
-        assert!(file.is_file(), "{} is not there", file.display());
+    for path in &watching {
+        assert!(path.exists(), "{} is not there", path.display());
     }
     assert!(
-        watching.iter().any(|file| file.ends_with("index")),
+        watching.iter().any(|path| path.ends_with("index")),
         "{watching:?}"
     );
     assert!(
-        watching.iter().any(|file| file.ends_with("HEAD")),
+        watching.iter().any(|path| path.ends_with("HEAD")),
+        "{watching:?}"
+    );
+    assert!(
+        watching.iter().any(|path| path.ends_with("refs")),
+        "{watching:?}"
+    );
+}
+
+#[test]
+fn the_build_runs_again_when_a_commit_is_made_on_the_branch_checked_out() {
+    let scratch = Scratch::new("as-pinned-branch");
+    let core = pinned(&scratch);
+    let app = core.join(APP);
+    let head = app.join(".git").join("HEAD");
+    let named = std::fs::read(&head).unwrap_or_default();
+    assert!(seen(&core, || {
+        git(&app, &["commit", "-q", "--allow-empty", "-m", "next"]);
+    }));
+    assert_eq!(std::fs::read(&head).unwrap_or_default(), named);
+    git(&app, &["pack-refs", "--all"]);
+    assert!(seen(&core, || {
+        git(
+            &app,
+            &["commit", "-q", "--allow-empty", "-m", "after packing"],
+        );
+    }));
+}
+
+#[test]
+fn the_build_runs_again_when_a_commit_is_made_with_no_branch_checked_out() {
+    let scratch = Scratch::new("as-pinned-detached");
+    let core = pinned(&scratch);
+    let app = core.join(APP);
+    git(&app, &["checkout", "-q", "--detach"]);
+    assert!(seen(&core, || {
+        git(&app, &["commit", "-q", "--allow-empty", "-m", "detached"]);
+    }));
+}
+
+#[test]
+fn the_build_runs_again_when_the_pin_moves() {
+    let scratch = Scratch::new("as-pinned-pin");
+    let core = pinned(&scratch);
+    let app = core.join(APP);
+    git(&app, &["commit", "-q", "--allow-empty", "-m", "next"]);
+    let next = git(&app, &["rev-parse", "HEAD"]);
+    assert!(seen(&core, || pin(&core, &next)));
+}
+
+#[test]
+fn an_app_that_is_not_a_checkout_of_its_own_watches_only_the_pin() {
+    let scratch = Scratch::new("as-pinned-watched-copy");
+    let core = pinned(&scratch);
+    std::fs::remove_dir_all(core.join(APP).join(".git")).unwrap_or_default();
+    let watching = watched(&core, Path::new(APP));
+    assert_eq!(watching.len(), 1, "{watching:?}");
+    assert!(
+        watching.iter().all(|path| path.ends_with("index")),
         "{watching:?}"
     );
 }
