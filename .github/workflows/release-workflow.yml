@@ -69,3 +69,28 @@ jobs:
       # holding each hashing tool alone and none of them.
       - name: The installer refuses what it cannot check
         run: python3 scripts/the_installer_refuses_what_it_cannot_check.py --self-test
+
+  # The PowerShell installer as a release writes and rewrites it, run whole the way
+  # the README runs it, against an archive served from the runner, on the image the
+  # release builds Windows on. dist comes from the action the release installs it
+  # with.
+  installer:
+    name: the installer installs offline
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: ./.github/actions/install-dist
+
+      - name: Write the installer as a release does
+        run: dist build --artifacts=global --installer=powershell
+
+      - name: The installer places the archive it checked, and nothing else
+        run: python scripts/the_installer_installs_offline.py target/distrib/lemonfiber-installer.ps1
