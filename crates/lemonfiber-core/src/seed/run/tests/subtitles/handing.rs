@@ -292,6 +292,32 @@ async fn a_rehearsal_reads_the_languages_the_finder_holds_or_says_it_was_not_tol
         assert_eq!(state_of(&wirings, LANGUAGES_HELD), Some(held));
         assert!(subtitles::held_to(&http.requests()).is_empty());
     }
+
+    let failing = Fake::by_path(vec![
+        subtitles::watching(&subtitles::unwatched()),
+        subtitles::watch(subtitles::taken()),
+        subtitles::held_languages(subtitles::unavailable()),
+        subtitles::offering(&offered()),
+    ]);
+    let ctx = finder_ctx(
+        "a_rehearsal_names_a_finder_failing_to_say",
+        failing.clone(),
+        true,
+    )
+    .rehearsing();
+    recording(&ctx, &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")]);
+
+    let wirings =
+        super::super::super::subtitles::seed_subtitles(&ctx, &moved_finder(curators())).await;
+
+    assert!(
+        matches!(
+            state_of(&wirings, LANGUAGES_HELD),
+            Some(crate::seed::State::Failed { .. })
+        ),
+        "{wirings:?}"
+    );
+    assert!(subtitles::held_to(&failing.requests()).is_empty());
 }
 
 /// A finder that cannot say which providers it offers, or refuses a choice or a profile,

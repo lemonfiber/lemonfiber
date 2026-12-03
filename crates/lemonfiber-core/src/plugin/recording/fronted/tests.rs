@@ -12,6 +12,7 @@ use super::super::{record, Failed, Recorded, Recorder, Took};
 use crate::ports::http::{Http, Request};
 use crate::ports::program::Unran;
 use crate::ports::serving::Served;
+use spoken::{cases, since_published, written};
 
 pub(in crate::plugin::recording) const FRONTED: &str = r#"
 schema_version = 1
@@ -77,43 +78,6 @@ const PROVED: &str = "fixtures/system-info-public.json";
 const WATCH: &str = "conformance/subtitles.fetch@1/watch-answers.json";
 const WATCHING: &str = "conformance/subtitles.fetch@1/watching-answers.json";
 const REFUSES: &str = "conformance/subtitles.fetch@1/refuses-without-the-key.json";
-
-/// The path every operation of the contract the adapter speaks is posted beneath.
-const SPOKEN: &str = "/lemonfiber/subtitles.fetch/v1/";
-
-/// The adapter answering each operation its contract gained after the major was first
-/// published as an adapter built before then answers it.
-fn since_published() -> (&'static str, Vec<Answer>) {
-    (
-        SPOKEN,
-        vec![Answer::served(
-            500,
-            crate::ports::http::PROBLEM,
-            r#"{"type": "unsupported", "detail": "it was built before this operation"}"#,
-        )],
-    )
-}
-
-/// Each case of the contract the adapter speaks, in the order a run asks them.
-fn cases() -> Vec<String> {
-    lemonfiber_contract::conformance::cases(
-        &lemonfiber_contract::capabilities::subtitles::fetch::capability(),
-    )
-    .into_iter()
-    .map(|case| case.case)
-    .collect()
-}
-
-/// Where a run writes each recording: the proof's, then each case's in turn.
-fn written() -> Vec<String> {
-    std::iter::once(PROVED.to_owned())
-        .chain(
-            cases()
-                .iter()
-                .map(|case| format!("conformance/subtitles.fetch@1/{case}.json")),
-        )
-        .collect()
-}
 
 const MINTED: &str = "0707070707070707070707070707070707070707070707070707070707070707";
 
@@ -797,5 +761,6 @@ mod media_types;
 mod outside;
 mod scheduled;
 mod sharing;
+mod spoken;
 mod standing_in;
 mod unoffered;
