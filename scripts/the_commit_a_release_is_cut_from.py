@@ -39,10 +39,12 @@ TRIGGER_VERSION = """    tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
 """
 
-# The plan job's first step after its checkout. The check goes before it, so a
-# refused tag has built nothing.
+# The plan job's first step after its checkout, the install the cache of dist
+# follows, which only the plan job keeps. The check goes before it, so a refused
+# tag has built nothing.
 PLAN_INSTALL = """      - name: Install dist
-        # we specify bash to get pipefail; it guards against the `curl` command
+        uses: ./.github/actions/install-dist
+      - name: Cache dist
 """
 
 ON_MAIN = """      # A tag names a commit, and nothing about pushing one says the commit is on
@@ -66,7 +68,8 @@ ON_MAIN = """      # A tag names a commit, and nothing about pushing one says th
             exit 1
           fi
       - name: Install dist
-        # we specify bash to get pipefail; it guards against the `curl` command
+        uses: ./.github/actions/install-dist
+      - name: Cache dist
 """
 
 # The end of the global build step, which is where the installer is written.

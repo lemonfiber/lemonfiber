@@ -12,11 +12,15 @@ execute it, in jobs that build and sign what people download:
                                          while the job runs
   build-local-artifacts / Install Rust   `https://sh.rustup.rs`, piped into `sh`
 
-On a Windows runner the matrix step installs through cargo-dist's PowerShell
-installer instead, fetched to a file and checked against its own pinned digest;
-that installer checks nothing it downloads, so the binary it places is held to a
-pinned digest too before anything runs it. The matrix job runs its steps under
-bash, which the other patches write, unless a step names PowerShell.
+Both dist sites become `.github/actions/install-dist`, the one place dist's
+installers are pinned, which every workflow that installs dist uses. It fetches
+the installer to a file, checks it against its pinned digest, and runs it only if
+the digest matches. On a Windows runner it installs through cargo-dist's
+PowerShell installer instead, checked against its own pinned digest; that
+installer checks nothing it downloads, so the binary it places is held to a pinned
+digest too before anything runs it. The rustup site becomes the same fetch, check
+and execution in place. The matrix job runs its steps under bash, which the
+rustup patch writes, unless a step names PowerShell.
 Git for Windows checks text files out with CRLF line endings unless told otherwise,
 and the build holds the bundled plugins to digests of their bytes as committed, so
 the matrix job checks every file out as committed.
@@ -24,10 +28,9 @@ the matrix job checks every file out as committed.
 A release asset can be replaced in place and `sh.rustup.rs` serves whatever
 rustup released last, so in every case the URL names the script rather than
 fixing its contents: what runs is whatever those URLs serve at the moment the tag
-is pushed. Each site becomes a fetch to a file, a digest check, and an execution
-only if the digest matches.
+is pushed.
 
-Both pinned URLs are immutable. cargo-dist's is named by version; rustup's is
+Every pinned URL is immutable. cargo-dist's are named by version; rustup's is
 `rustup-init.sh` at the commit rust-lang/rustup tagged 1.29.0, which is
 byte-for-byte what `sh.rustup.rs` serves and cannot be rewritten under that SHA.
 
@@ -35,7 +38,7 @@ Run from `just release-workflow`, after `dist generate` has overwritten the file
 A site this cannot find is a hard failure rather than a silent skip: an
 unverified installer that nobody noticed is what this exists to prevent. Moving
 versions means replacing the URL and the digest, which is
-`curl -Ls <url> | sha256sum`.
+`curl -Ls <url> | sha256sum`: dist's in the action, rustup's here.
 """
 
 import json
@@ -43,25 +46,29 @@ import pathlib
 import subprocess
 import sys
 
+import yaml
+
 WORKFLOW = pathlib.Path(".github/workflows/release.yml")
 
-DIST_VERSION = "0.32.0"
-DIST_URL = (
-    "https://github.com/axodotdev/cargo-dist/releases/download/"
-    f"v{DIST_VERSION}/cargo-dist-installer.sh"
-)
-DIST_SHA256 = "b657cf8c04a8b7bc28f39d220f7e6dd11bbd2bdb072c552262bd9ccf597261b5"
+# The one place dist is installed from, and its pins.
+ACTION = pathlib.Path(".github/actions/install-dist/action.yml")
+USES_ACTION = f"./{ACTION.parent.as_posix()}"
 
-DIST_PS1_URL = (
-    "https://github.com/axodotdev/cargo-dist/releases/download/"
-    f"v{DIST_VERSION}/cargo-dist-installer.ps1"
-)
-DIST_PS1_SHA256 = "a3435e9944f1a1297add11c6a8ac1f543c14a5ea88879ee05b24ff8218d46d87"
 
-# The binary the PowerShell installer places. That installer checks nothing it
-# downloads, where the shell one checks each archive against a digest it carries, so
-# the Windows runner holds what was placed to this digest before anything runs it.
-DIST_EXE_SHA256 = "919e7e820ff2a05c12a27a1e6cb584602507d9573be5e77fb560d01e908f2031"
+def held_by_the_action(text: str) -> dict[str, dict[str, str]]:
+    """Each install step's pins, by the runner family it runs on."""
+    held = {}
+    for step in (yaml.safe_load(text) or {}).get("runs", {}).get("steps") or []:
+        family = "windows" if step.get("shell") == "pwsh" else "unix"
+        held[family] = {name: str(value) for name, value in (step.get("env") or {}).items()}
+    return held
+
+
+HELD = held_by_the_action(ACTION.read_text(encoding="utf-8"))
+DIST_URL = HELD["unix"]["DIST_INSTALLER_URL"]
+DIST_SHA256 = HELD["unix"]["DIST_INSTALLER_SHA256"]
+DIST_PS1_URL = HELD["windows"]["DIST_INSTALLER_URL"]
+DIST_PS1_SHA256 = HELD["windows"]["DIST_INSTALLER_SHA256"]
 
 RUSTUP_URL = (
     "https://raw.githubusercontent.com/rust-lang/rustup/"
@@ -70,8 +77,8 @@ RUSTUP_URL = (
 RUSTUP_SHA256 = "6c30b75a75b28a96fd913a037c8581b580080b6ee9b8169a3c0feb1af7fe8caf"
 
 # Every URL the release workflow may fetch and run, against the digest it must
-# check first. Read here to patch the workflow, and by
-# scripts/verify_release_workflow.py to check that the patch is still in it.
+# check first: dist's as the action pins them, and rustup's, which the patch below
+# writes. Read by scripts/verify_release_workflow.py to check that both still hold.
 PINNED = {DIST_URL: DIST_SHA256, DIST_PS1_URL: DIST_PS1_SHA256, RUSTUP_URL: RUSTUP_SHA256}
 
 # What `${{ matrix.install_dist.run }}` must resolve to for the replacement below
@@ -119,57 +126,20 @@ def pinned_env(indent: str, name: str, url: str) -> str:
 
 
 DIST_GENERATED = (
+    "      - name: Install dist\n"
+    "        # we specify bash to get pipefail; it guards against the `curl` command\n"
+    "        # failing. otherwise `sh` won't catch that `curl` returned non-0\n"
+    "        shell: bash\n"
     f"        run: \"curl --proto '=https' --tlsv1.2 -LsSf {DIST_URL} | sh\"\n"
 )
 
-DIST_VERIFIED = (
-    pinned_env("        ", "DIST_INSTALLER", DIST_URL)
-    + "        run: |\n"
-    + "          set -euo pipefail\n"
-    + fetch_and_check("          ", "DIST_INSTALLER", "dist-installer.sh")
-    + '          sh "$installer"\n'
-)
+DIST_VERIFIED = f"      - name: Install dist\n        uses: {USES_ACTION}\n"
 
 MATRIX_GENERATED = (
     "      - name: Install dist\n        run: ${{ matrix.install_dist.run }}\n"
 )
 
-MATRIX_VERIFIED = (
-    "      - name: Install dist\n"
-    "        if: ${{ runner.os != 'Windows' }}\n"
-    "        shell: bash\n"
-    + pinned_env("        ", "DIST_INSTALLER", DIST_URL)
-    + "        run: |\n"
-    + "          set -euo pipefail\n"
-    + fetch_and_check("          ", "DIST_INSTALLER", "dist-installer.sh")
-    + '          sh "$installer"\n'
-    + "      - name: Install dist on Windows\n"
-    + "        if: ${{ runner.os == 'Windows' }}\n"
-    + "        shell: pwsh\n"
-    + pinned_env("        ", "DIST_INSTALLER", DIST_PS1_URL)
-    + f'          DIST_PLACED_SHA256: "{DIST_EXE_SHA256}"\n'
-    + "        run: |\n"
-    + "".join(
-        f"          {line}\n" if line else "\n"
-        for line in (
-            "$ErrorActionPreference = 'Stop'",
-            "$installer = Join-Path $env:RUNNER_TEMP 'dist-installer.ps1'",
-            "Invoke-WebRequest -Uri $env:DIST_INSTALLER_URL -OutFile $installer",
-            "$held = (Get-FileHash -Algorithm SHA256 -LiteralPath $installer).Hash.ToLowerInvariant()",
-            "if ($held -ne $env:DIST_INSTALLER_SHA256) {",
-            '  throw "$installer is $held, and the pin is $env:DIST_INSTALLER_SHA256"',
-            "}",
-            "& $installer",
-            "$home_dir = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }",
-            "$placed = Join-Path $home_dir 'bin\\dist.exe'",
-            "$held = (Get-FileHash -Algorithm SHA256 -LiteralPath $placed).Hash.ToLowerInvariant()",
-            "if ($held -ne $env:DIST_PLACED_SHA256) {",
-            '  Remove-Item -LiteralPath $placed',
-            '  throw "$placed is $held, and the pin is $env:DIST_PLACED_SHA256"',
-            "}",
-        )
-    )
-)
+MATRIX_VERIFIED = DIST_VERIFIED
 
 RUSTUP_GENERATED = """\
         run: |

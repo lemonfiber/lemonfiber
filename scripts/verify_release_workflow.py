@@ -13,12 +13,19 @@ Regenerating the file without running that recipe drops every patch at once, and
 the result is a workflow that reads as normal: it builds, it signs, it publishes.
 Nothing about it looks different until a release is already out.
 
-Nineteen claims are read from the tree, and each is a claim rather than a string:
+Twenty-one claims are read from the tree, and each is a claim rather than a string:
 
   applied      the file carries each patch's output verbatim, comments included
   draft        every `gh release create` carries `--draft`
-  installers   every step that downloads and runs a script pins the URL and the
+  installers   every step that downloads and runs a script, the steps of the
+                 action dist is installed with included, pins the URL and the
                  digest, reads the digest, and checks it
+  dist-installed-in-one-place
+               no workflow fetches cargo-dist's installer itself, so its pins live
+                 in `.github/actions/install-dist` alone
+  windows-image
+               every CI job on Windows runs on the image dist's config builds the
+                 Windows release on, which that config names
   pins         every action is used at a commit SHA, and every action this repo
                  pins is used at the commit every other workflow here uses
   tag          every step that runs a release command reads the tag from its own
@@ -75,6 +82,7 @@ Exit 0 = every claim holds, 1 = at least one does not, 2 = usage error.
 from __future__ import annotations
 
 import argparse
+import copy
 import pathlib
 import re
 import sys
@@ -92,7 +100,13 @@ import verify_dist_installer as installers
 import yaml
 
 WORKFLOW = pathlib.Path(".github/workflows/release.yml")
+WORKFLOWS = WORKFLOW.parent
 CARGO = pathlib.Path("Cargo.toml")
+
+# The target the Windows release is built for, and the name every copy of
+# cargo-dist's installer carries.
+WINDOWS_TARGET = "x86_64-pc-windows-msvc"
+DIST_INSTALLER_NAME = "cargo-dist-installer"
 
 # Each action cargo-dist writes, at the commit and version the other workflows pin it to.
 PINNED = pin_release_actions.pinned_in_the_tree()
@@ -102,6 +116,20 @@ DOWNLOADS = ("curl ", "wget ", "Invoke-WebRequest", "iwr ", "irm ")
 PIPED_INTO_A_SHELL = re.compile(r"\|\s*(sh|bash|iex|Invoke-Expression)\b")
 UNSPELT_INSTALL = re.compile(r"\$\{\{\s*matrix\.install_dist")
 COMMIT_SHA = re.compile(r"^[^@]+@[0-9a-f]{40}(\s|$)")
+
+
+def expanded(workflow: dict, action_text: str) -> dict:
+    """The workflow with each step that uses the dist action replaced by the action's steps."""
+    held = (yaml.safe_load(action_text) or {}).get("runs", {}).get("steps") or []
+    for spec in (workflow.get("jobs") or {}).values():
+        spec["steps"] = [
+            inner
+            for step in spec.get("steps") or []
+            for inner in (
+                copy.deepcopy(held) if step.get("uses") == installers.USES_ACTION else [step]
+            )
+        ]
+    return workflow
 
 
 def steps(workflow: dict):
@@ -685,6 +713,53 @@ def claim_matrix_runs_bash(workflow: dict, _cargo: dict) -> list[str]:
     ]
 
 
+def claim_dist_installed_in_one_place(_workflow: dict, _cargo: dict, text: str) -> list[str]:
+    """No workflow carries a copy of the pins the dist action holds."""
+    found = [WORKFLOW.name] if DIST_INSTALLER_NAME in text else []
+    found.extend(
+        path.name
+        for path in sorted(WORKFLOWS.glob("*.yml"))
+        if path != WORKFLOW and DIST_INSTALLER_NAME in path.read_text(encoding="utf-8")
+    )
+    return [
+        f"{name} fetches cargo-dist's installer itself, so its pins are a second copy "
+        f"of what {installers.ACTION} holds"
+        for name in found
+    ]
+
+
+def claim_windows_image(_workflow: dict, cargo: dict) -> list[str]:
+    """Every CI job on Windows runs on the image the Windows release is built on."""
+    dist = cargo.get("workspace", {}).get("metadata", {}).get("dist", {})
+    runner = (dist.get("github-custom-runners") or {}).get(WINDOWS_TARGET)
+    if not runner:
+        return [
+            (
+                f"[workspace.metadata.dist] github-custom-runners names no runner for "
+                f"{WINDOWS_TARGET}, so the release builds on whichever image dist defaults to"
+            )
+        ]
+    problems = []
+    held = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        if path == WORKFLOW:
+            continue
+        jobs = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("jobs") or {}
+        for job, spec in jobs.items():
+            image = str(spec.get("runs-on", ""))
+            if not image.startswith("windows"):
+                continue
+            held += 1
+            if image != runner:
+                problems.append(
+                    f"{path.name} / {job} runs on {image}, and the release builds "
+                    f"{WINDOWS_TARGET} on {runner}"
+                )
+    if not held:
+        problems.append("no CI job runs on Windows, so this claim read nothing")
+    return problems
+
+
 def unpinned(workflow_text: str) -> str:
     """One action put back on the moving tag `dist generate` reaches it by."""
     ref, (sha, version) = next(iter(PINNED.items()))
@@ -732,11 +807,15 @@ CLAIMS = {
     "source-attested-globally": claim_source_attested,
     "verified-before-release": claim_verified_before_release,
     "replaces-only-a-draft": claim_verified_before_release,
+    "installers-checked-in-the-action": claim_installers,
+    "dist-installed-in-one-place": claim_dist_installed_in_one_place,
+    "windows-image": claim_windows_image,
+    "windows-image-moved": claim_windows_image,
 }
 
 # Claims that read the file rather than the parsed workflow. YAML drops comments,
 # and two of the things a patch writes are comments.
-READS_THE_TEXT = frozenset({claim_applied})
+READS_THE_TEXT = frozenset({claim_applied, claim_dist_installed_in_one_place})
 
 # Each claim, and the smallest edit to the tree that takes it away. The edits are
 # the patches run backwards, taken from the scripts that apply them.
@@ -796,7 +875,6 @@ BREAKS = {
         w.replace(installers.MATRIX_SHELL_VERIFIED, installers.MATRIX_SHELL_GENERATED),
         c,
     ),
-    "installers-on-windows": lambda w, c: (w.replace("Get-FileHash", "Get-Item"), c),
     "matrix-checks-out-as-committed": lambda w, c: (
         w.replace(installers.LONG_PATHS_VERIFIED, installers.LONG_PATHS_GENERATED),
         c,
@@ -812,6 +890,18 @@ BREAKS = {
     "source-attested-globally": lambda w, c: (w.replace(main_builds.GLOBAL_ATTESTED, attested.ATTESTED), c),
     "verified-before-release": lambda w, c: (w.replace(main_builds.VERIFIED, main_builds.CLEANUP), c),
     "replaces-only-a-draft": lambda w, c: (w.replace(main_builds.REPLACES, permissions.CREATES_WITH_TOKEN), c),
+    "dist-installed-in-one-place": lambda w, c: (
+        w.replace(installers.DIST_VERIFIED, installers.DIST_GENERATED, 1),
+        c,
+    ),
+    "windows-image": lambda w, c: (w, re.sub(rf', {WINDOWS_TARGET} = "[^"]*"', "", c)),
+    "windows-image-moved": lambda w, c: (w, re.sub(rf'({WINDOWS_TARGET} = ")[^"]*"', r'\1windows-0"', c)),
+}
+
+# Claims the dist action carries, and the smallest edit to the action that takes each away.
+ACTION_BREAKS = {
+    "installers-on-windows": lambda a: a.replace("Get-FileHash", "Get-Item"),
+    "installers-checked-in-the-action": lambda a: a.replace("--check", "--status"),
 }
 
 
@@ -819,15 +909,19 @@ def report(objections: list[str], line: str) -> None:
     print(f"  {'FAIL' if objections else 'ok  '}  {line}")
 
 
-def read() -> tuple[str, str]:
-    for path in (WORKFLOW, CARGO):
+def read() -> tuple[str, str, str]:
+    for path in (WORKFLOW, CARGO, installers.ACTION):
         if not path.is_file():
             sys.exit(f"::error::{path} is not there; run this from the repository root")
-    return WORKFLOW.read_text(encoding="utf-8"), CARGO.read_text(encoding="utf-8")
+    return (
+        WORKFLOW.read_text(encoding="utf-8"),
+        CARGO.read_text(encoding="utf-8"),
+        installers.ACTION.read_text(encoding="utf-8"),
+    )
 
 
-def judge(workflow_text: str, cargo_text: str, name: str) -> list[str]:
-    workflow = yaml.safe_load(workflow_text)
+def judge(workflow_text: str, cargo_text: str, name: str, action_text: str) -> list[str]:
+    workflow = expanded(yaml.safe_load(workflow_text), action_text)
     cargo = tomllib.loads(cargo_text)
     claim = CLAIMS[name]
     if claim in READS_THE_TEXT:
@@ -836,18 +930,29 @@ def judge(workflow_text: str, cargo_text: str, name: str) -> list[str]:
 
 
 def self_test() -> int:
-    workflow_text, cargo_text = read()
+    workflow_text, cargo_text, action_text = read()
+    tree = (workflow_text, cargo_text, action_text)
+    trees = {
+        name: (*break_it(workflow_text, cargo_text), action_text)
+        for name, break_it in BREAKS.items()
+    }
+    trees.update(
+        {
+            name: (workflow_text, cargo_text, break_it(action_text))
+            for name, break_it in ACTION_BREAKS.items()
+        }
+    )
     problems: list[str] = []
-    for name, break_it in BREAKS.items():
-        broken = break_it(workflow_text, cargo_text)
-        if broken == (workflow_text, cargo_text):
+    for name, (broken_workflow, broken_cargo, broken_action) in trees.items():
+        if (broken_workflow, broken_cargo, broken_action) == tree:
             problems.append(
                 f"nothing in the tree matches the edit that takes {name} away, so "
                 "the claim is being tested against an unbroken file"
             )
             report(problems[-1:], f"{name} refuses a tree that has lost it")
             continue
-        found = [] if judge(*broken, name) else [f"{name} accepts a tree that has lost it"]
+        refused = judge(broken_workflow, broken_cargo, name, broken_action)
+        found = [] if refused else [f"{name} accepts a tree that has lost it"]
         report(found, f"{name} refuses a tree that has lost it")
         problems.extend(found)
 
@@ -856,7 +961,7 @@ def self_test() -> int:
     if problems:
         print("\nA claim that cannot fail is not a gate.")
         return 1
-    print(f"\nall {len(BREAKS)} claims refuse what they exist to refuse")
+    print(f"\nall {len(trees)} claims refuse what they exist to refuse")
     return 0
 
 
@@ -866,10 +971,10 @@ def main() -> int:
     if ap.parse_args().self_test:
         return self_test()
 
-    workflow_text, cargo_text = read()
+    workflow_text, cargo_text, action_text = read()
     problems = []
     for name in CLAIMS:
-        found = judge(workflow_text, cargo_text, name)
+        found = judge(workflow_text, cargo_text, name, action_text)
         report(found, name)
         problems.extend(f"{name}: {p}" for p in found)
 

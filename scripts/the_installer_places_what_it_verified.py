@@ -33,11 +33,14 @@ before the installer is uploaded, and `unskippable` is what says it did.
 `--self-test` breaks each claim in turn against a copy and fails unless that claim
 refuses the copy. A claim that cannot fail is not a gate.
 
-`lemonfiber-installer.ps1` is held to three of them, read off its own text:
+`lemonfiber-installer.ps1` is held to three of them, read off its own text, and
+to one read against the release beside it:
 
   digests      every archive its platform table names carries a SHA-256
   verified     the download is hashed with `Get-FileHash` before it is unpacked
   refuses      a mismatch, and an archive with no digest, each reach `throw`
+  published    the SHA-256 each archive carries is the one in the
+                 `<archive>.sha256` the release published, beside the installer
 
 It is not held to `atomic`: it copies the binary into place, and claims nothing
 about an interruption.
@@ -51,6 +54,8 @@ Exit 0 = every claim holds, 1 = at least one does not, 2 = usage error.
 import pathlib
 import re
 import sys
+
+from the_installer_refuses_what_it_cannot_check import digests_beside
 
 # The staging directory the binary is moved out of, and the directory it lands in.
 # Named here because the atomicity claim is precisely that these two are made to
@@ -194,6 +199,24 @@ def ps_refuses(text):
     return True, "a mismatch or a missing digest stops the run before anything is unpacked"
 
 
+def ps_published(sidecars):
+    """The claim that each archive carries the SHA-256 in `sidecars`, its published `<archive>.sha256`."""
+
+    def published(text):
+        carried = re.findall(r'"artifact_name" = "([^"]+)"\n\s*"sha256" = "([^"]*)"', text)
+        if not carried:
+            return False, "the platform table carries no archive's SHA-256"
+        unpublished = sorted({name for name, _ in carried if name not in sidecars})
+        if unpublished:
+            return False, f"no <archive>.sha256 beside the installer for {', '.join(unpublished)}"
+        differ = sorted({name for name, digest in carried if sidecars[name] != digest})
+        if differ:
+            return False, f"{', '.join(differ)} carries a SHA-256 other than the one the release published"
+        return True, f"{len(carried)} archive(s), each carrying the SHA-256 the release published"
+
+    return published
+
+
 PS_CLAIMS = {
     "digests": ps_digests,
     "verified": ps_verified,
@@ -206,6 +229,7 @@ PS_BREAKAGES = {
     "refuses": lambda text: re.sub(
         r"(if \(\$calculated -ne \$expected\) \{\s*\n\s*)throw\b", r"\1Write-Warning", text, count=1
     ),
+    "published": lambda text: re.sub(r'"sha256" = "[0-9a-f]{64}"', f'"sha256" = "{"f" * 64}"', text, count=1),
 }
 
 
@@ -250,7 +274,9 @@ def main(argv):
     text = installer.read_text(encoding="utf-8", errors="replace")
 
     claims, breakages = (
-        (PS_CLAIMS, PS_BREAKAGES) if installer.suffix == ".ps1" else (CLAIMS, BREAKAGES)
+        ({**PS_CLAIMS, "published": ps_published(digests_beside(installer))}, PS_BREAKAGES)
+        if installer.suffix == ".ps1"
+        else (CLAIMS, BREAKAGES)
     )
     print(f"the installer at {installer}:")
     held = check(text, claims)
