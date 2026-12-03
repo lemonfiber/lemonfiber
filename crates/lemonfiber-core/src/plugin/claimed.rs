@@ -479,17 +479,21 @@ fn shown(own: bool, probes: &[Ran]) -> Shown {
 ///
 /// The bundled claimants are read out of the published vocabulary rather than the stack
 /// itself, because that artefact is the one a plugin author is holding — so what they
-/// are told here and what they read there cannot disagree.
+/// are told here and what they read there cannot disagree. A part the bundle installs
+/// is one claimant: a service of its copy is left out where the stack's own service
+/// standing in for the part is named too.
 fn filled(claiming: &Claiming, published: &super::Capabilities, plugin: &str) -> Option<Filling> {
     if claiming.own {
         return None;
     }
-    let mut claimants: Vec<Claimant> = published
+    let declared = &published
         .capabilities
         .iter()
         .find(|capability| capability.name == claiming.name)?
-        .declared_by
+        .declared_by;
+    let mut claimants: Vec<Claimant> = declared
         .iter()
+        .filter(|service| !stood_in_for(service, declared))
         .map(|service| Claimant {
             service: service.clone(),
             plugin: None,
@@ -502,6 +506,20 @@ fn filled(claiming: &Claiming, published: &super::Capabilities, plugin: &str) ->
         shown: claiming.shown.clone(),
     });
     Some(fills(&claimants))
+}
+
+/// Whether `service` is a service of the copy of a part the bundle installs whose own
+/// stack service, the one standing in for it, is among `declared`.
+fn stood_in_for(service: &str, declared: &[String]) -> bool {
+    lemonfiber_bundled::PINNED
+        .iter()
+        .filter(|part| part.stage == Some(lemonfiber_bundled::Stage::Installed))
+        .filter(|part| part.first_party.plugin != service)
+        .filter(|part| declared.iter().any(|one| one == part.first_party.plugin))
+        .any(|part| {
+            lemonfiber_plugin::Manifest::from_toml(part.copy)
+                .is_ok_and(|copy| copy.services.iter().any(|one| one.id == service))
+        })
 }
 
 /// One contributed row, in the terms a listing shows it.

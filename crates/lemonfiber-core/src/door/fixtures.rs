@@ -41,6 +41,8 @@ pub(crate) fn service(id: &str, bind: Option<Bind>) -> Service {
         shape: None,
         certificate: None,
         container_hostname: None,
+        args: None,
+        schedule: None,
         asks_for: None,
         reaches: None,
         listens: None,

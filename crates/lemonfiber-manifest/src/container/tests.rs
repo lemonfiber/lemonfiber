@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{is_plain, IdVariables, UrlOf, UserMode, Value};
+use super::{is_plain, IdVariables, Reached, UrlOf, UserMode, Value};
 use super::{
     Constant, Container, Minted, Mount, Network, Posture, Publish, RecordedWith, Secret, SecretOf,
     Setting, Shape,
@@ -48,7 +48,9 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         certificate: None,
         hostname: None,
         provides: &[],
-        speaks: false,
+        reached: Reached::default(),
+        args: None,
+        schedule: None,
         grants: &[],
         depends_on: &[],
     }
@@ -65,6 +67,8 @@ pub(super) fn wrong(container: &Container<'_>) -> Vec<String> {
 mod egress;
 mod inward;
 mod mounts;
+mod started;
+mod timed;
 
 fn env(pairs: Vec<(&str, Value)>) -> BTreeMap<String, Value> {
     pairs
@@ -229,7 +233,7 @@ fn an_address_names_a_core_capability_and_a_secret_one_declared() {
 fn an_adapter_or_a_confined_service_runs_as_the_operator() {
     let none = NONE;
     let mut adapter = plain(&none);
-    adapter.speaks = true;
+    adapter.reached.speaks = true;
     assert_eq!(adapter.user(), UserMode::Uid);
     let image = UserMode::Image;
     adapter.user_mode = Some(&image);
@@ -728,7 +732,7 @@ fn a_confined_or_contracted_service_running_as_its_image_says_is_refused_naming_
         for mode in [UserMode::Image, UserMode::IdsIn(IdVariables::puid())] {
             let mut held = plain(&none);
             held.posture = posture;
-            held.speaks = speaks;
+            held.reached.speaks = speaks;
             held.user_mode = Some(&mode);
             assert_eq!(
                 wrong(&held),

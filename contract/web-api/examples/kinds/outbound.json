@@ -319,7 +319,7 @@
         "origin": {
           "origin": "bundled"
         },
-        "purpose": "Syncs the quality profiles on its own schedule — its own errand, not one anything else here sets off.",
+        "purpose": "Syncs the quality profiles at the times its schedule names, runs to completion and exits — its own errand, not one anything else here sets off.",
         "recorded": true,
         "service": "recyclarr"
       },

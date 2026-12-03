@@ -1,17 +1,7 @@
 {
   "api_version": 1,
   "data": {
-    "automations": [
-      {
-        "kind": "quality-sync",
-        "name": "recyclarr",
-        "proof": {
-          "against": "the curators it holds to a preset",
-          "state": "unproven",
-          "why": "it holds no curator to a preset yet, so nothing has read its scores back"
-        }
-      }
-    ]
+    "automations": []
   },
   "kind": "automations"
 }

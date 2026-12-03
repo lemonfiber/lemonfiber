@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{listed, syncing, HOLDS_NONE, NO_CURATOR, THE_PRESET};
+use super::{listed, sync, syncing, HOLDS_NONE, NO_CURATOR, THE_PRESET};
 use crate::model::{AutomationKind, Proof, ProofState, QualitySync, SyncDiff, SyncState};
 
 /// A curator `curator` whose read-back came to `state`, last run at `checked`.
@@ -117,10 +117,39 @@ async fn a_preset_that_cannot_be_read_leaves_the_sync_unknown_saying_why() {
     assert!(sync.proof.why.is_some());
 }
 
+/// A context over the carried stack, its `recyclarr` kept running as a service of the
+/// stack's own that provides the quality sync.
+fn syncing_in_the_stack(name: &str) -> crate::app::Ctx {
+    use crate::test_support::Holds as _;
+    let mut stack = lemonfiber_fixtures::stack::carried();
+    stack
+        .get_mut("service")
+        .and_then(toml::Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table_mut)
+        .filter(|service| service.get("id").and_then(toml::Value::as_str) == Some("recyclarr"))
+        .for_each(|service| {
+            service.remove("schedule");
+            service.remove("args");
+            service.insert(
+                "provides".to_owned(),
+                toml::Value::Array(vec![toml::Value::String(sync::CAPABILITY.to_owned())]),
+            );
+        });
+    let fork = lemonfiber_fixtures::scratch::Scratch::unmade(&format!("{name}-fork"));
+    lemonfiber_fixtures::stack::manifest_written(
+        &fork,
+        &toml::to_string(&stack).unwrap_or_default(),
+    );
+    let mut ctx = crate::test_support::syncing::running(name, Fake::by_path(vec![]));
+    ctx.stack = crate::stack::Source::External(fork.leaked());
+    ctx.holding(fork)
+}
+
 #[tokio::test]
 async fn the_stacks_own_quality_sync_holding_no_curator_is_listed_unproven() {
-    let http = Fake::by_path(vec![]);
-    let ctx = crate::test_support::syncing::running("automations-own", http);
+    let ctx = syncing_in_the_stack("automations-own");
     let register = crate::plugin::Register::empty()
         .to_json()
         .unwrap_or_default();
@@ -134,6 +163,21 @@ async fn the_stacks_own_quality_sync_holding_no_curator_is_listed_unproven() {
     };
     assert_eq!(sync.name, "recyclarr");
     assert_eq!(sync.proof, syncing(&[]));
+}
+
+#[tokio::test]
+async fn a_kept_part_the_shipped_stack_runs_at_its_times_fills_no_quality_sync() {
+    let ctx = crate::test_support::syncing::running("automations-kept", Fake::by_path(vec![]));
+    let register = crate::plugin::Register::empty()
+        .to_json()
+        .unwrap_or_default();
+    let directory = ctx.settings.stack_dir.clone().unwrap_or_default();
+    let _ = std::fs::write(directory.join(crate::config::paths::PLUGINS), register);
+
+    assert_eq!(
+        listed(&ctx).await.map(|listed| listed.automations),
+        Ok(Vec::new())
+    );
 }
 
 #[tokio::test]

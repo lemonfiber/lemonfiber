@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Schedule {
-    /// The setting, as `<plugin>:<name>`.
+    /// The setting, as `<namespace>:<name>`: a plugin's id, or a stack service's own id.
     pub setting: String,
     /// The times where the setting holds nothing: a five-field cron expression or one of
     /// `@hourly`, `@daily`, `@weekly` and `@monthly`.

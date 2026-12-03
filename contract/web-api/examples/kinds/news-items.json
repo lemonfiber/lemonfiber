@@ -13,6 +13,11 @@
         "summary": "Moving jellyfin, prowlarr, qbittorrent, radarr, sonarr onto its plugin is on offer"
       },
       {
+        "check": "services.scheduled.recyclarr",
+        "onset": 1893456000,
+        "summary": "Nothing on this machine runs recyclarr at its times"
+      },
+      {
         "check": "services.waiting",
         "onset": 1893456000,
         "summary": "gluetun, qbittorrent are held back until you give what they need to start"

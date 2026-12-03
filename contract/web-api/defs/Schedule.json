@@ -8,7 +8,7 @@
       "type": "string"
     },
     "setting": {
-      "description": "The setting, as `<plugin>:<name>`.",
+      "description": "The setting, as `<namespace>:<name>`: a plugin's id, or a stack service's own id.",
       "type": "string"
     }
   },

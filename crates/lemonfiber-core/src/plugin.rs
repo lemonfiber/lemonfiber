@@ -139,7 +139,8 @@ pub use lemonfiber_plugin::vocabulary::{
 };
 pub use lemonfiber_plugin::{On, Shape, Violation};
 
-/// The stack this build pins, which is what says who declares each capability.
+/// The stack this build pins, which with the parts it installs is what says who declares
+/// each capability.
 const STACK: &str = lemonfiber_bundled::STACK;
 
 /// Where the generated manifest schema is kept, relative to the workspace root.
@@ -153,15 +154,24 @@ pub const POINTS_PATH: &str = "contract/extension-points.json";
 
 /// What stops the capability vocabulary being written.
 ///
-/// Three failures with nothing to do with each other: a stack description this build
-/// cannot read, a stack and a vocabulary that disagree about what is declared, and an
-/// artefact that would not serialise. Each needs a different response from whoever hit
-/// it, and only the middle one is anybody's mistake.
+/// Four failures with nothing to do with each other: a stack description this build
+/// cannot read, a copy of a part the bundle installs that it cannot read, a stack and a
+/// vocabulary that disagree about what is declared, and an artefact that would not
+/// serialise. Each needs a different response from whoever hit it.
 #[derive(Debug, Error)]
 pub enum Ungenerated {
     /// The pinned stack description could not be read.
     #[error("the pinned stack description could not be read: {0}")]
     Stack(#[from] lemonfiber_manifest::Failure),
+
+    /// The copy of a part the bundle installs could not be read.
+    #[error("the copy of {plugin}, which the bundle installs, could not be read: {failure}")]
+    Part {
+        /// The part, by its plugin's id.
+        plugin: &'static str,
+        /// Why its copy could not be read.
+        failure: lemonfiber_plugin::Failure,
+    },
 
     /// The stack and the vocabulary disagree about what is declared.
     #[error("the capability vocabulary cannot be published:{}", each(.0))]
@@ -222,7 +232,7 @@ pub fn points() -> Option<String> {
 /// [`Ungenerated`] where the pinned stack cannot be read, or where it and the
 /// vocabulary disagree about what is declared.
 pub fn vocabulary() -> Result<String, Ungenerated> {
-    capabilities_of(STACK)
+    capabilities_of(STACK, lemonfiber_bundled::PINNED)
         .and_then(|published| rendered(&published).ok_or(Ungenerated::Unrenderable))
 }
 
@@ -235,14 +245,29 @@ pub fn vocabulary() -> Result<String, Ungenerated> {
 ///
 /// As [`vocabulary`].
 pub fn capabilities() -> Result<Capabilities, Ungenerated> {
-    capabilities_of(STACK)
+    capabilities_of(STACK, lemonfiber_bundled::PINNED)
 }
 
-/// The same, against a given stack description — which is what lets the two rules be
-/// tested against a stack that breaks each of them.
-fn capabilities_of(stack: &str) -> Result<Capabilities, Ungenerated> {
+/// The same, against a given stack description and the parts of `pinned` the bundle
+/// installs — which is what lets the two rules be tested against a stack that breaks
+/// each of them.
+fn capabilities_of(
+    stack: &str,
+    pinned: &[lemonfiber_bundled::Pinned],
+) -> Result<Capabilities, Ungenerated> {
     let manifest = Manifest::from_toml(stack)?;
-    lemonfiber_plugin::vocabulary::published(&manifest.services).map_err(Ungenerated::Vocabulary)
+    let parts = pinned
+        .iter()
+        .filter(|part| part.stage == Some(lemonfiber_bundled::Stage::Installed))
+        .map(|part| {
+            lemonfiber_plugin::Manifest::from_toml(part.copy).map_err(|failure| Ungenerated::Part {
+                plugin: part.first_party.plugin,
+                failure,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    lemonfiber_plugin::vocabulary::published(&manifest.services, &parts)
+        .map_err(Ungenerated::Vocabulary)
 }
 
 #[cfg(test)]

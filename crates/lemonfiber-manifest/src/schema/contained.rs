@@ -1,6 +1,6 @@
 //! A stack service's container fields, as the one model every service's are.
 
-use crate::container::Container;
+use crate::container::{Container, Reached};
 use crate::Service;
 
 impl Service {
@@ -31,7 +31,12 @@ impl Service {
             certificate: self.certificate.as_ref(),
             hostname: self.container_hostname.as_deref(),
             provides: &self.provides,
-            speaks: false,
+            reached: Reached {
+                speaks: false,
+                binds: self.bind.is_some(),
+            },
+            args: self.args.as_deref(),
+            schedule: self.schedule.as_ref(),
             grants: &self.grants,
             depends_on: &self.depends_on,
         }

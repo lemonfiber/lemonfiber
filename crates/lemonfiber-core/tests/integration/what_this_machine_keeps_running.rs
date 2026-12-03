@@ -48,16 +48,27 @@ fn standing(report: &HostingReport, name: &str) -> Option<Hosting> {
         .map(|command| command.standing)
 }
 
-/// Every command this machine can be asked to keep is on the reading, and none of
-/// them is hosted until asked.
+/// Every command this machine can be asked to keep is on the reading, the job of each
+/// service the stack runs at its times among them, and none of them is hosted until
+/// asked.
 ///
 /// The count is asserted before the states, because `all` over an empty list is true
 /// and a reading that found nothing would otherwise pass every claim below it.
 #[tokio::test]
 async fn every_long_running_command_is_on_the_reading_and_none_starts_hosted() {
     let report = reading(&ctx(Fake::with(Manager::Launchd)), Keeping::Read).await;
+    let scheduled = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+        .map(|manifest| {
+            manifest
+                .services
+                .iter()
+                .filter(|service| service.schedule.is_some())
+                .count()
+        })
+        .unwrap_or_default();
 
-    assert_eq!(report.commands.len(), 3);
+    assert!(scheduled > 0, "the stack runs one of its own at its times");
+    assert_eq!(report.commands.len(), 3 + scheduled);
     assert_eq!(standing(&report, "watch"), Some(Hosting::NotHosted));
     assert_eq!(standing(&report, "expiring"), Some(Hosting::NotHosted));
     assert_eq!(

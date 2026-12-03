@@ -162,27 +162,6 @@
           "origin": "bundled"
         },
         "reaches": {
-          "capability": "quality.sync",
-          "how": "asked",
-          "origins": {
-            "recyclarr": {
-              "origin": "bundled"
-            }
-          },
-          "services": [
-            "recyclarr"
-          ],
-          "settled": {
-            "settled": "outright"
-          }
-        }
-      },
-      {
-        "by": "lemonfiber",
-        "origin": {
-          "origin": "bundled"
-        },
-        "reaches": {
           "capability": "subtitles.fetch",
           "how": "asked",
           "origins": {

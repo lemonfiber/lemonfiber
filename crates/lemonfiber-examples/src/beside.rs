@@ -83,10 +83,9 @@ async fn routes(seen: &mut Seen) -> Option<()> {
     seen.answered(surface.resumed("0-0").await);
     let replacing = Command::Companion(Paired::Certificate { confirm: false });
     let replaced = dispatch(replacing, &surface.world().ctx).await;
-    seen.answered(
-        replaced
-            .ok()
-            .and_then(|outcome| surface.world().read(outcome.envelope().to_json())),
+    seen.dispatched(
+        surface.world(),
+        replaced.map(|outcome| outcome.envelope().to_json()),
     );
     Some(())
 }
@@ -106,10 +105,6 @@ async fn set_up(seen: &mut Seen) -> Option<()> {
     };
     let flags = SetupFlags::parse(given).ok()?;
     let concluded = by_flags(&world.ctx, &paths, flags).await;
-    seen.answered(
-        concluded
-            .ok()
-            .and_then(|report| world.read(report.to_json())),
-    );
+    seen.dispatched(&world, concluded.map(|report| report.to_json()));
     Some(())
 }

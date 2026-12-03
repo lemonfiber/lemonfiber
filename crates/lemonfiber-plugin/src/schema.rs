@@ -17,7 +17,7 @@ mod health;
 mod reach;
 mod recipe;
 
-use lemonfiber_manifest::container::Container;
+use lemonfiber_manifest::container::{Container, Reached};
 use serde::Deserialize;
 
 use crate::conforming::nonconforming;
@@ -265,14 +265,6 @@ pub struct Service {
     /// port and the name the proxy answers for it.
     #[serde(default)]
     pub replaces: Option<String>,
-    /// The arguments handed to the image's own entrypoint, each a literal, written in
-    /// order as the Compose `command`; absent where the image runs its own command.
-    #[serde(default)]
-    pub args: Option<Vec<String>>,
-    /// When it runs, for a run-and-exit service: run to completion at each time the
-    /// setting names, never kept running.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub schedule: Option<Schedule>,
 }
 }
 
@@ -324,7 +316,12 @@ impl Service {
             hostname: self.container_hostname.as_deref(),
             certificate: self.certificate.as_ref(),
             provides: &self.provides,
-            speaks: !self.speaks.is_empty(),
+            reached: Reached {
+                speaks: !self.speaks.is_empty(),
+                binds: self.bind.is_some(),
+            },
+            args: self.args.as_deref(),
+            schedule: self.schedule.as_ref(),
             grants: &self.grants,
             depends_on: &self.depends_on,
         }

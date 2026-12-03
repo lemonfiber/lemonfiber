@@ -70,7 +70,7 @@ pub(crate) async fn came_up(
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
-    for scheduled in crate::scheduled::all(&installed) {
+    for scheduled in crate::scheduled::all(Some(manifest), &installed) {
         brought.remove(&scheduled.service);
     }
     if brought.is_empty() {

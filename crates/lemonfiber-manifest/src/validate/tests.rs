@@ -701,6 +701,38 @@ fn a_fenced_service_the_host_manages_is_caught() {
 }
 
 #[test]
+fn a_stack_service_is_held_to_the_args_and_schedule_rules_a_plugins_service_is() {
+    let about = |text: &str| -> Vec<String> {
+        messages(text)
+            .into_iter()
+            .filter(|said| said.contains("args") || said.contains("schedule"))
+            .collect()
+    };
+
+    assert_eq!(about(SHIPPED), Vec::<String>::new());
+    let substituting = edited("args = [\"sync\"]", "args = [\"$HOME\"]");
+    assert_eq!(
+        about(&substituting),
+        [
+            "service recyclarr: args[0]: \"$HOME\" names a substitution, and an argument is a \
+          constant written as itself"
+        ]
+    );
+    let elsewhere = edited(
+        "setting = \"recyclarr:schedule\"",
+        "setting = \"sonarr:schedule\"",
+    );
+    assert_eq!(
+        about(&elsewhere),
+        [
+            "service recyclarr: schedule.setting: sonarr:schedule is not a setting of \
+          recyclarr's, written recyclarr:<name>, so the times recyclarr runs at would be read \
+          from a setting something else holds"
+        ]
+    );
+}
+
+#[test]
 fn a_stack_ask_for_every_filler_is_refused() {
     let text =
         format!("{SHIPPED}\n[[wiring]]\nby = \"bazarr\"\nasks = \"library.curate\"\neach = true\n");

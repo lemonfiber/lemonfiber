@@ -53,22 +53,14 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         .ok()?;
     for command in every_command() {
         let answered = dispatch(command, &world.ctx).await;
-        seen.answered(
-            answered
-                .ok()
-                .and_then(|outcome| world.read(outcome.envelope().to_json())),
-        );
+        seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     }
     let export = Command::Surface(Surfacing::Export(Exporting {
         text: "sonarr | Grabbed an episode".to_owned(),
         written: 1,
     }));
     let rehearsing = world.ctx.clone().rehearsing();
-    seen.answered(
-        dispatch(export, &rehearsing)
-            .await
-            .ok()
-            .and_then(|outcome| world.read(outcome.envelope().to_json())),
-    );
+    let exported = dispatch(export, &rehearsing).await;
+    seen.dispatched(&world, exported.map(|outcome| outcome.envelope().to_json()));
     Some(())
 }

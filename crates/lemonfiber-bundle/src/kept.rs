@@ -12,8 +12,13 @@ use crate::{Held, Stage};
 /// upstream image it is built on, which only the plugin's install holds its provenance to.
 pub const PLUGIN_ONLY: [&str; 4] = ["native", "speaks", "contract", "built_on"];
 
+/// The field of a service that runs only at the times it names, which provides nothing,
+/// since nothing reaches it the rest of the time.
+pub const SCHEDULED: &str = "schedule";
+
 /// The stack `assembled` with each part `held` installs kept as its copy declares the
-/// service of its id: that one service, providing what any service of the part provides,
+/// service of its id: that one service, providing what any service of the part provides
+/// unless it runs only at the times it names,
 /// with each secret of its environment that only the operator holds declared as the copy
 /// declares it, so it reads the value the plugin reads once it moves, and without the
 /// environment values a secret lemonfiber mints at install fills, since nothing mints
@@ -98,7 +103,7 @@ fn standing_in(one: &Held) -> Result<Table, String> {
             }
             all
         });
-    if !provided.is_empty() {
+    if !provided.is_empty() && !service.contains_key(SCHEDULED) {
         service.insert("provides".into(), Value::Array(provided));
     }
     let declared: Vec<&Value> = manifest

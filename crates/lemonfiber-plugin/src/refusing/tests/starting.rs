@@ -1,5 +1,6 @@
-use super::super::tests::{names, said, INSTALLABLE};
-use super::{LONGEST_ARG, MOST_ARGS};
+use lemonfiber_manifest::container::{LONGEST_ARG, MOST_ARGS};
+
+use super::{names, said, INSTALLABLE};
 
 const SERVICE: &str = "[[service]]\nid          = \"komga\"";
 
