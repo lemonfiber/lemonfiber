@@ -212,6 +212,7 @@ fn a_rehearsed_install_leaves_the_machine_as_it_found_it() {
 /// A plugin with nothing to prove and nothing to claim, which is what an install can
 /// finish against with no instance of the software anywhere: its proofs hold because it
 /// declares none, and the stack's own checks are held against themselves.
+#[cfg(unix)]
 fn plain() -> String {
     MANIFEST
         .split("[[claim]]")
@@ -227,6 +228,7 @@ fn plain() -> String {
 /// The engine is a script rather than a real one, and that is enough for the question
 /// here — whether each verb reaches its end with nobody present and says how it went —
 /// because what it would have started is proved elsewhere, by the verbs' own tests.
+#[cfg(unix)]
 fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
     use std::os::unix::fs::PermissionsExt as _;
 
@@ -257,6 +259,7 @@ fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
 }
 
 /// One verb on that machine, with nobody there: how it ended and what it said.
+#[cfg(unix)]
 fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String) {
     std::process::Command::new(BINARY)
         .arg("--config-dir")
@@ -281,6 +284,7 @@ fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String) {
 /// The name a reading of this verb goes by, read the way a script reads it: asked with
 /// no offer, as a document. What it is about to take away is said first, on a line of
 /// its own, so the document is the last line.
+#[cfg(unix)]
 fn offered(root: &Path, argv: &[&str]) -> String {
     let asked: Vec<&str> = std::iter::once("--json")
         .chain(argv.iter().copied())
@@ -298,6 +302,7 @@ fn offered(root: &Path, argv: &[&str]) -> String {
 }
 
 /// How one step is asked: as it is, or answering the offer its own reading gave.
+#[cfg(unix)]
 #[derive(Clone, Copy)]
 enum Asking {
     /// The command as written.
@@ -310,6 +315,7 @@ enum Asking {
 /// the terminal, and each ends with a status a script can branch on — shown both ways,
 /// in the order an operator would meet them. A script acts the way a person does: it
 /// reads first, and answers the offer the reading named.
+#[cfg(unix)]
 #[test]
 fn each_verb_runs_to_its_end_with_nobody_at_the_terminal() {
     let root = engine_agreeing("lifecycle");

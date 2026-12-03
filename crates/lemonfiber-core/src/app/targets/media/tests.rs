@@ -338,8 +338,6 @@ async fn a_contracted_server_unanswered_over_its_contracts_is_asked_nothing() {
 /// written, is refused.
 #[test]
 fn a_contracted_servers_password_is_handed_to_its_adapter() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     let env = crate::test_support::env_without_password("hand-upstream");
     let scratch = env.parent().unwrap_or(std::path::Path::new(".")).to_owned();
     let ctx = crate::test_support::a_context()
@@ -394,7 +392,11 @@ fn a_contracted_servers_password_is_handed_to_its_adapter() {
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default();
-    let mode = std::fs::metadata(&upstream).map(|meta| meta.permissions().mode() & 0o777);
+    #[cfg(unix)]
+    let mode = {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::metadata(&upstream).map(|meta| meta.permissions().mode() & 0o777)
+    };
     let _ = std::fs::remove_dir_all(&scratch);
 
     assert_eq!(handed, Some(Ok(())));
@@ -410,6 +412,7 @@ fn a_contracted_servers_password_is_handed_to_its_adapter() {
             .map(String::as_str),
         Some(password.as_str())
     );
+    #[cfg(unix)]
     assert_eq!(mode.ok(), Some(0o600));
     assert!(nowhere.is_some_and(|recorded| recorded.is_err()));
     assert!(unwritten.is_some_and(|recorded| recorded.is_err()));

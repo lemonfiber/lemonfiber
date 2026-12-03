@@ -466,6 +466,7 @@ async fn only_a_run_that_acts_remembers_the_newest_index() {
 
 /// A machine with nowhere to keep the record, and one that cannot write it, resolve
 /// nothing: either would leave the next replaced release free to verify.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_newest_index_that_cannot_be_kept_resolves_nothing() {
     use std::os::unix::fs::PermissionsExt as _;

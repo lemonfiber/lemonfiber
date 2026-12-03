@@ -2,8 +2,9 @@
 //! network of its own, the container on it with its port on loopback, read, and both
 //! removed.
 
+#![cfg(unix)]
+
 use crate::fake;
-#[cfg(unix)]
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::program::Unran;
 use lemonfiber_ports::serving::{Serve, Serving as _, Standing};
@@ -40,7 +41,6 @@ const INSPECTED: &str = r#"{
     }
 }"#;
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_service_is_served_on_a_network_of_its_own_read_and_removed_with_it() {
     let mut engine = fake::engine(
@@ -158,7 +158,6 @@ fn served_on(network: &str) -> lemonfiber_ports::serving::Served {
     }
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_it() {
     let mut engine = fake::engine(
@@ -199,7 +198,6 @@ async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_container_beside_another_that_cannot_be_made_leaves_the_network_alone() {
     let mut engine = fake::engine(
@@ -228,7 +226,6 @@ async fn a_container_beside_another_that_cannot_be_made_leaves_the_network_alone
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_image_the_engine_does_not_hold_leaves_neither_container_nor_network() {
     let mut engine = fake::engine(
@@ -278,7 +275,6 @@ async fn an_image_the_engine_does_not_hold_leaves_neither_container_nor_network(
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_container_that_will_not_start_is_refused_and_removed_with_its_network() {
     let mut engine = fake::engine(
@@ -325,7 +321,6 @@ async fn a_container_that_will_not_start_is_refused_and_removed_with_its_network
     engine.stop().await;
 }
 
-#[cfg(unix)]
 fn info() -> (&'static str, fake::Reply) {
     (
         "/info",
@@ -337,7 +332,6 @@ fn info() -> (&'static str, fake::Reply) {
     )
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_network_the_engine_will_not_make_serves_nothing() {
     let mut engine = fake::engine(
@@ -366,7 +360,6 @@ async fn a_network_the_engine_will_not_make_serves_nothing() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_started_container_the_engine_will_not_describe_is_refused_and_removed() {
     let mut engine = fake::engine(
@@ -424,7 +417,6 @@ async fn a_started_container_the_engine_will_not_describe_is_refused_and_removed
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_engine_that_will_not_say_what_machine_it_runs_on_serves_nothing() {
     let mut engine = fake::engine(
@@ -448,7 +440,6 @@ async fn an_engine_that_will_not_say_what_machine_it_runs_on_serves_nothing() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_engine_that_cannot_be_reached_serves_nothing_says_nothing_and_removes_nothing() {
     let nowhere = std::env::temp_dir().join("lemonfiber-no-engine-here.sock");

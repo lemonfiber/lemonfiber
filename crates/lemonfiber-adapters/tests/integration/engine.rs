@@ -11,6 +11,7 @@
 //! rather than product, and because scaffolding that must itself reach full
 //! line coverage grows tests about the scaffolding.
 
+#[cfg(unix)]
 use crate::fake;
 
 /// Two containers as a listing, one running and one that fell over.

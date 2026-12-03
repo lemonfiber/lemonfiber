@@ -1,3 +1,4 @@
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
 
 use lemonfiber_contract::adapter::REQUEST_KEY_FILE;
@@ -79,6 +80,7 @@ fn a_new_key_stands_in_place_of_those_held_or_beside_the_one_kept_until_it_alone
 
     assert_eq!(keys.fresh(&ctx).as_ref(), Ok(&new));
     assert_eq!(written(&held), format!("{new}\n"));
+    #[cfg(unix)]
     assert_eq!(
         std::fs::metadata(held.join(REQUEST_KEY_FILE))
             .map(|one| one.permissions().mode() & 0o777)
@@ -116,6 +118,7 @@ fn no_key_is_written_without_randomness() {
     assert_eq!(written(&held), "");
 }
 
+#[cfg(unix)]
 #[test]
 fn what_cannot_be_read_or_written_is_said_and_nothing_is_followed() {
     let (adapter, held, _at) = an_adapter("request-keys-refused");

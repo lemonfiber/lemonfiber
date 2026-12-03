@@ -83,6 +83,7 @@ fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
 
 /// A file that holds what was written and cannot be written back stops the reversal,
 /// rather than being reported as put back.
+#[cfg(unix)]
 #[test]
 fn a_file_the_machine_refuses_to_write_back_stops_the_reversal() {
     use std::os::unix::fs::PermissionsExt as _;

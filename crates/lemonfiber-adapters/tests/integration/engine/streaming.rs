@@ -1,8 +1,11 @@
 //! Logs and resource use streamed from the engine, and stopped when nobody reads.
 
+#[cfg(unix)]
 use super::{fake, LISTING};
 use lemonfiber_adapters::Daemon;
-use lemonfiber_ports::docker::{Engine as _, Failure, Health, Lifecycle, LogQuery};
+use lemonfiber_ports::docker::{Engine as _, Failure, LogQuery};
+#[cfg(unix)]
+use lemonfiber_ports::docker::{Health, Lifecycle};
 
 #[cfg(unix)]
 #[tokio::test]

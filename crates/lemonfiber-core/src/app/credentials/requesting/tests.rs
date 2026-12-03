@@ -102,6 +102,7 @@ async fn a_key_the_gate_does_not_present_is_absent_and_says_what_writes_one() {
         .is_some_and(|said| said.contains("Run lemonfiber seed")));
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_key_kept_where_a_link_stands_is_stale_and_says_so() {
     let (ctx, at, _) = scene(
@@ -346,12 +347,15 @@ async fn nothing_is_replaced_where_there_is_nothing_to_replace_or_it_cannot_be_w
         "not presented by the request gate yet",
     );
 
-    let _ = std::fs::remove_file(key_at(&at));
-    let _ = std::os::unix::fs::symlink(at.join(".env"), key_at(&at));
-    said(
-        &rotate(&ctx, &naming("tv"), &filled).await,
-        "not a plain file of its own",
-    );
+    #[cfg(unix)]
+    {
+        let _ = std::fs::remove_file(key_at(&at));
+        let _ = std::os::unix::fs::symlink(at.join(".env"), key_at(&at));
+        said(
+            &rotate(&ctx, &naming("tv"), &filled).await,
+            "not a plain file of its own",
+        );
+    }
 
     let (ctx, at, _) = scened("requesting-unminted", false, taking("held", "linked"));
     said(

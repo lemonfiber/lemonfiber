@@ -423,6 +423,7 @@ fn a_directory_holding_something_else_is_named_and_left_where_it_is() {
 /// A directory the machine itself refuses to remove still stops the reversal, which
 /// is the whole difference from the one above: an empty directory that will not go
 /// is a machine not doing as it is told, and carrying on would only compound it.
+#[cfg(unix)]
 #[test]
 fn a_directory_the_machine_refuses_to_remove_stops_the_reversal() {
     use std::os::unix::fs::PermissionsExt as _;

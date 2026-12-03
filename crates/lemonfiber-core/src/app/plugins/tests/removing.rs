@@ -27,6 +27,7 @@ async fn a_rehearsed_removal_with_nowhere_to_look_is_refused_as_the_real_one_is(
 /// A disk that refuses partway through a removal's reversal is reported, and the
 /// plugin stays on the record — the next removal is what finishes it, rather than a
 /// record that says it is gone with its files still on the disk.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_removal_the_disk_refuses_partway_leaves_the_plugin_recorded() {
     use std::os::unix::fs::PermissionsExt as _;

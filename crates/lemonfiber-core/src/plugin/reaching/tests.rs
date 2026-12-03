@@ -118,6 +118,7 @@ async fn an_adapter_that_cannot_be_reached_says_what_is_missing() {
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_key_that_is_not_a_plain_file_is_not_read() {
     let (stack, ctx, _) = keyed("linked-key", None, &[(ADAPTER, "127.0.0.1", 8080)]);

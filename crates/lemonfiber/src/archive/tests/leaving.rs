@@ -1,10 +1,13 @@
 //! What a capture leaves out of the archive: what an item names, a source that is not
 //! there, and a link planted in a captured directory.
 
+#[cfg(unix)]
 use std::fs::File;
 use std::path::PathBuf;
 
-use lemonfiber_core::archive::{Archive, Reader};
+#[cfg(unix)]
+use lemonfiber_core::archive::Archive;
+use lemonfiber_core::archive::Reader;
 use lemonfiber_core::backup::{self, Item, Manifest, Scope};
 use lemonfiber_fixtures::ports::STAMPED;
 

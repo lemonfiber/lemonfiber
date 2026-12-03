@@ -1,5 +1,6 @@
 //! Reaching the engine this machine is configured for, and telling its failures apart.
 
+#[cfg(unix)]
 use super::fake;
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::docker::{Engine as _, Failure, Origin, Target};

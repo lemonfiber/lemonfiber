@@ -124,6 +124,7 @@ async fn files_written_anew_start_the_gate_and_the_request_service_again() {
     assert_eq!(restarted.len(), 2, "{restarted:?}");
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn files_reached_through_a_link_are_never_read_written_or_taken_away() {
     let http = plex(&[], None, Vec::new());

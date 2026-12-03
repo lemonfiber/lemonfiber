@@ -484,6 +484,7 @@ fn the_operator_is_what_this_machines_settings_write_each_falling_back_as_the_en
 /// [`RUNNING`] with its service declaring the certificate it serves with.
 const DECLARING: &str = "user_mode     = \"uid\"\ncertificate   = { key = \"tls/key.pem\", certificate = \"tls/certificate.pem\", names = [\"qualitysync\"] }\n";
 
+#[cfg(unix)]
 #[test]
 fn a_declared_certificate_is_written_into_the_copy_readable_by_the_service() {
     use std::os::unix::fs::PermissionsExt as _;

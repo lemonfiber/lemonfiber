@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_ports::filesystem::{Beneath, Confined, Lying, Readable, READ_LIMIT};
+#[cfg(unix)]
+use lemonfiber_ports::filesystem::Readable;
+use lemonfiber_ports::filesystem::{Beneath, Confined, Lying, READ_LIMIT};
 
 use super::super::Disk;
 use super::{landed, steps};

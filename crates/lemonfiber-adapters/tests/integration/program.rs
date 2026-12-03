@@ -1,10 +1,11 @@
 //! Running an image's own program once, driven against an engine written for it: the
 //! container created, attached, started, read, waited on and removed, whatever it came to.
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use crate::fake;
-#[cfg(unix)]
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::program::{Ended, Joined, Program as _, Run, Unran};
 
@@ -36,7 +37,6 @@ fn removed(asked: &[String]) -> usize {
         .count()
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_run_reports_what_it_wrote_and_how_it_ended_and_leaves_nothing_behind() {
     let mut engine = fake::engine(
@@ -97,7 +97,6 @@ async fn a_run_reports_what_it_wrote_and_how_it_ended_and_leaves_nothing_behind(
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_run_still_going_at_its_limit_is_stopped_and_removed() {
     let mut engine = fake::engine(
@@ -133,7 +132,6 @@ async fn a_run_still_going_at_its_limit_is_stopped_and_removed() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_image_the_engine_does_not_hold_is_named_and_nothing_is_made() {
     let mut engine = fake::engine(
@@ -165,7 +163,6 @@ async fn an_image_the_engine_does_not_hold_is_named_and_nothing_is_made() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_container_that_will_not_start_is_refused_and_still_removed() {
     let mut engine = fake::engine(
@@ -200,7 +197,6 @@ async fn a_container_that_will_not_start_is_refused_and_still_removed() {
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_absent_engine_runs_nothing() {
     let nowhere = std::path::PathBuf::from("/lemonfiber/no/such/engine.sock");
@@ -208,7 +204,6 @@ async fn an_absent_engine_runs_nothing() {
     assert!(matches!(ran, Err(Unran::Unreachable { .. })), "{ran:?}");
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn an_engine_that_will_not_attach_or_say_how_a_run_ended_is_refused_and_still_removed() {
     let mut unattached = fake::engine(
@@ -261,7 +256,6 @@ async fn an_engine_that_will_not_attach_or_say_how_a_run_ended_is_refused_and_st
     unsaid.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_run_that_may_pull_pulls_an_image_the_engine_has_not_got_and_creates_again() {
     let mut engine = fake::engine(
@@ -303,7 +297,6 @@ async fn a_run_that_may_pull_pulls_an_image_the_engine_has_not_got_and_creates_a
     engine.stop().await;
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_pull_the_registry_refuses_is_the_runs_refusal() {
     let engine = fake::engine(

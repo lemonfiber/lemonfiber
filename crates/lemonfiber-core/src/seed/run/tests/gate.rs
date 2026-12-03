@@ -355,6 +355,7 @@ async fn a_moved_curator_key_is_written_and_strays_revoked() {
 }
 
 /// Every line the gate's pass reports beside its own, by connection and state.
+#[cfg(unix)]
 async fn unrouted(ctx: &Ctx, project: &std::path::Path) -> Vec<(String, State)> {
     let fillers = routed_at(stack(true), project);
     let server = crate::app::targets::MediaServer::of(&fillers);
@@ -368,6 +369,7 @@ async fn unrouted(ctx: &Ctx, project: &std::path::Path) -> Vec<(String, State)> 
 
 /// A curator whose adapter keeps something other than a plain file of its own where the
 /// gate's key is written has no route, and the pass says why; the other is routed.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_curator_whose_adapter_cannot_hold_the_gates_key_has_no_route() {
     let http = serving(&[], "fresh", true, true);
