@@ -10,15 +10,19 @@
 //! rendering rather than a capability. What a browser is told a file *is*, and
 //! which routes reach this at all, belong to whatever does the serving.
 //!
-//! Two decisions live here rather than in the surface, because both are about
+//! Three decisions live here rather than in the surface, because all are about
 //! the app rather than about HTTP. A path that climbs out of the directory is
-//! refused instead of resolved. And a path naming no file at all is the app
-//! itself, since its own router reads the path once the page is loaded.
+//! refused instead of resolved. A path with a name led by a dot is refused too,
+//! since that is a file the app's tree keeps for itself. And a path naming no file
+//! at all is the app itself, since its own router reads the path once the page is
+//! loaded.
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use include_dir::Dir;
+
+use kept::kept_by_the_tree;
 
 /// The one file every built app has, and the answer to a path that names none.
 const INDEX: &str = "index.html";
@@ -94,16 +98,26 @@ impl Source {
 ///
 /// The rule about what a supplied name may reach is [`crate::within`]'s, shared
 /// with the other caller that turns request text into a path beneath a directory
-/// lemonfiber chose. What is decided here is only what naming nothing means, which
-/// is about the app rather than about paths: a path with no file in it is a route
-/// the app's own router reads once the page is loaded, so the app is the answer.
+/// lemonfiber chose. What is decided here is what naming nothing means, which is
+/// about the app rather than about paths: a path with no file in it is a route the
+/// app's own router reads once the page is loaded, so the app is the answer. And a
+/// name led by a dot is refused: it is a file the tree keeps for itself, such as
+/// `.git` or `.gitattributes`, never one of the app's.
 fn within(asked: &str) -> Option<PathBuf> {
     let path = crate::within::beneath(asked)?;
+    if path
+        .components()
+        .any(|part| kept_by_the_tree(part.as_os_str()))
+    {
+        return None;
+    }
     if path.as_os_str().is_empty() {
         return Some(PathBuf::from(INDEX));
     }
     Some(path)
 }
+
+mod kept;
 
 #[cfg(test)]
 mod tests;

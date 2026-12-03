@@ -21,5 +21,7 @@ pub use lemonfiber_core::stack::BUNDLED as STACK;
 /// A checkout whose submodule is not populated carries an empty directory rather
 /// than failing, so the repository can be worked in without it. What cannot
 /// happen is carrying an app that speaks a wire version this binary does not
-/// serve: `build.rs` compares the two and refuses the build.
-pub static APP: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../../assets/web");
+/// serve: `build.rs` compares the two and refuses the build. And what is carried
+/// is the copy `build.rs` stages, which holds no file the tree keeps for itself,
+/// such as the submodule's own `.git`.
+pub static APP: Dir<'_> = include_dir!("$OUT_DIR/web");

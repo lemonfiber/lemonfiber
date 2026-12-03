@@ -7,7 +7,8 @@
 //!
 //! The stack is the one `lemonfiber-bundled` assembles and carries from the bundle,
 //! whose build refuses one the runtime's own parser does not read; this build holds
-//! the app to the wire version this binary serves.
+//! the app to the wire version this binary serves, and stages it for embedding without
+//! the files its tree keeps for itself.
 
 use std::path::{Path, PathBuf};
 use std::process::exit;
@@ -18,12 +19,19 @@ const APP: &str = "assets/web";
 /// What a built app says about itself, beside it.
 const DECLARED: &str = "app.json";
 
+/// Where the app is staged for embedding, beneath this build's output; `carried.rs`
+/// embeds `$OUT_DIR/web`.
+const STAGED: &str = "web";
+
 // The contract the web app is held to, read from the file the api crate declares
 // its path in, so the path is written once.
 include!("../lemonfiber-api/src/contract/path.rs");
 
+include!("../lemonfiber-core/src/frontend/kept.rs");
+
 fn main() {
     app_speaks_this_version();
+    app_staged();
 }
 
 /// Refuse to build against an app speaking a wire version this binary does not.
@@ -86,6 +94,50 @@ fn app_speaks_this_version() {
             "browser in front of a server that answers it in another language.",
         ]);
     }
+}
+
+/// Copy the app into this build's output without a file its tree keeps for itself, so
+/// what the binary embeds is the app's own files and nothing beside them.
+///
+/// A submodule's checkout holds a `.git` file naming where the core's repository keeps
+/// it, and a published tree carries a `.gitattributes`; neither is the app's.
+fn app_staged() {
+    let from = workspace_root().join(APP);
+    println!("cargo::rerun-if-changed={}", from.display());
+    let to = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join(STAGED);
+    let cleared = match std::fs::remove_dir_all(&to) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    };
+    if let Err(error) = cleared.and_then(|()| staged(&from, &to)) {
+        refuse(&[
+            "the embedded app cannot be staged for embedding",
+            "",
+            &format!("From: {}", from.display()),
+            &format!("To: {}", to.display()),
+            &format!("Why: {error}"),
+        ]);
+    }
+}
+
+/// Every file and directory beneath `from` copied to `to`, but those whose name the
+/// tree keeps for itself and everything beneath one.
+fn staged(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if kept_by_the_tree(&name) {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            staged(&path, &to.join(&name))?;
+        } else {
+            std::fs::copy(&path, to.join(&name))?;
+        }
+    }
+    Ok(())
 }
 
 /// The wire version a generated document declares: its top-level `api_version`.
