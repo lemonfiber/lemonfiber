@@ -91,10 +91,8 @@ fn a_file_replaced_reads_back_whole_and_goes_when_taken_away() {
     assert!(replaced(&at, within, b"second", Kept::SHARED).is_ok());
 
     assert_eq!(bytes(&at, within, 64), Ok(Some(b"second".to_vec())));
-    assert!(
-        bytes(&at, within, 3).is_err(),
-        "it is larger than asked for"
-    );
+    assert_eq!(bytes(&at, within, 3), Err(Refusal::Larger(3)));
+    assert_eq!(bytes(&at, within, 6), Ok(Some(b"second".to_vec())));
     assert!(removed(&at, within).is_ok());
     assert_eq!(bytes(&at, within, 64), Ok(None));
     assert!(
@@ -149,4 +147,20 @@ fn a_file_is_not_replaced_over_a_directory_standing_at_its_name() {
 
     assert!(replaced(&at, within, b"x", Kept::SHARED).is_err());
     assert!(at.join("inside").is_dir());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_plain_file_that_cannot_be_read_is_refused_in_the_platforms_words() {
+    let within = Path::new("/proc");
+    let at = within.join(std::process::id().to_string()).join("mem");
+
+    assert_eq!(
+        bytes(&at, within, 64),
+        Err(Refusal::Said(format!(
+            "{} was not read: {}",
+            at.display(),
+            std::io::Error::from(rustix::io::Errno::IO)
+        )))
+    );
 }

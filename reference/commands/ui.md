@@ -33,10 +33,12 @@ Options:
       --force
           Take the stack from a run that claimed it and did not give it back
 
-      --lan
-          Offer this to your network, rather than to this machine only.
+      --largest-asset <MIB>
+          The largest file served from the directory `--assets` names, in mebibytes.
 
-          Refused unless a password has been set. This surface can start, stop and reconfigure everything and reaches every password the system holds, so it is not offered to a network with nothing in front of it.
+          A larger file is refused with a message naming this flag rather than read into memory. The web app built into this binary is not held to it.
+
+          [default: 64]
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
@@ -44,13 +46,18 @@ Options:
       --config-dir <PATH>
           Keep lemonfiber's own configuration under a directory of your own
 
+      --lan
+          Offer this to your network, rather than to this machine only.
+
+          Refused unless a password has been set. This surface can start, stop and reconfigure everything and reaches every password the system holds, so it is not offered to a network with nothing in front of it.
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
       --set-password
           Set the password this surface asks for, before it starts.
 
           Asked for at the keyboard and never on this line: a password typed as an argument is a password in your shell's history and in the list of processes this machine is running.
-
-      --data-dir <PATH>
-          Keep lemonfiber's own data under a directory of your own
 
       --tls
           Serve it encrypted, with a certificate this program made and keeps.

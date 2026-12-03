@@ -219,6 +219,7 @@ fn the_rows_show_what_was_named_rather_than_what_it_would_have_been() {
             port: Some(7171),
             browser: false,
             assets: Some(std::path::PathBuf::from("/srv/app")),
+            largest: lemonfiber_core::frontend::LARGEST_MIB,
             password: true,
             reach: crate::ui::reach::Reach::Network,
             tls: false,

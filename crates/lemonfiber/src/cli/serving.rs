@@ -42,6 +42,17 @@ pub struct RawUi {
     /// a build of the web app you made yourself.
     #[arg(long, value_name = "PATH")]
     pub assets: Option<PathBuf>,
+    /// The largest file served from the directory `--assets` names, in mebibytes.
+    ///
+    /// A larger file is refused with a message naming this flag rather than read into
+    /// memory. The web app built into this binary is not held to it.
+    #[arg(
+        long = lemonfiber_core::frontend::LARGEST_FLAG,
+        value_name = "MIB",
+        default_value_t = lemonfiber_core::frontend::LARGEST_MIB,
+        value_parser = clap::value_parser!(u64).range(1..)
+    )]
+    pub largest_asset: u64,
     /// Offer this to your network, rather than to this machine only.
     ///
     /// Refused unless a password has been set. This surface can start, stop and

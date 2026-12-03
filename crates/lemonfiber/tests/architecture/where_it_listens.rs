@@ -243,6 +243,10 @@ const ASKED: &[(&str, &str)] = &[
         "the directory the app being served is read from, which is a path and not an address",
     ),
     (
+        "largest_asset",
+        "the largest file served from that directory, which is a size and not an address",
+    ),
+    (
         "set_password",
         "whether a password is asked for before it starts, which settles who may open it and \
          nothing about where it is opened from",

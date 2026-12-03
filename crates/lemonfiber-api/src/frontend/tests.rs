@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
-use lemonfiber_core::frontend::Source;
+use lemonfiber_core::frontend::{Source, LARGEST_MIB};
 use lemonfiber_core::screening::Origin;
 
 use super::{page, playing_from, POLICY};
@@ -11,10 +11,13 @@ use super::{page, playing_from, POLICY};
 /// or a climb is not read as one.
 #[tokio::test]
 async fn a_file_the_apps_tree_keeps_for_itself_is_never_served() {
-    let app = Source::on_disk(PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../lemonfiber-core/tests/fixtures/frontend"
-    )));
+    let app = Source::on_disk(
+        PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../lemonfiber-core/tests/fixtures/frontend"
+        )),
+        LARGEST_MIB,
+    );
     let kept = std::fs::read(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../lemonfiber-core/tests/fixtures/frontend/.gitattributes"

@@ -7,8 +7,9 @@
 //! link on the way, so each step there is looked at first and refused where it is one.
 //!
 //! What a caller means by a refusal is its own: every operation here answers with a
-//! [`Refusal`], which is either the one refusal of something that is not a plain file of
-//! the directory's own, or the platform's words for anything else.
+//! [`Refusal`], which is the one refusal of something that is not a plain file of the
+//! directory's own, a file larger than a read allows, or the platform's words for
+//! anything else.
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path};
@@ -20,6 +21,8 @@ use crate::fs::{OWNER_DIRECTORY, OWNER_FILE, SHARED_DIRECTORY, SHARED_FILE};
 pub enum Refusal {
     /// The path is a link, leads outside the directory, or is not a plain file.
     Escaped,
+    /// The file is larger than the limit it was read with, which this carries, in bytes.
+    Larger(u64),
     /// Anything else, in words.
     Said(String),
 }
