@@ -1,6 +1,53 @@
+use std::path::Path;
+
+use axum::http::StatusCode;
+use lemonfiber_core::frontend::Source;
 use lemonfiber_core::screening::Origin;
 
-use super::{playing_from, POLICY};
+use super::{page, playing_from, POLICY};
+
+/// A file the app's tree keeps for itself is never answered with, however the path
+/// asking for it is spelled: a dot-led name is no file of the app, and an escaped dot
+/// or a climb is not read as one.
+#[tokio::test]
+async fn a_file_the_apps_tree_keeps_for_itself_is_never_served() {
+    let app = Source::External(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../lemonfiber-core/tests/fixtures/frontend"
+    )));
+    let kept = std::fs::read(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../lemonfiber-core/tests/fixtures/frontend/.gitattributes"
+    )))
+    .unwrap_or_default();
+    assert!(!kept.is_empty());
+    for asked in [
+        "/.gitattributes",
+        "/assets/.gitattributes",
+        "/.git",
+        "/.well-known/x",
+    ] {
+        assert_eq!(
+            page(Some(app), asked).status(),
+            StatusCode::NOT_FOUND,
+            "{asked}"
+        );
+    }
+    for asked in [
+        "/%2egitattributes",
+        "/%2Egitattributes",
+        "/assets/%2e%2e/.gitattributes",
+        "/assets/../.gitattributes",
+        "/%2e%2e/%2e%2e/.gitattributes",
+        "/assets/%2e%2e/%2egitattributes",
+        "/assets%2f..%2f.gitattributes",
+    ] {
+        let body = axum::body::to_bytes(page(Some(app), asked).into_body(), usize::MAX)
+            .await
+            .unwrap_or_default();
+        assert_ne!(body.as_ref(), kept.as_slice(), "{asked}");
+    }
+}
 
 /// A page playing from the front door may fetch and play media from it and nowhere new
 /// besides, and keeps every other limit the page has.

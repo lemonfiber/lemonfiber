@@ -61,6 +61,26 @@ fn what_is_carried_is_the_built_tree_rather_than_its_source() {
     );
 }
 
+/// Nothing the app's tree keeps for itself is carried: no file with a name led by a dot
+/// anywhere in its path, such as the `.git` file a submodule's checkout holds.
+#[test]
+fn nothing_the_apps_tree_keeps_for_itself_is_carried() {
+    let mut files = Vec::new();
+    every_file(&APP, &mut files);
+    let kept: Vec<_> = files
+        .iter()
+        .map(|file| file.path())
+        .filter(|path| {
+            path.components()
+                .any(|part| part.as_os_str().to_string_lossy().starts_with('.'))
+        })
+        .collect();
+    assert!(
+        kept.is_empty(),
+        "the app carries its tree's own files: {kept:?}"
+    );
+}
+
 /// Every file of the stack's repository, by its path beneath the stack's root.
 fn stack_files(root: &std::path::Path, under: &std::path::Path, into: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(root.join(under)) else {
