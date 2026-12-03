@@ -190,13 +190,11 @@ impl From<RawUi> for Asked {
 ///
 /// A build carries the app it was built with. Naming a directory instead is for
 /// somebody building the app itself, and the surface below this stops being able
-/// to tell the difference.
+/// to tell the difference. The directory is walked once, here: a file it gains
+/// later is served after a restart.
 pub(crate) fn app(embedded: Option<Source>, assets: Option<PathBuf>) -> Option<Source> {
     match assets {
-        // The path outlives the process and `Source` is Copy, so leaking one
-        // allocation at startup buys both — the same trade the stack directory
-        // makes.
-        Some(path) => Some(Source::External(Box::leak(path.into_boxed_path()))),
+        Some(path) => Some(Source::on_disk(path)),
         None => embedded,
     }
 }

@@ -2,9 +2,9 @@ use std::fs::{File, OpenOptions};
 use std::path::PathBuf;
 
 use super::{
-    changed, directory, numbered, owned, owner_only, private_directory, same_file, set_mode,
-    set_mode_at, sync_directory, unfollowed_unwaiting, volume, OWNER_DIRECTORY, OWNER_FILE,
-    PERMISSION_BITS, SHARED_FILE,
+    changed, directory, numbered, owned, owner_only, plain_files, private_directory, same_file,
+    set_mode, set_mode_at, sync_directory, unfollowed_unwaiting, volume, OWNER_DIRECTORY,
+    OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
 };
 use crate::scratch::Scratch;
 
@@ -178,4 +178,96 @@ fn a_path_is_handed_to_whoever_already_owns_it() {
     };
 
     assert!(super::hand_over(&at, found.uid, found.gid).is_ok());
+}
+
+/// Whether a name is led by a dot, which is what the walk below is told to leave out.
+fn dotted(name: &std::ffi::OsStr) -> bool {
+    name.as_encoded_bytes().starts_with(b".")
+}
+
+/// What `plain_files` finds beneath `root`, sorted, with `/` between the names.
+fn walked(root: &std::path::Path) -> Vec<String> {
+    let mut found: Vec<String> = plain_files(root, dotted)
+        .unwrap_or_default()
+        .iter()
+        .map(|path| {
+            path.components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn the_plain_files_are_every_file_but_those_left_out_and_beneath_one() {
+    let dir = Scratch::new("plain");
+    let root = dir.path();
+    for made in ["assets", ".git/objects", ".well-known"] {
+        assert!(std::fs::create_dir_all(root.join(made)).is_ok());
+    }
+    for (file, holding) in [
+        ("index.html", "page"),
+        ("assets/a-long-file-name.js", "script"),
+        (".env", "kept"),
+        (".gitattributes", "kept"),
+        (".git/objects/pack", "kept"),
+        (".well-known/security.txt", "kept"),
+        ("assets/.hidden.js", "kept"),
+    ] {
+        assert!(std::fs::write(root.join(file), holding).is_ok());
+    }
+    assert_eq!(
+        walked(root),
+        ["assets/a-long-file-name.js", "index.html"],
+        "every name is the one its directory lists, and none left out is"
+    );
+}
+
+#[test]
+fn a_directory_that_cannot_be_listed_is_an_error() {
+    let dir = Scratch::new("plain-absent");
+    assert!(plain_files(&dir.path().join("absent"), dotted).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_never_a_plain_file_nor_a_way_to_one() {
+    use std::os::unix::fs::symlink as linked;
+    links_are_left_out(
+        |original, link| linked(original, link),
+        |original, link| linked(original, link),
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_link_is_never_a_plain_file_nor_a_way_to_one() {
+    links_are_left_out(
+        |original, link| std::os::windows::fs::symlink_file(original, link),
+        |original, link| std::os::windows::fs::symlink_dir(original, link),
+    );
+}
+
+/// A link to a file and a link to a directory, each beneath the walked root and
+/// pointing at a dot-led file, a directory outside, and a file outside, are none of
+/// them walked.
+fn links_are_left_out(
+    file: fn(&std::path::Path, &std::path::Path) -> std::io::Result<()>,
+    directory: fn(&std::path::Path, &std::path::Path) -> std::io::Result<()>,
+) {
+    let dir = Scratch::new("plain-links");
+    let root = dir.path().join("app");
+    let outside = dir.path().join("outside");
+    assert!(std::fs::create_dir_all(&root).is_ok());
+    assert!(std::fs::create_dir_all(&outside).is_ok());
+    assert!(std::fs::write(root.join("index.html"), "page").is_ok());
+    assert!(std::fs::write(root.join(".env"), "kept").is_ok());
+    assert!(std::fs::write(outside.join("secret.txt"), "kept").is_ok());
+    assert!(file(&root.join(".env"), &root.join("env.txt")).is_ok());
+    assert!(file(&outside.join("secret.txt"), &root.join("secret.txt")).is_ok());
+    assert!(directory(&outside, &root.join("assets")).is_ok());
+    assert_eq!(walked(&root), ["index.html"]);
 }

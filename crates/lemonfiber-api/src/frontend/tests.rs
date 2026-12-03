@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
 use lemonfiber_core::frontend::Source;
@@ -11,7 +11,7 @@ use super::{page, playing_from, POLICY};
 /// or a climb is not read as one.
 #[tokio::test]
 async fn a_file_the_apps_tree_keeps_for_itself_is_never_served() {
-    let app = Source::External(Path::new(concat!(
+    let app = Source::on_disk(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../lemonfiber-core/tests/fixtures/frontend"
     )));

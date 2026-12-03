@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use include_dir::{include_dir, Dir};
 
@@ -16,7 +16,7 @@ static NOT_AN_APP: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/tests/fixtures/fu
 
 /// The same fixture, read from disk instead of from the binary.
 fn on_disk() -> Source {
-    Source::External(Path::new(concat!(
+    Source::on_disk(PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/frontend"
     )))
@@ -80,6 +80,43 @@ fn a_file_of_the_trees_own_keeping_is_never_served() {
     }
 }
 
+/// An app written into `dir`: a page, and a file its tree keeps for itself.
+fn written(dir: &lemonfiber_fixtures::scratch::Scratch) -> PathBuf {
+    let root = dir.path().to_path_buf();
+    assert!(std::fs::write(root.join("index.html"), "the page").is_ok());
+    assert!(std::fs::write(root.join(".env"), "kept").is_ok());
+    root
+}
+
+#[test]
+fn a_file_added_to_the_directory_after_it_was_walked_is_not_served() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("frontend-added");
+    let app = Source::on_disk(written(&dir));
+    assert!(std::fs::write(dir.path().join("late.js"), "late").is_ok());
+    assert!(std::fs::write(dir.path().join("index.html"), "the page, again").is_ok());
+    assert_eq!(app.asset("/late.js"), None);
+    assert_eq!(app.asset("/INDEX.HTML"), None);
+    assert_eq!(read(app, "/"), "the page, again");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_directory_is_never_followed_to_what_it_names() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("frontend-linked");
+    let root = written(&dir);
+    assert!(std::os::unix::fs::symlink(root.join(".env"), root.join("env.txt")).is_ok());
+    assert!(std::os::unix::fs::symlink(&root, root.join("assets")).is_ok());
+    assert!(std::fs::write(root.join("swapped.js"), "the script").is_ok());
+    let app = Source::on_disk(root.clone());
+    assert_eq!(read(app, "/swapped.js"), "the script");
+    assert!(std::fs::remove_file(root.join("swapped.js")).is_ok());
+    assert!(std::os::unix::fs::symlink(root.join(".env"), root.join("swapped.js")).is_ok());
+    assert_eq!(app.asset("/swapped.js"), None);
+    assert_eq!(app.asset("/env.txt"), None);
+    assert_eq!(app.asset("/assets/index.html"), None);
+    assert_eq!(read(app, "/"), "the page");
+}
+
 #[test]
 fn a_path_climbing_out_of_the_app_is_refused() {
     for source in both() {
@@ -124,7 +161,7 @@ fn a_directory_holding_an_index_holds_an_app() {
 #[test]
 fn a_directory_holding_no_index_holds_no_app() {
     assert!(!Source::Embedded(&NOT_AN_APP).holds_an_app());
-    assert!(!Source::External(Path::new("/lemonfiber/no/such/app")).holds_an_app());
+    assert!(!Source::on_disk(PathBuf::from("/lemonfiber/no/such/app")).holds_an_app());
 }
 
 #[test]

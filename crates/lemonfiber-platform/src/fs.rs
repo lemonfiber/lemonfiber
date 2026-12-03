@@ -5,9 +5,10 @@
 //! here is the nearest thing the platform has, or nothing, and the caller never asks
 //! which it got.
 
+use std::ffi::OsStr;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The mode of a file only its owner may read and write.
 pub const OWNER_FILE: u32 = 0o600;
@@ -377,6 +378,39 @@ pub fn link_directory(original: &Path, link: &Path) -> io::Result<()> {
 #[cfg(not(unix))]
 pub fn link_directory(_original: &Path, _link: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
+}
+
+/// The plain files beneath the directory `root`, each by its path within it, in no set
+/// order: every file reached from `root` through directories alone, with no link at any
+/// step and none at the file, leaving out each name `left_out` says to and everything
+/// beneath one.
+///
+/// A file is named only as its directory lists it, so a spelling the platform would
+/// also resolve to it, such as a short name or the same name in another case, is not
+/// one of these.
+///
+/// # Errors
+///
+/// Where `root` or a directory beneath it cannot be listed.
+pub fn plain_files(root: &Path, left_out: fn(&OsStr) -> bool) -> io::Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    let mut directories = vec![PathBuf::new()];
+    while let Some(within) = directories.pop() {
+        for entry in std::fs::read_dir(root.join(&within))? {
+            let entry = entry?;
+            let name = entry.file_name();
+            if left_out(&name) {
+                continue;
+            }
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                directories.push(within.join(name));
+            } else if kind.is_file() {
+                files.push(within.join(name));
+            }
+        }
+    }
+    Ok(files)
 }
 
 #[cfg(windows)]

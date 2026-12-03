@@ -35,8 +35,8 @@ use lemonfiber_fixtures::typing::Typing;
 fn a_named_directory_is_the_app_instead_of_the_embedded_one() {
     let named = app(None, Some("/srv/app".into()));
     assert!(
-        matches!(named, Some(lemonfiber_core::frontend::Source::External(path))
-            if path == std::path::Path::new("/srv/app"))
+        matches!(named, Some(lemonfiber_core::frontend::Source::External(walked))
+            if walked.root() == std::path::Path::new("/srv/app"))
     );
 }
 
