@@ -148,3 +148,19 @@ fn a_file_is_not_replaced_over_a_directory_standing_at_its_name() {
     assert!(replaced(&at, within, b"x", Kept::SHARED).is_err());
     assert!(at.join("inside").is_dir());
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_plain_file_that_cannot_be_read_is_refused_in_the_platforms_words() {
+    let within = Path::new("/proc");
+    let at = within.join(std::process::id().to_string()).join("mem");
+
+    assert_eq!(
+        bytes(&at, within, 64),
+        Err(Refusal::Said(format!(
+            "{} was not read: {}",
+            at.display(),
+            std::io::Error::from(rustix::io::Errno::IO)
+        )))
+    );
+}

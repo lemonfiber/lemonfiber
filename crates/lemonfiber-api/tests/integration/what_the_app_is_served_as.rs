@@ -18,7 +18,7 @@ use axum::http::{header, StatusCode};
 use lemonfiber_api::frontend::{
     absent, content_type, missing, page, page_playing, playing_from, routes, served, unanswered,
 };
-use lemonfiber_core::frontend::{Asset, Source, LARGEST_MIB};
+use lemonfiber_core::frontend::{Asset, Source, LARGEST_FLAG, LARGEST_MIB};
 use lemonfiber_core::screening::Origin;
 
 /// The app a build would embed, read from disk instead.
@@ -346,4 +346,29 @@ async fn a_path_that_merely_begins_like_one_is_still_the_app() {
     let (status, body) = asked_for(Some(app()), "/apiary").await;
     assert_eq!(status, 200);
     assert!(body.contains("<!doctype html>"), "{body}");
+}
+
+/// A file of an app on disk larger than the operator allows is refused, with what to set
+/// to serve it, and the page still says what it may load.
+#[tokio::test]
+async fn a_file_larger_than_the_operator_allows_is_refused_naming_the_setting() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::new("frontend-api-largest");
+    let mib = 1024 * 1024;
+    assert!(std::fs::write(dir.path().join("index.html"), "the page").is_ok());
+    assert!(std::fs::write(dir.path().join("large.js"), vec![b'a'; mib + 1]).is_ok());
+    let app = Source::on_disk(dir.path().to_path_buf(), 1);
+    let response = page(Some(app), "/large.js");
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(response
+        .headers()
+        .contains_key(header::CONTENT_SECURITY_POLICY));
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap_or_default();
+    let said = String::from_utf8_lossy(&body);
+    assert!(
+        said.starts_with("large.js is larger than the 1 MiB"),
+        "{said}"
+    );
+    assert!(said.contains(&format!("--{LARGEST_FLAG}")), "{said}");
 }
