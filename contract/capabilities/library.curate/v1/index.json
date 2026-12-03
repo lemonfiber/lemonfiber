@@ -115,11 +115,11 @@
     },
     {
       "path": "library.curate/v1/operations/library.json",
-      "sha256": "d1d1c7d2658380a73df75a6000e374e8785825817621a3086fbf05f8677398a4"
+      "sha256": "1fbbe2f7331575e6ee38c540f5ae0345d5355037c173d96ecf3a1081496e98d3"
     },
     {
       "path": "library.curate/v1/operations/find_items.json",
-      "sha256": "f299c9660d1bcc99cd714e71b738a3e3635d02a6e9e1689b616dcb9dd2973ee2"
+      "sha256": "a183e394c0e412320ac2f84892af0e4c3efe8b3c7b910d1653985da4a0dfb542"
     },
     {
       "path": "library.curate/v1/operations/item_history.json",

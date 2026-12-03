@@ -79,6 +79,7 @@ fn the_expanse() -> FoundItem {
         title: "The Expanse".to_owned(),
         year: None,
         monitored: true,
+        has_file: None,
     }
 }
 

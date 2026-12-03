@@ -1,6 +1,6 @@
 use super::{
     Application, ApplicationKind, Category, Credential, Diagnose, DownloadClient, Failure,
-    Identity, Image, Protocol, RegisteredApplication, RootFolder, Signed,
+    FoundItem, Identity, Image, Protocol, RegisteredApplication, RootFolder, Signed,
 };
 use lemonfiber_error::{Severity, State};
 
@@ -181,4 +181,20 @@ fn a_picture_crosses_as_base64_and_is_debugged_by_its_size() {
     );
     let unreadable = serde_json::json!({ "media_type": "image/png", "bytes": "not base64!" });
     assert!(serde_json::from_value::<Image>(unreadable).is_err());
+}
+
+#[test]
+fn an_item_answered_without_its_file_is_not_told_and_written_without_one() {
+    let read: Result<FoundItem, _> =
+        serde_json::from_str(r#"{"id": 7, "title": "Dune", "year": 2021, "monitored": true}"#);
+    let Ok(item) = read else {
+        unreachable!("an answer without has_file is read: {read:?}");
+    };
+    let told: Result<FoundItem, _> = serde_json::from_str(
+        r#"{"id": 7, "title": "Dune", "year": 2021, "monitored": true, "has_file": false}"#,
+    );
+
+    assert_eq!(item.has_file, None);
+    assert!(told.is_ok_and(|told| told.has_file == Some(false)));
+    assert!(serde_json::to_value(&item).is_ok_and(|written| written.get("has_file").is_none()));
 }
