@@ -18,7 +18,7 @@ use super::{
     PluginCommand, QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCompanion,
     RawCredentials, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify, RawPass,
     RawPushEndpoint, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace, RawStopSeeding,
-    RawSwitch, RawTrace, RawUi, RawUp, RawWhom, UpdateCommand, Watching,
+    RawSwitch, RawTrace, RawUi, RawUp, RawWhom, SubtitlesCommand, UpdateCommand, Watching,
 };
 
 /// What the operator asked for.
@@ -109,11 +109,11 @@ pub enum Request {
         action: AlertCommand,
     },
     /// Choose how good your media should look, in plain language.
-    Quality {
-        /// Which of the four things to do with the quality choice.
-        #[command(subcommand)]
-        action: QualityCommand,
-    },
+    #[command(subcommand)]
+    Quality(QualityCommand),
+    /// Show the subtitle finder, fetch subtitles now, or prove its wiring.
+    #[command(subcommand)]
+    Subtitles(SubtitlesCommand),
     /// Run the checks that prove the stack is doing what it should.
     Doctor(RawDoctor),
     /// Install, update, remove and prove plugins, and read what one may declare.

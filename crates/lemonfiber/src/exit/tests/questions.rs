@@ -495,3 +495,64 @@ fn a_hand_off_waiting_on_the_device_is_not_a_failure() {
         shown(std::process::ExitCode::from(VALIDATION))
     );
 }
+
+#[test]
+fn a_subtitles_read_is_a_question_and_a_fetch_the_finder_did_not_answer_is_not() {
+    use lemonfiber_core::model::{
+        FetchOutcome, ItemFetched, Proof, ProofState, SubtitlesReport, SubtitlesState,
+    };
+    use lemonfiber_core::ports::service::SubtitledItem;
+    let report = |outcome: Option<FetchOutcome>| SubtitlesReport {
+        state: SubtitlesState::Unproven,
+        finder: Some("bazarr".to_owned()),
+        languages: vec!["nl".to_owned()],
+        providers: Vec::new(),
+        missing: Vec::new(),
+        proof: Proof {
+            state: ProofState::Unproven,
+            checked: None,
+            against: "a test fetch".to_owned(),
+            why: Some("no test fetch has run".to_owned()),
+        },
+        fetched: outcome
+            .map(|outcome| ItemFetched {
+                item: SubtitledItem {
+                    which: lemonfiber_core::ports::media::Kind::Tv,
+                    id: 7,
+                },
+                outcome,
+            })
+            .into_iter()
+            .collect(),
+        rehearsed: false,
+    };
+    for answered in [None, Some(FetchOutcome::Rehearsed)] {
+        assert_eq!(
+            format!("{:?}", settled(&Outcome::Subtitles(report(answered)))),
+            success()
+        );
+    }
+    let unanswered = FetchOutcome::Unanswered {
+        why: "refused".to_owned(),
+    };
+    assert_eq!(
+        format!(
+            "{:?}",
+            settled(&Outcome::Subtitles(report(Some(unanswered))))
+        ),
+        format!("{:?}", std::process::ExitCode::from(FAILURE))
+    );
+}
+
+#[test]
+fn an_outcome_that_is_no_choice_about_the_media_answers_success_there() {
+    assert_eq!(
+        format!(
+            "{:?}",
+            super::super::media_held(&Outcome::Stuck(
+                lemonfiber_core::model::StuckReport::default()
+            ))
+        ),
+        success()
+    );
+}

@@ -1,0 +1,30 @@
+{
+  "action": "subtitles-fetch",
+  "arguments": [
+    {
+      "name": "media_type",
+      "type": {
+        "default": null,
+        "description": "The media type a quality choice applies to, or the one item a subtitle fetch is for\nis filed as.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "item_id",
+      "type": {
+        "default": null,
+        "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent.",
+        "format": "int64",
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a subtitle finder stands.",
+  "oneOf": [
+    {
+      "description": "No provider is in use, a curator is not watched, or the stack has no finder.",
+      "type": "string",
+      "const": "unconfigured"
+    },
+    {
+      "description": "No language profile is set, so nothing is sought.",
+      "type": "string",
+      "const": "no-profile"
+    },
+    {
+      "description": "No test fetch has placed a subtitle in a wanted language.",
+      "type": "string",
+      "const": "unproven"
+    },
+    {
+      "description": "The test fetch placed a subtitle in a wanted language.",
+      "type": "string",
+      "const": "ready"
+    },
+    {
+      "description": "A fetch is running.",
+      "type": "string",
+      "const": "fetching"
+    },
+    {
+      "description": "Proved, and no tracked item lacks a wanted language.",
+      "type": "string",
+      "const": "complete"
+    },
+    {
+      "description": "A provider in use is refused, rate-limited or unavailable.",
+      "type": "string",
+      "const": "degraded"
+    }
+  ]
+}

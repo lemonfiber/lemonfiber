@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "account": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "in_use": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "paid": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:SubtitleProviderState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

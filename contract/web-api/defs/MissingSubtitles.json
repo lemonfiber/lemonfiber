@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One tracked item that lacks a wanted language.",
+  "type": "object",
+  "properties": {
+    "item": {
+      "description": "The item.",
+      "$ref": "SubtitledItem.json"
+    },
+    "languages": {
+      "description": "Each wanted language it lacks, as ISO 639-1 codes.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "item",
+    "languages"
+  ]
+}

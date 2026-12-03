@@ -9,7 +9,8 @@ use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{
     AlertAction, BandwidthAsked, Command, Diagnosing, Filling, Gathering, Hostable, Keeping,
-    LettingGo, Linking, MigrateAction, QualityAction, Queueing, Removing, Setting, Tracing,
+    LettingGo, Linking, MigrateAction, QualityAction, Queueing, Removing, Setting, SubtitlesAction,
+    Tracing,
 };
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::bandwidth::Pausing;
@@ -21,6 +22,7 @@ use lemonfiber_core::keys::Minter;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::QualityOffered;
 use lemonfiber_core::ports::media::Kind;
+use lemonfiber_core::ports::service::SubtitledItem;
 use lemonfiber_core::push::run::Asked as Pushing;
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::uninstall::Tier;
@@ -33,7 +35,7 @@ use lemonfiber::cli::{
     AlertCommand, Asked, CompanionCommand, ConfigAction, DownloadsCommand, HostingCommand, Kept,
     KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand, QueueCommand, RawBandwidth,
     RawCompanion, RawDownloads, RawKey, RawPushEndpoint, RawRemoval, RawRemoving, RawRestart,
-    UpdateCommand, WiringCommand,
+    Request, SubtitlesCommand, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
@@ -250,6 +252,40 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
         QualityCommand::Upgrade { confirm } => return Ok(Command::QualityUpgrade { confirm }),
     };
     Ok(Command::Quality(action))
+}
+
+/// What watches the stack from outside, or each automation running beside it.
+pub(crate) const fn beside(request: &Request) -> Command {
+    match request {
+        Request::Automations => Command::Automations,
+        _ => Command::Watcher,
+    }
+}
+
+pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
+    let action = match action {
+        SubtitlesCommand::Show => SubtitlesAction::Show,
+        SubtitlesCommand::Prove => SubtitlesAction::Prove,
+        SubtitlesCommand::Fetch {
+            media_type,
+            item_id,
+        } => SubtitlesAction::Fetch {
+            item: match (media_type, item_id) {
+                (Some(media_type), Some(id)) => {
+                    let Some(which) = Kind::for_media_type(&media_type) else {
+                        complain!(
+                            "error: no media type named `{media_type}` (try {})",
+                            offered(&Kind::ALL.map(Kind::media_type))
+                        );
+                        return Err(USAGE);
+                    };
+                    Some(SubtitledItem { which, id })
+                }
+                _ => None,
+            },
+        },
+    };
+    Ok(Command::Subtitles(action))
 }
 
 /// What a trace is asked about, from the words it was typed as.

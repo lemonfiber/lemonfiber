@@ -6,7 +6,7 @@
         "application/json": {
           "schema": {
             "$defs": {
-              "Kind": {
+              "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
                   {
@@ -31,7 +31,7 @@
                     "type": "integer"
                   },
                   "which": {
-                    "$ref": "#/$defs/Kind",
+                    "$ref": "#/$defs/MediaKind",
                     "description": "The kind of video it is filed as."
                   }
                 },

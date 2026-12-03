@@ -246,6 +246,8 @@ kinds! {
     STORED = "stored",
     /// The items whose downloads are stuck.
     STUCK = "stuck",
+    /// The subtitle finder, and what a subtitles command did with it.
+    SUBTITLES = "subtitles",
     /// Each automation the stack runs, with whether it works.
     AUTOMATIONS = "automations",
     /// Where one item is in the pipeline.

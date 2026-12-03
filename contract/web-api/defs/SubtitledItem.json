@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One title a curator files, named by the kind it files it as and the curator's own id\nfor it.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The curator's own id for it.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "which": {
+      "description": "The kind of video it is filed as.",
+      "$ref": "MediaKind.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "which",
+    "id"
+  ]
+}

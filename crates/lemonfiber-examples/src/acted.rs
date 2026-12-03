@@ -68,6 +68,8 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         ("quality-reapply", Stack, json!({})),
         ("quality-sync", Stack, json!({})),
         ("quality-upgrade", Stack, json!({ "confirm": true })),
+        ("subtitles-fetch", Stack, json!({})),
+        ("subtitles-prove", Stack, json!({})),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),
         ("migrate-adopt", Stack, json!({ "confirm": true })),

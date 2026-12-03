@@ -60,6 +60,37 @@ fn copied(outcome: &Outcome) -> ExitCode {
     }
 }
 
+/// What a choice about how the media is held comes to.
+fn media_held(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        // A held quality choice was not recorded — it needs the operator to
+        // confirm a preset this machine would software-transcode, so a script sees
+        // a non-zero result it can act on rather than a false success.
+        Outcome::Quality(report) => choosing(report),
+        // The music choice is recorded even when the service could not be reached, so
+        // only a service that refused the change is a failure; a rehearsal or a service
+        // still coming up has still recorded the choice.
+        Outcome::Music(report) => music(report),
+        Outcome::Subtitles(report) => subtitled(report),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
+/// A subtitles command where any fetch it asked for went unanswered failed; any other
+/// answer arrived.
+fn subtitled(report: &lemonfiber_core::model::SubtitlesReport) -> ExitCode {
+    if report.fetched.iter().any(|one| {
+        matches!(
+            one.outcome,
+            lemonfiber_core::model::FetchOutcome::Unanswered { .. }
+        )
+    }) {
+        ExitCode::from(FAILURE)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 /// A walk that met a problem failed; any other end of one is the walk done.
 fn walked(report: &lemonfiber_core::model::WalkthroughReport) -> ExitCode {
     if report.state.is_a_problem() {
@@ -137,15 +168,8 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // Anything left unmended is a non-zero result, and a run that only offered
         // has mended everything it carried out — which is none of it.
         Outcome::Repair(report) => repairing(report),
-        // A held quality choice was not recorded — it needs the operator to
-        // confirm a preset this machine would software-transcode, so a script sees
-        // a non-zero result it can act on rather than a false success.
-        Outcome::Quality(report) => choosing(report),
+        Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
-        // The music choice is recorded even when the service could not be reached, so
-        // only a service that refused the change is a failure; a rehearsal or a service
-        // still coming up has still recorded the choice.
-        Outcome::Music(report) => music(report),
         // A reset run without an offer that found edits to revert only previewed them —
         // like a held quality choice, it needs the operator's say-so, so a script sees a
         // non-zero result to act on. Both an edited stack file and a drifted connection

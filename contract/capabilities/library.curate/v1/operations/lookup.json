@@ -6,7 +6,7 @@
         "application/json": {
           "schema": {
             "$defs": {
-              "Kind": {
+              "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
                   {
@@ -27,7 +27,7 @@
             "description": "What the operation is asked with.",
             "properties": {
               "kind": {
-                "$ref": "#/$defs/Kind",
+                "$ref": "#/$defs/MediaKind",
                 "description": "The port's `kind`."
               },
               "term": {

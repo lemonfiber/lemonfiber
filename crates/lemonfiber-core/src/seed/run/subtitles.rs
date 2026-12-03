@@ -19,12 +19,18 @@ use crate::ports::media::Kind;
 use crate::ports::service::Watched;
 use crate::wiring::{Address, Filler, Fillers};
 
+mod fetching;
 mod forgetting;
 mod handing;
+mod proving;
+mod reading;
 #[cfg(test)]
 mod testing;
 
 pub(crate) use forgetting::forget_settled;
+pub(crate) use reading::answered;
+#[cfg(test)]
+pub(super) use reading::answered_with;
 
 /// One subtitle finder, and every curator it is told about with where it reaches each.
 struct Watching<'a> {

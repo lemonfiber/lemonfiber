@@ -28,6 +28,7 @@ pub mod preset;
     schemars::JsonSchema,
 )]
 #[serde(rename_all = "kebab-case")]
+#[schemars(rename = "MediaKind")]
 pub enum Kind {
     /// Television: series, seasons and episodes.
     Tv,

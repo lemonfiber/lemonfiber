@@ -16,7 +16,9 @@
 //! Apart from [`super`] because the two grow for different reasons: the carrier gains
 //! a field when a request gains an argument, and this gains a list every time.
 
+mod choosing;
 mod watching;
+pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
 pub use watching::{TAKES_DEVICE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE};
 
 /// The actions whose command carries the forms it was given.
@@ -341,19 +343,6 @@ pub const TAKES_VALUES: &[&str] = &["settings-set"];
 
 /// The action whose command carries the settings it puts back to their defaults.
 pub const TAKES_SETTINGS: &[&str] = &["settings-clear"];
-
-/// The action whose command carries the quality it was given.
-///
-/// Choosing is the only one of the three quality actions that takes a preset or a
-/// media type. Re-asserting the recorded choice re-asserts what is recorded, and
-/// upgrading re-fetches at what is recorded — neither takes a new choice, and the
-/// command line declares neither argument on them.
-///
-/// `quality-upgrade` is where dropping one costs the most. A caller that named a
-/// preset and a media type asked to upgrade one kind of media to one quality; the
-/// command re-fetches the whole library at the quality already recorded, which is
-/// a far larger download than the one the agreement beside it was given for.
-pub const TAKES_PRESET: &[&str] = &["quality-set"];
 
 /// The action whose command carries the archive it is from.
 ///

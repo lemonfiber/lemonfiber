@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "placed": {
+      "type": [
+        "array[ref:SubtitlePlacement]"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"fetched\"",
+        "const:\"rehearsed\"",
+        "const:\"unanswered\""
+      ],
+      "required": true
+    },
+    "unfound": {
+      "type": [
+        "array[ref:UnfoundSubtitle]"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"fetched\"",
+    "\"rehearsed\"",
+    "\"unanswered\""
+  ]
+}

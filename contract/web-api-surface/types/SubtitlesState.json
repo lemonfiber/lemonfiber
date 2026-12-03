@@ -1,0 +1,12 @@
+{
+  "fields": {},
+  "variants": [
+    "\"complete\"",
+    "\"degraded\"",
+    "\"fetching\"",
+    "\"no-profile\"",
+    "\"ready\"",
+    "\"unconfigured\"",
+    "\"unproven\""
+  ]
+}

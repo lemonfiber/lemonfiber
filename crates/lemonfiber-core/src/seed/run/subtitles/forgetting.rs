@@ -6,10 +6,10 @@
 //! seconds apart and say nothing about whether an item is gone. A curator answering an
 //! empty or partial library while it restarts is the case the settling exists for: an
 //! empty read changes nothing, and an item is forgotten only once two reads at least
-//! [`SETTLING`] apart, after one that held it, have each answered without it.
+//! the settle interval apart, after one that held it, have each answered without it: the
+//! operator's `LEMONFIBER_SUBTITLE_SETTLE_MINUTES`, an hour where none is recorded.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
 
 use crate::ports::service::Pipeline as _;
 use lemonfiber_contract::capabilities::subtitles::fetch;
@@ -20,10 +20,6 @@ use super::handing;
 use crate::ports::media::Kind;
 use crate::ports::service::{Failure, SubtitledItem};
 use crate::wiring::{Address, Filler, Fillers};
-
-/// How far apart the libraries are read, and how long an item stays missed before its
-/// subtitles are forgotten.
-pub(crate) const SETTLING: Duration = Duration::from_secs(crate::instant::HOUR);
 
 /// What lemonfiber keeps of one curator's library, as a finder watching it last read it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,9 +35,14 @@ pub(crate) struct Library {
 }
 
 /// `before` once a read made at `now` held `holds`, and each item due to be forgotten: one
-/// this read missed that a read at least [`SETTLING`] before it missed too. An item this
+/// this read missed that a read at least `settle` seconds before it missed too. An item this
 /// read holds is missed no longer.
-pub(crate) fn settled(before: &Library, holds: BTreeSet<i64>, now: u64) -> (Library, Vec<i64>) {
+pub(crate) fn settled(
+    before: &Library,
+    holds: BTreeSet<i64>,
+    now: u64,
+    settle: u64,
+) -> (Library, Vec<i64>) {
     let mut missed: BTreeMap<i64, u64> = before
         .missed
         .iter()
@@ -53,7 +54,7 @@ pub(crate) fn settled(before: &Library, holds: BTreeSet<i64>, now: u64) -> (Libr
     }
     let due = missed
         .iter()
-        .filter(|(_, at)| now.saturating_sub(**at) >= SETTLING.as_secs())
+        .filter(|(_, at)| now.saturating_sub(**at) >= settle)
         .map(|(id, _)| *id)
         .collect();
     (
@@ -66,21 +67,22 @@ pub(crate) fn settled(before: &Library, holds: BTreeSet<i64>, now: u64) -> (Libr
 }
 
 /// One pass at the libraries' own pace, as the guard asks for it: nothing on a rehearsal,
-/// before [`SETTLING`] has passed since the last read, or where the stack cannot be read;
+/// before the settle interval has passed since the last read, or where the stack cannot be read;
 /// otherwise each item settled gone forgotten, each forget said in a sentence.
 pub(crate) async fn forget_settled(ctx: &Ctx) {
     if ctx.dry_run {
         return;
     }
     let now = ctx.seconds();
+    let settle = crate::settings::subtitle_settle(ctx);
     let last = handing::read_kept(ctx).libraries_read;
-    if last.is_some_and(|at| now.saturating_sub(at) < SETTLING.as_secs()) {
+    if last.is_some_and(|at| now.saturating_sub(at) < settle) {
         return;
     }
     let Some(fillers) = super::super::settled_fillers(ctx) else {
         return;
     };
-    for said in forget_gone(ctx, &fillers, now).await {
+    for said in forget_gone(ctx, &fillers, now, settle).await {
         ctx.narrator.say(&said).await;
     }
 }
@@ -89,7 +91,12 @@ pub(crate) async fn forget_settled(ctx: &Ctx) {
 /// finder to forget each item settled gone, and keep what was read: what was forgotten and
 /// what could not be, a sentence each. A forget that failed stays missed, so the next read
 /// asks again.
-pub(super) async fn forget_gone(ctx: &Ctx, fillers: &Fillers, now: u64) -> Vec<String> {
+pub(super) async fn forget_gone(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    now: u64,
+    settle: u64,
+) -> Vec<String> {
     let kept = handing::read_kept(ctx).libraries;
     let mut read: Vec<(String, String, Library)> = Vec::new();
     let mut said = Vec::new();
@@ -108,7 +115,7 @@ pub(super) async fn forget_gone(ctx: &Ctx, fillers: &Fillers, now: u64) -> Vec<S
                 .and_then(|curators| curators.get(&curator.id))
                 .cloned()
                 .unwrap_or_default();
-            let (mut library, due) = settled(&before, holds, now);
+            let (mut library, due) = settled(&before, holds, now, settle);
             for id in due {
                 match finder.forget(SubtitledItem { which: *which, id }).await {
                     Ok(()) => {

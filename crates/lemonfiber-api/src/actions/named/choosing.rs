@@ -1,33 +1,65 @@
-//! The acts about the quality choice.
+//! The acts about how the media is held: the quality choice, and the subtitles beside it.
 //!
 //! Apart from the table that names them for the reason the household's requests and the
-//! line's are: four rows reading two fields between them, where a preset that is
-//! missing is the only thing any of them can refuse — and the table they came out of is
-//! read by every other action on the surface.
+//! line's are: six rows reading four fields between them, refusing only a preset that is
+//! missing or names nothing and a subtitle fetch's item named in half or as a media type
+//! that is neither `tv` nor `movies` — and the table they came out of is read by every
+//! other action on the surface.
 
-use lemonfiber_core::app::{Command, QualityAction};
+use lemonfiber_core::app::{Command, QualityAction, SubtitlesAction};
+use lemonfiber_core::ports::media::Kind;
+use lemonfiber_core::ports::service::SubtitledItem;
+use lemonfiber_ports::media::offered;
 
 use super::{Arguments, Refused};
 use crate::actions::reading::quality;
 
-/// Every act about the quality choice.
-const ABOUT: [&str; 4] = [
+/// Every act about how the media is held.
+const ABOUT: [&str; 6] = [
     "quality-set",
     "quality-reapply",
     "quality-sync",
     "quality-upgrade",
+    "subtitles-fetch",
+    "subtitles-prove",
 ];
 
-/// Whether this action is about how good media should look.
-pub(super) fn about_the_quality(action: &str) -> bool {
+/// Whether this action is about how the media is held.
+pub(super) fn about_how_media_is_held(action: &str) -> bool {
     ABOUT.contains(&action)
+}
+
+/// The one item a subtitle fetch is for: none where neither its media type nor its id is
+/// given.
+///
+/// # Errors
+///
+/// Where one of the two is given without the other, or the media type names neither `tv`
+/// nor `movies`.
+fn subtitled(action: &str, given: &Arguments) -> Result<Option<SubtitledItem>, Refused> {
+    let missing = |argument: &str| Refused::Missing {
+        action: action.to_owned(),
+        argument: argument.to_owned(),
+    };
+    match (given.media_type.as_deref(), given.item_id) {
+        (None, None) => Ok(None),
+        (Some(_), None) => Err(missing("item_id")),
+        (None, Some(_)) => Err(missing("media_type")),
+        (Some(named), Some(id)) => Kind::for_media_type(named)
+            .map(|which| Some(SubtitledItem { which, id }))
+            .ok_or_else(|| Refused::Unrecognised {
+                argument: "media_type".to_owned(),
+                offered: format!("try {}", offered(&Kind::ALL.map(Kind::media_type))),
+            }),
+    }
 }
 
 /// What the action asks the core for, or why it asks nothing.
 ///
 /// # Errors
 ///
-/// Where a preset is asked for and none was named.
+/// Where a preset is asked for and none was named, and where the one item a subtitle
+/// fetch is for is not named whole.
 pub(super) fn asked_for(action: &str, given: &Arguments) -> Result<Command, Refused> {
     match action {
         "quality-reapply" => Ok(Command::Quality(QualityAction::Reapply)),
@@ -35,6 +67,10 @@ pub(super) fn asked_for(action: &str, given: &Arguments) -> Result<Command, Refu
         "quality-upgrade" => Ok(Command::QualityUpgrade {
             confirm: given.confirm,
         }),
+        "subtitles-fetch" => Ok(Command::Subtitles(SubtitlesAction::Fetch {
+            item: subtitled(action, given)?,
+        })),
+        "subtitles-prove" => Ok(Command::Subtitles(SubtitlesAction::Prove)),
         _ => match &given.preset {
             Some(preset) => quality(preset, given.media_type.clone(), given.confirm),
             None => Err(Refused::Missing {

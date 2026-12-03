@@ -29,8 +29,8 @@ pub(super) fn stack(name: &str) -> Ctx {
     curators::reaching(scratch(name), &[TELEVISION, subtitles::MOVED])
 }
 
-pub(super) fn unmoved(name: &str) -> Ctx {
-    curators::reaching(scratch(name), &[TELEVISION])
+pub(super) fn unwatching(name: &str) -> Ctx {
+    curators::reaching(scratch(name), &[subtitles::MOVED])
 }
 
 fn scratch(name: &str) -> Ctx {

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The subtitle finder, and what a subtitles command did with it.",
+  "type": "object",
+  "properties": {
+    "fetched": {
+      "description": "What each fetch asked for came to; empty where none was asked.",
+      "type": "array",
+      "items": {
+        "$ref": "ItemFetched.json"
+      }
+    },
+    "finder": {
+      "description": "The finder, by the service id it runs under; absent where the stack has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "languages": {
+      "description": "The household's language profile: each wanted language as an ISO 639-1 code, most\nwanted first; empty where it is unset.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing": {
+      "description": "Each item the finder tracks that lacks a wanted language.",
+      "type": "array",
+      "items": {
+        "$ref": "MissingSubtitles.json"
+      }
+    },
+    "proof": {
+      "description": "Whether the wiring is proved.",
+      "$ref": "Proof.json"
+    },
+    "providers": {
+      "description": "Each provider the finder offers.",
+      "type": "array",
+      "items": {
+        "$ref": "SubtitleProviderRead.json"
+      }
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Where the finder stands.",
+      "$ref": "SubtitlesState.json"
+    }
+  },
+  "required": [
+    "state",
+    "languages",
+    "providers",
+    "missing",
+    "proof",
+    "rehearsed"
+  ]
+}

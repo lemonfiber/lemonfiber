@@ -1,0 +1,16 @@
+{
+  "api_version": 1,
+  "data": {
+    "languages": [],
+    "missing": [],
+    "proof": {
+      "against": "a test fetch for an item a watched curator holds a file of",
+      "state": "unproven",
+      "why": "no subtitle finder watches a curator"
+    },
+    "providers": [],
+    "rehearsed": false,
+    "state": "unconfigured"
+  },
+  "kind": "subtitles"
+}

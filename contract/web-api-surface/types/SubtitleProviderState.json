@@ -1,0 +1,38 @@
+{
+  "fields": {
+    "rate-limited": {
+      "type": [
+        "object"
+      ],
+      "required": true
+    },
+    "refused": {
+      "type": [
+        "object"
+      ],
+      "required": true
+    },
+    "unavailable": {
+      "type": [
+        "object"
+      ],
+      "required": true
+    },
+    "until": {
+      "type": [
+        "integer/int64"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"off\"",
+    "\"working\""
+  ]
+}

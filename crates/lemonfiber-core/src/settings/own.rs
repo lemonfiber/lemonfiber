@@ -76,6 +76,16 @@ pub(crate) const SUBTITLE_LANGUAGES: &str = "LEMONFIBER_SUBTITLE_LANGUAGES";
 /// comma-separated.
 pub(crate) const SUBTITLE_PROVIDERS: &str = "LEMONFIBER_SUBTITLE_PROVIDERS";
 
+/// How many minutes apart the libraries a subtitle finder watches are read, and how long an
+/// item stays missing before its subtitles are removed.
+pub(crate) const SUBTITLE_SETTLE: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_SUBTITLE_SETTLE_MINUTES",
+    "how many minutes apart the libraries a subtitle finder watches are read, and how long an \
+     item stays missing before its subtitles are removed",
+    15..=10_080,
+    60,
+);
+
 /// What separates the entries of a setting holding a list.
 const LISTED: char = ',';
 
@@ -128,7 +138,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 15] = [
+pub(crate) const CORE: [(&str, Unset); 16] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
     (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
@@ -139,6 +149,7 @@ pub(crate) const CORE: [(&str, Unset); 15] = [
     (QUALITY_PRUNE, Unset::Switch(DEFAULT_QUALITY_PRUNE)),
     (SUBTITLE_LANGUAGES, Unset::Nothing),
     (SUBTITLE_PROVIDERS, Unset::Nothing),
+    (SUBTITLE_SETTLE.0, Unset::Number(SUBTITLE_SETTLE.3)),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
     (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
@@ -209,6 +220,9 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     }
     if name == COPY_STALLED.0 {
         return code_count(&COPY_STALLED, value).err();
+    }
+    if name == SUBTITLE_SETTLE.0 {
+        return code_count(&SUBTITLE_SETTLE, value).err();
     }
     if name != DEVICE_KEY_APPS {
         return None;

@@ -63,6 +63,8 @@ pub const OFFERED: &[&str] = &[
     "quality-reapply",
     "quality-sync",
     "quality-upgrade",
+    "subtitles-fetch",
+    "subtitles-prove",
     "seed",
     "adopt",
     "migrate-adopt",
@@ -274,7 +276,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
     if migrating::about_a_setup_already_here(action) {
         return Ok(migrating::asked_for(action, &given));
     }
-    if choosing::about_the_quality(action) {
+    if choosing::about_how_media_is_held(action) {
         return choosing::asked_for(action, &given);
     }
     if extending::about_extending(action) {

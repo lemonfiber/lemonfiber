@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a provider a subtitle finder offers stands.",
+  "oneOf": [
+    {
+      "description": "It answers.",
+      "type": "string",
+      "const": "working"
+    },
+    {
+      "description": "It turned the finder away for asking too often.",
+      "type": "object",
+      "properties": {
+        "rate-limited": {
+          "type": "object",
+          "properties": {
+            "until": {
+              "description": "When it may be asked again, in whole Unix seconds.",
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "until"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rate-limited"
+      ]
+    },
+    {
+      "description": "It cannot be reached.",
+      "type": "object",
+      "properties": {
+        "unavailable": {
+          "type": "object",
+          "properties": {
+            "why": {
+              "description": "Why, in the finder's words.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "why"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "unavailable"
+      ]
+    },
+    {
+      "description": "It does not take the credential the finder holds for it.",
+      "type": "object",
+      "properties": {
+        "refused": {
+          "type": "object",
+          "properties": {
+            "why": {
+              "description": "Why, in the finder's words.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "why"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "refused"
+      ]
+    },
+    {
+      "description": "The finder does not use it.",
+      "type": "string",
+      "const": "off"
+    }
+  ]
+}

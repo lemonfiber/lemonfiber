@@ -399,3 +399,61 @@ fn a_bare_queue_reads_and_only_heal_runs_a_pass() {
         Command::Queue(Queueing::Heal)
     );
 }
+
+/// Showing and proving name nothing; a fetch names one item by its media type and the
+/// curator's own id, or none for every item missing a language, and a media type that is
+/// not one is refused.
+#[test]
+fn a_subtitles_command_names_the_one_item_it_fetches_for() {
+    use lemonfiber::cli::SubtitlesCommand;
+    use lemonfiber_core::app::SubtitlesAction;
+    use lemonfiber_core::ports::media::Kind;
+    use lemonfiber_core::ports::service::SubtitledItem;
+    assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Show),
+        Ok(Command::Subtitles(SubtitlesAction::Show))
+    );
+    assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Prove),
+        Ok(Command::Subtitles(SubtitlesAction::Prove))
+    );
+    assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Fetch {
+            media_type: None,
+            item_id: None,
+        }),
+        Ok(Command::Subtitles(SubtitlesAction::Fetch { item: None }))
+    );
+    assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Fetch {
+            media_type: Some("movies".to_owned()),
+            item_id: Some(42),
+        }),
+        Ok(Command::Subtitles(SubtitlesAction::Fetch {
+            item: Some(SubtitledItem {
+                which: Kind::Movies,
+                id: 42,
+            }),
+        }))
+    );
+    assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Fetch {
+            media_type: Some("music".to_owned()),
+            item_id: Some(42),
+        }),
+        Err(crate::exit::USAGE)
+    );
+}
+
+#[test]
+fn the_watcher_and_the_automations_are_each_their_own_read() {
+    use lemonfiber::cli::Request;
+    assert_eq!(
+        crate::translate::beside(&Request::Automations),
+        Command::Automations
+    );
+    assert_eq!(
+        crate::translate::beside(&Request::Watcher),
+        Command::Watcher
+    );
+}

@@ -74,6 +74,7 @@ use lemonfiber_core::origin::Origin;
 use lemonfiber_core::reconfigure::{Review, Stance};
 use lemonfiber_core::wizard::Phase;
 use lemonfiber_core::PRODUCT;
+use quality::media_held;
 
 /// What stands in for an answer that could not be turned into JSON.
 pub(crate) const UNRENDERABLE: &str = "this answer could not be rendered as JSON";
@@ -231,9 +232,8 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Beside(report) => migration::beside(report),
         Outcome::Replacement(report) => migration::replacement(report),
         Outcome::Import(report) => migration::carried(report),
-        Outcome::Quality(report) => quality::quality(report),
+        Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::Upgrade(report) => quality::upgrade(report),
-        Outcome::Music(report) => quality::music(report),
         Outcome::Trace(report) => trace::trace(report),
         Outcome::Household(report) => trace::household(report),
         Outcome::Held(report) => held::held(report),

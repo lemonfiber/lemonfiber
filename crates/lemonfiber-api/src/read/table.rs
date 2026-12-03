@@ -49,7 +49,7 @@ pub use naming::{A_SHELF, MOST_AT_ONCE};
 use lemonfiber_core::app::plugins::Asked as Installing;
 use lemonfiber_core::app::{
     AlertAction, Asking, BandwidthAsked, Command, Keeping, Linking, MigrateAction, Queueing,
-    Settling,
+    Settling, SubtitlesAction,
 };
 use lemonfiber_core::doctor::{Category, Narrowing};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -187,6 +187,10 @@ pub const STUCK: &str = "/api/stuck";
 
 /// Each automation the stack runs beside its services, with whether it works.
 pub const AUTOMATIONS: &str = "/api/automations";
+
+/// The subtitle finder: where it stands, the language profile, each provider, each item
+/// missing a wanted language, and the proof of its wiring.
+pub const SUBTITLES: &str = "/api/subtitles";
 
 /// When this machine last started, and what the run after it came to.
 pub const BOOT: &str = "/api/boot";
@@ -369,6 +373,7 @@ pub const OFFERED: &[&str] = &[
     TRACE,
     STUCK,
     AUTOMATIONS,
+    SUBTITLES,
     BOOT,
     WATCHER,
     COPYING,
@@ -467,6 +472,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         TRACE => following(term, season.as_deref()),
         STUCK => Ok(Command::Stuck),
         AUTOMATIONS => Ok(Command::Automations),
+        SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
         BOOT => Ok(Command::Boot),
         WATCHER => Ok(Command::Watcher),
         COPYING => Ok(Command::Copying),

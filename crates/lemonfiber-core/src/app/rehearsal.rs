@@ -365,9 +365,8 @@ const fn described(command: &Command) -> Asked {
         Command::Authoring(asked) => authored(asked),
         Command::Password => cannot("ui --set-password", A_PASSWORD_IS_TYPED),
         Command::Wiring(Linking::Fill(_)) => reports("wiring fill", &[kind::SUBSTITUTION]),
-        Command::Quality(_) => reports("quality", &[kind::QUALITY]),
+        Command::Quality(_) | Command::QualityMusic { .. } | Command::Subtitles(_) => held(command),
         Command::Alerts(_) => reports("alerts", &[kind::ALERTS]),
-        Command::QualityMusic { .. } => reports("quality music", &[kind::MUSIC]),
         Command::Household { .. } => reports("household", HOUSEHOLD),
         Command::Held(_) => reports("held", &[kind::HELD]),
         Command::Viewing(viewing) => viewed(viewing),
@@ -466,12 +465,14 @@ pub fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     verdict(&command.asked())
 }
 
+mod choosing;
 mod kept;
 mod keyed;
 mod refusing;
 mod surfacing;
 mod withheld;
 
+use choosing::held;
 pub use kept::keeps_its_own_record;
 pub use refusing::{not_taught_yet, verdict, REFUSALS};
 pub use withheld::carried;

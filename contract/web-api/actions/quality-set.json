@@ -16,7 +16,7 @@
       "name": "media_type",
       "type": {
         "default": null,
-        "description": "The media type a quality choice applies to.",
+        "description": "The media type a quality choice applies to, or the one item a subtitle fetch is for\nis filed as.",
         "type": [
           "string",
           "null"

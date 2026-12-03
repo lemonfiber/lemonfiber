@@ -3,6 +3,7 @@
 //! One of the renderers, its own file so each answer's shape is read on its own.
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
     Disposition, MusicChoice, MusicReport, PresetChoice, ProfileLimit, QualityReport, QualitySync,
     ScoreExplained, ScoreStanding, SyncApplied, SyncDiff, SyncState, Total, Triggered,
@@ -347,6 +348,19 @@ pub(super) fn upgrade(report: &UpgradeReport) -> Lines {
         lines.spaced("Nothing has been changed. Re-run with --confirm to go ahead.");
     }
     lines
+}
+
+mod subtitles;
+
+/// A choice about how the media is held: the quality, the format music takes, or the
+/// subtitles beside it.
+pub(super) fn media_held(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Quality(report) => quality(report),
+        Outcome::Music(report) => music(report),
+        Outcome::Subtitles(report) => subtitles::subtitles(report),
+        _ => Lines::default(),
+    }
 }
 
 #[cfg(test)]

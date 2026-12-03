@@ -50,7 +50,7 @@
                     "type": "string"
                   },
                   "kind": {
-                    "$ref": "#/$defs/Kind",
+                    "$ref": "#/$defs/MediaKind",
                     "description": "The kind of video it fetches, which selects the request service's list for it."
                   },
                   "moved_from": {
@@ -83,7 +83,7 @@
                 ],
                 "type": "object"
               },
-              "Kind": {
+              "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
                   {

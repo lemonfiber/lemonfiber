@@ -17,11 +17,12 @@ mod unwanted;
 pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CONSENT, TAKES_CREDENTIAL,
-    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_KEPT, TAKES_KEY,
-    TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
-    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID,
+    TAKES_KEPT, TAKES_KEY, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS,
+    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
+    TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES,
+    TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -91,7 +92,8 @@ pub struct Arguments {
     pub credential: Option<String>,
     /// The quality preset, or the music format, as it is written.
     pub preset: Option<String>,
-    /// The media type a quality choice applies to.
+    /// The media type a quality choice applies to, or the one item a subtitle fetch is for
+    /// is filed as.
     pub media_type: Option<String>,
     /// The backup to restore from, by the name it was written under.
     pub archive: Option<String>,
@@ -241,6 +243,10 @@ pub struct Arguments {
     pub found: Option<String>,
     /// Each way to be told a member chooses, by the id the operator's offer lists it under.
     pub backends: Vec<String>,
+    /// The curator's own id for the one item a subtitle fetch is for, as the subtitles read
+    /// lists each item missing a language, filed as the media type beside it; every item
+    /// missing a wanted language where absent.
+    pub item_id: Option<i64>,
     /// Whether to say what the action would do and do none of it.
     ///
     /// The command line's `--dry-run`, taken by every action. It is carried on the
@@ -317,6 +323,7 @@ impl Arguments {
             kind: Some("tv".to_owned()),
             seasons: vec![1],
             backends: vec!["home-ntfy".to_owned()],
+            item_id: Some(1),
             ..Self::default()
         }
     }

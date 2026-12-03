@@ -201,6 +201,10 @@ pub const ASKS: &[Reach] = &[
         through: "/api/automations",
     },
     Reach {
+        request: "subtitles",
+        through: "/api/subtitles",
+    },
+    Reach {
         request: "copying",
         through: "/api/copying",
     },

@@ -153,13 +153,24 @@ pub(super) const CHOSEN: &[Entry] = &[
     },
     Entry {
         accessor: "subtitles",
-        what: "which subtitle providers are left out",
+        what: "which subtitle providers are left out, what the watched libraries held, and \
+               the last test fetch",
         why: "Each provider a subtitle finder is left without, because it refused the \
               credential the finder holds for it or turned the finder away for asking too \
               often, and until when, so a later run does not hand the finder a provider that \
-              stopped answering it.",
+              stopped answering it; each item the watched curators' libraries held, so the \
+              subtitles of one removed are removed only once it has stayed gone; and what the \
+              last test fetch came to, so a read shows the proof without fetching again.",
         secret: false,
         at: Paths::subtitles,
+    },
+    Entry {
+        accessor: "subtitles_fetch",
+        what: "whether a subtitle fetch is running",
+        why: "Held while lemonfiber fetches subtitles, so a second fetch does not run beside it \
+              and a read can say one is running.",
+        secret: false,
+        at: Paths::subtitles_fetch,
     },
     Entry {
         accessor: "notifications",

@@ -27,6 +27,9 @@ use plugins::{
     give_source,
 };
 
+mod holding;
+use holding::{carries_item_id, carries_media_type, give_item_id, give_media_type};
+
 mod running;
 use running::{carries_at, carries_now, give_at, give_now};
 
@@ -104,17 +107,6 @@ fn carries_preset(command: &Command) -> bool {
     matches!(
         command,
         Command::Quality(QualityAction::Set { .. }) | Command::QualityMusic { .. }
-    )
-}
-
-/// Whether the command has the media type it was given in it.
-fn carries_media_type(command: &Command) -> bool {
-    matches!(
-        command,
-        Command::Quality(QualityAction::Set {
-            media_type: Some(_),
-            ..
-        }) | Command::QualityMusic { .. }
     )
 }
 
@@ -351,10 +343,6 @@ fn give_wait(given: &mut Arguments) {
 
 fn give_preset(given: &mut Arguments) {
     given.preset = Some("balanced".to_owned());
-}
-
-fn give_media_type(given: &mut Arguments) {
-    given.media_type = Some("tv".to_owned());
 }
 
 fn give_agreement(given: &mut Arguments) {
@@ -670,7 +658,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 64] = [
+pub(super) const SWEEPS: [Sweep; 65] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -681,6 +669,7 @@ pub(super) const SWEEPS: [Sweep; 64] = [
     ("settings", give_settings, carries_settings),
     ("preset", give_preset, carries_preset),
     ("media_type", give_media_type, carries_media_type),
+    ("item_id", give_item_id, carries_item_id),
     ("archive", give_archive, carries_archive),
     ("at", give_at, carries_at),
     ("now", give_now, carries_now),

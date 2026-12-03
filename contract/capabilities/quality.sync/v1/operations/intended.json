@@ -6,7 +6,7 @@
         "application/json": {
           "schema": {
             "$defs": {
-              "Kind": {
+              "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
                   {
@@ -70,7 +70,7 @@
                     "description": "The preset its profiles are held to."
                   },
                   "which": {
-                    "$ref": "#/$defs/Kind",
+                    "$ref": "#/$defs/MediaKind",
                     "description": "What the curator files."
                   }
                 },

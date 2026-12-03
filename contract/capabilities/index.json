@@ -46,7 +46,7 @@
       ],
       "openapi": "library.curate/v1/openapi.json",
       "operations": 43,
-      "sha256": "1fbba3aff40837c8fcfe4c23f2ca1ea3b76093cbe2ccf707d2cfa7d2e84c1648"
+      "sha256": "65265516de1cae7040924c0a88f3ade8230ea7776071503fcf25a395b26bfc22"
     },
     {
       "capability": "indexer.search",
@@ -94,7 +94,7 @@
       ],
       "openapi": "subtitles.fetch/v1/openapi.json",
       "operations": 11,
-      "sha256": "61ae9dd5a69c0f50f20525cf6ea62228f3fcf293bd0d4131ae01aaef9c138111"
+      "sha256": "34586c3f0d0ad6750ed0ef4608c078d96dfc82e83b75822e27b1384ce23b8ed9"
     },
     {
       "capability": "request.intake",
@@ -106,7 +106,7 @@
       ],
       "openapi": "request.intake/v1/openapi.json",
       "operations": 34,
-      "sha256": "bc753284d0291f1523ba31f6d638d88f84a509ddca31de539a62d3f019e68302"
+      "sha256": "07960544914bea9ae0007aed90f2dc798afe685f4277148035464c472c8eb3a4"
     },
     {
       "capability": "identity.source",
@@ -154,7 +154,7 @@
       ],
       "openapi": "quality.sync/v1/openapi.json",
       "operations": 5,
-      "sha256": "30a35164e83ad4063e279e334352dd05d2cfed13f6de6f4ad6a2bf4d24a5c0e7"
+      "sha256": "7a6ee9f8d09e9e1fcc5aaae509fb2628fd3c50f87282c3914387455970d9bcf3"
     },
     {
       "capability": "dashboard.show",

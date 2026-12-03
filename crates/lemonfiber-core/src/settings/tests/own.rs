@@ -495,3 +495,39 @@ fn the_subtitle_settings_are_those_recorded_or_none_where_none_or_no_list_is() {
     assert!(crate::settings::subtitle_languages(&ctx).codes.is_empty());
     assert!(crate::settings::subtitle_providers(&ctx).is_empty());
 }
+
+#[test]
+fn the_subtitle_settle_is_an_hour_until_minutes_are_recorded_and_nonsense_is_refused() {
+    use crate::instant::MINUTE;
+    use crate::settings::own::SUBTITLE_SETTLE;
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("subtitle-settle-settings");
+    let env = scratch.path().join(".env");
+    let _ = std::fs::write(&env, "");
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env.clone()),
+            ..crate::config::Settings::default()
+        })
+        .build();
+    let settings = env.with_file_name(crate::config::paths::SETTINGS);
+
+    assert_eq!(crate::settings::subtitle_settle(&ctx), 60 * MINUTE);
+    assert!(
+        crate::settings::store::recorded(&settings, &[(SUBTITLE_SETTLE.0, Some("90"))].into())
+            .is_ok()
+    );
+    assert_eq!(crate::settings::subtitle_settle(&ctx), 90 * MINUTE);
+
+    for nonsense in ["14", "10081", "0", "-5", "an hour", ""] {
+        let refused = refusal(SUBTITLE_SETTLE.0, nonsense);
+        assert!(
+            refused
+                .as_deref()
+                .is_some_and(|why| why.starts_with("LEMONFIBER_SUBTITLE_SETTLE_MINUTES is ")),
+            "{nonsense}: {refused:?}"
+        );
+    }
+    for sane in ["15", "60", "10080"] {
+        assert_eq!(refusal(SUBTITLE_SETTLE.0, sane), None, "{sane}");
+    }
+}
