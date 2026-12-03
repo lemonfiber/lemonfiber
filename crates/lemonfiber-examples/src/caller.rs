@@ -30,10 +30,6 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         arrived: None,
     };
     let answered = dispatch(Command::Admission(Asked::Caller(carried)), ctx).await;
-    seen.answered(
-        answered
-            .ok()
-            .and_then(|outcome| world.read(outcome.envelope().to_json())),
-    );
+    seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     Some(())
 }

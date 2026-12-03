@@ -69,6 +69,8 @@ fn bundled(id: &str, provides: &[&str]) -> lemonfiber_manifest::Service {
         shape: None,
         certificate: None,
         container_hostname: None,
+        args: None,
+        schedule: None,
         asks_for: None,
         reaches: None,
         shares_config: None,

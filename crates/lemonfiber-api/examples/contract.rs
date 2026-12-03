@@ -13,8 +13,15 @@ use lemonfiber_api::contract::released::{Diff, Snapshot, DIFF, RELEASED_DIR, VER
 use lemonfiber_api::contract::{layout, Contract, CONTRACT_DIR};
 
 fn main() {
+    let examples = match lemonfiber_examples::gathered() {
+        Ok(examples) => examples,
+        Err(faults) => {
+            eprintln!("the examples cannot be gathered:\n{}", faults.join("\n"));
+            std::process::exit(1);
+        }
+    };
     let files = match Contract::describe()
-        .with_examples(lemonfiber_examples::gathered())
+        .with_examples(examples)
         .with_household_words(lemonfiber_fixtures::unhoused::published())
         .files()
     {

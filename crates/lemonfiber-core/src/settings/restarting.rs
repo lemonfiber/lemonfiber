@@ -81,7 +81,7 @@ pub(crate) async fn brought_up(
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
-    let scheduled = crate::scheduled::all(&installed);
+    let scheduled = crate::scheduled::of(ctx, &installed);
     let (owed, kept): (Vec<String>, Vec<String>) = services
         .iter()
         .cloned()

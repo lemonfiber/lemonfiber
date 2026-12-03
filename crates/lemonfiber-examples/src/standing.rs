@@ -9,10 +9,6 @@ use crate::Seen;
 pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
     let world = World::named("standing");
     let answered = dispatch(Command::Surface(Surfacing::Standing), &world.ctx).await;
-    seen.answered(
-        answered
-            .ok()
-            .and_then(|outcome| world.read(outcome.envelope().to_json())),
-    );
+    seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     Some(())
 }

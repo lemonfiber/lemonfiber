@@ -194,6 +194,27 @@ fn an_installed_part_whose_environment_is_only_minted_secrets_keeps_none() {
 }
 
 #[test]
+fn a_kept_service_run_at_its_times_keeps_its_schedule_and_args_and_provides_nothing() {
+    let copy = PLAYER.replace(
+        "built_on = { image = \"example.invalid/player-upstream\", release = \"1.0\" }\n",
+        "args = [\"sync\"]\nschedule = { setting = \"player:schedule\", default = \"@daily\" }\n",
+    );
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert!(player.get("provides").is_none(), "{player:?}");
+    assert_eq!(
+        player.get("args"),
+        Some(&Value::Array(vec![Value::from("sync")]))
+    );
+    let schedule = player
+        .get("schedule")
+        .and_then(Value::as_table)
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(field(&schedule, "setting"), Some("player:schedule"));
+    assert_eq!(field(&schedule, "default"), Some("@daily"));
+}
+
+#[test]
 fn an_installed_part_declaring_no_environment_or_capability_keeps_neither() {
     let copy = PLAYER
         .replace(

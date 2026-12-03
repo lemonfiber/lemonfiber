@@ -9,12 +9,15 @@ mod apis;
 mod certified;
 pub mod choices;
 pub mod earlier;
+mod mounted;
 mod named;
 mod paths;
 mod ports;
 mod record;
 mod routed;
 mod shape;
+mod started;
+mod timed;
 mod user;
 mod values;
 mod words;
@@ -27,6 +30,7 @@ pub use paths::{is_plain, is_source, is_target, lies_inside, shares_a_source};
 pub use ports::{doubled, exposed, exposes, inside, published, reached, Reach};
 pub use record::Fields;
 pub use shape::Shape;
+pub use started::{LONGEST_ARG, MOST_ARGS};
 pub use user::{IdVariables, UserMode, UserModeName, UserModeWritten};
 use values::{narrowed, unshown};
 pub use values::{
@@ -195,6 +199,15 @@ impl Posture {
     }
 }
 
+/// What reaches a service beside the ports it publishes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reached {
+    /// Whether it speaks a capability contract.
+    pub speaks: bool,
+    /// Whether it declares the tier it binds to.
+    pub binds: bool,
+}
+
 /// One service's container fields, borrowed from whichever manifest declares them.
 #[derive(Debug, Clone, Copy)]
 pub struct Container<'a> {
@@ -244,8 +257,12 @@ pub struct Container<'a> {
     pub hostname: Option<&'a str>,
     /// The capabilities it provides.
     pub provides: &'a [String],
-    /// Whether it speaks a capability contract.
-    pub speaks: bool,
+    /// What reaches it beside the ports it publishes.
+    pub reached: Reached,
+    /// The arguments handed to its image's own entrypoint, where it declares them.
+    pub args: Option<&'a [String]>,
+    /// When it runs, where it is a run-and-exit service.
+    pub schedule: Option<&'a crate::schedule::Schedule>,
     /// Each kernel capability an earlier format granted it.
     pub grants: &'a [String],
     /// Each service an earlier format started before it.
@@ -262,7 +279,7 @@ impl Container<'_> {
     /// Who it runs as, the declared mode or the one its kind requires.
     #[must_use]
     pub fn user(&self) -> UserMode {
-        UserMode::of(self.user_mode, self.speaks, self.posture)
+        UserMode::of(self.user_mode, self.reached.speaks, self.posture)
     }
 
     /// Every rule its fields break, each as where and what.
@@ -276,6 +293,8 @@ impl Container<'_> {
         self.held(&mut found);
         self.routed(&mut found);
         self.retired(&mut found);
+        self.started(&mut found);
+        self.timed(&mut found);
         if let Some(wrong) = self.hostname.and_then(named::wrong) {
             found.push((self.at(named::FIELD), wrong));
         }
@@ -305,6 +324,30 @@ impl Container<'_> {
         }
     }
 
+    /// Each rule the arguments it is started with break.
+    fn started(&self, found: &mut Vec<(String, String)>) {
+        let Some(args) = self.args else {
+            return;
+        };
+        for (entry, what) in started::unfit_args(args) {
+            let field = entry.map_or_else(
+                || started::FIELD.to_owned(),
+                |at| format!("{}[{at}]", started::FIELD),
+            );
+            found.push((self.at(&field), what));
+        }
+    }
+
+    /// Each rule its schedule breaks, where it is a run-and-exit service.
+    fn timed(&self, found: &mut Vec<(String, String)>) {
+        let Some(schedule) = self.schedule else {
+            return;
+        };
+        for (part, what) in timed::untimed(self, schedule) {
+            found.push((self.at(&format!("{}{part}", timed::FIELD)), what));
+        }
+    }
+
     fn at(&self, field: &str) -> String {
         format!("service {}.{field}", self.id)
     }
@@ -323,95 +366,6 @@ impl Container<'_> {
             }
             seen.push(port);
         }
-    }
-
-    fn placed(&self, found: &mut Vec<(String, String)>) {
-        if let Some(path) = self.config_path {
-            if let Some(wrong) = target(path, true) {
-                found.push((self.at("config_path"), format!("{path} {wrong}")));
-            }
-        }
-    }
-
-    fn mounted(&self, found: &mut Vec<(String, String)>) {
-        let mut targets = vec![self.configuration()];
-        for (index, mount) in self.mounts.iter().enumerate() {
-            let at = self.at(&format!("mount {}", mount.to));
-            if shares_a_source(self.mounts, index) {
-                found.push((
-                    at.clone(),
-                    format!("{} is the source of another of its mounts", mount.from),
-                ));
-            }
-            if !is_source(&mount.from) {
-                found.push((
-                    at.clone(),
-                    format!(
-                        "{} is not a relative path inside its own mount tree",
-                        mount.from
-                    ),
-                ));
-            }
-            self.landed(at.clone(), &mount.to, &mut targets, found);
-            if let Some(outer) = self
-                .mounts
-                .iter()
-                .find(|other| lies_inside(&mount.from, &other.from))
-            {
-                found.push((
-                    at,
-                    format!(
-                        "{} lies inside {}, another of its sources",
-                        mount.from, outer.from
-                    ),
-                ));
-            }
-        }
-        for path in self.tmpfs {
-            self.landed(self.at(&format!("tmpfs {path}")), path, &mut targets, found);
-        }
-        if let Some(path) = self.shares_config {
-            let at = self.at("shares_config");
-            if self.fronts.is_none() {
-                found.push((
-                    at.clone(),
-                    "shares the configuration of the service it fronts, and fronts none".to_owned(),
-                ));
-            }
-            self.landed(at, path, &mut targets, found);
-        }
-        if let Some(certificate) = self.certificate {
-            found.extend(
-                certificate
-                    .broken(self.provides)
-                    .into_iter()
-                    .map(|wrong| (self.at("certificate"), wrong)),
-            );
-        }
-        for path in self.rebuilt {
-            if !is_source(path) {
-                found.push((
-                    self.at(&format!("rebuilt {path}")),
-                    format!("{path} is not a relative path beneath its configuration directory"),
-                ));
-            }
-        }
-    }
-
-    fn landed<'a>(
-        &self,
-        at: String,
-        to: &'a str,
-        targets: &mut Vec<&'a str>,
-        found: &mut Vec<(String, String)>,
-    ) {
-        if let Some(wrong) = target(to, self.takes_data) {
-            found.push((at.clone(), format!("{to} {wrong}")));
-        }
-        if targets.contains(&to) {
-            found.push((at, format!("{to} is the target of another mount")));
-        }
-        targets.push(to);
     }
 
     fn environed(&self, found: &mut Vec<(String, String)>) {
@@ -485,17 +439,23 @@ impl Container<'_> {
     }
 
     fn owns(&self, setting: &str) -> bool {
-        PUBLISHED.contains(&setting)
-            || setting
-                .split_once(NAMESPACED)
-                .is_some_and(|(space, name)| space == self.namespace && !name.is_empty())
+        PUBLISHED.contains(&setting) || self.namespaced(setting)
+    }
+
+    /// Whether `setting` is written `<namespace>:<name>` in its own namespace, with a name.
+    fn namespaced(&self, setting: &str) -> bool {
+        setting
+            .split_once(NAMESPACED)
+            .is_some_and(|(space, name)| space == self.namespace && !name.is_empty())
     }
 
     fn held(&self, found: &mut Vec<(String, String)>) {
         if let Some(variables) = self.user_mode.and_then(UserMode::ids_in) {
             self.named_ids(variables, found);
         }
-        if (self.speaks || self.posture == Posture::Confined) && self.user() != UserMode::Uid {
+        if (self.reached.speaks || self.posture == Posture::Confined)
+            && self.user() != UserMode::Uid
+        {
             found.push((
                 self.at("user_mode"),
                 "must be uid for a service that speaks a contract or is confined".to_owned(),

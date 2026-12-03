@@ -4,20 +4,21 @@ use super::{all, checked, named, reading};
 #[test]
 fn only_a_service_declaring_a_schedule_is_a_run_and_exit_one() {
     let installed = installed(&[("configarr", Some("@daily")), ("kept", None)]);
-    let found = all(&installed);
+    let found = all(None, &installed);
     let [one] = found.as_slice() else {
         unreachable!("one scheduled: {found:?}");
     };
     assert_eq!(one.service, "configarr");
     assert_eq!(one.check(), "services.scheduled.configarr");
-    assert!(named(&installed, "kept").is_none());
-    assert!(named(&installed, "configarr").is_some());
+    assert!(named(all(None, &installed), "kept").is_none());
+    assert!(named(all(None, &installed), "configarr").is_some());
 }
 
 #[test]
 fn the_setting_names_the_times_and_the_default_stands_in_for_none() {
     let installed = installed(&[("configarr", Some("@daily"))]);
-    let one = named(&installed, "configarr").unwrap_or_else(|| unreachable!("scheduled"));
+    let one =
+        named(all(None, &installed), "configarr").unwrap_or_else(|| unreachable!("scheduled"));
     let daily = lemonfiber_manifest::schedule::Cron::parse("@daily");
     let hourly = lemonfiber_manifest::schedule::Cron::parse("0 * * * *");
     assert_eq!(one.times(&|_| None), daily);
@@ -28,13 +29,62 @@ fn the_setting_names_the_times_and_the_default_stands_in_for_none() {
 
 #[test]
 fn a_setting_is_traced_to_the_service_whose_schedule_reads_it() {
-    let found = all(&installed(&[("configarr", Some("@daily"))]));
+    let found = all(None, &installed(&[("configarr", Some("@daily"))]));
     assert_eq!(
         reading(&found, SETTING).map(|one| one.service.as_str()),
         Some("configarr")
     );
     assert!(reading(&found, "configarr:other").is_none());
     assert_eq!(checked("x"), "services.scheduled.x");
+}
+
+#[test]
+fn a_stack_service_the_project_writes_is_listed_before_the_installed_ones_as_it_declares() {
+    let Ok(mut stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        unreachable!("the embedded stack parses");
+    };
+    let timed = |setting: &str| {
+        Some(lemonfiber_manifest::schedule::Schedule {
+            setting: setting.to_owned(),
+            default: "@hourly".to_owned(),
+        })
+    };
+    let (Some(first), Some(second)) = (
+        stack.services.first().cloned(),
+        stack.services.get(1).cloned(),
+    ) else {
+        unreachable!("the embedded stack runs two services");
+    };
+    for service in &mut stack.services {
+        service.schedule = None;
+        if service.id == first.id {
+            service.schedule = timed("first:schedule");
+        }
+        if service.id == second.id {
+            service.schedule = timed("second:schedule");
+            service.host_managed = true;
+        }
+    }
+    let installed = installed(&[("configarr", Some("@daily"))]);
+
+    let found = all(Some(&stack), &installed);
+    let listed: Vec<(&str, &str)> = found
+        .iter()
+        .map(|one| (one.service.as_str(), one.name.as_str()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (first.id.as_str(), first.name.as_str()),
+            ("configarr", "configarr")
+        ]
+    );
+    assert_eq!(
+        named(all(Some(&stack), &installed), &first.id).map(|one| one.schedule),
+        timed("first:schedule")
+    );
+    assert!(named(all(Some(&stack), &installed), &second.id).is_none());
+    assert_eq!(all(Some(&stack), &[]).len(), 1);
 }
 
 fn ran(exit: Option<i32>, log: &[&str]) -> super::ScheduledRun {
@@ -72,7 +122,8 @@ fn a_run_that_did_not_exit_zero_says_how_and_its_last_lines_in_the_detail_alone(
 #[test]
 fn a_setting_naming_no_time_says_which() {
     let installed = installed(&[("configarr", Some("@daily"))]);
-    let one = named(&installed, "configarr").unwrap_or_else(|| unreachable!("scheduled"));
+    let one =
+        named(all(None, &installed), "configarr").unwrap_or_else(|| unreachable!("scheduled"));
     let timeless = super::timeless(&one);
     assert!(timeless.summary.contains(SETTING), "{timeless:?}");
     assert!(timeless.summary.starts_with("configarr"), "{timeless:?}");

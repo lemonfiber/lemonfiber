@@ -262,8 +262,9 @@ pub fn survey_beside(
     whole
 }
 
-/// What every service the stack declares is doing, and every service `beside` it under an
-/// id the stack does not declare, worst first.
+/// What every service the stack declares is doing but each that runs only at the times
+/// its schedule names, which no start brings up and which is read as its runs left it,
+/// and every service `beside` it under an id the stack does not declare, worst first.
 fn surveyed(
     manifest: &Manifest,
     beside: &[Profiled],
@@ -279,6 +280,7 @@ fn surveyed(
     let mut services: Vec<Service> = manifest
         .services
         .iter()
+        .filter(|service| service.schedule.is_none())
         .map(|service| Service {
             id: service.id.clone(),
             name: service.name.clone(),

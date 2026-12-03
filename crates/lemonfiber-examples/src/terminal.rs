@@ -49,11 +49,7 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         .with_asking(Typing::answering_each(vec![another_password()]));
     for command in every_command() {
         let answered = dispatch(command, &ctx).await;
-        seen.answered(
-            answered
-                .ok()
-                .and_then(|outcome| world.read(outcome.envelope().to_json())),
-        );
+        seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     }
     Some(())
 }

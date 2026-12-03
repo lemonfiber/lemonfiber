@@ -29,9 +29,18 @@ use std::path::Path;
 use lemonfiber_api::contract::example::{Acted, Examples};
 use serde_json::{Map, Value};
 
+use crate::world::World;
+
+/// Why nothing was gathered where no runtime could be built to gather in.
+const NO_RUNTIME: &str = "no runtime could be built to gather the examples in";
+
 /// Every example a run against the fakes answered with.
-#[must_use]
-pub fn gathered() -> Examples {
+///
+/// # Errors
+///
+/// Each step of the run that stopped short and each command that answered with a
+/// problem or with what does not read as JSON, so that no example goes missing unseen.
+pub fn gathered() -> Result<Examples, Vec<String>> {
     let _alone = std::fs::create_dir_all(world::ROOT)
         .and_then(|()| File::create(Path::new(world::ROOT).with_extension("lock")))
         .and_then(|held| held.lock().map(|()| held));
@@ -39,26 +48,44 @@ pub fn gathered() -> Examples {
         .enable_all()
         .start_paused(true)
         .build()
-        .ok()
-        .and_then(|runtime| runtime.block_on(gather()))
-        .unwrap_or_default()
+        .map_or(Err(vec![NO_RUNTIME.to_owned()]), |runtime| {
+            runtime.block_on(gather())
+        })
 }
 
 /// The reads first, so a kind a read answers is exemplified by that read, then the
 /// routes beside them, then the actions and what their work came to.
-async fn gather() -> Option<Examples> {
+async fn gather() -> Result<Examples, Vec<String>> {
     let mut seen = Seen::default();
-    asked::every(&mut seen).await?;
-    beside::every(&mut seen).await?;
-    devices::every(&mut seen).await?;
-    coded::every(&mut seen).await?;
-    acted::every(&mut seen).await?;
-    authoring::every(&mut seen).await?;
-    terminal::every(&mut seen).await?;
-    standing::every(&mut seen).await?;
-    caller::every(&mut seen).await?;
-    surfacing::every(&mut seen).await?;
-    Some(seen.examples)
+    let steps = [
+        ("the reads", asked::every(&mut seen).await),
+        ("the routes beside them", beside::every(&mut seen).await),
+        ("the devices", devices::every(&mut seen).await),
+        ("the codes", coded::every(&mut seen).await),
+        ("the actions", acted::every(&mut seen).await),
+        ("the authoring questions", authoring::every(&mut seen).await),
+        ("the terminal", terminal::every(&mut seen).await),
+        ("the standing", standing::every(&mut seen).await),
+        ("the caller", caller::every(&mut seen).await),
+        ("the surfacing", surfacing::every(&mut seen).await),
+    ];
+    finished(seen, &steps)
+}
+
+/// What `seen` kept, or what kept any example from being kept: each fault it met, and
+/// each of `steps` that stopped short.
+fn finished(mut seen: Seen, steps: &[(&str, Option<()>)]) -> Result<Examples, Vec<String>> {
+    seen.faults.extend(
+        steps
+            .iter()
+            .filter(|(_, done)| done.is_none())
+            .map(|(step, _)| format!("{step} stopped short")),
+    );
+    if seen.faults.is_empty() {
+        Ok(seen.examples)
+    } else {
+        Err(seen.faults)
+    }
 }
 
 /// What gathering has kept so far.
@@ -66,6 +93,8 @@ async fn gather() -> Option<Examples> {
 pub(crate) struct Seen {
     /// The first envelope of each kind, and each action as it was taken.
     examples: Examples,
+    /// What kept an example from being kept.
+    faults: Vec<String>,
 }
 
 impl Seen {
@@ -82,6 +111,23 @@ impl Seen {
         }
     }
 
+    /// What a command `answered` as its kind's example, where that kind has none yet, or
+    /// why it is none kept as a fault.
+    pub(crate) fn dispatched<E: std::fmt::Debug>(
+        &mut self,
+        world: &World,
+        answered: Result<Option<String>, E>,
+    ) {
+        let named = world.root().display();
+        match answered.map(|said| world.read(said)) {
+            Ok(Some(envelope)) => self.answered([envelope]),
+            Ok(None) => self
+                .faults
+                .push(format!("{named} answered what does not read as JSON")),
+            Err(problem) => self.faults.push(format!("{named} answered {problem:?}")),
+        }
+    }
+
     /// `action` as it was sent with `arguments` and what it answered.
     pub(crate) fn acted(&mut self, action: &str, arguments: Map<String, Value>, answered: Value) {
         self.examples.actions.insert(
@@ -93,3 +139,6 @@ impl Seen {
         );
     }
 }
+
+#[cfg(test)]
+mod tests;

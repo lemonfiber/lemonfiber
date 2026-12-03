@@ -38,9 +38,11 @@ fn committed() -> Files {
 /// The directory this build writes, its examples gathered by the harness, with whatever
 /// kept it from being written.
 fn gathered() -> Files {
+    let examples = lemonfiber_examples::gathered();
+    assert_eq!(examples.as_ref().err(), None, "every example is gathered");
     directory(
         &Contract::describe()
-            .with_examples(lemonfiber_examples::gathered())
+            .with_examples(examples.unwrap_or_default())
             .with_household_words(lemonfiber_fixtures::unhoused::published()),
     )
 }

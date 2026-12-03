@@ -48,7 +48,7 @@ pub(crate) const TABLE: [Legacy; 13] = [
     setting!(VPN_PORT_FORWARDING_KEY, "gluetun:port-forwarding"),
     setting!("FLARESOLVERR_LOG_LEVEL", "flaresolverr:log-level"),
     setting!("SEERR_LOG_LEVEL", "seerr:log-level"),
-    setting!("RECYCLARR_CRON", "recyclarr:cron"),
+    setting!("RECYCLARR_CRON", "recyclarr:schedule"),
     setting!("UMASK", "unpackerr:umask"),
     setting!("HOMEPAGE_ALLOWED_HOSTS", "homepage:allowed-hosts"),
     setting!(DOMAIN_KEY, DOMAIN),

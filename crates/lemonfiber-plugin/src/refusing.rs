@@ -48,10 +48,8 @@ mod reaching;
 mod readable;
 mod recipes;
 mod replacing;
-mod scheduling;
 mod shaping;
 mod speaking;
-mod starting;
 mod stopping;
 
 pub use installing::uninstallable;
@@ -107,7 +105,6 @@ pub fn refusals(manifest: &Manifest, occupied: &[&str]) -> Vec<Violation> {
     readable::readable(manifest, &mut found);
     earlier::named(manifest, &mut found);
     choosing::chosen(manifest, &mut found);
-    scheduling::scheduled(manifest, &mut found);
     found
 }
 
@@ -217,7 +214,6 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
         replacing::replaced(service, found);
-        starting::started(service, found);
         minting::handed(manifest, service, found);
     }
 }

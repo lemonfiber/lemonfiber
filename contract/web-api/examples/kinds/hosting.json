@@ -33,6 +33,16 @@
         "output": null,
         "runs": null,
         "standing": "not-hosted"
+      },
+      {
+        "command": "lemonfiber run recyclarr",
+        "definition": null,
+        "guarantees": "runs recyclarr at the times its schedule names",
+        "missing": null,
+        "name": "run-recyclarr",
+        "output": null,
+        "runs": null,
+        "standing": "not-hosted"
       }
     ],
     "instruction": null,

@@ -4,7 +4,7 @@ use std::time::Duration;
 use lemonfiber_fixtures::ports::{Stopped, Ticking};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{kept_for, owe, records, run, standing, started, DOWN, RUNNING, TIMELESS};
+use super::{kept_for, owe, records, run, standing, started, DOWN, RUNNING, TIMELESS, UNCHOSEN};
 use crate::app::Ctx;
 use crate::error::codes::host::NOT_SCHEDULED;
 use crate::instant::MINUTE;
@@ -369,10 +369,15 @@ async fn each_run_and_exit_service_stands_as_its_last_run_left_it() {
 
     let found = standing(&ctx, &scheduled, &containers).await;
 
-    let [one] = found.as_slice() else {
-        unreachable!("one run-and-exit service: {found:?}");
+    let listed: Vec<&str> = found.iter().map(|one| one.id.as_str()).collect();
+    let owed: Vec<String> = crate::scheduled::of(&ctx, &scheduled)
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    assert_eq!(listed, owed);
+    let Some(one) = found.iter().find(|one| one.id == "configarr") else {
+        unreachable!("the plugin's run-and-exit service: {found:?}");
     };
-    assert_eq!(one.id, "configarr");
     assert!(one.running);
     assert!(!one.fired);
     assert!(!one.healthy());
@@ -439,8 +444,13 @@ async fn a_run_and_exit_service_whose_job_this_machine_fires_reads_fired() {
 
     let found = standing(&ctx, &scheduled, &containers).await;
 
-    assert!(found.iter().all(|one| one.fired), "{found:?}");
-    assert_eq!(found.len(), 1);
+    let fired: Vec<&str> = found
+        .iter()
+        .filter(|one| one.fired)
+        .map(|one| one.id.as_str())
+        .collect();
+    assert_eq!(fired, ["configarr"], "{found:?}");
+    assert_eq!(found.len(), crate::scheduled::of(&ctx, &scheduled).len());
 }
 
 #[tokio::test]
@@ -466,6 +476,128 @@ async fn a_run_and_exit_services_container_is_no_stranger_and_any_other_is() {
         .collect();
     assert!(strangers.contains(&"whoever"), "{strangers:?}");
     assert!(!strangers.contains(&"configarr"), "{strangers:?}");
+}
+
+/// The form a test's plugin joins, which holds the stack's own run-and-exit service too.
+const JOINED: &str = "auto";
+
+/// The register beneath `scratch` holding the plugin of [`holding`] joining only
+/// [`JOINED`].
+fn joining(scratch: &Scratch) -> Vec<crate::plugin::Installed> {
+    let mut plugins = installed(&[("configarr", Some("* * * * *"))]);
+    for one in &mut plugins {
+        one.forms = vec![JOINED.to_owned()];
+    }
+    let register = serde_json::json!({ "installed": plugins });
+    let _ = std::fs::write(
+        scratch
+            .path()
+            .join("config")
+            .join(crate::config::paths::PLUGINS),
+        register.to_string(),
+    );
+    plugins
+}
+
+/// `forms` recorded as what the stack's last start ran.
+fn last_ran(ctx: &Ctx, forms: &[&str]) {
+    let mut returning = crate::autostart::run::load(ctx);
+    returning.started(
+        &forms
+            .iter()
+            .map(|form| (*form).to_owned())
+            .collect::<Vec<_>>(),
+    );
+    crate::autostart::run::save(ctx, &returning);
+}
+
+/// What `service`'s next minute looks at: the minute before this one its last.
+fn a_minute_on(ctx: &Ctx, service: &str) {
+    let kept = Kept {
+        considered: Some(crate::scheduled::fires::minute_of(ctx.stamp()).earlier(MINUTE)),
+        ..kept_for(ctx, service)
+    };
+    kept::write(&directory(ctx), service, &kept)
+        .unwrap_or_else(|why| unreachable!("written: {why:?}"));
+}
+
+#[tokio::test]
+async fn a_run_and_exit_service_in_no_form_the_last_start_ran_is_never_fired_until_one_is() {
+    let scratch = Scratch::new("unchosen");
+    let (ctx, runner) = holding(&scratch, "* * * * *", true, spoke(""));
+    let plugins = joining(&scratch);
+    last_ran(&ctx, &["search"]);
+    owe(&ctx, &plugins, None);
+    let services = ["recyclarr", "configarr"];
+
+    for service in services {
+        let report = run(&ctx, service, false)
+            .await
+            .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+        assert_eq!(report.held.as_deref(), Some(UNCHOSEN), "{service}");
+        let kept = kept_for(&ctx, service);
+        assert!(!kept.owed, "{service}");
+        assert_eq!(
+            kept.considered,
+            Some(crate::scheduled::fires::minute_of(ctx.stamp()))
+        );
+    }
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+
+    last_ran(&ctx, &[JOINED]);
+    for service in services {
+        a_minute_on(&ctx, service);
+        let report = run(&ctx, service, false)
+            .await
+            .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+        assert!(report.ran.is_some(), "{service}: {report:?}");
+    }
+    assert_eq!(runner.seen().len(), services.len());
+
+    last_ran(&ctx, &["search"]);
+    for service in services {
+        a_minute_on(&ctx, service);
+        let report = run(&ctx, service, false)
+            .await
+            .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+        assert_eq!(report.held.as_deref(), Some(UNCHOSEN), "{service}");
+    }
+    assert_eq!(runner.seen().len(), services.len());
+}
+
+#[tokio::test]
+async fn a_run_asked_for_now_runs_in_a_form_the_last_start_did_not_run() {
+    let scratch = Scratch::new("unchosen-now");
+    let (ctx, runner) = holding(&scratch, "@daily", true, spoke(""));
+    let _ = joining(&scratch);
+    last_ran(&ctx, &["search"]);
+
+    let report = run(&ctx, "configarr", true)
+        .await
+        .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+
+    assert!(report.ran.is_some(), "{report:?}");
+    assert!(ran_once(&runner), "{:?}", runner.seen());
+}
+
+#[tokio::test]
+async fn a_rehearsed_minute_in_a_form_the_last_start_did_not_run_records_nothing() {
+    let scratch = Scratch::new("unchosen-rehearsed");
+    let (ctx, runner) = holding(&scratch, "* * * * *", true, spoke(""));
+    let plugins = joining(&scratch);
+    last_ran(&ctx, &["search"]);
+    owe(&ctx, &plugins, None);
+    let before = kept_for(&ctx, "configarr");
+
+    let report = run(&ctx.clone().rehearsing(), "configarr", false)
+        .await
+        .unwrap_or_else(|why| unreachable!("looked at: {why:?}"));
+
+    assert_eq!(report.held.as_deref(), Some(UNCHOSEN));
+    assert!(report.rehearsed);
+    assert_eq!(kept_for(&ctx, "configarr"), before);
+    assert!(before.owed);
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
 mod now;

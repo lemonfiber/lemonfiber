@@ -5,6 +5,9 @@ pub(crate) mod fires;
 pub mod kept;
 
 use lemonfiber_manifest::schedule::{Cron, Schedule};
+use lemonfiber_manifest::Manifest;
+
+use crate::app::Ctx;
 
 use crate::condition::Fault;
 use crate::error::codes::host::SCHEDULED_RUN_FAILED;
@@ -16,11 +19,16 @@ use kept::ScheduledRun;
 /// The check a run-and-exit service's last run is filed under, before the service's id.
 pub const CHECK: &str = "services.scheduled.";
 
-/// One installed run-and-exit service and the schedule its plugin declared for it.
+/// One run-and-exit service, the stack's own or an installed plugin's, and the schedule it
+/// declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Scheduled {
     /// Its id, which is its Compose service name.
     pub(crate) service: String,
+    /// What the operator knows it as.
+    pub(crate) name: String,
+    /// The Compose profile it sits in, which says the forms it runs with.
+    pub(crate) profile: String,
     /// The setting naming its times, and the times where the setting holds none.
     pub(crate) schedule: Schedule,
 }
@@ -59,35 +67,56 @@ pub(crate) fn checked(service: &str) -> String {
     format!("{CHECK}{service}")
 }
 
-/// Every installed run-and-exit service, in the order the register lists them.
-pub(crate) fn all(installed: &[Installed]) -> Vec<Scheduled> {
-    installed
-        .iter()
-        .flat_map(|one| &one.services)
-        .filter_map(|placed| {
+/// Every run-and-exit service: each the project writes of the stack's own in `stack`, in
+/// the order it declares them, then each of `installed` in the order the register lists
+/// them.
+pub(crate) fn all(stack: Option<&Manifest>, installed: &[Installed]) -> Vec<Scheduled> {
+    let own = stack
+        .into_iter()
+        .flat_map(|manifest| crate::project::written(manifest, installed))
+        .filter_map(|service| {
+            service.schedule.as_ref().map(|schedule| Scheduled {
+                service: service.id.clone(),
+                name: service.name.clone(),
+                profile: service.profile.clone(),
+                schedule: schedule.clone(),
+            })
+        });
+    let theirs = installed.iter().flat_map(|one| {
+        let profile = crate::plugin::profile_of(one);
+        one.services.iter().filter_map(move |placed| {
             placed.fields.schedule.as_ref().map(|schedule| Scheduled {
                 service: placed.service.clone(),
+                name: placed.called().to_owned(),
+                profile: profile.clone(),
                 schedule: schedule.clone(),
             })
         })
-        .collect()
+    });
+    own.chain(theirs).collect()
+}
+
+/// Every run-and-exit service of the stack `ctx` reads and of `installed`.
+pub(crate) fn of(ctx: &Ctx, installed: &[Installed]) -> Vec<Scheduled> {
+    all(
+        ctx.stack.checked_manifest(ctx.today()).ok().as_ref(),
+        installed,
+    )
 }
 
 /// Every run-and-exit service of `was` that `would` no longer runs on a schedule.
 pub(crate) fn dropped(was: &Installed, would: &Installed) -> Vec<String> {
-    let staying = all(std::slice::from_ref(would));
-    all(std::slice::from_ref(was))
+    let staying = all(None, std::slice::from_ref(would));
+    all(None, std::slice::from_ref(was))
         .into_iter()
         .map(|one| one.service)
         .filter(|service| !staying.iter().any(|one| one.service == *service))
         .collect()
 }
 
-/// The installed run-and-exit service `service` names, where it names one.
-pub(crate) fn named(installed: &[Installed], service: &str) -> Option<Scheduled> {
-    all(installed)
-        .into_iter()
-        .find(|one| one.service == service)
+/// The run-and-exit service of `scheduled` that `service` names, where it names one.
+pub(crate) fn named(scheduled: Vec<Scheduled>, service: &str) -> Option<Scheduled> {
+    scheduled.into_iter().find(|one| one.service == service)
 }
 
 /// The service whose schedule reads `setting`, where one does.

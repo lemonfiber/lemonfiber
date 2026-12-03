@@ -31,7 +31,16 @@
     },
     "filtered": [],
     "forms": [],
-    "scheduled": [],
+    "scheduled": [
+      {
+        "fired": false,
+        "health": "not-run",
+        "id": "recyclarr",
+        "name": "Recyclarr",
+        "running": false,
+        "skipped": 0
+      }
+    ],
     "services": [
       {
         "criticality": "enhancing",
@@ -163,17 +172,6 @@
         "id": "nzbhydra2",
         "name": "NZBHydra2",
         "profile": "search",
-        "state": "absent"
-      },
-      {
-        "criticality": "enhancing",
-        "depends_on": [],
-        "describes": "Keeps quality settings in line with community guidance",
-        "exit": null,
-        "forms": [],
-        "id": "recyclarr",
-        "name": "Recyclarr",
-        "profile": "tuning",
         "state": "absent"
       },
       {

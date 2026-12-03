@@ -270,6 +270,31 @@
         }
       },
       {
+        "category": "services",
+        "check": "services.scheduled.recyclarr",
+        "onset": 1893456000,
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "A service run on a schedule",
+        "verdict": {
+          "cause": null,
+          "code": "HOST-8",
+          "detail": null,
+          "meaning": "This machine's scheduler holds no job for recyclarr, so what it runs to do is not being done.",
+          "outcome": "warn",
+          "remedies": [
+            {
+              "action": "Read what this machine keeps running, which says why",
+              "detail": "lemonfiber hosting"
+            }
+          ],
+          "severity": "warning",
+          "state": "actionable",
+          "summary": "Nothing on this machine runs recyclarr at its times"
+        }
+      },
+      {
         "category": "config",
         "check": "config.claimed",
         "origin": {

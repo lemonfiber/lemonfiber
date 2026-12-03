@@ -24,6 +24,10 @@ const RUNNING: &str = "a run of it is still going, which accounts for this minut
 /// Why nothing was looked at while the stack is down.
 const DOWN: &str = "the stack is not running, so it runs once when the stack next starts";
 
+/// Why nothing was run where it sits in no form the stack's last start ran.
+const UNCHOSEN: &str =
+    "it sits in no form the stack's last start ran, so it runs once a form holding it is started";
+
 /// Why nothing was looked at where its setting names no time.
 const TIMELESS: &str = "its schedule setting names no time it runs at";
 
@@ -37,7 +41,9 @@ pub(crate) async fn run(ctx: &Ctx, service: &str, now: bool) -> Result<RunReport
     let directory =
         records(ctx).ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))?;
     let register = super::plugins::read(ctx)?;
-    let Some(scheduled) = crate::scheduled::named(register.installed(), service) else {
+    let Some(scheduled) =
+        crate::scheduled::named(crate::scheduled::of(ctx, register.installed()), service)
+    else {
         return Err(Box::new(not_scheduled(service)));
     };
     let held = |why: &str| Ok(report(service, ctx.dry_run, false, Some(why)));
@@ -60,6 +66,15 @@ pub(crate) async fn run(ctx: &Ctx, service: &str, now: bool) -> Result<RunReport
     };
     if !up(ctx).await {
         return held(DOWN);
+    }
+    if !now && !chosen(ctx, &scheduled) {
+        if lock.is_some() {
+            let mut kept = kept::read(&directory, service);
+            kept.owed = false;
+            kept.considered = Some(minute_of(ctx.stamp()));
+            kept::write(&directory, service, &kept)?;
+        }
+        return held(UNCHOSEN);
     }
     let holding = crate::settings::holding(ctx);
     let times = scheduled.times(&holding);
@@ -161,18 +176,17 @@ pub(crate) fn kept_standing(
     installed: &[crate::plugin::Installed],
     containers: &[crate::ports::docker::Container],
 ) -> Vec<crate::model::ScheduledService> {
-    installed
-        .iter()
-        .flat_map(|one| &one.services)
-        .filter(|placed| placed.fields.schedule.is_some())
-        .map(|placed| {
-            let kept = kept_for(ctx, &placed.service);
+    crate::scheduled::of(ctx, installed)
+        .into_iter()
+        .map(|scheduled| {
+            let kept = kept_for(ctx, &scheduled.service);
             crate::model::ScheduledService {
-                id: placed.service.clone(),
-                name: placed.called().to_owned(),
                 running: containers.iter().any(|container| {
-                    container.service == placed.service && container.lifecycle == Lifecycle::Running
+                    container.service == scheduled.service
+                        && container.lifecycle == Lifecycle::Running
                 }),
+                id: scheduled.service,
+                name: scheduled.name,
                 fired: false,
                 health: crate::model::RunHealth::of(kept.last.as_ref()),
                 last: kept.last,
@@ -212,12 +226,20 @@ pub(crate) fn owe(ctx: &Ctx, installed: &[crate::plugin::Installed], services: O
     let Some(directory) = records(ctx) else {
         return;
     };
-    let owed: Vec<String> = crate::scheduled::all(installed)
+    let owed: Vec<String> = crate::scheduled::of(ctx, installed)
         .into_iter()
         .map(|one| one.service)
         .filter(|service| services.is_none_or(|named| named.contains(service)))
         .collect();
     kept::owe(&directory, &owed);
+}
+
+/// Whether `scheduled` sits in a profile a form the stack's last start ran holds or joins,
+/// every form where that start named none.
+fn chosen(ctx: &Ctx, scheduled: &Scheduled) -> bool {
+    let returning = super::autostart::load(ctx);
+    super::engine::resolved(ctx, returning.last_run())
+        .is_ok_and(|(_, plan)| plan.profiles.contains(&scheduled.profile))
 }
 
 /// Whether the stack is running: started rather than stopped on purpose, with a

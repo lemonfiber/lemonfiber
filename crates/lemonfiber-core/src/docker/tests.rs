@@ -170,6 +170,42 @@ fn a_service_that_was_never_started_is_absent_rather_than_missing_from_the_repor
 }
 
 #[test]
+fn a_service_run_only_at_its_times_is_no_service_a_start_waits_for() {
+    let surveyed = manifest().map(|manifest| {
+        let scheduled: Vec<String> = manifest
+            .services
+            .iter()
+            .filter(|service| service.schedule.is_some())
+            .map(|service| service.id.clone())
+            .collect();
+        let profiles: Vec<String> = manifest
+            .profiles
+            .iter()
+            .map(|profile| profile.id.clone())
+            .collect();
+        let found = survey(
+            &manifest,
+            &profiles,
+            &[],
+            &Halted::default(),
+            Protocols::both(),
+        );
+        (scheduled, found)
+    });
+    let Some((scheduled, found)) = surveyed else {
+        unreachable!("the carried stack reads");
+    };
+    assert!(
+        !scheduled.is_empty(),
+        "the carried stack runs one at its times"
+    );
+    assert!(
+        found.iter().all(|service| !scheduled.contains(&service.id)),
+        "{scheduled:?}"
+    );
+}
+
+#[test]
 fn a_survey_covers_the_named_profiles_and_nothing_else() {
     let profiles = ["media".to_owned()];
     let surveyed = manifest()

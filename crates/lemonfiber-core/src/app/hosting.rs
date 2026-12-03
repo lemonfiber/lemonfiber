@@ -67,7 +67,7 @@ async fn reading(ctx: &Ctx, changed: Option<Changed>) -> HostingReport {
     let installed = super::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
-    for scheduled in crate::scheduled::all(&installed) {
+    for scheduled in crate::scheduled::of(ctx, &installed) {
         commands.push(runs(ctx, &scheduled.service).await);
     }
     HostingReport {
@@ -138,7 +138,7 @@ pub(crate) async fn runs_placed(ctx: &Ctx, installed: &[crate::plugin::Installed
     else {
         return;
     };
-    for scheduled in crate::scheduled::all(installed) {
+    for scheduled in crate::scheduled::of(ctx, installed) {
         let name = crate::scheduled::job(&scheduled.service);
         let fired = ctx
             .seams

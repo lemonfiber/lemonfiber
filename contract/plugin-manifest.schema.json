@@ -764,7 +764,8 @@
           "anyOf": [
             {"$ref": "#/$defs/Schedule"},
             {"type": "null"}
-          ]
+          ],
+          "default": null
         },
         "shape": {
           "description": "The one privileged shape lemonfiber writes for it, from a closed set.",
@@ -924,7 +925,7 @@
       "type": "object",
       "properties": {
         "default": {"description": "The times where the setting holds nothing: a five-field cron expression or one of\n`@hourly`, `@daily`, `@weekly` and `@monthly`.", "type": "string"},
-        "setting": {"description": "The setting, as `<plugin>:<name>`.", "type": "string"}
+        "setting": {"description": "The setting, as `<namespace>:<name>`: a plugin's id, or a stack service's own id.", "type": "string"}
       },
       "additionalProperties": false,
       "required": ["setting", "default"]

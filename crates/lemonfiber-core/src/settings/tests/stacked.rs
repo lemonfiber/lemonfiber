@@ -10,9 +10,21 @@ use crate::config::store;
 use crate::journal::Kind;
 use crate::settings::legacy;
 
-/// The first value the stack offers the setting `name` as a choice, where it offers any.
+/// A time a schedule setting may name.
+const A_TIME: &str = "30 4 * * 1-5";
+
+/// A time where `name` is the setting a schedule of the stack reads, and otherwise the
+/// first value the stack offers it as a choice, where it offers any.
 fn chosen(ctx: &Ctx, name: &str) -> Option<String> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    if manifest
+        .services
+        .iter()
+        .filter_map(|service| service.schedule.as_ref())
+        .any(|schedule| schedule.setting == name)
+    {
+        return Some(A_TIME.to_owned());
+    }
     let one_of = manifest
         .services
         .iter()
@@ -33,12 +45,8 @@ fn each_legacy_setting_is_filed_for_a_setting_the_stack_reads() {
     let manifest = ctx.stack.checked_manifest(ctx.today());
     let read: BTreeSet<String> = manifest
         .iter()
-        .flat_map(|manifest| manifest.services.iter())
-        .flat_map(|service| service.env.values())
-        .filter_map(|value| match value {
-            Value::Setting(setting) => Some(setting.setting.clone()),
-            _ => None,
-        })
+        .flat_map(|manifest| crate::settings::readers::readers(manifest, &[], &|_| None).settings)
+        .map(|(setting, _)| setting)
         .collect();
     for row in &legacy::TABLE {
         assert!(

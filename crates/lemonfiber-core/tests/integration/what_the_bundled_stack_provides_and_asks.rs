@@ -1,7 +1,8 @@
 //! The capabilities of the parts the bundle carries, as the embedded stack's services
 //! provide and ask them.
 //!
-//! Every part the bundle carries fills one, and the services that reach those parts ask
+//! Every part the bundle carries fills one, but one the stack runs only at the times its
+//! schedule names, which fills nothing until it moves, and the services that reach those parts ask
 //! for them: each service given a household hostname asks the proxy and each service
 //! whose dashboard panel reads it asks the dashboard, from its plugin where the bundle
 //! installs it, the request service asks the gate, and the gate and decline ask what they
@@ -49,7 +50,6 @@ fn each_part_fills_the_capability_it_is_the_bundled_claimant_of() {
     for (capability, service) in [
         ("proxy.front", "caddy"),
         ("dashboard.show", "homepage"),
-        ("quality.sync", "recyclarr"),
         ("archive.extract", "unpackerr"),
         ("stream.guard", "door"),
         ("invite.decline", "decline"),
@@ -61,6 +61,22 @@ fn each_part_fills_the_capability_it_is_the_bundled_claimant_of() {
             "{capability}"
         );
     }
+}
+
+/// A part the stack keeps running only at the times its schedule names provides nothing
+/// until it moves, so its fill stands unfilled: Recyclarr's quality sync is declared by
+/// its installed copy's adapter alone.
+#[test]
+fn a_part_the_stack_runs_at_its_times_fills_nothing_until_it_moves() {
+    let manifest = stack();
+    let scheduled: Vec<String> = manifest
+        .services
+        .iter()
+        .filter(|service| service.schedule.is_some())
+        .map(|service| service.id.clone())
+        .collect();
+    assert_eq!(scheduled, ["recyclarr"]);
+    assert_eq!(providers(&manifest, "quality.sync"), Vec::<String>::new());
 }
 
 /// Every service the household reaches by a hostname is a part the bundle installs, and

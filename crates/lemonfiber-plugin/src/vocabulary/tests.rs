@@ -46,7 +46,7 @@ fn services(text: &str) -> Vec<lemonfiber_manifest::Service> {
 #[test]
 fn a_stack_declaring_everything_publishes_every_capability_with_its_claimants() {
     let declared = services(&declaring_everything());
-    let artefact = published(&declared).ok();
+    let artefact = published(&declared, &[]).ok();
     let counted = artefact.as_ref().map(|published| {
         (
             published.vocabulary,
@@ -85,7 +85,7 @@ fn every_service_declaring_a_capability_is_named_against_it() {
             declaring_everything(),
             service("also", &[held.name])
         );
-        let claimants = published(&services(&text))
+        let claimants = published(&services(&text), &[])
             .ok()
             .and_then(|artefact| artefact.capabilities.into_iter().nth(at))
             .map(|capability| capability.declared_by);
@@ -103,12 +103,60 @@ fn every_service_declaring_a_capability_is_named_against_it() {
 fn a_capability_no_bundled_service_declares_refuses_to_be_published() {
     for held in carried() {
         let text = declaring_everything().replace(&format!("\"{}\"", held.name), "");
-        let refusal = published(&services(&text)).err().unwrap_or_default();
+        let refusal = published(&services(&text), &[]).err().unwrap_or_default();
         assert_eq!(refusal, vec![Unpublishable::Unclaimed(held.name)]);
         let said: String = refusal.iter().map(ToString::to_string).collect();
         assert!(
             said.contains(held.name),
             "the refusal names the capability: {said}"
+        );
+    }
+}
+
+/// The copy of a part the bundle installs.
+fn installed() -> Vec<crate::Manifest> {
+    crate::Manifest::from_toml(crate::refusing::tests::INSTALLABLE)
+        .into_iter()
+        .collect()
+}
+
+/// A capability no stack service declares is published where a service of a part the
+/// bundle installs declares it, naming that service once, and what else the part
+/// provides is its own plugin's rather than refused.
+#[test]
+fn a_capability_only_an_installed_parts_service_declares_is_published_naming_it() {
+    let text = declaring_everything().replace("\"media.serve\"", "");
+    let declarers = |parts: &[crate::Manifest]| {
+        published(&services(&text), parts).map(|published| {
+            published
+                .capabilities
+                .into_iter()
+                .find(|declared| declared.name == "media.serve")
+                .map(|declared| declared.declared_by)
+        })
+    };
+    let parts = installed();
+    assert_eq!(parts.len(), 1);
+    assert_eq!(declarers(&parts), Ok(Some(vec!["komga".to_owned()])));
+    let twice = [parts.clone(), parts].concat();
+    assert_eq!(declarers(&twice), Ok(Some(vec!["komga".to_owned()])));
+    assert_eq!(
+        declarers(&[]),
+        Err(vec![Unpublishable::Unclaimed("media.serve")])
+    );
+}
+
+/// A capability neither a stack service nor an installed part's service declares still
+/// fails generation.
+#[test]
+fn a_capability_no_stack_service_or_installed_part_declares_refuses_to_be_published() {
+    let parts = installed();
+    assert_eq!(parts.len(), 1);
+    for held in carried().iter().filter(|held| held.name != "media.serve") {
+        let text = declaring_everything().replace(&format!("\"{}\"", held.name), "");
+        assert_eq!(
+            published(&services(&text), &parts).err(),
+            Some(vec![Unpublishable::Unclaimed(held.name)])
         );
     }
 }
@@ -121,7 +169,7 @@ fn a_service_declaring_a_name_the_vocabulary_lacks_refuses_to_be_published() {
         declaring_everything(),
         service("odd", &["not.here"])
     );
-    let said = published(&services(&text))
+    let said = published(&services(&text), &[])
         .err()
         .unwrap_or_default()
         .first()
@@ -141,7 +189,7 @@ fn both_disagreements_are_reported_together() {
         text = text.replace(&format!("\"{}\"", held.name), "");
     }
     let text = format!("{text}{}", service("odd", &["not.here"]));
-    let refusal = published(&services(&text)).err().unwrap_or_default();
+    let refusal = published(&services(&text), &[]).err().unwrap_or_default();
     assert_eq!(refusal.len(), 2, "both of them: {refusal:?}");
 }
 
@@ -402,7 +450,7 @@ fn declaring(name: &str) -> Vec<lemonfiber_manifest::Service> {
 /// the capability and the probe.
 #[test]
 fn a_run_probe_where_the_fillers_listen_refuses_to_be_published() {
-    let refusal = publishing(LISTENING, &declaring("loud.work"))
+    let refusal = publishing(LISTENING, &declaring("loud.work"), &[])
         .err()
         .unwrap_or_default();
     assert_eq!(
@@ -423,7 +471,7 @@ fn a_run_probe_where_the_fillers_listen_refuses_to_be_published() {
 /// it is a run, answered by an exit status and the start of what it prints.
 #[test]
 fn a_run_probe_where_the_fillers_listen_on_nothing_is_published_as_a_run() {
-    let published = publishing(QUIET, &declaring("quiet.work"));
+    let published = publishing(QUIET, &declaring("quiet.work"), &[]);
     let probe = published
         .ok()
         .and_then(|published| serde_json::to_value(published.capabilities).ok())
