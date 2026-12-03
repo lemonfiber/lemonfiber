@@ -4,65 +4,19 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
+use super::super::testing::{items, stack, television_at, unmoved};
 use super::{forget_settled, settled, Library, SETTLING};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
-use crate::ports::service::{FoundItem, SubtitledItem};
-use crate::test_support::a_context;
-use crate::test_support::adapted::{answered, asked_at, refusing, taken, unavailable};
-use crate::test_support::curators::{self, curating, TELEVISION};
+use crate::ports::service::SubtitledItem;
+use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
+use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
 
 const HOUR: u64 = SETTLING.as_secs();
 
 fn ids(held: &[i64]) -> BTreeSet<i64> {
     held.iter().copied().collect()
-}
-
-fn items(held: &[i64]) -> Answer {
-    let found: Vec<FoundItem> = held
-        .iter()
-        .map(|id| FoundItem {
-            id: *id,
-            title: format!("title {id}"),
-            year: None,
-            monitored: true,
-            has_file: Some(true),
-        })
-        .collect();
-    answered(&found)
-}
-
-fn stack(name: &str) -> Ctx {
-    curators::reaching(scratch(name), &[TELEVISION, subtitles::MOVED])
-}
-
-fn unmoved(name: &str) -> Ctx {
-    curators::reaching(scratch(name), &[TELEVISION])
-}
-
-fn scratch(name: &str) -> Ctx {
-    let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named(name);
-    let dir = dir_scratch.to_path_buf();
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::create_dir_all(&dir);
-    let env = dir.join(".env");
-    let _ = std::fs::write(&env, "");
-    let mut ctx = a_context().holding(dir_scratch).build();
-    ctx.settings.env_file = Some(env);
-    ctx.settings.stack_dir = Some(dir.join("data").join("stack"));
-    ctx
-}
-
-fn television_at(ctx: &Ctx) -> (String, u16) {
-    let found = crate::seed::run::settled_fillers(ctx).and_then(|fillers| {
-        super::super::watching(&fillers)
-            .into_iter()
-            .flat_map(|one| one.curators)
-            .find_map(|(_, which, at)| (which == Kind::Tv).then(|| (at.host.clone(), at.port)))
-    });
-    assert!(found.is_some(), "the finder watches no television curator");
-    found.unwrap_or_default()
 }
 
 fn finder(watched: &(String, u16), libraries: Vec<Answer>, forgets: Vec<Answer>) -> Arc<Fake> {
@@ -261,6 +215,64 @@ async fn a_finder_speaking_no_contract_is_left_alone() {
     let ctx = unmoved("forgetting-unspoken");
     let http = finder(
         &("sonarr".to_owned(), 8989),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+
+    passes(&ctx, &http, &[1, 2, 3]).await;
+
+    assert_eq!(library_reads(&http), 0);
+    assert!(forgotten(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_finder_that_cannot_be_asked_is_left_alone() {
+    let mut ctx = stack("forgetting-finder-stopped");
+    ctx.seams.engine = Arc::new(running(&[TELEVISION]));
+    let http = finder(
+        &television_at(&ctx),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+
+    passes(&ctx, &http, &[1, 2, 3]).await;
+
+    assert_eq!(library_reads(&http), 0);
+    assert!(forgotten(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_watch_the_finder_will_not_say_forgets_nothing() {
+    let ctx = stack("forgetting-watch-refused");
+    let http = Fake::by_path(vec![
+        (operation("watching"), refusing()),
+        (operation("forget"), taken()),
+        ("", refusing()),
+    ]);
+
+    passes(&ctx, &http, &[1, 2, 3]).await;
+
+    assert_eq!(library_reads(&http), 0);
+    assert!(forgotten(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_library_that_will_not_read_forgets_nothing() {
+    let ctx = stack("forgetting-library-refused");
+    let http = finder(&television_at(&ctx), vec![refusing()], vec![taken()]);
+
+    passes(&ctx, &http, &[1, 2, 3]).await;
+
+    assert_eq!(library_reads(&http), 3);
+    assert!(forgotten(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_curator_that_cannot_be_asked_forgets_nothing() {
+    let mut ctx = stack("forgetting-curator-stopped");
+    ctx.seams.engine = Arc::new(running(&[subtitles::MOVED]));
+    let http = finder(
+        &television_at(&ctx),
         vec![items(&[1, 2]), items(&[1])],
         vec![taken()],
     );

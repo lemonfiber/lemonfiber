@@ -21,6 +21,8 @@ use crate::wiring::{Address, Filler, Fillers};
 
 mod forgetting;
 mod handing;
+#[cfg(test)]
+mod testing;
 
 pub(crate) use forgetting::forget_settled;
 
