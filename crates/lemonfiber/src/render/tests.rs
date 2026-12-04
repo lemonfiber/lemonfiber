@@ -322,6 +322,12 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Guide(lemonfiber_core::model::GuideReport::default()),
         Outcome::Tuned(lemonfiber_core::model::TunedReport::default()),
         Outcome::Play(lemonfiber_core::model::PlayReport::default()),
+        Outcome::SubtitleFlagged(lemonfiber_core::model::SubtitleFlagReport {
+            id: "f1".to_owned(),
+            language: "nl".to_owned(),
+            flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
+            rehearsed: false,
+        }),
         Outcome::Stuck(StuckReport {
             items: Vec::new(),
             incomplete: false,

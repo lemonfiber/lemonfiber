@@ -247,3 +247,22 @@ async fn a_finder_that_cannot_act_on_one_episode_or_refuses_the_flag_flags_nothi
     assert_eq!(flagged(&ctx, &http, EPISODE).await, Err(Unflagged));
     assert_eq!(asked_flags(&http).len(), 1);
 }
+
+#[tokio::test]
+async fn a_curator_with_an_answer_kept_against_it_is_not_read_again() {
+    let ctx = stack("flagging-kept");
+    let http = Finder::of(
+        &ctx,
+        Answer::reply(200, r#"{"outside":"the contract"}"#),
+        answered(&[placement("en")]),
+    )
+    .http();
+    let library = |http: &Fake| asked_at(&http.requests(), curating(TELEVISION, "library")).len();
+
+    assert_eq!(flagged(&ctx, &http, EPISODE).await, Err(Unflagged));
+    let read = library(&http);
+    assert_eq!(flagged(&ctx, &http, EPISODE).await, Err(Unflagged));
+
+    assert_eq!((read, library(&http)), (1, 1));
+    assert!(asked_placed(&http).is_empty());
+}

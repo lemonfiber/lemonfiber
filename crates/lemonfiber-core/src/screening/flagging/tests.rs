@@ -4,6 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
 use super::{referenced, Referenced};
 use crate::app::Viewing;
+use crate::error::codes::play;
 use crate::ports::media::Kind;
 use crate::ports::service::{EpisodeNumbers, Holds, Item, ItemDetail, Medium};
 use crate::screening::viewed;
@@ -192,4 +193,32 @@ async fn a_title_with_no_reference_or_no_finder_is_refused_naming_no_reason() {
             "{tag}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_flag_with_no_server_an_unknown_member_or_a_silent_server_is_refused() {
+    let unset = crate::test_support::a_context().build();
+    assert_eq!(
+        viewed(&unset, flag(TITLE, "en"))
+            .await
+            .err()
+            .map(|problem| problem.code),
+        Some(play::NOTHING_TO_PLAY_FROM)
+    );
+
+    let nobody_named = Transport::by_path(vec![(
+        media::identity("household"),
+        media::answered(&[media::member("b8e4", "Bo", true)]),
+    )]);
+    assert_eq!(
+        refusal(&nobody_named, "unknown-member", flag(TITLE, "en")).await,
+        Some(play::NOT_IN_THE_HOUSEHOLD.to_string())
+    );
+    assert!(media::served(&nobody_named.requests(), "title").is_empty());
+
+    let silent = shelf(Answer::reply(500, ""));
+    assert_eq!(
+        refusal(&silent, "silent", flag(TITLE, "en")).await,
+        Some(play::SERVER_SILENT.to_string())
+    );
 }
