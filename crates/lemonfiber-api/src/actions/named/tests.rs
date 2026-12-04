@@ -25,6 +25,7 @@ fn everything(confirm: bool) -> Arguments {
         stop: Some(true),
         pass: Some(Handed("a-pass".to_owned())),
         item_id: Some(7),
+        language: Some("nl".to_owned()),
         kind: Some("movies".to_owned()),
         unit: None,
         seasons: Vec::new(),
