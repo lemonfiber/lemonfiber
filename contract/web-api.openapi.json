@@ -31473,7 +31473,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -33053,7 +33053,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -33550,7 +33550,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -34641,7 +34641,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -34981,7 +34981,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -35462,7 +35462,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"

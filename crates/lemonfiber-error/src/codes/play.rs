@@ -257,7 +257,7 @@ codes! {
             subtitle finder watches answers no catalogue reference for the title, the finder \
             does not answer watching the curator holding it, or the finder refused the flag \
             or cannot act on one episode. The member is told none of this.",
-        remedy: "Read where the subtitle finder stands with `lemonfiber subtitles show`, and \
+        remedy: "Read where the subtitle finder stands with lemonfiber subtitles show, and \
             update the media server's, the curator's or the finder's plugin where it answers \
             no catalogue reference or cannot act on one episode.",
         household: {

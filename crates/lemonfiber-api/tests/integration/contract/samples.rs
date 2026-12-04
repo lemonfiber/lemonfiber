@@ -262,6 +262,12 @@ fn serving() -> Vec<Outcome> {
         Outcome::Guide(the_guide()),
         Outcome::Tuned(a_tune()),
         Outcome::Play(a_play()),
+        Outcome::SubtitleFlagged(lemonfiber_core::model::SubtitleFlagReport {
+            id: "0123456789abcdef0123456789abcdef".to_owned(),
+            language: "nl".to_owned(),
+            flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
+            rehearsed: false,
+        }),
         Outcome::Askable(a_search()),
         Outcome::AskableKinds(the_kinds()),
         Outcome::Asked(an_ask()),
