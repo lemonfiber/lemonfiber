@@ -43,6 +43,7 @@ pub(crate) fn samples() -> Vec<Outcome> {
     let mut every = running();
     every.extend(diagnosing());
     every.extend(serving());
+    every.extend(viewing());
     every.extend(keeping());
     every.extend(notifying::samples());
     every.extend(authoring::samples());
@@ -254,20 +255,6 @@ fn serving() -> Vec<Outcome> {
         Outcome::Household(HouseholdReport::default()),
         Outcome::Held(lemonfiber_core::model::HeldReport::default()),
         Outcome::Playing(lemonfiber_core::model::PlayingReport::default()),
-        Outcome::Title(a_title()),
-        Outcome::PartWay(lemonfiber_core::model::PartWayReport::default()),
-        Outcome::Granted(lemonfiber_core::model::GrantReport::default()),
-        Outcome::Watched(lemonfiber_core::model::WatchedReport::default()),
-        Outcome::Channels(the_channels()),
-        Outcome::Guide(the_guide()),
-        Outcome::Tuned(a_tune()),
-        Outcome::Play(a_play()),
-        Outcome::SubtitleFlagged(lemonfiber_core::model::SubtitleFlagReport {
-            id: "0123456789abcdef0123456789abcdef".to_owned(),
-            language: "nl".to_owned(),
-            flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
-            rehearsed: false,
-        }),
         Outcome::Askable(a_search()),
         Outcome::AskableKinds(the_kinds()),
         Outcome::Asked(an_ask()),
@@ -352,6 +339,21 @@ fn serving() -> Vec<Outcome> {
         Outcome::Glossary(Vocabulary {
             words: vec![a_word()],
         }),
+    ]
+}
+
+/// What a member's own client is answered with when they sit down to watch.
+fn viewing() -> Vec<Outcome> {
+    vec![
+        Outcome::Title(a_title()),
+        Outcome::PartWay(lemonfiber_core::model::PartWayReport::default()),
+        Outcome::Granted(lemonfiber_core::model::GrantReport::default()),
+        Outcome::Watched(lemonfiber_core::model::WatchedReport::default()),
+        Outcome::Channels(the_channels()),
+        Outcome::Guide(the_guide()),
+        Outcome::Tuned(a_tune()),
+        Outcome::Play(a_play()),
+        Outcome::SubtitleFlagged(a_flag()),
     ]
 }
 
@@ -561,6 +563,16 @@ fn a_title() -> lemonfiber_core::model::TitleReport {
                 }],
             }],
         }),
+        rehearsed: false,
+    }
+}
+
+/// A member's flag of a subtitle, another being looked for.
+fn a_flag() -> lemonfiber_core::model::SubtitleFlagReport {
+    lemonfiber_core::model::SubtitleFlagReport {
+        id: "0123456789abcdef0123456789abcdef".to_owned(),
+        language: "nl".to_owned(),
+        flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
         rehearsed: false,
     }
 }
