@@ -448,12 +448,12 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         secrets_file: names_a_secret(&service.env)
             .then(|| (reading.secrets_file)(&service.id))
             .flatten(),
-        command: Vec::new(),
+        command: service.args.clone().unwrap_or_default(),
         dns_search: &[],
         hostname: service.container_hostname.as_deref(),
         granted: &[],
         reaches_host: false,
-        schedule: None,
+        schedule: service.schedule.as_ref(),
     }
 }
 

@@ -333,6 +333,10 @@ fn a_core_capability_the_bundled_stack_also_claims_is_contested_and_names_everyo
         said.contains("kavita (plugin kavita)"),
         "and so is the plugin's own: {said}"
     );
+    assert!(
+        !said.contains("jellyfin-adapter"),
+        "a part the bundle installs is one claimant, named by its stack service: {said}"
+    );
 }
 
 /// Nothing asks for a namespaced capability, so there is no answer to give about

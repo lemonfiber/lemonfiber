@@ -6,7 +6,7 @@
       "name": "indexer.search",
       "summary": "Runs a search across the indexers it holds and answers with what they returned.",
       "contract": "Holds the operator's indexer accounts, accepts a search on their behalf, and answers with the releases those indexers returned. The accounts it holds, and the list of indexers they belong to, are not readable without the operator's credential.",
-      "declared_by": ["nzbhydra2", "prowlarr"],
+      "declared_by": ["nzbhydra2", "prowlarr", "nzbhydra2-adapter", "prowlarr-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -38,7 +38,7 @@
       "name": "indexer.proxy",
       "summary": "Fetches a page from an indexer that answers a browser rather than a client.",
       "contract": "Fetches a page on another service's behalf when the site it comes from challenges a plain client. It holds nothing of the operator's and is reached only from inside the stack, so it answers an anonymous caller with its own name and version.",
-      "declared_by": ["flaresolverr"],
+      "declared_by": ["flaresolverr", "flaresolverr-adapter"],
       "probes": [
         {
           "id": "identifies",
@@ -58,7 +58,7 @@
       "name": "download.usenet",
       "summary": "Takes an NZB, fetches the articles it names, and reports where the finished files are.",
       "contract": "Accepts an NZB from whatever asked for it, downloads what it names, and reports the path the finished files are at so a filer can move them. The queue and the provider account behind it are not readable without the operator's credential.",
-      "declared_by": ["sabnzbd"],
+      "declared_by": ["sabnzbd", "sabnzbd-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -90,7 +90,7 @@
       "name": "download.torrent",
       "summary": "Takes a torrent or a magnet, exchanges with peers, and reports where the finished files are.",
       "contract": "Accepts a torrent or a magnet from whatever asked for it, exchanges data with that torrent's peers, and reports the path the finished files are at. The queue is not readable without the operator's credential, and what it exchanges leaves through whatever carries its traffic rather than by a route of its own.",
-      "declared_by": ["qbittorrent"],
+      "declared_by": ["qbittorrent", "qbittorrent-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -122,7 +122,7 @@
       "name": "network.egress-guard",
       "summary": "Carries another service's traffic out through a tunnel and stops it when the tunnel drops.",
       "contract": "Carries the traffic of whatever is placed inside its network, out through a tunnel it dials, and stops carrying it the moment the tunnel is not up. It answers, from inside the stack, whether the tunnel is up — because a guard that cannot be asked is one nothing can prove is guarding.",
-      "declared_by": ["gluetun"],
+      "declared_by": ["gluetun", "gluetun-adapter"],
       "probes": [
         {
           "id": "identifies",
@@ -142,7 +142,7 @@
       "name": "library.curate",
       "summary": "Holds a wanted list for one kind of media, asks for what is missing, and files what arrives.",
       "contract": "Holds a list of what the household wants of one kind of media, asks an indexer for what is missing, hands the result to a download client, and files what arrives under the library's own naming. The wanted list is not readable without the operator's credential.",
-      "declared_by": ["bindery", "lidarr", "radarr", "sonarr"],
+      "declared_by": ["bindery", "lidarr", "radarr", "sonarr", "bindery-adapter", "lidarr-adapter", "radarr-adapter", "sonarr-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -174,7 +174,7 @@
       "name": "music.curate",
       "summary": "Looks albums and artists up by words, and takes a member's ask for one.",
       "contract": "Answers a lookup of albums or artists by words with what the catalogue holds, takes an ask for one album or artist into its wanted list at the profile it is given, and says the units it answers for. Nothing it holds is readable without the operator's credential.",
-      "declared_by": ["lidarr"],
+      "declared_by": ["lidarr", "lidarr-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -206,7 +206,7 @@
       "name": "books.curate",
       "summary": "Looks books and authors up by words, and takes a member's ask for one.",
       "contract": "Answers a lookup of books or authors by words with what the catalogue holds, takes an ask for one book or author into its wanted list at the profile it is given, and says the units it answers for. Nothing it holds is readable without the operator's credential.",
-      "declared_by": ["bindery"],
+      "declared_by": ["bindery", "bindery-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -238,7 +238,7 @@
       "name": "subtitles.fetch",
       "summary": "Finds subtitles for what is already filed and puts them beside it.",
       "contract": "Reads what the library already holds, finds subtitles for it in the languages the operator asked for, and writes them beside the media. Its own configuration and the provider accounts in it are not readable without the operator's credential.",
-      "declared_by": ["bazarr"],
+      "declared_by": ["bazarr", "bazarr-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -270,7 +270,7 @@
       "name": "media.serve",
       "summary": "Serves the filed library to a player, with its own catalogue of what it holds.",
       "contract": "Holds a catalogue of what is in the library and serves it to a player over HTTP. The catalogue is not readable without a credential — a library server that answers an anonymous caller is publishing the household's collection to every device on the network.",
-      "declared_by": ["audiobookshelf", "calibre-web-automated", "jellyfin", "navidrome"],
+      "declared_by": ["audiobookshelf", "calibre-web-automated", "jellyfin", "navidrome", "audiobookshelf-adapter", "calibre-web-automated-adapter", "jellyfin-adapter", "navidrome-adapter"],
       "probes": [
         {
           "id": "guarded",
@@ -302,7 +302,7 @@
       "name": "identity.source",
       "summary": "Answers, for the services that ask, whether a person is who they say they are.",
       "contract": "Holds the household's accounts and answers another service's question about whether a given person is one of them. It tells an anonymous caller enough to begin signing in — which server this is — and nothing about who has an account here.",
-      "declared_by": ["jellyfin"],
+      "declared_by": ["jellyfin", "jellyfin-adapter"],
       "probes": [
         {
           "id": "identifies",
@@ -334,7 +334,7 @@
       "name": "request.intake",
       "summary": "Takes a household member's request for something not yet held and hands it on.",
       "contract": "Lets a member of the household ask for something the library does not have, decides whether they may, and hands the request to whatever acquires it. Its own state is answerable to anybody; what has been requested, and by whom, is not.",
-      "declared_by": ["seerr"],
+      "declared_by": ["seerr", "seerr-adapter"],
       "probes": [
         {
           "id": "identifies",
@@ -366,7 +366,7 @@
       "name": "proxy.front",
       "summary": "Answers the household's friendly names, forwarding each to the service it names.",
       "contract": "Serves every household name in the routing table it is applied, forwarding each to the upstream the table names and serving it over TLS with the certificate the table gives it or one it obtains itself, and answers a name asked for over plain HTTP by sending the caller to HTTPS at the same name. It holds nothing of the household's beyond the table, so it answers anybody.",
-      "declared_by": ["caddy"],
+      "declared_by": ["caddy", "caddy-adapter"],
       "probes": [
         {
           "id": "redirects",
@@ -386,7 +386,7 @@
       "name": "dashboard.show",
       "summary": "Shows the household one page of the services it has, grouped, each linked.",
       "contract": "Shows the panel list it is applied: groups of entries, each with a name, an icon, a link and a description, and where given a reachability check and a widget, beside the page widgets it is given. It answers the list it shows to anybody on the household network, and no entry or widget on it reads a credential, so the page holds nothing that administers a service.",
-      "declared_by": ["homepage"],
+      "declared_by": ["homepage", "homepage-adapter"],
       "probes": [
         {
           "id": "shows",
@@ -406,7 +406,7 @@
       "name": "quality.sync",
       "summary": "Writes the quality profiles lemonfiber chooses into each curator's own configuration.",
       "contract": "Writes the quality profiles it is applied into each curator it is given, at that curator's address and with its key, on a schedule of its own, and says what it last applied. It listens on nothing: no request reaches it, so it is demonstrated by running its own program.",
-      "declared_by": ["recyclarr"],
+      "declared_by": ["recyclarr-adapter"],
       "probes": [
         {
           "id": "runs",
@@ -426,7 +426,7 @@
       "name": "archive.extract",
       "summary": "Extracts archived releases where they land and hands each back to the curator that asked for it.",
       "contract": "Watches each curator's download folder it is given, extracts the archived releases it finds there, and tells that curator, at the address and with the key it was given for it, that the extraction is ready to import. It answers what it is extracting now to anybody who asks from inside the stack, and that answer names no key.",
-      "declared_by": ["unpackerr"],
+      "declared_by": ["unpackerr", "unpackerr-adapter"],
       "probes": [
         {
           "id": "working",

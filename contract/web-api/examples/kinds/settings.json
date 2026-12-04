@@ -623,14 +623,14 @@
         "choices": null,
         "default": null,
         "environment": "RECYCLARR_CRON",
-        "name": "recyclarr:cron",
+        "name": "recyclarr:schedule",
         "readers": [
           {
             "default": "@daily",
             "met": true,
             "needs": {},
             "service": "recyclarr",
-            "variable": "CRON_SCHEDULE"
+            "variable": "schedule"
           }
         ],
         "value": null,

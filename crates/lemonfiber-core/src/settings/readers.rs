@@ -111,6 +111,9 @@ pub(crate) fn readers(
     for service in &manifest.services {
         let container = service.container();
         readers.add(container.id, container.namespace, container.env, recorded);
+        if let Some(schedule) = &service.schedule {
+            readers.timed(&service.id, schedule);
+        }
     }
     for one in installed {
         for placed in &one.services {

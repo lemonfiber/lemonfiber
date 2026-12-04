@@ -5,6 +5,8 @@ use super::{
     VOCABULARY_PATH,
 };
 use crate::doctor::Category;
+use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_contract::capabilities::quality::sync;
 
 /// What is committed at a path, read from the workspace root.
 fn committed(path: &str) -> String {
@@ -59,9 +61,72 @@ fn the_committed_extension_points_still_match_the_register() {
 #[test]
 fn a_stack_this_build_cannot_read_fails_generation() {
     assert!(matches!(
-        capabilities_of("= not toml"),
+        capabilities_of("= not toml", PINNED),
         Err(Ungenerated::Stack(_))
     ));
+}
+
+/// A copy of a part the bundle installs that is not a plugin manifest fails generation,
+/// naming the part, rather than leaving what it declares out of `declared_by`.
+#[test]
+fn a_part_whose_copy_this_build_cannot_read_fails_generation_naming_it() {
+    let unreadable: Vec<Pinned> = PINNED
+        .iter()
+        .take(1)
+        .map(|part| Pinned {
+            copy: "= not toml",
+            stage: Some(Stage::Installed),
+            ..*part
+        })
+        .collect();
+    let named: Vec<&str> = unreadable
+        .iter()
+        .map(|part| part.first_party.plugin)
+        .collect();
+    let said = capabilities_of(STACK, &unreadable)
+        .err()
+        .map(|refused| refused.to_string())
+        .unwrap_or_default();
+    assert_eq!(named.len(), 1);
+    for plugin in named {
+        assert!(
+            said.starts_with(&format!("the copy of {plugin}, which the bundle installs")),
+            "got: {said}"
+        );
+    }
+}
+
+/// The pinned parts without each part the bundle installs whose copy declares `name`.
+fn unpinned(name: &str) -> Vec<Pinned> {
+    PINNED
+        .iter()
+        .filter(|part| {
+            part.stage != Some(Stage::Installed)
+                || lemonfiber_plugin::Manifest::from_toml(part.copy).is_ok_and(|copy| {
+                    !copy
+                        .services
+                        .iter()
+                        .any(|service| service.provides.iter().any(|one| one == name))
+                })
+        })
+        .copied()
+        .collect()
+}
+
+/// A capability that only a part the bundle installs declares, as the scheduled
+/// stack service standing in for it declares nothing, is published naming that part's
+/// service.
+#[test]
+fn a_capability_only_an_installed_part_declares_is_published_naming_its_service() {
+    let declared = super::capabilities().ok().and_then(|published| {
+        published
+            .capabilities
+            .into_iter()
+            .find(|capability| capability.name == sync::CAPABILITY)
+            .map(|capability| capability.declared_by)
+    });
+    assert_eq!(declared, Some(vec!["recyclarr-adapter".to_owned()]));
+    assert!(capabilities_of(&without(sync::CAPABILITY), PINNED).is_ok());
 }
 
 /// The pinned stack with one capability taken out of every service declaring it.
@@ -116,7 +181,7 @@ fn beside(name: &str) -> String {
 fn a_capability_nothing_declares_fails_generation_by_name() {
     let mut asked = 0;
     for held in lemonfiber_plugin::vocabulary::carried() {
-        let said = capabilities_of(&without(held.name))
+        let said = capabilities_of(&without(held.name), &unpinned(held.name))
             .err()
             .map(|refused| refused.to_string())
             .unwrap_or_default();
@@ -130,13 +195,21 @@ fn a_capability_nothing_declares_fails_generation_by_name() {
     assert!(asked > 1, "the vocabulary carries more than one capability");
 }
 
-/// A bundled service declaring a name the vocabulary lacks fails generation,
-/// naming both.
+/// A stack service declaring a name the vocabulary lacks fails generation, naming
+/// both, beside each capability the stack declares.
 #[test]
 fn a_service_declaring_a_name_the_vocabulary_lacks_fails_generation_by_name() {
     let mut asked = 0;
-    for held in lemonfiber_plugin::vocabulary::carried() {
-        let said = capabilities_of(&beside(held.name))
+    let declared = |name: &str| {
+        STACK.lines().any(|line| {
+            line.trim_start().starts_with("provides = ") && line.contains(&format!("\"{name}\""))
+        })
+    };
+    for held in lemonfiber_plugin::vocabulary::carried()
+        .iter()
+        .filter(|held| declared(held.name))
+    {
+        let said = capabilities_of(&beside(held.name), PINNED)
             .err()
             .map(|refused| refused.to_string())
             .unwrap_or_default();

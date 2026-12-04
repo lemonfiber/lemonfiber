@@ -80,8 +80,12 @@ fn standing(report: &HostingReport, name: &str) -> Option<Hosting> {
 /// this list fails here by name rather than by arithmetic.
 #[tokio::test]
 async fn every_long_running_command_is_on_the_reading_whether_hosted_or_not() {
-    let report = read(&a_machine(Fake::with(Manager::Launchd)), Keeping::Read).await;
-    assert_eq!(report.commands.len(), HOSTABLE.len());
+    let ctx = a_machine(Fake::with(Manager::Launchd));
+    let report = read(&ctx, Keeping::Read).await;
+    assert_eq!(
+        report.commands.len(),
+        HOSTABLE.len() + crate::scheduled::of(&ctx, &[]).len()
+    );
     for what in HOSTABLE {
         // Bound rather than called inside the message. An argument to an assertion
         // that never fails is a line nothing ever enters, which the coverage gate
@@ -434,14 +438,13 @@ async fn what_a_definition_holds_is_carried_onto_the_reading() {
 /// and neither stands in for the other.
 #[tokio::test]
 async fn the_dispatcher_reaches_the_reading() {
-    let asked = crate::app::dispatch(
-        crate::app::Command::Hosting(Keeping::Read),
-        &a_machine(Fake::with(Manager::Launchd)),
-    )
-    .await;
+    let ctx = a_machine(Fake::with(Manager::Launchd));
+    let asked = crate::app::dispatch(crate::app::Command::Hosting(Keeping::Read), &ctx).await;
+    let scheduled = crate::scheduled::of(&ctx, &[]).len();
     assert!(matches!(
         asked,
-        Ok(crate::app::Outcome::Hosting(report)) if report.commands.len() == HOSTABLE.len()
+        Ok(crate::app::Outcome::Hosting(report))
+            if report.commands.len() == HOSTABLE.len() + scheduled
     ));
 }
 
@@ -587,10 +590,19 @@ async fn a_run_and_exit_service_is_handed_a_job_every_minute_running_it_and_list
     super::runs_placed(&ctx, &installed).await;
 
     let placed = manager.placed();
-    let [job] = placed.as_slice() else {
-        unreachable!("one job, placed once: {placed:?}");
+    let named: Vec<String> = placed.iter().map(|job| job.name.clone()).collect();
+    let owed: Vec<String> = crate::scheduled::of(&ctx, &installed)
+        .into_iter()
+        .map(|one| format!("run-{}", one.service))
+        .collect();
+    assert_eq!(named, owed, "each job placed once");
+    assert!(
+        owed.len() > 1,
+        "the stack's own beside the plugin's: {owed:?}"
+    );
+    let Some(job) = placed.iter().find(|job| job.name == "run-configarr") else {
+        unreachable!("the plugin's job is placed: {placed:?}");
     };
-    assert_eq!(job.name, "run-configarr");
     assert_eq!(
         job.arguments,
         vec!["run".to_owned(), "configarr".to_owned()]
@@ -620,7 +632,10 @@ async fn a_job_held_against_a_program_now_gone_is_placed_again() {
     );
     let (ctx, installed) = scheduling("runs-replaced", Arc::clone(&manager));
     super::runs_placed(&ctx, &installed).await;
-    assert_eq!(manager.placed().len(), 1);
+    assert_eq!(
+        manager.placed().len(),
+        crate::scheduled::of(&ctx, &installed).len()
+    );
 }
 
 #[tokio::test]

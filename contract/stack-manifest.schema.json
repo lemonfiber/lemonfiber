@@ -347,6 +347,16 @@
       "additionalProperties": false,
       "required": ["id", "removed_in", "reason"]
     },
+    "Schedule": {
+      "description": "The setting naming when a run-and-exit service runs, and the times where it holds\nnothing.",
+      "type": "object",
+      "properties": {
+        "default": {"description": "The times where the setting holds nothing: a five-field cron expression or one of\n`@hourly`, `@daily`, `@weekly` and `@monthly`.", "type": "string"},
+        "setting": {"description": "The setting, as `<namespace>:<name>`: a plugin's id, or a stack service's own id.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["setting", "default"]
+    },
     "Secret": {
       "description": "A value a service holds, declared before anything captures or enters it.",
       "type": "object",
@@ -433,6 +443,12 @@
       "description": "One container in the stack.",
       "type": "object",
       "properties": {
+        "args": {
+          "description": "The arguments handed to the image's own entrypoint, each a literal, written in\norder as the Compose `command`; absent where the image runs its own command.",
+          "type": ["array", "null"],
+          "default": null,
+          "items": {"type": "string"}
+        },
         "asks_for": {
           "description": "What it asks for out there, in the same terms.\n\nDeclared with [`Self::reaches`] or not at all: one without the other is half\nan answer, and validation refuses it by name rather than quietly using the\nhalf that is there.",
           "type": ["string", "null"],
@@ -574,6 +590,14 @@
           "type": "array",
           "default": [],
           "items": {"type": "string"}
+        },
+        "schedule": {
+          "description": "When it runs, for a run-and-exit service: run to completion at each time the\nsetting names, never kept running.",
+          "anyOf": [
+            {"$ref": "#/$defs/Schedule"},
+            {"type": "null"}
+          ],
+          "default": null
         },
         "secret": {
           "description": "The values it holds, each declared by the plugin the bundle assembles it from and\nheld in its own id's namespace. A stack directory's service declares none.",

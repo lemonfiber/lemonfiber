@@ -29,7 +29,7 @@ fn the_setting_a_schedule_reads_is_listed_with_its_service_and_default() {
 
 #[test]
 fn a_value_naming_no_time_is_refused_naming_the_service() {
-    let scheduled = crate::scheduled::all(&installed(&[("configarr", Some("@daily"))]));
+    let scheduled = crate::scheduled::all(None, &installed(&[("configarr", Some("@daily"))]));
     assert!(timed(&scheduled, SETTING, "30 4 * * 1-5").is_ok());
     assert!(timed(&scheduled, SETTING, "@weekly").is_ok());
     assert!(timed(&scheduled, SETTING, "").is_ok());

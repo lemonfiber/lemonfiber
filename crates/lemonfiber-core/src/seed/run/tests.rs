@@ -72,6 +72,8 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         shape: None,
         certificate: None,
         container_hostname: None,
+        args: None,
+        schedule: None,
         asks_for: None,
         reaches: None,
         listens: port,

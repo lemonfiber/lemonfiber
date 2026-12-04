@@ -100,7 +100,7 @@ impl Container<'_> {
                 self.port.is_some() || !self.publish.is_empty(),
                 "publishes a port",
             ),
-            (self.speaks, "speaks a contract"),
+            (self.reached.speaks, "speaks a contract"),
             (!self.provides.is_empty(), "provides a capability"),
             (
                 self.env

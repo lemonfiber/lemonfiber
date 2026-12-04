@@ -149,6 +149,7 @@ fn an_installed_part_is_embedded_as_its_copy_declares_the_service_it_takes_the_p
             .filter_map(|service| service.get("provides").and_then(Value::as_array))
             .flatten()
             .filter_map(Value::as_str)
+            .filter(|_| !declared.contains_key(lemonfiber_bundle::SCHEDULED))
             .collect();
         let embedded_provides: BTreeSet<&str> = embedded
             .get("provides")

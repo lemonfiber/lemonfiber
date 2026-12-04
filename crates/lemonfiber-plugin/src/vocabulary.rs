@@ -407,31 +407,43 @@ pub fn removed() -> &'static [Removed] {
 // other refuses — with nothing to say which is right.
 pub use lemonfiber_manifest::is_core_name;
 
-/// The vocabulary as it is published against a given set of bundled services.
+/// The vocabulary as it is published against a given set of bundled services: the
+/// stack's `services`, and the services of each of `parts`, the copies of the parts the
+/// bundle installs.
 ///
-/// `declared_by` is read out of the stack manifest rather than written beside each
-/// capability, so a bundled service that stops declaring one changes what lemonfiber
-/// publishes — and a change nobody meant shows up as a diff in a generated artefact
-/// rather than as a plugin that stopped wiring six months later.
+/// `declared_by` is read out of the stack manifest and those copies rather than written
+/// beside each capability, so a bundled service that stops declaring one changes what
+/// lemonfiber publishes — and a change nobody meant shows up as a diff in a generated
+/// artefact rather than as a plugin that stopped wiring six months later. A part's copy
+/// counts only for the capabilities this vocabulary carries: what else it provides is
+/// its own plugin's, held to the plugin's rules when it is read.
 ///
 /// # Errors
 ///
 /// Every disagreement between the two, in one pass: a capability no bundled service
-/// declares, and a name a bundled service declares that this vocabulary does not
-/// carry. Both are named, and so is a probe declared a run for a capability whose
-/// fillers listen for requests.
+/// declares, and a name a stack service declares that this vocabulary does not carry.
+/// Both are named, and so is a probe declared a run for a capability whose fillers
+/// listen for requests.
 pub fn published(
     services: &[lemonfiber_manifest::Service],
+    parts: &[crate::Manifest],
 ) -> Result<Published, Vec<Unpublishable>> {
-    publishing(CARRIED, services)
+    publishing(CARRIED, services, parts)
 }
 
 /// [`published`], over the capabilities `carried` rather than this generation's.
 fn publishing(
     carried: &'static [Capability],
     services: &[lemonfiber_manifest::Service],
+    parts: &[crate::Manifest],
 ) -> Result<Published, Vec<Unpublishable>> {
     let mut claimants: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut claimed = |held: &'static str, service: &str| {
+        let named = claimants.entry(held).or_default();
+        if !named.iter().any(|one| one == service) {
+            named.push(service.to_owned());
+        }
+    };
     let mut wrong: Vec<Unpublishable> = carried
         .iter()
         .filter(|held| held.listens)
@@ -449,14 +461,18 @@ fn publishing(
     for service in services {
         for name in &service.provides {
             match carried.iter().find(|held| held.name == name) {
-                Some(held) => claimants
-                    .entry(held.name)
-                    .or_default()
-                    .push(service.id.clone()),
+                Some(held) => claimed(held.name, &service.id),
                 None => wrong.push(Unpublishable::Uncarried {
                     service: service.id.clone(),
                     name: name.clone(),
                 }),
+            }
+        }
+    }
+    for service in parts.iter().flat_map(|part| &part.services) {
+        for name in &service.provides {
+            if let Some(held) = carried.iter().find(|held| held.name == name) {
+                claimed(held.name, &service.id);
             }
         }
     }

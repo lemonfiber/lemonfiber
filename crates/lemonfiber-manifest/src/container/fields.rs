@@ -59,6 +59,14 @@ macro_rules! container_fields {
             /// The name its container knows itself by, where not the engine's own.
             #[serde(default)]
             pub container_hostname: ::std::option::Option<::std::string::String>,
+            /// The arguments handed to the image's own entrypoint, each a literal, written in
+            /// order as the Compose `command`; absent where the image runs its own command.
+            #[serde(default)]
+            pub args: ::std::option::Option<::std::vec::Vec<::std::string::String>>,
+            /// When it runs, for a run-and-exit service: run to completion at each time the
+            /// setting names, never kept running.
+            #[serde(default)]
+            pub schedule: ::std::option::Option<$crate::schedule::Schedule>,
             /// Each kernel capability an earlier format granted it, read only to be refused
             /// naming the shape that grants it.
             #[serde(default, alias = "capabilities")]
