@@ -183,6 +183,8 @@ outcomes! {
     Tuned(crate::model::TunedReport) => TUNED [rehearsed],
     /// Where a title plays from in a member's browser, on a pass.
     Play(crate::model::PlayReport) => PLAY [rehearsed],
+    /// What a member's flag of a subtitle came to.
+    SubtitleFlagged(crate::model::SubtitleFlagReport) => SUBTITLE_FLAG [rehearsed],
     /// One page of what a member's search for a title found, under their limits.
     Askable(crate::model::AskableReport) => ASKABLE,
     /// Which kinds a member may ask for now.

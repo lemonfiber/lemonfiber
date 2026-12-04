@@ -219,6 +219,15 @@ pub(crate) fn their_viewing(id: &str, viewing: &Viewing) -> Viewing {
             id: title,
             from,
         },
+        Viewing::FlagSubtitle {
+            id: title,
+            language,
+            ..
+        } => Viewing::FlagSubtitle {
+            member: id.to_owned(),
+            id: title,
+            language,
+        },
     }
 }
 

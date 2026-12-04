@@ -54,6 +54,7 @@
       "/api/actions/settings-set": "available",
       "/api/actions/space": "available",
       "/api/actions/stop-seeding": "available",
+      "/api/actions/subtitle-flag": "available",
       "/api/actions/subtitles-fetch": "available",
       "/api/actions/subtitles-prove": "available",
       "/api/actions/support": "available",

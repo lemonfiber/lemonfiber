@@ -446,6 +446,21 @@ fn a_grant_and_progress_are_addressed_to_somebody() {
             },
         }))
     );
+    assert_eq!(
+        super::super::household(
+            whom(None, false),
+            Some(HouseholdCommand::SubtitleFlag {
+                name: "ana".to_owned(),
+                id: "f1".to_owned(),
+                language: "nl".to_owned(),
+            })
+        ),
+        Ok(Command::Viewing(Viewing::FlagSubtitle {
+            member: "ana".to_owned(),
+            id: "f1".to_owned(),
+            language: "nl".to_owned(),
+        }))
+    );
 }
 
 /// A search is made as somebody, its words joined back into the title they said, and an

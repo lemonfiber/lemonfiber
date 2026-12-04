@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "number": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "season": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

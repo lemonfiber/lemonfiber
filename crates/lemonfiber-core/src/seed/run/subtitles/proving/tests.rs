@@ -18,6 +18,7 @@ use crate::test_support::subtitles::{chosen, operation, watching_at};
 const ITEM: SubtitledItem = SubtitledItem {
     which: Kind::Tv,
     id: 7,
+    episode: None,
 };
 
 fn refused() -> SubtitleProviderState {

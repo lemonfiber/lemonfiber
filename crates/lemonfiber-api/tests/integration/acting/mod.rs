@@ -8,7 +8,7 @@ pub(crate) use lemonfiber_api::actions::{
     named, Arguments, Only, Refused, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE,
     TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING,
     TAKES_CAPABILITY, TAKES_CHECK, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION,
-    TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY,
+    TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE,
     TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PLUGIN, TAKES_POLICY,
     TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
     TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM,
@@ -165,6 +165,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         stop: None,
         pass: None,
         item_id: takes(TAKES_ITEM_ID).then_some(ITEM_ID),
+        language: takes(TAKES_LANGUAGE).then(|| "en".to_owned()),
         // Never handed here: a rehearsal is carried on the run rather than on the
         // command, so it changes no command these sweeps could compare.
         dry_run: false.into(),

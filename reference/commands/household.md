@@ -17,17 +17,18 @@ Name one of the four things underneath to change any of that, to answer one requ
 Usage: lemonfiber household [OPTIONS] [COMMAND]
 
 Commands:
-  allow     Choose what happens to what the household asks for, and how much it may ask
-  approve   Let one waiting request through, by the number the household list gives it
-  decline   Turn one waiting request down, saying why
-  expiring  Close the requests nobody has ruled on, once they have waited too long
-  handoff   Hand somebody's phone or television the way onto the stack, and see whether it arrived
-  grant     Open a session on somebody's own account for one of their devices
-  watched   Record how far somebody got through a title, as their own progress
-  kinds     Which kinds somebody in the house may ask for now, each with what a title of it is asked for as
-  search    Search, as somebody in the house, for titles the house does not hold yet
-  ask       Ask for a title on somebody's behalf, as their own ask
-  help      Print this message or the help of the given subcommand(s)
+  allow          Choose what happens to what the household asks for, and how much it may ask
+  approve        Let one waiting request through, by the number the household list gives it
+  decline        Turn one waiting request down, saying why
+  expiring       Close the requests nobody has ruled on, once they have waited too long
+  handoff        Hand somebody's phone or television the way onto the stack, and see whether it arrived
+  grant          Open a session on somebody's own account for one of their devices
+  watched        Record how far somebody got through a title, as their own progress
+  subtitle-flag  Flag the subtitle placed for a title in one language as wrong, for somebody, so another is looked for
+  kinds          Which kinds somebody in the house may ask for now, each with what a title of it is asked for as
+  search         Search, as somebody in the house, for titles the house does not hold yet
+  ask            Ask for a title on somebody's behalf, as their own ask
+  help           Print this message or the help of the given subcommand(s)
 
 Options:
       --json
@@ -320,6 +321,46 @@ Options:
 
       --ended
           Record it as finished
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help
+```
+
+## `lemonfiber household subtitle-flag`
+
+```text
+Flag the subtitle placed for a title in one language as wrong, for somebody, so another is looked for
+
+Usage: lemonfiber household subtitle-flag [OPTIONS] <NAME> <ID> <LANGUAGE>
+
+Arguments:
+  <NAME>
+          Whose shelf the title is on, named the way they sign in
+
+  <ID>
+          The title or episode, by the id the shelf lists it under
+
+  <LANGUAGE>
+          The subtitle's language, as an ISO 639-1 code
+
+Options:
+      --json
+          Print machine-readable output
+
+      --dry-run
+          Say what would happen, and change nothing
 
       --force
           Take the stack from a run that claimed it and did not give it back

@@ -519,6 +519,7 @@ fn a_subtitles_read_is_a_question_and_a_fetch_the_finder_did_not_answer_is_not()
                 item: SubtitledItem {
                     which: lemonfiber_core::ports::media::Kind::Tv,
                     id: 7,
+                    episode: None,
                 },
                 outcome,
             })

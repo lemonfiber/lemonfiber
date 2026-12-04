@@ -21,6 +21,7 @@ use crate::test_support::subtitles::{operation, unsupported, unwatched, watching
 const ITEM: SubtitledItem = SubtitledItem {
     which: Kind::Tv,
     id: 7,
+    episode: None,
 };
 
 fn provider(name: &str, state: SubtitleProviderState) -> SubtitleProvider {
@@ -554,10 +555,12 @@ async fn a_fetch_asks_for_each_item_missing_a_wanted_language() {
     let other = SubtitledItem {
         which: Kind::Tv,
         id: 8,
+        episode: None,
     };
     let outside = SubtitledItem {
         which: Kind::Tv,
         id: 9,
+        episode: None,
     };
     let finder = Finder {
         missing: vec![answer(&vec![
@@ -592,6 +595,7 @@ async fn a_fetch_for_one_item_asks_for_that_item_alone() {
     let named = SubtitledItem {
         which: Kind::Tv,
         id: 42,
+        episode: None,
     };
 
     let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(named) }).await;
@@ -608,6 +612,7 @@ async fn a_fetch_for_a_kind_no_watched_curator_files_asks_nothing() {
     let film = SubtitledItem {
         which: Kind::Movies,
         id: 3,
+        episode: None,
     };
 
     let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(film) }).await;

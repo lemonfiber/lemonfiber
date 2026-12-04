@@ -13,6 +13,7 @@ use crate::render::news::moment;
 const ITEM: SubtitledItem = SubtitledItem {
     which: Kind::Tv,
     id: 7,
+    episode: None,
 };
 
 fn unset(state: SubtitlesState) -> SubtitlesReport {

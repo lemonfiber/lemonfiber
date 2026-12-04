@@ -252,6 +252,7 @@ const fn viewed(viewing: &Viewing) -> Asked {
         Viewing::Guide { .. } => reports("guide", &[kind::GUIDE]),
         Viewing::Tune { .. } => reports("tune", &[kind::TUNED]),
         Viewing::Play { .. } => reports("play", &[kind::PLAY]),
+        Viewing::FlagSubtitle { .. } => reports("subtitle-flag", &[kind::SUBTITLE_FLAG]),
     }
 }
 

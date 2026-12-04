@@ -4,7 +4,7 @@
 //! household gets subtitles for nothing, which looks exactly like a household whose
 //! releases happen not to have any.
 
-use super::Failure;
+use super::{EpisodeNumbers, Failure};
 use crate::media::Kind;
 use async_trait::async_trait;
 
@@ -159,7 +159,7 @@ pub struct ChosenProviders {
 }
 
 /// One title a curator files, named by the kind it files it as and the curator's own id
-/// for it.
+/// for it, and from minor 2 one episode of it by its season and number.
 #[derive(
     Debug,
     Clone,
@@ -178,6 +178,9 @@ pub struct SubtitledItem {
     pub which: Kind,
     /// The curator's own id for it.
     pub id: i64,
+    /// The one episode of it meant, from minor 2; none for the whole title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode: Option<EpisodeNumbers>,
 }
 
 /// One subtitle a finder placed.

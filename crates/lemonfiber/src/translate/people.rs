@@ -230,6 +230,13 @@ pub(crate) fn household(whom: RawWhom, action: Option<HouseholdCommand>) -> Resu
                 ended,
             },
         })),
+        HouseholdCommand::SubtitleFlag { name, id, language } => {
+            Ok(Command::Viewing(Viewing::FlagSubtitle {
+                member: name,
+                id,
+                language,
+            }))
+        }
         HouseholdCommand::Kinds { name } => Ok(Command::Wish(Wishing::Kinds { member: name })),
         HouseholdCommand::Search {
             name,

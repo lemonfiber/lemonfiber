@@ -1,0 +1,195 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake as Transport};
+
+use super::{referenced, Referenced};
+use crate::app::Viewing;
+use crate::ports::media::Kind;
+use crate::ports::service::{EpisodeNumbers, Holds, Item, ItemDetail, Medium};
+use crate::screening::viewed;
+use crate::test_support::{media, moved_household};
+
+const TITLE: &str = "0123456789abcdef0123456789abcdef";
+
+const SERIES_REFERENCE: i64 = 81_189;
+
+const FILM_REFERENCE: i64 = 949;
+
+const SECOND: EpisodeNumbers = EpisodeNumbers {
+    season: 1,
+    number: 2,
+};
+
+fn item(medium: Medium, reference: Option<i64>, episode: Option<EpisodeNumbers>) -> Item {
+    Item {
+        id: TITLE.to_owned(),
+        title: "Heat".to_owned(),
+        year: None,
+        medium,
+        holds: Holds::default(),
+        reference,
+        episode,
+    }
+}
+
+fn shelf(answer: Answer) -> Arc<Transport> {
+    Transport::by_path(vec![
+        (media::serve("title"), answer),
+        (
+            media::identity("household"),
+            media::answered(&[media::member("a7f3", "Ada", true)]),
+        ),
+    ])
+}
+
+fn on_the_shelf(item: Item) -> Answer {
+    media::answered(&ItemDetail {
+        item,
+        overview: None,
+        minutes: None,
+        genres: Vec::new(),
+        certificate: None,
+        released: None,
+        seasons: Vec::new(),
+    })
+}
+
+fn flag(id: &str, language: &str) -> Viewing {
+    Viewing::FlagSubtitle {
+        member: "Ada".to_owned(),
+        id: id.to_owned(),
+        language: language.to_owned(),
+    }
+}
+
+async fn refusal(transport: &Arc<Transport>, tag: &str, asked: Viewing) -> Option<String> {
+    let ctx = moved_household(&format!("flagging-{tag}"), Arc::clone(transport));
+    viewed(&ctx, asked)
+        .await
+        .err()
+        .map(|problem| problem.code.to_string())
+}
+
+#[test]
+fn a_film_is_referenced_by_its_film_reference_alone() {
+    assert_eq!(
+        referenced(&item(Medium::Film, Some(FILM_REFERENCE), None)),
+        Some(Referenced {
+            which: Kind::Movies,
+            reference: FILM_REFERENCE,
+            episode: None,
+        })
+    );
+    assert_eq!(
+        referenced(&item(Medium::Film, Some(FILM_REFERENCE), Some(SECOND))),
+        Some(Referenced {
+            which: Kind::Movies,
+            reference: FILM_REFERENCE,
+            episode: None,
+        })
+    );
+}
+
+#[test]
+fn an_episode_is_referenced_by_its_series_and_its_numbers() {
+    assert_eq!(
+        referenced(&item(Medium::Episode, Some(SERIES_REFERENCE), Some(SECOND))),
+        Some(Referenced {
+            which: Kind::Tv,
+            reference: SERIES_REFERENCE,
+            episode: Some(SECOND),
+        })
+    );
+}
+
+#[test]
+fn a_title_answered_without_what_names_it_is_referenced_by_nothing() {
+    for unnamed in [
+        item(Medium::Film, None, None),
+        item(Medium::Episode, None, Some(SECOND)),
+        item(Medium::Episode, Some(SERIES_REFERENCE), None),
+        item(Medium::Series, Some(SERIES_REFERENCE), None),
+        item(Medium::Other, Some(FILM_REFERENCE), None),
+    ] {
+        assert_eq!(referenced(&unnamed), None, "{unnamed:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_flag_naming_no_title_or_no_language_is_refused_before_anything_is_asked() {
+    let transport = shelf(on_the_shelf(item(Medium::Film, Some(FILM_REFERENCE), None)));
+
+    assert_eq!(
+        refusal(&transport, "no-title", flag("../Users", "en"))
+            .await
+            .as_deref(),
+        Some("PLAY-1")
+    );
+    for language in ["", "EN", "eng", "xx", "en-GB"] {
+        assert_eq!(
+            refusal(&transport, "no-language", flag(TITLE, language))
+                .await
+                .as_deref(),
+            Some("PLAY-20"),
+            "{language}"
+        );
+    }
+    assert!(transport.requests().is_empty());
+}
+
+#[tokio::test]
+async fn a_title_off_the_members_shelf_is_refused_as_absent() {
+    let transport = shelf(media::answered(&Option::<ItemDetail>::None));
+
+    assert_eq!(
+        refusal(&transport, "off-shelf", flag(TITLE, "en"))
+            .await
+            .as_deref(),
+        Some("PLAY-2")
+    );
+}
+
+#[tokio::test]
+async fn a_title_is_read_from_the_shelf_of_the_member_who_flags() {
+    let transport = shelf(on_the_shelf(item(Medium::Film, None, None)));
+
+    let _ = refusal(&transport, "as-member", flag(TITLE, "en")).await;
+
+    let asked = media::served(&transport.requests(), "title");
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        asked
+            .first()
+            .and_then(|one| one.get("member"))
+            .and_then(serde_json::Value::as_str),
+        Some("a7f3")
+    );
+}
+
+#[tokio::test]
+async fn a_title_with_no_reference_or_no_finder_is_refused_naming_no_reason() {
+    for (tag, unflaggable) in [
+        ("no-reference", item(Medium::Film, None, None)),
+        (
+            "a-series",
+            item(Medium::Series, Some(SERIES_REFERENCE), None),
+        ),
+        ("no-finder", item(Medium::Film, Some(FILM_REFERENCE), None)),
+    ] {
+        let transport = shelf(on_the_shelf(unflaggable));
+        let ctx = moved_household(&format!("flagging-{tag}"), Arc::clone(&transport));
+
+        let problem = viewed(&ctx, flag(TITLE, "en")).await.err();
+
+        assert_eq!(
+            problem.as_ref().map(|problem| problem.code.to_string()),
+            Some("PLAY-21".to_owned()),
+            "{tag}"
+        );
+        assert_eq!(
+            problem.map(|problem| problem.summary.clone()),
+            Some("That subtitle was not flagged".to_owned()),
+            "{tag}"
+        );
+    }
+}

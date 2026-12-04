@@ -14,7 +14,17 @@ pub const TAKES_PROGRESS: &[&str] = &["watched"];
 
 /// The actions whose command carries one thing by its id: a title, a channel, or a wake a
 /// phone confirms.
-pub const TAKES_TITLE: &[&str] = &["watched", "ask", "push-woken", "tune", "play"];
+pub const TAKES_TITLE: &[&str] = &[
+    "watched",
+    "ask",
+    "push-woken",
+    "tune",
+    "play",
+    "subtitle-flag",
+];
+
+/// The action whose command carries the language of a subtitle a member flags as wrong.
+pub const TAKES_LANGUAGE: &[&str] = &["subtitle-flag"];
 
 /// The action whose command carries a live stream the core opened, to renew or to close.
 pub const TAKES_STREAM: &[&str] = &["tune"];

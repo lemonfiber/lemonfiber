@@ -18,11 +18,11 @@ pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CONSENT, TAKES_CREDENTIAL,
     TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID,
-    TAKES_KEPT, TAKES_KEY, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS,
-    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
-    TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
-    TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING,
+    TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
+    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
+    TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -212,8 +212,9 @@ pub struct Arguments {
     /// and a channel opened for a browser open a session for.
     pub device: Option<String>,
     /// The thing an action is about, by its id: the title or episode a player's progress
-    /// is on, by the identifier the shelf lists it under, the title a member asks for, by
-    /// the identifier their search listed it under, or the wake a phone confirms.
+    /// is on or a subtitle is flagged on, by the identifier the shelf lists it under, the
+    /// title a member asks for, by the identifier their search listed it under, or the wake
+    /// a phone confirms.
     pub id: Option<String>,
     /// How far into it the member is, in whole seconds.
     pub position: Option<u64>,
@@ -247,6 +248,8 @@ pub struct Arguments {
     /// lists each item missing a language, filed as the media type beside it; every item
     /// missing a wanted language where absent.
     pub item_id: Option<i64>,
+    /// The language of the subtitle a member flags as wrong, as an ISO 639-1 code.
+    pub language: Option<String>,
     /// Whether to say what the action would do and do none of it.
     ///
     /// The command line's `--dry-run`, taken by every action. It is carried on the
@@ -324,6 +327,7 @@ impl Arguments {
             seasons: vec![1],
             backends: vec!["home-ntfy".to_owned()],
             item_id: Some(1),
+            language: Some("en".to_owned()),
             ..Self::default()
         }
     }

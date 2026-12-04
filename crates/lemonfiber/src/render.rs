@@ -246,6 +246,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Guide(report) => viewing::guide(report),
         Outcome::Tuned(report) => viewing::tuned(report),
         Outcome::Play(report) => viewing::play(report),
+        Outcome::SubtitleFlagged(report) => viewing::subtitle_flagged(report),
         Outcome::Askable(report) => wishing::askable(report),
         Outcome::AskableKinds(report) => wishing::kinds(report),
         Outcome::Asked(report) => wishing::asked(report),

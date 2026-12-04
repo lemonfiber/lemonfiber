@@ -20,6 +20,7 @@ use crate::ports::service::Watched;
 use crate::wiring::{Address, Filler, Fillers};
 
 mod fetching;
+mod flagging;
 mod forgetting;
 mod handing;
 mod proving;
@@ -27,6 +28,7 @@ mod reading;
 #[cfg(test)]
 mod testing;
 
+pub(crate) use flagging::{flag_subtitle, Referenced};
 pub(crate) use forgetting::forget_settled;
 pub(crate) use reading::answered;
 #[cfg(test)]
@@ -72,6 +74,15 @@ async fn finder(ctx: &Ctx, asker: Cleared<'_>) -> Option<Box<dyn fetch::Fills>> 
         Spoken::Over(adapter) => Some(Box::new(fetch::Adapter(adapter))),
         Spoken::Unanswered | Spoken::Not => None,
     }
+}
+
+/// Whether `finder` answers watching the curator filing `which` at `at`, switched on, so the
+/// ids that curator files are the finder's to act on.
+async fn watched_at(finder: &dyn fetch::Fills, which: Kind, at: &Address) -> bool {
+    finder
+        .watching(which)
+        .await
+        .is_ok_and(|held| held.enabled && held.host == at.host && held.port == at.port)
 }
 
 /// What holding a subtitle finder to the household's languages is called where it is

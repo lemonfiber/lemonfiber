@@ -117,6 +117,16 @@ pub enum HouseholdCommand {
         #[arg(long)]
         ended: bool,
     },
+    /// Flag the subtitle placed for a title in one language as wrong, for somebody, so
+    /// another is looked for.
+    SubtitleFlag {
+        /// Whose shelf the title is on, named the way they sign in.
+        name: String,
+        /// The title or episode, by the id the shelf lists it under.
+        id: String,
+        /// The subtitle's language, as an ISO 639-1 code.
+        language: String,
+    },
     /// Which kinds somebody in the house may ask for now, each with what a title of it
     /// is asked for as.
     Kinds {

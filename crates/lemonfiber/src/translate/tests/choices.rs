@@ -433,6 +433,7 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
             item: Some(SubtitledItem {
                 which: Kind::Movies,
                 id: 42,
+                episode: None,
             }),
         }))
     );

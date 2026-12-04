@@ -279,7 +279,11 @@ pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
                         );
                         return Err(USAGE);
                     };
-                    Some(SubtitledItem { which, id })
+                    Some(SubtitledItem {
+                        which,
+                        id,
+                        episode: None,
+                    })
                 }
                 _ => None,
             },

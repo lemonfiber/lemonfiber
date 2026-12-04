@@ -617,6 +617,7 @@ fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
             lemonfiber_core::ports::service::SubtitledItem {
                 which: lemonfiber_core::ports::media::Kind::Movies,
                 id: 7,
+                episode: None,
             }
         )))
     );
@@ -628,5 +629,47 @@ fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
             argument: "media_type".to_owned(),
             offered: "try tv or movies".to_owned(),
         })
+    );
+}
+
+/// A subtitle flag names the title and the language, each refused by name where it is
+/// missing, and the member the operator names.
+#[test]
+fn a_subtitle_flag_names_its_title_and_its_language() {
+    use lemonfiber_core::app::Viewing;
+    let flag = |given: Arguments| super::viewing::asked_for("subtitle-flag", given);
+    let missing = |argument: &str| crate::actions::Refused::Missing {
+        action: "subtitle-flag".to_owned(),
+        argument: argument.to_owned(),
+    };
+    assert_eq!(
+        flag(Arguments {
+            language: Some("nl".to_owned()),
+            ..Arguments::default()
+        })
+        .err(),
+        Some(missing("id"))
+    );
+    assert_eq!(
+        flag(Arguments {
+            id: Some("f1".to_owned()),
+            ..Arguments::default()
+        })
+        .err(),
+        Some(missing("language"))
+    );
+    assert_eq!(
+        flag(Arguments {
+            name: Some("ana".to_owned()),
+            id: Some("f1".to_owned()),
+            language: Some("nl".to_owned()),
+            ..Arguments::default()
+        })
+        .ok(),
+        Some(Command::Viewing(Viewing::FlagSubtitle {
+            member: "ana".to_owned(),
+            id: "f1".to_owned(),
+            language: "nl".to_owned(),
+        }))
     );
 }

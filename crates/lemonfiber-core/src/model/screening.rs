@@ -158,6 +158,29 @@ pub struct WatchedReport {
     pub rehearsed: bool,
 }
 
+/// What a member's flag of a subtitle came to, in the household's words alone.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SubtitleFlagReport {
+    /// The title or episode, by the identifier the shelf lists it under.
+    pub id: String,
+    /// The subtitle's language, as an ISO 639-1 code.
+    pub language: String,
+    /// What came of the flag.
+    pub flagged: SubtitleFlagging,
+    /// Whether this was a rehearsal: what would have happened, with none of it done.
+    pub rehearsed: bool,
+}
+
+/// What came of a member's flag of a subtitle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum SubtitleFlagging {
+    /// The subtitle was removed and another is being looked for.
+    Looking,
+    /// No subtitle was placed for the title in that language.
+    NonePlaced,
+}
+
 /// The live TV channels one member may watch, each with the programme on it now.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ChannelsReport {

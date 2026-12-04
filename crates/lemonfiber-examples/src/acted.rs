@@ -130,6 +130,11 @@ fn household() -> Vec<(&'static str, About, Value)> {
         ),
         ("tune", Member, json!({ "id": CHANNEL })),
         (
+            "subtitle-flag",
+            Member,
+            json!({ "id": HELD, "language": "en" }),
+        ),
+        (
             "watched",
             Household,
             json!({ "name": MEMBER, "id": HELD, "position": 1234 }),

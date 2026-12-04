@@ -46,7 +46,13 @@ fn subtitled(action: &str, given: &Arguments) -> Result<Option<SubtitledItem>, R
         (Some(_), None) => Err(missing("item_id")),
         (None, Some(_)) => Err(missing("media_type")),
         (Some(named), Some(id)) => Kind::for_media_type(named)
-            .map(|which| Some(SubtitledItem { which, id }))
+            .map(|which| {
+                Some(SubtitledItem {
+                    which,
+                    id,
+                    episode: None,
+                })
+            })
             .ok_or_else(|| Refused::Unrecognised {
                 argument: "media_type".to_owned(),
                 offered: format!("try {}", offered(&Kind::ALL.map(Kind::media_type))),

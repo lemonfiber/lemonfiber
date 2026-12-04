@@ -95,6 +95,7 @@ pub const OFFERED: &[&str] = &[
     "watched",
     "tune",
     "play",
+    "subtitle-flag",
     "ask",
     "notify-choose",
     "push-woken",

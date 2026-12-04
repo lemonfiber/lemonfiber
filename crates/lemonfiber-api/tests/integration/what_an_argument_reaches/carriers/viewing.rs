@@ -79,12 +79,22 @@ pub(super) fn give_title(given: &mut Arguments) {
 pub(super) fn carries_title(command: &Command) -> bool {
     matches!(command, Command::Viewing(Viewing::Watched { id, .. }) if id == TITLE)
         || matches!(command, Command::Viewing(Viewing::Play { id, .. }) if id == TITLE)
+        || matches!(command, Command::Viewing(Viewing::FlagSubtitle { id, .. }) if id == TITLE)
         || matches!(command, Command::Viewing(Viewing::Tune {
             live: Live::Open(id) | Live::OpenInBrowser { channel: id, .. },
             ..
         }) if id == TITLE)
         || matches!(command, Command::Wish(Wishing::Ask { wish, .. }) if wish.id == TITLE)
         || matches!(command, Command::PushEndpoints(Pushing::Woken { id, .. }) if id == TITLE)
+}
+
+pub(super) fn give_language(given: &mut Arguments) {
+    given.language = Some("nl".to_owned());
+}
+
+/// Whether the command has the language of the subtitle flagged in it.
+pub(super) fn carries_language(command: &Command) -> bool {
+    matches!(command, Command::Viewing(Viewing::FlagSubtitle { language, .. }) if language == "nl")
 }
 
 pub(super) fn give_backends(given: &mut Arguments) {
