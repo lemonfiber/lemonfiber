@@ -361,6 +361,8 @@ that it is a fault of the stack.
 | `PLAY-17` | `PASSLESS` | warning | 1 | 503 | 0.18.0 | Said where the pass service has no key to issue a pass with, no pass could be sealed, or a renewal could not be told to it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLAY-18` | `UNPLACED` | warning | 1 | 502 | 0.18.0 | Said where the paths the media server answered or declared do not stay on the front door once an item is filled in, or no declared path covers them. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLAY-19` | `NO_BROWSER_ROUTE` | warning | 1 | 503 | 0.18.0 | Said where no proxy fronts the household's services, or the guard publishes no route a browser reaches it at. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLAY-20` | `NOT_A_LANGUAGE` | error | 1 | 400 | 0.19.0 | Said where a member names a subtitle's language by something that is not an ISO 639-1 code. | That isn't a language the house knows. Choose a language from the ones the title offers. |
+| `PLAY-21` | `UNFLAGGED` | error | 1 | 409 | 0.19.0 | Said where a member's flag of a subtitle cannot be acted on. | That subtitle can't be flagged right now. Try again later, and tell whoever runs the house if it keeps happening. |
 
 ## `PLUGIN` — installing and running plugins
 

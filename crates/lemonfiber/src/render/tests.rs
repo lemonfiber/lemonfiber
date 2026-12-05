@@ -1,8 +1,9 @@
+use super::config::settings;
 use super::fixtures::{
     a_lifecycle, a_plan, a_term, a_trace, a_version, a_watch, music_pick, preset, seed_report,
     some_forms,
 };
-use super::{answer, forms, logged, machine_readable, render, settings, standing, versions, Lines};
+use super::{answer, forms, logged, machine_readable, render, standing, versions, Lines};
 use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{Preview, Restoration};
 use lemonfiber_core::app::support::Bundle;
@@ -321,6 +322,12 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::Guide(lemonfiber_core::model::GuideReport::default()),
         Outcome::Tuned(lemonfiber_core::model::TunedReport::default()),
         Outcome::Play(lemonfiber_core::model::PlayReport::default()),
+        Outcome::SubtitleFlagged(lemonfiber_core::model::SubtitleFlagReport {
+            id: "f1".to_owned(),
+            language: "nl".to_owned(),
+            flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
+            rehearsed: false,
+        }),
         Outcome::Stuck(StuckReport {
             items: Vec::new(),
             incomplete: false,

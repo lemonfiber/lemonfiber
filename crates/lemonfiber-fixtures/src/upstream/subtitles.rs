@@ -61,6 +61,7 @@ impl Finding for Upstream {
             item: SubtitledItem {
                 which: Kind::Movies,
                 id: 7,
+                episode: None,
             },
             languages: vec![UNFOUND_LANGUAGE.to_owned()],
         }])

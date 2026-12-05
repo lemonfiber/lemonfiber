@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a member's flag of a subtitle came to, in the household's words alone.",
+  "type": "object",
+  "properties": {
+    "flagged": {
+      "description": "What came of the flag.",
+      "$ref": "SubtitleFlagging.json"
+    },
+    "id": {
+      "description": "The title or episode, by the identifier the shelf lists it under.",
+      "type": "string"
+    },
+    "language": {
+      "description": "The subtitle's language, as an ISO 639-1 code.",
+      "type": "string"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "language",
+    "flagged",
+    "rehearsed"
+  ]
+}

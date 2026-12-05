@@ -117,7 +117,14 @@ pub(super) async fn forget_gone(
                 .unwrap_or_default();
             let (mut library, due) = settled(&before, holds, now, settle);
             for id in due {
-                match finder.forget(SubtitledItem { which: *which, id }).await {
+                match finder
+                    .forget(SubtitledItem {
+                        which: *which,
+                        id,
+                        episode: None,
+                    })
+                    .await
+                {
                     Ok(()) => {
                         library.missed.remove(&id);
                         said.push(forgot(name, &curator.name, id));
@@ -153,8 +160,7 @@ async fn holding(
     which: Kind,
     at: &Address,
 ) -> Option<BTreeSet<i64>> {
-    let held = finder.watching(which).await.ok()?;
-    if !(held.enabled && held.host == at.host && held.port == at.port) {
+    if !super::watched_at(finder, which, at).await {
         return None;
     }
     let curate = super::super::curating::curated(ctx, fillers, curator).await?;

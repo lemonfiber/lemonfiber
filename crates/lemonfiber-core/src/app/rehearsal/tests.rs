@@ -536,11 +536,16 @@ fn taught_to_report() -> Vec<Command> {
         }),
         Command::Viewing(Viewing::Watched {
             member: "ana".to_owned(),
-            id: title,
+            id: title.clone(),
             how_far: HowFar {
                 position: 1,
                 ended: false,
             },
+        }),
+        Command::Viewing(Viewing::FlagSubtitle {
+            member: "ana".to_owned(),
+            id: title,
+            language: "nl".to_owned(),
         }),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },

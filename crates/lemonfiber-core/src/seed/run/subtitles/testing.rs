@@ -47,7 +47,7 @@ fn scratch(name: &str) -> Ctx {
     ctx
 }
 
-pub(super) fn television_at(ctx: &Ctx) -> (String, u16) {
+pub(crate) fn television_at(ctx: &Ctx) -> (String, u16) {
     let found = crate::seed::run::settled_fillers(ctx).and_then(|fillers| {
         super::watching(&fillers)
             .into_iter()

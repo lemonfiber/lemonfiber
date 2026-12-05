@@ -1,10 +1,10 @@
 //! The requests a member's own client makes when they sit down to watch.
 //!
 //! Apart from the table that names the rest because each is a member's: a grant for a
-//! device to play on their account, how far they got, a channel's live stream and a
-//! title played in their browser. A member's request is narrowed to them whatever it
-//! names; the operator names the member, and naming nobody is refused by the core,
-//! which knows who is in the household.
+//! device to play on their account, how far they got, a channel's live stream, a title
+//! played in their browser and a subtitle flagged as wrong. A member's request is
+//! narrowed to them whatever it names; the operator names the member, and naming nobody
+//! is refused by the core, which knows who is in the household.
 
 use lemonfiber_core::app::{Command, Live, PlayFrom, Viewing};
 use lemonfiber_core::ports::service::HowFar;
@@ -12,7 +12,7 @@ use lemonfiber_core::ports::service::HowFar;
 use crate::actions::{Arguments, Handed, Refused};
 
 /// The requests this file answers.
-const ADDRESSED: [&str; 4] = ["grant", "watched", "tune", "play"];
+const ADDRESSED: [&str; 5] = ["grant", "watched", "tune", "play", "subtitle-flag"];
 
 /// Whether this action is one of them.
 #[must_use]
@@ -49,6 +49,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         stream,
         stop,
         pass,
+        language,
         ..
     } = given;
     let member = name.unwrap_or_default();
@@ -79,6 +80,11 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
                 (None, Some(Handed(pass))) => PlayFrom::Pass(pass),
                 (None, None) => return Err(missing("device")),
             },
+        },
+        "subtitle-flag" => Viewing::FlagSubtitle {
+            member,
+            id: id.ok_or_else(|| missing("id"))?,
+            language: language.ok_or_else(|| missing("language"))?,
         },
         _ => Viewing::Watched {
             member,

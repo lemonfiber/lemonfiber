@@ -12,6 +12,7 @@
 
 mod browser;
 pub mod door;
+mod flagging;
 pub mod grants;
 pub mod guarded;
 mod signing;
@@ -21,9 +22,9 @@ mod tuning;
 use crate::app::targets::{media, Media};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play::{
-    NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM, NOT_A_DEVICE, NOT_IN_THE_HOUSEHOLD,
-    NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE,
-    SERVER_SILENT, SIGNS_NO_DEVICE_IN,
+    NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM, NOT_A_DEVICE, NOT_A_LANGUAGE,
+    NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, NOT_THEIR_STREAM, NO_LIVE_TV,
+    NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN, UNFLAGGED,
 };
 use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
@@ -33,7 +34,7 @@ use door::{placed, progressed};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
-pub const REFUSALS: [Code; 12] = [
+pub const REFUSALS: [Code; 14] = [
     NOT_AN_ITEM,
     NOT_ON_THEIR_SHELF,
     NOT_A_DEVICE,
@@ -46,6 +47,8 @@ pub const REFUSALS: [Code; 12] = [
     NO_LIVE_TV,
     NOT_THEIR_STREAM,
     NOT_THEIR_PASS,
+    NOT_A_LANGUAGE,
+    UNFLAGGED,
 ];
 
 /// How many titles a member's part-way list answers with.
@@ -133,6 +136,13 @@ pub(crate) async fn viewed(ctx: &Ctx, viewing: Viewing) -> Result<Outcome, Box<P
         Viewing::Play { member, id, from } => browser::played(ctx, &member, &id, from)
             .await
             .map(Outcome::Play),
+        Viewing::FlagSubtitle {
+            member,
+            id,
+            language,
+        } => flagging::flagged(ctx, &member, &id, &language)
+            .await
+            .map(Outcome::SubtitleFlagged),
     }
 }
 

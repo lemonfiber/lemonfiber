@@ -1,7 +1,7 @@
 use lemonfiber_core::app::Command;
 
 use super::super::{callable_by_a_key, may, Door, Permitted};
-use super::{key, member, ASKING};
+use super::{key, member, ASKING, SOMEBODY_ELSE};
 use crate::admission::Caller;
 
 /// The subtitle finder is the operator's: its read is answered to them and to a key whose
@@ -48,4 +48,30 @@ fn the_subtitle_finder_is_the_operators_alone() {
             }
         }
     }
+}
+
+/// A member's flag of a subtitle is made as that member whoever it names, from their own
+/// session and from a key scoped to them, and is no key's to make otherwise.
+#[test]
+fn a_subtitle_flag_is_the_asking_members_own() {
+    use lemonfiber_core::app::Viewing;
+    use lemonfiber_core::keys::Scope;
+    let flag = |member: &str| {
+        Command::Viewing(Viewing::FlagSubtitle {
+            member: member.to_owned(),
+            id: "f1".to_owned(),
+            language: "nl".to_owned(),
+        })
+    };
+    let theirs = key(Scope::Member {
+        id: ASKING.to_owned(),
+        name: "ana".to_owned(),
+    });
+    for caller in [member(), theirs] {
+        assert_eq!(
+            may(&caller, Door::Acting, flag(SOMEBODY_ELSE)),
+            Permitted::This(flag(ASKING))
+        );
+    }
+    assert!(!callable_by_a_key(&flag(ASKING)));
 }

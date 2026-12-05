@@ -4,8 +4,8 @@
 //! what an operator checks: whether a title a member cannot play is unlocated, and why.
 
 use lemonfiber_core::model::{
-    ChannelsReport, GrantReport, GuideReport, Located, PartWayReport, PlayReport, TitleReport,
-    TunedReport, WatchedReport,
+    ChannelsReport, GrantReport, GuideReport, Located, PartWayReport, PlayReport,
+    SubtitleFlagReport, SubtitleFlagging, TitleReport, TunedReport, WatchedReport,
 };
 
 use super::held::titled;
@@ -99,6 +99,16 @@ pub(super) fn watched(report: &WatchedReport) -> Lines {
         "Recorded as finished.".to_owned()
     } else {
         format!("Recorded at {}.", clock(report.position))
+    });
+    lines
+}
+
+/// What a member's flag of a subtitle came to.
+pub(super) fn subtitle_flagged(report: &SubtitleFlagReport) -> Lines {
+    let mut lines = Lines::default();
+    lines.put(match report.flagged {
+        SubtitleFlagging::Looking => "Another subtitle is being looked for.",
+        SubtitleFlagging::NonePlaced => "No subtitle was placed for it in that language.",
     });
     lines
 }

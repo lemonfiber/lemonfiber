@@ -19,7 +19,9 @@
 mod choosing;
 mod watching;
 pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
-pub use watching::{TAKES_DEVICE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE};
+pub use watching::{
+    TAKES_DEVICE, TAKES_LANGUAGE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE,
+};
 
 /// The actions whose command carries the forms it was given.
 ///
@@ -374,6 +376,7 @@ pub const TAKES_NAME: &[&str] = &[
     "watched",
     "ask",
     "push-woken",
+    "subtitle-flag",
 ];
 
 /// The action whose command carries what the household may ask for.

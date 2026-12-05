@@ -6,14 +6,15 @@ use std::sync::Arc;
 use lemonfiber_core::instant::{Instant, HOUR};
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{
-    Airing, Asked, Certificate, Channel, Detail, Found, Headroom, Holds, Item, ItemDetail, Left,
-    Listing, MediaStatus, Medium, Page, Programme, Pulling, Requesting, Seeded, Signed, Tuned,
+    Airing, Asked, Certificate, Channel, Detail, Found, FoundItem, Headroom, Holds, Item,
+    ItemDetail, Left, Listing, MediaStatus, Medium, Page, Programme, Pulling, Requesting, Seeded,
+    Signed, SubtitleFlagged, SubtitlePlacement, Tuned,
 };
 use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::adapted::{answered, taken, Adapted};
-use lemonfiber_testing::curators::{FILM, TELEVISION};
-use lemonfiber_testing::{media, requests, torrent};
+use lemonfiber_testing::curators::{curating, FILM, TELEVISION};
+use lemonfiber_testing::{media, requests, subtitles, torrent};
 use serde_json::json;
 
 /// A film the household's media server holds, by an id shaped like the server's.
@@ -40,13 +41,20 @@ const ANA: &str = "a7f3";
 
 /// Every part a household example reaches: the media server, the request service, the
 /// curators and the torrent client.
-pub(crate) const PARTS: [Adapted; 5] = [
+pub(crate) const PARTS: [Adapted; 6] = [
     media::MOVED,
     requests::REQUESTS,
     TELEVISION,
     FILM,
     torrent::MOVED,
+    subtitles::MOVED,
 ];
+
+/// The film's catalogue reference, as the media server and the curator both answer it.
+const HELD_REFERENCE: i64 = 45_745;
+
+/// Where the subtitle finder reaches the curator filing films.
+const FILMS_AT: (&str, u16) = ("radarr", 7878);
 
 /// One route of the house: what its address holds, what a body posted to it holds where
 /// that tells two apart, and what it answers.
@@ -70,7 +78,7 @@ fn held() -> ItemDetail {
                 backdrop: true,
                 ..Holds::default()
             },
-            reference: None,
+            reference: Some(HELD_REFERENCE),
             episode: None,
         },
         overview: Some("A girl searches for the dragon she raised.".to_owned()),
@@ -204,6 +212,35 @@ fn media_server() -> Vec<Route> {
 /// Every call the torrent client and the request service answer.
 fn beside_it() -> Vec<Route> {
     vec![
+        at(
+            curating(FILM, "library"),
+            answered(&vec![FoundItem {
+                id: 1,
+                title: "Sintel".to_owned(),
+                year: Some(2010),
+                monitored: true,
+                has_file: Some(true),
+                reference: Some(HELD_REFERENCE),
+            }]),
+        ),
+        at(
+            subtitles::operation("watching"),
+            answered(&subtitles::watching_at(FILMS_AT.0, FILMS_AT.1)),
+        ),
+        at(
+            subtitles::operation("placed"),
+            answered(&vec![SubtitlePlacement {
+                language: "en".to_owned(),
+                provider: "podnapisi".to_owned(),
+                file: "/data/media/movies/Sintel (2010)/Sintel (2010).en.srt".to_owned(),
+            }]),
+        ),
+        at(
+            subtitles::operation("flag"),
+            answered(&SubtitleFlagged::Unreplaced {
+                why: "no provider had another".to_owned(),
+            }),
+        ),
         at(torrent::operation("transfers"), nothing()),
         at(
             torrent::operation("seeding"),

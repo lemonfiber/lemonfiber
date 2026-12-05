@@ -158,6 +158,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/actions/notify-choose",
             "/api/actions/play",
             "/api/actions/push-woken",
+            "/api/actions/subtitle-flag",
             "/api/actions/tune",
             "/api/actions/watched",
             "/api/askable",

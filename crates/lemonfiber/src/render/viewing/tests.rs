@@ -1,8 +1,8 @@
 use lemonfiber_core::model::{Episode, Located, Pinned, Season};
 use lemonfiber_core::model::{GrantReport, Held, Medium, PartWay, PartWayReport, TitleReport};
-use lemonfiber_core::model::{Title, WatchedReport};
+use lemonfiber_core::model::{SubtitleFlagReport, SubtitleFlagging, Title, WatchedReport};
 
-use super::{clock, grant, part_way, title, watched};
+use super::{clock, grant, part_way, subtitle_flagged, title, watched};
 
 fn held(at: Located) -> Held {
     Held {
@@ -389,4 +389,22 @@ fn a_browser_play_says_where_it_plays_or_why_it_does_not() {
         super::play(&unlocated).text().trim(),
         "! no route (PLAY-19)"
     );
+}
+
+#[test]
+fn a_flag_says_only_whether_another_subtitle_is_looked_for() {
+    let mut report = SubtitleFlagReport {
+        id: "f1".to_owned(),
+        language: "nl".to_owned(),
+        flagged: SubtitleFlagging::Looking,
+        rehearsed: false,
+    };
+    assert_eq!(
+        subtitle_flagged(&report).text(),
+        "Another subtitle is being looked for."
+    );
+    report.flagged = SubtitleFlagging::NonePlaced;
+    assert!(subtitle_flagged(&report)
+        .text()
+        .contains("No subtitle was placed for it in that language."));
 }

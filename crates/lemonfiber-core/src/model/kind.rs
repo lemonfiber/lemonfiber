@@ -129,6 +129,8 @@ kinds! {
     TUNED = "tuned",
     /// Where a title plays from in a member's browser, on a pass.
     PLAY = "play",
+    /// What a member's flag of a subtitle came to.
+    SUBTITLE_FLAG = "subtitle-flag",
     /// One page of what a member's search for a title found, under their limits.
     ASKABLE = "askable",
     /// Which kinds a member may ask for now, each with the units it is asked for in.

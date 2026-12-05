@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What came of a member's flag of a subtitle.",
+  "oneOf": [
+    {
+      "description": "The subtitle was removed and another is being looked for.",
+      "type": "string",
+      "const": "looking"
+    },
+    {
+      "description": "No subtitle was placed for the title in that language.",
+      "type": "string",
+      "const": "none-placed"
+    }
+  ]
+}

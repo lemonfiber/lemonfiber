@@ -5242,6 +5242,29 @@
         ],
         "type": "object"
       },
+      "EpisodeNumbers": {
+        "additionalProperties": false,
+        "description": "Where one episode falls in its series.",
+        "properties": {
+          "number": {
+            "description": "Its number in that season.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "season": {
+            "description": "The season it is in.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "season",
+          "number"
+        ],
+        "type": "object"
+      },
       "Estimate": {
         "description": "About how much room one request will want.\n\nCarried as a number and a word rather than as a rendered string, so a surface can\nput it in a column and still say what it is. The word is not decoration: a figure\nwith nothing hedging it is a promise, and this cannot keep one.",
         "properties": {
@@ -21300,6 +21323,49 @@
         ],
         "type": "object"
       },
+      "SubtitleFlagReport": {
+        "description": "What a member's flag of a subtitle came to, in the household's words alone.",
+        "properties": {
+          "flagged": {
+            "$ref": "#/components/schemas/SubtitleFlagging",
+            "description": "What came of the flag."
+          },
+          "id": {
+            "description": "The title or episode, by the identifier the shelf lists it under.",
+            "type": "string"
+          },
+          "language": {
+            "description": "The subtitle's language, as an ISO 639-1 code.",
+            "type": "string"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "language",
+          "flagged",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "SubtitleFlagging": {
+        "description": "What came of a member's flag of a subtitle.",
+        "oneOf": [
+          {
+            "const": "looking",
+            "description": "The subtitle was removed and another is being looked for.",
+            "type": "string"
+          },
+          {
+            "const": "none-placed",
+            "description": "No subtitle was placed for the title in that language.",
+            "type": "string"
+          }
+        ]
+      },
       "SubtitlePlacement": {
         "additionalProperties": false,
         "description": "One subtitle a finder placed.",
@@ -21444,8 +21510,19 @@
       },
       "SubtitledItem": {
         "additionalProperties": false,
-        "description": "One title a curator files, named by the kind it files it as and the curator's own id\nfor it.",
+        "description": "One title a curator files, named by the kind it files it as and the curator's own id\nfor it, and from minor 2 one episode of it by its season and number.",
         "properties": {
+          "episode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one episode of it meant, from minor 2; none for the whole title."
+          },
           "id": {
             "description": "The curator's own id for it.",
             "format": "int64",
@@ -26320,6 +26397,9 @@
             "$ref": "#/components/schemas/kind-substitution"
           },
           {
+            "$ref": "#/components/schemas/kind-subtitle-flag"
+          },
+          {
             "$ref": "#/components/schemas/kind-subtitles"
           },
           {
@@ -30495,6 +30575,46 @@
         "title": "Envelope",
         "type": "object"
       },
+      "kind-subtitle-flag": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SubtitleFlagReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "kind-subtitles": {
         "description": "The wrapper every machine-readable payload arrives in.",
         "properties": {
@@ -31353,7 +31473,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -32933,7 +33053,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -33430,7 +33550,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -34512,6 +34632,77 @@
         }
       }
     },
+    "/api/actions/subtitle-flag": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "id": {
+                    "default": null,
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "language": {
+                    "default": null,
+                    "description": "The language of the subtitle a member flags as wrong, as an ISO 639-1 code.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "default": null,
+                    "description": "Who an action addressed to somebody in the household is for, as they sign in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/subtitles-fetch": {
       "post": {
         "requestBody": {
@@ -34790,7 +34981,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -35271,7 +35462,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on, by the identifier the shelf lists it under, the title a member asks for, by\nthe identifier their search listed it under, or the wake a phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
                     "type": [
                       "string",
                       "null"
@@ -36848,6 +37039,9 @@
                       "$ref": "#/components/schemas/kind-substitution"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-subtitle-flag"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-subtitles"
                     },
                     {
@@ -37023,6 +37217,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-substitution"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-subtitle-flag"
                     },
                     {
                       "$ref": "#/components/schemas/kind-subtitles"
@@ -37202,6 +37399,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-substitution"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-subtitle-flag"
                     },
                     {
                       "$ref": "#/components/schemas/kind-subtitles"

@@ -5,6 +5,8 @@
 //! back so a curator already watched is left alone. From minor `1` it is held to the
 //! household's languages and the providers it may use, and asked to fetch, what it
 //! placed, what is missing, to replace a placement flagged as wrong and to forget an item.
+//! From minor `2` an item may name one episode of a series, and is acted on for that episode
+//! alone.
 
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
@@ -80,6 +82,7 @@ const LANGUAGE: &str = "en";
 const NO_ITEM: SubtitledItem = SubtitledItem {
     which: Kind::Tv,
     id: 0,
+    episode: None,
 };
 
 /// A provider no finder offers.

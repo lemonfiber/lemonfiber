@@ -1,5 +1,11 @@
 {
   "fields": {
+    "episode": {
+      "type": [
+        "anyOf(null,ref:EpisodeNumbers)"
+      ],
+      "required": false
+    },
     "id": {
       "type": [
         "integer/int64"

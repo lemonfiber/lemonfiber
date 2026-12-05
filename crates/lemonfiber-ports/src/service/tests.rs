@@ -1,7 +1,7 @@
 use super::{
     Application, ApplicationKind, Category, Credential, Diagnose, DownloadClient, EpisodeNumbers,
     Failure, FoundItem, Identity, Image, Item, Medium, Protocol, RegisteredApplication, RootFolder,
-    Signed,
+    Signed, SubtitledItem,
 };
 use lemonfiber_error::{Severity, State};
 
@@ -243,4 +243,30 @@ fn a_shelf_item_answered_without_its_reference_or_place_is_not_told_of_either() 
     assert!(serde_json::to_value(&item).is_ok_and(|written| {
         written.get("reference").is_none() && written.get("episode").is_none()
     }));
+}
+
+#[test]
+fn a_subtitled_item_naming_no_episode_is_the_whole_title_and_written_without_one() {
+    let read: Result<SubtitledItem, _> = serde_json::from_str(r#"{"which": "tv", "id": 7}"#);
+    let Ok(item) = read else {
+        unreachable!("an item naming no episode is read: {read:?}");
+    };
+    let told: Result<SubtitledItem, _> =
+        serde_json::from_str(r#"{"which": "tv", "id": 7, "episode": {"season": 1, "number": 2}}"#);
+
+    assert_eq!(item.episode, None);
+    assert!(told.is_ok_and(|told| told.episode
+        == Some(EpisodeNumbers {
+            season: 1,
+            number: 2,
+        })));
+    assert!(serde_json::to_value(item).is_ok_and(|written| written.get("episode").is_none()));
+}
+
+#[test]
+fn an_item_naming_a_field_it_does_not_know_is_refused() {
+    let read: Result<SubtitledItem, _> =
+        serde_json::from_str(r#"{"which": "tv", "id": 7, "part": 2}"#);
+
+    assert!(read.is_err());
 }

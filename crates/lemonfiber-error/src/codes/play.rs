@@ -234,4 +234,35 @@ codes! {
             title plays in a browser.",
         household: fault,
     }
+    /// Said where a member names a subtitle's language by something that is not an ISO
+    /// 639-1 code.
+    NOT_A_LANGUAGE = "PLAY-20" {
+        severity: Error,
+        status: 400,
+        since: "0.19.0",
+        meaning: "That does not name a language. A subtitle's language is named by its ISO \
+            639-1 code, two lowercase letters.",
+        remedy: "Name the language by its ISO 639-1 code.",
+        household: {
+            said: "That isn't a language the house knows.",
+            remedy: "Choose a language from the ones the title offers.",
+        },
+    }
+    /// Said where a member's flag of a subtitle cannot be acted on.
+    UNFLAGGED = "PLAY-21" {
+        severity: Error,
+        status: 409,
+        since: "0.19.0",
+        meaning: "The subtitle was not flagged: the media server or every curator the \
+            subtitle finder watches answers no catalogue reference for the title, the finder \
+            does not answer watching the curator holding it, or the finder refused the flag \
+            or cannot act on one episode. The member is told none of this.",
+        remedy: "Read where the subtitle finder stands with lemonfiber subtitles show, and \
+            update the media server's, the curator's or the finder's plugin where it answers \
+            no catalogue reference or cannot act on one episode.",
+        household: {
+            said: "That subtitle can't be flagged right now.",
+            remedy: "Try again later, and tell whoever runs the house if it keeps happening.",
+        },
+    }
 }
