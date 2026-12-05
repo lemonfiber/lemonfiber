@@ -3,11 +3,18 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
 use super::{referenced, Referenced};
-use crate::app::Viewing;
+use crate::app::{Ctx, Outcome, Viewing};
 use crate::error::codes::play;
+use crate::model::{SubtitleFlagReport, SubtitleFlagging};
 use crate::ports::media::Kind;
-use crate::ports::service::{EpisodeNumbers, Holds, Item, ItemDetail, Medium};
+use crate::ports::service::{
+    EpisodeNumbers, FoundItem, Holds, Item, ItemDetail, Medium, SubtitleFlagged, SubtitlePlacement,
+};
 use crate::screening::viewed;
+use crate::seed::run::television_at;
+use crate::test_support::adapted::{answered, refusing};
+use crate::test_support::curators::{self, curating, TELEVISION};
+use crate::test_support::subtitles::{self as finding, operation, watching_at};
 use crate::test_support::{media, moved_household};
 
 const TITLE: &str = "0123456789abcdef0123456789abcdef";
@@ -221,4 +228,67 @@ async fn a_flag_with_no_server_an_unknown_member_or_a_silent_server_is_refused()
         refusal(&silent, "silent", flag(TITLE, "en")).await,
         Some(play::SERVER_SILENT.to_string())
     );
+}
+
+fn finding_for_the_household(name: &str) -> Ctx {
+    curators::reaching(
+        moved_household(name, Transport::by_path(Vec::new())),
+        &[media::MOVED, TELEVISION, finding::MOVED],
+    )
+}
+
+#[tokio::test]
+async fn a_flag_on_an_episode_the_finder_placed_a_subtitle_for_is_answered_as_being_looked_for() {
+    let ctx = finding_for_the_household("flagging-looked-for");
+    let (host, port) = television_at(&ctx);
+    let http = Transport::by_path(vec![
+        (
+            media::serve("title"),
+            on_the_shelf(item(Medium::Episode, Some(SERIES_REFERENCE), Some(SECOND))),
+        ),
+        (
+            media::identity("household"),
+            media::answered(&[media::member("a7f3", "Ada", true)]),
+        ),
+        (
+            curating(TELEVISION, "library"),
+            answered(&[FoundItem {
+                id: 2,
+                title: "Heat".to_owned(),
+                year: None,
+                monitored: true,
+                has_file: Some(true),
+                reference: Some(SERIES_REFERENCE),
+            }]),
+        ),
+        (operation("watching"), answered(&watching_at(&host, port))),
+        (
+            operation("placed"),
+            answered(&[SubtitlePlacement {
+                language: "en".to_owned(),
+                provider: "podnapisi".to_owned(),
+                file: "/data/media/tv/Heat/Season 01/Heat - S01E02.en.srt".to_owned(),
+            }]),
+        ),
+        (
+            operation("flag"),
+            answered(&SubtitleFlagged::Unreplaced {
+                why: "no provider had another".to_owned(),
+            }),
+        ),
+        ("", refusing()),
+    ]);
+
+    let outcome = viewed(&ctx.with_http(http.clone()), flag(TITLE, "en")).await;
+
+    assert_eq!(
+        outcome.ok(),
+        Some(Outcome::SubtitleFlagged(SubtitleFlagReport {
+            id: TITLE.to_owned(),
+            language: "en".to_owned(),
+            flagged: SubtitleFlagging::Looking,
+            rehearsed: false,
+        }))
+    );
+    assert_eq!(media::served(&http.requests(), "title").len(), 1);
 }

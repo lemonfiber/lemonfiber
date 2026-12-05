@@ -33,6 +33,8 @@ pub(crate) use forgetting::forget_settled;
 pub(crate) use reading::answered;
 #[cfg(test)]
 pub(super) use reading::answered_with;
+#[cfg(test)]
+pub(crate) use testing::television_at;
 
 /// One subtitle finder, and every curator it is told about with where it reaches each.
 struct Watching<'a> {
