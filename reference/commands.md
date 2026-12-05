@@ -25,7 +25,7 @@ Commands:
   config         Read or change one setting
   alerts         Choose how much lemonfiber tells you about, in plain language
   quality        Choose how good your media should look, in plain language
-  subtitles      Show the subtitle finder, fetch subtitles now, or prove its wiring
+  subtitles      Show the subtitle finder, fetch subtitles now, prove its wiring, or show the household's subtitle languages
   doctor         Run the checks that prove the stack is doing what it should
   plugin         Install, update, remove and prove plugins, and read what one may declare
   watch          Guard the data location while forms run, stopping them if it disappears

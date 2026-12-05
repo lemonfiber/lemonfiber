@@ -418,6 +418,10 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
         Ok(Command::Subtitles(SubtitlesAction::Prove))
     );
     assert_eq!(
+        crate::translate::subtitles(SubtitlesCommand::Languages),
+        Ok(Command::Subtitles(SubtitlesAction::Languages))
+    );
+    assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: None,
             item_id: None,

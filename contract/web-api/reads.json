@@ -344,6 +344,14 @@
     "file": false
   },
   {
+    "path": "/api/subtitles/languages",
+    "parameters": [],
+    "kinds": [
+      "subtitle-languages"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/boot",
     "parameters": [],
     "kinds": [

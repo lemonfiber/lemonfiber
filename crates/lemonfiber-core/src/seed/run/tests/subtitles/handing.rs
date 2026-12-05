@@ -45,19 +45,6 @@ fn handing(
     ])
 }
 
-/// `ctx` with each of `recorded` recorded as the operator's setting.
-fn recording(ctx: &Ctx, recorded: &[(&str, &str)]) {
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        return;
-    };
-    let settings = env.with_file_name(crate::config::paths::SETTINGS);
-    let pairs: std::collections::BTreeMap<&str, Option<&str>> = recorded
-        .iter()
-        .map(|(name, value)| (*name, Some(*value)))
-        .collect();
-    let _ = crate::settings::store::recorded(&settings, &pairs);
-}
-
 /// The state of the wiring `connection` in `wirings`.
 fn state_of(wirings: &[crate::seed::Wiring], connection: &str) -> Option<crate::seed::State> {
     wirings
@@ -81,7 +68,7 @@ async fn the_finder_is_held_to_the_households_languages_and_handed_the_providers
         http.clone(),
         true,
     );
-    recording(
+    crate::test_support::settings_recorded(
         &ctx,
         &[
             (crate::settings::own::SUBTITLE_LANGUAGES, "nl,en"),
@@ -166,7 +153,7 @@ async fn a_finder_already_holding_the_hand_over_is_left_as_it_is() {
         http.clone(),
         true,
     );
-    recording(
+    crate::test_support::settings_recorded(
         &ctx,
         &[
             (crate::settings::own::SUBTITLE_LANGUAGES, "nl"),
@@ -230,7 +217,10 @@ async fn a_rehearsed_pass_hands_the_finder_nothing() {
         true,
     )
     .rehearsing();
-    recording(&ctx, &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")]);
+    crate::test_support::settings_recorded(
+        &ctx,
+        &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")],
+    );
 
     let wirings =
         super::super::super::subtitles::seed_subtitles(&ctx, &moved_finder(curators())).await;
@@ -284,7 +274,10 @@ async fn a_rehearsal_reads_the_languages_the_finder_holds_or_says_it_was_not_tol
         ),
     ] {
         let ctx = finder_ctx(name, http.clone(), true).rehearsing();
-        recording(&ctx, &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")]);
+        crate::test_support::settings_recorded(
+            &ctx,
+            &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")],
+        );
 
         let wirings =
             super::super::super::subtitles::seed_subtitles(&ctx, &moved_finder(curators())).await;
@@ -305,7 +298,10 @@ async fn a_rehearsal_reads_the_languages_the_finder_holds_or_says_it_was_not_tol
         true,
     )
     .rehearsing();
-    recording(&ctx, &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")]);
+    crate::test_support::settings_recorded(
+        &ctx,
+        &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")],
+    );
 
     let wirings =
         super::super::super::subtitles::seed_subtitles(&ctx, &moved_finder(curators())).await;

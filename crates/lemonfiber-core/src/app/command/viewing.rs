@@ -75,7 +75,8 @@ pub enum Viewing {
         member: String,
         /// The title or episode, by the identifier the shelf lists it under.
         id: String,
-        /// The subtitle's language, as an ISO 639-1 code.
+        /// The subtitle's language: an ISO 639-1 code, or the name of one of the household's
+        /// subtitle languages.
         language: String,
     },
 }

@@ -10,7 +10,7 @@ use crate::error::codes::play::{NOT_A_LANGUAGE, NOT_ON_THEIR_SHELF, UNFLAGGED};
 use crate::error::Problem;
 use crate::model::SubtitleFlagReport;
 use crate::ports::media::Kind;
-use crate::ports::service::{Item, Medium, ISO_639_1};
+use crate::ports::service::{is_language, language_code, Item, Medium};
 use crate::seed::run::{flag_subtitle, Referenced};
 
 /// Flag the subtitle placed in `language` for the title `id` on the shelf of the member
@@ -18,9 +18,10 @@ use crate::seed::run::{flag_subtitle, Referenced};
 ///
 /// # Errors
 ///
-/// A [`Problem`] where the id names nothing the server could hold, where `language` is no
-/// ISO 639-1 code, where the member or the title on their shelf is not found, and where
-/// the subtitle cannot be flagged, naming no reason to the member.
+/// A [`Problem`] where the id names nothing the server could hold, where `language` is
+/// neither an ISO 639-1 code nor the name of one of the household's subtitle languages,
+/// where the member or the title on their shelf is not found, and where the subtitle
+/// cannot be flagged, naming no reason to the member.
 pub(super) async fn flagged(
     ctx: &Ctx,
     named: &str,
@@ -30,9 +31,8 @@ pub(super) async fn flagged(
     if !an_item(id) {
         return Err(not_an_item());
     }
-    if !ISO_639_1.contains(&language) {
-        return Err(refused(NOT_A_LANGUAGE, "That is not a language"));
-    }
+    let code =
+        spoken(ctx, language).ok_or_else(|| refused(NOT_A_LANGUAGE, "That is not a language"))?;
     let server = server(ctx).await?;
     let member = member(server.identity.as_ref(), named).await?;
     let title = server
@@ -43,7 +43,7 @@ pub(super) async fn flagged(
         .ok_or_else(|| refused(NOT_ON_THEIR_SHELF, "That title is not on this shelf"))?;
     let unflagged = || refused(UNFLAGGED, "That subtitle was not flagged");
     let referenced = referenced(&title.item).ok_or_else(unflagged)?;
-    let flagged = flag_subtitle(ctx, referenced, language)
+    let flagged = flag_subtitle(ctx, referenced, &code)
         .await
         .map_err(|_| unflagged())?;
     Ok(SubtitleFlagReport {
@@ -52,6 +52,19 @@ pub(super) async fn flagged(
         flagged,
         rehearsed: ctx.dry_run,
     })
+}
+
+/// The ISO 639-1 code `language` names: itself where it is one, and otherwise the code of
+/// the household's subtitle language named so; none for anything else.
+fn spoken(ctx: &Ctx, language: &str) -> Option<String> {
+    if is_language(language) {
+        return Some(language.to_owned());
+    }
+    let code = language_code(language)?;
+    crate::settings::subtitle_languages(ctx)
+        .codes
+        .into_iter()
+        .find(|held| held == code)
 }
 
 /// The curator's catalogue reference for `item`: a film by its `TMDB` id, an episode by its

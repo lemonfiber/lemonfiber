@@ -266,6 +266,7 @@ pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
     let action = match action {
         SubtitlesCommand::Show => SubtitlesAction::Show,
         SubtitlesCommand::Prove => SubtitlesAction::Prove,
+        SubtitlesCommand::Languages => SubtitlesAction::Languages,
         SubtitlesCommand::Fetch {
             media_type,
             item_id,

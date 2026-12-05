@@ -328,6 +328,7 @@ fn the_first_of_them() -> Vec<Outcome> {
             flagged: lemonfiber_core::model::SubtitleFlagging::Looking,
             rehearsed: false,
         }),
+        Outcome::SubtitleLanguages(lemonfiber_core::model::SubtitleLanguagesReport::default()),
         Outcome::Stuck(StuckReport {
             items: Vec::new(),
             incomplete: false,

@@ -86,3 +86,16 @@ pub(crate) fn held_secret(env: &std::path::Path, key: &str, value: &str) {
         "the scratch secret store holds {name}"
     );
 }
+
+/// `ctx` with each of `recorded` recorded as the operator's setting.
+pub(crate) fn settings_recorded(ctx: &crate::app::Ctx, recorded: &[(&str, &str)]) {
+    let Some(env) = ctx.settings.env_file.as_deref() else {
+        return;
+    };
+    let settings = env.with_file_name(crate::config::paths::SETTINGS);
+    let pairs: std::collections::BTreeMap<&str, Option<&str>> = recorded
+        .iter()
+        .map(|(name, value)| (*name, Some(*value)))
+        .collect();
+    let _ = crate::settings::store::recorded(&settings, &pairs);
+}

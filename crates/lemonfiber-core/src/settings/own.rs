@@ -276,9 +276,7 @@ pub(crate) fn subtitle_languages(value: &str) -> Result<Vec<String>, String> {
     let mut codes: Vec<String> = Vec::new();
     let mut wrong = Vec::new();
     for entry in value.split(LISTED).map(str::trim) {
-        if crate::ports::service::ISO_639_1.contains(&entry)
-            && !codes.iter().any(|held| held == entry)
-        {
+        if crate::ports::service::is_language(entry) && !codes.iter().any(|held| held == entry) {
             codes.push(entry.to_owned());
         } else {
             wrong.push(entry);

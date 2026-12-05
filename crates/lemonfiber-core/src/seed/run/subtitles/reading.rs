@@ -46,6 +46,11 @@ pub(crate) async fn answered(
     ctx: &Ctx,
     action: SubtitlesAction,
 ) -> Result<crate::app::Outcome, Box<Problem>> {
+    if matches!(action, SubtitlesAction::Languages) {
+        return Ok(crate::app::Outcome::SubtitleLanguages(
+            crate::model::SubtitleLanguagesReport::of(&crate::settings::subtitle_languages(ctx)),
+        ));
+    }
     let (_, _, fillers) = super::super::read_managed(ctx)?;
     Ok(crate::app::Outcome::Subtitles(
         answered_with(ctx, &fillers, action).await,
@@ -109,7 +114,7 @@ async fn acted(
     profile: &SubtitleLanguages,
 ) -> Result<Vec<ItemFetched>, Unanswered> {
     match action {
-        SubtitlesAction::Show => Ok(Vec::new()),
+        SubtitlesAction::Show | SubtitlesAction::Languages => Ok(Vec::new()),
         SubtitlesAction::Fetch { item } => match read(finder, watching, profile).await.standing {
             Standing::Proving | Standing::Degraded(_) => {
                 super::fetching::fetched_now(ctx, finder, watching, item, profile).await

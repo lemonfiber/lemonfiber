@@ -808,6 +808,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/subtitles/languages",
+    "body": false,
+    "kinds": [
+      "subtitle-languages"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/api/trace",
     "body": false,
     "kinds": [

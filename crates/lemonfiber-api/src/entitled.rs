@@ -20,7 +20,7 @@
 //! another's requests asks for.
 
 use lemonfiber_core::app::{
-    Command, Diagnosing, Doorway, MigrateAction, Shelf, Viewing, Whom, Wishing,
+    Command, Diagnosing, Doorway, MigrateAction, Shelf, SubtitlesAction, Viewing, Whom, Wishing,
 };
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -308,6 +308,9 @@ fn members(id: &str, command: &Command) -> Permitted {
                 member: id.to_owned(),
                 backends: backends.clone(),
             }))
+        }
+        Command::Subtitles(SubtitlesAction::Languages) => {
+            Permitted::This(Command::Subtitles(SubtitlesAction::Languages))
         }
         Command::PushEndpoints(Pushing::Woken { name, id: wake, .. }) => {
             Permitted::This(Command::PushEndpoints(Pushing::Woken {
