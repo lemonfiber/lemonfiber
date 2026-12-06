@@ -8,7 +8,7 @@ requirement = [
   { id = "F7-R4", state = "done", evidence = ["crates/lemonfiber-core/src/origin/journalled.rs", "crates/lemonfiber-core/src/app/configuring.rs", "crates/lemonfiber-core/src/origin.rs"] },
   { id = "F7-R5", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/declared.rs", "crates/lemonfiber-core/src/plugin/register.rs"] },
   { id = "F7-R6", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/stating.rs", "crates/lemonfiber-plugin/src/refusing/reaching.rs"] },
-  { id = "F7-R7", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/stating.rs", "crates/lemonfiber-plugin/src/refusing/reaching.rs"] },
+  { id = "F7-R7", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/stating.rs", "crates/lemonfiber-plugin/src/refusing/reaching.rs", "crates/lemonfiber-plugin/src/refusing/reaching/tests.rs::a_bundled_thing_changed_that_no_override_declares_is_refused_naming_both", "crates/lemonfiber-plugin/src/refusing/reaching/tests.rs::a_call_that_writes_needs_the_change_declared_and_one_that_only_asks_does_not"], landed = "6a68df7ceff8" },
   { id = "F7-R8", state = "done", evidence = ["crates/lemonfiber-core/src/app/credentials/reading.rs", "crates/lemonfiber-core/src/credential.rs"] },
   { id = "F7-R9", state = "done", evidence = ["crates/lemonfiber-core/src/outbound/theirs.rs"] },
   { id = "F7-R10", state = "done", evidence = ["crates/lemonfiber-core/src/origin/journalled.rs", "crates/lemonfiber-core/src/app/configuring.rs", "crates/lemonfiber-core/src/origin.rs"] },
