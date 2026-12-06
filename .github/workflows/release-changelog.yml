@@ -10,12 +10,11 @@
 # This runs after that workflow finishes, while the release is still a draft, and
 # rewrites the body as the changelog followed by what cargo-dist wrote. Both
 # survive, the maintainer reviews the real notes before publishing, and the
-# announcement that fires on publish leads with what changed.
+# announcement herald posts leads with what changed.
 #
 # `workflow_run` rather than a `release` trigger: GitHub fires no release event
-# for a draft, and the two workflows already listening for `published`
-# (release-announce, release-record) read the body out of the event payload, so a
-# body written at publish time would reach neither.
+# for a draft, and release-record, listening for `published`, reads the body out
+# of the event payload, so a body written at publish time would not reach it.
 #
 # Two jobs, because `workflow_run` carries a write token. `changelog` reads the
 # tagged tree and can write nothing; `publish` holds the write grant and checks
