@@ -354,6 +354,9 @@ fn viewing() -> Vec<Outcome> {
         Outcome::Tuned(a_tune()),
         Outcome::Play(a_play()),
         Outcome::SubtitleFlagged(a_flag()),
+        Outcome::SubtitleLanguages(lemonfiber_core::model::SubtitleLanguagesReport {
+            languages: vec!["Dutch".to_owned(), "English".to_owned()],
+        }),
     ]
 }
 

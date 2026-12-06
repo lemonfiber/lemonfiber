@@ -12,7 +12,7 @@
       "type": "string"
     },
     "language": {
-      "description": "The subtitle's language, as an ISO 639-1 code.",
+      "description": "The subtitle's language as the flag named it: an ISO 639-1 code, or the name of one\nof the household's subtitle languages.",
       "type": "string"
     },
     "rehearsed": {

@@ -75,3 +75,28 @@ fn a_subtitle_flag_is_the_asking_members_own() {
     }
     assert!(!callable_by_a_key(&flag(ASKING)));
 }
+
+/// The household's subtitle languages are read alike by the operator, a member, a key
+/// scoped to a member and a key whose scope reaches reads, and taken from no caller.
+#[test]
+fn the_household_subtitle_languages_are_read_by_everyone_in_it() {
+    use lemonfiber_core::keys::Scope;
+    let read = Command::Subtitles(lemonfiber_core::app::SubtitlesAction::Languages);
+    let theirs = key(Scope::Member {
+        id: ASKING.to_owned(),
+        name: "ana".to_owned(),
+    });
+    for caller in [
+        Caller::Operator,
+        member(),
+        theirs,
+        key(Scope::Read),
+        key(Scope::Act),
+    ] {
+        assert_eq!(
+            may(&caller, Door::Reading, read.clone()),
+            Permitted::This(read.clone())
+        );
+    }
+    assert!(!callable_by_a_key(&read));
+}

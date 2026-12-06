@@ -1,4 +1,5 @@
-use super::{PlayReport, TunedReport, WITHHELD};
+use super::{PlayReport, SubtitleLanguagesReport, TunedReport, WITHHELD};
+use crate::ports::service::SubtitleLanguages;
 
 /// Where a live stream or a title plays from carries its pass, so neither report shows it
 /// where it is debugged, and each says one is there.
@@ -31,4 +32,26 @@ fn no_report_shows_a_pass_where_it_is_debugged() {
         assert!(!debugged.contains(pass), "{debugged}");
         assert!(debugged.contains(WITHHELD), "{debugged}");
     }
+}
+
+#[test]
+fn the_household_languages_are_named_in_their_order_and_never_by_code() {
+    let named = |codes: &[&str]| {
+        SubtitleLanguagesReport::of(&SubtitleLanguages {
+            codes: codes.iter().map(|code| (*code).to_owned()).collect(),
+        })
+        .languages
+    };
+
+    assert_eq!(named(&["nl", "en"]), ["Dutch", "English"]);
+    assert_eq!(named(&["en", "nl"]), ["English", "Dutch"]);
+    assert_eq!(named(&["nl", "xx"]), ["Dutch"]);
+    assert!(named(&[]).is_empty());
+    assert_eq!(
+        serde_json::to_value(SubtitleLanguagesReport::of(&SubtitleLanguages {
+            codes: vec!["fr".to_owned()],
+        }))
+        .ok(),
+        Some(serde_json::json!({ "languages": ["French"] }))
+    );
 }

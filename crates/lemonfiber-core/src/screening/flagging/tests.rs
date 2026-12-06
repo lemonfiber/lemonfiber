@@ -8,11 +8,12 @@ use crate::error::codes::play;
 use crate::model::{SubtitleFlagReport, SubtitleFlagging};
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    EpisodeNumbers, FoundItem, Holds, Item, ItemDetail, Medium, SubtitleFlagged, SubtitlePlacement,
+    EpisodeNumbers, FoundItem, Holds, Item, ItemDetail, Medium, SubtitleFlag, SubtitleFlagged,
+    SubtitlePlacement,
 };
 use crate::screening::viewed;
 use crate::seed::run::television_at;
-use crate::test_support::adapted::{answered, refusing};
+use crate::test_support::adapted::{answered, asked_at, refusing};
 use crate::test_support::curators::{self, curating, TELEVISION};
 use crate::test_support::subtitles::{self as finding, operation, watching_at};
 use crate::test_support::{media, moved_household};
@@ -133,7 +134,7 @@ async fn a_flag_naming_no_title_or_no_language_is_refused_before_anything_is_ask
             .as_deref(),
         Some("PLAY-1")
     );
-    for language in ["", "EN", "eng", "xx", "en-GB"] {
+    for language in ["", "EN", "eng", "xx", "en-GB", "English", "Klingon"] {
         assert_eq!(
             refusal(&transport, "no-language", flag(TITLE, language))
                 .await
@@ -237,11 +238,11 @@ fn finding_for_the_household(name: &str) -> Ctx {
     )
 }
 
-#[tokio::test]
-async fn a_flag_on_an_episode_the_finder_placed_a_subtitle_for_is_answered_as_being_looked_for() {
-    let ctx = finding_for_the_household("flagging-looked-for");
-    let (host, port) = television_at(&ctx);
-    let http = Transport::by_path(vec![
+/// The media server holding the episode on Ada's shelf, the curator filing its series and
+/// the finder answering that it placed an English subtitle for it.
+fn placed_for_the_episode(ctx: &Ctx) -> Arc<Transport> {
+    let (host, port) = television_at(ctx);
+    Transport::by_path(vec![
         (
             media::serve("title"),
             on_the_shelf(item(Medium::Episode, Some(SERIES_REFERENCE), Some(SECOND))),
@@ -277,7 +278,13 @@ async fn a_flag_on_an_episode_the_finder_placed_a_subtitle_for_is_answered_as_be
             }),
         ),
         ("", refusing()),
-    ]);
+    ])
+}
+
+#[tokio::test]
+async fn a_flag_on_an_episode_the_finder_placed_a_subtitle_for_is_answered_as_being_looked_for() {
+    let ctx = finding_for_the_household("flagging-looked-for");
+    let http = placed_for_the_episode(&ctx);
 
     let outcome = viewed(&ctx.with_http(http.clone()), flag(TITLE, "en")).await;
 
@@ -291,4 +298,56 @@ async fn a_flag_on_an_episode_the_finder_placed_a_subtitle_for_is_answered_as_be
         }))
     );
     assert_eq!(media::served(&http.requests(), "title").len(), 1);
+}
+
+#[tokio::test]
+async fn a_flag_naming_a_household_language_by_name_flags_that_language() {
+    let ctx = finding_for_the_household("flagging-named");
+    crate::test_support::settings_recorded(
+        &ctx,
+        &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl,en")],
+    );
+    let http = placed_for_the_episode(&ctx);
+
+    let outcome = viewed(&ctx.with_http(http.clone()), flag(TITLE, "English")).await;
+
+    assert_eq!(
+        outcome.ok(),
+        Some(Outcome::SubtitleFlagged(SubtitleFlagReport {
+            id: TITLE.to_owned(),
+            language: "English".to_owned(),
+            flagged: SubtitleFlagging::Looking,
+            rehearsed: false,
+        }))
+    );
+    let flagged: Vec<SubtitleFlag> = asked_at(&http.requests(), operation("flag"))
+        .into_iter()
+        .filter_map(|asked| serde_json::from_value(asked.get("flag")?.clone()).ok())
+        .collect();
+    assert_eq!(
+        flagged
+            .iter()
+            .map(|flag| flag.placement.language.as_str())
+            .collect::<Vec<_>>(),
+        ["en"]
+    );
+}
+
+#[tokio::test]
+async fn a_flag_naming_a_language_the_household_does_not_want_is_refused_before_anything_is_asked()
+{
+    let ctx = finding_for_the_household("flagging-unwanted");
+    crate::test_support::settings_recorded(
+        &ctx,
+        &[(crate::settings::own::SUBTITLE_LANGUAGES, "nl")],
+    );
+    let http = placed_for_the_episode(&ctx);
+
+    let refused = viewed(&ctx.with_http(http.clone()), flag(TITLE, "English"))
+        .await
+        .err()
+        .map(|problem| problem.code.to_string());
+
+    assert_eq!(refused.as_deref(), Some("PLAY-20"));
+    assert!(http.requests().is_empty());
 }

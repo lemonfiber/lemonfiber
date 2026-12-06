@@ -163,12 +163,36 @@ pub struct WatchedReport {
 pub struct SubtitleFlagReport {
     /// The title or episode, by the identifier the shelf lists it under.
     pub id: String,
-    /// The subtitle's language, as an ISO 639-1 code.
+    /// The subtitle's language as the flag named it: an ISO 639-1 code, or the name of one
+    /// of the household's subtitle languages.
     pub language: String,
     /// What came of the flag.
     pub flagged: SubtitleFlagging,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     pub rehearsed: bool,
+}
+
+/// The household's subtitle languages as a member is offered them: each by its name alone,
+/// most wanted first.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SubtitleLanguagesReport {
+    /// Each language's name in English, most wanted first; empty where none is wanted.
+    pub languages: Vec<String>,
+}
+
+impl SubtitleLanguagesReport {
+    /// The names of the languages `profile` wants, in its order.
+    #[must_use]
+    pub fn of(profile: &crate::ports::service::SubtitleLanguages) -> Self {
+        Self {
+            languages: profile
+                .codes
+                .iter()
+                .filter_map(|code| crate::ports::service::language_name(code))
+                .map(str::to_owned)
+                .collect(),
+        }
+    }
 }
 
 /// What came of a member's flag of a subtitle.

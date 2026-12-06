@@ -141,6 +141,8 @@ outcomes! {
     Quality(QualityReport) => QUALITY [rehearsed],
     /// The subtitle finder, and what a subtitles command did with it.
     Subtitles(crate::model::SubtitlesReport) => SUBTITLES [rehearsed],
+    /// The household's subtitle languages, by name alone.
+    SubtitleLanguages(crate::model::SubtitleLanguagesReport) => SUBTITLE_LANGUAGES,
     /// What the operator is told about, and what changing it came to.
     Alerts(AlertReport) => ALERTS [rehearsed],
     /// Everything lemonfiber changed, and how far each could be put back.

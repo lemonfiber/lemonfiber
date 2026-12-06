@@ -192,6 +192,10 @@ pub const AUTOMATIONS: &str = "/api/automations";
 /// missing a wanted language, and the proof of its wiring.
 pub const SUBTITLES: &str = "/api/subtitles";
 
+/// The household's subtitle languages, each by its name alone, as a member flagging a
+/// subtitle is offered them.
+pub const SUBTITLE_LANGUAGES: &str = "/api/subtitles/languages";
+
 /// When this machine last started, and what the run after it came to.
 pub const BOOT: &str = "/api/boot";
 
@@ -374,6 +378,7 @@ pub const OFFERED: &[&str] = &[
     STUCK,
     AUTOMATIONS,
     SUBTITLES,
+    SUBTITLE_LANGUAGES,
     BOOT,
     WATCHER,
     COPYING,
@@ -473,6 +478,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         STUCK => Ok(Command::Stuck),
         AUTOMATIONS => Ok(Command::Automations),
         SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
+        SUBTITLE_LANGUAGES => Ok(Command::Subtitles(SubtitlesAction::Languages)),
         BOOT => Ok(Command::Boot),
         WATCHER => Ok(Command::Watcher),
         COPYING => Ok(Command::Copying),

@@ -54,6 +54,10 @@ fn reading() -> Vec<(Command, Kind)> {
         (Command::Stuck, kind::STUCK),
         (Command::Automations, kind::AUTOMATIONS),
         (
+            Command::Subtitles(crate::app::SubtitlesAction::Languages),
+            kind::SUBTITLE_LANGUAGES,
+        ),
+        (
             Command::ConfigGet {
                 key: "DATA_ROOT".to_owned(),
             },

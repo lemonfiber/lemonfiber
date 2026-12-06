@@ -174,6 +174,21 @@ fn an_apply_that_stopped_part_way_is_something_to_act_on_rather_than_a_success()
 }
 
 #[test]
+fn a_members_flag_and_the_household_languages_each_arrived() {
+    let flagged = Outcome::SubtitleFlagged(lemonfiber_core::model::SubtitleFlagReport {
+        id: "e2".to_owned(),
+        language: "Dutch".to_owned(),
+        flagged: lemonfiber_core::model::SubtitleFlagging::NonePlaced,
+        rehearsed: false,
+    });
+    let named = Outcome::SubtitleLanguages(lemonfiber_core::model::SubtitleLanguagesReport {
+        languages: Vec::new(),
+    });
+    assert_eq!(shown(settled(&flagged)), success());
+    assert_eq!(shown(settled(&named)), success());
+}
+
+#[test]
 fn a_rehearsal_ran_nothing_and_so_failed_at_nothing() {
     // A rehearsal carries no status because it spawned no process, which is the
     // one case where an absent status is not a run that was signalled. Reading it

@@ -53,4 +53,7 @@ pub enum SubtitlesAction {
     /// Prove the wiring: the finder's own answers and a test fetch for an item the core
     /// picks.
     Prove,
+    /// Name the household's subtitle languages, most wanted first, asking nothing of the
+    /// finder.
+    Languages,
 }

@@ -60,6 +60,12 @@ fn copied(outcome: &Outcome) -> ExitCode {
     }
 }
 
+/// What a member's flag of a subtitle, or the household's subtitle languages, come to: each
+/// arrived, and a refusal of either already came back as a problem.
+const fn for_a_member(_: &Outcome) -> ExitCode {
+    ExitCode::SUCCESS
+}
+
 /// What a choice about how the media is held comes to.
 fn media_held(outcome: &Outcome) -> ExitCode {
     match outcome {
@@ -169,6 +175,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // has mended everything it carried out — which is none of it.
         Outcome::Repair(report) => repairing(report),
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
+        Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —
         // like a held quality choice, it needs the operator's say-so, so a script sees a
@@ -261,7 +268,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Guide(_)
         | Outcome::Tuned(_)
         | Outcome::Play(_)
-        | Outcome::SubtitleFlagged(_)
         // A page of a search and an ask each arrived; a refusal already came back as a
         // problem, and an ask already on its way is answered rather than refused.
         | Outcome::Askable(_)
