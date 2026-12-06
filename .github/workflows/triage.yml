@@ -12,6 +12,6 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lemonfiber/spec/.github/workflows/triage.yml@da0ccda7cc1eef01018b2ed1a24def27e7eed9ba # v1.0.186
+    uses: lemonfiber/spec/.github/workflows/triage.yml@56183f9918df924c5134e8f8443ac7f3f55e88a2 # v1.0.187
     secrets:
       DISCORD_MAINTAINERS_WEBHOOK: ${{ secrets.DISCORD_MAINTAINERS_WEBHOOK }}
