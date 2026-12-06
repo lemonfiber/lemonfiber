@@ -32,6 +32,7 @@ mod furnishing;
 mod gating;
 mod guarding;
 mod household;
+mod languages;
 mod metering;
 mod monitoring;
 mod notices;
@@ -101,6 +102,7 @@ pub use household::{
     Access, Allowed, Certificate, Household, Invited, Member, NamedLibrary, Playback, Session,
     SignInCode, Signed, Unrated,
 };
+pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
@@ -128,10 +130,9 @@ pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
 pub use subtitles::{
-    is_language, language_code, language_name, ChosenProviders, Finding, MissingSubtitles,
-    SubtitleFlag, SubtitleFlagged, SubtitleLanguages, SubtitlePlacement, SubtitleProvider,
-    SubtitleProviderState, SubtitledItem, Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched,
-    Watching, ISO_639_1,
+    ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
+    SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,
+    SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
 };
 pub use syncing::{Catalogued, Edited, Intended, IntendedProfile, Profiled, Reapplied, Syncing};
 pub use throttling::{Hours, Rates, Throttled, Throttling, Wanted, Window};

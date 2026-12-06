@@ -6,7 +6,7 @@ Part of the [command reference](../commands.md).
 ## `lemonfiber subtitles`
 
 ```text
-Show the subtitle finder, fetch subtitles now, prove its wiring, or show the household's subtitle languages
+Show the subtitle finder or its languages, fetch subtitles now, or prove its wiring
 
 Usage: lemonfiber subtitles [OPTIONS] <COMMAND>
 
