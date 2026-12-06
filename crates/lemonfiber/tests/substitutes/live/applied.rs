@@ -100,7 +100,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             part.forms,
             &[(lemonfiber_manifest::container::DOMAIN, DOMAIN)],
         ),
-        (USENET.protocol, USENET.login),
+        USENET.protocol,
         std::slice::from_ref(substitution),
     ) else {
         return;
