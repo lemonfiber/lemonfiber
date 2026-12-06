@@ -26,8 +26,29 @@ pub(crate) struct Keyed {
 }
 
 pub use crate::ports::service::{Event, Happened};
+
 pub(crate) use reached::{address, Told};
 pub use reached::{HOST, PATH};
+
+/// Each contract whose `events` operation has a filler tell the core what happened, as its
+/// capability and major.
+pub(crate) const TOLD_OVER: [(&str, u32); 2] = [
+    (
+        lemonfiber_contract::capabilities::library::curate::CAPABILITY,
+        lemonfiber_contract::capabilities::library::curate::MAJOR,
+    ),
+    (
+        lemonfiber_contract::capabilities::media::serve::CAPABILITY,
+        lemonfiber_contract::capabilities::media::serve::MAJOR,
+    ),
+];
+
+/// Whether a service speaking `speaks` tells the core what happened.
+pub(crate) fn tells(speaks: &[String]) -> bool {
+    TOLD_OVER.iter().any(|(capability, major)| {
+        speaks.contains(&lemonfiber_contract::spoken(capability, *major))
+    })
+}
 
 /// Where the keys are kept, where anywhere is configured.
 fn at(ctx: &Ctx) -> Option<PathBuf> {

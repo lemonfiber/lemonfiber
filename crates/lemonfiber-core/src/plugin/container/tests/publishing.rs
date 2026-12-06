@@ -93,22 +93,30 @@ fn the_port_an_adapter_speaks_on_is_published_on_loopback_at_a_port_the_engine_p
     assert!(!silent.contains("ports:"), "got: {silent}");
 }
 
-/// A service that speaks a contract resolves the name containers reach this machine by to
-/// the engine's host gateway, so it can tell the core what happened; one that speaks none
-/// resolves nothing extra.
+/// A service speaking a contract whose `events` operation tells the core what happened
+/// resolves the name containers reach this machine by to the engine's host gateway; one
+/// speaking any other contract, or none, resolves nothing extra.
 #[test]
 fn an_adapter_reaches_this_machine_by_the_name_containers_do() {
-    let adapter = document(Placed {
-        speaks: vec!["library.curate@1".to_owned()],
-        listens: Some(8080),
-        ..placed()
-    });
-    let hosts = list(&adapter, "komga", "extra_hosts");
-
-    assert_eq!(
-        hosts,
-        ["host.docker.internal:host-gateway"],
-        "got: {adapter}"
-    );
+    let speaking = |spoken: Vec<String>| {
+        document(Placed {
+            speaks: spoken,
+            listens: Some(8080),
+            ..placed()
+        })
+    };
+    for (capability, major) in crate::notify::events::TOLD_OVER {
+        let adapter = speaking(vec![lemonfiber_contract::spoken(capability, major)]);
+        assert_eq!(
+            list(&adapter, "komga", "extra_hosts"),
+            ["host.docker.internal:host-gateway"],
+            "got: {adapter}"
+        );
+    }
+    let gate = speaking(vec![lemonfiber_contract::spoken(
+        lemonfiber_contract::capabilities::request::gate::CAPABILITY,
+        lemonfiber_contract::capabilities::request::gate::MAJOR,
+    )]);
+    assert!(!gate.contains("extra_hosts"), "got: {gate}");
     assert!(!document(placed()).contains("extra_hosts"));
 }

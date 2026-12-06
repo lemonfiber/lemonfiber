@@ -159,8 +159,8 @@ pub struct Unit<'a> {
     /// The capabilities it alone is given back, whatever its posture: a fence's, and none
     /// for any other service.
     pub granted: &'static [&'static str],
-    /// Whether it reaches this machine by the name containers do, as an adapter telling
-    /// the core what happened does.
+    /// Whether it reaches this machine by the name containers do: an adapter telling the core
+    /// what happened does, and nothing else.
     pub reaches_host: bool,
     /// When it runs, where it runs to completion on a schedule rather than for good.
     pub schedule: Option<&'a lemonfiber_manifest::schedule::Schedule>,
