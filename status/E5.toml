@@ -3,7 +3,7 @@
 
 requirement = [
   { id = "E5-R1", state = "done", evidence = ["cliff.toml", ".github/workflows/release-changelog.yml"] },
-  { id = "E5-R2", state = "done", evidence = ["cliff.toml", ".github/workflows/release-changelog.yml"] },
+  { id = "E5-R2", state = "done", evidence = ["cliff.toml", ".github/workflows/release-changelog.yml", "scripts/the_record_a_release_leaves.py::Nothing that has not shipped reaches the record, and every tag that has does.", ".github/workflows/build.yml::the_record_a_release_leaves.py --self-test", "cliff.toml::filter_unconventional = false"], landed = "433fdb834b23" },
   { id = "E5-R3", state = "done", evidence = ["scripts/the_requirements_an_entry_names.py"] },
   { id = "E5-R4", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "cliff.toml", ".github/workflows/release-changelog.yml"] },
   { id = "E5-R5", state = "done", evidence = ["cliff.toml", "scripts/the_record_a_release_leaves.py"] },

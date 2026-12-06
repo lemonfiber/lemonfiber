@@ -15,6 +15,6 @@ requirement = [
   { id = "A3-R11", state = "done", evidence = ["crates/lemonfiber-core/src/validate.rs"] },
   { id = "A3-R12", state = "done", evidence = ["crates/lemonfiber-core/src/validate/reading.rs"] },
   { id = "A3-R13", state = "done", evidence = ["crates/lemonfiber-core/src/app/setup/proving.rs"] },
-  { id = "A3-R14", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/vpn/port_forward.rs", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs"] },
-  { id = "A3-R15", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/vpn/port_forward.rs", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs"] },
+  { id = "A3-R14", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/vpn/port_forward.rs", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs", "crates/lemonfiber-core/src/doctor/vpn/port_forward/tests.rs::a_provider_that_simply_does_not_forward_is_never_reported_as_broken", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs::port_forwarding_not_enabled_does_not_apply"], landed = "4a0ef93f5a63" },
+  { id = "A3-R15", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/vpn/port_forward.rs", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs", "crates/lemonfiber-core/src/doctor/vpn/port_forward/tests.rs::a_provider_whose_capability_is_unknown_assumes_nothing_either_way", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs::no_port_on_another_forwarding_provider_is_degraded_without_speculation", "crates/lemonfiber-core/tests/integration/vpn_port_forward.rs::no_port_on_an_unknown_provider_is_unverified_not_blamed"], landed = "4a0ef93f5a63" },
 ]
