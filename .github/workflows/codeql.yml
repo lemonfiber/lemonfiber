@@ -82,7 +82,7 @@ jobs:
     permissions:
       contents: read
       security-events: read
-    uses: lemonfiber/spec/.github/workflows/codeql-alerts.yml@da0ccda7cc1eef01018b2ed1a24def27e7eed9ba # v1.0.186
+    uses: lemonfiber/spec/.github/workflows/codeql-alerts.yml@56183f9918df924c5134e8f8443ac7f3f55e88a2 # v1.0.187
     with:
       # A matrix's aggregate: not `success` if either language's analysis failed,
       # which is the right reading — an alert list missing one language's findings
