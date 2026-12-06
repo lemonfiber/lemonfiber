@@ -125,7 +125,7 @@ fn two_paths_on_one_mount_are_one_volume_and_two_unread_ones_are_not() {
 
 #[test]
 fn each_volume_says_what_it_is_for_and_what_its_filling_costs() {
-    for role in [Role::Data, Role::Services] {
+    for role in [Role::Data, Role::Services, Role::Images] {
         let word = role.word();
         let costs = role.costs();
         assert!(!word.is_empty());

@@ -267,6 +267,12 @@ impl Images for Daemon {
     async fn identified(&self, reference: &str) -> Result<Option<String>, Failure> {
         identified(self, reference).await
     }
+
+    async fn kept_at(&self) -> Result<Option<String>, Failure> {
+        let docker = self.client().await?;
+        let info = docker.info().await.map_err(|error| self.refused(&error))?;
+        Ok(info.docker_root_dir.filter(|root| !root.is_empty()))
+    }
 }
 
 /// The engine's id for the image `reference` names on `daemon`'s machine, or none where it

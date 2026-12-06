@@ -66,6 +66,12 @@
       ],
       "required": true
     },
+    "pulled_into": {
+      "type": [
+        "anyOf(null,ref:Room)"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"

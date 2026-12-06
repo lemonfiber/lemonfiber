@@ -29,7 +29,7 @@ use super::{Category, Check, Finding, Verdict};
 use crate::config::Indexer;
 use crate::error::codes::cred::{INDEXER_LIMITED, INDEXER_REJECTED};
 use crate::error::{Problem, Remedy, State};
-use crate::validate::{Credential, Validation, Validator};
+use crate::validate::{correcting, reaching, waiting, Credential, Validation, Validator};
 
 /// Re-proves the configured indexer against its live service.
 pub struct IndexerCheck {
@@ -56,13 +56,15 @@ impl IndexerCheck {
             Validation::Valid { observed } => Verdict::Pass {
                 note: Some(observed),
             },
-            Validation::Rejected { detail } => Verdict::Fail(rejected(&detail)),
+            Validation::Rejected { detail } => {
+                Verdict::Fail(rejected(&detail, correcting(&credential)))
+            }
             Validation::Degraded { detail } => Verdict::Warn(limited(&detail)),
             Validation::Unreachable { detail } => Verdict::Unverified {
                 reason: format!(
                     "the indexer did not answer, so its key could not be proven: {detail}"
                 ),
-                remedy: Remedy::new("Check the indexer is reachable, then check again"),
+                remedy: reaching(&credential),
             },
         }
     }
@@ -97,12 +99,12 @@ async fn ran(check: &IndexerCheck) -> Vec<Finding> {
 
 /// The indexer answered and refused the key: the key is wrong for it, which no
 /// restart fixes — it has to be corrected.
-fn rejected(detail: &str) -> Problem {
+fn rejected(detail: &str, remedy: Remedy) -> Problem {
     Problem::new(
         INDEXER_REJECTED,
         "The indexer refused its key",
         "The indexer answered and rejected the API key configured for it. The key is wrong, expired, or for a different indexer — searches through it will simply come back empty.",
-        Remedy::new("Correct the indexer's API key in configuration, then check again"),
+        remedy,
     )
     .in_state(State::Guided)
     .with_detail(detail.to_owned())
@@ -115,7 +117,7 @@ fn limited(detail: &str) -> Problem {
         INDEXER_LIMITED,
         "The indexer is limiting its key",
         "The indexer accepted the key but would not serve the request, usually a rate or quota limit that lifts on its own. The key is not wrong.",
-        Remedy::new("Leave it a while and check again"),
+        waiting(),
     )
     .in_state(State::Guided)
     .with_detail(detail.to_owned())

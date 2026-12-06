@@ -49,7 +49,7 @@ pub use level::Level;
 pub use outsized::Outsized;
 pub use survey::Survey;
 pub use tally::{Counting, Tally};
-pub use volume::{Freshness, Role, Volume};
+pub use volume::{Freshness, Role, Room, Volume};
 pub use waste::{Candidate, Standing, RATIO_CONSEQUENCE};
 
 use crate::error::codes::space::{

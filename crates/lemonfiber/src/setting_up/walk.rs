@@ -8,7 +8,7 @@
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, SetupAction};
 use lemonfiber_core::model::{SetupOutcome, StorageFinding, WizardReport};
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::Validation;
+use lemonfiber_core::validate::{Validation, REFUSALS};
 use lemonfiber_core::wizard::{Answer, Guarded, Indexer, Provider, Step, Vpn};
 use lemonfiber_error::Problem;
 
@@ -176,8 +176,8 @@ async fn location(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended>
     }
 }
 
-/// An indexer, kept once it is proven or once the operator chooses what to do with one
-/// that is not.
+/// An indexer, kept once its service accepted it, or left unset where the operator
+/// chooses that over trying again.
 async fn credentials(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended> {
     loop {
         let Some((url, key)) = prompt.credential() else {
@@ -188,8 +188,7 @@ async fn credentials(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, End
             key,
             validated: false,
         }));
-        let report = answer(ctx, given).await?;
-        match settled(ctx, prompt, report).await? {
+        match settled(ctx, prompt, given).await? {
             Settled::Kept(report) => return Ok(*report),
             Settled::Again => {}
             Settled::Unset => return answer(ctx, Answer::Credentials(None)).await,
@@ -197,8 +196,8 @@ async fn credentials(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, End
     }
 }
 
-/// A Usenet provider, kept once its login is proven or once the operator chooses what
-/// to do with one that is not.
+/// A Usenet provider, kept once its service accepted the login, or left unset where the
+/// operator chooses that over trying again.
 async fn provider(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended> {
     loop {
         let Some(entry) = prompt.usenet_provider() else {
@@ -212,8 +211,7 @@ async fn provider(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended>
             tls: entry.tls,
             validated: false,
         }));
-        let report = answer(ctx, given).await?;
-        match settled(ctx, prompt, report).await? {
+        match settled(ctx, prompt, given).await? {
             Settled::Kept(report) => return Ok(*report),
             Settled::Again => {}
             Settled::Unset => return answer(ctx, Answer::Provider(None)).await,
@@ -221,39 +219,36 @@ async fn provider(ctx: &Ctx, prompt: &dyn Prompt) -> Result<WizardReport, Ended>
     }
 }
 
-/// What the operator made of a credential's live test.
+/// What came of a credential given to setup.
 enum Settled {
-    /// Kept, proven or not, with where the walk now stands.
+    /// Kept, with where the walk now stands.
     Kept(Box<WizardReport>),
-    /// Taken back, to be entered again.
+    /// Refused, to be entered again.
     Again,
-    /// Taken back, to be left unset.
+    /// Refused, to be left unset.
     Unset,
 }
 
-/// Show what proving the credential just recorded came to, and where it did not prove
-/// it, take it back unless the operator keeps it.
-async fn settled(ctx: &Ctx, prompt: &dyn Prompt, report: WizardReport) -> Result<Settled, Ended> {
-    let failed = match &report.proof {
-        Some(Validation::Valid { observed }) => {
-            prompt.credential_valid(observed);
-            None
+/// Give `given` to setup and show what proving it came to, or where it was refused,
+/// what the operator does about that.
+async fn settled(ctx: &Ctx, prompt: &dyn Prompt, given: Answer) -> Result<Settled, Ended> {
+    match answer(ctx, given).await {
+        Ok(report) => {
+            match &report.proof {
+                Some(Validation::Valid { observed }) => prompt.credential_valid(observed),
+                Some(Validation::Degraded { detail }) => prompt.credential_limited(detail),
+                _ => {}
+            }
+            Ok(Settled::Kept(Box::new(report)))
         }
-        other => other.as_ref(),
-    };
-    let Some(outcome) = failed else {
-        return Ok(Settled::Kept(Box::new(report)));
-    };
-    match prompt.credential_failed(outcome) {
-        CredentialChoice::Proceed => Ok(Settled::Kept(Box::new(report))),
-        CredentialChoice::Retry => {
-            step(ctx, SetupAction::Back).await?;
-            Ok(Settled::Again)
+        Err(Ended::Refused(refusal)) if REFUSALS.contains(&refusal.code) => {
+            match prompt.credential_refused(&refusal) {
+                CredentialChoice::Retry => Ok(Settled::Again),
+                CredentialChoice::Skip => Ok(Settled::Unset),
+                CredentialChoice::Stop => Err(Ended::Refused(refusal)),
+            }
         }
-        CredentialChoice::Skip => {
-            step(ctx, SetupAction::Back).await?;
-            Ok(Settled::Unset)
-        }
+        Err(ended) => Err(ended),
     }
 }
 

@@ -439,8 +439,9 @@ async fn a_replacement_key_the_indexer_refuses_never_reaches_the_file() {
     );
     let why = reviewed(&outcome).and_then(|review| review.refusal);
     assert!(
-        why.is_some_and(|why| why.contains("the one in force was kept")),
-        "the refusal says nothing about what was kept"
+        why.is_some_and(|why| why.contains("the one in force was kept")
+            && why.contains("Correct the indexer's API key")),
+        "the refusal does not say what was kept and what to do"
     );
 }
 
@@ -501,26 +502,23 @@ async fn an_address_given_before_a_key_is_not_put_to_a_service_at_all() {
     assert_eq!(reviewed(&outcome).and_then(|review| review.proof), None);
 }
 
-/// Nothing answering is not the same as a refusal: an operator working offline may
-/// know the credential is right, and refusing them forever would make the setting
-/// unchangeable — which is the trap reconfiguration exists to close.
 #[tokio::test]
-async fn a_replacement_nothing_could_prove_is_held_until_it_is_confirmed() {
+async fn a_replacement_nothing_could_prove_is_refused_even_when_confirmed() {
     let path = env_at("tls-off", A_LOGIN);
     let ctx = ctx(path.to_path_buf());
-    let held = set(&ctx, Setting::to(PROVIDER_TLS_KEY, "off")).await;
 
-    assert_eq!(stance(&held), Some(Stance::Blocked));
-    assert_eq!(on_disk(&path, PROVIDER_TLS_KEY).as_deref(), Some("on"));
-    let why = reviewed(&held).and_then(|review| review.refusal);
-    assert!(
-        why.is_some_and(|why| why.contains("Confirm the change to store it unproven")),
-        "the refusal says nothing about the way past it"
-    );
+    for agreed in [false, true] {
+        let held = set(&ctx, Setting::to(PROVIDER_TLS_KEY, "off").agreed(agreed)).await;
 
-    let confirmed = set(&ctx, Setting::to(PROVIDER_TLS_KEY, "off").agreed(true)).await;
-    assert_eq!(stance(&confirmed), Some(Stance::Applied));
-    assert_eq!(on_disk(&path, PROVIDER_TLS_KEY).as_deref(), Some("off"));
+        assert_eq!(stance(&held), Some(Stance::Blocked));
+        assert_eq!(on_disk(&path, PROVIDER_TLS_KEY).as_deref(), Some("on"));
+        let why = reviewed(&held).and_then(|review| review.refusal);
+        assert!(
+            why.is_some_and(|why| why.contains("the one in force was kept")
+                && why.contains("Reach the Usenet provider over TLS")),
+            "the refusal does not say what was kept and what to do"
+        );
+    }
 }
 
 /// A port that is not a port number cannot be dialled and cannot be corrected by

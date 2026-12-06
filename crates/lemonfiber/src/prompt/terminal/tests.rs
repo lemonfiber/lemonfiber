@@ -7,7 +7,7 @@ use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::origin::Origin;
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::Validation;
+use lemonfiber_core::validate::{refused, Credential, Validation};
 use lemonfiber_core::wizard::{Answer, House, Indexer, Library, Plan, Provider};
 use lemonfiber_core::zone::Zone;
 
@@ -273,37 +273,31 @@ fn a_blank_indexer_url_sets_none_up_at_all() {
 }
 
 #[test]
-fn a_credential_that_did_not_prove_offers_the_three_ways_out() {
+fn a_refused_credential_offers_trying_again_or_leaving_it_unset_and_nothing_that_keeps_it() {
+    let indexer = Credential::Indexer {
+        url: "http://indexer.test".to_owned(),
+        key: "the-key".to_owned(),
+    };
     let rejected = Validation::Rejected {
         detail: "401".to_owned(),
     };
+    let Some(refusal) = refused(&indexer, &rejected) else {
+        unreachable!("a refused key is refused")
+    };
+
     assert!(matches!(
-        answered(&["1"]).credential_failed(&rejected),
+        answered(&["1"]).credential_refused(&refusal),
         CredentialChoice::Retry
     ));
     assert!(matches!(
-        answered(&["2"]).credential_failed(&rejected),
-        CredentialChoice::Proceed
-    ));
-    assert!(matches!(
-        answered(&["3"]).credential_failed(&rejected),
+        answered(&["2"]).credential_refused(&refusal),
         CredentialChoice::Skip
     ));
-    // Each cause is named as itself, because their remedies differ.
-    for outcome in [
-        Validation::Unreachable {
-            detail: "no answer".to_owned(),
-        },
-        Validation::Degraded {
-            detail: "no search capability".to_owned(),
-        },
-        Validation::Valid {
-            observed: "Prowlarr".to_owned(),
-        },
-    ] {
-        let _ = answered(&["1"]).credential_failed(&outcome);
-    }
-    // And one that proved is simply said so.
+    assert!(matches!(
+        answered(&["3"]).credential_refused(&refusal),
+        CredentialChoice::Retry
+    ));
+    answered(&[]).credential_limited("rate-limited");
     answered(&[]).credential_valid("Prowlarr 1.2");
 }
 

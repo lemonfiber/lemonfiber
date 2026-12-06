@@ -273,6 +273,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        pulled_into: None,
     })
 }
 

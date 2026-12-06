@@ -54,6 +54,14 @@ pub trait Images: Send + Sync {
     ///
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn identified(&self, reference: &str) -> Result<Option<String>, Failure>;
+
+    /// Where the engine keeps what it pulls, as it reports its own root directory, or
+    /// none where it does not say.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
+    async fn kept_at(&self) -> Result<Option<String>, Failure>;
 }
 
 /// What a network is made of: the addresses it holds and whether anything leaves it.

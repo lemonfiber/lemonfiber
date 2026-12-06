@@ -11,6 +11,7 @@
 //! supports rather than one it argues with.
 
 use lemonfiber_core::migration::version::Jump;
+use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
 
@@ -130,6 +131,11 @@ fn transfers(active: &[String]) -> Lines {
 /// What the run itself did: the backup it took, each service, and where it stopped.
 fn carried(report: &Report) -> Lines {
     let mut lines = Lines::default();
+    if let Some(Room::Unverified { reason }) = &report.pulled_into {
+        lines.spaced(format!(
+            "Room for the new images was not checked before they were fetched: {reason}."
+        ));
+    }
     if let Some(path) = &report.backup {
         lines.spaced(format!("Backed up to {path} before anything was started."));
     }

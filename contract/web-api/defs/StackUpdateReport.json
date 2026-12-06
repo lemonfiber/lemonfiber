@@ -71,6 +71,17 @@
       "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
       "type": "string"
     },
+    "pulled_into": {
+      "description": "Where the container engine keeps what the run pulled, as read before the pull:\nnothing for a run that pulled nothing.",
+      "anyOf": [
+        {
+          "$ref": "Room.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"

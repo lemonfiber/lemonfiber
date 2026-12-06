@@ -54,10 +54,9 @@ impl Library {
 
 /// An indexer credential the operator supplied, and whether it was proven.
 ///
-/// `validated` records whether the live test passed before this was kept — an
-/// operator may proceed with one that could not be proven, and a later diagnosis
-/// is owed the knowledge that it went in unverified rather than treating it as
-/// good.
+/// `validated` records that the live test accepted the key before this was kept, since
+/// setup keeps no other. One an earlier version kept unproven carries it off, and the
+/// credential inventory reports that one as kept without being proven.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Indexer {
     /// The indexer's API base URL.
@@ -202,8 +201,9 @@ impl From<Option<(u32, u32)>> for ContainerUser {
 /// A Usenet provider login the operator supplied, and whether it was proven.
 ///
 /// Its password rides here the way the stack holds its other secrets; `validated`
-/// records whether the live login took before it was kept, so a later diagnosis
-/// knows an unproven one went in unverified.
+/// records that the live login took before it was kept, since setup keeps no other.
+/// One an earlier version kept unproven carries it off, and the credential inventory
+/// reports that one as kept without being proven.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Provider {
     /// The provider's hostname.

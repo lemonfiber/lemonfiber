@@ -99,7 +99,7 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
                 ctx.seams.filesystem.as_ref(),
                 answer,
             )
-            .await;
+            .await?;
             proof = proven;
             wizard
                 .answer(answer)

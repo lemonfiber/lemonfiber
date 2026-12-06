@@ -6,8 +6,9 @@ use lemonfiber_core::model::StorageFinding;
 use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 use lemonfiber_core::config::Protocols;
 
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::Validation;
+use lemonfiber_core::validate::{refused, Credential, Validation};
 use lemonfiber_core::wizard::{Library, Step};
 
 use lemonfiber_core::platform::Environment;
@@ -18,6 +19,18 @@ use super::{parse_ids, Flags, RawSetup, SetupFlags};
 /// A fresh wizard, as a first run on a Mac begins one.
 fn wizard() -> Wizard {
     Wizard::new(Environment::MacOs)
+}
+
+/// The refusal of an indexer key whose test came to `outcome`.
+fn refusal(outcome: &Validation) -> Problem {
+    let indexer = Credential::Indexer {
+        url: "http://indexer.test".to_owned(),
+        key: "the-key".to_owned(),
+    };
+    let Some(refusal) = refused(&indexer, outcome) else {
+        unreachable!("a test that did not prove the key refuses it")
+    };
+    refusal
 }
 
 /// Raw flags with nothing set, for a test to fill only what it means to.
@@ -81,10 +94,10 @@ fn a_flag_run_answers_from_what_it_was_given() {
         &StorageFinding::CopyOnly { limitation: None }
     ));
     assert!(matches!(
-        prompt.credential_failed(&Validation::Rejected {
+        prompt.credential_refused(&refusal(&Validation::Rejected {
             detail: "401".to_owned()
-        }),
-        CredentialChoice::Proceed
+        })),
+        CredentialChoice::Stop
     ));
     // The interactive courtesies are nothing at all without a person.
     prompt.prerequisites(&PrerequisiteMap::of(Protocols::both()));
@@ -94,14 +107,12 @@ fn a_flag_run_answers_from_what_it_was_given() {
 
 #[test]
 fn a_flag_run_without_consent_keeps_nothing_it_could_not_prove() {
-    // No `--yes`: an unproven credential is left unset rather than stored, and
-    // a location that cannot hardlink is not used on someone's behalf.
     let prompt = Flags::new(SetupFlags::none(), PathBuf::from("/srv/media"));
     assert!(matches!(
-        prompt.credential_failed(&Validation::Unreachable {
+        prompt.credential_refused(&refusal(&Validation::Unreachable {
             detail: "no answer".to_owned()
-        }),
-        CredentialChoice::Skip
+        })),
+        CredentialChoice::Stop
     ));
     assert!(!prompt.storage_warning(
         Path::new("/srv/media"),

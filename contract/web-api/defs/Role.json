@@ -11,6 +11,11 @@
       "description": "Where the services keep their own configuration and databases.",
       "type": "string",
       "const": "services"
+    },
+    {
+      "description": "Where the container engine keeps the images it pulls.",
+      "type": "string",
+      "const": "images"
     }
   ]
 }

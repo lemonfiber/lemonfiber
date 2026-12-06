@@ -117,15 +117,15 @@ pub(crate) fn not_reached(
 /// The reply to the password is what decides it: accepted proves the login,
 /// refused is a wrong username or password, and a permission or connection-limit
 /// code is an account that authenticated but cannot serve right now. A greeting
-/// that already turned the connection away — the provider at its limit — is that
-/// same degraded case, told before the login was even reached. Too few replies to
-/// have finished the exchange leave it unreachable.
+/// that already turned the connection away leaves the login untried, so nothing about
+/// it is proven and it is unreachable, as is an exchange with too few replies to have
+/// finished.
 pub(crate) fn interpret_usenet(replies: &[String]) -> Validation {
-    // A provider that turns the connection away at the greeting never reaches the
-    // login; its limit is the reason, not the credential.
     if matches!(replies.first().and_then(|line| code(line)), Some(400 | 502)) {
-        return Validation::Degraded {
-            detail: "the provider is at its connection limit; try again shortly".to_owned(),
+        return Validation::Unreachable {
+            detail: "the provider is at its connection limit and turned the connection away \
+                     before the login; try again shortly"
+                .to_owned(),
         };
     }
     // Some providers accept at the username step and ask for no password; the login

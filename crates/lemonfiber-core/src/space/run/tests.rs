@@ -3,14 +3,16 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::erasing::Erasing;
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::walking::Walking;
 
-use super::{admits, space};
+use super::{admits, pulled_into, space};
 use crate::config::Settings;
+use crate::platform::Environment;
 use crate::ports::filesystem::{FsKind, Identity, StorageFacts};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
-use crate::space::{Level, Standing};
+use crate::space::{Level, Role, Room, Standing};
 use crate::test_support::{a_context, env_without_password, nowhere, torrent, SeedFs};
 
 /// A walked file with a given number of names pointing at it.
@@ -473,4 +475,89 @@ async fn answered(
         .map(|reckoned| reckoned.agreement)
         .ok();
     space(ctx, offer, &[]).await
+}
+
+/// Where the engine in these cases says it keeps its images.
+const ENGINE_ROOT: &str = "/var/lib/docker";
+
+/// A context on `environment` whose engine keeps its images under [`ENGINE_ROOT`], on a
+/// volume of a terabyte with `available` left.
+fn pulling_onto(environment: Environment, available: u64) -> crate::app::Ctx {
+    a_context()
+        .environment(environment)
+        .images(Pulled::keeping(Vec::new(), ENGINE_ROOT))
+        .build()
+        .with_filesystem(Arc::new(SeedFs::keyed(None).with_facts(facts(available))))
+}
+
+#[tokio::test]
+async fn a_full_engine_store_refuses_the_pull_and_names_where_it_is() {
+    let refused = pulled_into(&pulling_onto(Environment::LinuxNative, 500)).await;
+
+    assert!(refused.is_err_and(
+        |problem| problem.code == crate::space::HALTED && problem.meaning.contains(ENGINE_ROOT)
+    ));
+}
+
+#[tokio::test]
+async fn the_engine_store_is_measured_where_the_engine_says_it_keeps_its_images() {
+    let room = pulled_into(&pulling_onto(Environment::LinuxNative, 900_000_000_000)).await;
+
+    assert!(matches!(
+        room,
+        Ok(Room::Measured { volume }) if volume.at == ENGINE_ROOT && volume.role == Role::Images
+    ));
+}
+
+#[tokio::test]
+async fn an_engine_inside_a_virtual_machine_is_unverified_and_no_host_disk_is_read_for_it() {
+    for environment in [
+        Environment::MacOs,
+        Environment::LinuxDesktop,
+        Environment::Windows,
+    ] {
+        let room = pulled_into(&pulling_onto(environment, 500)).await;
+
+        assert!(
+            matches!(room, Ok(Room::Unverified { .. })),
+            "{environment:?}: {room:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_engine_on_another_machine_is_unverified() {
+    let ctx = a_context()
+        .environment(Environment::LinuxNative)
+        .images(Pulled::keeping(Vec::new(), ENGINE_ROOT))
+        .settings(Settings {
+            docker: crate::ports::docker::Target::at(
+                "ssh://media@nas.local",
+                crate::ports::docker::Origin::Variable,
+            ),
+            ..Settings::default()
+        })
+        .build()
+        .with_filesystem(Arc::new(SeedFs::keyed(None).with_facts(facts(500))));
+
+    assert!(matches!(
+        pulled_into(&ctx).await,
+        Ok(Room::Unverified { .. })
+    ));
+}
+
+#[tokio::test]
+async fn an_engine_that_cannot_say_where_it_keeps_its_images_is_unverified_never_enough() {
+    for images in [Pulled::holding(Vec::new()), Pulled::unreachable("refused")] {
+        let ctx = a_context()
+            .environment(Environment::LinuxNative)
+            .images(images)
+            .build()
+            .with_filesystem(Arc::new(SeedFs::keyed(None).with_facts(facts(500))));
+
+        assert!(matches!(
+            pulled_into(&ctx).await,
+            Ok(Room::Unverified { .. })
+        ));
+    }
 }

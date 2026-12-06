@@ -174,8 +174,8 @@ async fn a_credential_records_what_the_service_said_and_says_what_that_was() {
 }
 
 #[tokio::test]
-async fn a_credential_the_service_will_not_take_is_kept_unproven_and_said_so() {
-    let (_scratch, paths) = scratch("unproven");
+async fn a_credential_the_service_will_not_take_is_refused_and_nothing_of_it_is_saved() {
+    let (_scratch, paths) = scratch("refused");
     let context = proving(&paths, turned_away());
     assert!(setup(
         &context,
@@ -184,29 +184,65 @@ async fn a_credential_the_service_will_not_take_is_kept_unproven_and_said_so() {
     .await
     .is_ok());
 
-    // Both arrive asserting they were proven, and the service refused both.
-    assert!(setup(&context, SetupAction::Answer(an_indexer(true)))
-        .await
-        .is_ok());
-    let report = walked(&context, SetupAction::Answer(a_provider(true))).await;
+    let indexer = refused(&context, SetupAction::Answer(an_indexer(true))).await;
+    let provider = refused(&context, SetupAction::Answer(a_provider(true))).await;
+    let report = walked(&context, SetupAction::Where).await;
+
+    assert_eq!(indexer, Some(GIVEN_REJECTED));
+    assert_eq!(provider, Some(GIVEN_REJECTED));
+    assert_eq!(planned(report.as_ref(), INDEXER_APIKEY_KEY), None);
+    assert_eq!(planned(report.as_ref(), PROVIDER_PASS_KEY), None);
+    let saved = std::fs::read_to_string(paths.setup_progress()).unwrap_or_default();
+    assert!(
+        !saved.contains(&withheld_value("indexer")) && !saved.contains(&withheld_value("provider")),
+        "the progress saved between answers holds a credential nothing proved"
+    );
+}
+
+#[tokio::test]
+async fn a_credential_nothing_answered_for_is_refused_apart_from_one_refused() {
+    let (_scratch, paths) = scratch("unanswered");
+    let context = proving(
+        &paths,
+        Arc::new(Saying(Validation::Unreachable {
+            detail: "connection refused".to_owned(),
+        })),
+    );
+    assert!(setup(
+        &context,
+        SetupAction::Answer(Answer::Protocols(Protocols::both()))
+    )
+    .await
+    .is_ok());
+
+    let indexer = refused(&context, SetupAction::Answer(an_indexer(false))).await;
+    let report = walked(&context, SetupAction::Where).await;
+
+    assert_eq!(indexer, Some(GIVEN_UNANSWERED));
+    assert!(report.is_some_and(|report| report.unanswered.contains(&Step::Credentials)));
+}
+
+#[tokio::test]
+async fn a_credential_the_service_accepted_and_is_limiting_is_kept_as_proven() {
+    let (_scratch, paths) = scratch("limited");
+    let limited = Validation::Degraded {
+        detail: "the indexer is rate-limiting this key".to_owned(),
+    };
+    let context = proving(&paths, Arc::new(Saying(limited.clone())));
+    assert!(setup(
+        &context,
+        SetupAction::Answer(Answer::Protocols(Protocols::both()))
+    )
+    .await
+    .is_ok());
+
+    let report = walked(&context, SetupAction::Answer(an_indexer(false))).await;
 
     assert_eq!(
         planned(report.as_ref(), "INDEXER_VALIDATED").as_deref(),
-        Some("off"),
-        "saying a key works is not proving it"
+        Some("on")
     );
-    assert_eq!(
-        planned(report.as_ref(), "USENET_VALIDATED").as_deref(),
-        Some("off"),
-        "nor the login"
-    );
-    assert_eq!(
-        report.and_then(|report| report.proof),
-        Some(Validation::Rejected {
-            detail: "the indexer answered 401".to_owned()
-        }),
-        "and the refusal is carried back rather than swallowed"
-    );
+    assert_eq!(report.and_then(|report| report.proof), Some(limited));
 }
 
 #[tokio::test]
@@ -271,9 +307,6 @@ async fn what_was_entered_is_never_repeated_back() {
 
 #[tokio::test]
 async fn what_a_service_said_about_a_credential_is_reported_without_the_credential() {
-    // An indexer refuses with the key it was given in hand, and setup is where that
-    // key is being entered. What the service said is reported back, and the report
-    // is serialised to a caller that may log it.
     let (_scratch, paths) = scratch("proof");
     let said = format!(
         "the indexer refused the key: apikey={} has expired",
@@ -290,25 +323,21 @@ async fn what_a_service_said_about_a_credential_is_reported_without_the_credenti
     .await
     .is_ok());
 
-    let report = walked(&context, SetupAction::Answer(an_indexer(true))).await;
-    let rendered = report
+    let refusal = setup(&context, SetupAction::Answer(an_indexer(true)))
+        .await
+        .err();
+    let rendered = refusal
         .as_ref()
-        .and_then(|report| serde_json::to_string(report).ok())
+        .and_then(|problem| serde_json::to_string(problem).ok())
         .unwrap_or_default();
 
     assert!(
         !rendered.contains(&withheld_value("indexer")),
         "the key reaches a caller that may log it"
     );
-    // And what the operator is deciding on survives. A refusal whose reason has
-    // been withheld says only that something went wrong.
     assert!(
-        rendered.contains("the indexer refused the key"),
-        "the reason the key was refused went with the key"
-    );
-    assert!(
-        rendered.contains("has expired"),
-        "what the indexer said about the key went with the key"
+        rendered.contains("the indexer refused the key") && rendered.contains("has expired"),
+        "what the indexer said about the key went with the refusal"
     );
 }
 

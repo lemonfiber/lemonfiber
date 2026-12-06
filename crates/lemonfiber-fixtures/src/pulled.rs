@@ -14,6 +14,7 @@ pub struct Pulled {
     held: Vec<Image>,
     unreachable: Option<String>,
     identified: Vec<(String, String)>,
+    root: Option<String>,
 }
 
 impl Pulled {
@@ -24,6 +25,18 @@ impl Pulled {
             held,
             unreachable: None,
             identified: Vec::new(),
+            root: None,
+        })
+    }
+
+    /// An engine holding exactly these images that keeps what it pulls under `root`.
+    #[must_use]
+    pub fn keeping(held: Vec<Image>, root: &str) -> Arc<Self> {
+        Arc::new(Self {
+            held,
+            unreachable: None,
+            identified: Vec::new(),
+            root: Some(root.to_owned()),
         })
     }
 
@@ -38,6 +51,7 @@ impl Pulled {
                 .iter()
                 .map(|(reference, id)| ((*reference).to_owned(), (*id).to_owned()))
                 .collect(),
+            root: None,
         })
     }
 
@@ -48,6 +62,7 @@ impl Pulled {
             held: Vec::new(),
             unreachable: Some(reason.to_owned()),
             identified: Vec::new(),
+            root: None,
         })
     }
 
@@ -75,6 +90,10 @@ impl Images for Pulled {
                 .find(|(named, _)| named == reference)
                 .map(|(_, id)| id.clone())
         })
+    }
+
+    async fn kept_at(&self) -> Result<Option<String>, Failure> {
+        listed(self).map(|_| self.root.clone())
     }
 }
 

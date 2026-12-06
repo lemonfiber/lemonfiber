@@ -242,7 +242,7 @@ pub(crate) const DECISIONS: [Decision; 18] = [
     Decision {
         key: DecisionKey::ProviderTls,
         cost: Cost::Cheap,
-        affects: "whether the provider is reached over TLS. A password is never sent over a plaintext connection, so turning this off leaves the login unproven rather than proving it in the clear",
+        affects: "whether the provider is reached over TLS. A password is never sent over a plaintext connection, so a login cannot be proven over one and is not kept without TLS",
     },
     Decision {
         key: DecisionKey::FrontDoor,
