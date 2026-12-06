@@ -74,9 +74,10 @@ pub(super) async fn install(
     held: Register,
     path: &Path,
     from: Option<&Fetched<'_>>,
+    signers: &[crate::plugin::Signer],
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
-    let read = accepted(ctx, path, from).await?;
+    let read = accepted(ctx, path, from, signers).await?;
 
     // One stamp for the run, taken before anything is decided, so the record says it
     // was installed at the moment its changes are journalled under. A plugin fetched
@@ -369,6 +370,7 @@ pub(super) async fn accepted(
     ctx: &Ctx,
     path: &Path,
     from: Option<&Fetched<'_>>,
+    signers: &[crate::plugin::Signer],
 ) -> Result<Accepted, Box<Problem>> {
     let crate::plugin::Digested {
         manifest,
@@ -421,7 +423,7 @@ pub(super) async fn accepted(
     if !unpassed.is_empty() {
         return Err(Box::new(unconforming(&manifest, &unpassed)));
     }
-    let images = super::signing::checked(ctx, &manifest, from).await?;
+    let images = super::signing::checked(ctx, &manifest, from, signers).await?;
     Ok(Accepted {
         manifest,
         digest,

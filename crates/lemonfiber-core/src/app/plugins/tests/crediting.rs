@@ -47,10 +47,7 @@ async fn told_with(name: &str, prepared: fn(&crate::app::Ctx)) -> Vec<String> {
     prepared(&ctx);
     let plugin = source(name, &format!("{PROVING}{TELLING}"));
     let at = crate::plugin::Source::Path(plugin.to_path_buf());
-    let asked = Asked::Install {
-        source: at,
-        consent: super::super::Consent::default(),
-    };
+    let asked = super::install(at, super::super::Consent::default());
     let install = report(answered(&ctx, asked).await).and_then(|one| one.install);
     assert_eq!(install.map(|one| one.recorded), Some(true));
     http.requests()

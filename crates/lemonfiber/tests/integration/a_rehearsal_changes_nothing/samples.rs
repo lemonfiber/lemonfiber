@@ -371,6 +371,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
         (
             "plugin",
             Command::Plugins(plugins::Asked::Install {
+                signers: Vec::new(),
                 source: lemonfiber_core::plugin::Source::Path(a_plugin_source().to_path_buf()),
                 consent: plugins::Consent::default(),
             }),

@@ -12,6 +12,7 @@ use crate::entitled::callable_by_a_key;
 /// to the same command either way and say nothing, so every argument is handed.
 fn everything(confirm: bool) -> Arguments {
     Arguments {
+        signers: Vec::new(),
         forms: vec!["tv".to_owned()],
         services: vec!["sonarr".to_owned()],
         wait: true.into(),

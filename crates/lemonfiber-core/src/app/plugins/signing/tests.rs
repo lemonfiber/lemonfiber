@@ -2,7 +2,7 @@ use crate::plugin::catalogue::Entry;
 use crate::plugin::{Provenance, Signer, Vouch};
 
 use super::super::fetching::{Fetched, Vouched};
-use super::{checked, named, unchecked, unsigned};
+use super::{checked, chosen, named, unchecked, unsigned};
 
 /// A P-256 public key's shape, as an entry carries it: the wrapper the curve fixes and a
 /// point.
@@ -26,19 +26,50 @@ fn from<'a>(vouched: &'a Vouched<'a>) -> Fetched<'a> {
     }
 }
 
-#[test]
-fn a_plugin_the_catalogue_did_not_vouch_for_is_checked_against_no_key() {
-    let named = named("komga", None);
+fn pem() -> Signer {
+    Signer::Pem {
+        pem: PEM.to_owned(),
+    }
+}
 
-    assert!(named.as_ref().is_ok_and(Vec::is_empty), "{named:?}");
+#[test]
+fn a_plugin_from_a_source_the_operator_names_is_checked_against_the_keys_they_name() {
+    let operator = [pem()];
+
+    let (signers, whose) = chosen(None, &operator);
+    let named = named("komga", signers, whose);
+
+    assert_eq!(
+        named.map(|keys| keys.into_iter().map(|key| key.named).collect::<Vec<_>>()),
+        Ok(vec!["komga's named key 1".to_owned()])
+    );
+}
+
+#[test]
+fn a_plugin_from_a_source_the_operator_names_without_a_key_is_checked_against_none() {
+    let (signers, _) = chosen(None, &[]);
+
+    assert!(signers.is_empty());
+}
+
+#[test]
+fn a_catalogue_plugin_is_checked_against_its_entry_and_never_the_operators_keys() {
+    let entry = entry(Vec::new());
+    let vouched = Vouched {
+        entry: &entry,
+        signed: "the lemonfiber-plugins catalogue key",
+    };
+    let operator = [pem()];
+
+    let (signers, whose) = chosen(Some(&from(&vouched)), &operator);
+
+    assert_eq!((signers.len(), whose), (0, "catalogue"));
 }
 
 #[test]
 fn each_pem_key_the_entry_names_is_checked_and_an_identity_is_not_read_as_one() {
     let entry = entry(vec![
-        Signer::Pem {
-            pem: PEM.to_owned(),
-        },
+        pem(),
         Signer::Identity {
             issuer: "https://token.actions.githubusercontent.com".to_owned(),
             subject: "https://github.com/lemonfiber/plugin-komga/.github/workflows/release.yml@refs/tags/v1.0.0".to_owned(),
@@ -49,7 +80,9 @@ fn each_pem_key_the_entry_names_is_checked_and_an_identity_is_not_read_as_one() 
         signed: "the lemonfiber-plugins catalogue key",
     };
 
-    let named = named("komga", Some(&from(&vouched)));
+    let fetched = from(&vouched);
+    let (signers, whose) = chosen(Some(&fetched), &[]);
+    let named = named("komga", signers, whose);
 
     assert_eq!(
         named.map(|keys| keys.into_iter().map(|key| key.named).collect::<Vec<_>>()),
@@ -67,7 +100,9 @@ fn a_key_named_that_is_not_one_lemonfiber_reads_refuses_the_install() {
         signed: "the lemonfiber-plugins catalogue key",
     };
 
-    let named = named("komga", Some(&from(&vouched)));
+    let fetched = from(&vouched);
+    let (signers, whose) = chosen(Some(&fetched), &[]);
+    let named = named("komga", signers, whose);
 
     assert_eq!(
         named.err().map(|problem| problem.code),
@@ -170,7 +205,7 @@ async fn checked_naming(
             },
         ])),
     );
-    Some(checked(&ctx, &manifest, Some(&from(&vouched))).await)
+    Some(checked(&ctx, &manifest, Some(&from(&vouched)), &[]).await)
 }
 
 /// The identity an entry names beside its key.

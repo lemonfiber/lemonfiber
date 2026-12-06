@@ -27,10 +27,10 @@ pub(super) async fn from_git(
 ) -> Result<Installs, Box<crate::error::Problem>> {
     super::answered(
         ctx,
-        Asked::Install {
-            source: Source::named(written),
-            consent: crate::app::plugins::Consent::default(),
-        },
+        super::install(
+            Source::named(written),
+            crate::app::plugins::Consent::default(),
+        ),
     )
     .await
 }

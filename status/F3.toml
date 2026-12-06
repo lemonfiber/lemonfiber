@@ -34,5 +34,5 @@ requirement = [
   { id = "F3-R35", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/claimed.rs", "crates/lemonfiber-plugin/Cargo.toml", "crates/lemonfiber-plugin/src/conforming.rs", "crates/lemonfiber-plugin/src/error.rs"] },
   { id = "F3-R36", state = "partial", evidence = ["crates/lemonfiber-core/src/app/plugins/signing.rs", "crates/lemonfiber-core/src/app/plugins/installing.rs", "crates/lemonfiber-core/src/plugin/provenance.rs"] },
   { id = "F3-R37", state = "partial", evidence = ["crates/lemonfiber-core/src/plugin/installed.rs", "crates/lemonfiber/src/render/plugin/machine/listed.rs"] },
-  { id = "F3-R38", state = "open" },
+  { id = "F3-R38", state = "done", evidence = ["crates/lemonfiber-core/src/app/plugins/signing.rs::fn chosen", "crates/lemonfiber-core/src/app/plugins.rs::fn unsigned", "crates/lemonfiber-core/src/app/plugins/tests/installing.rs::an_image_signed_by_a_key_the_operator_names_is_recorded_as_signed", "crates/lemonfiber-core/src/app/plugins/signing/tests.rs::a_catalogue_plugin_is_checked_against_its_entry_and_never_the_operators_keys", "crates/lemonfiber/src/cli/plugin.rs", "crates/lemonfiber-api/src/actions/asked.rs"] },
 ]

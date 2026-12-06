@@ -162,8 +162,13 @@ fn consent(offer: &str, approved: &[&str]) -> Consent {
 fn each_act_carries_what_its_command_takes() {
     let offer = "1a2b3c4d-5e6f7a8b";
     let approval = "token@metadata.example.org";
+    let signer = lemonfiber_core::plugin::Signer::Identity {
+        issuer: "https://token.actions.githubusercontent.com".to_owned(),
+        subject: "https://example.org/kavita/.github/workflows/release.yml@refs/tags/v2".to_owned(),
+    };
     let install = Arguments {
         source: Some("./plugins/kavita".to_owned()),
+        signers: vec![signer.clone()],
         offer: Some(offer.to_owned()),
         approved: vec![approval.to_owned()],
         ..Arguments::default()
@@ -171,6 +176,7 @@ fn each_act_carries_what_its_command_takes() {
     assert_eq!(
         named("plugin-install", install),
         Ok(Command::Plugins(Asked::Install {
+            signers: vec![signer.clone()],
             source: Source::named("./plugins/kavita"),
             consent: consent(offer, &[approval]),
         }))
@@ -178,6 +184,7 @@ fn each_act_carries_what_its_command_takes() {
     let update = Arguments {
         plugin: Some("kavita".to_owned()),
         source: Some("https://example.org/kavita.git@v2".to_owned()),
+        signers: vec![signer.clone()],
         offer: Some(offer.to_owned()),
         approved: vec![approval.to_owned()],
         ..Arguments::default()
@@ -185,6 +192,7 @@ fn each_act_carries_what_its_command_takes() {
     assert_eq!(
         named("plugin-update", update),
         Ok(Command::Plugins(Asked::Update {
+            signers: vec![signer],
             plugin: "kavita".to_owned(),
             source: Source::named("https://example.org/kavita.git@v2"),
             consent: consent(offer, &[approval]),
@@ -341,6 +349,17 @@ fn what_an_act_does_not_take_is_refused_by_name() {
             ..Arguments::default()
         },
         "plugin",
+    );
+    unwanted(
+        "plugin-remove",
+        Arguments {
+            plugin: Some("kavita".to_owned()),
+            signers: vec![lemonfiber_core::plugin::Signer::Pem {
+                pem: "-----BEGIN PUBLIC KEY-----".to_owned(),
+            }],
+            ..Arguments::default()
+        },
+        "signers",
     );
 }
 

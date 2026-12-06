@@ -606,10 +606,7 @@ async fn an_adapter_handed_a_captured_secret_is_given_it_once_the_recipe_capture
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
         &ctx,
-        &Asked::Install {
-            source: source.clone(),
-            consent: super::super::Consent::default(),
-        },
+        &super::install(source.clone(), super::super::Consent::default()),
     )
     .await;
     let consent = super::super::Consent {
@@ -618,7 +615,7 @@ async fn an_adapter_handed_a_captured_secret_is_given_it_once_the_recipe_capture
         inputs: super::super::Inputs::of([("claim".to_owned(), "1234".to_owned())].into()),
     };
 
-    let installed = plugins(&ctx, &Asked::Install { source, consent }).await;
+    let installed = plugins(&ctx, &super::install(source, consent)).await;
 
     assert_eq!(
         installed

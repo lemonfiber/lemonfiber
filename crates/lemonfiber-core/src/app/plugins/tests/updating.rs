@@ -543,6 +543,7 @@ async fn an_update_answering_a_reading_that_moved_changes_nothing() {
     );
     let plugin = source("update-moved-next", &next());
     let asked = Asked::Update {
+        signers: Vec::new(),
         plugin: "komga".to_owned(),
         source: crate::plugin::Source::Path(plugin.to_path_buf()),
         consent: stale(),
@@ -562,6 +563,7 @@ async fn an_update_whose_source_holds_another_plugin_is_refused_naming_both() {
     let ctx = ctx("update-another");
     let plugin = source("update-another", &next());
     let asked = Asked::Update {
+        signers: Vec::new(),
         plugin: "kavita".to_owned(),
         source: crate::plugin::Source::Path(plugin.to_path_buf()),
         consent: super::super::Consent::default(),

@@ -78,7 +78,7 @@ pub(super) enum Inside {
         offer: &'static Offer,
         /// What its list of forms came to, which is what goes ahead where no service
         /// is named.
-        taken: Taken,
+        taken: Box<Taken>,
     },
     /// The errand that captures one service's configuration.
     Errand(&'static Errand),
@@ -107,7 +107,7 @@ impl Inside {
             Self::Action { offer, taken } => {
                 *stage = Stage::Confirming {
                     offer,
-                    taken: went_on(taken, inside),
+                    taken: went_on(*taken, inside),
                 };
                 Wanted::Nothing
             }
@@ -182,7 +182,10 @@ pub(super) fn or_the_question(
 ) -> Stage {
     match offered(offer.action, ALL_OF_THEM, &beside(&taken), gathered) {
         Some(chooser) => Stage::Inside {
-            inside: Inside::Action { offer, taken },
+            inside: Inside::Action {
+                offer,
+                taken: Box::new(taken),
+            },
             chooser,
         },
         None => Stage::Confirming { offer, taken },

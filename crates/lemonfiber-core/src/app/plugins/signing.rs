@@ -8,8 +8,8 @@ use super::super::Ctx;
 use super::fetching::Fetched;
 
 /// What each image `manifest` pins is vouched for, asked of the registry against the
-/// keys its catalogue entry names where it was resolved through one, and none
-/// otherwise.
+/// keys named for it: those its catalogue entry carries where the catalogue vouched for
+/// it, and otherwise the `signers` the operator named.
 ///
 /// # Errors
 ///
@@ -19,23 +19,19 @@ pub(super) async fn checked(
     ctx: &Ctx,
     manifest: &lemonfiber_plugin::Manifest,
     from: Option<&Fetched<'_>>,
+    signers: &[Signer],
 ) -> Result<Vec<Vouch>, Box<Problem>> {
     let plugin = &manifest.plugin.id;
-    let keys = named(plugin, from)?;
+    let (signers, whose) = chosen(from, signers);
+    let keys = named(plugin, signers, whose)?;
     let images = crate::plugin::signed_by(manifest, &keys, ctx.seams.registry.as_ref()).await;
-    if identified(from) {
+    if signers.iter().any(Signer::is_identity) {
         return Ok(images.into_iter().map(unchecked).collect());
     }
     match images.iter().find(|one| one.held.refuses()) {
         Some(refused) => Err(Box::new(unsigned(plugin, refused))),
         None => Ok(images),
     }
-}
-
-/// Whether the entry the catalogue vouched for names a keyless identity.
-fn identified(from: Option<&Fetched<'_>>) -> bool {
-    from.and_then(|fetched| fetched.vouched)
-        .is_some_and(|vouched| vouched.entry.keys.iter().any(Signer::is_identity))
 }
 
 /// `one`, where a keyless identity is named beside its keys: a signature no named key
@@ -56,18 +52,22 @@ fn unchecked(one: Vouch) -> Vouch {
     }
 }
 
-/// The keys named for `plugin` where the catalogue vouched for it: those its verified
-/// index's entry carries.
-fn named(plugin: &str, from: Option<&Fetched<'_>>) -> Result<Vec<Key>, Box<Problem>> {
-    let Some(vouched) = from.and_then(|fetched| fetched.vouched) else {
-        return Ok(Vec::new());
-    };
-    vouched
-        .entry
-        .keys
+/// Who is named as signing a plugin's images, and whose naming it is: the keys its
+/// catalogue entry carries where the catalogue vouched for it, never widened by the
+/// operator's, and otherwise the `signers` the operator named for their own source.
+fn chosen<'a>(from: Option<&Fetched<'a>>, signers: &'a [Signer]) -> (&'a [Signer], &'static str) {
+    match from.and_then(|fetched| fetched.vouched) {
+        Some(vouched) => (vouched.entry.keys.as_slice(), "catalogue"),
+        None => (signers, "named"),
+    }
+}
+
+/// The PEM keys among `signers`, read, each called `plugin`'s `whose` key and its place.
+fn named(plugin: &str, signers: &[Signer], whose: &str) -> Result<Vec<Key>, Box<Problem>> {
+    signers
         .iter()
         .enumerate()
-        .filter_map(|(at, signer)| signer.key(&format!("{plugin}'s catalogue key {}", at + 1)))
+        .filter_map(|(at, signer)| signer.key(&format!("{plugin}'s {whose} key {}", at + 1)))
         .collect::<Result<Vec<Key>, _>>()
         .map_err(|unusable| Box::new(unreadable_key(plugin, &unusable)))
 }

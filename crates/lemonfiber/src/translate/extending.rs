@@ -26,8 +26,10 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             offer,
             approved,
             inputs,
+            keys,
         } => Plugins::Install {
             source: lemonfiber_core::plugin::Source::named(&source),
+            signers: signers(&keys)?,
             consent: consented(offer, approved, &inputs)?,
         },
         PluginCommand::Installed => Plugins::Installed,
@@ -56,9 +58,11 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             offer,
             approved,
             inputs,
+            keys,
         } => Plugins::Update {
             plugin,
             source: lemonfiber_core::plugin::Source::named(&source),
+            signers: signers(&keys)?,
             consent: consented(offer, approved, &inputs)?,
         },
         PluginCommand::Authoring(read) => return Ok(crate::authoring::authored(read)),
@@ -79,6 +83,27 @@ fn consented(
         approved,
         inputs: given(inputs)?,
     })
+}
+
+/// The keys named with `--key`, each read as the PEM it holds.
+///
+/// # Errors
+///
+/// Where one cannot be read, naming it and why.
+fn signers(keys: &[std::path::PathBuf]) -> Result<Vec<lemonfiber_core::plugin::Signer>, u8> {
+    keys.iter()
+        .map(|key| {
+            std::fs::read_to_string(key)
+                .map(|pem| lemonfiber_core::plugin::Signer::Pem { pem })
+                .map_err(|unread| {
+                    complain!(
+                        "error: the key {} could not be read: {unread}",
+                        key.display()
+                    );
+                    USAGE
+                })
+        })
+        .collect()
 }
 
 /// The values given for recipes' inputs with `--input`.

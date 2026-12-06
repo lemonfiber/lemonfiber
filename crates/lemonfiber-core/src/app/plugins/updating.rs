@@ -46,9 +46,10 @@ pub(crate) async fn update(
     plugin: &str,
     path: &Path,
     from: Option<&super::fetching::Fetched<'_>>,
+    signers: &[crate::plugin::Signer],
     consent: &super::Consent,
 ) -> Result<Installs, Box<Problem>> {
-    let read = super::installing::accepted(ctx, path, from).await?;
+    let read = super::installing::accepted(ctx, path, from, signers).await?;
     // The plugin named and the plugin the source holds have to be the one plugin: an
     // update asked for one and carried out on another would replace something nobody
     // named with something nobody read.

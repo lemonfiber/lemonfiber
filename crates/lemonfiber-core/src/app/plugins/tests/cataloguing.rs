@@ -68,10 +68,10 @@ fn cataloguing(
 async fn by_name(ctx: &Ctx, written: &str) -> Result<Installs, Box<crate::error::Problem>> {
     super::answered(
         ctx,
-        Asked::Install {
-            source: Source::named(written),
-            consent: crate::app::plugins::Consent::default(),
-        },
+        super::install(
+            Source::named(written),
+            crate::app::plugins::Consent::default(),
+        ),
     )
     .await
 }
@@ -449,10 +449,10 @@ async fn only_a_run_that_acts_remembers_the_newest_index() {
             release(&listed, Some(signing.signed(&listed))),
             signing.key(),
         );
-        let reading = Asked::Install {
-            source: Source::named("komga"),
-            consent: crate::app::plugins::Consent::default(),
-        };
+        let reading = super::install(
+            Source::named("komga"),
+            crate::app::plugins::Consent::default(),
+        );
         assert!(plugins(&ctx, &reading).await.is_ok());
         assert!(!newest(&ctx).exists(), "a reading remembered an index");
         ctx.dry_run = true;
