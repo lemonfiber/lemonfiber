@@ -154,6 +154,7 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
         from: source.to_owned(),
         revision: String::new(),
         signed: String::new(),
+        images: Vec::new(),
         manifest: String::new(),
         tree: String::new(),
         installed_at: None,

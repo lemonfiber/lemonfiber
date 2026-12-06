@@ -14,4 +14,5 @@ requirement = [
   { id = "F5-R12", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/declared.rs", "crates/lemonfiber/src/render/plugin/machine/listed.rs", "crates/lemonfiber-core/src/app/plugins.rs"] },
   { id = "F5-R14", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/source.rs", "crates/lemonfiber-core/src/plugin/catalogue.rs", ".github/workflows/release.yml"] },
   { id = "F5-R15", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/catalogue.rs", "crates/lemonfiber-core/src/app/plugins/newest.rs"] },
+  { id = "F5-R17", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/catalogue.rs", "crates/lemonfiber-core/src/app/plugins/signing.rs"] },
 ]

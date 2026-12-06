@@ -421,6 +421,8 @@ that it is a fault of the stack.
 | `PLUGIN-51` | `KEY_UNREADABLE` | error | 1 | 400 | 0.18.0 | Raised when a key an author names to verify a plugin's images against cannot be read, or is not a PEM public key on the P-256 curve. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-52` | `UNDECLARED_FORM` | error | 1 | 400 | 0.18.0 | Raised when a plugin's manifest names a form the stack does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-53` | `UNCLAIMED_RECIPE` | error | 1 | 400 | 0.18.0 | Raised when a recipe runs on claim in a plugin none of whose services speaks `owner.claim@1`; the manifest's every other fault is listed beside it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-54` | `UNSIGNED_AS_NAMED` | error | 1 | 400 | 0.20.0 | Raised when an image a plugin pins carries a signature that verifies against none of the keys named for the plugin. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.20.0 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 

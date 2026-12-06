@@ -76,7 +76,7 @@ pub(super) async fn install(
     from: Option<&Fetched<'_>>,
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
-    let read = accepted(path, from).await?;
+    let read = accepted(ctx, path, from).await?;
 
     // One stamp for the run, taken before anything is decided, so the record says it
     // was installed at the moment its changes are journalled under. A plugin fetched
@@ -320,6 +320,7 @@ pub(super) fn settled(
         });
     installed.manifest.clone_from(&read.digest);
     installed.tree.clone_from(&read.tree);
+    installed.images.clone_from(&read.images);
     let settled = installed.reaching(installed_beside);
     match from {
         Some(fetched) => {
@@ -344,11 +345,13 @@ pub(super) struct Accepted {
     pub(super) digest: String,
     /// The digest of the plugin's tree read with those bytes.
     pub(super) tree: String,
+    /// What each image it pins is vouched for by the keys named for it.
+    pub(super) images: Vec<crate::plugin::Vouch>,
 }
 
 /// The manifest at this path, read and held to everything this build refuses and every
-/// case of the contracts its adapters speak to the recordings it ships, and the SHA-256
-/// of the bytes it was read from.
+/// case of the contracts its adapters speak to the recordings it ships, the SHA-256 of
+/// the bytes it was read from, and what each image it pins is vouched for.
 ///
 /// One gate for an install and an update, so a version an update brings on is refused
 /// for exactly what an install of it would be. A refusal is total: none of a refused
@@ -360,8 +363,10 @@ pub(super) struct Accepted {
 ///
 /// Where the path holds no manifest this build can read, where the catalogue vouched
 /// for a different one, where this build refuses it, or where a case of a contract it
-/// speaks is not answered by a recording it ships.
+/// speaks is not answered by a recording it ships, or where an image it pins carries a
+/// signature that verifies against none of the keys named for it.
 pub(super) async fn accepted(
+    ctx: &Ctx,
     path: &Path,
     from: Option<&Fetched<'_>>,
 ) -> Result<Accepted, Box<Problem>> {
@@ -416,10 +421,12 @@ pub(super) async fn accepted(
     if !unpassed.is_empty() {
         return Err(Box::new(unconforming(&manifest, &unpassed)));
     }
+    let images = super::signing::checked(ctx, &manifest, from).await?;
     Ok(Accepted {
         manifest,
         digest,
         tree,
+        images,
     })
 }
 

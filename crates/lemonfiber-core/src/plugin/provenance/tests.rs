@@ -425,3 +425,69 @@ fn a_key_that_is_not_a_p256_public_key_is_refused_by_name() {
         assert!(said.contains("P-256"), "{what}: {said}");
     }
 }
+
+/// What an install's read of the fixture plugin makes of each image, against a registry
+/// offering one signature over a payload about it, made by a key generated here; `holding`
+/// says whether that key is among those named, and its service says it is built on an
+/// upstream.
+async fn installing(holding: bool) -> Option<(Vec<&'static str>, bool, Vec<Image>)> {
+    let about = payload(&komga().digest);
+    let (key, signature) = signed(&about)?;
+    let (other, _) = signed(&about)?;
+    let asking = Registered::offering(Ok(offering(&about, signature)));
+    let mut one = manifest()?;
+    if let Some(service) = one.services.first_mut() {
+        service.built_on = Some(lemonfiber_plugin::BuiltOn {
+            image: "gotson/komga".to_owned(),
+            release: "1.11.0".to_owned(),
+        });
+    }
+    let named = if holding { key } else { other };
+    let images = super::signed_by(&one, &[named], asking.as_ref()).await;
+    Some((
+        images.iter().map(|image| image.held.as_str()).collect(),
+        images.iter().all(|image| image.built_on.is_none()),
+        asking.inspected(),
+    ))
+}
+
+/// An install asks each image's signatures alone: what a service says it is built on is
+/// `plugin provenance`'s read, and asking it would put a second question to the registry
+/// that decides nothing about the install.
+#[tokio::test]
+async fn an_install_asks_the_signatures_alone_and_a_named_key_signs_the_image() {
+    assert_eq!(
+        installing(true).await,
+        Some((vec!["signed"], true, Vec::new()))
+    );
+}
+
+/// A signature offered that no named key made refuses the image an install pins.
+#[tokio::test]
+async fn an_install_refuses_an_image_whose_signature_no_named_key_made() {
+    assert_eq!(
+        installing(false).await,
+        Some((vec!["refused"], true, Vec::new()))
+    );
+}
+
+/// With no key named, an offered signature establishes nothing either way.
+#[tokio::test]
+async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
+    let about = payload(&komga().digest);
+    let read = match (signed(&about), manifest()) {
+        (Some((_, signature)), Some(one)) => {
+            let asking = Registered::offering(Ok(offering(&about, signature)));
+            Some(
+                super::signed_by(&one, &[], asking.as_ref())
+                    .await
+                    .iter()
+                    .map(|image| image.held.as_str())
+                    .collect::<Vec<_>>(),
+            )
+        }
+        _ => None,
+    };
+
+    assert_eq!(read, Some(vec!["unproven"]));
+}

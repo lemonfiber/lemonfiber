@@ -30,6 +30,7 @@ pub(crate) fn installed(services: &[(&str, Option<&str>)]) -> Vec<Installed> {
         from: String::new(),
         revision: String::new(),
         signed: String::new(),
+        images: Vec::new(),
         manifest: String::new(),
         tree: String::new(),
         installed_at: None,

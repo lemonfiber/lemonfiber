@@ -98,6 +98,7 @@ mod occupied;
 pub(crate) mod granting;
 pub(crate) mod guarding;
 mod replacing;
+mod signing;
 // Installing what the record already holds: an update, or a second source for one name.
 mod pinning;
 mod planned;

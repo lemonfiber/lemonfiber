@@ -3,12 +3,12 @@
 
 use lemonfiber_plugin::BuiltOn;
 use lemonfiber_ports::registry::{familiar, Built, Unanswerable};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::pass::decoded;
 
 /// What a service says its image is built on, and what this build makes of it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Based {
     /// The upstream image, as the manifest names it.
     pub image: String,
@@ -20,7 +20,7 @@ pub struct Based {
 }
 
 /// What the build provenance beside an image makes of the upstream it says it is built on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "basis", rename_all = "kebab-case")]
 pub enum Basis {
     /// The build of every platform's image is recorded as starting from it.

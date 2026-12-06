@@ -354,6 +354,10 @@ pub struct Installed {
     /// against, named with its fingerprint; empty where nothing signed it.
     #[serde(default)]
     pub signed: String,
+    /// What each image it pins was vouched for when it was installed: signed by a named
+    /// key, or unproven and why. Empty where the record carries none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<super::provenance::Vouch>,
     /// The SHA-256 of the manifest it was installed from, in lower-case hexadecimal.
     #[serde(default)]
     pub manifest: String,
@@ -442,6 +446,7 @@ impl Installed {
             from: String::new(),
             revision: String::new(),
             signed: String::new(),
+            images: Vec::new(),
             manifest: String::new(),
             tree: String::new(),
             installed_at: None,

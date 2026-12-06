@@ -52,6 +52,13 @@
         "$ref": "PluginGrant.json"
       }
     },
+    "images": {
+      "description": "What each image it pins was vouched for when it was installed: signed by a named\nkey, or unproven and why. Empty where the record carries none.",
+      "type": "array",
+      "items": {
+        "$ref": "Vouch.json"
+      }
+    },
     "installed_at": {
       "description": "When it was installed, as the record stamps every change: whole seconds since\nthe epoch.\n\nThe install's own stamp, the one its changes are journalled under, so the\nlisting and the history name the same moment. Absent where the record predates\nit, and on an offer's account of what installing would record, which is not yet\nstamped.",
       "anyOf": [

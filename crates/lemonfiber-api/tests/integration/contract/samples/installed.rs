@@ -62,6 +62,16 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         from: String::new(),
         revision: String::new(),
         signed: String::new(),
+        images: vec![lemonfiber_core::plugin::Vouch {
+            service: "komga".to_owned(),
+            image: "docker.io/gotson/komga".to_owned(),
+            digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+                .to_owned(),
+            held: lemonfiber_core::plugin::Provenance::Unproven {
+                why: "no key is named for this plugin's images".to_owned(),
+            },
+            built_on: None,
+        }],
         manifest: String::new(),
         tree: String::new(),
         installed_at: None,

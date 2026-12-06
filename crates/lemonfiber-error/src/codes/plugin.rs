@@ -504,4 +504,30 @@ codes! {
             belongs to a plugin whose adapter speaks owner.claim@1.",
         household: fault,
     }
+    /// Raised when an image a plugin pins carries a signature that verifies against none
+    /// of the keys named for the plugin.
+    UNSIGNED_AS_NAMED = "PLUGIN-54" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "An image the plugin pins carries a signature, and it verifies against none of \
+            the keys named for the plugin. A claimed signature that does not hold is refused: \
+            nothing was installed or written, and the message names the service, the image and \
+            why.",
+        remedy: "Take it up with whoever published the plugin, or with whoever named its keys: \
+            the image or the keys named for it are not the ones that were signed.",
+        household: fault,
+    }
+    /// Raised when a key named for a plugin's images is not one lemonfiber reads.
+    NAMED_KEY_UNREADABLE = "PLUGIN-55" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "A key named for the plugin's images is neither a P-256 public key nor a \
+            keyless identity lemonfiber reads, so its images cannot be checked against it. \
+            Nothing was installed or written, and the message names the key and what is wrong \
+            with it.",
+        remedy: "Take it up with whoever named the plugin's keys.",
+        household: fault,
+    }
 }

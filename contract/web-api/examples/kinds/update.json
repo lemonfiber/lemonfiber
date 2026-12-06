@@ -50,7 +50,7 @@
         "service": "sonarr"
       }
     ],
-    "offer": "d0a65676",
+    "offer": "cb7f3da2",
     "rehearsed": false,
     "stack_edits": [],
     "state": "current"
