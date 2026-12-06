@@ -87,15 +87,17 @@ pub(crate) fn held_secret(env: &std::path::Path, key: &str, value: &str) {
     );
 }
 
-/// `ctx` with each of `recorded` recorded as the operator's setting.
+/// `ctx` with each of `recorded` recorded as the operator's setting; nothing where `ctx`
+/// names no env file.
 pub(crate) fn settings_recorded(ctx: &crate::app::Ctx, recorded: &[(&str, &str)]) {
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        return;
-    };
-    let settings = env.with_file_name(crate::config::paths::SETTINGS);
     let pairs: std::collections::BTreeMap<&str, Option<&str>> = recorded
         .iter()
         .map(|(name, value)| (*name, Some(*value)))
         .collect();
-    let _ = crate::settings::store::recorded(&settings, &pairs);
+    let _ = ctx.settings.env_file.as_deref().map(|env| {
+        crate::settings::store::recorded(
+            &env.with_file_name(crate::config::paths::SETTINGS),
+            &pairs,
+        )
+    });
 }
