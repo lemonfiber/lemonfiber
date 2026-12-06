@@ -21335,7 +21335,7 @@
             "type": "string"
           },
           "language": {
-            "description": "The subtitle's language, as an ISO 639-1 code.",
+            "description": "The subtitle's language as the flag named it: an ISO 639-1 code, or the name of one\nof the household's subtitle languages.",
             "type": "string"
           },
           "rehearsed": {
@@ -21365,6 +21365,22 @@
             "type": "string"
           }
         ]
+      },
+      "SubtitleLanguagesReport": {
+        "description": "The household's subtitle languages as a member is offered them: each by its name alone,\nmost wanted first.",
+        "properties": {
+          "languages": {
+            "description": "Each language's name in English, most wanted first; empty where none is wanted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "languages"
+        ],
+        "type": "object"
       },
       "SubtitlePlacement": {
         "additionalProperties": false,
@@ -26400,6 +26416,9 @@
             "$ref": "#/components/schemas/kind-subtitle-flag"
           },
           {
+            "$ref": "#/components/schemas/kind-subtitle-languages"
+          },
+          {
             "$ref": "#/components/schemas/kind-subtitles"
           },
           {
@@ -30586,6 +30605,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/SubtitleFlagReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-subtitle-languages": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SubtitleLanguagesReport",
             "description": "The payload."
           },
           "host": {
@@ -38805,6 +38864,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-subtitles"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/subtitles/languages": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-subtitle-languages"
                 }
               }
             },

@@ -343,6 +343,8 @@ pub enum SubtitlesCommand {
     /// Prove the wiring: each provider's state, every curator watched, the language profile,
     /// and a test fetch for an item lemonfiber picks from the library.
     Prove,
+    /// Show the household's subtitle languages, each by its name, most wanted first.
+    Languages,
 }
 
 /// What to do with one setting, or with all of them.

@@ -111,7 +111,7 @@ pub enum Request {
     /// Choose how good your media should look, in plain language.
     #[command(subcommand)]
     Quality(QualityCommand),
-    /// Show the subtitle finder, fetch subtitles now, or prove its wiring.
+    /// Show the subtitle finder or its languages, fetch subtitles now, or prove its wiring.
     #[command(subcommand)]
     Subtitles(SubtitlesCommand),
     /// Run the checks that prove the stack is doing what it should.

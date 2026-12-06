@@ -44,6 +44,7 @@
       "stack",
       "standing",
       "subtitle-flag",
+      "subtitle-languages",
       "subtitles",
       "title",
       "tuned",
@@ -281,6 +282,7 @@
       "SubstitutionUnran",
       "SubtitleFlagReport",
       "SubtitleFlagging",
+      "SubtitleLanguagesReport",
       "SubtitlePlacement",
       "SubtitleProviderRead",
       "SubtitleProviderState",
@@ -471,6 +473,7 @@
       "/api/settled",
       "/api/stack",
       "/api/subtitles",
+      "/api/subtitles/languages",
       "/api/watcher",
       "/api/watching"
     ],

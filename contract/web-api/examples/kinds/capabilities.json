@@ -123,6 +123,7 @@
       "/api/stored": "available",
       "/api/stuck": "available",
       "/api/subtitles": "available",
+      "/api/subtitles/languages": "available",
       "/api/trace": "available",
       "/api/uninstall": "available",
       "/api/update": "available",

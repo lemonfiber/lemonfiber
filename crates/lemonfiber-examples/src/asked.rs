@@ -77,6 +77,7 @@ fn household() -> Vec<String> {
         format!("/api/channels?member={MEMBER}"),
         format!("/api/guide?member={MEMBER}"),
         format!("/api/notify/mine?member={MEMBER}"),
+        "/api/subtitles/languages".to_owned(),
     ]
 }
 

@@ -177,6 +177,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/push-endpoints/{name}",
             "/api/requests",
             "/api/requests/{reference}/poster",
+            "/api/subtitles/languages",
             "/api/watching",
         ]
     );

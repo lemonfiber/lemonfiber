@@ -105,6 +105,7 @@
     "stuck": "ref:StuckReport",
     "substitution": "ref:SubstitutionReport",
     "subtitle-flag": "ref:SubtitleFlagReport",
+    "subtitle-languages": "ref:SubtitleLanguagesReport",
     "subtitles": "ref:SubtitlesReport",
     "title": "ref:TitleReport",
     "trace": "ref:TraceReport",

@@ -21,7 +21,9 @@ mod blocking;
 pub(crate) use blocking::{blocking, blocking_the_journal};
 
 mod recording;
-pub(crate) use recording::{env_at, env_without_password, filed, held_secret, recorded_as};
+pub(crate) use recording::{
+    env_at, env_without_password, filed, held_secret, recorded_as, settings_recorded,
+};
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]
 pub mod adapted;

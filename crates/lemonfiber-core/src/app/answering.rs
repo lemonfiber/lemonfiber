@@ -17,8 +17,8 @@ use super::command::{
     Wishing,
 };
 use super::setup::SetupAction;
-use super::Command;
 use super::{authoring, plugins};
+use super::{Command, SubtitlesAction};
 
 impl Command {
     /// The kinds `command`'s answer is written under.
@@ -54,6 +54,7 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::Trace(_) => &[kind::TRACE],
         Command::Stuck => &[kind::STUCK],
         Command::Automations => &[kind::AUTOMATIONS],
+        Command::Subtitles(SubtitlesAction::Languages) => &[kind::SUBTITLE_LANGUAGES],
         Command::Boot => &[kind::BOOT],
         Command::Watcher => &[kind::WATCHER],
         Command::Copying => &[kind::COPYING],

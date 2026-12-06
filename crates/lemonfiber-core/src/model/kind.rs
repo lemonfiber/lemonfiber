@@ -250,6 +250,8 @@ kinds! {
     STUCK = "stuck",
     /// The subtitle finder, and what a subtitles command did with it.
     SUBTITLES = "subtitles",
+    /// The household's subtitle languages, by name alone.
+    SUBTITLE_LANGUAGES = "subtitle-languages",
     /// Each automation the stack runs, with whether it works.
     AUTOMATIONS = "automations",
     /// Where one item is in the pipeline.

@@ -133,6 +133,21 @@ async fn a_member_reaches_the_one_read_that_is_theirs() {
     );
 }
 
+/// The household's subtitle languages are theirs to read, by name alone, so a flag of a
+/// wrong subtitle can offer them.
+#[tokio::test]
+async fn a_member_reads_the_household_subtitle_languages_by_name() {
+    let (router, carried, _kept) = as_a_member("member-subtitle-languages").await;
+    let answer = asked(router, "GET", "/api/subtitles/languages", &carried, "").await;
+
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert!(
+        answer.body.contains(r#""kind":"subtitle-languages""#),
+        "{}",
+        answer.body
+    );
+}
+
 /// What they are playing is theirs too, and naming somebody else does not turn it into
 /// a refusal: the command it reaches is narrowed to them, which `entitled` proves.
 #[tokio::test]
@@ -543,7 +558,7 @@ async fn the_stream_tells_a_member_only_what_is_theirs() {
 #[tokio::test]
 async fn a_member_is_refused_every_route_that_is_not_theirs() {
     use lemonfiber_api::jobs::{A_JOB, FORGET};
-    use lemonfiber_api::read::table::{BUNDLE, HELD, LOGS, OFFERED, REQUESTS};
+    use lemonfiber_api::read::table::{BUNDLE, HELD, LOGS, OFFERED, REQUESTS, SUBTITLE_LANGUAGES};
 
     let named = "member-every-route";
     let (router, carried, _kept) = as_a_member(named).await;
@@ -576,7 +591,7 @@ async fn a_member_is_refused_every_route_that_is_not_theirs() {
 
     let mut walked: Vec<(&str, String)> = OFFERED
         .iter()
-        .filter(|read| ![REQUESTS, HELD].contains(read))
+        .filter(|read| ![REQUESTS, HELD, SUBTITLE_LANGUAGES].contains(read))
         .map(|read| ("GET", (*read).to_owned()))
         .collect();
     walked.extend(

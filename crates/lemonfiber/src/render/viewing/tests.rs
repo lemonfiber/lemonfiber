@@ -1,8 +1,12 @@
 use lemonfiber_core::model::{Episode, Located, Pinned, Season};
 use lemonfiber_core::model::{GrantReport, Held, Medium, PartWay, PartWayReport, TitleReport};
-use lemonfiber_core::model::{SubtitleFlagReport, SubtitleFlagging, Title, WatchedReport};
+use lemonfiber_core::model::{
+    SubtitleFlagReport, SubtitleFlagging, SubtitleLanguagesReport, Title, WatchedReport,
+};
 
-use super::{clock, grant, part_way, subtitle_flagged, title, watched};
+use super::{
+    clock, grant, part_way, subtitle_flagged, subtitle_languages, subtitled, title, watched,
+};
 
 fn held(at: Located) -> Held {
     Held {
@@ -407,4 +411,32 @@ fn a_flag_says_only_whether_another_subtitle_is_looked_for() {
     assert!(subtitle_flagged(&report)
         .text()
         .contains("No subtitle was placed for it in that language."));
+}
+
+#[test]
+fn the_household_languages_are_printed_by_name_in_their_order() {
+    let report = SubtitleLanguagesReport {
+        languages: vec!["Dutch".to_owned(), "English".to_owned()],
+    };
+    assert_eq!(subtitle_languages(&report).text(), "Dutch\nEnglish");
+    assert_eq!(
+        subtitle_languages(&SubtitleLanguagesReport::default()).text(),
+        "No subtitle language is wanted."
+    );
+}
+
+#[test]
+fn a_subtitle_answer_is_printed_by_its_kind_and_nothing_else_is() {
+    use lemonfiber_core::app::Outcome;
+    let named = SubtitleLanguagesReport {
+        languages: vec!["Dutch".to_owned()],
+    };
+    assert_eq!(
+        subtitled(&Outcome::SubtitleLanguages(named)).text(),
+        "Dutch"
+    );
+    assert_eq!(
+        subtitled(&Outcome::Watched(WatchedReport::default())).text(),
+        ""
+    );
 }

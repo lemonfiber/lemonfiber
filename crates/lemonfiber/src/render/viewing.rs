@@ -3,9 +3,11 @@
 //! Each says where it is served at the guarded front door, because at a terminal that is
 //! what an operator checks: whether a title a member cannot play is unlocated, and why.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
     ChannelsReport, GrantReport, GuideReport, Located, PartWayReport, PlayReport,
-    SubtitleFlagReport, SubtitleFlagging, TitleReport, TunedReport, WatchedReport,
+    SubtitleFlagReport, SubtitleFlagging, SubtitleLanguagesReport, TitleReport, TunedReport,
+    WatchedReport,
 };
 
 use super::held::titled;
@@ -103,13 +105,34 @@ pub(super) fn watched(report: &WatchedReport) -> Lines {
     lines
 }
 
+/// What a member's flag of a subtitle came to, or the household's subtitle languages.
+pub(super) fn subtitled(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::SubtitleFlagged(report) => subtitle_flagged(report),
+        Outcome::SubtitleLanguages(report) => subtitle_languages(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What a member's flag of a subtitle came to.
-pub(super) fn subtitle_flagged(report: &SubtitleFlagReport) -> Lines {
+fn subtitle_flagged(report: &SubtitleFlagReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(match report.flagged {
         SubtitleFlagging::Looking => "Another subtitle is being looked for.",
         SubtitleFlagging::NonePlaced => "No subtitle was placed for it in that language.",
     });
+    lines
+}
+
+/// The household's subtitle languages, a line each, most wanted first.
+fn subtitle_languages(report: &SubtitleLanguagesReport) -> Lines {
+    let mut lines = Lines::default();
+    if report.languages.is_empty() {
+        lines.put("No subtitle language is wanted.");
+    }
+    for language in &report.languages {
+        lines.put(language.as_str());
+    }
     lines
 }
 
