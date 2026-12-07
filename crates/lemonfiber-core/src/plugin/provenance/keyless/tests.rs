@@ -8,7 +8,7 @@ use super::identified::{named, utf8_string};
 use super::logged::bound;
 use super::signed::{hashed, unhexed};
 use super::{
-    about, attested, attested_by, attested_under, certified_by, Identity, Root, Window,
+    about, attested, attested_by, attested_under, certified_by, root_of, Identity, Root, Window,
     TRUSTED_ROOT,
 };
 use crate::plugin::Provenance;
@@ -410,6 +410,71 @@ fn a_certificate_names_its_issuer_and_signs_code() {
     );
 }
 
+/// A name of another kind beside the subject is passed over rather than read as one.
+#[test]
+fn a_certificate_naming_a_host_beside_its_subject_is_read_by_its_subject() {
+    let names = Ia5String::try_from(SUBJECT).ok().map(SanType::URI).zip(
+        Ia5String::try_from("example.com")
+            .ok()
+            .map(SanType::DnsName),
+    );
+    let read = names
+        .and_then(|(uri, host)| issued(vec![host, uri], true, vec![raw_issuer(ISSUER)]))
+        .and_then(|der| named_in(&der, ISSUER, SUBJECT));
+    assert_eq!(read, Some(Ok(())));
+}
+
+/// Whether `said` is a refusal starting with `why`.
+fn refuses_with(said: Option<&Result<(), String>>, why: &str) -> bool {
+    said.is_some_and(|said| said.as_ref().is_err_and(|said| said.starts_with(why)))
+}
+
+/// Each part of an attestation or of the trust root that cannot be read refuses, saying
+/// which.
+#[test]
+fn what_cannot_be_read_is_refused_saying_what() {
+    let unread = Value::from(BASE64.encode("not der"));
+    let bundles = [
+        (
+            "/verificationMaterial/certificate/rawBytes",
+            unread.clone(),
+            "its certificate is not readable",
+        ),
+        (
+            "/verificationMaterial/tlogEntries/0/integratedTime",
+            Value::from("soon"),
+            "its log entry names no time it was taken",
+        ),
+        (
+            "/verificationMaterial/tlogEntries/0/logIndex",
+            Value::from("first"),
+            "its log entry names no index",
+        ),
+    ];
+    for (pointer, with, why) in bundles {
+        let said = edited(pointer, with).map(|bundle| fence(&bundle));
+        assert!(refuses_with(said.as_ref(), why), "{why}: {said:?}");
+    }
+    let fulcio = "its certificate was not issued by a Fulcio authority the trusted root names";
+    let chain = "/certificateAuthorities/1/certChain/certificates/0/rawBytes";
+    let roots = [
+        (chain, Value::from("not base64!"), fulcio),
+        (chain, unread.clone(), fulcio),
+        (
+            "/tlogs/0/publicKey/rawBytes",
+            unread,
+            "the log's key is not readable",
+        ),
+    ];
+    for (pointer, with, why) in roots {
+        let said = rooted(pointer, with).as_ref().map(fence_under);
+        assert!(refuses_with(said.as_ref(), why), "{why}: {said:?}");
+    }
+    assert!(
+        root_of("not json").is_err_and(|why| why.starts_with("the trusted root is not readable"))
+    );
+}
+
 /// A DER `UTF8String` in each length form this reads, and what it refuses.
 #[test]
 fn a_utf8_string_is_read_in_short_and_long_form() {
@@ -617,6 +682,15 @@ fn a_keyless_signature_that_does_not_hold_is_refused_saying_why() {
         (
             cosign_with("/certificate", Value::from("not pem!")),
             "its certificate is not PEM",
+        ),
+        (
+            cosign_with(
+                "/certificate",
+                Value::from(
+                    "-----BEGIN CERTIFICATE-----\nbm90IGRlcg==\n-----END CERTIFICATE-----\n",
+                ),
+            ),
+            "its certificate is not readable",
         ),
         (
             promised_with("/Payload/integratedTime", moved),

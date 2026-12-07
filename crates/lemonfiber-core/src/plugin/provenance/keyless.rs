@@ -199,8 +199,12 @@ fn attested(bundle: &str, digest: &str, issuer: &str, subject: &str) -> Result<(
 
 /// Sigstore's public-good trust root, read.
 fn trusted() -> Result<Root, String> {
-    serde_json::from_str(TRUSTED_ROOT)
-        .map_err(|why| format!("the trusted root is not readable ({why})"))
+    root_of(TRUSTED_ROOT)
+}
+
+/// The trust root `text` holds, read.
+fn root_of(text: &str) -> Result<Root, String> {
+    serde_json::from_str(text).map_err(|why| format!("the trusted root is not readable ({why})"))
 }
 
 /// The same, under `root`.
