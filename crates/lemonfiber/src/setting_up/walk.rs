@@ -242,10 +242,10 @@ async fn settled(ctx: &Ctx, prompt: &dyn Prompt, given: Answer) -> Result<Settle
         }
         answered => answered?,
     };
-    match &report.proof {
-        Some(Validation::Valid { observed }) => prompt.credential_valid(observed),
-        Some(Validation::Degraded { detail }) => prompt.credential_limited(detail),
-        _ => {}
+    if let Some(Validation::Valid { observed }) = &report.proof {
+        prompt.credential_valid(observed);
+    } else if let Some(Validation::Degraded { detail }) = &report.proof {
+        prompt.credential_limited(detail);
     }
     Ok(Settled::Kept(Box::new(report)))
 }
