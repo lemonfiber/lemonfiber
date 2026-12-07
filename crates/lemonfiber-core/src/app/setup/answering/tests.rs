@@ -11,6 +11,7 @@ use crate::config::paths::Paths;
 use crate::config::{
     store, Protocols, Settings, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PASS_KEY,
 };
+use crate::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
 use crate::error::codes::setup::NOT_REVIEWED;
 use crate::error::Code;
 use crate::journal::{Change, Kind};

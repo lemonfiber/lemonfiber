@@ -1,6 +1,7 @@
 use super::{asking, back, size, update};
 use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::model::StackEdit;
+use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal};
 
@@ -35,6 +36,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        pulled_into: None,
     }
 }
 
@@ -165,4 +167,19 @@ fn a_move_in_place_is_shown_on_every_pin_and_asked_without_the_command() {
     assert!(told.contains("lemonfiber update stack --confirm"), "{told}");
     assert!(asked.contains("runs jellyfin as a plugin"), "{asked}");
     assert!(!asked.contains("--confirm"), "{asked}");
+}
+
+#[test]
+fn a_run_whose_engine_store_was_not_measured_says_so() {
+    let taken = change(Jump::Patch, false);
+    let applied = vec![Applied::ended(&taken, Ending::Updated, None)];
+    let mut carried = report(vec![taken], applied, true);
+    carried.pulled_into = Some(Room::Unverified {
+        reason: "the container engine keeps its images inside a virtual machine".to_owned(),
+    });
+    let said = update(&carried).text();
+    assert!(
+        said.contains("not checked before they were fetched: the container engine keeps"),
+        "{said}"
+    );
 }

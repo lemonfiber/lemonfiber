@@ -64,6 +64,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         moved: Vec::new(),
         moves,
         guards: Vec::new(),
+        pulled_into: None,
     }
 }
 

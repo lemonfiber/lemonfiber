@@ -12,10 +12,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::error::Problem;
 use crate::model::StorageFinding;
 use crate::ports::filesystem::FileSystem;
 use crate::storage::{self, Linked};
-use crate::validate::{pasted, Credential, Validation, Validator};
+use crate::validate::{pasted, refused, Credential, Validation, Validator};
 use crate::wizard::{Answer, Indexer, Provider};
 
 /// What proving an answer came to: the credential's live test, or the data location's.
@@ -30,38 +31,36 @@ pub(super) struct Proof {
 /// The answer as setup may record it, and what proving it came to.
 ///
 /// A credential is trimmed, so the value tested is the value stored, and tested against
-/// its live service before it is kept — so `validated` records what a test established
-/// rather than what a caller asserted. A data location is tested for hardlinks.
+/// its live service. One the service did not accept is refused, so nothing of it is
+/// kept. A data location is tested for hardlinks, and kept whatever the test found.
 ///
-/// Neither test refuses. The answer is kept and what the test found comes back beside
-/// it, which leaves whoever asked the ways out: send a different answer, send none, or
-/// go on with this one.
+/// # Errors
+///
+/// The refusal of a credential its service refused or that nothing answered for.
 pub(super) async fn proven(
     validator: &dyn Validator,
     filesystem: &dyn FileSystem,
     answer: Answer,
-) -> (Answer, Proof) {
+) -> Result<(Answer, Proof), Box<Problem>> {
     match answer {
         Answer::Credentials(Some(indexer)) => {
             let (url, key) = (pasted(&indexer.url), pasted(&indexer.key));
-            let came_to = validator
-                .validate(&Credential::Indexer {
-                    url: url.clone(),
-                    key: key.clone(),
-                })
-                .await;
-            let validated = matches!(came_to, Validation::Valid { .. });
-            (
+            let credential = Credential::Indexer {
+                url: url.clone(),
+                key: key.clone(),
+            };
+            let came_to = accepted(&credential, validator.validate(&credential).await)?;
+            Ok((
                 Answer::Credentials(Some(Indexer {
                     url,
                     key,
-                    validated,
+                    validated: true,
                 })),
                 Proof {
                     credential: Some(came_to),
                     storage: None,
                 },
-            )
+            ))
         }
         Answer::Provider(Some(provider)) => {
             let provider = Provider {
@@ -70,38 +69,45 @@ pub(super) async fn proven(
                 pass: pasted(&provider.pass),
                 ..provider
             };
-            let came_to = validator
-                .validate(&Credential::Usenet {
-                    host: provider.host.clone(),
-                    port: provider.port,
-                    secure: provider.tls,
-                    user: provider.user.clone(),
-                    pass: provider.pass.clone(),
-                })
-                .await;
-            let validated = matches!(came_to, Validation::Valid { .. });
-            (
+            let credential = Credential::Usenet {
+                host: provider.host.clone(),
+                port: provider.port,
+                secure: provider.tls,
+                user: provider.user.clone(),
+                pass: provider.pass.clone(),
+            };
+            let came_to = accepted(&credential, validator.validate(&credential).await)?;
+            Ok((
                 Answer::Provider(Some(Provider {
-                    validated,
+                    validated: true,
                     ..provider
                 })),
                 Proof {
                     credential: Some(came_to),
                     storage: None,
                 },
-            )
+            ))
         }
         Answer::DataLocation(chosen) => {
             let found = assessed(filesystem, &chosen).await;
-            (
+            Ok((
                 Answer::DataLocation(chosen),
                 Proof {
                     credential: None,
                     storage: Some(found),
                 },
-            )
+            ))
         }
-        other => (other, Proof::default()),
+        other => Ok((other, Proof::default())),
+    }
+}
+
+/// What proving `credential` came to, where its service accepted it.
+fn accepted(credential: &Credential, came_to: Validation) -> Result<Validation, Box<Problem>> {
+    let came_to = came_to.withheld();
+    match refused(credential, &came_to) {
+        Some(refusal) => Err(Box::new(refusal)),
+        None => Ok(came_to),
     }
 }
 

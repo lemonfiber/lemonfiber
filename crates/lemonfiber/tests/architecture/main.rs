@@ -33,6 +33,7 @@ mod one_number_one_place;
 mod one_spelling_on_the_wire;
 mod plain_language;
 mod seeding_names_nothing_that_fills_an_ask;
+mod staying_put_is_never_nagged;
 mod surface_parity;
 mod the_one_way_out;
 mod the_platform_is_asked_in_one_place;

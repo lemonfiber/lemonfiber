@@ -82,6 +82,7 @@ pub(super) async fn apply(
     // Before anything is pulled rather than after: a fetch that runs out of disk
     // part-way reads as the update being broken rather than as the disk being full.
     space::admits(ctx).await?;
+    let pulled_into = space::pulled_into(ctx).await?;
 
     // Recorded under the same word the history records it under, because a run that
     // has to wait behind this one is told that word and an update is not any of the
@@ -119,6 +120,7 @@ pub(super) async fn apply(
         moves: Vec::new(),
         moved: Vec::new(),
         guards: Vec::new(),
+        pulled_into: Some(pulled_into),
     })
 }
 

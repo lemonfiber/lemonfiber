@@ -11,10 +11,10 @@ use crate::cli::RawSetup;
 use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::config::Protocols;
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::Validation;
 use lemonfiber_core::wizard::{Guarded, House, Library, Step};
 
 use super::{CredentialChoice, Prompt, ProviderEntry};
@@ -302,14 +302,9 @@ impl Prompt for Flags {
         self.flags.indexer.clone()
     }
     fn credential_valid(&self, _observed: &str) {}
-    fn credential_failed(&self, _outcome: &Validation) -> CredentialChoice {
-        // Consent given, keep the credential unverified rather than block; without
-        // it, leave the indexer unset rather than store something unproven unasked.
-        if self.flags.yes {
-            CredentialChoice::Proceed
-        } else {
-            CredentialChoice::Skip
-        }
+    fn credential_limited(&self, _detail: &str) {}
+    fn credential_refused(&self, _refusal: &Problem) -> CredentialChoice {
+        CredentialChoice::Stop
     }
     fn usenet_provider(&self) -> Option<ProviderEntry> {
         self.flags.provider.clone()

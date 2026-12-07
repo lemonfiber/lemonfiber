@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "An indexer credential the operator supplied, and whether it was proven.\n\n`validated` records whether the live test passed before this was kept — an\noperator may proceed with one that could not be proven, and a later diagnosis\nis owed the knowledge that it went in unverified rather than treating it as\ngood.",
+  "description": "An indexer credential the operator supplied, and whether it was proven.\n\n`validated` records that the live test accepted the key before this was kept, since\nsetup keeps no other. One an earlier version kept unproven carries it off, and the\ncredential inventory reports that one as kept without being proven.",
   "type": "object",
   "properties": {
     "key": {

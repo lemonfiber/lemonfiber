@@ -131,12 +131,15 @@ async fn a_link_that_cannot_be_confirmed_is_untested() {
 
 #[tokio::test]
 async fn a_data_location_answer_comes_back_with_what_its_test_found() {
-    let (answer, proof) = proven(
+    let Ok((answer, proof)) = proven(
         &Keeping::default(),
         &Probing::linking(),
         Answer::DataLocation(PathBuf::from("/media")),
     )
-    .await;
+    .await
+    else {
+        unreachable!("a proven answer is kept")
+    };
 
     assert_eq!(answer, Answer::DataLocation(PathBuf::from("/media")));
     assert!(matches!(proof.storage, Some(StorageFinding::Links { .. })));
@@ -147,7 +150,7 @@ async fn a_data_location_answer_comes_back_with_what_its_test_found() {
 async fn a_pasted_indexer_is_trimmed_before_it_is_tested_and_kept() {
     let validator = Keeping::default();
 
-    let (answer, proof) = proven(
+    let Ok((answer, proof)) = proven(
         &validator,
         &Probing::linking(),
         Answer::Credentials(Some(Indexer {
@@ -156,7 +159,10 @@ async fn a_pasted_indexer_is_trimmed_before_it_is_tested_and_kept() {
             validated: false,
         })),
     )
-    .await;
+    .await
+    else {
+        unreachable!("a proven answer is kept")
+    };
 
     assert_eq!(
         answer,
@@ -175,7 +181,7 @@ async fn a_pasted_indexer_is_trimmed_before_it_is_tested_and_kept() {
 
 #[tokio::test]
 async fn a_pasted_provider_is_trimmed_before_it_is_tested_and_kept() {
-    let (answer, proof) = proven(
+    let Ok((answer, proof)) = proven(
         &Keeping::default(),
         &Probing::linking(),
         Answer::Provider(Some(Provider {
@@ -187,7 +193,10 @@ async fn a_pasted_provider_is_trimmed_before_it_is_tested_and_kept() {
             validated: false,
         })),
     )
-    .await;
+    .await
+    else {
+        unreachable!("a proven answer is kept")
+    };
 
     assert!(matches!(
         answer,
@@ -201,7 +210,11 @@ async fn a_pasted_provider_is_trimmed_before_it_is_tested_and_kept() {
 async fn an_answer_that_asks_no_service_is_kept_as_given_with_nothing_proven() {
     let validator = Keeping::default();
 
-    let (answer, proof) = proven(&validator, &Probing::linking(), Answer::Household(true)).await;
+    let Ok((answer, proof)) =
+        proven(&validator, &Probing::linking(), Answer::Household(true)).await
+    else {
+        unreachable!("a proven answer is kept")
+    };
 
     assert_eq!(answer, Answer::Household(true));
     assert!(proof.credential.is_none() && proof.storage.is_none());

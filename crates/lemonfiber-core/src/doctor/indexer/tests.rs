@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use super::{IndexerCheck, INDEXER_LIMITED, INDEXER_REJECTED};
 use crate::config::Indexer;
 use crate::doctor::{Category, Check, Verdict};
-use crate::validate::{Credential, Validation, Validator};
+use crate::validate::{correcting, reaching, Credential, Validation, Validator};
 
 /// A validator that answers with a fixed outcome, so the check is driven with
 /// no network.
@@ -103,4 +103,35 @@ async fn no_configured_indexer_is_skipped_not_faulted() {
         findings.first().map(|finding| &finding.verdict),
         Some(Verdict::Skipped { reason }) if reason.contains("no indexer")
     ));
+}
+
+#[tokio::test]
+async fn a_refused_key_and_an_unanswered_indexer_are_given_the_remedies_setup_gives() {
+    let proven = Credential::Indexer {
+        url: "http://indexer.test/api".to_owned(),
+        key: "the-key".to_owned(),
+    };
+    let refused = checking(Validation::Rejected {
+        detail: "incorrect credentials".to_owned(),
+    })
+    .run()
+    .await;
+    let unanswered = checking(Validation::Unreachable {
+        detail: "connection refused".to_owned(),
+    })
+    .run()
+    .await;
+
+    let fixing = refused.first().and_then(|finding| match &finding.verdict {
+        Verdict::Fail(problem) => problem.remedies.first().cloned(),
+        _ => None,
+    });
+    let waiting = unanswered
+        .first()
+        .and_then(|finding| match &finding.verdict {
+            Verdict::Unverified { remedy, .. } => Some(remedy.clone()),
+            _ => None,
+        });
+    assert_eq!(fixing, Some(correcting(&proven)));
+    assert_eq!(waiting, Some(reaching(&proven)));
 }

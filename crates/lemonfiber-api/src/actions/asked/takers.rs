@@ -112,9 +112,7 @@ pub const TAKES_FORMS: &[&str] = &[
 /// and what it would hold — and for a decision setup catalogued as consequential that
 /// review is all it is; for a cheap one the change is simply made, because a
 /// confirmation invented for a setting whose cost is nothing teaches an operator to
-/// dismiss the ones that mean something. The same word answers the other thing that
-/// stops a change: a replacement credential no service could be reached to prove is
-/// held back until somebody says to store it unproven.
+/// dismiss the ones that mean something.
 ///
 /// Choosing for music is inside `quality-set` and drops the agreement, because
 /// picking an audio format is not a choice this host has to transcode for. The

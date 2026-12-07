@@ -22,7 +22,7 @@ use crate::error::{Diagnose, Problem};
 use crate::model::{ConfigReport, DecisionReport, SettingReport};
 use crate::origin;
 use crate::reconfigure::{Consent, Review, Stance};
-use crate::validate::{Credential, Validation};
+use crate::validate::{correcting, reaching, Credential, Validation};
 
 use proving::Proving;
 
@@ -346,39 +346,28 @@ async fn weighed(ctx: &Ctx, held: &EnvFile, key: &str, value: &str, confirmed: b
     match proving::wanted(held, key, value) {
         Proving::Nothing | Proving::Incomplete => review,
         Proving::Unreadable(why) => review.blocked(why),
-        Proving::Replacement(replacement) => answered(ctx, review, &replacement, confirmed).await,
+        Proving::Replacement(replacement) => answered(ctx, review, &replacement).await,
     }
 }
 
 /// The proposal once the live service has answered about the replacement.
 ///
-/// A service that answered and *refused* is the one answer no confirmation gets past.
-/// The whole point of proving a replacement first is that a bad paste must not cost the
-/// operator the credential that works, and a blanket yes is exactly what a bad paste
-/// would be waved through by.
-///
-/// Nothing answering at all is a different thing, and it is confirmable: an operator
-/// working offline, or reaching a provider this machine cannot see, may know the
-/// credential is right, and refusing them forever would make the setting unchangeable —
-/// which is the trap reconfiguration exists to close. It is stored unproven and said to
-/// be unproven.
-///
-/// A credential that authenticated but cannot do its job is stored. It is the right
-/// credential; what is wrong is the account behind it, and that is not fixed by keeping
-/// the old one.
-async fn answered(ctx: &Ctx, review: Review, replacement: &Credential, confirmed: bool) -> Review {
+/// A replacement is kept only once its service accepted it, and no confirmation gets
+/// past that: one the service refused, or that nothing answered for, leaves the
+/// credential in force where it is. A credential the service accepted but is limiting
+/// is stored, since what is limited is the account behind it.
+async fn answered(ctx: &Ctx, review: Review, replacement: &Credential) -> Review {
     let proof = ctx.validator.validate(replacement).await.withheld();
     let refusal = match &proof {
         Validation::Rejected { detail } => Some(format!(
-            "the service refused the replacement, so the one in force was kept: {detail}"
+            "the service refused the replacement, so the one in force was kept: {detail}. {}",
+            correcting(replacement).action
         )),
-        Validation::Unreachable { detail } if !confirmed => Some(format!(
-            "the replacement could not be proven, so the one in force was kept: {detail}. \
-             Confirm the change to store it unproven"
+        Validation::Unreachable { detail } => Some(format!(
+            "the replacement could not be proven, so the one in force was kept: {detail}. {}",
+            reaching(replacement).action
         )),
-        Validation::Valid { .. } | Validation::Degraded { .. } | Validation::Unreachable { .. } => {
-            None
-        }
+        Validation::Valid { .. } | Validation::Degraded { .. } => None,
     };
     let review = review.proven(proof);
     match refusal {

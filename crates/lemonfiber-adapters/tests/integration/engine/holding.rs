@@ -317,6 +317,42 @@ async fn an_image_a_reference_names_is_identified_and_one_it_names_none_of_is_no
     refusing.stop().await;
 }
 
+#[tokio::test]
+async fn where_the_engine_keeps_its_images_is_what_it_says_and_nothing_where_it_says_none() {
+    let saying = fake::engine(
+        "image-root",
+        vec![(
+            "info",
+            fake::Reply::Body(200, r#"{"DockerRootDir":"/var/lib/docker"}"#.to_owned()),
+        )],
+    );
+    let silent = fake::engine(
+        "image-root-unsaid",
+        vec![(
+            "info",
+            fake::Reply::Body(200, r#"{"DockerRootDir":""}"#.to_owned()),
+        )],
+    );
+    let refusing = fake::engine(
+        "image-root-refused",
+        vec![(
+            "info",
+            fake::Reply::Body(500, r#"{"message":"engine is busy"}"#.to_owned()),
+        )],
+    );
+
+    let said = Daemon::at(&saying.socket).kept_at().await;
+    let unsaid = Daemon::at(&silent.socket).kept_at().await;
+    let refused = Daemon::at(&refusing.socket).kept_at().await;
+
+    assert_eq!(said.ok(), Some(Some("/var/lib/docker".to_owned())));
+    assert_eq!(unsaid.ok(), Some(None));
+    assert!(refused.is_err(), "{refused:?}");
+    saying.stop().await;
+    silent.stop().await;
+    refusing.stop().await;
+}
+
 /// A volume as the engine describes one.
 const VOLUME: &str = concat!(
     r#"{"Name":"lemonfiber_caddy_data","Driver":"local","Mountpoint":"/var/lib/docker/v","#,

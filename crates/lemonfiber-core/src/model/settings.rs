@@ -292,7 +292,9 @@ pub struct WizardReport {
     ///
     /// Setup tests an indexer key and a Usenet login against their live services as
     /// they are entered, and this is what the service answered — never what was
-    /// entered. Absent for every other answer, and for a step that gave none.
+    /// entered. One the service refused, or that nothing answered for, is refused
+    /// rather than kept, so a kept one was accepted. Absent for every other answer, and
+    /// for a step that gave none.
     pub proof: Option<crate::validate::Validation>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///

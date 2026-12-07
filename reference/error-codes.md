@@ -137,6 +137,8 @@ that it is a fault of the stack.
 | `CRED-3` | `INDEXER_LIMITED` | warning | 1 | 500 | 0.2.0 | Raised when the indexer authenticates the key but cannot serve it right now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-4` | `REPLACEMENT_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where a replacement of the media server's internal certificate answers an offer that is not the one a fresh reading builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-5` | `ASTRAY` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a key or account under one of the stack's services' names that lemonfiber did not make or no longer knows. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.0 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.0 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 

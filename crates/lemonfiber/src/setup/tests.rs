@@ -715,38 +715,6 @@ fn both_audiences_a_conclusion_is_written_for_are_reachable() {
     concluded(SetupOutcome::Abandoned, &Settings::default(), &prose, true);
 }
 
-/// A Usenet login given by flags is proved as the walk records it, and kept unproven
-/// under the standing yes, so a run nobody watches still applies.
-#[tokio::test(start_paused = true)]
-async fn a_login_given_by_flags_is_proved_and_kept_by_the_standing_yes() {
-    let (scratch, paths) = scratch("flags-login");
-    let mut ctx = within(working_ctx(), &paths);
-    ctx.environment = Environment::LinuxNative;
-    ctx.seams.engine = Arc::new(engine_quiet());
-    let given = lemonfiber::cli::RawSetup {
-        yes: true,
-        protocols: Some("usenet".to_owned()),
-        data_location: Some(scratch.join("media")),
-        library: Some("docker".to_owned()),
-        vpn: Some(false),
-        household: Some(true),
-        autostart: Some(false),
-        usenet_host: Some("news.lemonfiber.invalid".to_owned()),
-        usenet_port: Some(563),
-        usenet_user: Some("flags".to_owned()),
-        usenet_pass: Some(["not", "a", "real", "one"].join("-")),
-        usenet_tls: Some(true),
-        ..lemonfiber::cli::RawSetup::default()
-    };
-    let Ok(flags) = SetupFlags::parse(given) else {
-        return;
-    };
-
-    let _ = setting_up(ctx, &paths, &Scripted::saying(false, &[]), flags).await;
-
-    assert!(paths.env_file().exists());
-}
-
 /// Torrents given a VPN by flags are put each of the egress guard's questions, and what
 /// the flags answer is kept as the guard's settings.
 #[tokio::test(start_paused = true)]
@@ -792,3 +760,5 @@ async fn a_vpn_given_by_flags_answers_what_its_guard_asks() {
         );
     }
 }
+
+mod logins;

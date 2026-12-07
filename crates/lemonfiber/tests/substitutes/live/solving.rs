@@ -194,7 +194,7 @@ pub fn run(root: &std::path::Path, substitution: &Substitution) {
     let Some(core) = super::started(
         root,
         &FORMS,
-        (USENET.protocol, USENET.login),
+        USENET.protocol,
         std::slice::from_ref(substitution),
     ) else {
         return;

@@ -7521,7 +7521,7 @@
         "type": "object"
       },
       "Indexer": {
-        "description": "An indexer credential the operator supplied, and whether it was proven.\n\n`validated` records whether the live test passed before this was kept — an\noperator may proceed with one that could not be proven, and a later diagnosis\nis owed the knowledge that it went in unverified rather than treating it as\ngood.",
+        "description": "An indexer credential the operator supplied, and whether it was proven.\n\n`validated` records that the live test accepted the key before this was kept, since\nsetup keeps no other. One an earlier version kept unproven carries it off, and the\ncredential inventory reports that one as kept without being proven.",
         "properties": {
           "key": {
             "description": "The API key it authenticates with.",
@@ -15188,7 +15188,7 @@
         "type": "object"
       },
       "Provider": {
-        "description": "A Usenet provider login the operator supplied, and whether it was proven.\n\nIts password rides here the way the stack holds its other secrets; `validated`\nrecords whether the live login took before it was kept, so a later diagnosis\nknows an unproven one went in unverified.",
+        "description": "A Usenet provider login the operator supplied, and whether it was proven.\n\nIts password rides here the way the stack holds its other secrets; `validated`\nrecords that the live login took before it was kept, since setup keeps no other.\nOne an earlier version kept unproven carries it off, and the credential inventory\nreports that one as kept without being proven.",
         "properties": {
           "host": {
             "description": "The provider's hostname.",
@@ -17171,6 +17171,52 @@
             "const": "services",
             "description": "Where the services keep their own configuration and databases.",
             "type": "string"
+          },
+          {
+            "const": "images",
+            "description": "Where the container engine keeps the images it pulls.",
+            "type": "string"
+          }
+        ]
+      },
+      "Room": {
+        "description": "Where the container engine keeps what an update pulls, as read before it pulls.",
+        "oneOf": [
+          {
+            "description": "Measured on the volume the engine named as its own, with room to pull into.",
+            "properties": {
+              "found": {
+                "const": "measured",
+                "type": "string"
+              },
+              "volume": {
+                "$ref": "#/components/schemas/Volume",
+                "description": "The volume, as measured."
+              }
+            },
+            "required": [
+              "found",
+              "volume"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The engine could not say how much room it has, so nothing establishes there is\nenough.",
+            "properties": {
+              "found": {
+                "const": "unverified",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why it could not be measured.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "found",
+              "reason"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -20434,6 +20480,17 @@
           "offer": {
             "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
             "type": "string"
+          },
+          "pulled_into": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Room"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the container engine keeps what the run pulled, as read before the pull:\nnothing for a run that pulled nothing."
           },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -25500,7 +25557,7 @@
                 "type": "null"
               }
             ],
-            "description": "What proving the credential just given came to, where one was given.\n\nSetup tests an indexer key and a Usenet login against their live services as\nthey are entered, and this is what the service answered — never what was\nentered. Absent for every other answer, and for a step that gave none."
+            "description": "What proving the credential just given came to, where one was given.\n\nSetup tests an indexer key and a Usenet login against their live services as\nthey are entered, and this is what the service answered — never what was\nentered. One the service refused, or that nothing answered for, is refused\nrather than kept, so a kept one was accepted. Absent for every other answer, and\nfor a step that gave none."
           },
           "ready_for_review": {
             "description": "Whether every applicable question is answered, so the plan can be applied.",

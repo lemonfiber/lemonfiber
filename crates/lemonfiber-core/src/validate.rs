@@ -292,9 +292,11 @@ impl Live {
 
 mod allowed;
 mod reading;
+mod refusing;
 
 pub use allowed::Allowed;
 use reading::{interpret_indexer, interpret_usenet, persisting};
+pub use refusing::{correcting, reaching, refused, waiting, REFUSALS};
 
 #[async_trait]
 impl Validator for Live {

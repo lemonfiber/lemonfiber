@@ -38,7 +38,7 @@
       }
     },
     "proof": {
-      "description": "What proving the credential just given came to, where one was given.\n\nSetup tests an indexer key and a Usenet login against their live services as\nthey are entered, and this is what the service answered — never what was\nentered. Absent for every other answer, and for a step that gave none.",
+      "description": "What proving the credential just given came to, where one was given.\n\nSetup tests an indexer key and a Usenet login against their live services as\nthey are entered, and this is what the service answered — never what was\nentered. One the service refused, or that nothing answered for, is refused\nrather than kept, so a kept one was accepted. Absent for every other answer, and\nfor a step that gave none.",
       "anyOf": [
         {
           "$ref": "Validation.json"

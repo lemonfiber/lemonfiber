@@ -57,4 +57,27 @@ codes! {
         remedy: "If nobody here made it, remove it in the media server where the message says.",
         household: fault,
     }
+    /// Raised where a credential given to be kept is refused by the service it is for.
+    GIVEN_REJECTED = "CRED-6" {
+        severity: Error,
+        status: 400,
+        since: "0.19.0",
+        meaning: "The service answered and refused the credential given, so it was not kept. A \
+            credential is kept only once it is proven, and whatever was in force before is \
+            still in force.",
+        remedy: "Correct the credential, then try it again.",
+        household: fault,
+    }
+    /// Raised where a credential given to be kept cannot be proven, because nothing
+    /// answered for the service it is for.
+    GIVEN_UNANSWERED = "CRED-7" {
+        severity: Error,
+        status: 502,
+        since: "0.19.0",
+        meaning: "Nothing answered for the service, so the credential given could not be \
+            proven and was not kept. A credential is kept only once it is proven, and whatever \
+            was in force before is still in force.",
+        remedy: "Check the service is reachable, then try again once it answers.",
+        household: fault,
+    }
 }

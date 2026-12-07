@@ -118,6 +118,10 @@ pub struct Report {
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
+    /// Where the container engine keeps what the run pulled, as read before the pull:
+    /// nothing for a run that pulled nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pulled_into: Option<crate::space::Room>,
 }
 
 /// What the release carrying this build changed, as every update report says it.
@@ -149,6 +153,7 @@ impl Report {
             moves: Vec::new(),
             moved: Vec::new(),
             guards: Vec::new(),
+            pulled_into: None,
         }
     }
 }

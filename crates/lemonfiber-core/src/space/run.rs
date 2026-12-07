@@ -19,8 +19,8 @@ use crate::error::codes::space::{ANOTHER_OFFER, NOT_ON_OFFER};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::ports::service::{Queued, Seeded};
 use crate::space::{
-    reckon, Counting, Left, Level, Measured, Reckoning, Reclaimed, Role, Stalled, Survey, Tally,
-    Volume, HALTED, NOWHERE_TO_MEASURE, WALK_REFUSED,
+    reckon, Counting, Left, Level, Measured, Reckoning, Reclaimed, Role, Room, Stalled, Survey,
+    Tally, Volume, HALTED, NOWHERE_TO_MEASURE, WALK_REFUSED,
 };
 
 use crate::app::targets::{
@@ -107,6 +107,77 @@ pub(crate) async fn admits(ctx: &Ctx) -> Result<(), Box<Problem>> {
         )
         .in_state(State::Guided),
     ))
+}
+
+/// Where the engine is on another machine, whose disks this one cannot read.
+const ELSEWHERE: &str = "the container engine is on another machine, and it does not say how \
+                         much room it has";
+
+/// Where the engine keeps its images inside a virtual machine of its own.
+const INSIDE_A_VM: &str = "the container engine keeps its images inside a virtual machine, and \
+                           it does not say how much room is left there";
+
+/// Where the engine answers without naming its root directory.
+const UNSAID: &str = "the container engine did not say where it keeps its images";
+
+/// Where the engine keeps what an update pulls, measured before the pull.
+///
+/// # Errors
+///
+/// Returns a [`Problem`] where that volume is full.
+pub(crate) async fn pulled_into(ctx: &Ctx) -> Result<Room, Box<Problem>> {
+    let room = room(ctx).await;
+    match &room {
+        Room::Measured { volume } if volume.level.halts() => Err(Box::new(no_room(volume))),
+        Room::Measured { .. } | Room::Unverified { .. } => Ok(room),
+    }
+}
+
+/// How much room the engine has, where it can be measured without reading a disk the
+/// engine does not keep its images on.
+async fn room(ctx: &Ctx) -> Room {
+    let unverified = |reason: String| Room::Unverified { reason };
+    if ctx.settings.docker.is_remote() {
+        return unverified(ELSEWHERE.to_owned());
+    }
+    if ctx.environment != crate::platform::Environment::LinuxNative {
+        return unverified(INSIDE_A_VM.to_owned());
+    }
+    let root = match ctx.seams.images.kept_at().await {
+        Ok(Some(root)) => PathBuf::from(root),
+        Ok(None) => return unverified(UNSAID.to_owned()),
+        Err(failure) => {
+            return unverified(format!(
+                "the container engine could not be asked where it keeps its images: {failure}"
+            ))
+        }
+    };
+    let facts = ctx.seams.filesystem.describe(&root).await;
+    let volume = Volume::measured(Role::Images, &root, &facts, 0, ctx.stamp());
+    if volume.free.is_none() {
+        return unverified(format!(
+            "{} could not be read, so how much room it has is unknown",
+            root.display()
+        ));
+    }
+    Room::Measured { volume }
+}
+
+/// The refusal to pull onto `volume`, which is full.
+fn no_room(volume: &Volume) -> Problem {
+    Problem::new(
+        HALTED,
+        "There is no room left where the container engine keeps its images, so nothing is \
+         being pulled",
+        format!(
+            "{} is full. Pulling onto it is refused because {}.",
+            volume.at,
+            volume.role.costs()
+        ),
+        Remedy::new("Free space there, then run the update again")
+            .with_detail("docker image prune removes images nothing is standing on"),
+    )
+    .in_state(State::Guided)
 }
 
 /// The two volumes, where each of them is, and what the stack they belong to says.

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where the container engine keeps what an update pulls, as read before it pulls.",
+  "oneOf": [
+    {
+      "description": "Measured on the volume the engine named as its own, with room to pull into.",
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "string",
+          "const": "measured"
+        },
+        "volume": {
+          "description": "The volume, as measured.",
+          "$ref": "Volume.json"
+        }
+      },
+      "required": [
+        "found",
+        "volume"
+      ]
+    },
+    {
+      "description": "The engine could not say how much room it has, so nothing establishes there is\nenough.",
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "string",
+          "const": "unverified"
+        },
+        "reason": {
+          "description": "Why it could not be measured.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "found",
+        "reason"
+      ]
+    }
+  ]
+}

@@ -10,12 +10,14 @@ use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{store, Protocols, Settings};
+use lemonfiber_core::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{SettingReport, SetupOutcome, StorageFinding};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::stack::Source;
-use lemonfiber_core::validate::{Credential, Validation, Validator};
+use lemonfiber_core::validate::{correcting, reaching, Credential, Validation, Validator};
 use lemonfiber_core::wizard::Library;
 use lemonfiber_fixtures::probing::Probing;
 
@@ -74,6 +76,18 @@ fn valid() -> Validation {
     }
 }
 
+fn unanswered() -> Validation {
+    Validation::Unreachable {
+        detail: "nothing answered".to_owned(),
+    }
+}
+
+fn limited() -> Validation {
+    Validation::Degraded {
+        detail: "the indexer is rate-limiting this key".to_owned(),
+    }
+}
+
 /// A prompt answering from a script and keeping what it was shown.
 struct Scripted {
     protocols: Protocols,
@@ -90,6 +104,8 @@ struct Scripted {
     warned: RefCell<Vec<StorageFinding>>,
     linked: RefCell<Vec<PathBuf>>,
     failed: RefCell<usize>,
+    refusals: RefCell<Vec<Problem>>,
+    limited: RefCell<usize>,
     reviewed: RefCell<Vec<SettingReport>>,
 }
 
@@ -108,12 +124,14 @@ impl Scripted {
             keeps_copying: true,
             indexers: RefCell::new(VecDeque::new()),
             providers: RefCell::new(VecDeque::new()),
-            on_failure: CredentialChoice::Proceed,
+            on_failure: CredentialChoice::Skip,
             confirms: true,
             prerequisites_shown: RefCell::new(0),
             warned: RefCell::new(Vec::new()),
             linked: RefCell::new(Vec::new()),
             failed: RefCell::new(0),
+            refusals: RefCell::new(Vec::new()),
+            limited: RefCell::new(0),
             reviewed: RefCell::new(Vec::new()),
         }
     }
@@ -182,8 +200,12 @@ impl Prompt for Scripted {
         self.indexers.borrow_mut().pop_front().flatten()
     }
     fn credential_valid(&self, _observed: &str) {}
-    fn credential_failed(&self, _outcome: &Validation) -> CredentialChoice {
+    fn credential_limited(&self, _detail: &str) {
+        *self.limited.borrow_mut() += 1;
+    }
+    fn credential_refused(&self, refusal: &Problem) -> CredentialChoice {
         *self.failed.borrow_mut() += 1;
+        self.refusals.borrow_mut().push(refusal.clone());
         self.on_failure
     }
     fn usenet_provider(&self) -> Option<ProviderEntry> {
@@ -399,22 +421,93 @@ async fn a_credential_that_fails_is_left_unset_where_the_operator_skips_it() {
 }
 
 #[tokio::test]
-async fn a_credential_that_fails_is_kept_unproven_where_the_operator_goes_on() {
-    let (dir, paths) = scratch("walk-proceed");
+async fn a_credential_that_fails_is_never_kept_and_a_run_that_stops_ends_with_the_refusal() {
+    let (dir, paths) = scratch("walk-stop");
     let validator = Answering::with(vec![refused()]);
     let ctx = ctx(
         &paths,
         validator.clone(),
         Arc::new(lemonfiber_adapters::Disk),
     );
-    let prompt = Scripted::entering(dir.join("media"), CredentialChoice::Proceed);
+    let prompt = Scripted::entering(dir.join("media"), CredentialChoice::Stop);
+    let Some(report) = standing(&ctx).await.ok().flatten() else {
+        unreachable!("a fresh machine has setup to walk")
+    };
+
+    let ended = walk(&ctx, &prompt, report).await;
+
+    assert_eq!(
+        ended.err().map(|problem| problem.code),
+        Some(GIVEN_REJECTED)
+    );
+    assert_eq!(validator.asked(), 1);
+    assert!(!paths.env_file().exists());
+    let saved = std::fs::read_to_string(paths.setup_progress()).unwrap_or_default();
+    assert!(!saved.contains("first-key"), "the refused key was saved");
+}
+
+#[tokio::test]
+async fn a_refused_key_and_an_unanswered_indexer_are_each_told_the_remedy_the_doctor_gives() {
+    let (dir, paths) = scratch("walk-remedies");
+    let validator = Answering::with(vec![refused(), unanswered(), valid()]);
+    let ctx = ctx(
+        &paths,
+        validator.clone(),
+        Arc::new(lemonfiber_adapters::Disk),
+    );
+    let prompt = Scripted {
+        indexers: RefCell::new(VecDeque::from([
+            Some(("http://indexer.test".to_owned(), "first-key".to_owned())),
+            Some(("http://indexer.test".to_owned(), "second-key".to_owned())),
+            Some(("http://indexer.test".to_owned(), "third-key".to_owned())),
+        ])),
+        ..Scripted::entering(dir.join("media"), CredentialChoice::Retry)
+    };
 
     let walked = walked(&ctx, &prompt).await;
 
     assert_eq!(walked, Some(Walked::Applied));
-    assert_eq!(validator.asked(), 1);
+    let indexer = Credential::Indexer {
+        url: "http://indexer.test".to_owned(),
+        key: "first-key".to_owned(),
+    };
+    let told = prompt
+        .refusals
+        .borrow()
+        .iter()
+        .map(|refusal| {
+            (
+                refusal.code,
+                refusal.remedies.first().map(|remedy| remedy.action.clone()),
+            )
+        })
+        .collect::<Vec<_>>();
     assert_eq!(
-        planned(&prompt, "INDEXER_URL").as_deref(),
+        told,
+        vec![
+            (GIVEN_REJECTED, Some(correcting(&indexer).action)),
+            (GIVEN_UNANSWERED, Some(reaching(&indexer).action)),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_credential_the_service_accepted_and_is_limiting_is_kept_and_said_so() {
+    let (dir, paths) = scratch("walk-limited");
+    let ctx = ctx(
+        &paths,
+        Answering::with(vec![limited()]),
+        Arc::new(lemonfiber_adapters::Disk),
+    );
+    let prompt = Scripted::entering(dir.join("media"), CredentialChoice::Retry);
+
+    let walked = walked(&ctx, &prompt).await;
+
+    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(*prompt.limited.borrow(), 1);
+    assert_eq!(*prompt.failed.borrow(), 0);
+    assert_eq!(
+        written(&paths, "INDEXER_URL").as_deref(),
         Some("http://indexer.test")
     );
 }
@@ -476,12 +569,19 @@ async fn a_usenet_only_walk_is_never_asked_about_a_vpn() {
     assert_eq!(prompt.unprotected.borrow().len(), 1);
 }
 
-#[tokio::test]
-async fn setup_by_flags_on_linux_with_a_provider_it_cannot_prove_is_applied() {
-    let (dir, paths) = scratch("walk-by-flags");
+/// Setup by flags on Linux with a Usenet login whose provider answers `outcome`.
+async fn by_flags_proving(
+    name: &str,
+    outcome: Validation,
+) -> (
+    lemonfiber_fixtures::scratch::Scratch,
+    Paths,
+    Result<(), crate::setting_up::Unwalked>,
+) {
+    let (dir, paths) = scratch(name);
     let mut ctx = ctx(
         &paths,
-        Answering::with(vec![refused()]),
+        Answering::with(vec![outcome]),
         Arc::new(lemonfiber_adapters::Disk),
     );
     ctx.environment = Environment::LinuxNative;
@@ -500,20 +600,32 @@ async fn setup_by_flags_on_linux_with_a_provider_it_cannot_prove_is_applied() {
         usenet_tls: Some(true),
         ..crate::cli::RawSetup::default()
     };
-    let flags = crate::setting_up::SetupFlags::parse(given);
-    assert!(flags.is_ok());
-    let Ok(flags) = flags else {
-        return;
+    let Ok(flags) = crate::setting_up::SetupFlags::parse(given) else {
+        unreachable!("the flags given are a whole setup")
     };
+    let concluded = crate::setting_up::by_flags(&ctx, &paths, flags)
+        .await
+        .map(drop);
+    (dir, paths, concluded)
+}
 
-    let concluded = crate::setting_up::by_flags(&ctx, &paths, flags).await;
+#[tokio::test]
+async fn setup_by_flags_with_a_login_its_provider_refused_ends_with_the_refusal() {
+    let (_dir, paths, concluded) = by_flags_proving("walk-by-flags", refused()).await;
 
-    let after = standing(&ctx).await.ok().flatten();
     assert!(
-        concluded.is_ok(),
-        "{concluded:?} {:?}",
-        after.map(|report| (report.at, report.unanswered, report.phase))
+        matches!(&concluded, Err(crate::setting_up::Unwalked::Failed(problem)) if problem.code == GIVEN_REJECTED),
+        "{concluded:?}"
     );
+    assert!(!paths.env_file().exists());
+}
+
+#[tokio::test]
+async fn setup_by_flags_with_a_login_its_provider_accepted_and_limits_is_applied() {
+    let (_dir, paths, concluded) = by_flags_proving("walk-by-flags-limited", limited()).await;
+
+    assert!(concluded.is_ok(), "{concluded:?}");
+    assert!(paths.env_file().exists());
 }
 
 #[tokio::test]

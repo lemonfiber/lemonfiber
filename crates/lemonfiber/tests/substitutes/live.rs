@@ -31,33 +31,18 @@ const INDEXER: &str = "prowlarr";
 /// The credential the indexer's key is held under.
 const INDEXER_KEY: &str = "prowlarr:upstream-key";
 
-/// The Usenet login setup is given: a provider over TLS, which nothing in the run
-/// downloads from, since the grab is proved where the download is queued.
-const USENET_LOGIN: [&str; 10] = [
-    "--usenet-host",
-    "news.lemonfiber.invalid",
-    "--usenet-port",
-    "563",
-    "--usenet-user",
-    "arm",
-    "--usenet-pass",
-    "arm-password",
-    "--usenet-tls",
-    "true",
-];
-
 /// What setup answers once its answers are written. Its own start stops at the install a
 /// stack's first start offers, which `up` then agrees to.
 const APPLIED: &str = "applied";
 
 /// How a stack downloads what its curators grab, as setup is told and the indexer site
-/// serves it.
+/// serves it. Setup is given no Usenet provider: nothing in the run downloads from one,
+/// since the grab is proved where the download is queued, and a login is kept only once
+/// a provider has proven it.
 #[derive(Debug, Clone, Copy)]
 pub struct Downloads {
     /// The protocol setup is given.
     protocol: &'static str,
-    /// The login setup is given for it.
-    login: &'static [&'static str],
     /// The indexer's generic definition for a site of it: its implementation, and the
     /// name or the definition name it is listed under, which Prowlarr releases differ on.
     definition: (&'static str, &'static str, &'static str),
@@ -68,7 +53,6 @@ pub struct Downloads {
 /// Downloading over Usenet, from a Newznab site.
 pub const USENET: Downloads = Downloads {
     protocol: "usenet",
-    login: &USENET_LOGIN,
     definition: ("Newznab", "Generic Newznab", "generic-newznab"),
     carried: Carried::Nzb,
 };
@@ -77,7 +61,6 @@ pub const USENET: Downloads = Downloads {
 /// about and goes on with, since nothing in the run reaches a peer.
 pub const TORRENT: Downloads = Downloads {
     protocol: "torrent",
-    login: &[],
     definition: ("Torznab", "Generic Torznab", "generic-torznab"),
     carried: Carried::Torrent,
 };
@@ -490,8 +473,8 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over and that protocol's login, seeded, and each of `substitutions` put in
-/// place once it is first seeded, seeded again and each one's adapters proved. Nothing
+/// it fetches over, seeded, and each of `substitutions` put in place once it is first
+/// seeded, seeded again and each one's adapters proved. Nothing
 /// where the household has no address to reach it at.
 ///
 /// # Panics
@@ -500,10 +483,10 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 fn started(
     root: &std::path::Path,
     forms: &[&str],
-    fetching: (&str, &[&str]),
+    protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
-    started_with(root, (forms, &[]), fetching, substitutions)
+    started_with(root, (forms, &[]), protocol, substitutions)
 }
 
 /// As [`started`], with each of `settings` given its value beside the household's address
@@ -515,13 +498,13 @@ fn started(
 fn started_with(
     root: &std::path::Path,
     (forms, settings): (&[&str], &[(&str, &str)]),
-    (protocol, login): (&str, &[&str]),
+    protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
     let core = Core::beneath(root);
     let media = data_location(root);
     let media = media.to_string_lossy();
-    let mut setup = vec![
+    let setup = [
         "setup",
         "--yes",
         "--protocols",
@@ -537,7 +520,6 @@ fn started_with(
         "--autostart",
         "false",
     ];
-    setup.extend(login);
     let set_up = core.run(&setup, "");
     assert!(
         strings_under(&set_up.said, "outcome")
@@ -630,12 +612,7 @@ pub fn run(
         size: asked.size,
         carried: downloads.carried,
     });
-    let Some(core) = started(
-        root,
-        asked.forms,
-        (downloads.protocol, downloads.login),
-        substitutions,
-    ) else {
+    let Some(core) = started(root, asked.forms, downloads.protocol, substitutions) else {
         return;
     };
     let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {

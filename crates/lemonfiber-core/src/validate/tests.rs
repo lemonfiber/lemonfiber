@@ -393,14 +393,13 @@ async fn a_provider_that_refuses_the_login_is_rejected() {
 }
 
 #[tokio::test]
-async fn a_provider_at_its_connection_limit_at_the_greeting_is_degraded() {
-    // 502 at the greeting turns the connection away before the login.
+async fn a_provider_at_its_connection_limit_at_the_greeting_leaves_the_login_unproven() {
     let outcome = dialling(&["502 too many connections"])
         .validate(&usenet())
         .await;
     assert!(matches!(
         outcome,
-        Validation::Degraded { detail } if detail.contains("connection limit")
+        Validation::Unreachable { detail } if detail.contains("connection limit")
     ));
 }
 

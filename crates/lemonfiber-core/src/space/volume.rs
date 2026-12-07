@@ -28,6 +28,8 @@ pub enum Role {
     Data,
     /// Where the services keep their own configuration and databases.
     Services,
+    /// Where the container engine keeps the images it pulls.
+    Images,
 }
 
 impl Role {
@@ -37,6 +39,7 @@ impl Role {
         match self {
             Self::Data => "the data location",
             Self::Services => "the services' own files",
+            Self::Images => "where the container engine keeps its images",
         }
     }
 
@@ -48,6 +51,10 @@ impl Role {
             Self::Services => {
                 "the services cannot write their databases, which is how one \
                                is corrupted rather than merely stopped"
+            }
+            Self::Images => {
+                "a pull runs out part-way, which reads as an update that broke rather \
+                 than as a disk that filled"
             }
         }
     }
@@ -149,6 +156,23 @@ impl Volume {
     pub fn shares_with(&self, other: &Self) -> bool {
         !self.point.is_empty() && self.point == other.point
     }
+}
+
+/// Where the container engine keeps what an update pulls, as read before it pulls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case", tag = "found")]
+pub enum Room {
+    /// Measured on the volume the engine named as its own, with room to pull into.
+    Measured {
+        /// The volume, as measured.
+        volume: Volume,
+    },
+    /// The engine could not say how much room it has, so nothing establishes there is
+    /// enough.
+    Unverified {
+        /// Why it could not be measured.
+        reason: String,
+    },
 }
 
 #[cfg(test)]

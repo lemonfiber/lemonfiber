@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::config::Protocols;
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::Validation;
 use lemonfiber_core::wizard::{House, Library};
 
 /// How the operator is asked the questions setup's walk puts to them.
@@ -41,9 +41,11 @@ pub trait Prompt {
     fn credential(&self) -> Option<(String, String)>;
     /// The credential was proven: report what the service showed while proving it.
     fn credential_valid(&self, observed: &str);
-    /// The credential could not be proven: show what the test came to and ask whether
-    /// to try again, keep it unverified, or leave it unset.
-    fn credential_failed(&self, outcome: &Validation) -> CredentialChoice;
+    /// The credential was accepted and is kept, and the service is limiting it: say how.
+    fn credential_limited(&self, detail: &str);
+    /// The credential was refused, so nothing of it was kept: show the refusal and what
+    /// to do about it, and ask whether to try again or leave it unset.
+    fn credential_refused(&self, refusal: &Problem) -> CredentialChoice;
     /// The Usenet provider's login, or nothing where the operator has none to give.
     fn usenet_provider(&self) -> Option<ProviderEntry>;
     /// The user and group the containers run as; `None` keeps the image's default.
@@ -77,13 +79,13 @@ pub struct ProviderEntry {
     pub tls: bool,
 }
 
-/// What the operator does with a credential the live test could not prove.
+/// What the operator does about a credential that was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CredentialChoice {
     /// Enter it again and test it afresh.
     Retry,
-    /// Keep it as it is, unverified, and go on.
-    Proceed,
     /// Leave it unset for now.
     Skip,
+    /// End setup with the refusal.
+    Stop,
 }

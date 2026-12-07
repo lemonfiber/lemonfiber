@@ -117,6 +117,7 @@ fn only_an_update_that_stopped_part_way_is_a_failure() {
             moved: Vec::new(),
             moves: Vec::new(),
             guards: Vec::new(),
+            pulled_into: None,
         })))
     };
 
@@ -155,6 +156,7 @@ fn an_update_that_worked_and_left_the_stack_down_is_not_a_success() {
         moved: Vec::new(),
         moves: Vec::new(),
         guards: Vec::new(),
+        pulled_into: None,
     })));
 
     assert_eq!(left_down, shown(std::process::ExitCode::from(FAILURE)));

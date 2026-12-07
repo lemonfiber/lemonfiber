@@ -54,7 +54,7 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
     let Some(core) = started(
         root,
         forms,
-        (NOTHING_FETCHED, &[]),
+        NOTHING_FETCHED,
         std::slice::from_ref(&substitution),
     ) else {
         return;
@@ -155,7 +155,7 @@ pub fn unclaimed(root: &Path, forms: &[&str], tree: &Path) {
     let Ok(name) = name else {
         return;
     };
-    let Some(core) = started(root, forms, (NOTHING_FETCHED, &[]), &[]) else {
+    let Some(core) = started(root, forms, NOTHING_FETCHED, &[]) else {
         return;
     };
     step(

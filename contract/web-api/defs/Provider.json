@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A Usenet provider login the operator supplied, and whether it was proven.\n\nIts password rides here the way the stack holds its other secrets; `validated`\nrecords whether the live login took before it was kept, so a later diagnosis\nknows an unproven one went in unverified.",
+  "description": "A Usenet provider login the operator supplied, and whether it was proven.\n\nIts password rides here the way the stack holds its other secrets; `validated`\nrecords that the live login took before it was kept, since setup keeps no other.\nOne an earlier version kept unproven carries it off, and the credential inventory\nreports that one as kept without being proven.",
   "type": "object",
   "properties": {
     "host": {

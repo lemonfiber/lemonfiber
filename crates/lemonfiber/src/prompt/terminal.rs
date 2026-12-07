@@ -12,12 +12,12 @@ use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::autostart::DECLINE_CONSEQUENCE;
 use lemonfiber_core::config::Protocols;
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::storage::COPY_CONSEQUENCE;
-use lemonfiber_core::validate::Validation;
 use lemonfiber_core::wizard::{House, Library};
 use lemonfiber_core::zone::Zone;
 
@@ -264,24 +264,23 @@ impl Prompt for Terminal {
         say!("  ✓ {observed}");
     }
 
-    fn credential_failed(&self, outcome: &Validation) -> CredentialChoice {
-        // Each cause is named as itself, because their remedies differ — a wrong
-        // key, a host that did not answer, and an account that cannot do the job
-        // send the operator to three different places.
-        match outcome {
-            Validation::Rejected { detail } => say!("  ✗ Rejected — {detail}"),
-            Validation::Unreachable { detail } => say!("  ✗ Unreachable — {detail}"),
-            Validation::Degraded { detail } => say!("  ! Degraded — {detail}"),
-            // The proven case never reaches here; setup keeps it rather than asking.
-            Validation::Valid { observed } => say!("  ✓ {observed}"),
+    fn credential_limited(&self, detail: &str) {
+        say!("  ! Kept, and limited for now — {detail}");
+    }
+
+    fn credential_refused(&self, refusal: &Problem) -> CredentialChoice {
+        match &refusal.detail {
+            Some(detail) => say!("  ✗ {} — {detail}", refusal.summary),
+            None => say!("  ✗ {}", refusal.summary),
+        }
+        for remedy in &refusal.remedies {
+            say!("  → {}", remedy.action);
         }
         say!("\nWhat would you like to do?");
         say!("  1) Try again — re-enter it and test afresh");
-        say!("  2) Use it anyway — keep it unverified");
-        say!("  3) Skip — leave the indexer unset for now");
+        say!("  2) Skip — leave it unset for now");
         match self.answers.ask("Choose [1]:").as_str() {
-            "2" => CredentialChoice::Proceed,
-            "3" => CredentialChoice::Skip,
+            "2" => CredentialChoice::Skip,
             _ => CredentialChoice::Retry,
         }
     }

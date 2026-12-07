@@ -24,7 +24,7 @@ use lemonfiber_api::router::Serving;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
-use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, Idle, Stopped};
 use tower::ServiceExt as _;
 
@@ -41,8 +41,9 @@ fn scratch(name: &str) -> (lemonfiber_fixtures::scratch::Scratch, Paths) {
 }
 
 /// The world these requests run against: files in a scratch layout, a stack
-/// already on disk so applying materialises nothing, and nothing fetched.
-fn world(paths: &Paths) -> Ctx {
+/// already on disk so applying materialises nothing, and every request answered by
+/// `http`.
+fn world(paths: &Paths, http: Arc<Fake>) -> Ctx {
     lemonfiber_testing::a_context()
         .runner(Arc::new(Idle))
         .clock(Arc::new(lemonfiber_adapters::System))
@@ -53,13 +54,19 @@ fn world(paths: &Paths) -> Ctx {
             ..Settings::default()
         })
         .build()
-        .with_http(Fake::silent())
+        .with_http(http)
 }
 
-/// What this run serves, over the world a test chose.
+/// What this run serves, over the world a test chose, with nothing fetched.
 fn serving(paths: &Paths) -> Option<Serving> {
+    serving_over(paths, Fake::silent())
+}
+
+/// What this run serves, over the world a test chose, with every request answered by
+/// `http`.
+fn serving_over(paths: &Paths, http: Arc<Fake>) -> Option<Serving> {
     Some({
-        let ctx: Arc<lemonfiber_core::app::Ctx> = Arc::new(world(paths));
+        let ctx: Arc<lemonfiber_core::app::Ctx> = Arc::new(world(paths, http));
         Serving {
             own: crate::own(&ctx),
             ctx,
@@ -112,10 +119,10 @@ fn homeless() -> Option<axum::Router> {
 /// Stated here rather than assembled with the rest of the surface: what setup
 /// *answers* is this file's business, and that a request reaches it only with a
 /// token is the router's, proven once below.
-fn routed(paths: &Paths) -> Option<axum::Router> {
+fn routed(paths: &Paths, http: Arc<Fake>) -> Option<axum::Router> {
     Some(
         lemonfiber_api::setup::routes()
-            .with_state(serving(paths)?)
+            .with_state(serving_over(paths, http)?)
             // The subject the guard puts on every request it admits. Mounted here
             // because this builds the setup routes without the layer that carries
             // it, and a handler that asks who is calling is answered by the guard
@@ -126,13 +133,25 @@ fn routed(paths: &Paths) -> Option<axum::Router> {
 
 /// One request to a setup endpoint, and what it was answered with.
 async fn asked(paths: &Paths, method: &str, path: &str, body: &str) -> Option<(u16, String)> {
+    asked_over(paths, Fake::silent(), method, path, body).await
+}
+
+/// One request to a setup endpoint with every request it makes answered by `http`, and
+/// what it was answered with.
+async fn asked_over(
+    paths: &Paths,
+    http: Arc<Fake>,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> Option<(u16, String)> {
     let request = Request::builder()
         .method(method)
         .uri(path)
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(body.to_owned()))
         .ok()?;
-    let response = routed(paths)?.oneshot(request).await.ok()?;
+    let response = routed(paths, http)?.oneshot(request).await.ok()?;
     let status = response.status().as_u16();
     let bytes = to_bytes(response.into_body(), usize::MAX).await.ok()?;
     Some((
@@ -288,7 +307,7 @@ async fn a_setup_walked_over_requests_writes_the_configuration() {
 }
 
 #[tokio::test]
-async fn what_was_entered_never_comes_back() {
+async fn a_credential_nothing_proved_is_refused_kept_nowhere_and_never_comes_back() {
     let (_scratch, paths) = scratch("withholding");
     let key = withheld_value("indexer");
     assert_eq!(
@@ -299,34 +318,50 @@ async fn what_was_entered_never_comes_back() {
     );
     let submitted =
         format!(r#"{{"credentials":{{"url":"http://indexer.invalid/api","key":"{key}"}}}}"#);
-    let said = answer(&paths, &submitted).await.map(|(_, body)| body);
+    let said = answer(&paths, &submitted).await;
 
-    let body = said.unwrap_or_default();
-    assert!(!body.contains(&key), "the key came back in the answer");
-    assert!(
-        body.contains("(set, not shown)"),
-        "the key that was entered is not marked present"
-    );
-    // Nor on a later read of where things stand.
+    assert_eq!(said.as_ref().map(|(status, _)| *status), Some(502));
+    let body = said.map(|(_, body)| body).unwrap_or_default();
+    assert!(!body.contains(&key), "the key came back in the refusal");
+    assert!(body.contains(r#""code":"CRED-7""#), "{body}");
+    assert!(body.contains("try again once it answers"), "{body}");
     let later = standing(&paths)
         .await
         .map(|(_, body)| body)
         .unwrap_or_default();
+    assert!(!later.contains(&key), "{later}");
+    assert!(!later.contains("INDEXER_APIKEY"), "{later}");
     assert!(
-        !later.contains(&key),
-        "the key came back on a later read of where things stand"
+        std::fs::read_to_string(paths.setup_progress())
+            .unwrap_or_default()
+            .find(&key)
+            .is_none(),
+        "the refused key was saved"
     );
-    // A caller cannot assert a credential was proven by saying it was: what is
-    // recorded is what the live test established, and nothing answered here.
+}
+
+#[tokio::test]
+async fn a_credential_its_service_accepted_is_kept_and_never_comes_back() {
+    let (_scratch, paths) = scratch("withholding-kept");
+    let key = withheld_value("indexer");
+    let _ = answer(&paths, r#"{"protocols":{"usenet":true,"torrent":true}}"#).await;
+    let submitted =
+        format!(r#"{{"credentials":{{"url":"http://indexer.invalid/api","key":"{key}"}}}}"#);
+    let feed = Fake::always(Answer::reply(200, "<rss><channel></channel></rss>"));
+    let said = asked_over(&paths, feed, "POST", "/api/setup/answer", &submitted).await;
+
+    assert_eq!(said.as_ref().map(|(status, _)| *status), Some(200));
+    let body = said.map(|(_, body)| body).unwrap_or_default();
+    assert!(!body.contains(&key), "the key came back in the answer");
+    assert!(body.contains("(set, not shown)"), "{body}");
+    let later = standing(&paths)
+        .await
+        .map(|(_, body)| body)
+        .unwrap_or_default();
+    assert!(!later.contains(&key), "{later}");
     assert!(
-        later.contains(r#"{"key":"INDEXER_VALIDATED","value":"off""#),
+        later.contains(r#"{"key":"INDEXER_VALIDATED","value":"on""#),
         "{later}"
-    );
-    // And the browser is told why rather than left to guess, in the terms the
-    // remedy differs by: nothing answered, so nothing can be concluded.
-    assert!(
-        body.contains(r#""proof":{"outcome":"unreachable""#),
-        "{body}"
     );
 }
 
