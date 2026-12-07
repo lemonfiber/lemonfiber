@@ -3,7 +3,7 @@ use lemonfiber_ports::registry::{Built, Image, Offered, Statement, Unanswerable}
 use ring::rand::SystemRandom;
 use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 
-use super::{held, Basis, Key, Provenance, Vouched, P256_SPKI_PREFIX};
+use super::{either, held, Basis, Identity, Key, Provenance, Vouched, P256_SPKI_PREFIX};
 
 /// The image every case here is about.
 fn komga() -> Image {
@@ -66,6 +66,7 @@ fn offering(payload: &str, signature: Vec<u8>) -> Vec<Offered> {
     vec![Offered {
         payload: payload.to_owned(),
         signature,
+        certified: None,
     }]
 }
 
@@ -211,10 +212,12 @@ fn one_signature_that_holds_among_several_is_enough() {
                     Offered {
                         payload: about.clone(),
                         signature: wrong,
+                        certified: None,
                     },
                     Offered {
                         payload: about.clone(),
                         signature,
+                        certified: None,
                     },
                 ]);
                 held(&komga(), &answer, &[key])
@@ -443,7 +446,7 @@ async fn installing(holding: bool) -> Option<(Vec<&'static str>, bool, Vec<Image
         });
     }
     let named = if holding { key } else { other };
-    let images = super::signed_by(&one, &[named], asking.as_ref()).await;
+    let images = super::signed_by(&one, (&[named], &[]), asking.as_ref()).await;
     Some((
         images.iter().map(|image| image.held.as_str()).collect(),
         images.iter().all(|image| image.built_on.is_none()),
@@ -479,7 +482,7 @@ async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
         (Some((_, signature)), Some(one)) => {
             let asking = Registered::offering(Ok(offering(&about, signature)));
             Some(
-                super::signed_by(&one, &[], asking.as_ref())
+                super::signed_by(&one, (&[], &[]), asking.as_ref())
                     .await
                     .iter()
                     .map(|image| image.held.as_str())
@@ -499,4 +502,51 @@ fn what_a_signed_image_rests_on_is_the_key_it_verified_against() {
     };
 
     assert_eq!(signed.why(), "komga's catalogue key 1");
+}
+
+/// Signed where either read is, else refused where either is, else unproven for both
+/// their reasons.
+#[test]
+fn a_signature_and_an_attestation_together_say_what_the_stronger_of_them_says() {
+    let signed = || Provenance::Signed {
+        by: "a key".to_owned(),
+    };
+    let refused = |why: &str| Provenance::Refused {
+        why: why.to_owned(),
+    };
+    let unproven = |why: &str| Provenance::Unproven {
+        why: why.to_owned(),
+    };
+
+    assert_eq!(either(refused("r"), signed()), signed());
+    assert_eq!(either(signed(), refused("r")), signed());
+    assert_eq!(either(refused("r"), refused("s")), refused("r; and s"));
+    assert_eq!(either(refused("r"), unproven("u")), refused("r; and u"));
+    assert_eq!(either(unproven("u"), refused("r")), refused("r; and u"));
+    assert_eq!(either(unproven("u"), unproven("v")), unproven("u; and v"));
+}
+
+/// An identity named beside no key asks the image's attestations, and one that is not a
+/// bundle refuses it.
+#[tokio::test]
+async fn an_install_naming_an_identity_asks_the_attestations_too() {
+    let asking = Registered::bundling(Ok(Vec::new()), Ok(vec!["not a bundle".to_owned()]));
+    let release = Identity {
+        named: "komga's catalogue key 1".to_owned(),
+        issuer: "https://token.actions.githubusercontent.com".to_owned(),
+        subject: "https://github.com/gotson/komga/.github/workflows/release.yml@refs/tags/1.11.0"
+            .to_owned(),
+    };
+    let read = match manifest() {
+        Some(one) => Some(
+            super::signed_by(&one, (&[], &[release]), asking.as_ref())
+                .await
+                .iter()
+                .map(|image| image.held.as_str())
+                .collect::<Vec<_>>(),
+        ),
+        None => None,
+    };
+
+    assert_eq!(read, Some(vec!["refused"]));
 }

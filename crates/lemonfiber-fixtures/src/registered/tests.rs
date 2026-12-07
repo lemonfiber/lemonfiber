@@ -95,3 +95,21 @@ async fn a_registry_answers_the_build_provenance_it_was_given_or_keeps_its_reaso
         Ok(Built::default())
     );
 }
+
+#[tokio::test]
+async fn a_registry_answers_the_sigstore_bundles_it_was_given() {
+    let image = Image::new(REPOSITORY, DIGEST);
+    let bundling = Registered::bundling(Ok(Vec::new()), Ok(vec!["a bundle".to_owned()]));
+    let unreachable = Registered::bundling(Ok(Vec::new()), Err("connection refused"));
+
+    assert_eq!(
+        bundling.attestations(&image).await,
+        Ok(vec!["a bundle".to_owned()])
+    );
+    assert_eq!(bundling.signatures(&image).await, Ok(Vec::new()));
+    assert!(unreachable.attestations(&image).await.is_err());
+    assert_eq!(
+        Registered::publishing(DIGEST).attestations(&image).await,
+        Ok(Vec::new())
+    );
+}

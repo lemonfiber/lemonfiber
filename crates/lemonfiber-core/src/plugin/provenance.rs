@@ -14,11 +14,12 @@
 //! against.
 //!
 //! **Unproven is the floor, and it is a floor rather than a default.** Every way of
-//! failing to establish something lands there, and `Signed` is produced at exactly
-//! one place — after a key has verified a signature over a payload naming this
-//! digest. A verification that passed over an empty answer would be the worst
-//! instance of the cheapest mistake in this repository, so the empty answer is
-//! written out as its own arm rather than falling through anything.
+//! failing to establish something lands there, and `Signed` is produced only after a
+//! check has verified something: a key's signature over a payload naming this digest, or
+//! a keyless signature or Sigstore attestation about it as a named keyless identity's.
+//! A verification that passed over an empty answer would be the worst instance of the
+//! cheapest mistake in this repository, so the empty answer is written out as its own
+//! arm rather than falling through anything.
 //!
 //! **Asked by `lemonfiber plugin provenance` and by every install.** The read is asked
 //! against the keys an operator names on the command line; an install, against the keys
@@ -30,8 +31,10 @@ use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
 use serde::{Deserialize, Serialize};
 
 mod based;
+mod keyless;
 
 pub use based::{based, Based, Basis};
+pub use keyless::{attested_by, certified_by, Identity};
 
 /// What an SPKI-wrapped P-256 public key carries before the point itself.
 ///
@@ -144,10 +147,17 @@ impl Signer {
         }
     }
 
-    /// Whether this names a keyless identity rather than a key.
+    /// The keyless identity this names, called `named`: nothing where it names a key.
     #[must_use]
-    pub const fn is_identity(&self) -> bool {
-        matches!(self, Self::Identity { .. })
+    pub fn identity(&self, named: &str) -> Option<Identity> {
+        match self {
+            Self::Pem { .. } => None,
+            Self::Identity { issuer, subject } => Some(Identity {
+                named: named.to_owned(),
+                issuer: issuer.clone(),
+                subject: subject.clone(),
+            }),
+        }
     }
 }
 
@@ -240,14 +250,7 @@ pub fn held(
     keys: &[Key],
 ) -> Provenance {
     let offered = match answer {
-        Err(unanswerable) => {
-            return Provenance::Unproven {
-                why: format!(
-                    "{unanswerable}; nothing about this image follows from a question \
-                     nobody could put"
-                ),
-            }
-        }
+        Err(unanswerable) => return unanswered(unanswerable),
         Ok(offered) => offered,
     };
 
@@ -306,34 +309,73 @@ pub fn held(
     }
 }
 
-/// What each image `manifest` pins is vouched for by `keys`, its signatures alone asked
-/// of the registry.
+/// What nothing follows from: a question about an image nobody could put.
+fn unanswered(unanswerable: &Unanswerable) -> Provenance {
+    Provenance::Unproven {
+        why: format!(
+            "{unanswerable}; nothing about this image follows from a question nobody could put"
+        ),
+    }
+}
+
+/// What two reads of one image come to together: signed where either is, else refused
+/// where either is, else unproven for both their reasons.
+fn either(one: Provenance, other: Provenance) -> Provenance {
+    match (one, other) {
+        (one @ Provenance::Signed { .. }, _) | (_, one @ Provenance::Signed { .. }) => one,
+        (
+            Provenance::Refused { why },
+            Provenance::Refused { why: also } | Provenance::Unproven { why: also },
+        ) => Provenance::Refused {
+            why: format!("{why}; and {also}"),
+        },
+        (Provenance::Unproven { why }, Provenance::Refused { why: also }) => Provenance::Refused {
+            why: format!("{also}; and {why}"),
+        },
+        (Provenance::Unproven { why }, Provenance::Unproven { why: also }) => {
+            Provenance::Unproven {
+                why: format!("{why}; and {also}"),
+            }
+        }
+    }
+}
+
+/// What each image `manifest` pins is vouched for by `keys` and `identities`: its
+/// signatures asked of the registry, and its Sigstore attestations where an identity is
+/// named.
 pub async fn signed_by(
     manifest: &lemonfiber_plugin::Manifest,
-    keys: &[Key],
+    (keys, identities): (&[Key], &[Identity]),
     asking: &dyn lemonfiber_ports::registry::Registry,
 ) -> Vec<Vouch> {
     let mut images = Vec::new();
     for service in &manifest.services {
-        images.push(vouch(service, keys, asking).await);
+        images.push(vouch(service, (keys, identities), asking).await);
     }
     images
 }
 
-/// What one service's image is vouched for by `keys`, its signatures asked of the
-/// registry.
+/// What one service's image is vouched for by `keys` and `identities`.
 async fn vouch(
     service: &lemonfiber_plugin::Service,
-    keys: &[Key],
+    (keys, identities): (&[Key], &[Identity]),
     asking: &dyn lemonfiber_ports::registry::Registry,
 ) -> Vouch {
     let image = Image::new(&service.image, &service.digest);
-    let answer = asking.signatures(&image).await;
+    let signatures = asking.signatures(&image).await;
+    let signed = held(&image, &signatures, keys);
+    let held = if identities.is_empty() {
+        signed
+    } else {
+        let certified = certified_by(&image, &signatures, identities);
+        let attested = attested_by(&image, &asking.attestations(&image).await, identities);
+        either(either(signed, certified), attested)
+    };
     Vouch {
         service: service.id.clone(),
         image: service.image.clone(),
         digest: service.digest.clone(),
-        held: held(&image, &answer, keys),
+        held,
         built_on: None,
     }
 }
@@ -409,7 +451,7 @@ pub async fn vouched(
 ) -> Vouched {
     let mut images = Vec::new();
     for service in &manifest.services {
-        let mut one = vouch(service, keys, asking).await;
+        let mut one = vouch(service, (keys, &[]), asking).await;
         if let Some(built_on) = &service.built_on {
             let image = Image::new(&service.image, &service.digest);
             one.built_on = Some(based(&service.id, built_on, &asking.built(&image).await));

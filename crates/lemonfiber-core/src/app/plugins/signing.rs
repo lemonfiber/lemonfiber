@@ -2,19 +2,19 @@
 
 use crate::error::codes::plugin::{NAMED_KEY_UNREADABLE, UNSIGNED_AS_NAMED};
 use crate::error::{Problem, Remedy, State};
-use crate::plugin::{Key, Provenance, Signer, Vouch};
+use crate::plugin::{Identity, Key, Signer, Vouch};
 
 use super::super::Ctx;
 use super::fetching::Fetched;
 
 /// What each image `manifest` pins is vouched for, asked of the registry against the
-/// keys named for it: those its catalogue entry carries where the catalogue vouched for
-/// it, and otherwise the `signers` the operator named.
+/// keys and keyless identities named for it: those its catalogue entry carries where the
+/// catalogue vouched for it, and otherwise the `signers` the operator named.
 ///
 /// # Errors
 ///
-/// Where an image carries a signature that verifies against none of the keys named,
-/// and where a key named is not one this build reads.
+/// Where an image carries a signature or an attestation that verifies against none of
+/// those named, and where a key named is not one this build reads.
 pub(super) async fn checked(
     ctx: &Ctx,
     manifest: &lemonfiber_plugin::Manifest,
@@ -23,32 +23,12 @@ pub(super) async fn checked(
 ) -> Result<Vec<Vouch>, Box<Problem>> {
     let plugin = &manifest.plugin.id;
     let (signers, whose) = chosen(from, signers);
-    let keys = named(plugin, signers, whose)?;
-    let images = crate::plugin::signed_by(manifest, &keys, ctx.seams.registry.as_ref()).await;
-    if signers.iter().any(Signer::is_identity) {
-        return Ok(images.into_iter().map(unchecked).collect());
-    }
+    let (keys, identities) = named(plugin, signers, whose)?;
+    let images =
+        crate::plugin::signed_by(manifest, (&keys, &identities), ctx.seams.registry.as_ref()).await;
     match images.iter().find(|one| one.held.refuses()) {
         Some(refused) => Err(Box::new(unsigned(plugin, refused))),
         None => Ok(images),
-    }
-}
-
-/// `one`, where a keyless identity is named beside its keys: a signature no named key
-/// made may be the identity's, which lemonfiber does not check, so it establishes
-/// nothing rather than refusing.
-fn unchecked(one: Vouch) -> Vouch {
-    match one.held {
-        Provenance::Refused { why } => Vouch {
-            held: Provenance::Unproven {
-                why: format!(
-                    "{why}; a keyless identity is named for it, which lemonfiber does not \
-                     check, so nothing is established"
-                ),
-            },
-            ..one
-        },
-        _ => one,
     }
 }
 
@@ -62,14 +42,26 @@ fn chosen<'a>(from: Option<&Fetched<'a>>, signers: &'a [Signer]) -> (&'a [Signer
     }
 }
 
-/// The PEM keys among `signers`, read, each called `plugin`'s `whose` key and its place.
-fn named(plugin: &str, signers: &[Signer], whose: &str) -> Result<Vec<Key>, Box<Problem>> {
-    signers
+/// The PEM keys among `signers`, read, and the keyless identities among them, each called
+/// `plugin`'s `whose` key and its place.
+fn named(
+    plugin: &str,
+    signers: &[Signer],
+    whose: &str,
+) -> Result<(Vec<Key>, Vec<Identity>), Box<Problem>> {
+    let called = |at: usize| format!("{plugin}'s {whose} key {}", at + 1);
+    let keys = signers
         .iter()
         .enumerate()
-        .filter_map(|(at, signer)| signer.key(&format!("{plugin}'s {whose} key {}", at + 1)))
+        .filter_map(|(at, signer)| signer.key(&called(at)))
         .collect::<Result<Vec<Key>, _>>()
-        .map_err(|unusable| Box::new(unreadable_key(plugin, &unusable)))
+        .map_err(|unusable| Box::new(unreadable_key(plugin, &unusable)))?;
+    let identities = signers
+        .iter()
+        .enumerate()
+        .filter_map(|(at, signer)| signer.identity(&called(at)))
+        .collect();
+    Ok((keys, identities))
 }
 
 /// An image whose signature holds against none of the keys named.

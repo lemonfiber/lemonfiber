@@ -69,6 +69,48 @@ async fn a_signature_is_read_out_of_its_layer_and_its_blob() {
     let one = found.as_ref().ok().and_then(|found| found.first());
     assert_eq!(one.map(|one| one.payload.as_str()), Some(PAYLOAD));
     assert_eq!(one.map(|one| one.signature.clone()), Some(vec![1, 2, 3]));
+    assert_eq!(one.map(|one| one.certified.clone()), Some(None));
+}
+
+/// A keyless signature's certificate and its log's promise are carried as served.
+#[tokio::test]
+async fn a_keyless_signature_carries_its_certificate_and_the_logs_promise_as_served() {
+    let keyless = |promise: &str| {
+        format!(
+            r#"{{"schemaVersion":2,"layers":[{{"digest":"{}","annotations":{{"dev.cosignproject.cosign/signature":"AQID","dev.sigstore.cosign/certificate":"the certificate"{promise}}}}}]}}"#,
+            named(PAYLOAD)
+        )
+    };
+    let mut read = Vec::new();
+    for manifest in [
+        keyless(r#","dev.sigstore.cosign/bundle":"the promise""#),
+        keyless(""),
+    ] {
+        let asked = reaching(Fake::by_path(vec![
+            ("/manifests/", Answer::reply(200, manifest)),
+            ("/blobs/", Answer::reply(200, PAYLOAD)),
+        ]));
+        read.push(
+            Oci::new(asked)
+                .signatures(&komga())
+                .await
+                .ok()
+                .and_then(|found| found.first().and_then(|one| one.certified.clone())),
+        );
+    }
+    assert_eq!(
+        read,
+        vec![
+            Some(lemonfiber_ports::registry::Certified {
+                certificate: "the certificate".to_owned(),
+                logged: Some("the promise".to_owned()),
+            }),
+            Some(lemonfiber_ports::registry::Certified {
+                certificate: "the certificate".to_owned(),
+                logged: None,
+            }),
+        ]
+    );
 }
 
 #[tokio::test]
