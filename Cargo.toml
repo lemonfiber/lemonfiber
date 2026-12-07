@@ -79,7 +79,7 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 winapi-util = "0.1"
 # The constants that open a file on Windows to read only how it is numbered; its
 # constants alone, and only in `lemonfiber-platform`.
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.101", features = ["Win32_Storage_FileSystem"] }
 # rustls, not the platform's TLS: it keeps the musl static release target free of
 # an OpenSSL build dependency. json for decoding service API responses.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "cookies"] }
