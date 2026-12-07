@@ -102,3 +102,24 @@ pub(super) fn carries_inputs(command: &Command) -> bool {
 pub(super) fn give_inputs(given: &mut Arguments) {
     given.inputs = vec![INPUT.to_owned()];
 }
+
+/// The key a sweep names as signing a plugin's images.
+fn signer() -> lemonfiber_core::plugin::Signer {
+    lemonfiber_core::plugin::Signer::Pem {
+        pem: "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n".to_owned(),
+    }
+}
+
+/// Whether the command has the keys it was told sign the plugin's images.
+pub(super) fn carries_signers(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Plugins(
+            Installing::Install { signers, .. } | Installing::Update { signers, .. }
+        ) if *signers == [signer()]
+    )
+}
+
+pub(super) fn give_signers(given: &mut Arguments) {
+    given.signers = vec![signer()];
+}
