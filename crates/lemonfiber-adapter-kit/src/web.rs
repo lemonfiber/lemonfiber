@@ -111,15 +111,17 @@ pub fn client_builder() -> reqwest::ClientBuilder {
     with_tls(bundled_tls().ok())
 }
 
-/// TLS over ring, trusting the roots bundled into the build, so an adapter reads no
+/// TLS over aws-lc-rs, trusting the roots bundled into the build, so an adapter reads no
 /// certificate store of the machine it runs on.
 fn bundled_tls() -> Result<ClientConfig, rustls::Error> {
     let roots: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
     Ok(
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_no_client_auth(),
+        ClientConfig::builder_with_provider(
+            Arc::new(rustls::crypto::aws_lc_rs::default_provider()),
+        )
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(roots)
+        .with_no_client_auth(),
     )
 }
 

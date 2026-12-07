@@ -142,8 +142,9 @@ qrcodegen = "1.8"
 ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 # The certificate the web surface presents to a paired phone. Self-signed, because no
 # public authority signs the names a stack is reachable under, and made with ring,
-# which rustls already builds on. Without its `pem` feature, which brings a base64 of
-# another line: the PEM is written and read with the base64 above.
+# which the workspace's own signatures and digests are made with. Without its `pem`
+# feature, which brings a base64 of another line: the PEM is written and read with
+# the base64 above.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 # The PKCS#12 the media server serves its internal TLS port from. Without its default
 # `pbes1` feature, which brings the RC2 and DES schemes: what is written is PBES2 with
@@ -170,7 +171,8 @@ ciborium-io = { version = "0.2", default-features = false }
 rpassword = "7"
 # Proving a Usenet provider means a real TLS-wrapped NNTP connection. rustls with
 # bundled Mozilla roots, so the static musl release carries its own trust anchors.
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# Over aws-lc-rs, preferring a post-quantum key exchange where the server offers one.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum"] }
 rustls-pki-types = "1"
 # rustc's own lexer, for the checks that read comments: what counts as a comment is
 # decided the way the compiler decides it.
@@ -183,7 +185,7 @@ serde_norway = "0.9"
 # workspace's proc macros already build on.
 syn = { version = "3", default-features = false, features = ["clone-impls", "full", "parsing", "printing", "visit"] }
 tar = "0.4"
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 webpki-roots = "1"
 
 # Strict, zero-suppression posture — see spec 40-quality/code-standards.md.

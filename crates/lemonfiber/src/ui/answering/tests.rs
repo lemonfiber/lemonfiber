@@ -294,7 +294,7 @@ mod encrypted {
     impl Pinned {
         /// The algorithms a signature may be checked with.
         fn algorithms() -> rustls::crypto::WebPkiSupportedAlgorithms {
-            rustls::crypto::ring::default_provider().signature_verification_algorithms
+            rustls::crypto::aws_lc_rs::default_provider().signature_verification_algorithms
         }
     }
 
@@ -383,7 +383,7 @@ mod encrypted {
     /// not connect.
     async fn pinned_answer(at: std::net::SocketAddr, fingerprint: &str) -> Option<String> {
         let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
+            rustls::crypto::aws_lc_rs::default_provider(),
         ))
         .with_safe_default_protocol_versions()
         .ok()?

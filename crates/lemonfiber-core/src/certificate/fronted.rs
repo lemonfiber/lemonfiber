@@ -23,6 +23,13 @@ pub const HOSTS: [&str; 2] = ["plex.tv", "discover.provider.plex.tv"];
 /// The domain the authority may vouch for names beneath.
 const DOMAIN: &str = "plex.tv";
 
+/// The key the authority and the certificate are each made with.
+const MADE_WITH: &rcgen::SignatureAlgorithm = &rcgen::PKCS_ECDSA_P256_SHA256;
+
+/// The signature [`kept`] reads the authority's as, which [`MADE_WITH`] makes.
+const VERIFIED_WITH: &ring::signature::EcdsaVerificationAlgorithm =
+    &ring::signature::ECDSA_P256_SHA256_ASN1;
+
 /// What the authority is called in its certificate.
 const AUTHORITY_NAME: &str = "lemonfiber request gate, for plex.tv alone";
 
@@ -80,12 +87,12 @@ pub fn made() -> Result<Fronted, Unkept> {
         permitted_subtrees: vec![GeneralSubtree::DnsName(DOMAIN.to_owned())],
         excluded_subtrees: Vec::new(),
     });
-    let signing = KeyPair::generate()?;
+    let signing = KeyPair::generate_for(MADE_WITH)?;
     let signed_authority = authority.self_signed(&signing)?;
     let issuer = Issuer::new(authority, signing);
     let mut leaf = CertificateParams::new(HOSTS.map(str::to_owned).to_vec())?;
     leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
-    let key = KeyPair::generate()?;
+    let key = KeyPair::generate_for(MADE_WITH)?;
     let certificate = leaf.signed_by(&key, &issuer)?;
     Ok(Fronted {
         authority: pem(CERTIFIED, signed_authority.der()),
@@ -138,7 +145,7 @@ fn signed_for_hosts(authority: &str, certificate: &str) -> bool {
     let mut hosts = HOSTS.map(str::to_owned).to_vec();
     hosts.sort();
     let signed = ring::signature::UnparsedPublicKey::new(
-        &ring::signature::ECDSA_P256_SHA256_ASN1,
+        VERIFIED_WITH,
         &authority.public_key().subject_public_key.data,
     )
     .verify(
