@@ -14,6 +14,8 @@ pub struct Identity {
     pub issuer: String,
     /// The subject the certificate names.
     pub subject: String,
+    /// The source repository the certificate names the build as running in.
+    pub repository: String,
 }
 
 /// What this build makes of the Sigstore bundles a registry answered for one image,
@@ -31,7 +33,7 @@ pub fn attested_by(
         &bundles,
         identities,
         ("attestation", |bundle, identity| {
-            super::attested(bundle, &image.digest, &identity.issuer, &identity.subject)
+            super::attested(bundle, &image.digest, identity)
         }),
     )
 }
@@ -57,12 +59,7 @@ pub fn certified_by(
         identities,
         ("keyless signature", |offered, identity| {
             let root = root.as_ref().map_err(Clone::clone)?;
-            super::signed::certified(
-                root,
-                offered,
-                &image.digest,
-                (&identity.issuer, &identity.subject),
-            )
+            super::signed::certified(root, offered, &image.digest, identity)
         }),
     )
 }

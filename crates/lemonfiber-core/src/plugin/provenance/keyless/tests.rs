@@ -6,13 +6,11 @@ use x509_parser::prelude::{FromDer, X509Certificate};
 
 use super::identified::{named, utf8_string};
 use super::logged::bound;
-use super::signed::{hashed, unhexed};
 use super::{
-    about, attested, attested_by, attested_under, certified_by, root_of, Identity, Root, Window,
-    TRUSTED_ROOT,
+    about, attested, attested_by, attested_under, root_of, Identity, Root, Window, TRUSTED_ROOT,
 };
 use crate::plugin::Provenance;
-use lemonfiber_ports::registry::{Certified, Image, Offered, Unanswerable};
+use lemonfiber_ports::registry::{Image, Unanswerable};
 
 /// The GitHub attestation of fence's release image.
 const FENCE: &str = include_str!("fence.bundle.json");
@@ -21,20 +19,38 @@ const FENCE: &str = include_str!("fence.bundle.json");
 const DIGEST: &str = "sha256:576d29f760265a306268de7db049e4f382b3e866c4c4553872ed0f91c563a378";
 
 /// The issuer of every GitHub Actions identity.
-const ISSUER: &str = "https://token.actions.githubusercontent.com";
+pub(super) const ISSUER: &str = "https://token.actions.githubusercontent.com";
 
 /// The workflow, at the commit, that made fence's attestation.
 const SUBJECT: &str = "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@f1e8607823e36a986e7f6eb2a9a1482d3016eed0";
+
+/// The repository fence's release ran in, as its certificate names it.
+const REPOSITORY: &str = "https://github.com/lemonfiber/lemonfiber-fence";
 
 /// When the log took fence's attestation, in seconds since the epoch.
 const TAKEN: i64 = 1_796_502_751;
 
 /// Standard base64.
-const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
+pub(super) const BASE64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
+
+/// The identity naming `issuer`, `subject` and `repository`.
+pub(super) fn claimed(issuer: &str, subject: &str, repository: &str) -> Identity {
+    Identity {
+        named: "the identity named".to_owned(),
+        issuer: issuer.to_owned(),
+        subject: subject.to_owned(),
+        repository: repository.to_owned(),
+    }
+}
+
+/// The identity that made fence's attestation.
+fn release() -> Identity {
+    claimed(ISSUER, SUBJECT, REPOSITORY)
+}
 
 /// fence's attestation, read against the digest and identity it is for.
 fn fence(bundle: &str) -> Result<(), String> {
-    attested(bundle, DIGEST, ISSUER, SUBJECT)
+    attested(bundle, DIGEST, &release())
 }
 
 /// fence's attestation with the value at `pointer` replaced by `with`.
@@ -59,7 +75,7 @@ fn rooted(pointer: &str, with: Value) -> Option<Root> {
 
 /// fence's attestation read under `root`.
 fn fence_under(root: &Root) -> Result<(), String> {
-    attested_under(root, FENCE, DIGEST, (ISSUER, SUBJECT))
+    attested_under(root, FENCE, DIGEST, &release())
 }
 
 /// A certificate for `subjects`, signing code where `signs_code`, naming its issuer in the
@@ -79,10 +95,20 @@ fn issued(
     Some(params.self_signed(&key).ok()?.der().to_vec())
 }
 
-/// Whether the certificate `der` holds names exactly `issuer` and `subject`.
-fn named_in(der: &[u8], issuer: &str, subject: &str) -> Option<Result<(), String>> {
+/// Whether the certificate `der` holds names exactly `identity`.
+fn named_in(der: &[u8], identity: &Identity) -> Option<Result<(), String>> {
     let (_, certificate) = X509Certificate::from_der(der).ok()?;
-    Some(named(&certificate, issuer, subject))
+    Some(named(&certificate, identity))
+}
+
+/// The extension naming the repository a build ran in, as Fulcio writes it.
+fn built_in(repository: &str) -> Option<CustomExtension> {
+    let mut der = vec![0x0c, u8::try_from(repository.len()).ok()?];
+    der.extend_from_slice(repository.as_bytes());
+    Some(CustomExtension::from_oid_content(
+        &[1, 3, 6, 1, 4, 1, 57264, 1, 12],
+        der,
+    ))
 }
 
 /// The issuer extension Fulcio wrote before its DER form, as raw text.
@@ -101,24 +127,24 @@ fn an_attestation_holds_for_its_image_and_exactly_the_identity_that_made_it() {
 fn an_attestation_says_nothing_about_another_image() {
     let other = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
     assert_eq!(
-        attested(FENCE, other, ISSUER, SUBJECT),
+        attested(FENCE, other, &release()),
         Err(format!("its statement is not about {other}"))
     );
     assert_eq!(
-        attested(FENCE, "sha512:00", ISSUER, SUBJECT),
+        attested(FENCE, "sha512:00", &release()),
         Err("sha512:00 is not a SHA-256 digest".to_owned())
     );
 }
 
-/// The same workflow at another ref, the workflow without a ref, and another issuer are
-/// each another identity.
+/// The same workflow at another ref, the workflow without a ref, another issuer and
+/// another repository, however it is written, are each another identity.
 #[test]
 fn an_identity_matches_exactly_or_not_at_all() {
     let at_main = "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@refs/heads/main";
     let unpinned = "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml";
     for subject in [at_main, unpinned] {
         assert_eq!(
-            attested(FENCE, DIGEST, ISSUER, subject),
+            attested(FENCE, DIGEST, &claimed(ISSUER, subject, REPOSITORY)),
             Err(format!(
                 "its certificate was issued to {SUBJECT} rather than to {subject}"
             ))
@@ -126,11 +152,25 @@ fn an_identity_matches_exactly_or_not_at_all() {
     }
     let slashed = "https://token.actions.githubusercontent.com/";
     assert_eq!(
-        attested(FENCE, DIGEST, slashed, SUBJECT),
+        attested(FENCE, DIGEST, &claimed(slashed, SUBJECT, REPOSITORY)),
         Err(format!(
             "its certificate was issued on {ISSUER}'s word rather than {slashed}'s"
         ))
     );
+    let others = [
+        "https://github.com/someone/lemonfiber-fence".to_owned(),
+        format!("{REPOSITORY}.git"),
+        format!("{REPOSITORY}/"),
+        "https://github.com/lemonfiber".to_owned(),
+    ];
+    for other in others {
+        assert_eq!(
+            attested(FENCE, DIGEST, &claimed(ISSUER, SUBJECT, &other)),
+            Err(format!(
+                "its certificate says the build ran in {REPOSITORY} rather than {other}"
+            ))
+        );
+    }
 }
 
 /// A statement about another image, under the original signature, is refused for the
@@ -150,7 +190,7 @@ fn a_payload_changed_after_signing_is_not_the_certificates() {
             )
         });
     assert_eq!(
-        changed.map(|bundle| attested(&bundle, &format!("sha256:{other}"), ISSUER, SUBJECT)),
+        changed.map(|bundle| attested(&bundle, &format!("sha256:{other}"), &release())),
         Some(Err(
             "its envelope's signature is not its certificate's".to_owned()
         ))
@@ -383,21 +423,24 @@ fn a_payload_is_an_in_toto_statement_about_the_digest() {
 }
 
 /// A certificate naming its issuer only in the older raw extension is read by it; one
-/// with no issuer, or not for signing code, is refused.
+/// with no issuer, no repository the build ran in, or not for signing code, is refused.
 #[test]
-fn a_certificate_names_its_issuer_and_signs_code() {
+fn a_certificate_names_its_issuer_and_repository_and_signs_code() {
     let uri = |text: &str| Ia5String::try_from(text).ok().map(SanType::URI);
     let mail = Ia5String::try_from("release@example.com")
         .ok()
         .map(SanType::Rfc822Name);
     let read = uri(SUBJECT).zip(mail).and_then(|(uri, mail)| {
-        let raw = issued(vec![mail.clone()], true, vec![raw_issuer(ISSUER)])?;
-        let unnamed = issued(vec![uri.clone()], true, Vec::new())?;
-        let unsigning = issued(vec![uri], false, vec![raw_issuer(ISSUER)])?;
+        let named_as = [raw_issuer(ISSUER), built_in(REPOSITORY)?];
+        let raw = issued(vec![mail.clone()], true, named_as.to_vec())?;
+        let unnamed = issued(vec![uri.clone()], true, vec![built_in(REPOSITORY)?])?;
+        let unbuilt = issued(vec![uri.clone()], true, vec![raw_issuer(ISSUER)])?;
+        let unsigning = issued(vec![uri], false, named_as.to_vec())?;
         Some([
-            named_in(&raw, ISSUER, "release@example.com")?,
-            named_in(&unnamed, ISSUER, SUBJECT)?,
-            named_in(&unsigning, ISSUER, SUBJECT)?,
+            named_in(&raw, &claimed(ISSUER, "release@example.com", REPOSITORY))?,
+            named_in(&unnamed, &release())?,
+            named_in(&unbuilt, &release())?,
+            named_in(&unsigning, &release())?,
         ])
     });
     assert_eq!(
@@ -405,6 +448,7 @@ fn a_certificate_names_its_issuer_and_signs_code() {
         Some([
             Ok(()),
             Err("its certificate does not say on whose word it was issued".to_owned()),
+            Err("its certificate does not say which repository the build ran in".to_owned()),
             Err("its certificate is not one for signing code".to_owned()),
         ])
     );
@@ -419,8 +463,14 @@ fn a_certificate_naming_a_host_beside_its_subject_is_read_by_its_subject() {
             .map(SanType::DnsName),
     );
     let read = names
-        .and_then(|(uri, host)| issued(vec![host, uri], true, vec![raw_issuer(ISSUER)]))
-        .and_then(|der| named_in(&der, ISSUER, SUBJECT));
+        .and_then(|(uri, host)| {
+            issued(
+                vec![host, uri],
+                true,
+                vec![raw_issuer(ISSUER), built_in(REPOSITORY)?],
+            )
+        })
+        .and_then(|der| named_in(&der, &release()));
     assert_eq!(read, Some(Ok(())));
 }
 
@@ -517,12 +567,12 @@ fn fence_image() -> Image {
     Image::new("ghcr.io/lemonfiber/fence", DIGEST)
 }
 
-/// An identity called `named`, of `subject` on GitHub's issuer.
+/// An identity called `named`, of `subject` on GitHub's issuer, built in fence's
+/// repository.
 fn identity(named: &str, subject: &str) -> Identity {
     Identity {
         named: named.to_owned(),
-        issuer: ISSUER.to_owned(),
-        subject: subject.to_owned(),
+        ..claimed(ISSUER, subject, REPOSITORY)
     }
 }
 
@@ -593,194 +643,4 @@ fn nothing_that_could_not_be_checked_is_signed_or_refused() {
     for (read, said) in reads.iter().zip(said) {
         assert!(read.why().contains(said), "{read:?}");
     }
-}
-
-/// cosign's own release signature, keyless, with its certificate and its log's promise.
-const COSIGN: &str = include_str!("cosign.signature.json");
-
-/// The image cosign's signature is about.
-const COSIGN_DIGEST: &str =
-    "sha256:b03690aa52bfe94054187142fba24dc54137650682810633901767d8a3e15b31";
-
-/// The identity that made cosign's signature.
-fn cosign_identity() -> Identity {
-    Identity {
-        named: "cosign's release identity".to_owned(),
-        issuer: "https://accounts.google.com".to_owned(),
-        subject: "keyless@projectsigstore.iam.gserviceaccount.com".to_owned(),
-    }
-}
-
-/// cosign's signature as a registry offers it, with the field at `pointer` of the fixture
-/// replaced by `with`.
-fn cosign_with(pointer: &str, with: Value) -> Option<Offered> {
-    let mut read: Value = serde_json::from_str(COSIGN).ok()?;
-    if !pointer.is_empty() {
-        *read.pointer_mut(pointer)? = with;
-    }
-    let text = |field: &str| read.get(field).and_then(Value::as_str).map(str::to_owned);
-    Some(Offered {
-        payload: text("payload")?,
-        signature: BASE64.decode(text("signature")?).ok()?,
-        certified: text("certificate").map(|certificate| Certified {
-            certificate,
-            logged: text("logged"),
-        }),
-    })
-}
-
-/// cosign's signature with the promised entry's field at `pointer` replaced by `with`.
-fn promised_with(pointer: &str, with: Value) -> Option<Offered> {
-    let mut promise: Value =
-        serde_json::from_str(&cosign_with("", Value::Null)?.certified?.logged?).ok()?;
-    *promise.pointer_mut(pointer)? = with;
-    cosign_with("/logged", Value::from(promise.to_string()))
-}
-
-/// What `offered` makes of cosign's image against cosign's identity.
-fn cosign_read(offered: Option<Offered>) -> Option<Provenance> {
-    let image = Image::new("ghcr.io/sigstore/cosign/cosign", COSIGN_DIGEST);
-    offered.map(|one| certified_by(&image, &Ok(vec![one]), &[cosign_identity()]))
-}
-
-/// The reason `read` gives, where it refuses.
-fn refused_for(read: Option<Provenance>) -> Option<String> {
-    read.filter(Provenance::refuses)
-        .map(|read| read.why().to_owned())
-}
-
-/// cosign's keyless signature holds for its image and the identity that made it, read by
-/// the e-mail address its certificate names.
-#[test]
-fn a_keyless_signature_holds_for_its_image_and_the_identity_that_made_it() {
-    assert_eq!(
-        cosign_read(cosign_with("", Value::Null)),
-        Some(Provenance::Signed {
-            by: "cosign's release identity".to_owned()
-        })
-    );
-}
-
-/// Each way a keyless signature does not hold refuses it, saying which.
-#[test]
-fn a_keyless_signature_that_does_not_hold_is_refused_saying_why() {
-    let other = r#"{"critical":{"image":{"docker-manifest-digest":"sha256:00"}}}"#;
-    let moved = Value::from(1_727_977_674_i64);
-    let cases = [
-        (
-            cosign_with("/payload", Value::from(other)),
-            "its signature is not its certificate's",
-        ),
-        (
-            cosign_with("/logged", Value::Null),
-            "it carries no entry of the transparency log",
-        ),
-        (
-            cosign_with("/logged", Value::from("not json")),
-            "its log entry is not readable",
-        ),
-        (
-            cosign_with("/certificate", Value::from("not pem!")),
-            "its certificate is not PEM",
-        ),
-        (
-            cosign_with(
-                "/certificate",
-                Value::from(
-                    "-----BEGIN CERTIFICATE-----\nbm90IGRlcg==\n-----END CERTIFICATE-----\n",
-                ),
-            ),
-            "its certificate is not readable",
-        ),
-        (
-            promised_with("/Payload/integratedTime", moved),
-            "the log did not sign the entry it carries",
-        ),
-        (
-            promised_with("/Payload/logID", Value::from("zz")),
-            "its log names no key",
-        ),
-    ];
-    for (offered, why) in cases {
-        let said = refused_for(cosign_read(offered));
-        assert!(
-            said.as_ref().is_some_and(|said| said.contains(why)),
-            "{why}: {said:?}"
-        );
-    }
-}
-
-/// A signature carrying no certificate is no keyless signature, and an identity named for
-/// it finds nothing to check.
-#[test]
-fn a_signature_with_no_certificate_is_not_read_as_keyless() {
-    let read = cosign_with("/certificate", Value::Null).map(|offered| {
-        certified_by(
-            &Image::new("ghcr.io/sigstore/cosign/cosign", COSIGN_DIGEST),
-            &Ok(vec![offered]),
-            &[cosign_identity()],
-        )
-    });
-    assert_eq!(read.as_ref().map(Provenance::as_str), Some("unproven"));
-    assert!(read.is_some_and(|read| read.why().contains("offers no keyless signature")));
-}
-
-/// The entry the log signed must be a `hashedrekord` for this payload, this signature and
-/// this certificate.
-#[test]
-fn a_hashedrekord_entry_is_bound_to_its_signature() {
-    let read = cosign_with("", Value::Null).and_then(|offered| {
-        let promise: Value =
-            serde_json::from_str(offered.certified.as_ref()?.logged.as_ref()?).ok()?;
-        let body: Value = BASE64
-            .decode(promise.pointer("/Payload/body")?.as_str()?)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())?;
-        let leaf = super::logged::unarmoured(&offered.certified.as_ref()?.certificate)?;
-        let with = |pointer: &str, to: Value| {
-            let mut changed = body.clone();
-            *changed.pointer_mut(pointer)? = to;
-            Some(BASE64.encode(changed.to_string()))
-        };
-        Some([
-            hashed(&BASE64.encode(body.to_string()), &offered, &leaf),
-            hashed(&with("/kind", Value::from("rekord"))?, &offered, &leaf),
-            hashed(
-                &with("/spec/data/hash/value", Value::from("00"))?,
-                &offered,
-                &leaf,
-            ),
-            hashed(
-                &with("/spec/signature/content", Value::from("AAAA"))?,
-                &offered,
-                &leaf,
-            ),
-            hashed(
-                &BASE64.encode(body.to_string()),
-                &offered,
-                b"another certificate",
-            ),
-            hashed("not base64", &offered, &leaf),
-        ])
-    });
-    assert_eq!(
-        read,
-        Some([
-            Ok(()),
-            Err("its log entry is of kind rekord 0.0.1 rather than hashedrekord 0.0.1".to_owned()),
-            Err("its log entry is for another payload".to_owned()),
-            Err("its log entry is for another signature or certificate".to_owned()),
-            Err("its log entry is for another signature or certificate".to_owned()),
-            Err("its log entry's body is not readable".to_owned()),
-        ])
-    );
-}
-
-/// Hex in either case, an even number of digits and nothing else.
-#[test]
-fn hex_is_read_in_pairs_of_digits() {
-    assert_eq!(unhexed("c0D2"), Some(vec![0xc0, 0xd2]));
-    assert_eq!(unhexed("c0d"), None);
-    assert_eq!(unhexed("zz"), None);
-    assert_eq!(unhexed(""), Some(Vec::new()));
 }

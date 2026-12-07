@@ -16,7 +16,7 @@
       ]
     },
     {
-      "description": "A Sigstore keyless identity: the OIDC issuer and the certificate subject it\nissued to.",
+      "description": "A Sigstore keyless identity: the OIDC issuer, the certificate subject it issued\nto, and the source repository the certificate names the build as running in.",
       "type": "object",
       "properties": {
         "issuer": {
@@ -26,11 +26,16 @@
         "subject": {
           "description": "The subject the certificate names.",
           "type": "string"
+        },
+        "repository": {
+          "description": "The source repository the certificate names, as it writes it.",
+          "type": "string"
         }
       },
       "required": [
         "issuer",
-        "subject"
+        "subject",
+        "repository"
       ]
     }
   ]

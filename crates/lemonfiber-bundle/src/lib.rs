@@ -169,6 +169,9 @@ pub struct Key {
     /// The subject the identity's certificate names, where it is one.
     #[serde(default)]
     pub subject: Option<String>,
+    /// The source repository the identity's certificate names, where it is one.
+    #[serde(default)]
+    pub repository: Option<String>,
 }
 
 /// What one key names.
@@ -182,17 +185,23 @@ pub enum Signing<'a> {
         issuer: &'a str,
         /// The subject the certificate names.
         subject: &'a str,
+        /// The source repository the certificate names.
+        repository: &'a str,
     },
 }
 
 impl Key {
-    /// What this key names, where it names one thing: a PEM alone, or an issuer and a
-    /// subject.
+    /// What this key names, where it names one thing: a PEM alone, or an issuer, a
+    /// subject and a source repository.
     #[must_use]
     pub fn signing(&self) -> Option<Signing<'_>> {
-        match (&self.pem, &self.issuer, &self.subject) {
-            (Some(pem), None, None) => Some(Signing::Pem(pem)),
-            (None, Some(issuer), Some(subject)) => Some(Signing::Identity { issuer, subject }),
+        match (&self.pem, &self.issuer, &self.subject, &self.repository) {
+            (Some(pem), None, None, None) => Some(Signing::Pem(pem)),
+            (None, Some(issuer), Some(subject), Some(repository)) => Some(Signing::Identity {
+                issuer,
+                subject,
+                repository,
+            }),
             _ => None,
         }
     }

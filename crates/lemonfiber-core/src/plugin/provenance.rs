@@ -125,13 +125,15 @@ pub enum Signer {
         /// The key, PEM-armoured.
         pem: String,
     },
-    /// A Sigstore keyless identity: the OIDC issuer and the certificate subject it
-    /// issued to.
+    /// A Sigstore keyless identity: the OIDC issuer, the certificate subject it issued
+    /// to, and the source repository the certificate names the build as running in.
     Identity {
         /// The OIDC issuer.
         issuer: String,
         /// The subject the certificate names.
         subject: String,
+        /// The source repository the certificate names, as it writes it.
+        repository: String,
     },
 }
 
@@ -151,10 +153,15 @@ impl Signer {
     pub fn identity(&self, named: &str) -> Option<Identity> {
         match self {
             Self::Pem { .. } => None,
-            Self::Identity { issuer, subject } => Some(Identity {
+            Self::Identity {
+                issuer,
+                subject,
+                repository,
+            } => Some(Identity {
                 named: named.to_owned(),
                 issuer: issuer.clone(),
                 subject: subject.clone(),
+                repository: repository.clone(),
             }),
         }
     }

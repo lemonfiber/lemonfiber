@@ -180,9 +180,14 @@ fn keyed(id: &str, keys: &[lemonfiber_bundle::Key]) -> String {
     for key in keys {
         let signer = match key.signing() {
             Some(lemonfiber_bundle::Signing::Pem(pem)) => format!("Signer::Pem({pem:?})"),
-            Some(lemonfiber_bundle::Signing::Identity { issuer, subject }) => {
-                format!("Signer::Identity {{ issuer: {issuer:?}, subject: {subject:?} }}")
-            }
+            Some(lemonfiber_bundle::Signing::Identity {
+                issuer,
+                subject,
+                repository,
+            }) => format!(
+                "Signer::Identity {{ issuer: {issuer:?}, subject: {subject:?}, repository: \
+                 {repository:?} }}"
+            ),
             None => {
                 eprintln!(
                     "error: plugin {id} names a key for {} that is neither a PEM key nor an \

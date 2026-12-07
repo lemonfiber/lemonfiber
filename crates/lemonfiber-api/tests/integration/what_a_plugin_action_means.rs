@@ -165,6 +165,7 @@ fn each_act_carries_what_its_command_takes() {
     let signer = lemonfiber_core::plugin::Signer::Identity {
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
         subject: "https://example.org/kavita/.github/workflows/release.yml@refs/tags/v2".to_owned(),
+        repository: "https://example.org/kavita".to_owned(),
     };
     let install = Arguments {
         source: Some("./plugins/kavita".to_owned()),

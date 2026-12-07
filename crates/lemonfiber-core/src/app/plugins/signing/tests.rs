@@ -39,6 +39,7 @@ fn identity() -> Signer {
     Signer::Identity {
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
         subject: "https://github.com/lemonfiber/plugin-komga/.github/workflows/release.yml@refs/tags/v1.0.0".to_owned(),
+        repository: "https://github.com/lemonfiber/plugin-komga".to_owned(),
     }
 }
 

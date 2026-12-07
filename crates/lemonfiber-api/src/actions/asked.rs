@@ -169,9 +169,9 @@ pub struct Arguments {
     /// commit named after its last `@`.
     pub source: Option<String>,
     /// Who the operator names as signing a plugin's images: each a P-256 public key as
-    /// `{"pem": …}`, or a keyless identity as `{"issuer": …, "subject": …}`. Checked for a
-    /// source the operator names, and never applied to a plugin named from the catalogue
-    /// or the bundle.
+    /// `{"pem": …}`, or a keyless identity as `{"issuer": …, "subject": …, "repository": …}`.
+    /// Checked for a source the operator names, and never applied to a plugin named from the
+    /// catalogue or the bundle.
     pub signers: Vec<lemonfiber_core::plugin::Signer>,
     /// Every value a recipe would carry elsewhere that is approved, as `value@destination`,
     /// every privileged shape, as `shape@service`, and every credential granted to a

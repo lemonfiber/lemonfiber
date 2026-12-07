@@ -118,12 +118,15 @@ fn keyed(key: &lemonfiber_bundled::Key) -> crate::plugin::Keyed {
         lemonfiber_bundled::Signer::Pem(pem) => crate::plugin::Signer::Pem {
             pem: pem.to_owned(),
         },
-        lemonfiber_bundled::Signer::Identity { issuer, subject } => {
-            crate::plugin::Signer::Identity {
-                issuer: issuer.to_owned(),
-                subject: subject.to_owned(),
-            }
-        }
+        lemonfiber_bundled::Signer::Identity {
+            issuer,
+            subject,
+            repository,
+        } => crate::plugin::Signer::Identity {
+            issuer: issuer.to_owned(),
+            subject: subject.to_owned(),
+            repository: repository.to_owned(),
+        },
     };
     crate::plugin::Keyed {
         service: key.service.to_owned(),

@@ -287,7 +287,7 @@ fn keyed(keys: &str) -> String {
 }
 
 /// A keyless identity named for the adapter's image.
-const ADAPTER_IDENTITY: &str = "[[plugin.key]]\nservice = \"jellyfin-adapter\"\nissuer = \"https://token.actions.githubusercontent.com\"\nsubject = \"https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@0123456789abcdef0123456789abcdef01234567\"\n";
+const ADAPTER_IDENTITY: &str = "[[plugin.key]]\nservice = \"jellyfin-adapter\"\nissuer = \"https://token.actions.githubusercontent.com\"\nsubject = \"https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@0123456789abcdef0123456789abcdef01234567\"\nrepository = \"https://github.com/lemonfiber/plugin-jellyfin\"\n";
 
 #[test]
 fn a_pin_names_keys_for_its_services_images() {
@@ -331,6 +331,20 @@ fn a_key_that_is_neither_shape_or_names_no_service_is_refused() {
         ADAPTER_IDENTITY.replace("subject = \"https", "pem = \"x\"\nsubject = \"https"),
         "[[plugin.key]]\nservice = \"jellyfin\"\npem = \"not a key\"\n".to_owned(),
         ADAPTER_IDENTITY.replace("service = \"jellyfin-adapter\"", "service = \"\""),
+        ADAPTER_IDENTITY.replace(
+            "repository = \"https://github.com/lemonfiber/plugin-jellyfin\"\n",
+            "",
+        ),
+        ADAPTER_IDENTITY.replace("plugin-jellyfin\"", "plugin-jellyfin.git\""),
+        ADAPTER_IDENTITY.replace("plugin-jellyfin\"", "plugin-jellyfin/\""),
+        ADAPTER_IDENTITY.replace(
+            "https://github.com/lemonfiber/plugin-jellyfin",
+            "https://github.com",
+        ),
+        ADAPTER_IDENTITY.replace(
+            "https://github.com/lemonfiber/plugin-jellyfin",
+            "http://github.com/lemonfiber/plugin-jellyfin",
+        ),
     ];
     for (at, key) in cases.iter().enumerate() {
         let said = broken(

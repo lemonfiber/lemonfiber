@@ -576,6 +576,7 @@ async fn an_install_naming_an_identity_asks_the_attestations_too() {
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
         subject: "https://github.com/gotson/komga/.github/workflows/release.yml@refs/tags/1.11.0"
             .to_owned(),
+        repository: "https://github.com/gotson/komga".to_owned(),
     };
     let read = match manifest() {
         Some(one) => Some(

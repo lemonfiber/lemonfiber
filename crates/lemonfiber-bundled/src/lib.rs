@@ -83,6 +83,8 @@ pub enum Signer {
         issuer: &'static str,
         /// The subject the certificate names.
         subject: &'static str,
+        /// The source repository the certificate names.
+        repository: &'static str,
     },
 }
 

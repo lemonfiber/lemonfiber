@@ -277,7 +277,8 @@ fn pinned(pin: &Pin, broken: &mut Vec<String>) {
 }
 
 /// Every rule the `number`th key of plugin `id`'s pin breaks: naming no service, or being
-/// neither a PEM key alone nor an https issuer and a subject.
+/// neither a PEM key alone nor an https issuer, a subject and an https source repository
+/// written as a certificate writes it.
 fn keyed(id: &str, number: usize, key: &crate::Key, broken: &mut Vec<String>) {
     let at = format!("plugin {id}.key {number}");
     if !is_id(&key.service) {
@@ -285,12 +286,33 @@ fn keyed(id: &str, number: usize, key: &crate::Key, broken: &mut Vec<String>) {
     }
     match key.signing() {
         Some(crate::Signing::Pem(pem)) if pem.contains("-----BEGIN PUBLIC KEY-----") => {}
-        Some(crate::Signing::Identity { issuer, subject })
-            if issuer.starts_with(SECURE) && !subject.trim().is_empty() => {}
+        Some(crate::Signing::Identity {
+            issuer,
+            subject,
+            repository,
+        }) if issuer.starts_with(SECURE)
+            && !subject.trim().is_empty()
+            && is_repository(repository) => {}
         _ => broken.push(format!(
-            "{at} is neither a PEM public key alone nor an https issuer and a subject"
+            "{at} is neither a PEM public key alone nor an https issuer, a subject and an \
+             https repository"
         )),
     }
+}
+
+/// Whether `text` is an https repository address as a Fulcio certificate writes one: a host
+/// and a path, with no trailing slash, no `.git`, no query and no space.
+fn is_repository(text: &str) -> bool {
+    text.strip_prefix(SECURE)
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(host, path)| {
+            !host.is_empty()
+                && !path.is_empty()
+                && !path.ends_with('/')
+                && !path.ends_with(".git")
+                && !text.contains(['?', '#'])
+                && !text.contains(char::is_whitespace)
+        })
 }
 
 /// Every rule a copy's manifest at `at` breaks against `pin`.

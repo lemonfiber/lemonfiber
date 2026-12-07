@@ -71,6 +71,7 @@ fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service(
         signer: lemonfiber_bundled::Signer::Identity {
             issuer: "https://token.actions.githubusercontent.com",
             subject: "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@f1e8607823e36a986e7f6eb2a9a1482d3016eed0",
+            repository: "https://github.com/lemonfiber/lemonfiber-fence",
         },
     };
     let pem = lemonfiber_bundled::Key {
@@ -85,6 +86,7 @@ fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service(
             signer: crate::plugin::Signer::Identity {
                 issuer: "https://token.actions.githubusercontent.com".to_owned(),
                 subject: "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@f1e8607823e36a986e7f6eb2a9a1482d3016eed0".to_owned(),
+                repository: "https://github.com/lemonfiber/lemonfiber-fence".to_owned(),
             },
         }
     );
