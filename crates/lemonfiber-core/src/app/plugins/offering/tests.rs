@@ -169,6 +169,31 @@ fn the_plugin_is_sealed_over_the_bytes_that_were_read() {
     assert_ne!(other.split('-').next(), Some(plugin));
 }
 
+/// What the registry answered about each image is read again by the yes and recorded,
+/// not agreed to: an answer that reads differently the second time leaves the offer
+/// where it was.
+#[test]
+fn what_the_registry_said_of_the_images_does_not_move_the_offer() {
+    let would = crate::test_support::an_installed("komga", Vec::new());
+    let answered = crate::plugin::Installed {
+        images: vec![crate::plugin::Vouch {
+            service: "komga".to_owned(),
+            image: "example.invalid/komga".to_owned(),
+            digest: "sha256:4f53".to_owned(),
+            held: crate::plugin::Provenance::Unproven {
+                why: "the registry could not be reached".to_owned(),
+            },
+            built_on: None,
+        }],
+        ..would.clone()
+    };
+
+    assert_eq!(
+        super::installing("aaaa", &would, &[], &Standing::default()),
+        super::installing("aaaa", &answered, &[], &Standing::default())
+    );
+}
+
 #[test]
 fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
     let would = crate::test_support::an_installed("komga", Vec::new());

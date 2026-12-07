@@ -636,6 +636,49 @@ fn a_plugin_from_a_git_source_is_said_with_its_commit() {
     );
 }
 
+/// Each image an install checked is listed with what it was vouched for, an unproven
+/// one with why and never as signed.
+#[test]
+fn each_image_is_listed_with_what_the_install_made_of_it() {
+    let vouch = |service: &str, held| lemonfiber_core::plugin::Vouch {
+        service: service.to_owned(),
+        image: format!("example.invalid/{service}"),
+        digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+            .to_owned(),
+        held,
+        built_on: None,
+    };
+    let one = Installed {
+        images: vec![
+            vouch(
+                "komga",
+                lemonfiber_core::plugin::Provenance::Signed {
+                    by: "komga's catalogue key 1".to_owned(),
+                },
+            ),
+            vouch(
+                "komga-sidecar",
+                lemonfiber_core::plugin::Provenance::Unproven {
+                    why: "the registry offers no signature for it".to_owned(),
+                },
+            ),
+        ],
+        ..recorded("komga", Some(household()))
+    };
+    let said = installs(&listing(vec![one])).text();
+
+    assert!(
+        said.contains("image      komga signed by komga's catalogue key 1"),
+        "{said}"
+    );
+    assert!(
+        said.contains(
+            "image      komga-sidecar unproven — the registry offers no signature for it"
+        ),
+        "{said}"
+    );
+}
+
 /// A plugin whose source cannot be fetched is said to be one nobody can update, and one
 /// nobody asked about says why; one that answered is not mentioned.
 #[test]

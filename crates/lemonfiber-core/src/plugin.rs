@@ -105,7 +105,8 @@ pub use owning::{owned_by, owner, owns};
 pub use placing::{configuration, key_file, mount_sources, mount_tree, writes, Lands, Write};
 pub use profiled::{joining, profile_of, profiled, Profiled};
 pub use provenance::{
-    based, held, vouched, Based, Basis, Key, Provenance, Unusable, Vouch, Vouched,
+    based, held, signed_by, vouched, Based, Basis, Key, Provenance, Signer, Unusable, Vouch,
+    Vouched,
 };
 pub use recipes::{approval, Pair, Recipe, RecipeInput, Step};
 pub use recorded::{Answer, Asked, Recording};

@@ -85,6 +85,7 @@ fn installed(plugin: &str, services: &[&str]) -> Installed {
         from: String::new(),
         revision: String::new(),
         signed: String::new(),
+        images: Vec::new(),
         manifest: String::new(),
         tree: String::new(),
         installed_at: None,

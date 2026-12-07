@@ -20,15 +20,14 @@
 //! instance of the cheapest mistake in this repository, so the empty answer is
 //! written out as its own arm rather than falling through anything.
 //!
-//! **Asked by `lemonfiber plugin provenance`, and not by an install.** An install's
-//! context carries no registry port and this build holds no trust root, so the keys
-//! a verdict is reached against are the ones an operator names on the command line —
-//! which is a read an operator runs before installing, not a gate an install can
-//! apply on its own.
+//! **Asked by `lemonfiber plugin provenance` and by every install.** The read is asked
+//! against the keys an operator names on the command line; an install, against the keys
+//! the catalogue's verified index names for the plugin, and refuses where an image's
+//! signature holds against none of them.
 
 use lemonfiber_ports::registry::{Image, Offered, Unanswerable};
 use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 mod based;
 
@@ -48,7 +47,7 @@ pub(crate) const P256_SPKI_PREFIX: &[u8] = &[
 const P256_POINT: usize = 65;
 
 /// What lemonfiber makes of an image's provenance.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "provenance", rename_all = "kebab-case")]
 pub enum Provenance {
     /// A signature over a payload naming this digest verified against a held key.
@@ -84,6 +83,16 @@ impl Provenance {
         matches!(self, Self::Refused { .. })
     }
 
+    /// What it rests on: the key it verified against, or why nothing was established
+    /// or why it does not hold.
+    #[must_use]
+    pub fn why(&self) -> &str {
+        match self {
+            Self::Signed { by } => by,
+            Self::Unproven { why } | Self::Refused { why } => why,
+        }
+    }
+
     /// The word a report uses for it.
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
@@ -102,6 +111,44 @@ pub struct Key {
     pub named: String,
     /// The uncompressed point, as the curve carries it.
     point: Vec<u8>,
+}
+
+/// Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin
+/// carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+pub enum Signer {
+    /// A P-256 public key, as SPKI PEM, checked by its signature alone.
+    Pem {
+        /// The key, PEM-armoured.
+        pem: String,
+    },
+    /// A Sigstore keyless identity: the OIDC issuer and the certificate subject it
+    /// issued to.
+    Identity {
+        /// The OIDC issuer.
+        issuer: String,
+        /// The subject the certificate names.
+        subject: String,
+    },
+}
+
+impl Signer {
+    /// The key this names, read: nothing where it names a keyless identity, and
+    /// [`Unusable`] where its PEM is not a P-256 public key.
+    #[must_use]
+    pub fn key(&self, named: &str) -> Option<Result<Key, Unusable>> {
+        match self {
+            Self::Pem { pem } => Some(Key::from_pem(named, pem)),
+            Self::Identity { .. } => None,
+        }
+    }
+
+    /// Whether this names a keyless identity rather than a key.
+    #[must_use]
+    pub const fn is_identity(&self) -> bool {
+        matches!(self, Self::Identity { .. })
+    }
 }
 
 /// A key that could not be read.
@@ -259,6 +306,38 @@ pub fn held(
     }
 }
 
+/// What each image `manifest` pins is vouched for by `keys`, its signatures alone asked
+/// of the registry.
+pub async fn signed_by(
+    manifest: &lemonfiber_plugin::Manifest,
+    keys: &[Key],
+    asking: &dyn lemonfiber_ports::registry::Registry,
+) -> Vec<Vouch> {
+    let mut images = Vec::new();
+    for service in &manifest.services {
+        images.push(vouch(service, keys, asking).await);
+    }
+    images
+}
+
+/// What one service's image is vouched for by `keys`, its signatures asked of the
+/// registry.
+async fn vouch(
+    service: &lemonfiber_plugin::Service,
+    keys: &[Key],
+    asking: &dyn lemonfiber_ports::registry::Registry,
+) -> Vouch {
+    let image = Image::new(&service.image, &service.digest);
+    let answer = asking.signatures(&image).await;
+    Vouch {
+        service: service.id.clone(),
+        image: service.image.clone(),
+        digest: service.digest.clone(),
+        held: held(&image, &answer, keys),
+        built_on: None,
+    }
+}
+
 /// Whether a signing payload is about this exact image.
 ///
 /// The first thing asked of a signature and the one that needs no key: a payload
@@ -282,7 +361,7 @@ fn about(payload: &str, digest: &str) -> Result<(), String> {
 }
 
 /// What one of a plugin's images is vouched for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Vouch {
     /// The service the image runs as.
     pub service: String,
@@ -330,19 +409,12 @@ pub async fn vouched(
 ) -> Vouched {
     let mut images = Vec::new();
     for service in &manifest.services {
-        let image = Image::new(&service.image, &service.digest);
-        let answer = asking.signatures(&image).await;
-        let built_on = match &service.built_on {
-            Some(built_on) => Some(based(&service.id, built_on, &asking.built(&image).await)),
-            None => None,
-        };
-        images.push(Vouch {
-            service: service.id.clone(),
-            image: service.image.clone(),
-            digest: service.digest.clone(),
-            held: held(&image, &answer, keys),
-            built_on,
-        });
+        let mut one = vouch(service, keys, asking).await;
+        if let Some(built_on) = &service.built_on {
+            let image = Image::new(&service.image, &service.digest);
+            one.built_on = Some(based(&service.id, built_on, &asking.built(&image).await));
+        }
+        images.push(one);
     }
     // A plugin pinning no image is one this read has established nothing about, and
     // saying it may be installed would be answering a question nobody asked. The

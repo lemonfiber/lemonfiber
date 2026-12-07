@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "images": {
+      "type": [
+        "array[ref:Vouch]"
+      ],
+      "required": false
+    },
     "installed_at": {
       "type": [
         "anyOf(null,ref:Instant)"

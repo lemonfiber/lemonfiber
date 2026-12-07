@@ -12977,6 +12977,13 @@
             },
             "type": "array"
           },
+          "images": {
+            "description": "What each image it pins was vouched for when it was installed: signed by a named\nkey, or unproven and why. Empty where the record carries none.",
+            "items": {
+              "$ref": "#/components/schemas/Vouch"
+            },
+            "type": "array"
+          },
           "installed_at": {
             "anyOf": [
               {

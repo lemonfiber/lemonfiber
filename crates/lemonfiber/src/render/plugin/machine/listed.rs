@@ -8,7 +8,7 @@
 //! from, whether it was reviewed and when it was installed, which are said for every
 //! plugin because *not recorded* is itself the answer an operator needs.
 
-use lemonfiber_core::plugin::{Fetchable, Installed, Installs};
+use lemonfiber_core::plugin::{Fetchable, Installed, Installs, Provenance};
 
 use super::super::super::Lines;
 
@@ -64,6 +64,16 @@ pub(super) fn provenance(one: &Installed, report: &Installs) -> Lines {
             |at| format!("at {}", at.said())
         )
     ));
+    for image in &one.images {
+        lines.put(match &image.held {
+            Provenance::Signed { by } => format!("    image      {} signed by {by}", image.service),
+            Provenance::Unproven { why } | Provenance::Refused { why } => format!(
+                "    image      {} {} — {why}",
+                image.service,
+                image.held.as_str()
+            ),
+        });
+    }
     if !declared.upstream.is_empty() {
         lines.put(format!(
             "    upstream   {} ({})",
