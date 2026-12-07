@@ -279,7 +279,13 @@ impl Images for Daemon {
 /// names none there.
 async fn identified(daemon: &Daemon, reference: &str) -> Result<Option<String>, Failure> {
     let docker = daemon.client().await?;
-    match docker.inspect_image(reference).await {
+    match docker
+        .inspect_image(
+            reference,
+            None::<bollard::query_parameters::InspectImageOptions>,
+        )
+        .await
+    {
         Ok(inspected) => Ok(inspected.id),
         Err(bollard::errors::Error::DockerResponseServerError {
             status_code: NOT_FOUND,
