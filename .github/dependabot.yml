@@ -65,9 +65,12 @@ updates:
       default-days: 3
     # base64 stays on the line reqwest carries, because `deny.toml` refuses a second
     # copy of a crate beyond the one it names for bollard, and a bump of ours alone
-    # would be one.
+    # would be one. windows-sys stays on the line clap, mio and etcetera carry,
+    # for the same reason.
     ignore:
       - dependency-name: base64
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: windows-sys
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       cargo:
@@ -89,10 +92,13 @@ updates:
       include: scope
     cooldown:
       default-days: 3
-    # The harness builds the workspace's crates, so base64 stays on its line for the
-    # reason given above: a bump here alone is a second copy `deny.toml` refuses.
+    # The harness builds the workspace's crates, so base64 and windows-sys stay on
+    # their lines for the reason given above: a bump here alone is a second copy
+    # `deny.toml` refuses.
     ignore:
       - dependency-name: base64
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: windows-sys
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       fuzz:
