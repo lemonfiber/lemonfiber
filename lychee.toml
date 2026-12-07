@@ -9,10 +9,6 @@
 hidden = true
 exclude_path = [".git"]
 
-# Retries, because a link check that fails on one slow host teaches people to
-# re-run it rather than to read it.
-max_retries = 2
-
 # There is deliberately no `accept` list here.
 #
 # There was one — `["200", "206", "429"]` — and it never ran. The shared hygiene
