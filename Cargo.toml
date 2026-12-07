@@ -55,7 +55,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 # The Engine API client, over a local socket or named pipe, plain TCP, or the custom
 # transport an ssh:// engine is reached through: the system `ssh` running
 # `docker system dial-stdio` on the remote host, on every platform.
-bollard = { version = "0.21" }
+bollard = { version = "0.22" }
 # Wall-clock arithmetic in a named zone, for the one window this product holds against a
 # time of day: the hours an operator does not want waking for. Everything else here is
 # instants and calendar days on purpose. Its own tzdb is left to the platform's, so the
