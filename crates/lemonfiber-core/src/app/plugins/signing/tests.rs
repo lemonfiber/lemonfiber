@@ -50,12 +50,12 @@ fn keyed(service: &str, signer: Signer) -> Keyed {
     }
 }
 
+/// Each service's id, the names of its keys and the names of its identities.
+type Names = Vec<(String, Vec<String>, Vec<String>)>;
+
 /// What each service of a manifest declaring `services` is named, by its id: the names of
 /// its keys and of its identities.
-fn names(
-    services: &[&str],
-    naming: Naming<'_>,
-) -> Option<Result<Vec<(String, Vec<String>, Vec<String>)>, crate::error::Code>> {
+fn names(services: &[&str], naming: Naming<'_>) -> Option<Result<Names, crate::error::Code>> {
     let manifest = manifest(services)?;
     Some(
         named(&manifest, naming)
@@ -228,6 +228,8 @@ fn a_signature_that_does_not_hold_is_refused_naming_the_service_the_image_and_wh
 /// A manifest pinning one image for each of `services`, in the shape a plugin's source
 /// takes.
 fn manifest(services: &[&str]) -> Option<lemonfiber_plugin::Manifest> {
+    use std::fmt::Write as _;
+
     let mut text = r#"
 schema_version = 1
 
@@ -244,7 +246,8 @@ forms       = ["library"]
 "#
     .to_owned();
     for service in services {
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             r#"
 [[service]]
 id          = "{service}"
@@ -254,7 +257,7 @@ digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f111612
 tag         = "1.11.0"
 criticality = "important"
 "#
-        ));
+        );
     }
     lemonfiber_plugin::Manifest::from_toml(&text).ok()
 }
