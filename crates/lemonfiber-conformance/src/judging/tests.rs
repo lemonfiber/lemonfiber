@@ -15,12 +15,16 @@ const CONTRACT: &str = "subtitles.fetch@1";
 const WATCHING: &str = "/lemonfiber/subtitles.fetch/v1/watching";
 const WATCH: &str = "/lemonfiber/subtitles.fetch/v1/watch";
 
-/// An adapter speaking `subtitles.fetch@1` and a contract nothing publishes, in front of
-/// an upstream pinned at `pinned`.
+/// An adapter speaking `subtitles.fetch@1`, a contract nothing publishes and a word that
+/// names no contract, in front of an upstream pinned at `pinned`.
 fn speaker(pinned: Option<&str>) -> Vec<Speaker> {
     vec![Speaker {
         service: "subber-adapter".to_owned(),
-        speaks: vec![CONTRACT.to_owned(), "nothing.published@1".to_owned()],
+        speaks: vec![
+            CONTRACT.to_owned(),
+            "nothing.published@1".to_owned(),
+            "no contract".to_owned(),
+        ],
         pinned: pinned.map(str::to_owned),
         files: Vec::new(),
     }]

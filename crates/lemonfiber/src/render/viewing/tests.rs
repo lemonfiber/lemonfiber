@@ -5,8 +5,8 @@ use lemonfiber_core::model::{
 };
 
 use super::{
-    approved, clock, grant, part_way, subtitle_flagged, subtitle_languages, subtitled, title,
-    watched,
+    approved, clock, grant, part_way, played, subtitle_flagged, subtitle_languages, subtitled,
+    title, watched,
 };
 
 fn held(at: Located) -> Held {
@@ -460,5 +460,23 @@ fn a_device_let_in_is_said_to_play_now_and_a_rehearsal_to_have_let_none_in() {
         })
         .text(),
         "Rehearsed, so no device was let in."
+    );
+}
+
+#[test]
+fn a_device_let_in_is_printed_by_its_kind_and_nothing_else_is() {
+    use lemonfiber_core::app::Outcome;
+    use lemonfiber_core::model::ApprovalReport;
+    assert_eq!(
+        played(&Outcome::Approved(ApprovalReport {
+            approved: true,
+            rehearsed: false,
+        }))
+        .text(),
+        "The device may play now."
+    );
+    assert_eq!(
+        played(&Outcome::Watched(WatchedReport::default())).text(),
+        ""
     );
 }

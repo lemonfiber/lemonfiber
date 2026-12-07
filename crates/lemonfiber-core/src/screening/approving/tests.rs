@@ -239,3 +239,20 @@ async fn a_rehearsed_approval_asks_nothing_counts_nothing_and_journals_nothing()
     assert!(media::served(&transport.requests(), "approve_code").is_empty());
     assert!(journaled(&ctx).is_empty());
 }
+
+#[tokio::test]
+async fn a_device_let_in_where_nothing_keeps_a_journal_is_said_as_done_and_unrecorded() {
+    let transport = approving(media::answered(&true));
+    let ctx = moved_household("approving-unjournaled", Arc::clone(&transport));
+
+    let refused = refusal(&ctx, approve("Ada", SHOWN)).await;
+
+    assert_eq!(
+        refused.as_deref(),
+        Some(crate::error::codes::undo::CANNOT_SUCCEED.as_str())
+    );
+    assert_eq!(
+        media::served(&transport.requests(), "approve_code").len(),
+        1
+    );
+}

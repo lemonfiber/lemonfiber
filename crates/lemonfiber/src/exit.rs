@@ -69,10 +69,7 @@ const fn for_a_member(_: &Outcome) -> ExitCode {
 /// What a browser's playlist or a device let in by its code comes to: a device left out
 /// of anything but a rehearsal failed, and anything else arrived.
 fn on_a_device(outcome: &Outcome) -> ExitCode {
-    match outcome {
-        Outcome::Approved(report) => held(report.approved || report.rehearsed),
-        _ => ExitCode::SUCCESS,
-    }
+    held(!matches!(outcome, Outcome::Approved(report) if !report.approved && !report.rehearsed))
 }
 
 /// What a choice about how the media is held comes to.
