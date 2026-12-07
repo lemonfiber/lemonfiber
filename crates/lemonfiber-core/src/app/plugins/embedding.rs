@@ -105,7 +105,7 @@ pub(super) async fn embedded(
         url: pinned.origin,
         commit: pinned.revision,
         vouched: None,
-        pinned: Some(&keys),
+        pinned: Some(keys.as_slice()),
     };
     let result = super::carried(ctx, held, &into, Some(&from), errand, consent).await;
     taken_away(&into, &outermost);

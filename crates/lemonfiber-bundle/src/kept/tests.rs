@@ -75,6 +75,7 @@ fn held(id: &str, stage: Stage, copy: &str) -> Held {
             stage: Some(stage),
             profile: Some("media".into()),
             last_release: Some("2026-10-01".into()),
+            key: Vec::new(),
         },
         copy: copy.to_owned(),
         tree: BTreeMap::new(),

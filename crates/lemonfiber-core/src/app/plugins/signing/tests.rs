@@ -121,7 +121,7 @@ fn a_plugin_the_bundle_installs_is_checked_against_its_pin_and_never_the_operato
     let pinned = [keyed("komga", identity())];
     let operator = [pem()];
 
-    let fetched = from(None, Some(&pinned));
+    let fetched = from(None, Some(pinned.as_slice()));
 
     assert_eq!(
         chosen(Some(&fetched), &operator),
@@ -387,9 +387,14 @@ async fn an_attestation_the_bundles_pinned_identity_does_not_hold_refuses_the_in
     let ctx = crate::app::fixtures::ctx_at("signing-pinned").with_registry(registry);
 
     let refused = match manifest(&["komga"]) {
-        Some(manifest) => checked(&ctx, &manifest, Some(&from(None, Some(&pinned))), &[])
-            .await
-            .err(),
+        Some(manifest) => checked(
+            &ctx,
+            &manifest,
+            Some(&from(None, Some(pinned.as_slice()))),
+            &[],
+        )
+        .await
+        .err(),
         None => None,
     };
 

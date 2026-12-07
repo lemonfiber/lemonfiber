@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin\ncarries it.",
+  "description": "Who a plugin's images are named as signed by: a key or a keyless identity.",
   "anyOf": [
     {
       "description": "A P-256 public key, as SPKI PEM, checked by its signature alone.",

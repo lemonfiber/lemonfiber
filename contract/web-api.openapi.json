@@ -20151,7 +20151,7 @@
             "type": "object"
           }
         ],
-        "description": "Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin\ncarries it."
+        "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
       },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
