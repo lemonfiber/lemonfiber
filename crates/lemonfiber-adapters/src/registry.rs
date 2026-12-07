@@ -26,15 +26,22 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::registry::{
-    is_digest, Built, Image, Offered, Registry, Tagged, Unanswerable, DEFAULT_REGISTRY,
+    is_digest, Built, Certified, Image, Offered, Registry, Tagged, Unanswerable, DEFAULT_REGISTRY,
     DEFAULT_REGISTRY_HOST, DEFAULT_REGISTRY_LIBRARY, REVISION,
 };
 
 mod building;
+mod referring;
 mod served;
 
 /// Where the signature's own bytes sit on a layer.
 const SIGNATURE: &str = "dev.cosignproject.cosign/signature";
+
+/// Where a keyless signature's certificate sits on its layer.
+const CERTIFICATE: &str = "dev.sigstore.cosign/certificate";
+
+/// Where a keyless signature's promise from the transparency log sits on its layer.
+const PROMISE: &str = "dev.sigstore.cosign/bundle";
 
 /// What a registry is told this build will accept.
 const MANIFESTS: &str = "application/vnd.oci.image.manifest.v1+json, \
@@ -122,6 +129,10 @@ impl Registry for Oci {
 
     async fn built(&self, image: &Image) -> Result<Built, Unanswerable> {
         building::built(self.reaching.as_ref(), image).await
+    }
+
+    async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable> {
+        referring::attestations(self.reaching.as_ref(), image).await
     }
 }
 
@@ -418,13 +429,19 @@ async fn asking(reaching: &dyn Http, image: &Image) -> Result<Vec<Offered>, Unan
 
     let mut offered = Vec::new();
     for layer in layers {
-        let Some(signature) = layer
-            .get("annotations")
-            .and_then(|on| on.get(SIGNATURE))
-            .and_then(serde_json::Value::as_str)
-        else {
+        let annotated = |name: &str| {
+            layer
+                .get("annotations")
+                .and_then(|on| on.get(name))
+                .and_then(serde_json::Value::as_str)
+        };
+        let Some(signature) = annotated(SIGNATURE) else {
             continue;
         };
+        let certified = annotated(CERTIFICATE).map(|certificate| Certified {
+            certificate: certificate.to_owned(),
+            logged: annotated(PROMISE).map(str::to_owned),
+        });
         let signature = base64::engine::general_purpose::STANDARD
             .decode(signature)
             .map_err(|why| {
@@ -443,7 +460,11 @@ async fn asking(reaching: &dyn Http, image: &Image) -> Result<Vec<Offered>, Unan
         )
         .await
         .map_err(|why| Unanswerable::about(image, &why))?;
-        offered.push(Offered { payload, signature });
+        offered.push(Offered {
+            payload,
+            signature,
+            certified,
+        });
     }
     Ok(offered)
 }

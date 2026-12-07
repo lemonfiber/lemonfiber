@@ -65,6 +65,18 @@ pub struct Offered {
     pub payload: String,
     /// The signature over those bytes, decoded from however the registry carried it.
     pub signature: Vec<u8>,
+    /// What a keyless signature carries beside it, where it is one.
+    pub certified: Option<Certified>,
+}
+
+/// The certificate a keyless signature was made under and the transparency log's promise
+/// of its entry, exactly as the registry served them beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Certified {
+    /// The signing certificate, PEM.
+    pub certificate: String,
+    /// The log's signed promise of the entry, as JSON, where the signature carries one.
+    pub logged: Option<String>,
 }
 
 /// The build provenance a registry holds beside one pinned image, as served.
@@ -224,6 +236,19 @@ pub trait Registry: Send + Sync {
     /// Returns [`Unanswerable`] where the question could not be put or the answer
     /// could not be read.
     async fn built(&self, image: &Image) -> Result<Built, Unanswerable>;
+
+    /// Every Sigstore bundle the registry lists as referring to this exact digest, as
+    /// served.
+    ///
+    /// An empty answer is the registry saying nothing attests this image, which is an
+    /// answer. Anything that stopped the asking, or a bundle not the one its digest names,
+    /// is [`Unanswerable`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unanswerable`] where the question could not be put or the answer
+    /// could not be read.
+    async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable>;
 }
 
 /// The label an image configuration names the commit it was built from in.

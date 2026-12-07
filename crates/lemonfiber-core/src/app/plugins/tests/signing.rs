@@ -36,6 +36,7 @@ async fn installed_with(
         lemonfiber_ports::registry::Offered {
             payload,
             signature: if signer_signs { signature } else { other },
+            certified: None,
         },
     ]));
     let plugin = source(named, MANIFEST);

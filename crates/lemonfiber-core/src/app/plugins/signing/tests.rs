@@ -1,8 +1,9 @@
 use crate::plugin::catalogue::Entry;
 use crate::plugin::{Provenance, Signer, Vouch};
+use lemonfiber_fixtures::registered::Registered;
 
 use super::super::fetching::{Fetched, Vouched};
-use super::{checked, chosen, named, unchecked, unsigned};
+use super::{checked, chosen, named, unsigned};
 
 /// A P-256 public key's shape, as an entry carries it: the wrapper the curve fixes and a
 /// point.
@@ -40,7 +41,7 @@ fn a_plugin_from_a_source_the_operator_names_is_checked_against_the_keys_they_na
     let named = named("komga", signers, whose);
 
     assert_eq!(
-        named.map(|keys| keys.into_iter().map(|key| key.named).collect::<Vec<_>>()),
+        named.map(|(keys, _)| keys.into_iter().map(|key| key.named).collect::<Vec<_>>()),
         Ok(vec!["komga's named key 1".to_owned()])
     );
 }
@@ -67,7 +68,7 @@ fn a_catalogue_plugin_is_checked_against_its_entry_and_never_the_operators_keys(
 }
 
 #[test]
-fn each_pem_key_the_entry_names_is_checked_and_an_identity_is_not_read_as_one() {
+fn each_key_and_identity_the_entry_names_is_read_as_what_it_is() {
     let entry = entry(vec![
         pem(),
         Signer::Identity {
@@ -85,8 +86,19 @@ fn each_pem_key_the_entry_names_is_checked_and_an_identity_is_not_read_as_one() 
     let named = named("komga", signers, whose);
 
     assert_eq!(
-        named.map(|keys| keys.into_iter().map(|key| key.named).collect::<Vec<_>>()),
-        Ok(vec!["komga's catalogue key 1".to_owned()])
+        named.map(|(keys, identities)| {
+            (
+                keys.into_iter().map(|key| key.named).collect::<Vec<_>>(),
+                identities
+                    .into_iter()
+                    .map(|identity| identity.named)
+                    .collect::<Vec<_>>(),
+            )
+        }),
+        Ok((
+            vec!["komga's catalogue key 1".to_owned()],
+            vec!["komga's catalogue key 2".to_owned()]
+        ))
     );
 }
 
@@ -136,27 +148,6 @@ fn a_signature_that_does_not_hold_is_refused_naming_the_service_the_image_and_wh
     );
 }
 
-#[test]
-fn a_refusal_beside_a_named_identity_establishes_nothing_rather_than_refusing() {
-    let refused = Vouch {
-        service: "komga".to_owned(),
-        image: "docker.io/gotson/komga".to_owned(),
-        digest: "sha256:4f53".to_owned(),
-        held: Provenance::Refused {
-            why: "no key named made it".to_owned(),
-        },
-        built_on: None,
-    };
-
-    let read = unchecked(refused);
-
-    assert_eq!(read.held.as_str(), "unproven");
-    assert!(read
-        .held
-        .why()
-        .starts_with("no key named made it; a keyless identity"));
-}
-
 /// A manifest pinning one image, in the shape a plugin's source takes.
 fn manifest() -> Option<lemonfiber_plugin::Manifest> {
     lemonfiber_plugin::Manifest::from_toml(
@@ -186,10 +177,28 @@ criticality = "important"
 }
 
 /// What checking that manifest came to, vouched for by an entry naming `keys`, against a
-/// registry offering one signature no key holds.
+/// registry offering one signature no key holds and no attestation.
 async fn checked_naming(
     name: &str,
     keys: Vec<Signer>,
+) -> Option<Result<Vec<Vouch>, Box<crate::error::Problem>>> {
+    let registry = Registered::bundling(
+        Ok(vec![lemonfiber_ports::registry::Offered {
+            payload: "not a signing document".to_owned(),
+            signature: vec![1, 2, 3],
+            certified: None,
+        }]),
+        Ok(Vec::new()),
+    );
+    checked_against(name, keys, registry).await
+}
+
+/// What checking that manifest came to, vouched for by an entry naming `keys`, against
+/// `registry`.
+async fn checked_against(
+    name: &str,
+    keys: Vec<Signer>,
+    registry: std::sync::Arc<Registered>,
 ) -> Option<Result<Vec<Vouch>, Box<crate::error::Problem>>> {
     let manifest = manifest()?;
     let entry = entry(keys);
@@ -197,14 +206,7 @@ async fn checked_naming(
         entry: &entry,
         signed: "the lemonfiber-plugins catalogue key",
     };
-    let ctx = crate::app::fixtures::ctx_at(name).with_registry(
-        lemonfiber_fixtures::registered::Registered::offering(Ok(vec![
-            lemonfiber_ports::registry::Offered {
-                payload: "not a signing document".to_owned(),
-                signature: vec![1, 2, 3],
-            },
-        ])),
-    );
+    let ctx = crate::app::fixtures::ctx_at(name).with_registry(registry);
     Some(checked(&ctx, &manifest, Some(&from(&vouched)), &[]).await)
 }
 
@@ -233,7 +235,8 @@ async fn a_signature_no_named_key_holds_refuses_the_install() {
 }
 
 #[tokio::test]
-async fn a_signature_no_named_key_holds_beside_a_named_identity_establishes_nothing() {
+async fn a_signature_no_named_key_holds_beside_an_identity_with_no_attestation_refuses_the_install()
+{
     let checked = checked_naming(
         "signing-identity",
         vec![
@@ -244,6 +247,34 @@ async fn a_signature_no_named_key_holds_beside_a_named_identity_establishes_noth
         ],
     )
     .await;
+
+    assert_eq!(
+        checked.and_then(Result::err).map(|problem| problem.code),
+        Some(crate::error::codes::plugin::UNSIGNED_AS_NAMED)
+    );
+}
+
+#[tokio::test]
+async fn an_attestation_no_named_identity_holds_refuses_the_install_naming_why() {
+    let registry = Registered::bundling(Ok(Vec::new()), Ok(vec!["not a bundle".to_owned()]));
+
+    let checked = checked_against("signing-attested", vec![identity()], registry).await;
+
+    let refused = checked.and_then(Result::err);
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::plugin::UNSIGNED_AS_NAMED)
+    );
+    assert!(refused
+        .and_then(|problem| problem.detail)
+        .is_some_and(|detail| detail.contains("attestation 0 as komga's catalogue key 1")));
+}
+
+#[tokio::test]
+async fn an_identity_named_for_an_image_with_no_attestation_leaves_it_unproven() {
+    let registry = Registered::bundling(Ok(Vec::new()), Ok(Vec::new()));
+
+    let checked = checked_against("signing-unattested", vec![identity()], registry).await;
 
     let held = checked.and_then(Result::ok).map(|images| {
         images
@@ -268,19 +299,4 @@ async fn a_named_key_lemonfiber_does_not_read_refuses_the_install_before_any_ima
         checked.and_then(Result::err).map(|problem| problem.code),
         Some(crate::error::codes::plugin::NAMED_KEY_UNREADABLE)
     );
-}
-
-#[test]
-fn what_was_not_refused_is_left_as_it_was_beside_a_named_identity() {
-    let signed = Vouch {
-        service: "komga".to_owned(),
-        image: "docker.io/gotson/komga".to_owned(),
-        digest: "sha256:4f53".to_owned(),
-        held: Provenance::Signed {
-            by: "komga's catalogue key 1".to_owned(),
-        },
-        built_on: None,
-    };
-
-    assert_eq!(unchecked(signed.clone()), signed);
 }

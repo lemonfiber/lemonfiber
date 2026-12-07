@@ -28,6 +28,7 @@ fn what_is_offered_is_the_bytes_and_nothing_read_out_of_them() {
     let offered = Offered {
         payload: "{}".to_owned(),
         signature: vec![1, 2, 3],
+        certified: None,
     };
     assert_eq!(offered.payload, "{}");
     assert_eq!(offered.signature, vec![1, 2, 3]);

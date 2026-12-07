@@ -1,6 +1,6 @@
 //! The digest a test says a registry publishes a tag at, the commit its image says it was
-//! built from and the build provenance beside it, and every tag and image a run asked it
-//! about.
+//! built from, the build provenance and Sigstore bundles beside it, and every tag and image
+//! a run asked it about.
 
 use std::sync::{Arc, Mutex};
 
@@ -16,13 +16,14 @@ pub const REVISION: &str = "5d8f2b0c4e6a1f3d9b7c2e8a0f4d6b1c3e5a7f9d";
 pub const ELSEWHERE: &str = "0f4d6b1c3e5a7f9d5d8f2b0c4e6a1f3d9b7c2e8a";
 
 /// A registry publishing every tag at one digest, or none, or out of reach, its images
-/// saying they were built from one commit, offering the signatures and build provenance
-/// it was given and recording each tag and image it is asked about.
+/// saying they were built from one commit, offering the signatures, build provenance and
+/// Sigstore bundles it was given and recording each tag and image it is asked about.
 pub struct Registered {
     publishing: Result<Option<String>, String>,
     revising: Result<Option<String>, String>,
     signing: Result<Vec<Offered>, Unanswerable>,
     building: Result<Built, String>,
+    bundling: Result<Vec<String>, String>,
     asked: Mutex<Vec<Tagged>>,
     inspected: Mutex<Vec<Image>>,
 }
@@ -81,6 +82,20 @@ impl Registered {
         })
     }
 
+    /// A registry publishing nothing under any tag, answering every image's signatures with
+    /// `signing` and its Sigstore bundles with `bundling`: what it lists, or the reason the
+    /// question did not reach it.
+    #[must_use]
+    pub fn bundling(
+        signing: Result<Vec<Offered>, Unanswerable>,
+        bundling: Result<Vec<String>, &str>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            bundling: bundling.map_err(str::to_owned),
+            ..Self::unbuilt(Ok(None), Ok(None), signing)
+        })
+    }
+
     fn shared(
         publishing: Result<Option<String>, String>,
         revising: Result<Option<String>, String>,
@@ -99,6 +114,7 @@ impl Registered {
             revising,
             signing,
             building: Ok(Built::default()),
+            bundling: Ok(Vec::new()),
             asked: Mutex::new(Vec::new()),
             inspected: Mutex::new(Vec::new()),
         }
@@ -139,6 +155,12 @@ impl Registry for Registered {
 
     async fn built(&self, image: &Image) -> Result<Built, Unanswerable> {
         self.building
+            .clone()
+            .map_err(|reason| Unanswerable::about(image, &reason))
+    }
+
+    async fn attestations(&self, image: &Image) -> Result<Vec<String>, Unanswerable> {
+        self.bundling
             .clone()
             .map_err(|reason| Unanswerable::about(image, &reason))
     }
