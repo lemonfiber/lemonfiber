@@ -50,7 +50,10 @@ pub(super) async fn executed(
         .map_err(|error| refused_exec(error, container))?;
 
     let started = docker
-        .start_exec(&created.id, None)
+        .start_exec(
+            &created.id,
+            Some(bollard::exec::StartExecOptions::default()),
+        )
         .await
         .map_err(|error| daemon.refused(&error))?;
 

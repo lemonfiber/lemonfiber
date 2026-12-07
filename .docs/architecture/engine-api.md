@@ -98,20 +98,17 @@ The failure is deliberately **not** remembered. A daemon being down is a
 condition that ends, and an adapter that cached the first refusal would keep
 reporting it long after Docker Desktop finished starting.
 
-### What version negotiation actually buys, today
+### What version negotiation settles
 
-`negotiate_version` asks the daemon for its API version. In `bollard` 0.21 the
-result does not reach the wire: the request URI is built as
-`…/v1.44/containers/json` and then passed through `Url::join("/containers/json")`,
-and joining an absolute path **replaces** the path rather than extending it. Every
-request therefore goes out unversioned.
-
-That is harmless — an unversioned path gets the daemon's own default, which is
-the most compatible thing that could happen — and it is not what the code
-appears to do, which is why it is written down here. The call is kept because it
-is also the cheapest liveness check available: it turns "the engine is not
-there" into a clean `Unreachable` at the first call rather than a decode failure
-somewhere further in.
+`negotiate_version` asks the daemon for its API version and pins the lower of
+that and the newest version `bollard` knows. Every later request carries it as
+the `/vX.Y` path prefix, so an older daemon is asked in a version it speaks and
+a newer one in the version the generated shapes were written for. The call is
+also the cheapest liveness check available: it turns "the engine is not there"
+into a clean `Unreachable` at the first call rather than a decode failure
+somewhere further in. The fake engine in the adapter's tests claims a version
+other than the one compiled in, and a test holds every request after the
+version call to the claimed one.
 
 ## Correlation, and what the summary does not carry
 

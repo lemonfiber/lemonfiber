@@ -187,18 +187,19 @@ async fn the_engine_s_own_api_version_is_agreed_before_anything_is_asked_of_it()
     // sixty times a minute.
     let _ = daemon.list("lemonfiber").await;
 
-    let asked = engine.asked_for();
+    let asked = engine.asked_as_sent();
+    let at = format!("/v{}/", fake::CLAIMED_VERSION);
     assert_eq!(
         (
             asked.first().map(|path| path.contains("version")),
             asked.iter().filter(|path| path.contains("version")).count(),
             asked
                 .iter()
-                .filter(|path| path.contains("containers/json"))
+                .filter(|path| path.starts_with(&format!("{at}containers/json")))
                 .count(),
         ),
         (Some(true), 1, 2),
-        "the version is settled first, and settled once: {asked:?}"
+        "the version is settled first, settled once, and every later request is made at it: {asked:?}"
     );
     engine.stop().await;
 }

@@ -195,8 +195,20 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Every route this engine was asked for, in order.
+    /// Every route this engine was asked for, in order, without the API version it was asked at.
     pub fn asked_for(&mut self) -> Vec<String> {
+        let at = format!("/v{CLAIMED_VERSION}/");
+        self.asked_as_sent()
+            .into_iter()
+            .map(|path| match path.strip_prefix(at.as_str()) {
+                Some(rest) => format!("/{rest}"),
+                None => path,
+            })
+            .collect()
+    }
+
+    /// Every path this engine was asked for, in order, as it arrived.
+    pub fn asked_as_sent(&mut self) -> Vec<String> {
         let mut seen = Vec::new();
         while let Ok(path) = self.asked.try_recv() {
             seen.push(path);
