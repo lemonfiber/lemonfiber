@@ -192,9 +192,7 @@ async fn a_signature_no_named_key_holds_refuses_the_install() {
     .await;
 
     assert_eq!(
-        checked
-            .and_then(|one| one.err())
-            .map(|problem| problem.code),
+        checked.and_then(Result::err).map(|problem| problem.code),
         Some(crate::error::codes::plugin::UNSIGNED_AS_NAMED)
     );
 }
@@ -232,9 +230,7 @@ async fn a_named_key_lemonfiber_does_not_read_refuses_the_install_before_any_ima
     .await;
 
     assert_eq!(
-        checked
-            .and_then(|one| one.err())
-            .map(|problem| problem.code),
+        checked.and_then(Result::err).map(|problem| problem.code),
         Some(crate::error::codes::plugin::NAMED_KEY_UNREADABLE)
     );
 }
