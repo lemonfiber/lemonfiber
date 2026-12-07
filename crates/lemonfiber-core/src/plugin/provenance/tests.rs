@@ -491,3 +491,12 @@ async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
 
     assert_eq!(read, Some(vec!["unproven"]));
 }
+
+#[test]
+fn what_a_signed_image_rests_on_is_the_key_it_verified_against() {
+    let signed = Provenance::Signed {
+        by: "komga's catalogue key 1".to_owned(),
+    };
+
+    assert_eq!(signed.why(), "komga's catalogue key 1");
+}
