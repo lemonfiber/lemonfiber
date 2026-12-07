@@ -58,6 +58,32 @@ pub struct Pinned {
     /// for a plugin installed through the plugin path; the stack carries an assembled
     /// one's.
     pub files: &'static [(&'static str, &'static [u8])],
+    /// The keys its services' images are signed with, as its pin names them.
+    pub keys: &'static [Key],
+}
+
+/// One key a pin names for the image one of its plugin's services runs: a P-256 public key,
+/// or a Sigstore keyless identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Key {
+    /// The service whose image it signs.
+    pub service: &'static str,
+    /// What it names.
+    pub signer: Signer,
+}
+
+/// What one key names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signer {
+    /// A public key, as SPKI PEM.
+    Pem(&'static str),
+    /// A Sigstore keyless identity.
+    Identity {
+        /// The OIDC issuer.
+        issuer: &'static str,
+        /// The subject the certificate names.
+        subject: &'static str,
+    },
 }
 
 /// Whether the bundle assembles a part into the stack or installs it through the plugin

@@ -1,4 +1,4 @@
-use super::{outermost_missing, pinned, taken_away, written};
+use super::{keyed, outermost_missing, pinned, taken_away, written};
 
 #[test]
 fn only_a_plugin_the_bundle_installs_or_offers_is_read_from_this_build() {
@@ -62,4 +62,39 @@ fn a_checkout_goes_with_the_directories_it_made_and_no_other() {
     taken_away(&into, &outermost);
     assert!(!into.exists());
     assert!(beside.is_dir());
+}
+
+#[test]
+fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service() {
+    let identity = lemonfiber_bundled::Key {
+        service: "fence",
+        signer: lemonfiber_bundled::Signer::Identity {
+            issuer: "https://token.actions.githubusercontent.com",
+            subject: "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@f1e8607823e36a986e7f6eb2a9a1482d3016eed0",
+        },
+    };
+    let pem = lemonfiber_bundled::Key {
+        service: "seerr",
+        signer: lemonfiber_bundled::Signer::Pem("-----BEGIN PUBLIC KEY-----"),
+    };
+
+    assert_eq!(
+        keyed(&identity),
+        crate::plugin::Keyed {
+            service: "fence".to_owned(),
+            signer: crate::plugin::Signer::Identity {
+                issuer: "https://token.actions.githubusercontent.com".to_owned(),
+                subject: "https://github.com/lemonfiber/spec/.github/workflows/rust-service-release.yml@f1e8607823e36a986e7f6eb2a9a1482d3016eed0".to_owned(),
+            },
+        }
+    );
+    assert_eq!(
+        keyed(&pem),
+        crate::plugin::Keyed {
+            service: "seerr".to_owned(),
+            signer: crate::plugin::Signer::Pem {
+                pem: "-----BEGIN PUBLIC KEY-----".to_owned(),
+            },
+        }
+    );
 }

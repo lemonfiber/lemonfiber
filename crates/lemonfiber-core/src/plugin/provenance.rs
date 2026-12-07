@@ -23,8 +23,8 @@
 //!
 //! **Asked by `lemonfiber plugin provenance` and by every install.** The read is asked
 //! against the keys an operator names on the command line; an install, against the keys
-//! the catalogue's verified index names for the plugin, and refuses where an image's
-//! signature holds against none of them.
+//! named for each image — by the catalogue's verified index, the bundle's pin, or else the
+//! operator — and refuses where an image's signature holds against none of them.
 
 use lemonfiber_ports::registry::{Image, Offered, Unanswerable};
 use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
@@ -116,8 +116,7 @@ pub struct Key {
     point: Vec<u8>,
 }
 
-/// Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin
-/// carries it.
+/// Who a plugin's images are named as signed by: a key or a keyless identity.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Signer {
@@ -159,6 +158,26 @@ impl Signer {
             }),
         }
     }
+}
+
+/// Who the image one service of a plugin runs is named as signed by, as a catalogue entry
+/// or a bundle pin carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Keyed {
+    /// The id of the service whose image it signs.
+    pub service: String,
+    /// Who signs it.
+    #[serde(flatten)]
+    pub signer: Signer,
+}
+
+/// The keys and keyless identities one image is checked against.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Named {
+    /// The keys, read.
+    pub keys: Vec<Key>,
+    /// The keyless identities.
+    pub identities: Vec<Identity>,
 }
 
 /// A key that could not be read.
@@ -340,35 +359,41 @@ fn either(one: Provenance, other: Provenance) -> Provenance {
     }
 }
 
-/// What each image `manifest` pins is vouched for by `keys` and `identities`: its
-/// signatures asked of the registry, and its Sigstore attestations where an identity is
-/// named.
+/// What each image `manifest` pins is vouched for by those `named` for the service that
+/// runs it, none for a service nobody is named for: its signatures asked of the registry,
+/// and its Sigstore attestations where an identity is named.
 pub async fn signed_by(
     manifest: &lemonfiber_plugin::Manifest,
-    (keys, identities): (&[Key], &[Identity]),
+    named: &std::collections::BTreeMap<String, Named>,
     asking: &dyn lemonfiber_ports::registry::Registry,
 ) -> Vec<Vouch> {
+    let nobody = Named::default();
     let mut images = Vec::new();
     for service in &manifest.services {
-        images.push(vouch(service, (keys, identities), asking).await);
+        let named = named.get(&service.id).unwrap_or(&nobody);
+        images.push(vouch(service, named, asking).await);
     }
     images
 }
 
-/// What one service's image is vouched for by `keys` and `identities`.
+/// What one service's image is vouched for by those `named` for it.
 async fn vouch(
     service: &lemonfiber_plugin::Service,
-    (keys, identities): (&[Key], &[Identity]),
+    named: &Named,
     asking: &dyn lemonfiber_ports::registry::Registry,
 ) -> Vouch {
     let image = Image::new(&service.image, &service.digest);
     let signatures = asking.signatures(&image).await;
-    let signed = held(&image, &signatures, keys);
-    let held = if identities.is_empty() {
+    let signed = held(&image, &signatures, &named.keys);
+    let held = if named.identities.is_empty() {
         signed
     } else {
-        let certified = certified_by(&image, &signatures, identities);
-        let attested = attested_by(&image, &asking.attestations(&image).await, identities);
+        let certified = certified_by(&image, &signatures, &named.identities);
+        let attested = attested_by(
+            &image,
+            &asking.attestations(&image).await,
+            &named.identities,
+        );
         either(either(signed, certified), attested)
     };
     Vouch {
@@ -449,9 +474,13 @@ pub async fn vouched(
     keys: &[Key],
     asking: &dyn lemonfiber_ports::registry::Registry,
 ) -> Vouched {
+    let named = Named {
+        keys: keys.to_vec(),
+        identities: Vec::new(),
+    };
     let mut images = Vec::new();
     for service in &manifest.services {
-        let mut one = vouch(service, (keys, &[]), asking).await;
+        let mut one = vouch(service, &named, asking).await;
         if let Some(built_on) = &service.built_on {
             let image = Image::new(&service.image, &service.digest);
             one.built_on = Some(based(&service.id, built_on, &asking.built(&image).await));

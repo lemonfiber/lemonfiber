@@ -88,9 +88,10 @@ pub struct Entry {
     /// What the household is without it.
     #[serde(default)]
     pub without_it: Option<String>,
-    /// Who its pinned images are signed by; none where its entry names none.
+    /// Who each of its pinned images is signed by, named for the service that runs it;
+    /// none where its entry names none.
     #[serde(default)]
-    pub keys: Vec<super::provenance::Signer>,
+    pub keys: Vec<super::provenance::Keyed>,
 }
 
 impl Index {

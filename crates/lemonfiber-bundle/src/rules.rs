@@ -263,6 +263,9 @@ fn pinned(pin: &Pin, broken: &mut Vec<String>) {
             ));
         }
     }
+    for (at, key) in pin.key.iter().enumerate() {
+        keyed(id, at + 1, key, broken);
+    }
     let mut seen = BTreeSet::new();
     for capability in &pin.fills {
         if capability.trim().is_empty() || !seen.insert(capability) {
@@ -270,6 +273,23 @@ fn pinned(pin: &Pin, broken: &mut Vec<String>) {
                 "plugin {id}.fills names {capability:?} empty or twice"
             ));
         }
+    }
+}
+
+/// Every rule the `number`th key of plugin `id`'s pin breaks: naming no service, or being
+/// neither a PEM key alone nor an https issuer and a subject.
+fn keyed(id: &str, number: usize, key: &crate::Key, broken: &mut Vec<String>) {
+    let at = format!("plugin {id}.key {number}");
+    if !is_id(&key.service) {
+        broken.push(format!("{at} names no service by its id"));
+    }
+    match key.signing() {
+        Some(crate::Signing::Pem(pem)) if pem.contains("-----BEGIN PUBLIC KEY-----") => {}
+        Some(crate::Signing::Identity { issuer, subject })
+            if issuer.starts_with(SECURE) && !subject.trim().is_empty() => {}
+        _ => broken.push(format!(
+            "{at} is neither a PEM public key alone nor an https issuer and a subject"
+        )),
     }
 }
 
@@ -281,11 +301,29 @@ pub(crate) fn manifested(pin: &Pin, manifest: &str, at: &str, broken: &mut Vec<S
             "{at} does not match plugin {id}.manifest: the copy is not the pinned manifest"
         ));
     }
-    let names = toml::from_str::<toml::Table>(manifest)
-        .ok()
-        .and_then(|table| table.get("plugin")?.get("id")?.as_str().map(str::to_owned));
-    if names.as_deref() != Some(id.as_str()) {
+    let table = toml::from_str::<toml::Table>(manifest).ok();
+    let names = table
+        .as_ref()
+        .and_then(|table| table.get("plugin")?.get("id")?.as_str());
+    if names != Some(id.as_str()) {
         broken.push(format!("{at} is not the manifest of plugin {id}"));
+    }
+    let services: BTreeSet<&str> = table
+        .as_ref()
+        .and_then(|table| table.get("service")?.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|service| service.get("id")?.as_str())
+        .collect();
+    for key in pin
+        .key
+        .iter()
+        .filter(|key| !services.contains(key.service.as_str()))
+    {
+        broken.push(format!(
+            "plugin {id} names a key for service {}, which {at} does not declare",
+            key.service
+        ));
     }
 }
 
