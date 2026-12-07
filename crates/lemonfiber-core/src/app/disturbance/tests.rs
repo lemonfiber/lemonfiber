@@ -104,6 +104,7 @@ fn removing_or_updating_a_plugin_takes_something_away_and_installing_one_does_no
     });
     assert_eq!(of(&removing, WAITED), Some(Disturbance::Bounded(GRACE)));
     let updating = Command::Plugins(Asked::Update {
+        signers: Vec::new(),
         plugin: "komga".to_owned(),
         source: crate::plugin::Source::Path(std::path::PathBuf::from("komga")),
         consent: crate::app::plugins::Consent::default(),
@@ -116,6 +117,7 @@ fn removing_or_updating_a_plugin_takes_something_away_and_installing_one_does_no
 
     for quiet in [
         Command::Plugins(Asked::Install {
+            signers: Vec::new(),
             source: crate::plugin::Source::Path(std::path::PathBuf::from("komga")),
             consent: crate::app::plugins::Consent::default(),
         }),

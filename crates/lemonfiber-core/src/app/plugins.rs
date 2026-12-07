@@ -64,6 +64,8 @@ mod standing;
 mod fetching;
 // Installing a plugin the bundle installs: its tree read from this build, nothing fetched.
 mod embedding;
+mod errand;
+use errand::Errand;
 // The parts the bundle installs that this stack still runs as its own service.
 pub(crate) mod moving_in;
 // Git as it is run against a stranger's repository: one configuration, one deadline.
@@ -127,14 +129,19 @@ pub use refusals::REFUSALS;
 pub enum Asked {
     /// Install the plugin at this source, and record what that decided.
     ///
-    /// The source is the operator's, and beside the yes it is the only argument: what
-    /// an install writes is settled by the manifest rather than chosen at the command
-    /// line, so there is no flag by which an operator could be talked into installing
-    /// something on terms the manifest did not declare.
+    /// The source is the operator's, and beside the yes and who they name as signing
+    /// its images it is the only argument: what an install writes is settled by the
+    /// manifest rather than chosen at the command line, so there is no flag by which an
+    /// operator could be talked into installing something on terms the manifest did not
+    /// declare.
     Install {
         /// The plugin's source: its name in the catalogue, its directory, the
         /// `plugin.toml` inside it, or a git repository at a revision.
         source: crate::plugin::Source,
+        /// Who the operator names as signing the plugin's images, checked for a source
+        /// they name and never applied to a plugin named from the catalogue or the
+        /// bundle.
+        signers: Vec<crate::plugin::Signer>,
         /// The offer this answers and the pairs approved beside it, or nothing for the
         /// reading.
         consent: Consent,
@@ -163,6 +170,8 @@ pub enum Asked {
         plugin: String,
         /// The new version's source, any the install takes.
         source: crate::plugin::Source,
+        /// Who the operator names as signing its images, as an install takes them.
+        signers: Vec<crate::plugin::Signer>,
         /// The offer this answers and the pairs approved beside it, or nothing for the
         /// reading.
         consent: Consent,
@@ -186,18 +195,6 @@ pub enum Asked {
         /// The offer this answers, the pairs approved beside it and the values given for
         /// its inputs, or nothing for the reading. All of it is this run's alone.
         consent: Consent,
-    },
-}
-
-/// What a source is read for, once it is a directory this run can read.
-#[derive(Debug, Clone, Copy)]
-pub(super) enum Errand<'a> {
-    /// Installing it.
-    Install,
-    /// Putting it on in place of the version of this plugin installed now.
-    Update {
-        /// The plugin's id, which the source has to hold.
-        plugin: &'a str,
     },
 }
 
@@ -275,8 +272,19 @@ async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
         // Boxed, because each carries a whole install's worth of state across its awaits
         // — the stack's checks read twice, a reversal, a record — and every command the
         // dispatcher runs would otherwise be as large as the one that installs.
-        Asked::Install { source, consent } => {
-            Box::pin(sourced(ctx, held, source, Errand::Install, consent)).await
+        Asked::Install {
+            source,
+            signers,
+            consent,
+        } => {
+            Box::pin(sourced(
+                ctx,
+                held,
+                source,
+                Errand::Install { signers },
+                consent,
+            ))
+            .await
         }
         Asked::Remove { plugin, consent } => {
             Box::pin(removing::remove(ctx, held, plugin, consent)).await
@@ -292,13 +300,14 @@ async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
         Asked::Update {
             plugin,
             source,
+            signers,
             consent,
         } => {
             Box::pin(sourced(
                 ctx,
                 held,
                 source,
-                Errand::Update { plugin },
+                Errand::Update { plugin, signers },
                 consent,
             ))
             .await
@@ -307,7 +316,8 @@ async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
 }
 
 /// Read a source for an errand: a directory as it is, a repository fetched at one
-/// commit, and a name resolved through the catalogue's verified index.
+/// commit, and a name resolved through the catalogue's verified index or the bundle,
+/// with none of the signers the operator named.
 async fn sourced(
     ctx: &Ctx,
     held: Register,
@@ -327,10 +337,15 @@ async fn sourced(
             };
             Box::pin(fetching::fetched(ctx, held, &fetching, errand, consent)).await
         }
-        crate::plugin::Source::Name(name) => match embedding::pinned(name) {
-            Some(pinned) => Box::pin(embedding::embedded(ctx, held, pinned, errand, consent)).await,
-            None => Box::pin(cataloguing::resolved(ctx, held, name, errand, consent)).await,
-        },
+        crate::plugin::Source::Name(name) => {
+            let errand = errand.unsigned();
+            match embedding::pinned(name) {
+                Some(pinned) => {
+                    Box::pin(embedding::embedded(ctx, held, pinned, errand, consent)).await
+                }
+                None => Box::pin(cataloguing::resolved(ctx, held, name, errand, consent)).await,
+            }
+        }
     }
 }
 
@@ -343,10 +358,16 @@ async fn carried(
     errand: Errand<'_>,
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
+    let signers = errand.signers();
     match errand {
-        Errand::Install => Box::pin(installing::install(ctx, held, path, from, consent)).await,
-        Errand::Update { plugin } => {
-            Box::pin(updating::update(ctx, held, plugin, path, from, consent)).await
+        Errand::Install { .. } => {
+            Box::pin(installing::install(ctx, held, path, from, signers, consent)).await
+        }
+        Errand::Update { plugin, .. } => {
+            Box::pin(updating::update(
+                ctx, held, plugin, path, from, signers, consent,
+            ))
+            .await
         }
     }
 }

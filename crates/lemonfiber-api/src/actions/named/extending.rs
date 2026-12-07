@@ -48,6 +48,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         plugin,
         recipe,
         source,
+        signers,
         credential,
         capability,
         service,
@@ -95,11 +96,13 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     let asked = match action {
         "plugin-install" => Asked::Install {
             source: source.ok_or_else(|| needs("source"))?,
+            signers,
             consent,
         },
         "plugin-update" => Asked::Update {
             plugin: plugin.ok_or_else(|| needs("plugin"))?,
             source: source.ok_or_else(|| needs("source"))?,
+            signers,
             consent,
         },
         "plugin-prove" => Asked::Prove {

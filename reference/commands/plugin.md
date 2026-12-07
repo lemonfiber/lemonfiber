@@ -366,6 +366,9 @@ Options:
       --input <NAME=VALUE>
           A value a recipe asks for, written as its name, `=`, and the value. Once for each. At a terminal, a value a recipe asks for and was not given here is asked for, a secret without it showing as it is typed
 
+      --key <PEM>
+          A PEM public key the plugin's images are signed with, checked for a source you name and never for a plugin named from the catalogue or the bundle. Once for each. Without one, every image of a source you name is installed unproven
+
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 
@@ -617,6 +620,9 @@ Options:
 
       --input <NAME=VALUE>
           A value a recipe asks for, written as its name, `=`, and the value. Once for each. At a terminal, a value a recipe asks for and was not given here is asked for, a secret without it showing as it is typed
+
+      --key <PEM>
+          A PEM public key the plugin's images are signed with, checked for a source you name and never for a plugin named from the catalogue or the bundle. Once for each. Without one, every image of a source you name is installed unproven
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one

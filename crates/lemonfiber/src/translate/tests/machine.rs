@@ -401,12 +401,14 @@ fn the_words_about_this_machine_become_commands() {
     };
     assert_eq!(
         door(lemonfiber::cli::PluginCommand::Install {
+            keys: Vec::new(),
             source: "/srv/komga".to_owned(),
             offer: Some("1a2b3c4d".to_owned()),
             approved: vec!["token@metadata.example.org".to_owned()],
             inputs: Vec::new(),
         }),
         Some(Command::Plugins(plugins::Asked::Install {
+            signers: Vec::new(),
             source: lemonfiber_core::plugin::Source::Path(std::path::PathBuf::from("/srv/komga")),
             consent: consent(Some("1a2b3c4d"), &["token@metadata.example.org"]),
         }))
@@ -463,6 +465,7 @@ fn the_words_about_this_machine_become_commands() {
     );
     assert_eq!(
         door(lemonfiber::cli::PluginCommand::Update {
+            keys: Vec::new(),
             plugin: "komga".to_owned(),
             source: "https://example.org/komga@v2".to_owned(),
             offer: Some("1a2b3c4d".to_owned()),
@@ -470,6 +473,7 @@ fn the_words_about_this_machine_become_commands() {
             inputs: Vec::new(),
         }),
         Some(Command::Plugins(plugins::Asked::Update {
+            signers: Vec::new(),
             plugin: "komga".to_owned(),
             source: lemonfiber_core::plugin::Source::named("https://example.org/komga@v2"),
             consent: consent(Some("1a2b3c4d"), &[]),
@@ -483,6 +487,7 @@ fn the_words_about_this_machine_become_commands() {
 #[test]
 fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
     let install = |inputs: &[&str]| lemonfiber::cli::PluginCommand::Install {
+        keys: Vec::new(),
         source: "/srv/komga".to_owned(),
         offer: None,
         approved: Vec::new(),
@@ -506,6 +511,7 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
         Err(crate::exit::USAGE)
     ));
     let update = lemonfiber::cli::PluginCommand::Update {
+        keys: Vec::new(),
         plugin: "komga".to_owned(),
         source: "/srv/komga".to_owned(),
         offer: None,
@@ -607,4 +613,36 @@ fn a_pause_and_a_resume_each_reach_every_download_client() {
             offer: Some("1a2b3c4d".to_owned()),
         })
     );
+}
+
+/// A key named with `--key` is carried as the PEM its file holds, and one that cannot be
+/// read is a usage error.
+#[test]
+fn a_key_named_is_carried_as_the_pem_its_file_holds_and_an_unreadable_one_refused() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("translate-key");
+    let held = scratch.join("komga.pem");
+    let pem = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n";
+    let _ = std::fs::write(&held, pem);
+    let install = |keys: Vec<std::path::PathBuf>| lemonfiber::cli::PluginCommand::Install {
+        keys,
+        source: "/srv/komga".to_owned(),
+        offer: None,
+        approved: Vec::new(),
+        inputs: Vec::new(),
+    };
+
+    let carried = match door(install(vec![held])) {
+        Some(Command::Plugins(plugins::Asked::Install { signers, .. })) => signers,
+        _ => Vec::new(),
+    };
+    assert_eq!(
+        carried,
+        vec![lemonfiber_core::plugin::Signer::Pem {
+            pem: pem.to_owned()
+        }]
+    );
+    assert!(matches!(
+        super::super::plugin(install(vec![scratch.join("absent.pem")])),
+        Err(crate::exit::USAGE)
+    ));
 }

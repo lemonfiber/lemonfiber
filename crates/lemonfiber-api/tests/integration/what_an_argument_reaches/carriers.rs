@@ -23,8 +23,8 @@ use lemonfiber_core::uninstall::Tier;
 mod plugins;
 use plugins::{
     carries_approved, carries_credential, carries_inputs, carries_plugin, carries_recipe,
-    carries_source, give_approved, give_credential, give_inputs, give_plugin, give_recipe,
-    give_source,
+    carries_signers, carries_source, give_approved, give_credential, give_inputs, give_plugin,
+    give_recipe, give_signers, give_source,
 };
 
 mod holding;
@@ -658,7 +658,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 66] = [
+pub(super) const SWEEPS: [Sweep; 67] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -701,6 +701,7 @@ pub(super) const SWEEPS: [Sweep; 66] = [
     ("credential", give_credential, carries_credential),
     ("recipe", give_recipe, carries_recipe),
     ("source", give_source, carries_source),
+    ("signers", give_signers, carries_signers),
     ("approved", give_approved, carries_approved),
     ("inputs", give_inputs, carries_inputs),
     ("tier", give_tier, carries_tier),

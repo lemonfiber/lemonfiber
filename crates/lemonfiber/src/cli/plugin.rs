@@ -84,6 +84,11 @@ pub enum PluginCommand {
         /// for, a secret without it showing as it is typed.
         #[arg(long = "input", value_name = "NAME=VALUE")]
         inputs: Vec<String>,
+        /// A PEM public key the plugin's images are signed with, checked for a source you
+        /// name and never for a plugin named from the catalogue or the bundle. Once for
+        /// each. Without one, every image of a source you name is installed unproven.
+        #[arg(long = "key", value_name = "PEM")]
+        keys: Vec<std::path::PathBuf>,
     },
     /// Say what is installed, and what each plugin is doing.
     ///
@@ -218,6 +223,11 @@ pub enum PluginCommand {
         /// for, a secret without it showing as it is typed.
         #[arg(long = "input", value_name = "NAME=VALUE")]
         inputs: Vec<String>,
+        /// A PEM public key the plugin's images are signed with, checked for a source you
+        /// name and never for a plugin named from the catalogue or the bundle. Once for
+        /// each. Without one, every image of a source you name is installed unproven.
+        #[arg(long = "key", value_name = "PEM")]
+        keys: Vec<std::path::PathBuf>,
     },
 }
 

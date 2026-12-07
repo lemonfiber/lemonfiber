@@ -557,10 +557,12 @@ fn taught_to_report() -> Vec<Command> {
         Command::Setup(SetupAction::Apply),
         Command::Backup { service: None },
         Command::Plugins(plugins::Asked::Install {
+            signers: Vec::new(),
             source: crate::plugin::Source::Path(std::path::PathBuf::from("/srv/komga")),
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Update {
+            signers: Vec::new(),
             plugin: "komga".to_owned(),
             source: crate::plugin::Source::Path(std::path::PathBuf::from("komga")),
             consent: plugins::Consent::default(),

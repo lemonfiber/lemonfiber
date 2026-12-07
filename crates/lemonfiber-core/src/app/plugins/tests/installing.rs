@@ -529,10 +529,7 @@ async fn the_reading_says_where_a_plugin_came_from_when_and_what_it_stands_in_fo
 async fn an_install_answering_a_reading_that_moved_writes_nothing() {
     let ctx = ctx("install-moved");
     let plugin = source("install-moved", MANIFEST);
-    let asked = Asked::Install {
-        source: crate::plugin::Source::Path(plugin.to_path_buf()),
-        consent: stale(),
-    };
+    let asked = super::install(crate::plugin::Source::Path(plugin.to_path_buf()), stale());
     let (code, said) = refused(plugins(&ctx, &asked).await);
     assert_eq!(code, "PLUGIN-25");
     assert!(said.contains("the plugin"), "it names what moved: {said}");
@@ -546,10 +543,7 @@ async fn an_install_answering_a_reading_that_moved_writes_nothing() {
 async fn an_install_whose_source_was_rewritten_after_the_reading_is_refused() {
     let ctx = ctx("install-rewritten");
     let at = source("install-rewritten", MANIFEST);
-    let asked = |consent| Asked::Install {
-        source: crate::plugin::Source::Path(at.to_path_buf()),
-        consent,
-    };
+    let asked = |consent| super::install(crate::plugin::Source::Path(at.to_path_buf()), consent);
     let reading = plugins(&ctx, &asked(crate::app::plugins::Consent::default())).await;
     let offer = reading.ok().and_then(|reading| reading.agreement);
     assert!(offer.is_some(), "the reading named its offer");
@@ -700,10 +694,10 @@ async fn a_plugin_carrying_a_pinned_id_from_a_path_is_refused_naming_it_and_writ
             "[[service]]\nid          = \"jellyfin-reader\"",
         );
     let plugin = source("install-pinned-elsewhere", &manifest);
-    let asked = Asked::Install {
-        source: crate::plugin::Source::Path(plugin.to_path_buf()),
-        consent: crate::app::plugins::Consent::default(),
-    };
+    let asked = super::install(
+        crate::plugin::Source::Path(plugin.to_path_buf()),
+        crate::app::plugins::Consent::default(),
+    );
     let (code, said) = refused(plugins(&ctx, &asked).await);
     assert_eq!(code, crate::error::codes::plugin::ANOTHER_SOURCE.as_str());
     assert!(said.contains("jellyfin"), "{said}");
@@ -725,10 +719,10 @@ async fn a_starting_file_outside_a_declared_services_directory_is_refused_naming
             .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
         assert!(std::fs::write(file, bytes).is_ok());
     }
-    let asked = Asked::Install {
-        source: crate::plugin::Source::Path(at.to_path_buf()),
-        consent: crate::app::plugins::Consent::default(),
-    };
+    let asked = super::install(
+        crate::plugin::Source::Path(at.to_path_buf()),
+        crate::app::plugins::Consent::default(),
+    );
     let detail = plugins(&ctx, &asked)
         .await
         .err()

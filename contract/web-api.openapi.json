@@ -19974,6 +19974,42 @@
         ],
         "type": "object"
       },
+      "Signer": {
+        "anyOf": [
+          {
+            "description": "A P-256 public key, as SPKI PEM, checked by its signature alone.",
+            "properties": {
+              "pem": {
+                "description": "The key, PEM-armoured.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "pem"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A Sigstore keyless identity: the OIDC issuer and the certificate subject it\nissued to.",
+            "properties": {
+              "issuer": {
+                "description": "The OIDC issuer.",
+                "type": "string"
+              },
+              "subject": {
+                "description": "The subject the certificate names.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "issuer",
+              "subject"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin\ncarries it."
+      },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
         "properties": {
@@ -33261,6 +33297,14 @@
                       "null"
                     ]
                   },
+                  "signers": {
+                    "default": [],
+                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …}`. Checked for a\nsource the operator names, and never applied to a plugin named from the catalogue\nor the bundle.",
+                    "items": {
+                      "$ref": "#/components/schemas/Signer"
+                    },
+                    "type": "array"
+                  },
                   "source": {
                     "default": null,
                     "description": "Where a plugin comes from: its name in the catalogue, its directory on this\nmachine or the `plugin.toml` inside it, or a git repository, at a branch, tag or\ncommit named after its last `@`.",
@@ -33560,6 +33604,14 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "signers": {
+                    "default": [],
+                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …}`. Checked for a\nsource the operator names, and never applied to a plugin named from the catalogue\nor the bundle.",
+                    "items": {
+                      "$ref": "#/components/schemas/Signer"
+                    },
+                    "type": "array"
                   },
                   "source": {
                     "default": null,

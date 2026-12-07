@@ -397,6 +397,7 @@ fn act(plugin: &str, landed: bool) -> Installs {
 /// An install of `plugin` answering `agreement`, where there is one.
 fn installing(plugin: &str, agreement: Option<&str>) -> Asked {
     Asked::Install {
+        signers: Vec::new(),
         source: crate::plugin::Source::named(plugin),
         consent: crate::app::plugins::Consent {
             agreement: agreement.map(str::to_owned),

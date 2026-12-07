@@ -29,6 +29,7 @@ pub(crate) async fn from_this_build(
         ctx,
         &super::Asked::Install {
             source: crate::plugin::Source::Name(plugin.to_owned()),
+            signers: Vec::new(),
             consent,
         },
     ))
@@ -55,7 +56,7 @@ pub(crate) async fn read_after(
         ctx,
         held,
         &crate::plugin::Source::Name(plugin.to_owned()),
-        Errand::Install,
+        Errand::Install { signers: &[] },
         &Consent::default(),
     ))
     .await

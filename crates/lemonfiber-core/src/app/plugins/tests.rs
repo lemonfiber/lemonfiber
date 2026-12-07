@@ -303,9 +303,21 @@ pub(super) async fn answered(
         inputs: crate::app::plugins::Inputs::default(),
     };
     let yes = match asked {
-        Asked::Install { source, .. } => Asked::Install { source, consent },
+        Asked::Install {
+            source, signers, ..
+        } => Asked::Install {
+            signers,
+            source,
+            consent,
+        },
         Asked::Remove { plugin, .. } => Asked::Remove { plugin, consent },
-        Asked::Update { plugin, source, .. } => Asked::Update {
+        Asked::Update {
+            plugin,
+            source,
+            signers,
+            ..
+        } => Asked::Update {
+            signers,
             plugin,
             source,
             consent,
@@ -338,14 +350,23 @@ fn stale() -> super::Consent {
     }
 }
 
+/// Installing a source with no signers named.
+fn install(source: crate::plugin::Source, consent: super::Consent) -> Asked {
+    Asked::Install {
+        signers: Vec::new(),
+        source,
+        consent,
+    }
+}
+
 /// What installing that source came to.
 async fn installing(ctx: &Ctx, at: &Path) -> Result<Installs, Box<crate::error::Problem>> {
     answered(
         ctx,
-        Asked::Install {
-            source: crate::plugin::Source::Path(at.to_path_buf()),
-            consent: super::Consent::default(),
-        },
+        install(
+            crate::plugin::Source::Path(at.to_path_buf()),
+            super::Consent::default(),
+        ),
     )
     .await
 }
@@ -521,6 +542,7 @@ async fn updating(ctx: &Ctx, at: &Path) -> Result<Installs, Box<crate::error::Pr
     answered(
         ctx,
         Asked::Update {
+            signers: Vec::new(),
             plugin,
             source: crate::plugin::Source::Path(at.to_path_buf()),
             consent: super::Consent::default(),
@@ -581,7 +603,32 @@ mod removing;
 mod reproving;
 mod running;
 mod seeding;
+mod signing;
 mod speaking;
 mod standing;
 mod updating;
 mod writing;
+
+/// A name the catalogue or the bundle vouches for is read with none of the signers the
+/// operator named, and an errand keeps the plugin it updates.
+#[test]
+fn a_named_plugin_is_read_without_the_operators_signers() {
+    let named = [crate::plugin::Signer::Pem { pem: String::new() }];
+    let install = super::Errand::Install { signers: &named };
+    let update = super::Errand::Update {
+        plugin: "komga",
+        signers: &named,
+    };
+
+    assert_eq!(
+        (install.signers().len(), install.unsigned().signers().len()),
+        (1, 0)
+    );
+    assert!(matches!(
+        update.unsigned(),
+        super::Errand::Update {
+            plugin: "komga",
+            signers: []
+        }
+    ));
+}

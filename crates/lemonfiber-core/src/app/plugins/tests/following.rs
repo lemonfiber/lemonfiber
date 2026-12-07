@@ -75,10 +75,7 @@ async fn installed_with(
 ) -> Result<Installs, Box<Problem>> {
     let plugin = source(name, &reciped());
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
-    let asked = Asked::Install {
-        source: source.clone(),
-        consent: super::super::Consent::default(),
-    };
+    let asked = super::install(source.clone(), super::super::Consent::default());
     let reading = plugins(ctx, &asked).await?;
     let consent = super::super::Consent {
         agreement: reading.agreement,
@@ -90,7 +87,7 @@ async fn installed_with(
                 .collect(),
         ),
     };
-    plugins(ctx, &Asked::Install { source, consent }).await
+    plugins(ctx, &super::install(source, consent)).await
 }
 
 /// The whole of an install recipe: it runs once the install holds, carries what the
@@ -157,10 +154,7 @@ async fn installed_naming_the_secret(ctx: &Ctx, name: &str) -> Option<Installs> 
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
         ctx,
-        &Asked::Install {
-            source: source.clone(),
-            consent: super::super::Consent::default(),
-        },
+        &super::install(source.clone(), super::super::Consent::default()),
     )
     .await;
     let consent = super::super::Consent {
@@ -168,7 +162,7 @@ async fn installed_naming_the_secret(ctx: &Ctx, name: &str) -> Option<Installs> 
         approved: Vec::new(),
         inputs: super::super::Inputs::of([("claim".to_owned(), "1234".to_owned())].into()),
     };
-    report(plugins(ctx, &Asked::Install { source, consent }).await)
+    report(plugins(ctx, &super::install(source, consent)).await)
 }
 
 /// Where a service's secrets file is written.
@@ -232,17 +226,14 @@ async fn a_secret_nothing_holds_yet_leaves_its_file_there_and_empty() {
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
         &ctx,
-        &Asked::Install {
-            source: source.clone(),
-            consent: super::super::Consent::default(),
-        },
+        &super::install(source.clone(), super::super::Consent::default()),
     )
     .await;
     let consent = super::super::Consent {
         agreement: reading.ok().and_then(|one| one.agreement),
         ..super::super::Consent::default()
     };
-    assert!(report(plugins(&ctx, &Asked::Install { source, consent }).await).is_some());
+    assert!(report(plugins(&ctx, &super::install(source, consent)).await).is_some());
     let file = secrets_file(&ctx);
     let stack = stack_of(&ctx);
     let document = read(&stack.join(crate::project::FILE));
@@ -722,10 +713,7 @@ async fn an_install_asks_nothing_of_a_host_the_operator_refused() {
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
         &ctx,
-        &Asked::Install {
-            source: source.clone(),
-            consent: super::super::Consent::default(),
-        },
+        &super::install(source.clone(), super::super::Consent::default()),
     )
     .await;
     let consent = super::super::Consent {
@@ -736,7 +724,7 @@ async fn an_install_asks_nothing_of_a_host_the_operator_refused() {
             "1234".to_owned(),
         )])),
     };
-    let shown = report(plugins(&ctx, &Asked::Install { source, consent }).await);
+    let shown = report(plugins(&ctx, &super::install(source, consent)).await);
 
     let ran: Vec<(String, Came)> = shown
         .and_then(|one| one.install)

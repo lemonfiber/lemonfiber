@@ -317,6 +317,11 @@ pub(crate) const TAKEN: &[Taken] = &[
         given: |arguments| arguments.source.is_some(),
     },
     Taken {
+        name: "signers",
+        takers: TAKES_SOURCE,
+        given: |arguments| !arguments.signers.is_empty(),
+    },
+    Taken {
         name: "approved",
         takers: TAKES_APPROVALS,
         given: |arguments| !arguments.approved.is_empty(),

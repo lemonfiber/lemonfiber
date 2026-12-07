@@ -67,6 +67,7 @@ fn listed(taken: bool, value: &str) -> Vec<String> {
 pub(crate) fn exactly_what(action: &str) -> Arguments {
     let takes = |takers: &[&str]| takers.contains(&action);
     Arguments {
+        signers: Vec::new(),
         forms: if takes(TAKES_FORMS) {
             vec!["tv".to_owned()]
         } else {
