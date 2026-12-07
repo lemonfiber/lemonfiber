@@ -87,7 +87,7 @@ async fn an_exec_that_will_not_start_is_refused_rather_than_reported_empty() {
 /// alone would let a caller read a failure as a result.
 #[tokio::test]
 async fn an_exec_whose_outcome_cannot_be_read_is_refused() {
-    let engine = fake::engine(
+    let mut engine = fake::engine(
         "exec-unread",
         vec![
             (
@@ -108,6 +108,16 @@ async fn an_exec_whose_outcome_cannot_be_read_is_refused() {
     assert!(
         matches!(refused, Err(Failure::Unreachable { .. })),
         "output without an exit status is not an outcome"
+    );
+    assert_eq!(
+        engine.asked_for(),
+        [
+            "/version",
+            "/containers/gluetun/exec",
+            "/exec/e1/start",
+            "/exec/e1/json"
+        ],
+        "the refusal is the inspection's, after the output was read"
     );
     engine.stop().await;
 }
