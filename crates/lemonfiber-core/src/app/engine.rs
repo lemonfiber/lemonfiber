@@ -17,6 +17,7 @@ mod composing;
 mod declared;
 pub(crate) use declared::{catalogue, forms, provenance, version};
 mod diagnosis;
+mod egressed;
 mod fenced;
 mod fetching;
 mod grounded;
@@ -225,6 +226,26 @@ async fn guards_moved(
 /// it goes — and the two must not be able to disagree about which services a form
 /// holds, what would be left out, or whether stopping is even allowed. Running the
 /// command is the only part that differs, so it is the only part that is not here.
+/// Each service a start holds back because no fence, and each because no egress, can be
+/// written for it, in words naming it and why; nothing for any other action.
+///
+/// # Errors
+///
+/// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
+/// refuse it.
+fn held_back_by(
+    action: &Action,
+    project: &crate::project::Project,
+) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
+    if !starts(action) {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    Ok((
+        fenced::held_back(action, project)?,
+        egressed::held_back(action, project)?,
+    ))
+}
+
 async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied, Box<Problem>> {
     // Asked first, and of every action rather than only of a teardown: a stack
     // brought up against a machine that has not got its location comes up empty, and
@@ -287,6 +308,7 @@ async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied
         _ => None,
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
+    let (unfenced, unegressed) = held_back_by(action, &project)?;
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,
@@ -321,11 +343,8 @@ async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied
         networks_recreated: networking.recreated,
         passing: beside.passing,
         fencing: beside.fencing,
-        unfenced: if starts(action) {
-            fenced::held_back(action, &project)?
-        } else {
-            Vec::new()
-        },
+        unfenced,
+        unegressed,
         rendering: beside.rendering,
         unrendered: if starts(action) {
             super::project::unrendered(&project)

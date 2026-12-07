@@ -25,6 +25,7 @@ pub mod contributed;
 pub mod credentials;
 pub mod declining;
 pub(crate) mod deferred;
+pub(crate) mod egressing;
 pub mod environment;
 mod examining;
 pub(crate) mod faulting;

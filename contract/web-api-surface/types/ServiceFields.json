@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "egress": {
+      "type": [
+        "anyOf(null,ref:ServiceEgress)"
+      ],
+      "required": false
+    },
     "env": {
       "type": [
         "object{ref:ServiceValue}"

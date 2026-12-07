@@ -146,6 +146,8 @@ pub struct Unit<'a> {
     pub posture: Posture,
     /// Its memory ceiling, in MiB.
     pub mem_limit_mib: Option<u32>,
+    /// How many processes it may hold at once.
+    pub processes: u32,
     /// Its privileged shape.
     pub shape: Option<Shape>,
     /// Its own secrets file, where it names a secret and has one.
@@ -373,7 +375,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         },
         devices: passed(unit.shape).chain(render_devices).collect(),
         group_add: render_groups,
-        pids_limit: PROCESSES,
+        pids_limit: unit.processes,
         read_only: confined,
         mem_limit: unit.mem_limit_mib.map(|mib| format!("{mib}m")),
     }

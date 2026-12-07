@@ -69,6 +69,7 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         user_mode: None,
         posture: lemonfiber_manifest::container::Posture::Standard,
         network: None,
+        egress: None,
         shape: None,
         certificate: None,
         container_hostname: None,

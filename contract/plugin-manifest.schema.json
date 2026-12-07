@@ -649,6 +649,14 @@
         },
         "criticality": {"description": "How much its absence costs.", "$ref": "#/$defs/PluginCriticality"},
         "digest": {"description": "`sha256:…`. What actually runs.\n\nA tag is not a pin: it is a name the publisher can repoint, so the image\nreviewed and the image run can differ with nothing in the manifest changing.\nThe digest is what lemonfiber writes into the generated entry.", "type": "string"},
+        "egress": {
+          "description": "The hosts outside the machine it reaches, through an egress lemonfiber writes\nbeside it.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceEgress"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
         "env": {
           "description": "Its environment, each variable one of four typed kinds of value.",
           "type": "object",
@@ -1034,6 +1042,65 @@
         {"description": "An integer.", "type": "integer", "format": "int64"},
         {"description": "A boolean.", "type": "boolean"}
       ]
+    },
+    "ServiceEgress": {
+      "description": "The hosts outside the machine a service reaches, and the only ones.",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "description": "The hosts it reaches whenever it runs.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressHost"}
+        },
+        "opens": {
+          "description": "Each set of hosts it reaches only while one setting or the Plex link's mode opens it.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressOpens"}
+        },
+        "read_at": {
+          "description": "The version of the service whose source the hosts were read from.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["hosts"]
+    },
+    "ServiceEgressHost": {
+      "description": "One host outside the machine, and where in the service's source it is reached.",
+      "type": "object",
+      "properties": {
+        "host": {"description": "The host, a lowercase DNS name of at least two labels.", "type": "string"},
+        "read_from": {
+          "description": "Each `path:line` in the service's source where it is reached.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["host", "read_from"]
+    },
+    "ServiceEgressOpens": {
+      "description": "Hosts reached only while one condition holds.",
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "description": "The hosts it opens.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/ServiceEgressHost"}
+        },
+        "name": {"description": "The feature, in the terms the operator reads.", "type": "string"},
+        "plex_link": {
+          "description": "The Plex link mode it is open in.",
+          "type": ["string", "null"]
+        },
+        "settings": {
+          "description": "The settings of the plugin's own, open where every one is `on`.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["name", "hosts"]
     },
     "ServiceIdVariables": {
       "description": "The two variables an image reads the operator's uid and gid from.",

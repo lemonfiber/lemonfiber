@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The hosts outside the machine a service reaches, and the only ones.",
+  "type": "object",
+  "properties": {
+    "hosts": {
+      "description": "The hosts it reaches whenever it runs.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceEgressHost.json"
+      }
+    },
+    "opens": {
+      "description": "Each set of hosts it reaches only while one setting or the Plex link's mode opens it.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceEgressOpens.json"
+      }
+    },
+    "read_at": {
+      "description": "The version of the service whose source the hosts were read from.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "hosts"
+  ]
+}

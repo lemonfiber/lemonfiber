@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::copies::Copy;
-use crate::{hex, parts, Bundle, Image, Pin, DIGEST_PREFIX, EXTENSION, FENCE_IMAGE, SCHEMAS};
+use crate::{
+    hex, parts, Bundle, Image, Pin, DIGEST_PREFIX, EGRESS_IMAGE, EXTENSION, FENCE_IMAGE, SCHEMAS,
+};
 
 /// What an https origin starts with.
 const SECURE: &str = "https://";
@@ -143,8 +145,13 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>) -> Vec<St
             unpinned.name
         ));
     }
-    if let Some(fence) = &bundle.fence {
-        fenced(fence, bundle.schema, &mut broken);
+    for (table, pinned, published) in [
+        ("fence", &bundle.fence, FENCE_IMAGE),
+        ("egress", &bundle.egress, EGRESS_IMAGE),
+    ] {
+        if let Some(pinned) = pinned {
+            held(table, pinned, published, bundle.schema, &mut broken);
+        }
     }
     if bundle.schema == 1 {
         first(bundle, copies, &mut broken);
@@ -154,27 +161,28 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>) -> Vec<St
     broken
 }
 
-/// What the fence's pin breaks: being at schema 1, an image published elsewhere, a tag
-/// that is neither a release nor a commit image, or a digest that is not one.
-fn fenced(fence: &Image, schema: u32, broken: &mut Vec<String>) {
+/// What the pin of an image no plugin declares, `[table]`, breaks: being at schema 1, an
+/// image published anywhere but `published`, a tag that is neither a release nor a commit
+/// image, or a digest that is not one.
+fn held(table: &str, pinned: &Image, published: &str, schema: u32, broken: &mut Vec<String>) {
     if schema == 1 {
-        broken.push("[fence] is declared at schema 1, which has none".to_owned());
+        broken.push(format!("[{table}] is declared at schema 1, which has none"));
     }
-    if fence.image != FENCE_IMAGE {
+    if pinned.image != published {
         broken.push(format!(
-            "fence.image is {}, and the fence is published as {FENCE_IMAGE}",
-            fence.image
+            "{table}.image is {}, and the {table} is published as {published}",
+            pinned.image
         ));
     }
-    if !is_release(&fence.tag) && !is_commit_image(&fence.tag) {
+    if !is_release(&pinned.tag) && !is_commit_image(&pinned.tag) {
         broken.push(format!(
-            "fence.tag {} is not a release the train tags, without its v, nor {COMMIT_IMAGE}<{COMMIT_IMAGE_DIGITS} lowercase hex>",
-            fence.tag
+            "{table}.tag {} is not a release the train tags, without its v, nor {COMMIT_IMAGE}<{COMMIT_IMAGE_DIGITS} lowercase hex>",
+            pinned.tag
         ));
     }
-    if !is_digest(&fence.digest) {
+    if !is_digest(&pinned.digest) {
         broken.push(format!(
-            "fence.digest is not written {DIGEST_PREFIX}<{DIGEST_DIGITS} lowercase hex>"
+            "{table}.digest is not written {DIGEST_PREFIX}<{DIGEST_DIGITS} lowercase hex>"
         ));
     }
 }

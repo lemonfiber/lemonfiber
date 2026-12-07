@@ -76,6 +76,7 @@ pub mod device_keys;
 pub mod docker;
 pub mod doctor;
 pub mod door;
+pub mod egress;
 mod endpoint;
 pub mod fence;
 pub mod filling;

@@ -24,6 +24,11 @@
     "status": 409,
     "description": "Raised where a start names a fenced service no fence can be written for."
   },
+  "STACK-18": {
+    "name": "SERVICE_UNEGRESSED",
+    "status": 409,
+    "description": "Raised where a start names a service declaring egress no egress can be written for."
+  },
   "STACK-2": {
     "name": "STACK_UNUSABLE",
     "status": 500,

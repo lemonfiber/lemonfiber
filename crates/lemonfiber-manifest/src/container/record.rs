@@ -45,6 +45,10 @@ pub struct Fields {
     /// The network it runs inside.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub network: Option<Network>,
+    /// The hosts outside the machine it reaches through the egress lemonfiber writes beside
+    /// it, where it declares them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub egress: Option<super::egressed::Egress>,
     /// The certificate lemonfiber makes for it, where it declares one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate: Option<Certificate>,

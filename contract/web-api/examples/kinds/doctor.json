@@ -441,6 +441,18 @@
           "note": "no overlay is merged over the project",
           "outcome": "pass"
         }
+      },
+      {
+        "category": "services",
+        "check": "services.egress",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What each service reaches outside the machine",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "no service declares egress"
+        }
       }
     ],
     "overall": "broken",

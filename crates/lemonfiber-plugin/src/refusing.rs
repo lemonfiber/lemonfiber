@@ -213,6 +213,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         fronting::outside(service, found);
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
+        egress::declared(manifest, service, found);
         replacing::replaced(service, found);
         minting::handed(manifest, service, found);
     }

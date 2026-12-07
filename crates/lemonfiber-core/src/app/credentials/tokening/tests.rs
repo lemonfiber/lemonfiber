@@ -64,6 +64,7 @@ fn service(id: &str, name: &str, port: u16) -> lemonfiber_manifest::Service {
         user_mode: None,
         posture: lemonfiber_manifest::container::Posture::Standard,
         network: None,
+        egress: None,
         shape: None,
         certificate: None,
         container_hostname: None,

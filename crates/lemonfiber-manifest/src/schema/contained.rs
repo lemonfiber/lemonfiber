@@ -27,6 +27,7 @@ impl Service {
             posture: self.posture,
             mem_limit_mib: self.mem_limit_mib,
             network: self.network.as_ref(),
+            egress: self.egress.as_ref(),
             shape: self.shape,
             certificate: self.certificate.as_ref(),
             hostname: self.container_hostname.as_deref(),

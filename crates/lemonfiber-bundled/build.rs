@@ -116,9 +116,13 @@ fn bundle(catalogue: &Path, out: &Path) -> Vec<lemonfiber_bundle::Held> {
         .fence
         .as_ref()
         .map(lemonfiber_bundle::Image::reference);
+    let egress = declared
+        .egress
+        .as_ref()
+        .map(lemonfiber_bundle::Image::reference);
     if let Err(unwritten) = std::fs::write(
         out.join("bundle.rs"),
-        rust(&held, fence.as_deref(), &copies),
+        rust(&held, fence.as_deref(), egress.as_deref(), &copies),
     ) {
         eprintln!("error: the bundle's pins could not be written: {unwritten}");
         exit(1);
@@ -126,9 +130,14 @@ fn bundle(catalogue: &Path, out: &Path) -> Vec<lemonfiber_bundle::Held> {
     held
 }
 
-/// `held` and the `fence` the bundle pins as the constants `lib.rs` includes, an installed
-/// plugin's tree included from its copy under `copies`.
-fn rust(held: &[lemonfiber_bundle::Held], fence: Option<&str>, copies: &Path) -> String {
+/// `held` and the `fence` and `egress` images the bundle pins as the constants `lib.rs`
+/// includes, an installed plugin's tree included from its copy under `copies`.
+fn rust(
+    held: &[lemonfiber_bundle::Held],
+    fence: Option<&str>,
+    egress: Option<&str>,
+    copies: &Path,
+) -> String {
     let mut pinned = String::new();
     let mut first_party = String::new();
     for one in held {
@@ -158,7 +167,9 @@ fn rust(held: &[lemonfiber_bundle::Held], fence: Option<&str>, copies: &Path) ->
          /// Every first-party plugin this build embeds, by id and manifest digest.\n\
          pub const FIRST_PARTY: &[FirstParty] = &[\n{first_party}];\n\n\
          /// The image a fence runs, pinned by its digest, where the bundle pins one.\n\
-         pub const FENCE: Option<&str> = {fence:?};\n"
+         pub const FENCE: Option<&str> = {fence:?};\n\n\
+         /// The image an egress runs, pinned by its digest, where the bundle pins one.\n\
+         pub const EGRESS: Option<&str> = {egress:?};\n"
     )
 }
 

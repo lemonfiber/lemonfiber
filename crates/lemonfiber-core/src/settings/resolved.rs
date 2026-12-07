@@ -175,6 +175,7 @@ impl Resolved {
             operator: &operator,
             pass: self.pass.as_deref(),
             fence: lemonfiber_bundled::FENCE,
+            egress: lemonfiber_bundled::EGRESS,
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,
