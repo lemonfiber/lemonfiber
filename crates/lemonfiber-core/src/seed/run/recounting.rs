@@ -59,13 +59,10 @@ pub(super) async fn seed_events(
     let speakers: Vec<(&Filler, &'static str, u32)> = fillers
         .services()
         .filter_map(|one| {
-            [
-                (curate::CAPABILITY, curate::MAJOR),
-                (serve::CAPABILITY, serve::MAJOR),
-            ]
-            .into_iter()
-            .find(|(capability, major)| one.contracted(capability, *major))
-            .map(|(capability, major)| (one, capability, major))
+            crate::notify::events::TOLD_OVER
+                .into_iter()
+                .find(|(capability, major)| one.contracted(capability, *major))
+                .map(|(capability, major)| (one, capability, major))
         })
         .collect();
     let mut wirings = Vec::new();

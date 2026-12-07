@@ -103,7 +103,7 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
-        reaches_host: !placed.speaks.is_empty(),
+        reaches_host: crate::notify::events::tells(&placed.speaks),
         schedule: fields.schedule.as_ref(),
     }
 }

@@ -245,6 +245,7 @@ mod asking_more;
 mod choosing;
 mod door;
 mod errands;
+mod escaping;
 mod quality_choice;
 mod questions;
 mod repairing;
