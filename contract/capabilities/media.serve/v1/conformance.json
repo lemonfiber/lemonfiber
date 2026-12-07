@@ -8,6 +8,7 @@
     {"asked":{"member":"{identity.source@1/household-answers#/0/id}","most":10},"case":"part_way-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"part_way","since":0},
     {"asked":{"how_far":{"ended":false,"position":60},"id":"00000000000000000000000000000000","member":"{identity.source@1/household-answers#/0/id}"},"case":"progressed-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"progressed","since":0},
     {"asked":{"device":"conformance-device"},"case":"sign_out-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sign_out","since":0},
+    {"asked":{"code":"000000","member":"{identity.source@1/household-answers#/0/id}"},"case":"approve_code-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"approve_code","since":9},
     {"asked":{"id":"00000000000000000000000000000000","member":null,"which":"poster"},"case":"picture-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"picture","since":0},
     {"asked":{"member":null,"most":10},"case":"holdings-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"holdings","since":0},
     {"asked":{"member":null},"case":"playing-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"playing","since":0},

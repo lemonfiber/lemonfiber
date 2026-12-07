@@ -167,6 +167,7 @@ fn media_server() -> Vec<Route> {
         at(media::serve("part_way"), nothing()),
         at(media::serve("playing"), nothing()),
         at(media::serve("progressed"), taken()),
+        at(media::serve("approve_code"), answered(&true)),
         at(media::serve("declared"), answered(&enforceable())),
         at(
             media::serve("channels"),

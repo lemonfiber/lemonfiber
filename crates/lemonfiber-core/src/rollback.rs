@@ -14,6 +14,12 @@ use crate::config::store::is_secret;
 use crate::instant::Instant;
 use crate::journal::{is_sealed, Change, Kind};
 
+mod refused;
+use refused::{
+    device_key_revoked, held_in_part, key_revoked, let_in, moved_for_good, only_the_phone,
+    synced_again, the_operators, withdrawn_for_good,
+};
+
 /// How far a change can be put back.
 ///
 /// Published as the closed set it is, rather than as a word a reader has to trust will
@@ -269,6 +275,7 @@ pub fn standing(
         Kind::PushEndpointRegistered { name } | Kind::PushEndpointRemoved { name } => {
             only_the_phone(name)
         }
+        Kind::DeviceApproved { member } => let_in(member),
         Kind::Rewritten {
             path,
             previous,
@@ -293,91 +300,6 @@ pub fn standing(
         | Kind::Restarted { .. }
         | Kind::Unqueued { .. }
         | Kind::Asked { whole: true, .. } => Standing::whole(),
-    }
-}
-
-/// Why the ask kept as `kept`, for the rest of what the house held in part, is not removed.
-fn held_in_part(kept: &str) -> Standing {
-    Standing::refused(
-        &format!(
-            "the ask {kept} was for the rest of what the house held in part, and removing \
-             it would take what was held before with it"
-        ),
-        Some("remove what is not wanted in the curator's own interface"),
-    )
-}
-
-/// Why a revoke of the device key `name` is not put back.
-fn device_key_revoked(name: &str) -> Standing {
-    Standing::refused(
-        &format!(
-            "the device key {name} was revoked, and a revoked device key is never made good again"
-        ),
-        Some("register a new device key from the phone"),
-    )
-}
-
-/// Why a registration or a removal of the push endpoint `name` is not put back.
-fn only_the_phone(name: &str) -> Standing {
-    Standing::refused(
-        &format!("only the phone holds the keys of the push endpoint {name}"),
-        Some("turn waking on or off from the phone, or use lemonfiber push-endpoint remove"),
-    )
-}
-
-/// Why a change to the overlay at `path` is not put back: the file is the operator's.
-fn the_operators(path: &str) -> Standing {
-    Standing::refused(
-        &format!("the overlay {path} is the operator's own file, and lemonfiber does not write it"),
-        Some("edit the overlay yourself if it should hold something else"),
-    )
-}
-
-/// A key is revoked because something should stop holding it, and making it good again
-/// would hand back exactly what the revoke took away.
-fn key_revoked(name: &str) -> Standing {
-    Standing::refused(
-        &format!("the key {name} was revoked, and a revoked key is never made good again"),
-        Some("mint a new key for whatever still needs one"),
-    )
-}
-
-/// A quality sync: what a curator held before it is the community catalogue's to put
-/// back, by syncing again.
-fn synced_again(curator: &str) -> Standing {
-    Standing::refused(
-        &format!("{curator}'s custom formats and scores are the community catalogue's"),
-        Some("sync again: lemonfiber quality sync"),
-    )
-}
-
-/// Why a replacement of `service`'s internal certificate is not put back: the one it
-/// replaced is withdrawn from every holder, so only a further replacement moves it.
-fn withdrawn_for_good(service: &str) -> Standing {
-    Standing::refused(
-        &format!(
-            "the internal certificate of {service} was replaced, and the one it replaced is \
-             withdrawn from every holder"
-        ),
-        Some("replace it again: lemonfiber credentials --rotate internal-certificate"),
-    )
-}
-
-/// A guard moved onto its plugin: the release that moved it no longer configures the
-/// stack's own service, so putting the move back would leave the guard standing nowhere.
-fn moved_for_good(service: &str, release: &str) -> Standing {
-    Standing {
-        reversal: Reversal::None,
-        refusal: Some(Refusal {
-            because: format!(
-                "lemonfiber {release} moved {service} onto its plugin for good, and the stack's \
-                 own {service} is no longer configured"
-            ),
-            instead: Some(format!(
-                "leave {service} on its plugin, or choose another filler for its capability"
-            )),
-            code: Some(crate::error::codes::undo::MOVED_FOR_GOOD),
-        }),
     }
 }
 

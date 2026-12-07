@@ -42,11 +42,17 @@ pub(super) fn contracts(
     let mut left: Vec<(String, lemonfiber_contract::Capability)> = adapter
         .speaks
         .iter()
-        .filter_map(|spoken| {
+        .filter_map(|named| lemonfiber_contract::declared(named))
+        .filter_map(|named| {
             published
                 .iter()
-                .find(|one| lemonfiber_contract::spoken(one.name, one.major) == *spoken)
-                .map(|one| (spoken.clone(), one.clone()))
+                .find(|one| one.name == named.capability && one.major == named.major)
+                .map(|one| {
+                    (
+                        lemonfiber_contract::spoken(one.name, one.major),
+                        one.clone(),
+                    )
+                })
         })
         .collect();
     let mut ordered = Vec::with_capacity(left.len());

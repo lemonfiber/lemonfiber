@@ -7,7 +7,7 @@ use crate::ports::service::HowFar;
 /// What a member asks of the media server through the core: one title, what they were
 /// part-way through, a grant for a device to play on, how far they got, the live TV
 /// channels they may watch and their guide, a channel to watch, a title to play in a
-/// browser and a subtitle flagged as wrong.
+/// browser, a subtitle flagged as wrong and the code another device shows approved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Viewing {
     /// What one title is, as the member may see it.
@@ -79,6 +79,13 @@ pub enum Viewing {
         /// subtitle languages.
         language: String,
     },
+    /// Approve the code another device's own app shows, for the member's own account alone.
+    ApproveDevice {
+        /// The member, by name or id.
+        member: String,
+        /// The code the device shows.
+        code: Shown,
+    },
 }
 
 /// What is asked of a channel's live stream.
@@ -116,6 +123,17 @@ impl std::fmt::Debug for PlayFrom {
             Self::Device(device) => f.debug_tuple("Device").field(device).finish(),
             Self::Pass(_) => f.debug_tuple("Pass").field(&WITHHELD).finish(),
         }
+    }
+}
+
+/// The code a device's own app shows, kept out of everything debugged or logged.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Shown(pub String);
+
+/// Written by hand so the code is never in what is debugged or logged.
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Shown").field(&WITHHELD).finish()
     }
 }
 

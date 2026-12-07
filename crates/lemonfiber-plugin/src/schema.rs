@@ -237,7 +237,8 @@ pub struct Service {
     /// published port, ask or proxy route.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contract: Option<u16>,
-    /// Each capability contract it answers, as `capability@major`: the service is an
+    /// Each capability contract it answers, as `capability@major`, or as
+    /// `capability@major.minor` to declare the minor it answers up to: the service is an
     /// adapter, and lemonfiber asks it over those contracts.
     #[serde(default)]
     pub speaks: Vec<String>,

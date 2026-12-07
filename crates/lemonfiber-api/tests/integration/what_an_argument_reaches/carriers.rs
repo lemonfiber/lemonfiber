@@ -658,7 +658,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 67] = [
+pub(super) const SWEEPS: [Sweep; 68] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -733,6 +733,7 @@ pub(super) const SWEEPS: [Sweep; 67] = [
         viewing::give_language,
         viewing::carries_language,
     ),
+    ("code", viewing::give_code, viewing::carries_code),
     ("kind", viewing::give_kind, viewing::carries_kind),
     ("unit", viewing::give_unit, viewing::carries_unit),
     ("seasons", viewing::give_seasons, viewing::carries_seasons),

@@ -1,5 +1,5 @@
-//! The actions about watching that carry a device, a position, an id, a live stream or a
-//! pass.
+//! The actions about watching that carry a device, a position, an id, a live stream, a
+//! pass or the code another device shows.
 
 /// The actions whose command carries the id a player keeps for the device it plays on.
 ///
@@ -31,3 +31,6 @@ pub const TAKES_STREAM: &[&str] = &["tune"];
 
 /// The action whose command carries a pass a browser hands back for a new one.
 pub const TAKES_PASS: &[&str] = &["play"];
+
+/// The action whose command carries the code another device's own app shows.
+pub const TAKES_CODE: &[&str] = &["device-approve"];

@@ -17,6 +17,7 @@
         "const:\"delete\"",
         "const:\"keep-copy\"",
         "const:\"leave\"",
+        "const:\"let-in\"",
         "const:\"move-back\"",
         "const:\"push-endpoint\"",
         "const:\"reconfigure\"",
@@ -101,6 +102,12 @@
     "kind": {
       "type": [
         "ref:VideoKind"
+      ],
+      "required": true
+    },
+    "member": {
+      "type": [
+        "string"
       ],
       "required": true
     },
@@ -229,6 +236,7 @@
     "\"delete\"",
     "\"keep-copy\"",
     "\"leave\"",
+    "\"let-in\"",
     "\"move-back\"",
     "\"push-endpoint\"",
     "\"reconfigure\"",

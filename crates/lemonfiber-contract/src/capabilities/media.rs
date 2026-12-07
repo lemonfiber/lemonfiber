@@ -3,7 +3,7 @@
 //!
 //! What the house holds and what one member may watch; what is playing; one title, what
 //! is part-way and how far it got; a title's pictures; opening and closing a device's own
-//! session; whether
+//! session, and approving the code another device shows; whether
 //! the library holds something yet; how each series it holds is filed, and reading one
 //! item afresh; standing behind the front door, with the keys it holds for the stack's
 //! own services; what a guard in front of it enforces; the certificate its internal
@@ -51,6 +51,9 @@ const TERM: &str = "conformance";
 
 /// How many hours from now the conformance cases ask a guide across.
 const GUIDED: u32 = 12;
+
+/// A code no device shows, which the conformance cases ask to approve.
+const UNHELD: &str = "000000";
 
 /// A live stream nothing opened, which the conformance cases close.
 const UNTUNED: &str = "conformance-live-stream";
@@ -108,6 +111,11 @@ crate::contract! {
             };
             /// Sign one device out of the session it was opened.
             fn sign_out(str device: &str) -> () where asks = Asked { device: DEVICE.to_owned() };
+            /// Approve the code a device shows for one member's account alone, answering whether it was approved.
+            fn approve_code(str member: &str, str code: &str) -> bool where since = 9, asks = Asked {
+                member: member(),
+                code: UNHELD.to_owned(),
+            };
             /// One of a title's pictures, as one member may see it.
             fn picture(opt_str member: Option<&str>, str id: &str, value which: Picture) -> Option<Image> where largest = PICTURE_ANSWER, asks = Asked {
                 member: None,

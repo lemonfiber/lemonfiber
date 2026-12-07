@@ -124,6 +124,7 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::KeyRevoked { .. }
         | Kind::DeviceKeyRevoked { .. }
         | Kind::PushEndpointRegistered { .. }
+        | Kind::DeviceApproved { .. }
         | Kind::PushEndpointRemoved { .. }
         | Kind::Overlaid { .. }
         | Kind::Restarted { .. }

@@ -27,6 +27,7 @@ fn everything(confirm: bool) -> Arguments {
         pass: Some(Handed("a-pass".to_owned())),
         item_id: Some(7),
         language: Some("nl".to_owned()),
+        code: Some(Handed("482913".to_owned())),
         kind: Some("movies".to_owned()),
         unit: None,
         seasons: Vec::new(),
@@ -672,6 +673,31 @@ fn a_subtitle_flag_names_its_title_and_its_language() {
             member: "ana".to_owned(),
             id: "f1".to_owned(),
             language: "nl".to_owned(),
+        }))
+    );
+}
+
+/// Letting a device in names the code it shows, refused by name where it is missing.
+#[test]
+fn a_device_is_let_in_by_the_code_it_shows() {
+    use lemonfiber_core::app::{Shown, Viewing};
+    let approve = |given: Arguments| super::viewing::asked_for("device-approve", given);
+    assert_eq!(
+        approve(Arguments::default()).err(),
+        Some(crate::actions::Refused::Missing {
+            action: "device-approve".to_owned(),
+            argument: "code".to_owned(),
+        })
+    );
+    assert_eq!(
+        approve(Arguments {
+            code: Some(Handed("482913".to_owned())),
+            ..Arguments::default()
+        })
+        .ok(),
+        Some(Command::Viewing(Viewing::ApproveDevice {
+            member: String::new(),
+            code: Shown("482913".to_owned()),
         }))
     );
 }

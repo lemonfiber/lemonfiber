@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "media.serve/v1/openapi.json",
-      "sha256": "2f068aef814000da617a73945585edc9f6355649223118034a0a5d75071eec0f"
+      "sha256": "184921ca48dd8e59964b2d48978c4791d3db3fb166c21d986c8d5717dc82fd24"
     },
     {
       "path": "media.serve/v1/operations/signed_in.json",
@@ -24,6 +24,10 @@
     {
       "path": "media.serve/v1/operations/sign_out.json",
       "sha256": "ae2b2d428124f5be3da1c45650e4f9fb77b15d7e7b340225faadb4e926f29ea2"
+    },
+    {
+      "path": "media.serve/v1/operations/approve_code.json",
+      "sha256": "2c22fcd06bb3c156c4a1abcdbf9c508726e4f1e039b7c85586444ae2b45c7a3e"
     },
     {
       "path": "media.serve/v1/operations/picture.json",
@@ -147,7 +151,7 @@
     },
     {
       "path": "media.serve/v1/conformance.json",
-      "sha256": "a00ae13395513398a48696596538946b949b757774360094b293317977674281"
+      "sha256": "e3cbd4a3dfd7549c605237823a600e9cb82feaf5ba9d20978bd746f63d91ede6"
     }
   ],
   "major": 1

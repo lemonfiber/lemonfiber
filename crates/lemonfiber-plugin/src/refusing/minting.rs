@@ -1,7 +1,6 @@
 //! The secrets lemonfiber mints for a plugin, and the fields an adapter is handed them in.
 
 use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_contract::spoken;
 
 use crate::schema::{Manifest, Service};
 use crate::seeding::owned;
@@ -91,10 +90,9 @@ pub(super) fn lapsing(manifest: &Manifest, found: &mut Vec<Violation>) {
                  one the operator alone enters",
             );
         }
-        let claim = spoken(claim::CAPABILITY, claim::MAJOR);
         let claimed = manifest.services.iter().any(|service| {
             service.fronts.as_deref() == Some(secret.of.as_str())
-                && service.speaks.contains(&claim)
+                && lemonfiber_contract::speaks(&service.speaks, claim::CAPABILITY, claim::MAJOR)
                 && service
                     .upstream
                     .values()
@@ -102,8 +100,9 @@ pub(super) fn lapsing(manifest: &Manifest, found: &mut Vec<Violation>) {
         });
         if !claimed {
             refused(&format!(
-                "names {}, which no adapter speaking {claim} fronts and hands it to in its upstream",
-                secret.of
+                "names {}, which no adapter speaking {} fronts and hands it to in its upstream",
+                secret.of,
+                lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR)
             ));
         }
     }

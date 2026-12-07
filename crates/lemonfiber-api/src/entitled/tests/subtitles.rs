@@ -100,3 +100,38 @@ fn the_household_subtitle_languages_are_read_by_everyone_in_it() {
     }
     assert!(!callable_by_a_key(&read));
 }
+
+/// The code another device shows is approved from a member's own session alone, for that
+/// member whoever it names, and refused to the operator and to every key.
+#[test]
+fn a_device_is_let_in_from_the_members_own_session_alone() {
+    use lemonfiber_core::app::{Shown, Viewing};
+    use lemonfiber_core::keys::Scope;
+    let approve = |member: &str| {
+        Command::Viewing(Viewing::ApproveDevice {
+            member: member.to_owned(),
+            code: Shown("482913".to_owned()),
+        })
+    };
+    assert_eq!(
+        may(&member(), Door::Acting, approve(SOMEBODY_ELSE)),
+        Permitted::This(approve(ASKING))
+    );
+    let theirs = key(Scope::Member {
+        id: ASKING.to_owned(),
+        name: "ana".to_owned(),
+    });
+    for caller in [
+        Caller::Machine,
+        Caller::Operator,
+        theirs,
+        key(Scope::Read),
+        key(Scope::Act),
+    ] {
+        assert_eq!(
+            may(&caller, Door::Acting, approve(ASKING)),
+            Permitted::Nothing
+        );
+    }
+    assert!(!callable_by_a_key(&approve(ASKING)));
+}

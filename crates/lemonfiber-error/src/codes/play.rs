@@ -265,4 +265,45 @@ codes! {
             remedy: "Try again later, and tell whoever runs the house if it keeps happening.",
         },
     }
+    /// Said where the code a member typed approved no device.
+    CODE_NOT_APPROVED = "PLAY-22" {
+        severity: Error,
+        status: 409,
+        since: "0.19.0",
+        meaning: "The media server approved no device with that code: it holds no such code, \
+            the code lapsed, or it was approved already. Which of these it was is not said.",
+        remedy: "Show a new code on the device and type it as the device shows it.",
+        household: {
+            said: "That code didn't let a device in.",
+            remedy: "Show a new code on the device and type it again.",
+        },
+    }
+    /// Said where the media server cannot approve a code another device shows.
+    CANNOT_APPROVE = "PLAY-23" {
+        severity: Error,
+        status: 503,
+        since: "0.19.0",
+        meaning: "The media server's plugin cannot approve a code another device shows, so a \
+            member cannot let a device in this way. Nothing was changed.",
+        remedy: "Sign the device in on the media server itself, or install a media server \
+            plugin that approves codes devices show.",
+        household: {
+            said: "Devices can't be let in with a code here.",
+            remedy: "Ask whoever runs the house about it.",
+        },
+    }
+    /// Said where a member has typed as many codes as they may for now.
+    TOO_MANY_APPROVALS = "PLAY-24" {
+        severity: Warning,
+        status: 429,
+        since: "0.19.0",
+        meaning: "This member has asked to approve as many device codes as they may for now, \
+            so this code was not tried. The message says how long is left, and so does the \
+            answer's Retry-After header.",
+        remedy: "Wait as long as it says, then type the code again.",
+        household: {
+            said: "Too many codes were tried, so the house is waiting a while.",
+            remedy: "Wait a little, then try the code again.",
+        },
+    }
 }

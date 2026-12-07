@@ -391,6 +391,24 @@
       ]
     },
     {
+      "description": "Leave a device a member let in as it stands.\n\nWorked out so the record of an approval has a reversal to name, and never carried\nout: the device holds its own session at the media server.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "let-in"
+        },
+        "member": {
+          "description": "The member, by the name they are known by.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "does",
+        "member"
+      ]
+    },
+    {
       "description": "Put a setting in the settings store back to what it held.",
       "type": "object",
       "properties": {

@@ -42,7 +42,7 @@ use super::disturbance::Situation;
 use super::engine::Waiting;
 use super::setup::SetupAction;
 use super::{authoring, plugins};
-use super::{Command, Ctx, Viewing, Wishing};
+use super::{Command, Ctx, Wishing};
 
 /// Why a search cannot be rehearsed.
 ///
@@ -242,20 +242,6 @@ const fn diagnosed(diagnosing: &Diagnosing) -> Asked {
     }
 }
 
-const fn viewed(viewing: &Viewing) -> Asked {
-    match viewing {
-        Viewing::Title { .. } => reports("title", &[kind::TITLE]),
-        Viewing::PartWay { .. } => reports("part-way", &[kind::PART_WAY]),
-        Viewing::Grant { .. } => reports("grant", &[kind::GRANT]),
-        Viewing::Watched { .. } => reports("watched", &[kind::WATCHED]),
-        Viewing::Channels { .. } => reports("channels", &[kind::CHANNELS]),
-        Viewing::Guide { .. } => reports("guide", &[kind::GUIDE]),
-        Viewing::Tune { .. } => reports("tune", &[kind::TUNED]),
-        Viewing::Play { .. } => reports("play", &[kind::PLAY]),
-        Viewing::FlagSubtitle { .. } => reports("subtitle-flag", &[kind::SUBTITLE_FLAG]),
-    }
-}
-
 /// What pairing a companion comes to: pairing is refused, and a certificate replacement
 /// unconfirmed already is the rehearsal, what replacing costs with nothing replaced.
 const fn paired(pairing: Pairing) -> Asked {
@@ -370,7 +356,7 @@ const fn described(command: &Command) -> Asked {
         Command::Alerts(_) => reports("alerts", &[kind::ALERTS]),
         Command::Household { .. } => reports("household", HOUSEHOLD),
         Command::Held(_) => reports("held", &[kind::HELD]),
-        Command::Viewing(viewing) => viewed(viewing),
+        Command::Viewing(viewing) => viewing::viewed(viewing),
         Command::Wish(wishing) => wished(wishing),
         Command::Allowing(_) => reports("allow", HOUSEHOLD),
         Command::Deciding(_) => reports("decide", HOUSEHOLD),
@@ -471,6 +457,7 @@ mod kept;
 mod keyed;
 mod refusing;
 mod surfacing;
+mod viewing;
 mod withheld;
 
 use choosing::held;

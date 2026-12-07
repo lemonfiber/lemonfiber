@@ -172,6 +172,16 @@ pub struct SubtitleFlagReport {
     pub rehearsed: bool,
 }
 
+/// What a member's approval of the code another device shows came to, in the household's
+/// words alone: never the code, a token or a session.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct ApprovalReport {
+    /// Whether the device may play now on the member's own account.
+    pub approved: bool,
+    /// Whether this was a rehearsal: what would have happened, with none of it done.
+    pub rehearsed: bool,
+}
+
 /// The household's subtitle languages as a member is offered them: each by its name alone,
 /// most wanted first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]

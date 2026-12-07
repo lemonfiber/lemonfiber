@@ -126,11 +126,10 @@ fn speaks(
     service: &str,
     contract: &lemonfiber_contract::Capability,
 ) -> bool {
-    let spoken = lemonfiber_contract::spoken(contract.name, contract.major);
     part(installed, service).is_some_and(|plugin| {
         plugin
             .services
             .iter()
-            .any(|placed| placed.speaks.contains(&spoken))
+            .any(|placed| placed.answers(contract.name, contract.major))
     })
 }

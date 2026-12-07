@@ -75,7 +75,7 @@ impl std::fmt::Display for Judged {
 pub struct Speaker {
     /// The adapter's service.
     pub service: String,
-    /// Each contract it speaks, as `capability@major`.
+    /// Each contract it speaks, as `capability@major` or `capability@major.minor`.
     pub speaks: Vec<String>,
     /// The image of the upstream it answers for, as `image@digest`, where it has one.
     pub pinned: Option<String>,
@@ -90,6 +90,8 @@ pub struct Owed<'c> {
     pub service: String,
     /// The contract it speaks, as `capability@major`.
     pub contract: String,
+    /// The minor the adapter declares for that contract, `0` where it names none.
+    pub declared: u32,
     /// The case.
     pub case: Case<'c>,
     /// Where its recording is, beneath the plugin's source.
@@ -106,16 +108,21 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
     let mut owed = Vec::new();
     for speaker in speakers {
         for named in &speaker.speaks {
+            let Some(declared) = lemonfiber_contract::declared(named) else {
+                continue;
+            };
             let Some(spoken) = published
                 .iter()
-                .find(|one| lemonfiber_contract::spoken(one.name, one.major) == *named)
+                .find(|one| one.name == declared.capability && one.major == declared.major)
             else {
                 continue;
             };
+            let contract = lemonfiber_contract::spoken(spoken.name, spoken.major);
             owed.extend(filed(spoken, &speaker.files).into_iter().map(|case| Owed {
                 service: speaker.service.clone(),
-                contract: named.clone(),
-                recording: recording_of(named, &case.case),
+                contract: contract.clone(),
+                declared: declared.minor,
+                recording: recording_of(&contract, &case.case),
                 case,
                 pinned: speaker.pinned.clone(),
             }));
@@ -134,7 +141,7 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
                 Ok(recorded) => verdict_of(one, &recorded).await,
                 Err(unrunnable) => unproven(&unrunnable.0),
             }
-        } else if one.case.since > recorded_minor(root, &owed, one) {
+        } else if one.case.since > recorded_minor(root, &owed, one).max(one.declared) {
             Verdict::Passed
         } else {
             Verdict::Unrecorded
@@ -175,7 +182,7 @@ pub fn recording_of(contract: &str, case: &str) -> String {
 
 /// The highest minor among the operations of `one`'s contract its adapter holds a
 /// recording for: the minor of the core it was recorded against. An operation added after
-/// it is not a case of that minor.
+/// it, and after the minor the adapter declares, is not a case of that minor.
 fn recorded_minor(root: &Path, owed: &[Owed<'_>], one: &Owed<'_>) -> u32 {
     owed.iter()
         .filter(|other| other.service == one.service && other.contract == one.contract)

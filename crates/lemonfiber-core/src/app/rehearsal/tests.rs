@@ -547,6 +547,10 @@ fn taught_to_report() -> Vec<Command> {
             id: title,
             language: "nl".to_owned(),
         }),
+        Command::Viewing(Viewing::ApproveDevice {
+            member: "ana".to_owned(),
+            code: crate::app::Shown("482913".to_owned()),
+        }),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },
         Command::Undo { run: None },

@@ -19,7 +19,6 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_contract::spoken;
 
 use crate::addressing::{named, placed, PARAMETERS, QUERY, VALUED};
 use crate::schema::{Manifest, On, Recipe, Step, RUN};
@@ -85,11 +84,9 @@ pub fn claims_for_nobody(manifest: &Manifest) -> bool {
 
 /// Whether a service of this manifest speaks `owner.claim@1`, which a claim recipe waits on.
 fn claims(manifest: &Manifest) -> bool {
-    let claim = spoken(claim::CAPABILITY, claim::MAJOR);
-    manifest
-        .services
-        .iter()
-        .any(|service| service.speaks.contains(&claim))
+    manifest.services.iter().any(|service| {
+        lemonfiber_contract::speaks(&service.speaks, claim::CAPABILITY, claim::MAJOR)
+    })
 }
 
 /// Whether a destination a manifest names is a host outside the stack, which a value

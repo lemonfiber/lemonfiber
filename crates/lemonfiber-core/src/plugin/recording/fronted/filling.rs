@@ -140,7 +140,9 @@ impl Filling<'_> {
             Value::String(text) => match Placeholder::read(text) {
                 Some(Placeholder::Answered { case, .. }) => {
                     let contract = case.split_once('/').map_or(case.as_str(), |(of, _)| of);
-                    if !speaks.iter().any(|spoken| spoken == contract) {
+                    if !lemonfiber_contract::declared(contract).is_some_and(|one| {
+                        lemonfiber_contract::speaks(speaks, one.capability, one.major)
+                    }) {
                         return Some(unsupported(format!(
                             "it speaks no {contract}, which {case} is a case of"
                         )));

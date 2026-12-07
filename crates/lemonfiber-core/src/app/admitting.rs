@@ -1,6 +1,7 @@
 //! Who comes in through the web API, and what this run holds in memory to say so: the
 //! sessions it opened, the wrong answers it was given, when each key was last used, the
-//! challenges it issued for device keys and the sign-in codes it waits on.
+//! challenges it issued for device keys, the sign-in codes it waits on and the codes each
+//! member asked to approve for another device.
 
 mod answer;
 mod attempts;
@@ -29,6 +30,7 @@ use super::{Ctx, Outcome};
 use crate::admission::Credential;
 use crate::device_keys::Challenges;
 use crate::error::Problem;
+use crate::screening::Approvals;
 use crate::sign_in_codes::SignInCodes;
 
 /// What this run holds about who may come in, shared by every clone of the context.
@@ -40,6 +42,7 @@ pub struct Admitting {
     pub(crate) keys: keyring::Keyring,
     pub(crate) challenges: Challenges,
     pub(crate) codes: SignInCodes,
+    pub(crate) approvals: Approvals,
     pub(crate) household: Arc<dyn AtHand>,
 }
 
@@ -59,6 +62,7 @@ impl Admitting {
             keys: keyring::Keyring::default(),
             challenges: Challenges::default(),
             codes: SignInCodes::default(),
+            approvals: Approvals::default(),
             household,
         }
     }

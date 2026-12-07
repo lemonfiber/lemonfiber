@@ -92,7 +92,8 @@ pub fn ready_path() -> String {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct About {
-    /// Each contract it speaks, as `capability@major`.
+    /// Each contract it speaks, exactly as its manifest names it: `capability@major`, or
+    /// `capability@major.minor` where it declares a minor.
     pub speaks: Vec<String>,
     /// The upstream it fronts, as its project names itself.
     pub upstream: String,

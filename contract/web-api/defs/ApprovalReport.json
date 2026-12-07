@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a member's approval of the code another device shows came to, in the household's\nwords alone: never the code, a token or a session.",
+  "type": "object",
+  "properties": {
+    "approved": {
+      "description": "Whether the device may play now on the member's own account.",
+      "type": "boolean"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "approved",
+    "rehearsed"
+  ]
+}

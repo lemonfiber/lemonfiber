@@ -82,7 +82,8 @@ pub struct Filler {
     pub media_types: Vec<String>,
     /// Every capability it says it provides.
     pub provides: Vec<String>,
-    /// Every contract it is asked over, each `capability@major`.
+    /// Every contract it is asked over, each `capability@major` or, where it declares a
+    /// minor, `capability@major.minor`.
     pub contracts: Vec<String>,
     /// Whether the plugin that brought it is one this build embeds as first-party.
     pub first_party: bool,
@@ -150,8 +151,14 @@ impl Filler {
     /// Whether it is asked over `capability`'s contract at `major`.
     #[must_use]
     pub fn contracted(&self, capability: &str, major: u32) -> bool {
-        self.contracts
-            .contains(&lemonfiber_contract::spoken(capability, major))
+        lemonfiber_contract::speaks(&self.contracts, capability, major)
+    }
+
+    /// The minor it declares for `capability` at `major`, `0` where it names none; none
+    /// where it is not asked over that contract.
+    #[must_use]
+    pub fn declares(&self, capability: &str, major: u32) -> Option<u32> {
+        lemonfiber_contract::declared_minor(&self.contracts, capability, major)
     }
 
     /// The settings of the secrets lemonfiber writes into its `upstream.json`, where it is

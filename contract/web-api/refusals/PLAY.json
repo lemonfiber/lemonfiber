@@ -34,6 +34,21 @@
     "status": 409,
     "description": "Said where a member's flag of a subtitle cannot be acted on."
   },
+  "PLAY-22": {
+    "name": "CODE_NOT_APPROVED",
+    "status": 409,
+    "description": "Said where the code a member typed approved no device."
+  },
+  "PLAY-23": {
+    "name": "CANNOT_APPROVE",
+    "status": 503,
+    "description": "Said where the media server cannot approve a code another device shows."
+  },
+  "PLAY-24": {
+    "name": "TOO_MANY_APPROVALS",
+    "status": 429,
+    "description": "Said where a member has typed as many codes as they may for now."
+  },
   "PLAY-3": {
     "name": "NOT_A_DEVICE",
     "status": 400,

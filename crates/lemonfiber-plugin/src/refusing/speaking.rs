@@ -33,27 +33,36 @@ pub(super) fn spoken(service: &Service, services: &[Service], found: &mut Vec<Vi
     fronting(service, services, &at, found);
     let mut seen = BTreeSet::new();
     for named in &service.speaks {
-        if !contracted(named) {
-            found.push(Violation {
-                location: format!("{at}.speaks"),
-                message: format!(
-                    "{named} is not a contract this build speaks; each is written \
-                     capability@major, as contract/capabilities/index.json lists them"
-                ),
-            });
-        } else if let Some(unprovided) = unprovided(service, named) {
-            found.push(Violation {
-                location: format!("{at}.speaks"),
-                message: format!(
+        let refused = match contracted(named) {
+            Contracted::Not => Some(format!(
+                "{named} is not a contract this build speaks; each is written \
+                 capability@major or capability@major.minor, as \
+                 contract/capabilities/index.json lists them"
+            )),
+            Contracted::Beyond(highest) => Some(format!(
+                "names {named}, and that major's operations reach minor {highest} in this build"
+            )),
+            Contracted::Spoken => unprovided(service, named).map(|unprovided| {
+                format!(
                     "names {named}, and the service does not provide {unprovided}, which \
                      speaking its contract is what filling it takes"
-                ),
-            });
-        }
-        if !seen.insert(named.as_str()) {
+                )
+            }),
+        };
+        if let Some(message) = refused {
             found.push(Violation {
                 location: format!("{at}.speaks"),
-                message: format!("names {named} more than once"),
+                message,
+            });
+        }
+        let contract = lemonfiber_contract::declared(named).map_or_else(
+            || named.clone(),
+            |one| lemonfiber_contract::spoken(one.capability, one.major),
+        );
+        if !seen.insert(contract.clone()) {
+            found.push(Violation {
+                location: format!("{at}.speaks"),
+                message: format!("names {contract} more than once"),
             });
         }
     }
@@ -130,11 +139,34 @@ fn unprovided<'a>(service: &Service, named: &'a str) -> Option<&'a str> {
     .then_some(capability)
 }
 
-/// Whether `named` is `capability@major` for a contract this build speaks.
-fn contracted(named: &str) -> bool {
+/// What `named`, written `capability@major` or `capability@major.minor`, is to this build.
+fn contracted(named: &str) -> Contracted {
+    let Some(contract) = lemonfiber_contract::declared(named) else {
+        return Contracted::Not;
+    };
     lemonfiber_contract::capabilities::all()
         .iter()
-        .any(|capability| lemonfiber_contract::spoken(capability.name, capability.major) == named)
+        .find(|capability| {
+            capability.name == contract.capability && capability.major == contract.major
+        })
+        .map_or(Contracted::Not, |capability| {
+            let highest = capability.highest_minor();
+            if contract.minor > highest {
+                Contracted::Beyond(highest)
+            } else {
+                Contracted::Spoken
+            }
+        })
+}
+
+/// What a contract a service names is to this build.
+enum Contracted {
+    /// A capability and major it speaks, at a minor it knows.
+    Spoken,
+    /// A capability and major it speaks, at a minor beyond the highest it knows, named.
+    Beyond(u32),
+    /// Nothing it speaks.
+    Not,
 }
 
 #[cfg(test)]

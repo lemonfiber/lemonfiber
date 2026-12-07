@@ -216,6 +216,39 @@ async fn an_operation_added_after_the_minor_recorded_against_is_no_case_of_it() 
 }
 
 #[tokio::test]
+async fn an_adapter_declaring_a_minor_owes_every_case_at_or_below_it() {
+    let recorded: Vec<(&str, String)> = conforming()
+        .into_iter()
+        .filter(|(case, _)| *case != "watch-answers")
+        .collect();
+    let root = source("declared", &recorded);
+    let declaring = |speaks: &str| {
+        vec![Speaker {
+            speaks: vec![speaks.to_owned()],
+            ..speaker(Some(PINNED)).remove(0)
+        }]
+    };
+
+    let at_one = judged(
+        &root,
+        &declaring("subtitles.fetch@1.1"),
+        &fetch_adding(&["watch"]),
+    )
+    .await;
+    let at_zero = judged(
+        &root,
+        &declaring("subtitles.fetch@1.0"),
+        &fetch_adding(&["watch"]),
+    )
+    .await;
+
+    assert_eq!(of(&at_one, "watch-answers"), Some(&Verdict::Unrecorded));
+    assert_eq!(of(&at_zero, "watch-answers"), Some(&Verdict::Passed));
+    assert!(at_one.iter().all(|one| one.contract == CONTRACT
+        && one.recording.starts_with("conformance/subtitles.fetch@1/")));
+}
+
+#[tokio::test]
 async fn an_adapter_answering_for_no_pinned_upstream_is_unproven() {
     let judged = judged(
         &source("unpinned", &conforming()),

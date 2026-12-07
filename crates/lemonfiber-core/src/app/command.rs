@@ -56,7 +56,7 @@ pub use hosting::{Hostable, Keeping, HOSTABLE};
 pub use household::{Answer, Arranged, Chosen, Decision, Shelf, Whom};
 pub use polling::Polled;
 pub use surfacing::Surfacing;
-pub use viewing::{Live, PlayFrom, Viewing};
+pub use viewing::{Live, PlayFrom, Shown, Viewing};
 
 /// What a surface is asking for.
 ///

@@ -391,11 +391,7 @@ async fn held_to(
     }));
     let spoken: Vec<_> = lemonfiber_contract::capabilities::all()
         .into_iter()
-        .filter(|one| {
-            placed
-                .speaks
-                .contains(&lemonfiber_contract::spoken(one.name, one.major))
-        })
+        .filter(|one| placed.answers(one.name, one.major))
         .collect();
     for capability in &spoken {
         for case in lemonfiber_contract::conformance::live(capability) {
@@ -435,10 +431,10 @@ async fn claiming(
     restarts: &dyn crate::seed::run::owning::Restarts,
 ) -> Verdict {
     use crate::seed::run::owning::{claimed_as_installed, unclaimed, Installing};
-    let spoken = lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR);
-    if !placed.speaks.contains(&spoken) {
+    if !placed.answers(claim::CAPABILITY, claim::MAJOR) {
         return Verdict::Passed;
     }
+    let spoken = lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR);
     healthy::upstream_answering(ctx, adapter, deadline).await;
     let part = claim::Adapter(adapter.clone());
     let reaching = crate::seed::run::owning::Reaching {

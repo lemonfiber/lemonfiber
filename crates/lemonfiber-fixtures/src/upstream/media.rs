@@ -79,6 +79,10 @@ impl Screening for Upstream {
         self.tell(format!("sign out {device}"));
         Ok(())
     }
+    async fn approve_code(&self, member: &str, code: &str) -> Result<bool, Failure> {
+        self.tell(format!("approve {member} {code}"));
+        Ok(code == "123456")
+    }
     async fn picture(
         &self,
         member: Option<&str>,

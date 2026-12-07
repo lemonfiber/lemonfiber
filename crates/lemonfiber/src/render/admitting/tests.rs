@@ -114,6 +114,7 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
         told: true,
         waiting: false,
         members_mint: true,
+        reaches: vec!["media.serve@1/approve_code".to_owned()],
         plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
     };
     let said = shaped(&Outcome::Surfaced(
@@ -124,6 +125,10 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
     assert!(said.contains("LEMONFIBER_REACH_REGISTRY is off."), "{said}");
     assert!(said.contains("A way to be told: yes."), "{said}");
     assert!(said.contains("A push waiting: no."), "{said}");
+    assert!(
+        said.contains("media.serve@1/approve_code is declared."),
+        "{said}"
+    );
     let none = shaped(&Outcome::Surfaced(
         lemonfiber_core::app::surfacing::Answer::Standing(StackStanding::default()),
     ))

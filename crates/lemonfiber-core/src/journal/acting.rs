@@ -180,6 +180,14 @@ pub enum Action {
         /// The endpoint's name.
         name: String,
     },
+    /// Leave a device a member let in as it stands.
+    ///
+    /// Worked out so the record of an approval has a reversal to name, and never carried
+    /// out: the device holds its own session at the media server.
+    LetIn {
+        /// The member, by the name they are known by.
+        member: String,
+    },
     /// Put a setting in the settings store back to what it held.
     Resettle {
         /// The setting's name.

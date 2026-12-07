@@ -66,6 +66,15 @@ const fn for_a_member(_: &Outcome) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// What a browser's playlist or a device let in by its code comes to: a device left out
+/// of anything but a rehearsal failed, and anything else arrived.
+fn on_a_device(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Approved(report) => held(report.approved || report.rehearsed),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
 /// What a choice about how the media is held comes to.
 fn media_held(outcome: &Outcome) -> ExitCode {
     match outcome {
@@ -176,6 +185,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Repair(report) => repairing(report),
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
+        Outcome::Play(_) | Outcome::Approved(_) => on_a_device(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —
         // like a held quality choice, it needs the operator's say-so, so a script sees a
@@ -257,9 +267,9 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // Who is watching arrived, or that the media server would not say did.
         | Outcome::Playing(_)
         // A title, what was part-way through, a grant, a player's progress, the
-        // channels, the guide, a live stream, a browser's playlist and a subtitle's flag each
-        // arrived; what could not be done already came back as a problem, and what could not
-        // be located or was not placed is said in the answer.
+        // channels, the guide and a live stream each arrived; what could not be done
+        // already came back as a problem, and what could not be located or was not
+        // placed is said in the answer.
         | Outcome::Title(_)
         | Outcome::PartWay(_)
         | Outcome::Granted(_)
@@ -267,7 +277,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Channels(_)
         | Outcome::Guide(_)
         | Outcome::Tuned(_)
-        | Outcome::Play(_)
         // A page of a search and an ask each arrived; a refusal already came back as a
         // problem, and an ask already on its way is answered rather than refused.
         | Outcome::Askable(_)

@@ -10,6 +10,7 @@
 //! with the fingerprint the door presents, so a client is handed a whole address it can
 //! pin and never builds one.
 
+mod approving;
 mod browser;
 pub mod door;
 mod flagging;
@@ -22,19 +23,21 @@ mod tuning;
 use crate::app::targets::{media, Media};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play::{
-    NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM, NOT_A_DEVICE, NOT_A_LANGUAGE,
-    NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, NOT_THEIR_STREAM, NO_LIVE_TV,
-    NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN, UNFLAGGED,
+    CANNOT_APPROVE, CODE_NOT_APPROVED, NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM,
+    NOT_A_DEVICE, NOT_A_LANGUAGE, NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS,
+    NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
+    TOO_MANY_APPROVALS, UNFLAGGED,
 };
 use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
 use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
+pub(crate) use approving::Approvals;
 use door::{placed, progressed};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
-pub const REFUSALS: [Code; 14] = [
+pub const REFUSALS: [Code; 17] = [
     NOT_AN_ITEM,
     NOT_ON_THEIR_SHELF,
     NOT_A_DEVICE,
@@ -49,6 +52,9 @@ pub const REFUSALS: [Code; 14] = [
     NOT_THEIR_PASS,
     NOT_A_LANGUAGE,
     UNFLAGGED,
+    CODE_NOT_APPROVED,
+    CANNOT_APPROVE,
+    TOO_MANY_APPROVALS,
 ];
 
 /// How many titles a member's part-way list answers with.
@@ -143,6 +149,9 @@ pub(crate) async fn viewed(ctx: &Ctx, viewing: Viewing) -> Result<Outcome, Box<P
         } => flagging::flagged(ctx, &member, &id, &language)
             .await
             .map(Outcome::SubtitleFlagged),
+        Viewing::ApproveDevice { member, code } => approving::approved(ctx, &member, &code.0)
+            .await
+            .map(Outcome::Approved),
     }
 }
 

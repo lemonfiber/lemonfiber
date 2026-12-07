@@ -2,6 +2,7 @@
   "from": "0.17.0",
   "kinds": {
     "added": [
+      "approval",
       "askable",
       "askable-kinds",
       "asked",
@@ -64,6 +65,7 @@
       "Airing",
       "Apis",
       "Appetite",
+      "ApprovalReport",
       "Askable",
       "AskableKind",
       "AskableKindsReport",
@@ -495,6 +497,7 @@
       "companion-pair",
       "config-set",
       "credentials-revoke",
+      "device-approve",
       "diagnose",
       "down",
       "downloads-pause",
@@ -626,6 +629,9 @@
       "PLAY-2",
       "PLAY-20",
       "PLAY-21",
+      "PLAY-22",
+      "PLAY-23",
+      "PLAY-24",
       "PLAY-3",
       "PLAY-4",
       "PLAY-5",

@@ -160,11 +160,10 @@ pub(super) fn internal(
     copy: &Throwaway,
     confined: &dyn crate::ports::filesystem::Confined,
 ) -> Result<Option<(String, String)>, String> {
-    let spoken = lemonfiber_contract::spoken(
+    if !adapter.answers(
         lemonfiber_contract::capabilities::media::serve::CAPABILITY,
         lemonfiber_contract::capabilities::media::serve::MAJOR,
-    );
-    if !adapter.speaks.contains(&spoken) {
+    ) {
         return Ok(None);
     }
     let made = crate::certificate::internal::made_for(&upstream.service)

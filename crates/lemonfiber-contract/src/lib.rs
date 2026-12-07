@@ -51,6 +51,58 @@ pub fn capability_of(spoken: &str) -> Option<&str> {
     spoken.split_once('@').map(|(capability, _)| capability)
 }
 
+/// A contract as a service names it, read: its capability, its major, and the minor it
+/// declares, `0` where it names none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Declared<'a> {
+    /// The capability, as the vocabulary names it.
+    pub capability: &'a str,
+    /// The contract's major.
+    pub major: u32,
+    /// The minor it answers up to.
+    pub minor: u32,
+}
+
+/// `spoken` read as `capability@major` or `capability@major.minor`; none where it is
+/// neither.
+#[must_use]
+pub fn declared(spoken: &str) -> Option<Declared<'_>> {
+    let number = |digits: &str| {
+        (!digits.is_empty()
+            && digits.bytes().all(|digit| digit.is_ascii_digit())
+            && (digits == "0" || !digits.starts_with('0')))
+        .then(|| digits.parse::<u32>().ok())
+        .flatten()
+    };
+    let (capability, version) = spoken.split_once('@')?;
+    let (major, minor) = match version.split_once('.') {
+        Some((major, minor)) => (number(major)?, number(minor)?),
+        None => (number(version)?, 0),
+    };
+    (!capability.is_empty()).then_some(Declared {
+        capability,
+        major,
+        minor,
+    })
+}
+
+/// The minor `speaks` declares for `capability` at `major`, `0` where it names the
+/// contract without one; none where it does not name the contract.
+#[must_use]
+pub fn declared_minor(speaks: &[String], capability: &str, major: u32) -> Option<u32> {
+    speaks
+        .iter()
+        .filter_map(|spoken| declared(spoken))
+        .find(|one| one.capability == capability && one.major == major)
+        .map(|one| one.minor)
+}
+
+/// Whether `speaks` names `capability` at `major`, at whatever minor.
+#[must_use]
+pub fn speaks(speaks: &[String], capability: &str, major: u32) -> bool {
+    declared_minor(speaks, capability, major).is_some()
+}
+
 /// An answer read as one operation's, by a client asked it: what the core makes of it.
 type Reading = for<'c> fn(
     &'c Contracted,
@@ -231,6 +283,21 @@ pub struct Capability {
     pub holds: &'static [Held],
 }
 
+impl Capability {
+    /// The highest minor any of its operations, or any case of one, was added at.
+    #[must_use]
+    pub fn highest_minor(&self) -> u32 {
+        self.operations
+            .iter()
+            .flat_map(|operation| {
+                std::iter::once(operation.since)
+                    .chain(operation.filed.iter().map(|case| case.since))
+            })
+            .max()
+            .unwrap_or(0)
+    }
+}
+
 /// One kind of thing a filler of a contract holds that lemonfiber does not seed, and
 /// whether the contract carries it from one filler to another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -264,3 +331,6 @@ impl Held {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

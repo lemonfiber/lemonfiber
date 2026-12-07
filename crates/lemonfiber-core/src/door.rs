@@ -201,10 +201,9 @@ fn guards_in_place(installed: &[Installed], placed: &Placed) -> bool {
 /// household, where it settles it.
 fn by_contract(plugin: &Installed, placed: &Placed) -> Option<Facing> {
     let speaking = |capability: &str, major: u32| {
-        let spoken = lemonfiber_contract::spoken(capability, major);
         plugin.services.iter().find(|adapter| {
             adapter.fronts.as_deref() == Some(placed.service.as_str())
-                && adapter.speaks.contains(&spoken)
+                && adapter.answers(capability, major)
         })
     };
     if speaking(intake::CAPABILITY, intake::MAJOR).is_some() {

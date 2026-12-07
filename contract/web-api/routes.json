@@ -5,6 +5,7 @@
     "body": true,
     "kinds": [
       "adoption",
+      "approval",
       "asked",
       "backup",
       "bandwidth",
@@ -328,6 +329,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "approval",
       "asked",
       "backup",
       "bandwidth",
@@ -380,6 +382,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "approval",
       "asked",
       "backup",
       "bandwidth",
@@ -432,6 +435,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "approval",
       "asked",
       "backup",
       "bandwidth",
