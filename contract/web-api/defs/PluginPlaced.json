@@ -173,7 +173,7 @@
       ]
     },
     "speaks": {
-      "description": "Each capability contract it answers as an adapter, as `capability@major`.",
+      "description": "Each capability contract it answers as an adapter, as its manifest names it:\n`capability@major`, or `capability@major.minor` where it declares a minor.",
       "type": "array",
       "default": [],
       "items": {

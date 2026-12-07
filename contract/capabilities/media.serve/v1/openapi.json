@@ -105,6 +105,9 @@
     "/lemonfiber/media.serve/v1/answers_to": {
       "$ref": "operations/answers_to.json"
     },
+    "/lemonfiber/media.serve/v1/approve_code": {
+      "$ref": "operations/approve_code.json"
+    },
     "/lemonfiber/media.serve/v1/astray": {
       "$ref": "operations/astray.json"
     },

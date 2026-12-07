@@ -94,19 +94,20 @@ pub(super) fn outside(service: &Service, found: &mut Vec<Violation>) {
 }
 
 /// Whether `named` is `<capability>@<major>/<case>` naming a case of a contract `service`
-/// speaks.
+/// speaks, at whatever minor.
 fn spoken_case(service: &Service, named: &str) -> bool {
     let Some((spoken, case)) = named.split_once('/') else {
         return false;
     };
-    service.speaks.iter().any(|one| one == spoken)
-        && lemonfiber_contract::capabilities::all()
-            .iter()
-            .filter(|capability| {
-                lemonfiber_contract::spoken(capability.name, capability.major) == spoken
-            })
-            .flat_map(lemonfiber_contract::conformance::cases)
-            .any(|one| one.case == case)
+    lemonfiber_contract::declared(spoken).is_some_and(|contract| {
+        lemonfiber_contract::speaks(&service.speaks, contract.capability, contract.major)
+    }) && lemonfiber_contract::capabilities::all()
+        .iter()
+        .filter(|capability| {
+            lemonfiber_contract::spoken(capability.name, capability.major) == spoken
+        })
+        .flat_map(lemonfiber_contract::conformance::cases)
+        .any(|one| one.case == case)
 }
 
 /// Whether `host` is a DNS name of at least two labels, each of letters, digits and `-`
@@ -141,12 +142,11 @@ pub(super) fn filed(service: &Service, services: &[Service], found: &mut Vec<Vio
     let bound: Vec<String> = lemonfiber_contract::capabilities::all()
         .iter()
         .filter(|capability| {
-            service.speaks.iter().any(|spoken| {
-                *spoken == lemonfiber_contract::spoken(capability.name, capability.major)
-            }) && capability
-                .operations
-                .iter()
-                .any(|operation| !operation.filed.is_empty())
+            lemonfiber_contract::speaks(&service.speaks, capability.name, capability.major)
+                && capability
+                    .operations
+                    .iter()
+                    .any(|operation| !operation.filed.is_empty())
         })
         .map(|capability| lemonfiber_contract::spoken(capability.name, capability.major))
         .collect();

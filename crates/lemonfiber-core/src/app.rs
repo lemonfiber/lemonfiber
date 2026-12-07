@@ -75,6 +75,7 @@ pub(crate) mod letting;
 pub(crate) mod materialise;
 pub mod members;
 pub(crate) mod music;
+pub mod needing;
 pub(crate) mod outbox;
 pub mod password;
 pub(crate) mod playing;
@@ -114,7 +115,7 @@ pub use command::{
     Diagnosing, Doorway, Downloading, Exporting, Fetching, Filling, Gathering, Halting, Hostable,
     Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled, QualityAction,
     Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Setting, Settling, Shelf,
-    SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,
+    Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom, Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};

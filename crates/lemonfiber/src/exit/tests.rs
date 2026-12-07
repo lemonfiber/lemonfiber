@@ -322,6 +322,20 @@ fn removal(revoked: lemonfiber_core::model::Revoked) -> lemonfiber_core::model::
     }
 }
 
+#[test]
+fn a_device_let_in_or_rehearsed_succeeds_and_one_left_out_fails() {
+    use lemonfiber_core::model::ApprovalReport;
+    let approved = |approved, rehearsed| {
+        shown(settled(&Outcome::Approved(ApprovalReport {
+            approved,
+            rehearsed,
+        })))
+    };
+    assert_eq!(approved(true, false), success());
+    assert_eq!(approved(false, true), success());
+    assert_ne!(approved(false, false), success());
+}
+
 mod changes;
 mod questions;
 mod rewiring;

@@ -550,12 +550,22 @@ fn a_device_key_put_back_is_said_by_its_name() {
                 name: "tablet".to_owned(),
             },
         },
+        Undo {
+            target: "a7f3".to_owned(),
+            action: Action::LetIn {
+                member: "Ada".to_owned(),
+            },
+        },
     ];
     let said = reversed(&putting_back(undos, Vec::new())).text();
     assert!(said.contains("the device key pixel revoked"), "{said}");
     assert!(said.contains("the device key pixel good again"), "{said}");
     assert!(
         said.contains("the push endpoint tablet left as it stands"),
+        "{said}"
+    );
+    assert!(
+        said.contains("the device Ada let in left as it stands"),
         "{said}"
     );
 }

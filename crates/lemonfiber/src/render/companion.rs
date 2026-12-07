@@ -149,8 +149,8 @@ pub(super) fn surfaced(answer: &Answer) -> Lines {
     }
 }
 
-/// The stack's identifier, the settings that are off, and whether a way to be told,
-/// a waiting push and members' own keys stand.
+/// The stack's identifier, the settings that are off, whether a way to be told, a waiting
+/// push and members' own keys stand, and each newer operation the stack's services declare.
 fn standing(report: &StackStanding) -> Lines {
     let mut lines = Lines::default();
     lines.put(report.stack.as_ref().map_or_else(
@@ -166,6 +166,9 @@ fn standing(report: &StackStanding) -> Lines {
         "Members mint their own keys: {}.",
         said(report.members_mint)
     ));
+    for operation in &report.reaches {
+        lines.put(format!("{operation} is declared."));
+    }
     lines
 }
 

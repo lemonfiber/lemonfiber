@@ -2,17 +2,25 @@
 //!
 //! Apart from the table that names the rest because each is a member's: a grant for a
 //! device to play on their account, how far they got, a channel's live stream, a title
-//! played in their browser and a subtitle flagged as wrong. A member's request is
-//! narrowed to them whatever it names; the operator names the member, and naming nobody
-//! is refused by the core, which knows who is in the household.
+//! played in their browser, a subtitle flagged as wrong and the code another device shows
+//! approved. A member's request is narrowed to them whatever it names; the operator names
+//! the member, and naming nobody is refused by the core, which knows who is in the
+//! household.
 
-use lemonfiber_core::app::{Command, Live, PlayFrom, Viewing};
+use lemonfiber_core::app::{Command, Live, PlayFrom, Shown, Viewing};
 use lemonfiber_core::ports::service::HowFar;
 
 use crate::actions::{Arguments, Handed, Refused};
 
 /// The requests this file answers.
-const ADDRESSED: [&str; 5] = ["grant", "watched", "tune", "play", "subtitle-flag"];
+const ADDRESSED: [&str; 6] = [
+    "grant",
+    "watched",
+    "tune",
+    "play",
+    "subtitle-flag",
+    "device-approve",
+];
 
 /// Whether this action is one of them.
 #[must_use]
@@ -50,6 +58,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         stop,
         pass,
         language,
+        code,
         ..
     } = given;
     let member = name.unwrap_or_default();
@@ -85,6 +94,12 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             member,
             id: id.ok_or_else(|| missing("id"))?,
             language: language.ok_or_else(|| missing("language"))?,
+        },
+        "device-approve" => Viewing::ApproveDevice {
+            member,
+            code: code
+                .map(|Handed(code)| Shown(code))
+                .ok_or_else(|| missing("code"))?,
         },
         _ => Viewing::Watched {
             member,

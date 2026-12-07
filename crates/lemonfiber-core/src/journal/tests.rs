@@ -576,6 +576,16 @@ fn a_device_key_change_is_reversed_by_name() {
             }
         );
     }
+    assert_eq!(
+        change(Kind::DeviceApproved {
+            member: "Ada".to_owned(),
+        })
+        .undo()
+        .action,
+        Action::LetIn {
+            member: "Ada".to_owned()
+        }
+    );
 }
 
 #[test]

@@ -447,6 +447,29 @@ fn a_region_whose_markers_were_edited_is_refused_rather_than_guessed_at() {
     assert!(said.contains("no longer marked out"), "{said}");
 }
 
+/// A device let in holds its own session at the media server, so letting it in is never
+/// put back, and the refusal names the way to take its member's access away.
+#[test]
+fn a_device_let_in_is_not_put_back() {
+    let let_in = Change {
+        at: Instant::from_seconds(1),
+        operation: "device-approve".to_owned(),
+        target: "a7f3".to_owned(),
+        kind: Kind::DeviceApproved {
+            member: "Ada".to_owned(),
+        },
+    };
+
+    let read = standing(&let_in, &[], &holding(&[]), &unread);
+
+    assert!(read.refusal.is_some_and(|refusal| refusal
+        .because
+        .contains("the device Ada let in holds its own session at the media server")
+        && refusal
+            .instead
+            .is_some_and(|instead| instead.contains("lemonfiber remove"))));
+}
+
 /// A mint is put back whole, by revoking the key; a revoke is never put back, because
 /// making a revoked key good again would hand back what the revoke took away.
 #[test]

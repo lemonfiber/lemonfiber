@@ -15,12 +15,16 @@ const CONTRACT: &str = "subtitles.fetch@1";
 const WATCHING: &str = "/lemonfiber/subtitles.fetch/v1/watching";
 const WATCH: &str = "/lemonfiber/subtitles.fetch/v1/watch";
 
-/// An adapter speaking `subtitles.fetch@1` and a contract nothing publishes, in front of
-/// an upstream pinned at `pinned`.
+/// An adapter speaking `subtitles.fetch@1`, a contract nothing publishes and a word that
+/// names no contract, in front of an upstream pinned at `pinned`.
 fn speaker(pinned: Option<&str>) -> Vec<Speaker> {
     vec![Speaker {
         service: "subber-adapter".to_owned(),
-        speaks: vec![CONTRACT.to_owned(), "nothing.published@1".to_owned()],
+        speaks: vec![
+            CONTRACT.to_owned(),
+            "nothing.published@1".to_owned(),
+            "no contract".to_owned(),
+        ],
         pinned: pinned.map(str::to_owned),
         files: Vec::new(),
     }]
@@ -213,6 +217,39 @@ async fn an_operation_added_after_the_minor_recorded_against_is_no_case_of_it() 
         of(&published_with, "watch-answers"),
         Some(&Verdict::Unrecorded)
     );
+}
+
+#[tokio::test]
+async fn an_adapter_declaring_a_minor_owes_every_case_at_or_below_it() {
+    let recorded: Vec<(&str, String)> = conforming()
+        .into_iter()
+        .filter(|(case, _)| *case != "watch-answers")
+        .collect();
+    let root = source("declared", &recorded);
+    let declaring = |speaks: &str| {
+        vec![Speaker {
+            speaks: vec![speaks.to_owned()],
+            ..speaker(Some(PINNED)).remove(0)
+        }]
+    };
+
+    let at_one = judged(
+        &root,
+        &declaring("subtitles.fetch@1.1"),
+        &fetch_adding(&["watch"]),
+    )
+    .await;
+    let at_zero = judged(
+        &root,
+        &declaring("subtitles.fetch@1.0"),
+        &fetch_adding(&["watch"]),
+    )
+    .await;
+
+    assert_eq!(of(&at_one, "watch-answers"), Some(&Verdict::Unrecorded));
+    assert_eq!(of(&at_zero, "watch-answers"), Some(&Verdict::Passed));
+    assert!(at_one.iter().all(|one| one.contract == CONTRACT
+        && one.recording.starts_with("conformance/subtitles.fetch@1/")));
 }
 
 #[tokio::test]

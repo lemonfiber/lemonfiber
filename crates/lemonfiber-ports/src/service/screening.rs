@@ -65,6 +65,19 @@ pub trait Screening: Send + Sync {
     /// Returns [`Failure`] when the server is unreachable or refuses.
     async fn sign_out(&self, device: &str) -> Result<(), Failure>;
 
+    /// Approve the code a device's own app shows for `member`'s account alone, as the
+    /// server's administrator may, and answer whether it was approved. Nothing answers a
+    /// token or a session: the server hands those to the device.
+    ///
+    /// A code the server does not hold, has let lapse or has approved already is answered
+    /// `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the server cannot approve a code another
+    /// device shows, and [`Failure`] when it is unreachable or refuses.
+    async fn approve_code(&self, member: &str, code: &str) -> Result<bool, Failure>;
+
     /// One of a title's pictures, as this member's own account reads it, or nothing
     /// where the server holds none or it is larger than [`PICTURE_MOST`].
     ///

@@ -474,6 +474,24 @@
             "type": "object"
           },
           {
+            "description": "Leave a device a member let in as it stands.\n\nWorked out so the record of an approval has a reversal to name, and never carried\nout: the device holds its own session at the media server.",
+            "properties": {
+              "does": {
+                "const": "let-in",
+                "type": "string"
+              },
+              "member": {
+                "description": "The member, by the name they are known by.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "does",
+              "member"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Put a setting in the settings store back to what it held.",
             "properties": {
               "does": {
@@ -1207,6 +1225,24 @@
             "type": "string"
           }
         ]
+      },
+      "ApprovalReport": {
+        "description": "What a member's approval of the code another device shows came to, in the household's\nwords alone: never the code, a token or a session.",
+        "properties": {
+          "approved": {
+            "description": "Whether the device may play now on the member's own account.",
+            "type": "boolean"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "approved",
+          "rehearsed"
+        ],
+        "type": "object"
       },
       "Askable": {
         "description": "One title a member's search found.",
@@ -13469,7 +13505,7 @@
           },
           "speaks": {
             "default": [],
-            "description": "Each capability contract it answers as an adapter, as `capability@major`.",
+            "description": "Each capability contract it answers as an adapter, as its manifest names it:\n`capability@major`, or `capability@major.minor` where it declares a minor.",
             "items": {
               "type": "string"
             },
@@ -20422,6 +20458,13 @@
             ],
             "description": "The origin a browser plays a title from, which the page's policy allows, where\nthe core knows one: built from the stack's front door, never from a request."
           },
+          "reaches": {
+            "description": "Each operation a command asks that its contract gained after its first minor and\nthe service asked for it declares, as `capability@major/operation`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stack": {
             "description": "The stack's own identifier, the one pairing material carries; absent where this\nmachine has nowhere to keep one.",
             "type": [
@@ -20449,7 +20492,8 @@
           "switched_off",
           "told",
           "waiting",
-          "members_mint"
+          "members_mint",
+          "reaches"
         ],
         "type": "object"
       },
@@ -26216,6 +26260,9 @@
             "$ref": "#/components/schemas/kind-alerts"
           },
           {
+            "$ref": "#/components/schemas/kind-approval"
+          },
+          {
             "$ref": "#/components/schemas/kind-archives"
           },
           {
@@ -26705,6 +26752,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/AlertReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-approval": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ApprovalReport",
             "description": "The payload."
           },
           "host": {
@@ -32062,6 +32149,61 @@
         }
       }
     },
+    "/api/actions/device-approve": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {
+                    "default": null,
+                    "description": "The code another device's own app shows, which a member approves for their own\naccount.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/diagnose": {
       "post": {
         "requestBody": {
@@ -37112,6 +37254,9 @@
                       "$ref": "#/components/schemas/kind-adoption"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-approval"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-asked"
                     },
                     {
@@ -37290,6 +37435,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/kind-adoption"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-approval"
                     },
                     {
                       "$ref": "#/components/schemas/kind-asked"
@@ -37472,6 +37620,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/kind-adoption"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-approval"
                     },
                     {
                       "$ref": "#/components/schemas/kind-asked"

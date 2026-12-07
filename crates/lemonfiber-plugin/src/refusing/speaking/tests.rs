@@ -141,6 +141,70 @@ fn a_contract_port_declared_by_a_service_speaking_nothing_is_refused_by_name() {
 }
 
 #[test]
+fn an_adapter_naming_a_minor_this_build_knows_is_refused_nothing() {
+    for spoken in ["media.serve@1.0", "media.serve@1.9"] {
+        let text = speaking(&format!("[\"{spoken}\"]"), "listens     = 8080\n");
+        assert_eq!(said(&text), Vec::<String>::new(), "{spoken}");
+    }
+}
+
+#[test]
+fn a_minor_beyond_what_this_build_knows_is_refused_naming_the_highest() {
+    let said = said(&speaking(r#"["media.serve@1.10"]"#, "listens     = 8080\n"));
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.speaks",
+                "names media.serve@1.10",
+                "reach minor 9 in this build"
+            ]
+        ),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_minor_written_any_other_way_is_refused_by_name() {
+    for unspoken in [
+        "media.serve@1.",
+        "media.serve@1.x",
+        "media.serve@1.9.0",
+        "media.serve@1.+9",
+    ] {
+        let said = said(&speaking(
+            &format!("[\"{unspoken}\"]"),
+            "listens     = 8080\n",
+        ));
+        assert!(
+            names(
+                &said,
+                &[
+                    "service komga.speaks",
+                    &format!("{unspoken} is not a contract")
+                ]
+            ),
+            "{unspoken}: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_contract_named_twice_at_different_minors_is_refused() {
+    let said = said(&speaking(
+        r#"["media.serve@1", "media.serve@1.9"]"#,
+        "listens     = 8080\n",
+    ));
+    assert!(
+        names(
+            &said,
+            &["service komga.speaks", "media.serve@1 more than once"]
+        ),
+        "{said:?}"
+    );
+}
+
+#[test]
 fn a_contract_named_twice_is_refused() {
     let said = said(&speaking(
         r#"["media.serve@1", "media.serve@1"]"#,

@@ -131,6 +131,8 @@ kinds! {
     PLAY = "play",
     /// What a member's flag of a subtitle came to.
     SUBTITLE_FLAG = "subtitle-flag",
+    /// What a member's approval of the code another device shows came to.
+    APPROVAL = "approval",
     /// One page of what a member's search for a title found, under their limits.
     ASKABLE = "askable",
     /// Which kinds a member may ask for now, each with the units it is asked for in.

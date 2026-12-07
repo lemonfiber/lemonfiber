@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "reaches": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "stack": {
       "type": [
         "null|string"

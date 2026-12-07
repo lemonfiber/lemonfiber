@@ -18,6 +18,9 @@ pub struct StackStanding {
     pub waiting: bool,
     /// Whether household members may mint keys for themselves.
     pub members_mint: bool,
+    /// Each operation a command asks that its contract gained after its first minor and
+    /// the service asked for it declares, as `capability@major/operation`.
+    pub reaches: Vec<String>,
     /// The origin a browser plays a title from, which the page's policy allows, where
     /// the core knows one: built from the stack's front door, never from a request.
     pub plays_from: Option<crate::screening::Origin>,
@@ -31,6 +34,7 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         told: crate::notify::fanning::any_configured(ctx),
         waiting: crate::push::run::any_waiting(ctx),
         members_mint: crate::keys::run::members_may_mint(ctx),
+        reaches: super::needing::reached(ctx),
         plays_from: crate::screening::plays_from(ctx),
     }
 }

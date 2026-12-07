@@ -97,6 +97,18 @@ pub(super) fn carries_language(command: &Command) -> bool {
     matches!(command, Command::Viewing(Viewing::FlagSubtitle { language, .. }) if language == "nl")
 }
 
+/// A code another device's own app shows.
+const SHOWN: &str = "482913";
+
+pub(super) fn give_code(given: &mut Arguments) {
+    given.code = Some(Handed(SHOWN.to_owned()));
+}
+
+/// Whether the command has the code another device shows in it.
+pub(super) fn carries_code(command: &Command) -> bool {
+    matches!(command, Command::Viewing(Viewing::ApproveDevice { code, .. }) if code.0 == SHOWN)
+}
+
 pub(super) fn give_backends(given: &mut Arguments) {
     given.backends = vec!["another-way".to_owned()];
 }

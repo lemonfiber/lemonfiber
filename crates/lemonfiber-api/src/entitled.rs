@@ -98,6 +98,14 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
         Caller::Key(_) if matches!(command, Command::Notify(_) | Command::PushEndpoints(_)) => {
             Permitted::Nothing
         }
+        // A member's own session alone lets a device in on their account: the operator
+        // has no account a device of theirs plays on, and a key is the credential most
+        // likely to be held somewhere the member is not.
+        Caller::Machine | Caller::Operator | Caller::Key(_)
+            if matches!(command, Command::Viewing(Viewing::ApproveDevice { .. })) =>
+        {
+            Permitted::Nothing
+        }
         // The whole surface, unchanged. Somebody at this machine's terminal and
         // somebody holding this machine's password are the two people this product
         // already answered everything for, and nothing here narrows that.
@@ -227,6 +235,10 @@ pub(crate) fn their_viewing(id: &str, viewing: &Viewing) -> Viewing {
             member: id.to_owned(),
             id: title,
             language,
+        },
+        Viewing::ApproveDevice { code, .. } => Viewing::ApproveDevice {
+            member: id.to_owned(),
+            code,
         },
     }
 }

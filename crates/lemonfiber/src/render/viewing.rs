@@ -5,7 +5,7 @@
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
-    ChannelsReport, GrantReport, GuideReport, Located, PartWayReport, PlayReport,
+    ApprovalReport, ChannelsReport, GrantReport, GuideReport, Located, PartWayReport, PlayReport,
     SubtitleFlagReport, SubtitleFlagging, SubtitleLanguagesReport, TitleReport, TunedReport,
     WatchedReport,
 };
@@ -101,6 +101,26 @@ pub(super) fn watched(report: &WatchedReport) -> Lines {
         "Recorded as finished.".to_owned()
     } else {
         format!("Recorded at {}.", clock(report.position))
+    });
+    lines
+}
+
+/// What a browser's playlist, or a device let in by the code it showed, came to.
+pub(super) fn played(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Play(report) => play(report),
+        Outcome::Approved(report) => approved(*report),
+        _ => Lines::default(),
+    }
+}
+
+/// Whether a device was let in by the code it showed.
+fn approved(report: ApprovalReport) -> Lines {
+    let mut lines = Lines::default();
+    lines.put(if report.rehearsed {
+        "Rehearsed, so no device was let in."
+    } else {
+        "The device may play now."
     });
     lines
 }
@@ -238,7 +258,7 @@ pub(super) fn tuned(report: &TunedReport) -> Lines {
 }
 
 /// Where a title plays in a browser, also as a code.
-pub(super) fn play(report: &PlayReport) -> Lines {
+fn play(report: &PlayReport) -> Lines {
     let mut lines = Lines::default();
     if let Some(why) = &report.unlocated {
         lines.put(format!("! {why}"));

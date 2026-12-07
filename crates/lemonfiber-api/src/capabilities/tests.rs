@@ -1,6 +1,7 @@
 use super::{declared, served_at, Standing};
 use crate::admission::Caller;
 use crate::read::published::{Ruled, BESIDE};
+use lemonfiber_core::app::needing::{Needed, NEEDED};
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::config::{Settings, REACH_REGISTRY_KEY};
 use lemonfiber_core::keys::Scope;
@@ -28,10 +29,12 @@ fn every_caller() -> [Caller; 6] {
     ]
 }
 
-/// A machine standing with `refused` switched off, or nothing.
+/// A machine standing with `refused` switched off, or nothing, whose fillers declare
+/// every operation a command asks.
 fn reaching(refused: Option<&'static str>) -> StackStanding {
     StackStanding {
         switched_off: refused.map(str::to_owned).into_iter().collect(),
+        reaches: NEEDED.iter().map(Needed::named).collect(),
         ..StackStanding::default()
     }
 }
@@ -112,16 +115,50 @@ fn every_request_the_surface_serves_is_a_capability_of_its_own() {
     assert!(declared.capabilities.contains_key("/api/actions/update"));
 }
 
+/// The operator may have everything the stack offers but letting a device in by its code,
+/// which is a member's own session's alone.
 #[test]
-fn the_operator_may_have_everything_the_stack_offers() {
+fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
     let declared = declared(&reaching(None), &Caller::Operator);
-    assert!(
-        declared
-            .capabilities
-            .values()
-            .all(|standing| *standing == Standing::Available),
-        "{declared:?}"
+    let unpermitted: Vec<&str> = declared
+        .capabilities
+        .iter()
+        .filter(|(_, standing)| **standing != Standing::Available)
+        .map(|(path, _)| path.as_str())
+        .collect();
+    assert_eq!(unpermitted, ["/api/actions/device-approve"]);
+    assert_eq!(
+        declared.capabilities.get("/api/actions/device-approve"),
+        Some(&Standing::Unpermitted)
     );
+}
+
+/// Letting a device in asks the media server an operation its contract gained after its
+/// first minor, so it is absent where the media server does not declare that minor, to
+/// every credential, and nothing else is.
+#[test]
+fn an_action_asking_an_operation_its_filler_does_not_declare_is_absent() {
+    let short = StackStanding {
+        reaches: Vec::new(),
+        ..reaching(None)
+    };
+    for caller in every_caller() {
+        let declared = declared(&short, &caller);
+        assert!(
+            !declared
+                .capabilities
+                .contains_key("/api/actions/device-approve"),
+            "{caller:?}"
+        );
+        assert_eq!(
+            declared.capabilities.len(),
+            every_path().len() - 1,
+            "{caller:?}"
+        );
+        assert!(super::declared(&reaching(None), &caller)
+            .capabilities
+            .contains_key("/api/actions/device-approve"));
+    }
 }
 
 /// A fetch is the stack's to offer once fetching is switched back on, and is said to
@@ -154,6 +191,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
         available,
         [
             "/api/actions/ask",
+            "/api/actions/device-approve",
             "/api/actions/grant",
             "/api/actions/notify-choose",
             "/api/actions/play",

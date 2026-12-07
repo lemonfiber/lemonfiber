@@ -1,0 +1,18 @@
+{
+  "action": "device-approve",
+  "arguments": [
+    {
+      "name": "code",
+      "type": {
+        "default": null,
+        "description": "The code another device's own app shows, which a member approves for their own\naccount.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

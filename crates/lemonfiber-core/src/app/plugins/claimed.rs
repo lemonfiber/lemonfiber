@@ -299,11 +299,10 @@ fn field(installed: &Installed, recipe: &Recipe) -> String {
 
 /// The service of `installed` speaking `owner.claim` for the part it claims.
 fn speaker(installed: &Installed) -> Option<&Placed> {
-    let spoken = lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR);
     installed
         .services
         .iter()
-        .find(|placed| placed.speaks.contains(&spoken))
+        .find(|placed| placed.answers(claim::CAPABILITY, claim::MAJOR))
 }
 
 /// Whether the part `speaker` speaks `owner.claim` for answers `Ours` now, once settled;

@@ -98,6 +98,15 @@ fn named(fillers: &Fillers, filler: &Filler) -> String {
     fillers.fronted_by(filler).unwrap_or(filler).name.clone()
 }
 
+/// The minor the service asked for `capability` declares for its contract at `major`: the
+/// media server where it provides the capability, the one service filling it otherwise;
+/// none where nothing is asked for it or what is speaks no such contract.
+pub(crate) fn declared(fillers: &Fillers, capability: &str, major: u32) -> Option<u32> {
+    provider(fillers, capability)
+        .or_else(|| fillers.filling(capability).map(|(filler, _)| filler))?
+        .declares(capability, major)
+}
+
 /// The media server, where it provides `capability`.
 fn provider<'f>(fillers: &'f Fillers, capability: &str) -> Option<&'f Filler> {
     let (filler, _) = fillers.filling(IDENTITY)?;

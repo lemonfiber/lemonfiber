@@ -161,6 +161,7 @@ pub fn described(change: &Change) -> String {
         Kind::DeviceKeyRevoked { name } => format!("the revoke of the device key {name}"),
         Kind::PushEndpointRegistered { name } => format!("the push endpoint {name}"),
         Kind::PushEndpointRemoved { name } => format!("the removal of the push endpoint {name}"),
+        Kind::DeviceApproved { member } => format!("the device {member} let in"),
         Kind::Setting { name, .. } => format!("the setting {name}"),
         Kind::Secret { name, .. } => format!("the secret {name}"),
         Kind::Granted { plugin, grant, .. } => {

@@ -147,6 +147,7 @@ fn did(kind: &Kind) -> String {
         Kind::DeviceKeyRevoked { name } => format!("revoked the device key {name}"),
         Kind::PushEndpointRegistered { name } => format!("registered the push endpoint {name}"),
         Kind::PushEndpointRemoved { name } => format!("removed the push endpoint {name}"),
+        Kind::DeviceApproved { member } => format!("let {member}'s device in by its code"),
         Kind::Setting {
             name,
             current: Some(current),

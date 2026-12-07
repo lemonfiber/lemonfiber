@@ -187,6 +187,8 @@ outcomes! {
     Play(crate::model::PlayReport) => PLAY [rehearsed],
     /// What a member's flag of a subtitle came to.
     SubtitleFlagged(crate::model::SubtitleFlagReport) => SUBTITLE_FLAG [rehearsed],
+    /// What a member's approval of the code another device shows came to.
+    Approved(crate::model::ApprovalReport) => APPROVAL [rehearsed],
     /// One page of what a member's search for a title found, under their limits.
     Askable(crate::model::AskableReport) => ASKABLE,
     /// Which kinds a member may ask for now.

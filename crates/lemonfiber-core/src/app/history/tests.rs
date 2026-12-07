@@ -105,6 +105,17 @@ fn a_push_endpoint_reads_as_its_name() {
     );
 }
 
+/// A device let in is named by the member alone.
+#[test]
+fn a_device_let_in_reads_as_the_member_alone() {
+    assert_eq!(
+        did(&crate::journal::Kind::DeviceApproved {
+            member: "Ada".to_owned(),
+        }),
+        "let Ada's device in by its code"
+    );
+}
+
 /// A change to the operator's overlay reads as seen, changed or taken away.
 #[test]
 fn the_overlay_reads_as_changed_or_taken_away() {

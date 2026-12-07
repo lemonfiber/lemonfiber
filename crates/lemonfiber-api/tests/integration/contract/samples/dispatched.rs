@@ -83,6 +83,7 @@ fn described() -> Vec<Outcome> {
             told: true,
             waiting: false,
             members_mint: false,
+            reaches: vec!["media.serve@1/approve_code".to_owned()],
             plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
         })),
         Outcome::Surfaced(Surfaced::Heard(Heard {

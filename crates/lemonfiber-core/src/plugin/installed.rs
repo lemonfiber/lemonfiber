@@ -110,7 +110,8 @@ pub struct Placed {
     /// the networks is derived with the project, and a record written now holds none.
     #[serde(default)]
     pub networks: Vec<String>,
-    /// Each capability contract it answers as an adapter, as `capability@major`.
+    /// Each capability contract it answers as an adapter, as its manifest names it:
+    /// `capability@major`, or `capability@major.minor` where it declares a minor.
     #[serde(default)]
     pub speaks: Vec<String>,
     /// The service of the same plugin it stands in front of, as an adapter.
@@ -231,6 +232,12 @@ impl Placed {
             return None;
         }
         self.contract.or(self.listens)
+    }
+
+    /// Whether it answers `capability` at `major` as an adapter, whatever minor it names.
+    #[must_use]
+    pub fn answers(&self, capability: &str, major: u32) -> bool {
+        lemonfiber_contract::speaks(&self.speaks, capability, major)
     }
 
     /// What it is called in front of an operator: the name it was installed with, or its

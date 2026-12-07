@@ -18,6 +18,13 @@
         }
       ]
     },
+    "reaches": {
+      "description": "Each operation a command asks that its contract gained after its first minor and\nthe service asked for it declares, as `capability@major/operation`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "stack": {
       "description": "The stack's own identifier, the one pairing material carries; absent where this\nmachine has nowhere to keep one.",
       "type": [
@@ -45,6 +52,7 @@
     "switched_off",
     "told",
     "waiting",
-    "members_mint"
+    "members_mint",
+    "reaches"
   ]
 }

@@ -122,6 +122,21 @@ impl Action {
         }
     }
 
+    /// Keep the copy of `volume` made at `to`.
+    fn keep_copy(volume: &str, to: &str) -> Self {
+        Self::KeepCopy {
+            volume: volume.to_owned(),
+            to: to.to_owned(),
+        }
+    }
+
+    /// Leave the device let in on `member`'s account as it is.
+    fn let_in(member: &str) -> Self {
+        Self::LetIn {
+            member: member.to_owned(),
+        }
+    }
+
     /// Leave the guard that took `service`'s place on its plugin.
     fn unmoved(service: &str) -> Self {
         Self::Unmoved {
@@ -176,10 +191,7 @@ impl Change {
                 secret,
                 written,
             } => Action::reseed(path, plugin, secret, *written),
-            Kind::Copied { volume, to } => Action::KeepCopy {
-                volume: volume.clone(),
-                to: to.clone(),
-            },
+            Kind::Copied { volume, to } => Action::keep_copy(volume, to),
             Kind::Renamed { from, to } => Action::rename_back(from, to),
             Kind::Moved { from, to } => Action::move_back(from, to),
             Kind::Pinned {
@@ -204,6 +216,7 @@ impl Change {
             Kind::PushEndpointRegistered { name } | Kind::PushEndpointRemoved { name } => {
                 Action::PushEndpoint { name: name.clone() }
             }
+            Kind::DeviceApproved { member } => Action::let_in(member),
             Kind::Setting {
                 name,
                 previous,

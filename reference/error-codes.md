@@ -365,6 +365,9 @@ that it is a fault of the stack.
 | `PLAY-19` | `NO_BROWSER_ROUTE` | warning | 1 | 503 | 0.18.0 | Said where no proxy fronts the household's services, or the guard publishes no route a browser reaches it at. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLAY-20` | `NOT_A_LANGUAGE` | error | 1 | 400 | 0.19.0 | Said where a member names a subtitle's language by something that is not an ISO 639-1 code. | That isn't a language the house knows. Choose a language from the ones the title offers. |
 | `PLAY-21` | `UNFLAGGED` | error | 1 | 409 | 0.19.0 | Said where a member's flag of a subtitle cannot be acted on. | That subtitle can't be flagged right now. Try again later, and tell whoever runs the house if it keeps happening. |
+| `PLAY-22` | `CODE_NOT_APPROVED` | error | 1 | 409 | 0.19.0 | Said where the code a member typed approved no device. | That code didn't let a device in. Show a new code on the device and type it again. |
+| `PLAY-23` | `CANNOT_APPROVE` | error | 1 | 503 | 0.19.0 | Said where the media server cannot approve a code another device shows. | Devices can't be let in with a code here. Ask whoever runs the house about it. |
+| `PLAY-24` | `TOO_MANY_APPROVALS` | warning | 1 | 429 | 0.19.0 | Said where a member has typed as many codes as they may for now. | Too many codes were tried, so the house is waiting a while. Wait a little, then try the code again. |
 
 ## `PLUGIN` — installing and running plugins
 

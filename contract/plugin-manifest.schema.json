@@ -781,7 +781,7 @@
           "default": null
         },
         "speaks": {
-          "description": "Each capability contract it answers, as `capability@major`: the service is an\nadapter, and lemonfiber asks it over those contracts.",
+          "description": "Each capability contract it answers, as `capability@major`, or as\n`capability@major.minor` to declare the minor it answers up to: the service is an\nadapter, and lemonfiber asks it over those contracts.",
           "type": "array",
           "default": [],
           "items": {"type": "string"}

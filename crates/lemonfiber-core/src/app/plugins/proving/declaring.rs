@@ -12,10 +12,10 @@ pub(super) async fn undeclarable(
     adapter: &lemonfiber_contract::Contracted,
     placed: &crate::plugin::Placed,
 ) -> Option<String> {
-    let spoken = lemonfiber_contract::spoken(serve::CAPABILITY, serve::MAJOR);
-    if !placed.speaks.contains(&spoken) {
+    if !placed.answers(serve::CAPABILITY, serve::MAJOR) {
         return None;
     }
+    let spoken = lemonfiber_contract::spoken(serve::CAPABILITY, serve::MAJOR);
     match serve::Adapter(adapter.clone()).declared().await {
         Ok(declared) => declared
             .checked()

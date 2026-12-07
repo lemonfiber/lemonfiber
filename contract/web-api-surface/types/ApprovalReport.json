@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "approved": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -118,22 +118,80 @@ struct Held {
     finishing: bool,
 }
 
+/// Each ask still within its period, by who made it and when.
+pub(crate) struct Asks<S> {
+    /// Each ask, by its source, and when it was made.
+    made: Vec<(S, SystemTime)>,
+}
+
+impl<S> Default for Asks<S> {
+    fn default() -> Self {
+        Self { made: Vec::new() }
+    }
+}
+
+impl<S: PartialEq> Asks<S> {
+    /// Let go of every ask older than `period` at `now`.
+    fn forget(&mut self, period: Duration, now: SystemTime) {
+        self.made.retain(|(_, at)| {
+            now.duration_since(*at).is_ok_and(|since| since < period) || *at > now
+        });
+    }
+
+    /// How long `source` must wait to ask again, where it has asked `per_period` times
+    /// within `period`.
+    fn spent(
+        &self,
+        source: &S,
+        per_period: usize,
+        period: Duration,
+        now: SystemTime,
+    ) -> Option<Duration> {
+        let asked: Vec<SystemTime> = self
+            .made
+            .iter()
+            .filter(|(by, _)| by == source)
+            .map(|(_, at)| *at + period)
+            .collect();
+        (asked.len() >= per_period).then(|| until(asked.iter().min().copied(), now))
+    }
+
+    /// Count an ask by `source` at `now`, or say how long it must wait: past
+    /// `per_period` asks within `period`.
+    ///
+    /// # Errors
+    ///
+    /// How long the source must wait.
+    pub(crate) fn asking(
+        &mut self,
+        source: S,
+        per_period: usize,
+        period: Duration,
+        now: SystemTime,
+    ) -> Result<(), Duration> {
+        self.forget(period, now);
+        if let Some(wait) = self.spent(&source, per_period, period, now) {
+            return Err(wait);
+        }
+        self.made.push((source, now));
+        Ok(())
+    }
+}
+
 /// Every code waiting, and every ask still within its period.
 #[derive(Default)]
 struct Kept {
     /// The codes waiting.
     codes: Vec<Held>,
-    /// Each ask, by its source, and when it was made.
-    asked: Vec<(Source, SystemTime)>,
+    /// Each ask still within its period.
+    asked: Asks<Source>,
 }
 
 impl Kept {
     /// Let go of every code lapsed at `now` and every ask older than `period`.
     fn forget(&mut self, period: Duration, now: SystemTime) {
         self.codes.retain(|code| code.lapses > now);
-        self.asked.retain(|(_, at)| {
-            now.duration_since(*at).is_ok_and(|since| since < period) || *at > now
-        });
+        self.asked.forget(period, now);
     }
 
     /// How long `source` must wait to have another code waiting, where it has as many as
@@ -151,13 +209,8 @@ impl Kept {
     /// How long `source` must wait to ask again, where it has asked as often as `limits`
     /// lets it in a period.
     fn spent(&self, source: &Source, limits: &Limits, now: SystemTime) -> Option<Duration> {
-        let asked: Vec<SystemTime> = self
-            .asked
-            .iter()
-            .filter(|(by, _)| by == source)
-            .map(|(_, at)| *at + limits.period)
-            .collect();
-        (asked.len() >= limits.per_period).then(|| until(asked.iter().min().copied(), now))
+        self.asked
+            .spent(source, limits.per_period, limits.period, now)
     }
 }
 
@@ -239,7 +292,7 @@ impl SignInCodes {
         if let Some(wait) = wait {
             return Err(wait);
         }
-        kept.asked.push((source, now));
+        kept.asked.made.push((source, now));
         Ok(())
     }
 

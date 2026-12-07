@@ -39,6 +39,8 @@ async fn script<
         format!("{:?}", server.part_way("a7f3", 2).await),
         format!("{:?}", server.progressed("a7f3", "f1", &how_far).await),
         format!("{:?}", server.sign_out("phone").await),
+        format!("{:?}", server.approve_code("a7f3", "123456").await),
+        format!("{:?}", server.approve_code("a7f3", "000000").await),
         format!(
             "{:?}",
             server.picture(Some("a7f3"), "f1", Picture::Backdrop).await
@@ -111,6 +113,8 @@ async fn a_media_server_answers_and_is_told_through_its_contract_as_it_is_in_pro
         [
             "progressed",
             "sign",
+            "approve",
+            "approve",
             "rescan",
             "refresh",
             "trust",

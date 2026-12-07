@@ -271,6 +271,13 @@ pub enum Kind {
         /// The endpoint's name.
         name: String,
     },
+    /// A member let a device of theirs in on their own account by the code it showed,
+    /// recorded by the member alone and never by the code. Nothing undoes it from here: the
+    /// device holds its own session at the media server.
+    DeviceApproved {
+        /// The member, by the name they are known by.
+        member: String,
+    },
     /// A setting in the settings store was recorded or cleared.
     Setting {
         /// The setting's name.

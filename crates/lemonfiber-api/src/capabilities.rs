@@ -12,6 +12,10 @@
 //! named by every argument any request could carry, which reaches its command
 //! without carrying anything out: nothing here dispatches.
 //!
+//! **Absent is an operation the filler does not declare.** A request whose command asks an
+//! operation its contract gained after its first minor is listed only where the service
+//! asked for it declares a minor reaching that operation.
+//!
 //! **Unconfigured is a setting that is off.** A request the core refuses until a
 //! setting this machine has switched off is turned back on is the stack's to offer
 //! once it is, and is said to be so rather than missing or forbidden.
@@ -143,7 +147,10 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
     });
     let mut capabilities: BTreeMap<String, Standing> = actions
         .chain(reads)
-        .filter_map(|(path, door, command)| Some((path, offered(standing, caller, door, command?))))
+        .filter_map(|(path, door, command)| {
+            let command = command.filter(|command| reaches(standing, command))?;
+            Some((path, offered(standing, caller, door, command)))
+        })
         .collect();
     let beside: Vec<(String, Standing)> = BESIDE
         .iter()
@@ -181,6 +188,15 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
 /// The path the action named `action` is served at.
 fn served_at(action: &str) -> String {
     ACTION.replace("{action}", action)
+}
+
+/// Whether the service asked for the operation `command` asks that its contract gained
+/// after its first minor declares a minor reaching it, as `standing` says; a command
+/// asking no such operation always does.
+fn reaches(standing: &StackStanding, command: &Command) -> bool {
+    command
+        .needed_operation()
+        .is_none_or(|needed| standing.reaches.contains(&needed.named()))
 }
 
 /// What one request comes to for `caller`: what [`may`] answers for its command at the

@@ -20,7 +20,7 @@ mod choosing;
 mod watching;
 pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
 pub use watching::{
-    TAKES_DEVICE, TAKES_LANGUAGE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE,
+    TAKES_CODE, TAKES_DEVICE, TAKES_LANGUAGE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE,
 };
 
 /// The actions whose command carries the forms it was given.
