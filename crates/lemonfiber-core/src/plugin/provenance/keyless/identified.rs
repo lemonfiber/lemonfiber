@@ -33,7 +33,8 @@ pub(super) fn named(
             subjects.join(", ")
         ));
     }
-    let issued_by = issuer_of(certificate).ok_or("its certificate names no OIDC issuer")?;
+    let issued_by =
+        issuer_of(certificate).ok_or("its certificate does not say on whose word it was issued")?;
     if issued_by != issuer {
         return Err(format!(
             "its certificate was issued on {issued_by}'s word rather than {issuer}'s"

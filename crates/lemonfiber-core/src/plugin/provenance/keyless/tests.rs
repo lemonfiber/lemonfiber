@@ -404,7 +404,7 @@ fn a_certificate_names_its_issuer_and_signs_code() {
         read,
         Some([
             Ok(()),
-            Err("its certificate names no OIDC issuer".to_owned()),
+            Err("its certificate does not say on whose word it was issued".to_owned()),
             Err("its certificate is not one for signing code".to_owned()),
         ])
     );

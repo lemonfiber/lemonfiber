@@ -114,6 +114,13 @@ const NAMED: &[(&str, Reach, &str)] = &[
          else, and hands the member the picture so their own device never reaches it",
     ),
     (
+        "in-toto.io",
+        Reach::Printed,
+        "the prefix of the statement type a signed attestation names its payload by, read to \
+         tell a statement lemonfiber checks from one it does not; it is an identifier inside \
+         the attestation and nothing fetches it",
+    ),
+    (
         "schemas.microsoft.com",
         Reach::Printed,
         "the namespace a Windows task definition is written in, which names the format Task \
@@ -122,7 +129,9 @@ const NAMED: &[(&str, Reach, &str)] = &[
     (
         "slsa.dev",
         Reach::Printed,
-        "the prefix of the predicate type a build provenance statement in an image index names          itself by, read to pick those statements out from the rest; it is an identifier in the          registry's answer and nothing fetches it",
+        "the prefix of the predicate type a build provenance statement in an image index names \
+         itself by, read to pick those statements out from the rest; it is an identifier in the \
+         registry's answer and nothing fetches it",
     ),
     (
         "trash-guides.info",
