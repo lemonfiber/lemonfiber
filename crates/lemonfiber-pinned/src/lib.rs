@@ -121,7 +121,7 @@ pub fn client(pins: &[String], within: Option<Duration>) -> Option<reqwest::Clie
     if pins.is_empty() {
         return None;
     }
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
         .with_safe_default_protocol_versions()
         .ok()?

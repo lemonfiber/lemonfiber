@@ -76,7 +76,7 @@ fn acceptor(
 ) -> Option<TlsAcceptor> {
     let key = PrivateKeyDer::try_from(key).ok()?;
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_protocol_versions(versions)
     .ok()?
