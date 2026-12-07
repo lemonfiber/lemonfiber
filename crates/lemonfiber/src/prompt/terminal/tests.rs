@@ -297,6 +297,12 @@ fn a_refused_credential_offers_trying_again_or_leaving_it_unset_and_nothing_that
         answered(&["3"]).credential_refused(&refusal),
         CredentialChoice::Retry
     ));
+    let mut undetailed = refusal.clone();
+    undetailed.detail = None;
+    assert!(matches!(
+        answered(&["2"]).credential_refused(&undetailed),
+        CredentialChoice::Skip
+    ));
     answered(&[]).credential_limited("rate-limited");
     answered(&[]).credential_valid("Prowlarr 1.2");
 }

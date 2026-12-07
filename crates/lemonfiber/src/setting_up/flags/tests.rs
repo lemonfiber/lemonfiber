@@ -103,6 +103,7 @@ fn a_flag_run_answers_from_what_it_was_given() {
     prompt.prerequisites(&PrerequisiteMap::of(Protocols::both()));
     prompt.hardlinks(Path::new("/data"), None);
     prompt.credential_valid("Prowlarr");
+    prompt.credential_limited("rate-limited");
 }
 
 #[test]

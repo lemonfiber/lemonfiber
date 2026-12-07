@@ -232,24 +232,22 @@ enum Settled {
 /// Give `given` to setup and show what proving it came to, or where it was refused,
 /// what the operator does about that.
 async fn settled(ctx: &Ctx, prompt: &dyn Prompt, given: Answer) -> Result<Settled, Ended> {
-    match answer(ctx, given).await {
-        Ok(report) => {
-            match &report.proof {
-                Some(Validation::Valid { observed }) => prompt.credential_valid(observed),
-                Some(Validation::Degraded { detail }) => prompt.credential_limited(detail),
-                _ => {}
-            }
-            Ok(Settled::Kept(Box::new(report)))
-        }
+    let report = match answer(ctx, given).await {
         Err(Ended::Refused(refusal)) if REFUSALS.contains(&refusal.code) => {
-            match prompt.credential_refused(&refusal) {
+            return match prompt.credential_refused(&refusal) {
                 CredentialChoice::Retry => Ok(Settled::Again),
                 CredentialChoice::Skip => Ok(Settled::Unset),
                 CredentialChoice::Stop => Err(Ended::Refused(refusal)),
-            }
+            };
         }
-        Err(ended) => Err(ended),
+        answered => answered?,
+    };
+    match &report.proof {
+        Some(Validation::Valid { observed }) => prompt.credential_valid(observed),
+        Some(Validation::Degraded { detail }) => prompt.credential_limited(detail),
+        _ => {}
     }
+    Ok(Settled::Kept(Box::new(report)))
 }
 
 #[cfg(test)]

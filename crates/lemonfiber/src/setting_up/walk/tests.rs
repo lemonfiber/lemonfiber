@@ -569,12 +569,19 @@ async fn a_usenet_only_walk_is_never_asked_about_a_vpn() {
     assert_eq!(prompt.unprotected.borrow().len(), 1);
 }
 
-#[tokio::test]
-async fn setup_by_flags_on_linux_with_a_provider_it_cannot_prove_is_applied() {
-    let (dir, paths) = scratch("walk-by-flags");
+/// Setup by flags on Linux with a Usenet login whose provider answers `outcome`.
+async fn by_flags_proving(
+    name: &str,
+    outcome: Validation,
+) -> (
+    lemonfiber_fixtures::scratch::Scratch,
+    Paths,
+    Result<(), crate::setting_up::Unwalked>,
+) {
+    let (dir, paths) = scratch(name);
     let mut ctx = ctx(
         &paths,
-        Answering::with(vec![refused()]),
+        Answering::with(vec![outcome]),
         Arc::new(lemonfiber_adapters::Disk),
     );
     ctx.environment = Environment::LinuxNative;
@@ -593,20 +600,32 @@ async fn setup_by_flags_on_linux_with_a_provider_it_cannot_prove_is_applied() {
         usenet_tls: Some(true),
         ..crate::cli::RawSetup::default()
     };
-    let flags = crate::setting_up::SetupFlags::parse(given);
-    assert!(flags.is_ok());
-    let Ok(flags) = flags else {
-        return;
+    let Ok(flags) = crate::setting_up::SetupFlags::parse(given) else {
+        unreachable!("the flags given are a whole setup")
     };
+    let concluded = crate::setting_up::by_flags(&ctx, &paths, flags)
+        .await
+        .map(drop);
+    (dir, paths, concluded)
+}
 
-    let concluded = crate::setting_up::by_flags(&ctx, &paths, flags).await;
+#[tokio::test]
+async fn setup_by_flags_with_a_login_its_provider_refused_ends_with_the_refusal() {
+    let (_dir, paths, concluded) = by_flags_proving("walk-by-flags", refused()).await;
 
-    let after = standing(&ctx).await.ok().flatten();
     assert!(
-        concluded.is_ok(),
-        "{concluded:?} {:?}",
-        after.map(|report| (report.at, report.unanswered, report.phase))
+        matches!(&concluded, Err(crate::setting_up::Unwalked::Failed(problem)) if problem.code == GIVEN_REJECTED),
+        "{concluded:?}"
     );
+    assert!(!paths.env_file().exists());
+}
+
+#[tokio::test]
+async fn setup_by_flags_with_a_login_its_provider_accepted_and_limits_is_applied() {
+    let (_dir, paths, concluded) = by_flags_proving("walk-by-flags-limited", limited()).await;
+
+    assert!(concluded.is_ok(), "{concluded:?}");
+    assert!(paths.env_file().exists());
 }
 
 #[tokio::test]

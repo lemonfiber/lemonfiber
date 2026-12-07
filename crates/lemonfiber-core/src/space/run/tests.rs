@@ -561,3 +561,17 @@ async fn an_engine_that_cannot_say_where_it_keeps_its_images_is_unverified_never
         ));
     }
 }
+
+#[tokio::test]
+async fn an_engine_store_that_cannot_be_read_is_unverified_never_enough() {
+    let ctx = a_context()
+        .environment(Environment::LinuxNative)
+        .images(Pulled::keeping(Vec::new(), ENGINE_ROOT))
+        .build()
+        .with_filesystem(Arc::new(SeedFs::keyed(None)));
+
+    assert!(matches!(
+        pulled_into(&ctx).await,
+        Ok(Room::Unverified { reason }) if reason.contains(ENGINE_ROOT)
+    ));
+}
