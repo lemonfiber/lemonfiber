@@ -213,6 +213,7 @@ pub(super) async fn launched(docker: &Docker, id: &str) -> Result<(), Unran> {
         .with_timeout(STARTED_WITHIN)
         .start_container(id, None)
         .await
+        .map(drop)
         .map_err(unstarted)
 }
 

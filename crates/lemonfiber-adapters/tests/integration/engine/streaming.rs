@@ -398,6 +398,8 @@ const STATES: &str = concat!(
     r#""Status":"Removal In Progress"},"#,
     r#"{"Id":"id-stopping","Labels":{"com.docker.compose.project":"lemonfiber","#,
     r#""com.docker.compose.service":"stopping"},"State":"stopping","Status":"Stopping"},"#,
+    r#"{"Id":"id-stopped","Labels":{"com.docker.compose.project":"lemonfiber","#,
+    r#""com.docker.compose.service":"stopped"},"State":"stopped","Status":""},"#,
     r#"{"Id":"id-dead","Labels":{"com.docker.compose.project":"lemonfiber","#,
     r#""com.docker.compose.service":"dead"},"State":"dead","Status":"Dead"},"#,
     r#"{"Id":"id-blank","Labels":{"com.docker.compose.project":"lemonfiber","#,
@@ -460,6 +462,7 @@ async fn every_state_and_verdict_the_engine_reports_arrives_intact() {
                 Health::None,
                 None
             ),
+            ("stopped".to_owned(), Lifecycle::Exited, Health::None, None),
             ("dead".to_owned(), Lifecycle::Dead, Health::None, None),
             // A state the engine will not name, and a state it did not send at
             // all. Silence reads as dead rather than as running: the honest

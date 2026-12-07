@@ -29,7 +29,9 @@ pub(super) const fn lifecycle(state: Option<ContainerSummaryStateEnum>) -> Lifec
         Some(ContainerSummaryStateEnum::RUNNING) => Lifecycle::Running,
         Some(ContainerSummaryStateEnum::PAUSED) => Lifecycle::Paused,
         Some(ContainerSummaryStateEnum::RESTARTING) => Lifecycle::Restarting,
-        Some(ContainerSummaryStateEnum::EXITED) => Lifecycle::Exited,
+        Some(ContainerSummaryStateEnum::EXITED | ContainerSummaryStateEnum::STOPPED) => {
+            Lifecycle::Exited
+        }
         Some(ContainerSummaryStateEnum::REMOVING | ContainerSummaryStateEnum::STOPPING) => {
             Lifecycle::Removing
         }
