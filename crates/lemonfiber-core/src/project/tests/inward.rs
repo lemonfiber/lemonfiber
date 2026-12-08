@@ -3,7 +3,6 @@
 //! back where any of them was not answered.
 
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr};
 
 use lemonfiber_manifest::container::Network;
 
@@ -11,13 +10,10 @@ use super::super::{generated, Project, Reading, UNFENCED};
 use super::{carried, entry, environment, sequence, text};
 use crate::fence::{Answered, Unfenced};
 use crate::plugin::Installed;
+use crate::test_support::fencing::{answered, settled, HOST, IMAGE as FENCE};
 use crate::test_support::{a_placed, an_installed};
 use crate::topology::Placed;
 use crate::wiring::Chosen;
-
-const FENCE: &str = "ghcr.io/lemonfiber/fence:0.19.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
-
-const HOST: [IpAddr; 1] = [IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7))];
 
 fn held_inside(id: &str) -> Installed {
     let mut dashboard = a_placed(id, &[], Some(4000));
@@ -36,30 +32,24 @@ fn written(installed: &[Installed], networks: &BTreeMap<String, Answered>) -> Pr
         &Reading {
             fence: Some(FENCE),
             host: &HOST,
-            nftables: true,
             networks,
+            nftables: true,
             ..Reading::bare()
         },
     )
 }
 
-/// Each network the fence `fence` joins in `project`, answered by the engine with a
-/// subnet of its own.
-fn answered(project: &Project, fence: &str) -> BTreeMap<String, Answered> {
+/// Each network the fence `fence` joins in `project`, as `networks` answers it.
+fn joined<'n>(
+    project: &Project,
+    fence: &str,
+    networks: &'n BTreeMap<String, Answered>,
+) -> Vec<&'n Answered> {
     let Some(Placed::On(on)) = project.topology.placed.get(fence) else {
-        return BTreeMap::new();
+        return Vec::new();
     };
     on.keys()
-        .zip(0_u8..)
-        .filter_map(|(network, slot)| {
-            let first = slot.checked_mul(8)?;
-            let answered = Answered::of(
-                &format!("10.80.9.{first}/29"),
-                &format!("10.80.9.{}", first.checked_add(1)?),
-                &format!("id-{network}"),
-            )?;
-            Some((network.clone(), answered))
-        })
+        .filter_map(|network| networks.get(network))
         .collect()
 }
 
@@ -67,9 +57,10 @@ fn answered(project: &Project, fence: &str) -> BTreeMap<String, Answered> {
 fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving_names_as_written()
 {
     let installed = [held_inside("dashy")];
-    let networks = answered(&written(&installed, &BTreeMap::new()), "dashy-fence");
-    assert!(!networks.is_empty());
+    let networks = answered(&written(&installed, &BTreeMap::new()).topology);
     let project = written(&installed, &networks);
+    let handed = joined(&project, "dashy-fence", &networks);
+    assert!(!handed.is_empty());
     let dashy = entry(&project, "dashy");
     let fence = entry(&project, "dashy-fence");
 
@@ -79,7 +70,7 @@ fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving
     assert_eq!(sequence(&fence, "dns_search"), ["."]);
     assert_eq!(
         environment(&fence, crate::fence::NETWORKS),
-        crate::fence::networks(networks.values())
+        crate::fence::networks(handed)
     );
     assert_eq!(
         environment(&fence, crate::fence::HOST_ADDRESSES),
@@ -91,7 +82,13 @@ fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving
 fn a_service_held_inside_the_stack_whose_networks_were_not_answered_is_held_back() {
     let project = written(&[held_inside("dashy")], &BTreeMap::new());
 
-    assert_eq!(project.unfenced, [("dashy".to_owned(), Unfenced::Unread)]);
+    assert!(project
+        .unfenced
+        .contains(&("dashy".to_owned(), Unfenced::Unread)));
+    assert!(project
+        .unfenced
+        .iter()
+        .all(|(_, why)| *why == Unfenced::Unread));
     let dashy = entry(&project, "dashy");
     assert_eq!(sequence(&dashy, "profiles"), [UNFENCED]);
     assert_eq!(text(&dashy, "network_mode"), "none");
@@ -120,8 +117,7 @@ fn a_fenced_service_keeps_its_outward_fence_with_no_networks_handed() {
 #[test]
 fn no_entry_sharing_a_stack_only_namespace_but_the_fence_can_mark_a_socket() {
     let installed = [held_inside("dashy")];
-    let networks = answered(&written(&installed, &BTreeMap::new()), "dashy-fence");
-    let project = written(&installed, &networks);
+    let project = settled(|networks| written(&installed, networks));
     let mut sharing = vec!["dashy-fence".to_owned()];
     let mut at = 0;
     while let Some(host) = sharing.get(at).cloned() {

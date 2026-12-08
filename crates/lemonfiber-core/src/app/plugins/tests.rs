@@ -176,6 +176,7 @@ fn proving(name: &str, runner: Arc<dyn crate::ports::Runner>, http: Arc<dyn Http
         .holding(env_file)
         .build()
         .with_http(http)
+        .with_program(crate::test_support::fencing::alone())
         .with_patience(std::time::Duration::ZERO)
 }
 

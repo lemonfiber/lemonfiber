@@ -17,8 +17,23 @@ fn carried() -> Manifest {
     manifest
 }
 
+/// `installed` beside `manifest`'s services, written as a start writes them where the
+/// engine answered everything a fence needs.
 fn project(manifest: &Manifest, installed: &[Installed]) -> Project {
-    generated(manifest, installed, &Chosen::read(None), &Reading::bare())
+    crate::test_support::fencing::settled(|networks| {
+        generated(
+            manifest,
+            installed,
+            &Chosen::read(None),
+            &Reading {
+                fence: Some(crate::test_support::fencing::IMAGE),
+                host: &crate::test_support::fencing::HOST,
+                networks,
+                nftables: true,
+                ..Reading::bare()
+            },
+        )
+    })
 }
 
 fn entry(project: &Project, id: &str) -> Yaml {

@@ -77,7 +77,7 @@ async fn a_part_proved_by_its_own_program_is_installed_once_the_run_holds() {
             .collect::<Vec<_>>(),
         vec!["passed".to_owned()]
     );
-    let asked = program.asked();
+    let asked = crate::test_support::fencing::unfencing(program.asked());
     let owner = crate::plugin::adapting::running_as(&stack_of(&ctx))
         .map(|(uid, gid)| format!("{uid}:{gid}"));
     assert_eq!(asked.len(), 1);
@@ -132,7 +132,10 @@ async fn proving_again_runs_it_with_the_starting_files_kept_at_install() {
                 && one.came_to == Some(Verdict::Passed))),
         "{proved:?}"
     );
-    assert_eq!(again.asked().len(), 1);
+    assert_eq!(
+        crate::test_support::fencing::unfencing(again.asked()).len(),
+        1
+    );
 
     let _ = std::fs::write(kept_file(&ctx), "edited");
     let proved = report(answered(&ctx, asked).await).and_then(|one| one.proof);
@@ -194,7 +197,10 @@ async fn an_update_runs_the_new_version_and_keeps_its_starting_files() {
     let account = update(updating(&ctx, &newer).await);
 
     assert!(account.is_some_and(|account| account.install.recorded));
-    assert_eq!(again.asked().len(), 1);
+    assert_eq!(
+        crate::test_support::fencing::unfencing(again.asked()).len(),
+        1
+    );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.0.1"));
     assert_eq!(read(&kept_file(&ctx)), "radarr: {}\n");
 }

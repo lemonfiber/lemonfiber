@@ -269,10 +269,16 @@ impl Entry {
         self.networks.answer_for(inside);
     }
 
-    /// Wait for `root`, the service holding the network namespace it runs in through the
-    /// one it runs inside, to be healthy, and be restarted whenever it is: a namespace
-    /// created again leaves behind everything still joined to the one it replaced.
-    pub(crate) fn restarts_with(&mut self, root: &str) {
+    /// Wait for `root`, the service holding the network namespace it runs in, to be
+    /// healthy, and be restarted whenever it is, where it runs inside another that is not
+    /// `root` itself as `placed` says: a namespace created again leaves behind everything
+    /// still joined to the one it replaced.
+    pub(crate) fn restarts_with(&mut self, root: Option<&str>, placed: &Placed) {
+        let Some(root) =
+            root.filter(|root| matches!(placed, Placed::Inside(host) if host.as_str() != *root))
+        else {
+            return;
+        };
         self.depends_on.insert(
             literal(root),
             Waiting {

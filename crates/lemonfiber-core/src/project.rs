@@ -225,12 +225,7 @@ pub fn generated(
             let placed = placed(unit.id);
             let id = literal(unit.id);
             let mut written = entry(unit, &placed, &values);
-            if let Some(root) = topology
-                .namespace(unit.id)
-                .filter(|root| matches!(&placed, Placed::Inside(host) if host != root))
-            {
-                written.restarts_with(root);
-            }
+            written.restarts_with(topology.namespace(unit.id), &placed);
             written.ports.extend(hosted.remove(&id).unwrap_or_default());
             written.answer_for(inside.get(unit.id).map_or(&[], Vec::as_slice));
             if let Some(fronting) = &fronting {

@@ -104,6 +104,7 @@ pub(super) fn ctx_answering(
         .build()
         .with_patience(Duration::ZERO)
         .with_http(Fake::silent())
+        .with_program(crate::test_support::fencing::alone())
         .with_started(Arc::clone(&machine) as Arc<dyn Started>)
         .with_power(machine as Arc<dyn Supply>)
 }

@@ -3,7 +3,6 @@
 //! gateway, whatever it declares.
 
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr};
 
 use lemonfiber_manifest::container::egressed::{Egress, Host};
 use lemonfiber_manifest::container::{Network, Posture, Publish};
@@ -14,13 +13,10 @@ use super::super::{generated, Project, Reading};
 use super::{carried, entry, inside_the_guard, ports, sequence, text};
 use crate::fence::{Answered, Rules};
 use crate::plugin::{Installed, Reached};
+use crate::test_support::fencing::{self, HOST, IMAGE as FENCE};
 use crate::test_support::{a_placed, an_installed};
 use crate::topology::Placed;
 use crate::wiring::Chosen;
-
-const FENCE: &str = "ghcr.io/lemonfiber/fence:0.19.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
-
-const HOST: [IpAddr; 1] = [IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7))];
 
 /// A plugin's service `id`, in `posture`, publishing its port on loopback where
 /// `publishing`, and declaring itself fenced where `fenced`.
@@ -54,36 +50,16 @@ fn written_over(
         &Reading {
             fence: Some(FENCE),
             host: &HOST,
-            nftables: true,
             networks,
+            nftables: true,
             ..Reading::bare()
         },
     )
 }
 
-/// Each network `project` gives anything, answered by the engine with a subnet of its own.
-fn answered(project: &Project) -> BTreeMap<String, Answered> {
-    project
-        .topology
-        .networks
-        .keys()
-        .zip(0_u16..)
-        .filter_map(|(network, slot)| {
-            let [high, low] = slot.to_be_bytes();
-            let answered = Answered::of(
-                &format!("10.{high}.{low}.0/24"),
-                &format!("10.{high}.{low}.1"),
-                &format!("id-{network}"),
-            )?;
-            Some((network.clone(), answered))
-        })
-        .collect()
-}
-
 /// `installed` written with every network it declares answered.
 fn settled(installed: &[Installed]) -> Project {
-    let networks = answered(&written(installed, &BTreeMap::new()));
-    written(installed, &networks)
+    fencing::settled(|networks| written(installed, networks))
 }
 
 #[test]
@@ -100,7 +76,7 @@ fn a_confined_service_publishing_a_port_runs_inside_a_fence_holding_only_what_is
         );
         assert_eq!(text(&lookup, "network_mode"), "service:lookup-fence");
         assert!(ports(&lookup).is_empty(), "{fenced}");
-        assert_eq!(ports(&fence), ["127.0.0.1::4000"], "{fenced}");
+        assert_eq!(ports(&fence), ["127.0.0.1:4000:4000"], "{fenced}");
         assert_eq!(sequence(&fence, "command"), ["stack"], "{fenced}");
         assert_eq!(sequence(&fence, "dns_search"), ["."], "{fenced}");
         assert_eq!(
@@ -219,8 +195,7 @@ fn a_service_inside_a_fenced_one_is_reached_through_the_fence_and_restarted_with
         an_installed("tunnel", vec![tunnel]),
         an_installed("client", vec![client]),
     ];
-    let networks = answered(&written_over(&manifest, &installed, &BTreeMap::new()));
-    let project = written_over(&manifest, &installed, &networks);
+    let project = fencing::settled(|networks| written_over(&manifest, &installed, networks));
     let fence = entry(&project, "tunnel-fence");
     let client = entry(&project, "client");
     let waits = |entry: &Yaml, on: &str| {

@@ -95,7 +95,10 @@ fn unmoved(name: &str) -> Ctx {
         .holding(env_file)
         .build()
         .with_http(answering(true))
-        .with_program(Proving::exiting(0, "request-gate 0.17.0\n"))
+        .with_program(crate::test_support::fencing::ready(Proving::exited(
+            0,
+            "request-gate 0.17.0\n",
+        )))
         .with_images(lemonfiber_fixtures::pulled::Pulled::holding(Vec::new()))
         .with_patience(std::time::Duration::ZERO)
 }

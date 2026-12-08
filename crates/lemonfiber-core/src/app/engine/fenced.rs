@@ -27,8 +27,8 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
             Problem::new(
                 SERVICE_UNFENCED,
                 format!("{service} is fenced, and no fence can be written for it, so it was not started"),
-                "It runs only inside the fence lemonfiber writes beside it, which keeps it \
-                 from every private address and the host's own.",
+                "It runs only inside the fence lemonfiber writes beside it, which refuses it \
+                 the host's own addresses and every private address its rules do not pass.",
                 Remedy::new(
                     "Where the engine's host was not asked its addresses, check the container \
                      engine is running and the fence's image can be fetched, then start again",

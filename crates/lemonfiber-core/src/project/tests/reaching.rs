@@ -3,22 +3,38 @@ use serde_norway::Value as Yaml;
 use super::super::Project;
 use super::{carried, entry, ports, project, sequence};
 
+/// The networks `entry` is written on, listed or keyed by name.
+fn on(entry: &Yaml) -> Vec<String> {
+    match entry.get("networks") {
+        Some(Yaml::Mapping(held)) => held
+            .keys()
+            .filter_map(|network| network.as_str().map(str::to_owned))
+            .collect(),
+        _ => sequence(entry, "networks"),
+    }
+}
+
+/// The service whose network namespace `id` runs in: its fence where it has one.
+fn root<'p>(project: &'p Project, id: &'p str) -> &'p str {
+    project.topology.namespace(id).unwrap_or(id)
+}
+
+/// Every service written on a network the namespace `id` runs in is on.
 fn beside(project: &Project, id: &str) -> Vec<String> {
+    let id = root(project, id);
     let document: Yaml = serde_norway::from_str(&project.text).unwrap_or_default();
     let services = document
         .get("services")
         .and_then(Yaml::as_mapping)
         .cloned()
         .unwrap_or_default();
-    let theirs = sequence(&entry(project, id), "networks");
+    let theirs = on(&entry(project, id));
     assert!(!theirs.is_empty(), "{id} is written on networks");
     let mut beside: Vec<String> = services
         .iter()
         .filter_map(|(other, written)| {
             let other = other.as_str()?;
-            let shared = sequence(written, "networks")
-                .iter()
-                .any(|network| theirs.contains(network));
+            let shared = on(written).iter().any(|network| theirs.contains(network));
             (other != id && shared).then(|| other.to_owned())
         })
         .collect();
@@ -27,8 +43,8 @@ fn beside(project: &Project, id: &str) -> Vec<String> {
 }
 
 fn shared(project: &Project, one: &str, other: &str) -> Vec<String> {
-    let theirs = sequence(&entry(project, other), "networks");
-    sequence(&entry(project, one), "networks")
+    let theirs = on(&entry(project, root(project, other)));
+    on(&entry(project, root(project, one)))
         .into_iter()
         .filter(|network| theirs.contains(network))
         .collect()
@@ -46,30 +62,37 @@ fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_re
         sequence(&gate, "volumes"),
         ["./config/request-gate:/config"]
     );
-    assert_eq!(ports(&gate), ["127.0.0.1::5058"]);
+    assert_eq!(
+        ports(&entry(&project, root(&project, "request-gate"))),
+        ["127.0.0.1::5058"]
+    );
 
     let curators = ["sonarr", "radarr"];
     for curator in curators {
         assert_ne!(entry(&project, curator), Yaml::Null, "{curator} is written");
     }
-    assert_eq!(
-        beside(&project, "request-gate"),
-        [
-            "jellyfin",
-            "radarr-adapter",
-            "request-gate-egress",
-            "seerr",
-            "sonarr-adapter"
-        ]
-    );
+    let mut reached: Vec<&str> = [
+        "jellyfin",
+        "radarr-adapter",
+        "request-gate-egress",
+        "seerr",
+        "sonarr-adapter",
+    ]
+    .into_iter()
+    .map(|id| root(&project, id))
+    .collect();
+    reached.sort_unstable();
+    assert_eq!(beside(&project, "request-gate"), reached);
     let seerr = beside(&project, "seerr");
-    assert!(seerr.iter().any(|other| other == "request-gate"));
+    assert!(seerr
+        .iter()
+        .any(|other| other == root(&project, "request-gate")));
     for unreached in curators
         .iter()
         .chain(&["sonarr-adapter", "radarr-adapter", "jellyfin"])
     {
         assert!(
-            !seerr.iter().any(|other| other == unreached),
+            !seerr.iter().any(|other| other == root(&project, unreached)),
             "the request service shares a network with {unreached}: {seerr:?}"
         );
     }
@@ -83,7 +106,7 @@ fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_re
         "jellyfin",
         "jellyfin-adapter",
     ]) {
-        let on = ports(&entry(&project, published));
+        let on = ports(&entry(&project, root(&project, published)));
         assert!(
             on.iter().all(|port| port.starts_with("127.0.0.1:")),
             "{published} publishes beyond loopback, where the request service's route off the host reaches it: {on:?}"

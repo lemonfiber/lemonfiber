@@ -7,6 +7,7 @@ use super::super::{generated, Project, Reading, UNFENCED};
 use super::{carried, entry, environment, ports, sequence, text};
 use crate::fence::Unfenced;
 use crate::plugin::Installed;
+use crate::test_support::fencing::settled;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 
@@ -37,17 +38,20 @@ fn written_holding(
     (fence, host): (Option<&str>, &[IpAddr]),
     nftables: bool,
 ) -> Project {
-    generated(
-        &carried(),
-        installed,
-        &Chosen::read(None),
-        &Reading {
-            fence,
-            host,
-            nftables,
-            ..Reading::bare()
-        },
-    )
+    settled(|networks| {
+        generated(
+            &carried(),
+            installed,
+            &Chosen::read(None),
+            &Reading {
+                fence,
+                host,
+                networks,
+                nftables,
+                ..Reading::bare()
+            },
+        )
+    })
 }
 
 fn waits_on(entry: &Yaml, host: &str) -> (String, bool) {

@@ -2,6 +2,7 @@ use serde_norway::Value as Yaml;
 
 use super::super::{generated, Reading};
 use super::{carried, entry, ports, project, sequence, text};
+use crate::test_support::fencing::{settled, HOST, IMAGE as FENCE};
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 
@@ -16,9 +17,24 @@ fn pinned() -> Reading<'static> {
 
 #[test]
 fn the_pass_service_runs_its_pinned_image_alone_beside_the_guard() {
-    let project = generated(&carried(), &[], &Chosen::read(None), &pinned());
+    let project = settled(|networks| {
+        generated(
+            &carried(),
+            &[],
+            &Chosen::read(None),
+            &Reading {
+                fence: Some(FENCE),
+                host: &HOST,
+                networks,
+                nftables: true,
+                ..pinned()
+            },
+        )
+    });
     let pass = entry(&project, crate::pass::SERVICE);
+    let door = project.topology.namespace("door").unwrap_or("door");
 
+    assert!(project.unfenced.is_empty(), "{:?}", project.unfenced);
     assert_eq!(text(&pass, "image"), PINNED_PASS);
     assert_eq!(
         sequence(&pass, "command"),
@@ -43,10 +59,11 @@ fn the_pass_service_runs_its_pinned_image_alone_beside_the_guard() {
                 .collect()
         })
         .unwrap_or_default();
-    assert_eq!(networks, ["pass__door"]);
-    assert!(entry(&project, "door")
+    let beside_door = format!("pass__{door}");
+    assert_eq!(networks, [beside_door.as_str()]);
+    assert!(entry(&project, door)
         .get("networks")
-        .and_then(|networks| networks.get("pass__door"))
+        .and_then(|networks| networks.get(beside_door.as_str()))
         .is_some());
     assert_eq!(
         project.topology.pass(),
@@ -89,7 +106,11 @@ fn a_service_holding_the_pass_services_id_leaves_the_pass_service_out() {
     );
 
     assert_eq!(project.topology.pass(), None);
-    assert!(!project.topology.networks.contains_key("pass__door"));
+    assert!(!project
+        .topology
+        .networks
+        .keys()
+        .any(|name| name.starts_with("pass__")));
     assert!(!text(&entry(&project, crate::pass::SERVICE), "image").contains("lemonfiber"));
     assert_eq!(project.text.matches("\n  pass:\n").count(), 1);
 }
