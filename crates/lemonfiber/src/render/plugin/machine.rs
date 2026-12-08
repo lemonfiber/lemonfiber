@@ -524,10 +524,7 @@ fn services(one: &Installed, unproxied: bool) -> Lines {
         lines.put(format!("      image   {} {}", service.image, service.tag));
         lines.put(format!("      digest  {}", service.digest));
         lines.put(format!("      config  {}", service.config_path));
-        lines.put(format!(
-            "      reached {}",
-            reached(service.reached.as_ref(), unproxied)
-        ));
+        lines.put(format!("      reached {}", reached(service, unproxied)));
         if service.takes_data {
             lines.put("      library mounted".to_owned());
         }

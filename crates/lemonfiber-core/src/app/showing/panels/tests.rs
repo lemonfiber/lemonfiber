@@ -341,6 +341,58 @@ fn a_proxied_service_links_through_the_proxy_or_to_this_machine() {
     );
 }
 
+/// Nothing of a service declaring egress is published on this machine, so its entry links
+/// through the stack's proxy by name, and it has none where no name reaches it.
+#[test]
+fn a_service_declaring_egress_links_through_the_proxy_alone() {
+    let egress = || lemonfiber_manifest::container::egressed::Egress {
+        hosts: Vec::new(),
+        opens: Vec::new(),
+        read_at: None,
+    };
+    let mut placed = crate::test_support::a_placed("lookup", &[], Some(5056));
+    placed.name = "Lookup".to_owned();
+    placed.reached = Some(Reached::Household {
+        port: 5056,
+        hostname: "lookup".to_owned(),
+        group: None,
+    });
+    placed.fields.egress = Some(egress());
+    let installed = [crate::test_support::an_installed("lookup", vec![placed])];
+    let stack = changed(carried(), "seerr", |one| one.egress = Some(egress()));
+    let requests = stack
+        .iter()
+        .find(|one| one.id == "seerr")
+        .map(|one| one.name.clone())
+        .unwrap_or_default();
+    let named = Place {
+        domain: Some("home.lemonfiber.app"),
+        ..place()
+    };
+    let link = |at: &Place<'_>, name: &str| {
+        entry(
+            &panels(&stack, &installed, &Fillers::default(), at, SEARCH),
+            name,
+        )
+        .map(|one| one.link.clone())
+    };
+
+    assert_eq!(
+        lemonfiber_plugin::refusing::shipped_label("seerr"),
+        Some("requests")
+    );
+    assert_eq!(
+        link(&named, "Lookup").as_deref(),
+        Some("https://lookup.home.lemonfiber.app")
+    );
+    assert_eq!(link(&place(), "Lookup"), None);
+    assert_eq!(
+        link(&named, &requests).as_deref(),
+        Some("https://requests.home.lemonfiber.app")
+    );
+    assert_eq!(link(&place(), &requests), None);
+}
+
 /// The defaults are the stack's answer rather than this module's, so they are held to the
 /// dashboard the stack ships: each is a group there, holding the tier it is the default
 /// for.

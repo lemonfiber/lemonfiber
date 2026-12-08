@@ -207,6 +207,8 @@ pub struct Reached {
     pub speaks: bool,
     /// Whether it declares the tier it binds to.
     pub binds: bool,
+    /// Whether the port it publishes is reached from this machine alone.
+    pub loopback: bool,
 }
 
 /// One service's container fields, borrowed from whichever manifest declares them.

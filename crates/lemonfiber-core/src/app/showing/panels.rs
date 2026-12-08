@@ -37,7 +37,8 @@ struct Listing<'a> {
     /// Whether the household reaches it.
     household: bool,
     /// The label the household reaches it at through the stack's proxy alone, where its
-    /// port is published on this machine and nowhere else.
+    /// port is published on this machine and nowhere else, or nowhere, as for a service
+    /// declaring egress.
     proxied: Option<&'a str>,
     /// The path it answers over HTTP to say it is up.
     health: Option<&'a str>,
@@ -60,9 +61,12 @@ impl<'a> Listing<'a> {
                 .clone()
                 .unwrap_or_else(|| format!("{}.png", service.id)),
             hidden: dashboard.hidden,
-            port: service.port,
+            port: service.port.filter(|_| service.egress.is_none()),
             household: service.bind == Some(Bind::Lan),
-            proxied: None,
+            proxied: service
+                .egress
+                .as_ref()
+                .and(lemonfiber_plugin::refusing::shipped_label(&service.id)),
             health: service
                 .health
                 .as_ref()
@@ -87,6 +91,7 @@ impl<'a> Listing<'a> {
             ),
             proxied: match &placed.reached {
                 Some(Reached::Proxied { hostname, .. }) => Some(hostname),
+                Some(Reached::Household { hostname, .. }) if placed.egressed() => Some(hostname),
                 _ => None,
             },
             health: placed.health.as_deref(),
@@ -125,7 +130,7 @@ pub(crate) fn panels(
             Some((media, guard)) if media == listing.id => guard,
             _ => listing,
         };
-        let Some(port) = reached.port else {
+        let Some(link) = link(place, reached) else {
             continue;
         };
         let checked = checked(fillers.service(listing.id), listing.health);
@@ -135,7 +140,7 @@ pub(crate) fn panels(
         let entry = Entry {
             name: listing.name.to_owned(),
             icon: listing.icon.clone(),
-            link: link(place, port, reached),
+            link,
             description: listing.description.to_owned(),
             check: checked.map(|(check, _)| check),
             widget: None,
@@ -179,21 +184,25 @@ fn guarded<'b, 'a>(
     Some((media.id, guard))
 }
 
-/// Where a browser goes for `listing` on `port`: its name through the stack's proxy for a
-/// proxied service, the address the household is handed for another household service, and
-/// this machine for an operator surface or where neither can be worked out.
-fn link(place: &Place<'_>, port: u16, listing: &Listing<'_>) -> String {
-    let household = match listing.proxied {
-        Some(label) => crate::door::proxied(label, place.domain),
-        None => listing
-            .household
-            .then(|| crate::door::address(place.named, place.recorded, place.environment, port))
-            .flatten(),
-    };
-    household.map_or_else(
+/// Where a browser goes for `listing`: its name through the stack's proxy for a proxied
+/// service, the address the household is handed for another household service, and this
+/// machine on its port for an operator surface or where neither can be worked out; nothing
+/// where it is published nowhere and no name reaches it.
+fn link(place: &Place<'_>, listing: &Listing<'_>) -> Option<String> {
+    if let Some(address) = listing
+        .proxied
+        .and_then(|label| crate::door::proxied(label, place.domain))
+    {
+        return Some(address.url);
+    }
+    let port = listing.port?;
+    let household = (listing.household && listing.proxied.is_none())
+        .then(|| crate::door::address(place.named, place.recorded, place.environment, port))
+        .flatten();
+    Some(household.map_or_else(
         || format!("http://{}:{port}", crate::door::ONLY_HERE),
         |address| address.url,
-    )
+    ))
 }
 
 /// Where the dashboard asks whether a service is up, with the host it asks: its health

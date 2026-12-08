@@ -346,6 +346,65 @@ fn the_carried_stack_begins_at_its_moved_request_service() {
     }
 }
 
+/// A request service moved in place that declares egress publishes nothing on this
+/// machine, so the household reaches it by name through the stack's proxy, never at the
+/// port the stack's own was published on.
+#[test]
+fn a_moved_request_service_declaring_egress_is_reached_through_the_proxy_alone() {
+    let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK).ok();
+    let services = manifest
+        .as_ref()
+        .map(|one| one.services.clone())
+        .unwrap_or_default();
+    let mut installed = crate::test_support::adapted::installed_parts();
+    for placed in installed
+        .iter_mut()
+        .flat_map(|one| one.services.iter_mut())
+        .filter(|placed| placed.service == "seerr")
+    {
+        placed.fields.egress = Some(lemonfiber_manifest::container::egressed::Egress {
+            hosts: Vec::new(),
+            opens: Vec::new(),
+            read_at: None,
+        });
+    }
+    let candidates = super::candidates(&services, &installed, &crate::wiring::Fillers::default());
+
+    assert_eq!(
+        candidates
+            .iter()
+            .find(|one| one.id == "seerr")
+            .map(|one| one.reached),
+        Some(super::Reached::Proxied("requests"))
+    );
+}
+
+/// A service of the stack's own declaring egress publishes nothing on this machine, so the
+/// household reaches it by the name a part the bundle pins declares for it, through the
+/// stack's proxy, and nowhere where no part declares one.
+#[test]
+fn a_stack_service_declaring_egress_is_reached_by_its_shipped_name_alone() {
+    let declared = |id: &str| {
+        let mut service = super::fixtures::service(id, Some(lemonfiber_manifest::Bind::Lan));
+        service.egress = Some(lemonfiber_manifest::container::egressed::Egress {
+            hosts: Vec::new(),
+            opens: Vec::new(),
+            read_at: None,
+        });
+        service
+    };
+    let services = [declared("seerr"), declared("unnamed")];
+    let candidates = super::candidates(&services, &[], &crate::wiring::Fillers::default());
+
+    assert_eq!(
+        candidates.iter().map(|one| one.reached).collect::<Vec<_>>(),
+        [
+            super::Reached::Proxied("requests"),
+            super::Reached::Port(None)
+        ]
+    );
+}
+
 /// A first-party part moved in place of one of the stack's services, published to the
 /// household with no contract in front of it that says what it is, is unstated whatever
 /// service it stands in for.

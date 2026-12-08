@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 mod answering;
 mod asking;
 mod proved;
+mod publishing;
 mod reached;
 mod spelling;
 
@@ -225,16 +226,6 @@ impl Placed {
         }
     }
 
-    /// The port inside its container it speaks its contracts on: the one it declared,
-    /// or where it listens; nothing where it speaks no contract.
-    #[must_use]
-    pub fn contract_port(&self) -> Option<u16> {
-        if self.speaks.is_empty() {
-            return None;
-        }
-        self.contract.or(self.listens)
-    }
-
     /// Whether it answers `capability` at `major` as an adapter, whatever minor it names.
     #[must_use]
     pub fn answers(&self, capability: &str, major: u32) -> bool {
@@ -274,21 +265,6 @@ impl Placed {
         self.icon
             .clone()
             .unwrap_or_else(|| format!("{}.png", self.service))
-    }
-
-    /// The port this machine reaches the service on, where it publishes one.
-    ///
-    /// Nothing where it publishes none, which is a service with no listener rather
-    /// than one on an address nobody wrote down — so a proof against it has nowhere
-    /// to ask rather than somewhere to guess.
-    #[must_use]
-    pub fn published(&self) -> Option<u16> {
-        self.reached.as_ref().map(Reached::port)
-    }
-
-    /// Every port it publishes on the host: the one it is reached on, then each further one.
-    pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
-        lemonfiber_manifest::container::published(self.published(), &self.fields.publish)
     }
 }
 

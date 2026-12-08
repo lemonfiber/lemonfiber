@@ -482,6 +482,28 @@ fn valued(unit: &Unit<'_>, value: &Value, values: &Values<'_>) -> Option<String>
     }
 }
 
+/// Every port a stack service publishes, each on its tier, as the host's port and the one
+/// it answers on inside its container: none for one declaring egress, which nothing of is
+/// published on the host.
+pub(super) fn stack_published(service: &lemonfiber_manifest::Service) -> Vec<(Tier, u16, u16)> {
+    let tier = match service.bind {
+        Some(lemonfiber_manifest::Bind::Lan) => Tier::Household,
+        Some(lemonfiber_manifest::Bind::Loopback) | None => Tier::Loopback,
+    };
+    service
+        .port
+        .map(|port| (tier, port, service.listens.unwrap_or(port)))
+        .into_iter()
+        .chain(
+            service
+                .publish
+                .iter()
+                .map(|further| (tier, further.port, further.listens.unwrap_or(further.port))),
+        )
+        .filter(|_| service.egress.is_none())
+        .collect()
+}
+
 /// Every port it publishes on its interface, then an adapter's contract port.
 pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let household = operated(values, LAN_BIND_KEY, HOUSEHOLD);

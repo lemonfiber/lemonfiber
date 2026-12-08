@@ -321,6 +321,7 @@ impl Service {
             reached: Reached {
                 speaks: !self.speaks.is_empty(),
                 binds: self.bind.is_some(),
+                loopback: self.bind == Some(Bind::Loopback),
             },
             args: self.args.as_deref(),
             schedule: self.schedule.as_ref(),

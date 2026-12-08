@@ -95,3 +95,54 @@ fn a_service_the_manifest_named_no_group_for_is_shown_without_one() {
     assert!(said.contains("this machine only, on port 9000"), "{said}");
     assert!(!said.contains("under"), "{said}");
 }
+
+/// Nothing of a service declaring egress is published on this machine, so it is reached by
+/// name through the stack's proxy alone, and by nobody where the stack runs no proxy or its
+/// tier names no name.
+#[test]
+fn a_service_declaring_egress_is_shown_reached_through_the_proxy_alone_or_by_nobody() {
+    let egressed = |reached: Reached| {
+        let mut one = recorded("seerr", Some(reached));
+        for placed in &mut one.services {
+            placed.fields.egress = Some(lemonfiber_manifest::container::egressed::Egress {
+                hosts: Vec::new(),
+                opens: Vec::new(),
+                read_at: None,
+            });
+        }
+        one
+    };
+    let household = Reached::Household {
+        port: 5055,
+        hostname: "requests".to_owned(),
+        group: Some("Library".to_owned()),
+    };
+    let fronted = installs(&listing(vec![egressed(household.clone())])).text();
+    let alone = installs(&Installs {
+        unproxied: true,
+        ..listing(vec![egressed(household)])
+    })
+    .text();
+    let unnamed = installs(&listing(vec![egressed(Reached::Loopback {
+        port: 5055,
+        group: None,
+    })]))
+    .text();
+
+    assert!(
+        fronted.contains(
+            "the household as requests through the stack's proxy alone, since nothing of a \
+             service declaring egress is published on this machine, under Library"
+        ),
+        "{fronted}"
+    );
+    assert!(
+        alone.contains("nobody, since nothing of a service declaring egress is published on this machine and the stack runs no proxy to reach it by name"),
+        "{alone}"
+    );
+    assert!(
+        unnamed.contains("nobody, since nothing of a service declaring egress is published on this machine and it has no name the stack's proxy reaches it by"),
+        "{unnamed}"
+    );
+    assert!(!fronted.contains("5055"), "{fronted}");
+}

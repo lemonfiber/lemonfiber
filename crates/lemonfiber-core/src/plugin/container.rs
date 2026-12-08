@@ -111,7 +111,7 @@ pub(crate) fn unit<'a>(
 
 /// Every port it publishes, each on its tier.
 fn published(placed: &Placed) -> Vec<(Tier, u16, u16)> {
-    let Some(reached) = &placed.reached else {
+    let Some(reached) = placed.reached.as_ref().filter(|_| !placed.egressed()) else {
         return Vec::new();
     };
     let tier = match reached {

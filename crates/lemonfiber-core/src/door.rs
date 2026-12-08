@@ -276,7 +276,14 @@ pub fn candidates<'a>(
             )
             .unwrap_or(&service.name),
             facing: facing(service),
-            reached: Reached::Port(service.port),
+            reached: match (
+                &service.egress,
+                lemonfiber_plugin::refusing::shipped_label(&service.id),
+            ) {
+                (Some(_), Some(label)) => Reached::Proxied(label),
+                (Some(_), None) => Reached::Port(None),
+                (None, _) => Reached::Port(service.port),
+            },
         });
     let plugins = installed.iter().flat_map(move |plugin| {
         plugin.services.iter().map(move |placed| Candidate {
@@ -293,14 +300,16 @@ pub fn candidates<'a>(
                 .flatten()
                 .unwrap_or_else(|| placed.called()),
             facing: brought(installed, plugin, placed),
-            reached: match placed.reached.as_ref() {
-                Some(reached) if crate::project::moved_in_place(installed, &placed.service) => {
-                    Reached::Port(Some(reached.port()))
+            reached: match (placed.published(), placed.reached.as_ref()) {
+                (Some(port), Some(_))
+                    if crate::project::moved_in_place(installed, &placed.service) =>
+                {
+                    Reached::Port(Some(port))
                 }
-                Some(reached) => reached
+                (_, Some(reached)) => reached
                     .hostname()
                     .map_or(Reached::Port(None), Reached::Proxied),
-                None => Reached::Port(None),
+                (_, None) => Reached::Port(None),
             },
         })
     });

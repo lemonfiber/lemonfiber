@@ -525,3 +525,23 @@ fn a_service_declaring_egress_is_given_no_route_off_the_host_whatever_its_postur
         ])
     );
 }
+
+#[test]
+fn a_service_declaring_egress_that_publishes_nothing_is_on_no_network_but_its_egress() {
+    let seerr = Member {
+        egressed: true,
+        ..member("seerr")
+    };
+    let egress = Member {
+        confined: true,
+        egress_for: Some("seerr"),
+        ..member("seerr-egress")
+    };
+    let topology = derived(&[seerr, egress], &[], &[], None, false);
+
+    assert!(!topology.networks.contains_key("own__seerr"));
+    assert_eq!(
+        on(&topology, "seerr").into_keys().collect::<BTreeSet<_>>(),
+        BTreeSet::from(["egress__seerr__seerr-egress".to_owned()])
+    );
+}

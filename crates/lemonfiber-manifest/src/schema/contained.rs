@@ -35,6 +35,7 @@ impl Service {
             reached: Reached {
                 speaks: false,
                 binds: self.bind.is_some(),
+                loopback: self.port.is_some() && self.bind != Some(crate::Bind::Lan),
             },
             args: self.args.as_deref(),
             schedule: self.schedule.as_ref(),

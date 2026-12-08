@@ -18,7 +18,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 use lemonfiber_manifest::container::{Shape, UrlOf, UserMode, Value};
-use lemonfiber_manifest::{Bind, Manifest, Service};
+use lemonfiber_manifest::{Manifest, Service};
 
 use crate::config::storage::Export;
 use crate::egress::Unegressed;
@@ -28,7 +28,7 @@ use crate::plugin::{self, Installed};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 use document::{Document, Services};
-use entry::{configuration, entry, literal, ports, Tier, Unit, Values};
+use entry::{configuration, entry, literal, ports, Unit, Values};
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
@@ -448,21 +448,7 @@ fn beside<'a>(unit: Unit<'a>, moved: &[MovedReport]) -> Unit<'a> {
 /// secret.
 fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
     let image = literal(&service.reference());
-    let tier = match service.bind {
-        Some(Bind::Lan) => Tier::Household,
-        Some(Bind::Loopback) | None => Tier::Loopback,
-    };
-    let published = service
-        .port
-        .map(|port| (tier, port, service.listens.unwrap_or(port)))
-        .into_iter()
-        .chain(
-            service
-                .publish
-                .iter()
-                .map(|further| (tier, further.port, further.listens.unwrap_or(further.port))),
-        )
-        .collect();
+    let published = entry::stack_published(service);
     Unit {
         id: &service.id,
         profile: service.profile.clone(),
