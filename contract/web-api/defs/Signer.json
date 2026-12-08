@@ -23,12 +23,12 @@
           "description": "The OIDC issuer.",
           "type": "string"
         },
-        "subject": {
-          "description": "The subject the certificate names.",
-          "type": "string"
-        },
         "repository": {
           "description": "The source repository the certificate names, as it writes it.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The subject the certificate names.",
           "type": "string"
         }
       },
