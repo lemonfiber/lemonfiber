@@ -266,6 +266,8 @@ jobs:
         run: python3 scripts/the_record_a_release_leaves.py --self-test
       - name: A release is written once, and what arose since rides the next
         run: python3 scripts/a_release_written_once.py --self-test
+      - name: A record's commit takes regular files of the record and the contract alone
+        run: python3 scripts/the_files_a_record_commits.py --self-test
       # Fetched and checked against a digest rather than taken on trust, the same
       # way `release-changelog` takes it and for the same reason.
       - name: Take git-cliff, and check it is the one asked for
