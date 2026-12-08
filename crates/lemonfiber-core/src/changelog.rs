@@ -6,11 +6,13 @@
 //! the record travels with the binary: it is generated from the commits that made
 //! each release, committed as an artefact, and compiled in.
 //!
-//! **It is a file per release, written once at the release's tag**, which is what
-//! makes a generated artefact safe to commit. A pull request adds commits to the
-//! trunk and moves nothing here; the next tag adds a file. A release taken back or a
-//! requirement withdrawn after its file was written is said by the next release's
-//! file, and reading the directory folds it back over what it names.
+//! **It is files per release, written once at the release's tag**, which is what
+//! makes a generated artefact safe to commit: the release and its entries, and the
+//! index of the requirements they cite, whole or in numbered parts. A pull request
+//! adds commits to the trunk and moves nothing here; the next tag adds files. A
+//! release taken back or a requirement withdrawn after its files were written is said
+//! by the next release's file, and reading the directory folds it back over what it
+//! names.
 //!
 //! That also creates the one thing this has to be careful about. A kept file can
 //! stop describing what shipped, in two directions. Between a tag and the refresh
@@ -32,8 +34,12 @@ use serde::{Deserialize, Serialize};
 use crate::migration::version::{among_versions, Standing};
 
 /// Where the generated record is kept, relative to the workspace root: a directory
-/// holding a file per release, named for its version.
+/// holding, per release, `<version>.json` and its index, `<version>.requirements.json`
+/// or `<version>.requirements.<n>.json` from 1.
 pub const RECORD_DIR: &str = "reference/changelog";
+
+/// What a release's index file is named, between its version and `.json`.
+const INDEX: &str = ".requirements";
 
 /// The record this build carries: every file in that directory, by name, as the
 /// build script found them.
@@ -165,15 +171,18 @@ pub struct Record {
     pub requirements: BTreeMap<String, Requirement>,
 }
 
-/// One release's file, as it was written at the release's tag.
+/// One release's file, as it was written at the release's tag, with its index.
 #[derive(Debug, Deserialize)]
 struct Kept {
     /// The release itself.
     #[serde(flatten)]
     release: Release,
-    /// What each requirement the release cites was when the file was written.
-    #[serde(default)]
+    /// What each requirement the release cites was when its index was written.
+    #[serde(skip)]
     requirements: BTreeMap<String, Cited>,
+    /// An index held inside the release's own file, which is kept apart.
+    #[serde(default, rename = "requirements")]
+    held_inside: Option<serde::de::IgnoredAny>,
     /// Earlier releases taken back since their own files were written, with why.
     #[serde(default)]
     withdraws: BTreeMap<String, String>,
@@ -211,22 +220,44 @@ impl Record {
     /// The record a directory's files describe, given as each file's name and text,
     /// or nothing where they describe none.
     ///
-    /// Nothing where there is no file, where one is not a release, and where one is
-    /// named for a version other than the release it holds: each is a directory that
-    /// cannot say what shipped.
+    /// Nothing where there is no file, where one is neither a release nor a release's
+    /// index, where one is named for a version other than the release it holds, where
+    /// a release holds its index inside or has none, whole or in two or more parts
+    /// numbered from 1, and where an index belongs to no release: each is a directory
+    /// that cannot say what shipped.
     #[must_use]
     pub fn read(files: &[(&str, &str)]) -> Option<Self> {
-        let mut kept = Vec::with_capacity(files.len());
+        let mut releases: Vec<(Vec<u64>, Kept)> = Vec::new();
+        let mut indexes: BTreeMap<String, BTreeMap<u64, BTreeMap<String, Cited>>> = BTreeMap::new();
         for (name, text) in files {
-            let one: Kept = serde_json::from_str(text).ok()?;
-            let named = name.strip_suffix(".json") == Some(one.release.version.as_str());
-            kept.push((
-                named.then(|| numbered(&one.release.version)).flatten()?,
-                one,
-            ));
+            let stem = name.strip_suffix(".json")?;
+            match stem.split_once(INDEX) {
+                None => {
+                    let one: Kept = serde_json::from_str(text).ok()?;
+                    let named = stem == one.release.version && one.held_inside.is_none();
+                    releases.push((named.then(|| numbered(stem)).flatten()?, one));
+                }
+                Some((version, part)) => {
+                    let part = match part.strip_prefix('.') {
+                        None if part.is_empty() => 0,
+                        Some(number) if !number.starts_with('0') => number.parse().ok()?,
+                        _ => return None,
+                    };
+                    let cited = serde_json::from_str(text).ok()?;
+                    let parts = indexes.entry(version.to_owned()).or_default();
+                    parts.insert(part, cited).is_none().then_some(())?;
+                }
+            }
         }
-        kept.sort_by(|(older, _), (newer, _)| newer.cmp(older));
-        (!kept.is_empty()).then(|| folded(kept.into_iter().map(|(_, one)| one).collect()))
+        for (_, one) in &mut releases {
+            let parts = indexes.remove(&one.release.version)?;
+            one.requirements = whole(parts)?;
+        }
+        if !indexes.is_empty() {
+            return None;
+        }
+        releases.sort_by(|(older, _), (newer, _)| newer.cmp(older));
+        (!releases.is_empty()).then(|| folded(releases.into_iter().map(|(_, one)| one).collect()))
     }
 
     /// The release of one version, where the record holds it.
@@ -234,6 +265,24 @@ impl Record {
     pub fn release(&self, version: &str) -> Option<&Release> {
         self.releases.iter().find(|one| one.version == version)
     }
+}
+
+/// A release's index read back as one from its parts: the one unnumbered, or two or
+/// more numbered from 1 with none missing and no requirement in two.
+fn whole(parts: BTreeMap<u64, BTreeMap<String, Cited>>) -> Option<BTreeMap<String, Cited>> {
+    let numbers: Vec<u64> = parts.keys().copied().collect();
+    let in_parts = numbers.len() > 1
+        && numbers
+            .iter()
+            .copied()
+            .zip(1..)
+            .all(|(at, from)| at == from);
+    (numbers == [0] || in_parts).then_some(())?;
+    let mut index = BTreeMap::new();
+    for (identifier, cited) in parts.into_values().flatten() {
+        index.insert(identifier, cited).is_none().then_some(())?;
+    }
+    Some(index)
 }
 
 /// A release's version as the numbers it is, so 0.10.0 sorts after 0.2.0.

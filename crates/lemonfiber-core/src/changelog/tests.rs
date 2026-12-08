@@ -8,9 +8,15 @@ const NEWER: &str = r##"{
   "groups": [{"title": "New", "entries": [
     {"summary": "Four removals", "requirements": ["A6-R1"], "reference": "#5"}
   ]}],
-  "requirements": {"A6-R1": {"feature": "Clean uninstall", "url": "https://example.test/a6"}},
   "withdraws": {}, "withdrawn_requirements": []
 }"##;
+
+/// The index of the requirements the newer release cites.
+const NEWER_INDEX: &str =
+    r#"{"A6-R1": {"feature": "Clean uninstall", "url": "https://example.test/a6"}}"#;
+
+/// The index of a release that cites nothing.
+const NONE_CITED: &str = "{}";
 
 /// The older of the two, whose entries cite nothing.
 const OLDER: &str = r#"{
@@ -20,34 +26,144 @@ const OLDER: &str = r#"{
   "groups": [{"title": "Maintenance", "entries": [
     {"summary": "Bump a dependency", "requirements": []}
   ]}],
-  "requirements": {},
   "withdraws": {}, "withdrawn_requirements": []
 }"#;
 
+/// The record of each release given as its version, its file and its whole index.
+fn kept(releases: &[(&str, &str, &str)]) -> Option<Record> {
+    let named: Vec<(String, &str)> = releases
+        .iter()
+        .flat_map(|(version, release, index)| {
+            [
+                (format!("{version}.json"), *release),
+                (format!("{version}.requirements.json"), *index),
+            ]
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = named
+        .iter()
+        .map(|(name, text)| (name.as_str(), *text))
+        .collect();
+    Record::read(&files)
+}
+
 fn two() -> Option<Record> {
-    Record::read(&[("0.1.0.json", OLDER), ("0.2.0.json", NEWER)])
+    kept(&[("0.1.0", OLDER, NONE_CITED), ("0.2.0", NEWER, NEWER_INDEX)])
 }
 
 #[test]
 fn files_that_are_not_a_record_are_read_as_none() {
-    assert_eq!(Record::read(&[("0.1.0.json", "not json at all")]), None);
+    assert_eq!(kept(&[("0.1.0", "not json at all", NONE_CITED)]), None);
     assert_eq!(
-        Record::read(&[("0.1.0.json", r#"{"version": "0.1.0"}"#)]),
+        kept(&[("0.1.0", r#"{"version": "0.1.0"}"#, NONE_CITED)]),
         None
     );
+    assert_eq!(kept(&[("0.1.0", OLDER, "not json at all")]), None);
+    assert_eq!(Record::read(&[("notes.md", NONE_CITED)]), None);
     assert_eq!(Record::read(&[]), None);
 }
 
 #[test]
+fn a_release_read_with_its_index_carries_what_it_cites() {
+    assert!(two().is_some_and(|record| record.requirements.contains_key("A6-R1")));
+}
+
+#[test]
+fn a_release_without_its_index_apart_is_read_as_none() {
+    let inside = NEWER.replace(
+        r#""withdraws": {}"#,
+        &format!(r#""requirements": {NEWER_INDEX}, "withdraws": {{}}"#),
+    );
+    assert_ne!(inside, NEWER);
+    assert_eq!(
+        kept(&[("0.2.0", inside.as_str(), NEWER_INDEX)]),
+        None,
+        "an index held inside its release"
+    );
+    assert_eq!(Record::read(&[("0.2.0.json", NEWER)]), None, "no index");
+    assert_eq!(
+        Record::read(&[
+            ("0.2.0.json", NEWER),
+            ("0.2.0.requirements.json", NEWER_INDEX),
+            ("0.3.0.requirements.json", NONE_CITED),
+        ]),
+        None,
+        "an index for no release"
+    );
+}
+
+#[test]
+fn an_index_in_numbered_parts_is_read_whole() {
+    let read = Record::read(&[
+        ("0.2.0.json", NEWER),
+        ("0.2.0.requirements.1.json", NEWER_INDEX),
+        (
+            "0.2.0.requirements.2.json",
+            r#"{"B1-R1": {"feature": "Backups", "url": "https://example.test/b1"}}"#,
+        ),
+    ]);
+    assert_eq!(
+        read.map(|record| record.requirements.keys().cloned().collect::<Vec<_>>()),
+        Some(vec!["A6-R1".to_owned(), "B1-R1".to_owned()])
+    );
+}
+
+#[test]
+fn an_index_whose_parts_do_not_add_up_is_read_as_none() {
+    for (why, parts) in [
+        (
+            "one numbered part",
+            vec![("0.2.0.requirements.1.json", NEWER_INDEX)],
+        ),
+        (
+            "a part missing",
+            vec![
+                ("0.2.0.requirements.1.json", NEWER_INDEX),
+                ("0.2.0.requirements.3.json", NONE_CITED),
+            ],
+        ),
+        (
+            "whole and in parts",
+            vec![
+                ("0.2.0.requirements.json", NEWER_INDEX),
+                ("0.2.0.requirements.1.json", NONE_CITED),
+                ("0.2.0.requirements.2.json", NONE_CITED),
+            ],
+        ),
+        (
+            "a part numbered with a leading zero",
+            vec![
+                ("0.2.0.requirements.01.json", NEWER_INDEX),
+                ("0.2.0.requirements.2.json", NONE_CITED),
+            ],
+        ),
+        (
+            "a requirement in two parts",
+            vec![
+                ("0.2.0.requirements.1.json", NEWER_INDEX),
+                ("0.2.0.requirements.2.json", NEWER_INDEX),
+            ],
+        ),
+    ] {
+        let mut files = vec![("0.2.0.json", NEWER)];
+        files.extend(parts);
+        assert_eq!(Record::read(&files), None, "{why}");
+    }
+}
+
+#[test]
 fn a_file_named_for_another_release_is_read_as_none() {
-    assert_eq!(Record::read(&[("0.3.0.json", NEWER)]), None);
-    assert_eq!(Record::read(&[("0.2.0", NEWER)]), None);
+    assert_eq!(kept(&[("0.3.0", NEWER, NEWER_INDEX)]), None);
+    assert_eq!(
+        Record::read(&[("0.2.0", NEWER), ("0.2.0.requirements.json", NEWER_INDEX)]),
+        None
+    );
 }
 
 #[test]
 fn a_release_whose_version_is_not_numbers_is_read_as_none() {
     let odd = NEWER.replace("\"0.2.0\"", "\"next\"");
-    assert_eq!(Record::read(&[("next.json", odd.as_str())]), None);
+    assert_eq!(kept(&[("next", odd.as_str(), NEWER_INDEX)]), None);
 }
 
 #[test]
@@ -55,7 +171,10 @@ fn the_releases_are_read_newest_first_whatever_order_the_files_come_in() {
     let tenth = OLDER
         .replace("\"0.1.0\"", "\"0.10.0\"")
         .replace("v0.1.0", "v0.10.0");
-    let read = Record::read(&[("0.10.0.json", tenth.as_str()), ("0.2.0.json", NEWER)]);
+    let read = kept(&[
+        ("0.10.0", tenth.as_str(), NONE_CITED),
+        ("0.2.0", NEWER, NEWER_INDEX),
+    ]);
     assert_eq!(
         read.map(|record| record
             .releases
@@ -71,7 +190,10 @@ fn which_releases_shipped_a_requirement_is_read_off_their_entries() {
     let again = NEWER
         .replace("\"0.2.0\"", "\"0.3.0\"")
         .replace("v0.2.0", "v0.3.0");
-    let read = Record::read(&[("0.2.0.json", NEWER), ("0.3.0.json", again.as_str())]);
+    let read = kept(&[
+        ("0.2.0", NEWER, NEWER_INDEX),
+        ("0.3.0", again.as_str(), NEWER_INDEX),
+    ]);
     assert_eq!(
         read.and_then(|record| record.requirements.get("A6-R1").cloned()),
         Some(Requirement {
@@ -91,7 +213,7 @@ fn a_release_citing_a_requirement_twice_shipped_it_once() {
     {"summary": "A fifth", "requirements": ["A6-R1"]}"##,
     );
     assert_ne!(twice, NEWER);
-    let read = Record::read(&[("0.2.0.json", twice.as_str())]);
+    let read = kept(&[("0.2.0", twice.as_str(), NEWER_INDEX)]);
 
     assert_eq!(
         read.and_then(|record| record.requirements.get("A6-R1").cloned())
@@ -105,17 +227,17 @@ fn a_release_citing_a_requirement_twice_shipped_it_once() {
 const LATER: &str = r#"{
   "version": "0.3.0", "tag": "v0.3.0", "released_on": null, "delivers": null,
   "patches": null, "carried": null, "withdrawn": null, "user_facing": false,
-  "groups": [], "requirements": {},
+  "groups": [],
   "withdraws": {"0.1.0": "it deleted the library"},
   "withdrawn_requirements": ["A6-R1"]
 }"#;
 
 #[test]
 fn a_withdrawal_a_later_file_carries_is_folded_back_over_what_it_names() {
-    let read = Record::read(&[
-        ("0.1.0.json", OLDER),
-        ("0.2.0.json", NEWER),
-        ("0.3.0.json", LATER),
+    let read = kept(&[
+        ("0.1.0", OLDER, NONE_CITED),
+        ("0.2.0", NEWER, NEWER_INDEX),
+        ("0.3.0", LATER, NONE_CITED),
     ]);
 
     assert_eq!(
