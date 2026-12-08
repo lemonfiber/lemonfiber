@@ -35,6 +35,13 @@ impl Placed {
             .map(Reached::port)
     }
 
+    /// Whether it publishes a port on the host: one it is reached on, a further one, or the
+    /// contract port it speaks on.
+    #[must_use]
+    pub fn publishes(&self) -> bool {
+        self.ports().next().is_some() || (self.listens.is_some() && !self.speaks.is_empty())
+    }
+
     /// Every port it publishes on the host: the one it is reached on, then each further one.
     pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
         let further = if self.egressed() {

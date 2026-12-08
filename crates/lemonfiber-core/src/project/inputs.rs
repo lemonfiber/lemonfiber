@@ -28,8 +28,8 @@ pub(super) struct Standing {
     pub(super) inside: Option<String>,
     /// The upstream it fronts, where it is an adapter.
     pub(super) fronts: Option<String>,
-    /// The rules the fence it declares holds it to, where it declares itself fenced or
-    /// held inside the stack.
+    /// The rules the fence it runs behind holds it to, where it declares itself fenced or
+    /// held inside the stack, or is confined and publishes a port.
     pub(super) fence: Option<Rules>,
     /// The service of its own plugin it carries out of the machine, where it is its egress.
     pub(super) egress_for: Option<String>,
@@ -142,8 +142,7 @@ pub(super) fn read(
         .map(|service| Standing {
             id: service.id.clone(),
             confined: service.posture == Posture::Confined,
-            publishes: service.egress.is_none()
-                && (service.port.is_some() || !service.publish.is_empty()),
+            publishes: super::entry::stack_publishes(service),
             inside: inside(&service.id),
             fronts: None,
             fence: service.network.as_ref().and_then(rules),
@@ -157,8 +156,7 @@ pub(super) fn read(
                 .map(|placed| Standing {
                     id: placed.service.clone(),
                     confined: placed.fields.posture == Posture::Confined,
-                    publishes: placed.ports().next().is_some()
-                        || (placed.listens.is_some() && !placed.speaks.is_empty()),
+                    publishes: placed.publishes(),
                     inside: inside(&placed.service),
                     fronts: placed.fronts.clone(),
                     fence: placed.fields.network.as_ref().and_then(rules),
@@ -172,18 +170,13 @@ pub(super) fn read(
                 }),
         )
         .collect();
+    hosted(&mut members);
+    for standing in &mut members {
+        standing.fence = guarded(standing);
+    }
     let fenced = fences(&mut members);
     let egressed = egresses(&mut members);
-    let hosting: Vec<String> = members
-        .iter()
-        .filter(|standing| standing.publishes)
-        .filter_map(|standing| standing.inside.clone())
-        .collect();
-    for standing in &mut members {
-        if hosting.contains(&standing.id) {
-            standing.publishes = true;
-        }
-    }
+    hosted(&mut members);
     let guard = fill(guard::CAPABILITY);
     let pass = pass && guard.is_some() && !pass_taken(manifest, installed);
     if pass {
@@ -208,6 +201,33 @@ pub(super) fn read(
         pass,
         fenced,
         egressed,
+    }
+}
+
+/// Each service another publishing service runs inside, marked as publishing: what the one
+/// inside it publishes is written on its entry.
+fn hosted(members: &mut [Standing]) {
+    let hosting: Vec<String> = members
+        .iter()
+        .filter(|standing| standing.publishes)
+        .filter_map(|standing| standing.inside.clone())
+        .collect();
+    for standing in members {
+        if hosting.contains(&standing.id) {
+            standing.publishes = true;
+        }
+    }
+}
+
+/// The rules the fence `standing` runs behind holds it to: those of a service held inside
+/// the stack for a confined service publishing a port inside no other's network, whatever
+/// it declares, since its own network routes off the host through its gateway, and what it
+/// declares for any other.
+fn guarded(standing: &Standing) -> Option<Rules> {
+    if standing.confined && standing.publishes && standing.inside.is_none() {
+        Some(Rules::Inward)
+    } else {
+        standing.fence
     }
 }
 

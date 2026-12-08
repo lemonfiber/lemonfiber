@@ -13,6 +13,7 @@
 use std::path::Path;
 use std::time::Duration;
 
+use lemonfiber_manifest::container::Posture;
 use lemonfiber_manifest::Service;
 
 use super::super::Ctx;
@@ -106,20 +107,24 @@ fn egressed(stack: &[Service], installed: &[Installed]) -> bool {
 }
 
 /// Whether a service of `stack`'s or of `installed`'s declares itself fenced or held
-/// inside the stack, either of which runs behind a fence.
+/// inside the stack, or is confined and publishes a port, each of which runs behind a
+/// fence.
 fn fenced(stack: &[Service], installed: &[Installed]) -> bool {
-    stack
-        .iter()
-        .any(|service| service.fenced() || service.internal())
-        || installed.iter().any(|one| {
-            one.services.iter().any(|placed| {
-                placed
-                    .fields
-                    .network
-                    .as_ref()
-                    .is_some_and(|network| network.fenced || network.internal)
-            })
+    stack.iter().any(|service| {
+        service.fenced()
+            || service.internal()
+            || (service.posture == Posture::Confined
+                && crate::project::entry::stack_publishes(service))
+    }) || installed.iter().any(|one| {
+        one.services.iter().any(|placed| {
+            placed
+                .fields
+                .network
+                .as_ref()
+                .is_some_and(|network| network.fenced || network.internal)
+                || (placed.fields.posture == Posture::Confined && placed.publishes())
         })
+    })
 }
 
 /// What `image` answers, run as `fence addresses` on the host's network.

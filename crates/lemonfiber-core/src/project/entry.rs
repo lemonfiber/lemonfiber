@@ -504,6 +504,12 @@ pub(super) fn stack_published(service: &lemonfiber_manifest::Service) -> Vec<(Ti
         .collect()
 }
 
+/// Whether a stack service publishes a port on the host.
+#[must_use]
+pub fn stack_publishes(service: &lemonfiber_manifest::Service) -> bool {
+    !stack_published(service).is_empty()
+}
+
 /// Every port it publishes on its interface, then an adapter's contract port.
 pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let household = operated(values, LAN_BIND_KEY, HOUSEHOLD);
