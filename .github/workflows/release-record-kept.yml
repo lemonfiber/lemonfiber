@@ -1,0 +1,224 @@
+# Keep a published release's record: `just changelog` writes its files into
+# `reference/changelog/`, `just contract` writes the contract examples that read the
+# record, and the release App commits both, signed, to one rolling branch and opens its
+# pull request (OPS-R99).
+#
+# Three jobs, because what builds and what writes are held apart. `written` runs the
+# recipes at `main` with a read-only token and hands on only the files they changed.
+# `committed` checks out no code: it holds each path to the record or the contract and
+# commits them with a token that may write contents alone. The pull request is opened
+# by spec's `rolling-pull-request`, whose token alone may write pull requests.
+name: release-record-kept
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-record-kept
+  cancel-in-progress: false
+
+env:
+  BRANCH: release/record
+
+jobs:
+  written:
+    if: ${{ !contains(github.event.release.tag_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      changed: ${{ steps.changed.outputs.changed }}
+    steps:
+      - name: The tag is a release's
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || { echo "::error::'${TAG}' is not a release tag"; exit 1; }
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+      - name: The tag is in main's history
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "refs/tags/v${VERSION}" HEAD \
+            || { echo "::error::v${VERSION} is not in main's history, so main cannot record it"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/spec
+          ref: main
+          path: .spec-canonical
+          persist-credentials: false
+      - name: Take git-cliff, and check it is the one asked for
+        env:
+          CLIFF: "2.14.1"
+          DIGEST: cba6ae86f0a4205784eed8ef049fe53c904138806e33a1bda2e25026b17198eb
+        run: |
+          set -euo pipefail
+          archive="git-cliff-${CLIFF}-x86_64-unknown-linux-musl.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/orhun/git-cliff/releases/download/v${CLIFF}/${archive}"
+          echo "${DIGEST}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --status
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/git-cliff-${CLIFF}/git-cliff" /usr/local/bin/git-cliff
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # just
+        with:
+          tool: just@1.57.0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Write the record
+        run: just changelog .spec-canonical
+      - name: Write the contract examples the record reaches
+        run: just contract
+      - name: What the recipes changed
+        id: changed
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          git add --all -- reference/changelog contract
+          git diff --cached --name-only --diff-filter=AM > "$RUNNER_TEMP/changed.txt"
+          if git diff --cached --name-only --diff-filter=DRT | grep -q .; then
+            echo "::error::the recipes removed or renamed a file, which a record never does"
+            exit 1
+          fi
+          if ! grep -qx "reference/changelog/${VERSION}.json" "$RUNNER_TEMP/changed.txt"; then
+            echo "::notice::main already keeps the record of ${VERSION}; nothing to write."
+            echo "changed=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/kept"
+          tar -cf "$RUNNER_TEMP/kept/kept.tar" --files-from "$RUNNER_TEMP/changed.txt"
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+      - if: steps.changed.outputs.changed == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kept
+          path: ${{ runner.temp }}/kept/kept.tar
+          retention-days: 7
+          if-no-files-found: error
+
+  committed:
+    needs: written
+    if: needs.written.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      head: ${{ steps.commit.outputs.head }}
+      title: ${{ steps.commit.outputs.title }}
+      body: ${{ steps.commit.outputs.body }}
+    steps:
+      - name: Mint a token that can commit here
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kept
+          path: ${{ runner.temp }}/kept
+      - name: Hold every path to the record or the contract
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tree"
+          tar -tf "$RUNNER_TEMP/kept/kept.tar" > "$RUNNER_TEMP/paths.txt"
+          while IFS= read -r path; do
+            if [[ "$path" == *..* ]] || ! [[ "$path" =~ ^(reference/changelog/[0-9]+\.[0-9]+\.[0-9]+(\.requirements(\.[1-9][0-9]*)?)?\.json|contract/[A-Za-z0-9._/-]+)$ ]]; then
+              echo "::error::'${path}' is neither a file of the record nor of the contract"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/paths.txt"
+          tar -xf "$RUNNER_TEMP/kept/kept.tar" -C "$RUNNER_TEMP/tree" --no-same-owner --no-same-permissions
+      - name: Commit the record onto the rolling branch, signed
+        id: commit
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ github.repository }}
+          BOT: ${{ steps.token.outputs.app-slug }}[bot]
+          VERSION: ${{ needs.written.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'${VERSION}' is not a version"; exit 1; }
+          main=$(gh api "repos/${REPO}/git/ref/heads/main" --jq .object.sha)
+          if gh api "repos/${REPO}/git/ref/heads/${BRANCH}" --silent 2>/dev/null; then
+            others=$(gh api "repos/${REPO}/compare/main...${BRANCH}" \
+              --jq "[.commits[] | select(.author.login != \"${BOT}\")] | length")
+            if [ "$others" != "0" ]; then
+              echo "::error::${BRANCH} carries ${others} commit(s) the release App did not write; leaving it alone."
+              exit 1
+            fi
+            gh api --method PATCH "repos/${REPO}/git/refs/heads/${BRANCH}" -F sha="$main" -F force=true --silent
+          else
+            gh api --method POST "repos/${REPO}/git/refs" -f ref="refs/heads/${BRANCH}" -f sha="$main" --silent
+          fi
+          title="chore(changelog): the release record holds ${VERSION}"
+          body=$(printf '%s\n\n%s\n\n%s\n%s' \
+            "The record \`just changelog\` writes for v${VERSION}, read from its commits against spec@main, and the contract examples \`just contract\` writes from it." \
+            "Opened by the release App when v${VERSION} was published." \
+            "Spec: E5-R1, OPS-R99, OPS-R100" \
+            "Signed-off-by: lemonfiber release <release@lemonfiber.app>")
+          python3 - "$REPO" "$BRANCH" "$main" "$RUNNER_TEMP" "$title" "$body" <<'PY' > "$RUNNER_TEMP/request.json"
+          import base64
+          import json
+          import pathlib
+          import sys
+          repo, branch, parent, scratch, headline, body = sys.argv[1:7]
+          tree = pathlib.Path(scratch) / "tree"
+          paths = pathlib.Path(scratch, "paths.txt").read_text().splitlines()
+          print(json.dumps({
+              "query": (
+                  "mutation($input: CreateCommitOnBranchInput!) "
+                  "{ createCommitOnBranch(input: $input) { commit { oid } } }"
+              ),
+              "variables": {"input": {
+                  "branch": {"repositoryNameWithOwner": repo, "branchName": branch},
+                  "expectedHeadOid": parent,
+                  "message": {"headline": headline, "body": body},
+                  "fileChanges": {"additions": [
+                      {"path": path, "contents": base64.b64encode((tree / path).read_bytes()).decode()}
+                      for path in paths
+                  ]},
+              }},
+          }))
+          PY
+          head=$(gh api graphql --input "$RUNNER_TEMP/request.json" --jq '.data.createCommitOnBranch.commit.oid')
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the commit was not made: '${head}'"; exit 1; }
+          {
+            echo "head=${head}"
+            echo "title=${title}"
+            echo "body<<BODY"
+            echo "$body"
+            echo "BODY"
+          } >> "$GITHUB_OUTPUT"
+
+  pull-request:
+    needs: committed
+    uses: lemonfiber/spec/.github/workflows/rolling-pull-request.yml@b29c69e5fd525da7d4aa6f83920e5d81901ef64f # v1.0.190
+    with:
+      branch: release/record
+      head: ${{ needs.committed.outputs.head }}
+      title: ${{ needs.committed.outputs.title }}
+      body: ${{ needs.committed.outputs.body }}
+      auto-merge: true
+    secrets:
+      RELEASE_APP_KEY: ${{ secrets.RELEASE_APP_KEY }}
