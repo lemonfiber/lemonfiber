@@ -5,12 +5,13 @@
 #
 # Three jobs, because what builds and what writes are held apart. `written` runs the
 # recipes at `main` with a read-only token and hands on only the files they changed.
-# `committed` takes only `scripts/` from that same commit: before any token exists,
-# `the_files_a_record_commits.py` refuses every member of the archive that is not a
-# regular file of the record or the contract and builds the commit's request, and the
-# one step holding the token, which may write contents alone, only sends it. The pull
-# request is opened by spec's `rolling-pull-request`, whose token alone may write pull
-# requests.
+# `committed` takes only `scripts/` from `main` itself, never from a commit an earlier
+# job names. Before any token exists, `the_files_a_record_commits.py` refuses to go on
+# unless that is the commit `written` ran the recipes at (where main moved since, the
+# workflow is run again), refuses every member of the archive that is not a regular file
+# of the record or the contract, and builds the commit's request. The one step holding
+# the token, which may write contents alone, only sends it. The pull request is opened
+# by spec's `rolling-pull-request`, whose token alone may write pull requests.
 name: release-record-kept
 
 on:
@@ -132,7 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.written.outputs.main }}
+          ref: main
           persist-credentials: false
           sparse-checkout: scripts
           sparse-checkout-cone-mode: true
@@ -149,7 +150,6 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'${VERSION}' is not a version"; exit 1; }
-          [ "$(git rev-parse HEAD)" = "$MAIN" ] || { echo "::error::the scripts are not main's at ${MAIN}"; exit 1; }
           title="chore(changelog): the release record holds ${VERSION}"
           printf '%s\n\n%s\n\n%s\n%s\n' \
             "The record \`just changelog\` writes for v${VERSION}, read from its commits against spec@main, and the contract examples \`just contract\` writes from it." \

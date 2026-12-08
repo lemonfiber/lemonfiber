@@ -5,9 +5,11 @@ The job that runs `just changelog` and `just contract` hands on an archive of th
 they changed. This opens it in the job that holds the release App's token, so it trusts
 nothing in it: every member must be a regular file named as a file of the record or the
 contract, it is unpacked with the standard library's `data` filter, and each file is
-read without following a link and from inside the directory it was unpacked to. What it
-prints is the `createCommitOnBranch` request carrying those files, which a later step
-sends; this reads no token and reaches no network.
+read without following a link and from inside the directory it was unpacked to. The
+commit `written` names as `main` is the commit's parent only where it is the commit this
+script was checked out at, so an earlier job's output never chooses the code that runs
+here. What it prints is the `createCommitOnBranch` request carrying those files, which a
+later step sends; this reads no token and reaches no network.
 
 Run:  python3 scripts/the_files_a_record_commits.py --self-test
 """
@@ -21,6 +23,7 @@ import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -76,6 +79,20 @@ def unpacked(archive: pathlib.Path, tree: pathlib.Path) -> dict[str, bytes]:
         with os.fdopen(descriptor, "rb") as handle:
             files[name] = handle.read()
     return files
+
+
+def at(checkout: pathlib.Path) -> str:
+    """The commit `checkout` is at."""
+    return subprocess.run(
+        ["git", "-C", str(checkout), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def follows(parent: str, checkout: pathlib.Path) -> str:
+    """`parent`, where it is the commit `checkout` is at; the commit the written files follow."""
+    if parent != at(checkout):
+        raise ValueError(f"{parent!r} is not the commit these scripts were taken from")
+    return parent
 
 
 def request(
@@ -137,6 +154,39 @@ def self_test() -> int:
 
     with tempfile.TemporaryDirectory() as scratch:
         scratch = pathlib.Path(scratch)
+        checkout = scratch / "checkout"
+        checkout.mkdir()
+        for command in (
+            ["init", "--quiet"],
+            [
+                "-c",
+                "user.name=self-test",
+                "-c",
+                "user.email=self-test@invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "--message",
+                "main",
+            ],
+        ):
+            subprocess.run(["git", "-C", str(checkout), *command], check=True, capture_output=True)
+        main = at(checkout)
+        if follows(main, checkout) != main:
+            failures.append("the commit the scripts were taken from was not taken as the parent")
+        for what, named_commit in {
+            "a written output naming another commit": "f" * 40 if main != "f" * 40 else "e" * 40,
+            "a written output naming nothing": "",
+        }.items():
+            try:
+                follows(named_commit, checkout)
+            except ValueError:
+                pass
+            else:
+                failures.append(f"{what} was taken as the parent")
+
         good = archived(
             scratch,
             file("reference/changelog/0.18.0.json"),
@@ -202,7 +252,7 @@ def main() -> int:
     parser.add_argument("--tree", type=pathlib.Path, help="an empty directory to unpack it into")
     parser.add_argument("--repository", help="owner/name the commit is made in")
     parser.add_argument("--branch", help="the branch the commit is made on")
-    parser.add_argument("--parent", help="the commit the branch is at, which the commit follows")
+    parser.add_argument("--parent", help="the commit `written` ran the recipes at, which the commit follows")
     parser.add_argument("--headline", help="the commit's headline")
     parser.add_argument("--body-file", type=pathlib.Path, help="a file holding the commit's body")
     arguments = parser.parse_args()
@@ -213,16 +263,17 @@ def main() -> int:
         parser.print_help()
         return 2
     try:
+        parent = follows(arguments.parent, pathlib.Path(__file__).resolve().parent.parent)
         files = unpacked(arguments.archive, arguments.tree)
         made = request(
             arguments.repository,
             arguments.branch,
-            arguments.parent,
+            parent,
             arguments.headline,
             arguments.body_file.read_text(encoding="utf-8").rstrip("\n"),
             files,
         )
-    except (ValueError, OSError, tarfile.TarError) as why:
+    except (ValueError, OSError, tarfile.TarError, subprocess.CalledProcessError) as why:
         print(f"::error::{why}", file=sys.stderr)
         return 1
     json.dump(made, sys.stdout)
