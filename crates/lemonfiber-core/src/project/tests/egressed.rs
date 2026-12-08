@@ -65,7 +65,7 @@ fn an_egress_is_written_beside_a_service_declaring_one_and_starts_with_it() {
     assert_eq!(environment(&egress, HOSTS), "api.themoviedb.org");
     assert_eq!(sequence(&egress, "profiles"), sequence(&lookup, "profiles"));
     assert!(ports(&egress).is_empty());
-    assert!(!ports(&lookup).is_empty());
+    assert!(ports(&lookup).is_empty());
     assert!(project.unegressed.is_empty());
     assert_eq!(
         sequence(&egress, "networks"),
@@ -138,6 +138,73 @@ fn a_service_declaring_egress_has_no_route_off_the_host_and_its_egress_alone_has
             "{posture:?}"
         );
     }
+}
+
+/// Nothing of a service declaring egress is published on the host, whatever its tier,
+/// so it has no network of its own and is on networks with no route off the host alone,
+/// while the stack's proxy still has a route to the port it listens on.
+#[test]
+fn nothing_of_a_service_declaring_egress_is_published_and_it_is_on_internal_networks_alone() {
+    let household = crate::plugin::Reached::Household {
+        port: 5055,
+        hostname: "requests".to_owned(),
+        group: None,
+    };
+    let loopback = crate::plugin::Reached::Loopback {
+        port: 5055,
+        group: None,
+    };
+    for reached in [Some(household), Some(loopback), None] {
+        for posture in [Posture::Standard, Posture::Confined] {
+            let mut installed = egressed("lookup", posture);
+            for placed in &mut installed.services {
+                placed.reached.clone_from(&reached);
+            }
+            let project = written(std::slice::from_ref(&installed), Some(EGRESS), &|_| None);
+            let on = project
+                .topology
+                .placed
+                .get("lookup")
+                .and_then(crate::topology::Placed::on)
+                .cloned()
+                .unwrap_or_default();
+
+            assert!(ports(&entry(&project, "lookup")).is_empty(), "{reached:?}");
+            assert!(!project.topology.networks.contains_key("own__lookup"));
+            assert!(!on.is_empty(), "{posture:?}");
+            assert!(
+                on.keys().all(|network| project
+                    .topology
+                    .networks
+                    .get(network)
+                    .is_some_and(|held| held.internal)),
+                "{posture:?}: {on:?}"
+            );
+            assert!(installed
+                .services
+                .iter()
+                .all(|placed| placed.published().is_none() && placed.ports().next().is_none()));
+        }
+    }
+    let mut installed = egressed("lookup", Posture::Standard);
+    for placed in &mut installed.services {
+        placed.reached = Some(crate::plugin::Reached::Household {
+            port: 5055,
+            hostname: "requests".to_owned(),
+            group: None,
+        });
+    }
+    assert_eq!(
+        crate::plugin::household_routes(&[installed], "home.example.org")
+            .into_iter()
+            .map(|route| (route.name, route.host, route.port))
+            .collect::<Vec<_>>(),
+        [(
+            "requests.home.example.org".to_owned(),
+            "lookup".to_owned(),
+            5055
+        )]
+    );
 }
 
 #[test]

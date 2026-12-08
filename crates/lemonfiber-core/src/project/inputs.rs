@@ -142,7 +142,8 @@ pub(super) fn read(
         .map(|service| Standing {
             id: service.id.clone(),
             confined: service.posture == Posture::Confined,
-            publishes: service.port.is_some() || !service.publish.is_empty(),
+            publishes: service.egress.is_none()
+                && (service.port.is_some() || !service.publish.is_empty()),
             inside: inside(&service.id),
             fronts: None,
             fence: service.network.as_ref().and_then(rules),
@@ -156,8 +157,7 @@ pub(super) fn read(
                 .map(|placed| Standing {
                     id: placed.service.clone(),
                     confined: placed.fields.posture == Posture::Confined,
-                    publishes: placed.reached.is_some()
-                        || !placed.fields.publish.is_empty()
+                    publishes: placed.ports().next().is_some()
                         || (placed.listens.is_some() && !placed.speaks.is_empty()),
                     inside: inside(&placed.service),
                     fronts: placed.fronts.clone(),

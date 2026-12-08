@@ -1,5 +1,5 @@
 use super::super::tests::{plain, wrong, NONE};
-use super::super::Network;
+use super::super::{Network, Reached};
 use super::{is_host, Egress, Host, Opens};
 
 /// TMDB's API, which Seerr always reaches.
@@ -251,4 +251,110 @@ fn an_egress_is_its_services_only_way_out_so_no_other_network_is_declared_beside
             wrong(&container)
         );
     }
+}
+
+#[test]
+fn a_host_that_is_or_is_under_a_special_use_name_is_refused_naming_that_name() {
+    for (named, under) in [
+        ("nas.local", "local"),
+        ("router.lan", "lan"),
+        ("printer.home.arpa", "home.arpa"),
+        ("home.arpa", "home.arpa"),
+        ("1.0.0.10.in-addr.arpa", "arpa"),
+        ("db.internal", "internal"),
+        ("host.docker.internal", "internal"),
+        ("app.localhost", "localhost"),
+        ("box.localdomain", "localdomain"),
+        ("seerr.test", "test"),
+        ("seerr.invalid", "invalid"),
+        ("www.example", "example"),
+        ("hidden.onion", "onion"),
+    ] {
+        let declared = Egress {
+            hosts: Vec::new(),
+            opens: vec![opens(
+                "Ratings",
+                vec![host(named, &["a.ts:1"])],
+                &["jellyfin:ratings"],
+                None,
+            )],
+            read_at: None,
+        };
+
+        assert_eq!(
+            broken(&declared),
+            [format!(
+                "service jellyfin.egress.opens[0].hosts: names {named}, under the special-use name {under}, which names nothing outside the machine"
+            )]
+        );
+    }
+    for outside in [
+        "plex.tv",
+        "example.com",
+        "localhost.example.org",
+        "api.notlocal",
+    ] {
+        let declared = Egress {
+            hosts: vec![host(outside, &["a.ts:1"])],
+            opens: Vec::new(),
+            read_at: None,
+        };
+
+        assert_eq!(broken(&declared), Vec::<String>::new(), "{outside}");
+    }
+}
+
+#[test]
+fn nothing_of_a_service_declaring_egress_is_published_so_no_contract_or_loopback_port_is_beside_it()
+{
+    let declared = Egress {
+        hosts: vec![host("plex.tv", &["a.ts:1"])],
+        opens: Vec::new(),
+        read_at: None,
+    };
+    for (reached, said) in [
+        (
+            Reached {
+                speaks: true,
+                ..Reached::default()
+            },
+            "speaks, whose contract port is published on the host",
+        ),
+        (
+            Reached {
+                binds: true,
+                loopback: true,
+                ..Reached::default()
+            },
+            "a port bound to loopback, which only this machine reaches",
+        ),
+    ] {
+        let none = NONE;
+        let mut container = plain(&none);
+        container.egress = Some(&declared);
+        container.reached = reached;
+
+        let expected = format!(
+            "service jellyfin.egress: is declared beside {said}, and nothing of a service declaring egress is published on the host"
+        );
+        assert!(
+            wrong(&container).contains(&expected),
+            "{expected}\n{:#?}",
+            wrong(&container)
+        );
+    }
+    let none = NONE;
+    let mut household = plain(&none);
+    household.egress = Some(&declared);
+    household.reached = Reached {
+        binds: true,
+        ..Reached::default()
+    };
+    assert!(
+        !wrong(&household)
+            .iter()
+            .any(|said| said.starts_with("service jellyfin.egress")),
+        "{:#?}",
+        wrong(&household)
+    );
 }

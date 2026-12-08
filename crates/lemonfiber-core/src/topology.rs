@@ -221,7 +221,7 @@ pub fn derived(
             .insert(network.to_owned(), address);
     };
     for member in members.iter().filter(|member| member.inside.is_none()) {
-        if member.publishes || !member.confined || member.egress_for.is_some() {
+        if member.publishes || member.translated() {
             let name = named(&["own", member.id]);
             networks.insert(
                 name.clone(),

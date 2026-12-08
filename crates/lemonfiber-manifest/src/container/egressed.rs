@@ -106,6 +106,30 @@ pub fn is_host(host: &str) -> bool {
             .is_some_and(|last| !last.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// The special-use names that are no name outside the machine, and nor is any name under
+/// one, the more specific before the name it is under.
+const SPECIAL_USE: [&str; 11] = [
+    "localhost",
+    "local",
+    "internal",
+    "lan",
+    "localdomain",
+    "home.arpa",
+    "test",
+    "invalid",
+    "example",
+    "onion",
+    "arpa",
+];
+
+/// The special-use name `host` is or is under, where it is either.
+fn special_use(host: &str) -> Option<&'static str> {
+    SPECIAL_USE.into_iter().find(|name| {
+        host.strip_suffix(name)
+            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    })
+}
+
 /// Whether `place` is a `path:line` in a source tree: a relative path and a line from 1.
 fn is_place(place: &str) -> bool {
     place.rsplit_once(':').is_some_and(|(path, line)| {
@@ -144,6 +168,29 @@ impl Container<'_> {
                     }),
             );
         }
+        let published = [
+            (
+                self.reached.speaks,
+                "speaks, whose contract port is published on the host",
+            ),
+            (
+                self.reached.loopback,
+                "a port bound to loopback, which only this machine reaches",
+            ),
+        ];
+        found.extend(
+            published
+                .into_iter()
+                .filter(|(taken, _)| *taken)
+                .map(|(_, what)| {
+                    (
+                        at.clone(),
+                        format!(
+                            "is declared beside {what}, and nothing of a service declaring egress is published on the host"
+                        ),
+                    )
+                }),
+        );
         hosted(&at, "hosts", &egress.hosts, found);
         for (index, opens) in egress.opens.iter().enumerate() {
             let here = format!("{at}.opens[{index}]");
@@ -209,6 +256,14 @@ fn hosted(at: &str, field: &str, hosts: &[Host], found: &mut Vec<(String, String
                 here.clone(),
                 format!(
                     "names {}, which is not a lowercase DNS name of at least two labels",
+                    host.host
+                ),
+            ));
+        } else if let Some(name) = special_use(&host.host) {
+            found.push((
+                here.clone(),
+                format!(
+                    "names {}, under the special-use name {name}, which names nothing outside the machine",
                     host.host
                 ),
             ));
