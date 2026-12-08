@@ -28,7 +28,9 @@ pub(super) async fn beside_readied(ctx: &Ctx) -> Beside {
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
-    let asked = crate::app::project::host_asked(ctx, &manifest.services, &installed).await;
+    let guarded = crate::app::project::guarded(ctx, &manifest, &installed);
+    let asked =
+        crate::app::project::host_asked(ctx, &manifest.services, &installed, &guarded).await;
     Beside {
         passing,
         fencing: asked.fencing,

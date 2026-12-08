@@ -128,6 +128,21 @@ pub(crate) fn current(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -
     )
 }
 
+/// What this machine's project, written from `manifest` and `installed`, holds behind a
+/// fence or beside an egress.
+pub(crate) fn guarded(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+) -> crate::project::Guarded {
+    crate::project::guarded(
+        manifest,
+        installed,
+        &super::targets::chosen_fillers(ctx),
+        pinned(ctx).is_some(),
+    )
+}
+
 /// The networks this machine's project places every service on.
 ///
 /// # Errors

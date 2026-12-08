@@ -10,6 +10,7 @@ mod egressing;
 pub mod entry;
 mod fencing;
 mod fronting;
+mod guarded;
 mod inputs;
 pub mod overlay;
 
@@ -29,6 +30,7 @@ use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 use document::{Document, Services};
 use entry::{configuration, entry, literal, ports, Unit, Values};
+pub use guarded::{guarded, Guarded};
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
@@ -195,7 +197,7 @@ pub fn generated(
     units.extend(egresses);
     let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
-        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
+        if let Some(host) = topology.namespace(unit.id) {
             hosted
                 .entry(literal(host))
                 .or_default()
@@ -204,8 +206,11 @@ pub fn generated(
     }
     let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
-        if let Placed::Inside(host) = placed(unit.id) {
-            inside.entry(host).or_default().push(unit.id.to_owned());
+        if let (Placed::Inside(_), Some(host)) = (placed(unit.id), topology.namespace(unit.id)) {
+            inside
+                .entry(host.to_owned())
+                .or_default()
+                .push(unit.id.to_owned());
         }
     }
     let fronting = fronting::Fronting::of(
@@ -220,6 +225,12 @@ pub fn generated(
             let placed = placed(unit.id);
             let id = literal(unit.id);
             let mut written = entry(unit, &placed, &values);
+            if let Some(root) = topology
+                .namespace(unit.id)
+                .filter(|root| matches!(&placed, Placed::Inside(host) if host != root))
+            {
+                written.restarts_with(root);
+            }
             written.ports.extend(hosted.remove(&id).unwrap_or_default());
             written.answer_for(inside.get(unit.id).map_or(&[], Vec::as_slice));
             if let Some(fronting) = &fronting {

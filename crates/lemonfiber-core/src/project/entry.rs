@@ -269,6 +269,19 @@ impl Entry {
         self.networks.answer_for(inside);
     }
 
+    /// Wait for `root`, the service holding the network namespace it runs in through the
+    /// one it runs inside, to be healthy, and be restarted whenever it is: a namespace
+    /// created again leaves behind everything still joined to the one it replaced.
+    pub(crate) fn restarts_with(&mut self, root: &str) {
+        self.depends_on.insert(
+            literal(root),
+            Waiting {
+                condition: HEALTHY,
+                restart: true,
+            },
+        );
+    }
+
     /// Answer on the network `network`, where it joins it, to each of `hosts` as well, so
     /// whatever on that network resolves them reaches it.
     pub(crate) fn answer_as(&mut self, network: &str, hosts: &[&str]) {

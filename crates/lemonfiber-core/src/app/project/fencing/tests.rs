@@ -2,13 +2,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_manifest::container::egressed::{Egress, Host};
 use lemonfiber_manifest::container::Network;
 
 use crate::app::Ctx;
 use crate::config::{Reaching, REACH_REGISTRY_KEY};
 use crate::fence::{HELD, NFTABLES_HELD};
 use crate::ports::program::{Ended, Joined, Program, Ran, Unran};
+use crate::project::Guarded;
 use crate::test_support::Holds as _;
 
 const IMAGE: &str =
@@ -21,16 +21,6 @@ const FENCED_PART: &str = "flaresolverr";
 /// beside it, both fenced where `fenced` and neither otherwise, its engine running the
 /// fence as `program` answers; answers where the project is.
 fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
-    machine_declaring(name, fenced, false, program)
-}
-
-/// [`machine`], its plugin's service declaring egress where `egressed`.
-fn machine_declaring(
-    name: &str,
-    fenced: bool,
-    egressed: bool,
-    program: &Arc<Proving>,
-) -> (Ctx, PathBuf) {
     let env = crate::test_support::env_without_password(name);
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::embedded())
@@ -51,14 +41,6 @@ fn machine_declaring(
         internal: false,
         egress_for: None,
     });
-    service.fields.egress = egressed.then(|| Egress {
-        hosts: vec![Host {
-            host: "api.themoviedb.org".to_owned(),
-            read_from: vec!["server/index.ts:186".to_owned()],
-        }],
-        opens: Vec::new(),
-        read_at: None,
-    });
     let mut register = crate::plugin::Register::empty();
     assert!(register
         .record(crate::test_support::an_installed("solver", vec![service]))
@@ -76,9 +58,20 @@ fn holding(rest: Result<Ran, Unran>) -> Arc<Proving> {
     Proving::commanded(vec![(super::PROBED, Proving::exited(0, "held\n"))], rest)
 }
 
+/// What the engine is asked for `ctx`'s project, as the project it writes holds its
+/// services behind fences and beside egresses.
 async fn readied(ctx: &Ctx, image: Option<&str>) -> Option<String> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
-    super::readied(ctx, &manifest.services, &installed(ctx), image).await
+    let guarded = crate::app::project::guarded(ctx, &manifest, &installed(ctx));
+    super::readied(ctx, &guarded, image).await
+}
+
+/// A project holding `fenced` behind fences and `egressed` beside egresses.
+fn holding_back(fenced: &[&str], egressed: &[&str]) -> Guarded {
+    Guarded {
+        fenced: fenced.iter().map(|id| (*id).to_owned()).collect(),
+        egressed: egressed.iter().map(|id| (*id).to_owned()).collect(),
+    }
 }
 
 /// What `ctx`'s register holds.
@@ -283,7 +276,10 @@ async fn an_answer_that_cannot_be_trusted_whole_keeps_no_address_and_says_why() 
 async fn nothing_is_asked_without_a_fenced_service_a_pinned_fence_or_where_a_rehearsal_runs() {
     let program = Proving::exiting(0, "192.168.1.20\n");
     let (unfenced, _) = machine("fence-none", false, &program);
-    assert_eq!(readied(&unfenced, Some(IMAGE)).await, None);
+    assert_eq!(
+        super::readied(&unfenced, &Guarded::default(), Some(IMAGE)).await,
+        None
+    );
     let (unpinned, _) = machine("fence-unpinned", true, &program);
     assert_eq!(readied(&unpinned, None).await, None);
     let (mut rehearsed, _) = machine("fence-rehearsed", true, &program);
@@ -321,9 +317,12 @@ async fn the_fences_image_is_pulled_only_where_the_registry_may_be_reached() {
 #[tokio::test]
 async fn a_service_declaring_egress_has_its_hosts_addresses_asked_without_asking_for_the_rules() {
     let program = Proving::exiting(0, "192.168.1.20\n");
-    let (ctx, project) = machine_declaring("egress-asked", false, true, &program);
+    let (ctx, project) = machine("egress-asked", false, &program);
 
-    assert_eq!(readied(&ctx, Some(IMAGE)).await, None);
+    assert_eq!(
+        super::readied(&ctx, &holding_back(&[], &["solver"]), Some(IMAGE)).await,
+        None
+    );
 
     assert_eq!(
         std::fs::read_to_string(project.join(HELD)).ok().as_deref(),
@@ -344,9 +343,11 @@ async fn containers_that_cannot_hold_the_rules_still_have_their_hosts_addresses_
         )],
         Proving::exited(0, "192.168.1.20\n"),
     );
-    let (ctx, _) = machine_declaring("egress-unheld", true, true, &program);
+    let (ctx, _) = machine("egress-unheld", true, &program);
 
-    let why = readied(&ctx, Some(IMAGE)).await.unwrap_or_default();
+    let why = super::readied(&ctx, &holding_back(&["solver"], &["lookup"]), Some(IMAGE))
+        .await
+        .unwrap_or_default();
 
     assert!(why.contains("nft refused the ruleset"), "{why:?}");
     assert!(!super::super::nftables_held(&ctx));

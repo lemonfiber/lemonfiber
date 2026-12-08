@@ -161,6 +161,24 @@ pub struct Topology {
 }
 
 impl Topology {
+    /// The service whose network namespace `id` runs in, at the end of each service it is
+    /// placed inside, where it is placed inside another: a fence, where the chain is held
+    /// by one, which every service in that chain is started and restarted with.
+    #[must_use]
+    pub fn namespace(&self, id: &str) -> Option<&str> {
+        let Some(Placed::Inside(host)) = self.placed.get(id) else {
+            return None;
+        };
+        let mut at = host.as_str();
+        for _ in 0..self.placed.len() {
+            match self.placed.get(at) {
+                Some(Placed::Inside(next)) => at = next.as_str(),
+                _ => break,
+            }
+        }
+        Some(at)
+    }
+
     /// These networks with each that `held` names, by its name, kept on the subnet the
     /// engine holds it at where that is still a free slot of [`RANGE`], and every other
     /// given a free slot counting on from the one its name gives.
