@@ -1,15 +1,23 @@
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 use lemonfiber_manifest::container::Posture;
 use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading, UNEGRESSED};
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::egress::{Unegressed, HOSTS, OPEN};
+use crate::egress::{Unegressed, HOSTS, HOST_ADDRESSES, OPEN};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 
 const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
+
+/// The addresses of the engine's host, as the engine answered them.
+const MACHINE: [IpAddr; 2] = [
+    IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)),
+    IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1)),
+];
 
 fn host(name: &str) -> Host {
     Host {
@@ -39,6 +47,16 @@ fn written(
     egress: Option<&str>,
     setting: &dyn Fn(&str) -> Option<String>,
 ) -> Project {
+    written_on(installed, egress, setting, &MACHINE)
+}
+
+/// What `installed` is written as on a host the engine answered `host` for.
+fn written_on(
+    installed: &[Installed],
+    egress: Option<&str>,
+    setting: &dyn Fn(&str) -> Option<String>,
+    host: &[IpAddr],
+) -> Project {
     generated(
         &carried(),
         installed,
@@ -46,6 +64,7 @@ fn written(
         &Reading {
             setting,
             egress,
+            host,
             ..Reading::bare()
         },
     )
@@ -223,18 +242,47 @@ fn the_hosts_an_operators_setting_opens_are_handed_on_the_next_apply() {
 }
 
 #[test]
+fn the_egress_is_handed_the_addresses_of_the_engines_host_as_the_engine_last_answered() {
+    let moved = [IpAddr::V4(Ipv4Addr::new(192, 168, 1, 57))];
+    for (host, handed) in [
+        (&MACHINE[..], "192.168.1.20,2001:db8::1"),
+        (&moved[..], "192.168.1.57"),
+    ] {
+        let project = written_on(
+            &[egressed("lookup", Posture::Standard)],
+            Some(EGRESS),
+            &|_| None,
+            host,
+        );
+
+        assert_eq!(
+            environment(&entry(&project, "lookup-egress"), HOST_ADDRESSES),
+            handed
+        );
+        assert!(project.unegressed.is_empty(), "{handed}");
+    }
+}
+
+#[test]
 fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_network() {
     let mut taken = egressed("lookup", Posture::Standard);
     taken.services.push(a_placed("lookup-egress", &[], None));
-    for (installed, egress, why) in [
+    for (installed, egress, host, why) in [
         (
             egressed("lookup", Posture::Standard),
             None,
+            &MACHINE[..],
             Unegressed::Unpinned,
         ),
-        (taken, Some(EGRESS), Unegressed::Taken),
+        (taken, Some(EGRESS), &MACHINE[..], Unegressed::Taken),
+        (
+            egressed("lookup", Posture::Standard),
+            Some(EGRESS),
+            &[][..],
+            Unegressed::Unaddressed,
+        ),
     ] {
-        let project = written(&[installed], egress, &|_| None);
+        let project = written_on(&[installed], egress, &|_| None, host);
         let lookup = entry(&project, "lookup");
 
         assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");

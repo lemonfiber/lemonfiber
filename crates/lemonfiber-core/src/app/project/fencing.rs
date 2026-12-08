@@ -1,13 +1,14 @@
-//! What the engine is asked before a start or an apply writes a project holding a fence.
+//! What the engine is asked before a start or an apply writes a project holding a fence
+//! or an egress.
 //!
-//! First whether its containers can hold the rules a fence installs: the fence image's
-//! `fence nftables`, run once in a container of its own on no network, holding no
-//! capability but `NET_ADMIN`, with a read-only root filesystem and no mount, and removed
-//! once it ends. Then, where they can, the addresses of the engine's host: `fence
-//! addresses`, run once on the host's network with every capability dropped, a read-only
-//! root filesystem and no mount, and removed once it ends. Both are asked again every
-//! time, so an engine that changed since the last start, or an address the host took
-//! since, is what the next fence is written for.
+//! For a fence, first whether its containers can hold the rules a fence installs: the
+//! fence image's `fence nftables`, run once in a container of its own on no network,
+//! holding no capability but `NET_ADMIN`, with a read-only root filesystem and no mount,
+//! and removed once it ends. Then, where they can or an egress is written, the addresses
+//! of the engine's host: `fence addresses`, run once on the host's network with every
+//! capability dropped, a read-only root filesystem and no mount, and removed once it ends.
+//! Both are asked again every time, so an engine that changed since the last start, or an
+//! address the host took since, is what the next fence and egress are written for.
 
 use std::path::Path;
 use std::time::Duration;
@@ -48,31 +49,39 @@ const READ_AT_MOST: usize = 256 * 1024;
 /// The memory it is held to, in bytes.
 const MEMORY: i64 = 64 * MEBIBYTE;
 
-/// Ask the engine whether its containers hold the rules a fence installs and, where they
-/// do, for its host's addresses, where a service of `stack`'s or of `installed`'s is
-/// fenced and `image` is the fence this build pins, and keep both answers where the
-/// project reads them; say why either is not kept, where it is not. A rehearsal runs and
-/// keeps nothing.
+/// Ask the engine whether its containers hold the rules a fence installs, where a service
+/// of `stack`'s or of `installed`'s is fenced, and for its host's addresses, where they do
+/// or a service declares egress, `image` being the fence this build pins; keep each answer
+/// where the project reads it, and say why one is not kept, where it is not. A rehearsal
+/// runs and keeps nothing.
 pub(crate) async fn readied(
     ctx: &Ctx,
     stack: &[Service],
     installed: &[Installed],
     image: Option<&str>,
 ) -> Option<String> {
-    if ctx.dry_run || !fenced(stack, installed) {
+    let fenced = fenced(stack, installed);
+    let egressed = egressed(stack, installed);
+    if ctx.dry_run || !(fenced || egressed) {
         return None;
     }
     let image = image?;
     let directory = super::directory(ctx)?;
-    let probed = probed(ctx, image).await;
-    let held = if probed.is_ok() { HOLDS } else { "" };
-    let unkept = kept(&directory.join(NFTABLES_HELD), held).err();
-    let answered = match probed {
-        Ok(()) => asked(ctx, image).await,
-        Err(why) => Err(why),
+    let (probed, unkept) = if fenced {
+        let probed = probed(ctx, image).await;
+        let held = if probed.is_ok() { HOLDS } else { "" };
+        let unkept = kept(&directory.join(NFTABLES_HELD), held).err();
+        (probed, unkept)
+    } else {
+        (Ok(()), None)
+    };
+    let answered = match (&probed, egressed) {
+        (Err(_), false) => None,
+        _ => Some(asked(ctx, image).await),
     };
     let text = answered
         .as_ref()
+        .and_then(|answer| answer.as_ref().ok())
         .map(|held| {
             held.iter()
                 .flat_map(|address| [address.to_string(), "\n".to_owned()])
@@ -80,7 +89,20 @@ pub(crate) async fn readied(
         })
         .unwrap_or_default();
     let why = kept(&directory.join(HELD), &text).err();
-    answered.err().or(unkept).or(why)
+    probed
+        .err()
+        .or_else(|| answered.and_then(Result::err))
+        .or(unkept)
+        .or(why)
+}
+
+/// Whether a service of `stack`'s or of `installed`'s declares egress, whose egress
+/// refuses the addresses of the engine's host.
+fn egressed(stack: &[Service], installed: &[Installed]) -> bool {
+    stack.iter().any(|service| service.egress.is_some())
+        || installed
+            .iter()
+            .any(|one| one.services.iter().any(crate::plugin::Placed::egressed))
 }
 
 /// Whether a service of `stack`'s or of `installed`'s declares itself fenced or held

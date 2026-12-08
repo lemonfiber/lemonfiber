@@ -14,6 +14,10 @@ pub const SUFFIX: &str = "-egress";
 /// The variable the egress reads the hosts it carries its service to from.
 pub const HOSTS: &str = "EGRESS_HOSTS";
 
+/// The variable the egress reads the addresses of the engine's host from, comma-separated,
+/// which it carries its service to no name standing for.
+pub const HOST_ADDRESSES: &str = "EGRESS_HOST_ADDRESSES";
+
 /// The port the egress answers on.
 pub const PORT: u16 = 3128;
 
@@ -71,6 +75,9 @@ pub enum Unegressed {
     Taken,
     /// This build's bundle pins no image for an egress to run.
     Unpinned,
+    /// The addresses of the engine's host are not known, so its egress could not refuse
+    /// them.
+    Unaddressed,
 }
 
 impl Unegressed {
@@ -86,6 +93,10 @@ impl Unegressed {
             Self::Unpinned => format!(
                 "{service} declares egress, and this build's bundle pins no image for its egress \
                  to run"
+            ),
+            Self::Unaddressed => format!(
+                "{service} declares egress, and the addresses of the engine's host are not \
+                 known, so its egress could not refuse them"
             ),
         }
     }

@@ -106,6 +106,7 @@ fn each_reason_a_service_is_left_without_its_egress_names_it() {
     for (unegressed, said) in [
         (Unegressed::Taken, "named seerr-egress"),
         (Unegressed::Unpinned, "pins no image"),
+        (Unegressed::Unaddressed, "host are not known"),
     ] {
         let why = unegressed.why("seerr");
         assert!(why.starts_with("seerr declares egress"), "{why}");
