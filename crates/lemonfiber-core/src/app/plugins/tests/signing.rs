@@ -83,3 +83,83 @@ async fn an_image_signed_by_another_key_than_the_operator_names_refuses_the_inst
         )
     );
 }
+
+/// An image installed unproven, whether its registry offers no signature, cannot be
+/// reached, or offers one with no key named, is read back from the record as unproven
+/// with why, and never as signed.
+#[tokio::test]
+async fn an_unproven_image_is_read_back_from_the_record_as_unproven() {
+    let image = lemonfiber_ports::registry::Image {
+        repository: "example.invalid/komga".to_owned(),
+        digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+            .to_owned(),
+    };
+    let (pem, _) = signing_key("over nothing").unwrap_or_default();
+    let offered = lemonfiber_ports::registry::Offered {
+        payload: String::new(),
+        signature: Vec::new(),
+        certified: None,
+    };
+    let cases = [
+        (
+            "read-back-unsigned",
+            Ok(Vec::new()),
+            true,
+            "offers no signature",
+        ),
+        (
+            "read-back-unreachable",
+            Err(lemonfiber_ports::registry::Unanswerable::about(
+                &image,
+                "connection refused",
+            )),
+            true,
+            "connection refused",
+        ),
+        ("read-back-no-key", Ok(vec![offered]), false, "holds no key"),
+    ];
+    for (named, answer, keyed, why) in cases {
+        let mut ctx = ctx(named);
+        ctx.seams.registry = lemonfiber_fixtures::registered::Registered::offering(answer);
+        let plugin = source(named, MANIFEST);
+        let signers = if keyed {
+            vec![crate::plugin::Signer::Pem { pem: pem.clone() }]
+        } else {
+            Vec::new()
+        };
+        let installed = answered(
+            &ctx,
+            Asked::Install {
+                signers,
+                source: crate::plugin::Source::Path(plugin.to_path_buf()),
+                consent: crate::app::plugins::Consent::default(),
+            },
+        )
+        .await;
+        assert!(installed.is_ok(), "{named}: {installed:?}");
+
+        let read = plugins(&ctx, &Asked::Recorded).await;
+        let images: Vec<(String, &str, bool)> = read
+            .as_ref()
+            .map(|installs| {
+                installs
+                    .installed
+                    .iter()
+                    .flat_map(|one| &one.images)
+                    .map(|one| {
+                        (
+                            one.service.clone(),
+                            one.held.as_str(),
+                            one.held.why().contains(why),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        assert_eq!(
+            images,
+            vec![("komga".to_owned(), "unproven", true)],
+            "{named}: {read:?}"
+        );
+    }
+}
