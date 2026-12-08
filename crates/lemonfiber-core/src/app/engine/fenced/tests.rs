@@ -8,6 +8,7 @@ fn project() -> Project {
         text: String::new(),
         topology: crate::topology::Topology::default(),
         unfenced: vec![("solver".to_owned(), Unfenced::Unaddressed)],
+        unegressed: Vec::new(),
         unrendered: Vec::new(),
     }
 }

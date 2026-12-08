@@ -97,6 +97,7 @@ pub(crate) fn unit<'a>(
         user: user_of(placed),
         posture: fields.posture,
         mem_limit_mib: fields.mem_limit_mib,
+        processes: crate::project::entry::PROCESSES,
         shape: placed.shape,
         secrets_file: secrets_file(placed, reading),
         command: fields.args.clone(),

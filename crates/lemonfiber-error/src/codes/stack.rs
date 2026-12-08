@@ -199,4 +199,19 @@ codes! {
             the services and why.",
         household: fault,
     }
+    /// Raised where a start names a service declaring egress no egress can be written for.
+    SERVICE_UNEGRESSED = "STACK-18" {
+        severity: Error,
+        status: 409,
+        since: "0.19.0",
+        meaning: "The service declares egress: it reaches outside the machine only through \
+            an egress lemonfiber writes beside it, which carries it to the hosts it names and \
+            to no other, and it is given no route off the host of its own. No egress can be \
+            written for it here, so it was not started: it would start unable to reach what it \
+            needs.",
+        remedy: "The message names why. Where this build's bundle pins no egress image, \
+            update lemonfiber to a release whose bundle pins one; where another service holds \
+            the egress's name, remove that service, then start again.",
+        household: fault,
+    }
 }

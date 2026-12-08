@@ -6,6 +6,7 @@
 //! choices and what [`Reading`] answers. Nothing here touches the disk or the engine.
 
 pub(crate) mod document;
+mod egressing;
 pub mod entry;
 mod fencing;
 mod fronting;
@@ -20,6 +21,7 @@ use lemonfiber_manifest::container::{Shape, UrlOf, UserMode, Value};
 use lemonfiber_manifest::{Bind, Manifest, Service};
 
 use crate::config::storage::Export;
+use crate::egress::Unegressed;
 use crate::fence::Unfenced;
 use crate::model::MovedReport;
 use crate::plugin::{self, Installed};
@@ -45,6 +47,10 @@ pub const REPLACED: &str = "lemonfiber.replaced";
 /// The profile a fenced service no fence can be written for is held under: one no start
 /// activates, and no form or plugin can be named.
 pub const UNFENCED: &str = "lemonfiber.unfenced";
+
+/// The profile a service declaring egress no egress can be written for is held under: one
+/// no start activates, and no form or plugin can be named.
+pub const UNEGRESSED: &str = "lemonfiber.unegressed";
 
 /// The file each service's label naming the digest of its entry is written to, beneath the
 /// project directory, layered over the project by every start.
@@ -76,6 +82,8 @@ pub struct Reading<'a> {
     pub held: &'a dyn Fn(&str) -> bool,
     /// The image a fence runs, pinned by its digest, where this build's bundle pins one.
     pub fence: Option<&'a str>,
+    /// The image an egress runs, pinned by its digest, where this build's bundle pins one.
+    pub egress: Option<&'a str>,
     /// The addresses of the engine's host, as the engine last answered them.
     pub host: &'a [IpAddr],
     /// Each network of the project, by declared name, as the engine last answered it.
@@ -107,6 +115,7 @@ impl Reading<'_> {
             pass: None,
             held: &|_| false,
             fence: None,
+            egress: None,
             host: &[],
             networks: &NO_NETWORKS,
             nftables: false,
@@ -125,6 +134,9 @@ pub struct Project {
     /// Each fenced service no fence can be written for, held back under [`UNFENCED`], and
     /// why.
     pub unfenced: Vec<(String, Unfenced)>,
+    /// Each service declaring egress no egress can be written for, held back under
+    /// [`UNEGRESSED`], and why.
+    pub unegressed: Vec<(String, Unegressed)>,
     /// Each service taking `render` written without the host's render devices, because the
     /// engine's host answered no group owning them.
     pub unrendered: Vec<String>,
@@ -153,6 +165,12 @@ pub fn generated(
     .collect();
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
+    let egressing = egressing::Egressing::of(&inputs, reading);
+    let placed = |id: &str| {
+        egressing
+            .placed(id)
+            .unwrap_or_else(|| fencing.placed(id, &topology))
+    };
     let address =
         |service: &str, url: &UrlOf| address(manifest, installed, &inputs, &topology, service, url);
     let values = Values {
@@ -163,32 +181,18 @@ pub fn generated(
         operator: reading.operator,
         owner: reading.owner,
     };
-    let mut units: Vec<Unit<'_>> = inputs::written(manifest, installed)
-        .map(|service| stack_unit(service, reading))
-        .chain(installed.iter().flat_map(|one| {
-            let secrets = plugin::Reading {
-                setting: reading.setting,
-                secrets_file: reading.secrets_file,
-                ..plugin::Reading::bare()
-            };
-            one.services
-                .iter()
-                .map(move |placed| plugin::unit(one, placed, &secrets))
-        }))
-        .chain(pass_unit(
-            manifest,
-            installed,
-            &inputs,
-            &topology,
-            reading.pass,
-        ))
+    let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
+        .into_iter()
         .map(|unit| beside(unit, reading.moved))
         .map(|unit| waiting_for(unit, &waiting))
         .map(|unit| replaced_by(unit, &replaced))
         .map(|unit| fencing.held_back(unit))
+        .map(|unit| egressing.held_back(unit))
         .collect();
     let fences = fencing.units(&units);
+    let egresses = egressing.units(&units);
     units.extend(fences);
+    units.extend(egresses);
     let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
         if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
@@ -200,7 +204,7 @@ pub fn generated(
     }
     let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
-        if let Placed::Inside(host) = fencing.placed(unit.id, &topology) {
+        if let Placed::Inside(host) = placed(unit.id) {
             inside.entry(host).or_default().push(unit.id.to_owned());
         }
     }
@@ -208,12 +212,12 @@ pub fn generated(
         (manifest, installed, chosen),
         reading.setting,
         &topology,
-        &|id| fencing.placed(id, &topology),
+        &placed,
     );
     let entries: Vec<(String, _)> = units
         .iter()
         .map(|unit| {
-            let placed = fencing.placed(unit.id, &topology);
+            let placed = placed(unit.id);
             let id = literal(unit.id);
             let mut written = entry(unit, &placed, &values);
             written.ports.extend(hosted.remove(&id).unwrap_or_default());
@@ -236,8 +240,40 @@ pub fn generated(
         text: document::yaml(&document),
         topology,
         unfenced: fencing.unfenced(),
+        unegressed: egressing.unegressed(),
         unrendered,
     }
+}
+
+/// Every service the project writes before the fence or egress written beside any: the
+/// stack's, each installed plugin's, and the pass service where it runs.
+fn every_unit<'a>(
+    manifest: &'a Manifest,
+    installed: &'a [Installed],
+    inputs: &Inputs,
+    topology: &Topology,
+    reading: &Reading<'_>,
+) -> Vec<Unit<'a>> {
+    inputs::written(manifest, installed)
+        .map(|service| stack_unit(service, reading))
+        .chain(installed.iter().flat_map(|one| {
+            let secrets = plugin::Reading {
+                setting: reading.setting,
+                secrets_file: reading.secrets_file,
+                ..plugin::Reading::bare()
+            };
+            one.services
+                .iter()
+                .map(move |placed| plugin::unit(one, placed, &secrets))
+        }))
+        .chain(pass_unit(
+            manifest,
+            installed,
+            inputs,
+            topology,
+            reading.pass,
+        ))
+        .collect()
 }
 
 /// Each of `units` taking `render` written without the host's render devices, because
@@ -370,6 +406,7 @@ fn pass_unit<'a>(
         user: UserMode::Uid,
         posture: lemonfiber_manifest::container::Posture::Confined,
         mem_limit_mib: Some(crate::pass::MEMORY_MIB),
+        processes: crate::project::entry::PROCESSES,
         shape: None,
         secrets_file: None,
         command: crate::pass::command(at),
@@ -444,6 +481,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         user: UserMode::of(service.user_mode.as_ref(), false, service.posture),
         posture: service.posture,
         mem_limit_mib: service.mem_limit_mib,
+        processes: crate::project::entry::PROCESSES,
         shape: service.shape,
         secrets_file: names_a_secret(&service.env)
             .then(|| (reading.secrets_file)(&service.id))

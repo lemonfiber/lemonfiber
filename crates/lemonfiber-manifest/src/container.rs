@@ -9,6 +9,7 @@ mod apis;
 mod certified;
 pub mod choices;
 pub mod earlier;
+pub mod egressed;
 mod mounted;
 mod named;
 mod paths;
@@ -249,6 +250,8 @@ pub struct Container<'a> {
     pub mem_limit_mib: Option<u32>,
     /// The network it runs inside.
     pub network: Option<&'a Network>,
+    /// The hosts outside the machine it reaches through an egress, where it declares them.
+    pub egress: Option<&'a egressed::Egress>,
     /// Its privileged shape.
     pub shape: Option<Shape>,
     /// The certificate lemonfiber makes for it, where it declares one.
@@ -292,6 +295,7 @@ impl Container<'_> {
         self.environed(&mut found);
         self.held(&mut found);
         self.routed(&mut found);
+        self.egressed(&mut found);
         self.retired(&mut found);
         self.started(&mut found);
         self.timed(&mut found);

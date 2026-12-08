@@ -6,6 +6,7 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::request::gate as request_gate;
 use lemonfiber_contract::capabilities::stream::guard;
+use lemonfiber_manifest::container::egressed::Egress;
 use lemonfiber_manifest::container::{Network, Posture};
 use lemonfiber_manifest::{Manifest, Service};
 
@@ -32,6 +33,20 @@ pub(super) struct Standing {
     pub(super) fence: Option<Rules>,
     /// The service of its own plugin it carries out of the machine, where it is its egress.
     pub(super) egress_for: Option<String>,
+    /// The hosts outside the machine it reaches through the egress written beside it, where
+    /// it declares them.
+    pub(super) egress: Option<Egress>,
+}
+
+/// One service an egress is written beside.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Egressed {
+    /// The service.
+    pub(super) service: String,
+    /// The hosts outside the machine it declares.
+    pub(super) egress: Egress,
+    /// Its egress's id, or none where another service already holds it.
+    pub(super) written: Option<String>,
 }
 
 /// One service a fence is written beside.
@@ -76,6 +91,9 @@ pub(super) struct Inputs {
     /// holds it to, and the fence it runs inside, or none where another service already
     /// holds that fence's id.
     pub(super) fenced: Vec<Fenced>,
+    /// Each service declaring egress, and the egress written beside it, or none where
+    /// another service already holds that egress's id.
+    pub(super) egressed: Vec<Egressed>,
 }
 
 impl Inputs {
@@ -91,6 +109,7 @@ impl Inputs {
                 inside: standing.inside.as_deref(),
                 fronts: standing.fronts.as_deref(),
                 egress_for: standing.egress_for.as_deref(),
+                egressed: standing.egress.is_some(),
             })
             .collect();
         let asks: Vec<Settled<'_>> = self
@@ -128,6 +147,7 @@ pub(super) fn read(
             fronts: None,
             fence: service.network.as_ref().and_then(rules),
             egress_for: None,
+            egress: service.egress.clone(),
         })
         .chain(
             installed
@@ -148,10 +168,12 @@ pub(super) fn read(
                         .as_ref()
                         .and_then(Network::egress_for)
                         .map(str::to_owned),
+                    egress: placed.fields.egress.clone(),
                 }),
         )
         .collect();
     let fenced = fences(&mut members);
+    let egressed = egresses(&mut members);
     let hosting: Vec<String> = members
         .iter()
         .filter(|standing| standing.publishes)
@@ -173,6 +195,7 @@ pub(super) fn read(
             fronts: None,
             fence: None,
             egress_for: None,
+            egress: None,
         });
     }
     let (mut asks, links) = joined(settled, &vias);
@@ -184,6 +207,7 @@ pub(super) fn read(
         guard,
         pass,
         fenced,
+        egressed,
     }
 }
 
@@ -305,6 +329,7 @@ fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             fronts: standing.fronts.clone(),
             fence: None,
             egress_for: None,
+            egress: None,
         });
         standing.inside = Some(fence.clone());
         fenced.push(Fenced {
@@ -315,6 +340,41 @@ fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     }
     members.extend(written);
     fenced
+}
+
+/// An egress member for each of `members` declaring egress whose egress's id no other
+/// member holds, and each declaring one with its egress, or none where that id is held.
+fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
+    let ids: std::collections::BTreeSet<String> =
+        members.iter().map(|standing| standing.id.clone()).collect();
+    let mut egressed = Vec::new();
+    let mut written = Vec::new();
+    for standing in members.iter() {
+        let Some(egress) = &standing.egress else {
+            continue;
+        };
+        let id = crate::egress::of(&standing.id);
+        let taken = ids.contains(&id);
+        if !taken {
+            written.push(Standing {
+                id: id.clone(),
+                confined: true,
+                publishes: false,
+                inside: None,
+                fronts: None,
+                fence: None,
+                egress_for: Some(standing.id.clone()),
+                egress: None,
+            });
+        }
+        egressed.push(Egressed {
+            service: standing.id.clone(),
+            egress: egress.clone(),
+            written: (!taken).then_some(id),
+        });
+    }
+    members.extend(written);
+    egressed
 }
 
 /// The rules the fence `network` declares holds its service to, where it declares one.

@@ -70,6 +70,10 @@ pub struct Bundle {
     /// The image a fenced service runs behind, at schema 2, where the bundle pins one.
     #[serde(default)]
     pub fence: Option<Image>,
+    /// The image a service declaring `egress` is carried out by, at schema 2, where the
+    /// bundle pins one.
+    #[serde(default)]
+    pub egress: Option<Image>,
 }
 
 /// An image the bundle pins apart from its parts, which no plugin declares.
@@ -94,6 +98,9 @@ impl Image {
 
 /// Where the fence's image is published.
 pub const FENCE_IMAGE: &str = "ghcr.io/lemonfiber/fence";
+
+/// Where the egress's image is published.
+pub const EGRESS_IMAGE: &str = "ghcr.io/lemonfiber/egress";
 
 /// Whether the bundle assembles a part into the stack it ships or installs it through the
 /// plugin path, or offers a plugin that is no part of the stack.

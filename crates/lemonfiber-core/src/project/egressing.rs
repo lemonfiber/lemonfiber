@@ -1,0 +1,138 @@
+//! The egress written beside each service declaring `egress`, and each such service held
+//! back where none can be: its own profile, which no start activates, and no network at all.
+
+use std::collections::BTreeMap;
+
+use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
+
+use super::entry::{literal, Unit};
+use super::inputs::Inputs;
+use super::{Reading, UNEGRESSED};
+use crate::egress::Unegressed;
+use crate::topology::Placed;
+
+/// What the project writes for its services declaring egress.
+pub(super) struct Egressing<'a> {
+    /// Each service declaring egress no egress can be written for, and why.
+    unegressed: BTreeMap<String, Unegressed>,
+    /// Each egress written.
+    egresses: Vec<Written>,
+    /// The image an egress runs, where one is pinned.
+    image: Option<&'a str>,
+}
+
+/// One egress written beside its service.
+struct Written {
+    /// The service it carries.
+    service: String,
+    /// Its id.
+    id: String,
+    /// Its environment: the hosts it carries its service to.
+    handed: BTreeMap<String, Value>,
+}
+
+impl<'a> Egressing<'a> {
+    /// What `inputs`' services declaring egress come to, as `reading` answers the image an
+    /// egress runs and the settings that open more hosts.
+    pub(super) fn of(inputs: &Inputs, reading: &Reading<'a>) -> Self {
+        let mut unegressed = BTreeMap::new();
+        let mut egresses = Vec::new();
+        for egressed in &inputs.egressed {
+            match (&egressed.written, reading.egress) {
+                (None, _) => {
+                    unegressed.insert(egressed.service.clone(), Unegressed::Taken);
+                }
+                (Some(_), None) => {
+                    unegressed.insert(egressed.service.clone(), Unegressed::Unpinned);
+                }
+                (Some(id), Some(_)) => egresses.push(Written {
+                    service: egressed.service.clone(),
+                    id: id.clone(),
+                    handed: BTreeMap::from([(
+                        crate::egress::HOSTS.to_owned(),
+                        Value::Constant(Constant::Text(crate::egress::hosts(
+                            &egressed.egress,
+                            reading.setting,
+                        ))),
+                    )]),
+                }),
+            }
+        }
+        Self {
+            unegressed,
+            egresses,
+            image: reading.egress,
+        }
+    }
+
+    /// `unit`, written under [`UNEGRESSED`] where it is a service declaring egress no
+    /// egress can be written for.
+    pub(super) fn held_back<'u>(&self, mut unit: Unit<'u>) -> Unit<'u> {
+        if self.unegressed.contains_key(unit.id) {
+            UNEGRESSED.clone_into(&mut unit.profile);
+        }
+        unit
+    }
+
+    /// An egress for each service of `units` one is written for, in that service's
+    /// profile, so the two start together.
+    pub(super) fn units(&self, units: &[Unit<'_>]) -> Vec<Unit<'_>> {
+        self.egresses
+            .iter()
+            .filter_map(|written| {
+                let profile = units
+                    .iter()
+                    .find(|unit| unit.id == written.service)?
+                    .profile
+                    .clone();
+                Some(written.unit(profile, self.image?))
+            })
+            .collect()
+    }
+
+    /// Nowhere, where `id` is held back for want of its egress: it is placed on no network.
+    pub(super) fn placed(&self, id: &str) -> Option<Placed> {
+        self.unegressed.contains_key(id).then_some(Placed::Nowhere)
+    }
+
+    /// Each service declaring egress held back, and why.
+    pub(super) fn unegressed(&self) -> Vec<(String, Unegressed)> {
+        self.unegressed
+            .iter()
+            .map(|(service, why)| (service.clone(), *why))
+            .collect()
+    }
+}
+
+impl Written {
+    /// The egress, running `image` in `profile` with the hosts it is handed, confined with
+    /// no capability, mount or published port.
+    fn unit(&self, profile: String, image: &str) -> Unit<'_> {
+        Unit {
+            id: &self.id,
+            profile,
+            image: literal(image),
+            published: Vec::new(),
+            contract: None,
+            takes_data: false,
+            config_path: None,
+            config_ro: true,
+            mounts: &[],
+            shares: None,
+            tmpfs: &[],
+            env: &self.handed,
+            user: UserMode::Image,
+            posture: Posture::Confined,
+            mem_limit_mib: Some(crate::egress::MEMORY_MIB),
+            processes: crate::egress::PROCESSES,
+            shape: None,
+            secrets_file: None,
+            command: Vec::new(),
+            dns_search: &[],
+            hostname: None,
+            granted: &[],
+            reaches_host: false,
+            schedule: None,
+        }
+    }
+}

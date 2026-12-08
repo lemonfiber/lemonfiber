@@ -82,6 +82,17 @@ pub struct Member<'a> {
     pub fronts: Option<&'a str>,
     /// The service of its own plugin it carries out of the machine, where it is its egress.
     pub egress_for: Option<&'a str>,
+    /// Whether it reaches outside the machine only through the egress written beside it,
+    /// which leaves it no route off the host whatever its posture.
+    pub egressed: bool,
+}
+
+impl Member<'_> {
+    /// Whether the network carrying its ports translates its addresses off the host: an
+    /// egress's does, and an unconfined service's unless it declares egress.
+    const fn translated(&self) -> bool {
+        (!self.confined && !self.egressed) || self.egress_for.is_some()
+    }
 }
 
 /// One settled ask: who asks, for what, and which service it reaches.
@@ -216,7 +227,7 @@ pub fn derived(
                 name.clone(),
                 Network {
                     internal: false,
-                    masquerade: !member.confined || member.egress_for.is_some(),
+                    masquerade: member.translated(),
                     fixed: None,
                     subnet: None,
                 },

@@ -25,6 +25,7 @@ pub(crate) struct Declared {
     pub(crate) id: String,
     fenced: bool,
     renders: bool,
+    egress: bool,
     provides: Vec<String>,
     speaks: Vec<String>,
     replaces: Option<String>,
@@ -80,6 +81,16 @@ pub(crate) fn broken(bundle: &Bundle, copies: &BTreeMap<String, Copy>, broken: &
                 };
                 broken.push(format!(
                     "plugin {id}'s service {} {needs}, and the bundle pins no [fence] image",
+                    service.id
+                ));
+            }
+        }
+    }
+    if bundle.egress.is_none() {
+        for (id, part) in parts.iter().chain(&offered) {
+            for service in part.services.iter().filter(|service| service.egress) {
+                broken.push(format!(
+                    "plugin {id}'s service {} declares egress, and the bundle pins no [egress] image",
                     service.id
                 ));
             }
@@ -445,6 +456,7 @@ pub(crate) fn declared(manifest: &str) -> Part {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
             renders: text(one, "shape").as_deref() == Some(Shape::Render.name()),
+            egress: one.get("egress").is_some(),
             provides: words(one.get("provides")),
             speaks: words(one.get("speaks")),
             replaces: text(one, "replaces"),

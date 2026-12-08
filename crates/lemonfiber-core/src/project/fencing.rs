@@ -145,6 +145,7 @@ impl Fence {
             user: UserMode::Image,
             posture: Posture::Confined,
             mem_limit_mib: Some(crate::fence::MEMORY_MIB),
+            processes: crate::project::entry::PROCESSES,
             shape: None,
             secrets_file: None,
             command: if inward {

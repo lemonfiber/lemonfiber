@@ -44,6 +44,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         posture: Posture::Standard,
         mem_limit_mib: None,
         network: None,
+        egress: None,
         shape: None,
         certificate: None,
         hostname: None,

@@ -1,0 +1,183 @@
+use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
+use lemonfiber_manifest::container::Posture;
+use serde_norway::Value as Yaml;
+
+use super::super::{generated, Project, Reading, UNEGRESSED};
+use super::{carried, entry, environment, ports, sequence, text};
+use crate::egress::{Unegressed, HOSTS, OPEN};
+use crate::plugin::Installed;
+use crate::test_support::{a_placed, an_installed};
+use crate::wiring::Chosen;
+
+const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
+
+fn host(name: &str) -> Host {
+    Host {
+        host: name.to_owned(),
+        read_from: vec!["server/index.ts:186".to_owned()],
+    }
+}
+
+fn egressed(id: &str, posture: Posture) -> Installed {
+    let mut lookup = a_placed(id, &[], Some(5055));
+    lookup.fields.posture = posture;
+    lookup.fields.egress = Some(Egress {
+        hosts: vec![host("api.themoviedb.org")],
+        opens: vec![Opens {
+            name: "Image cache".to_owned(),
+            hosts: vec![host("image.tmdb.org")],
+            settings: vec![format!("{id}:image_cache")],
+            plex_link: None,
+        }],
+        read_at: None,
+    });
+    an_installed(id, vec![lookup])
+}
+
+fn written(
+    installed: &[Installed],
+    egress: Option<&str>,
+    setting: &dyn Fn(&str) -> Option<String>,
+) -> Project {
+    generated(
+        &carried(),
+        installed,
+        &Chosen::read(None),
+        &Reading {
+            setting,
+            egress,
+            ..Reading::bare()
+        },
+    )
+}
+
+#[test]
+fn an_egress_is_written_beside_a_service_declaring_one_and_starts_with_it() {
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &|_| None,
+    );
+    let lookup = entry(&project, "lookup");
+    let egress = entry(&project, "lookup-egress");
+
+    assert_eq!(text(&egress, "image"), EGRESS);
+    assert_eq!(environment(&egress, HOSTS), "api.themoviedb.org");
+    assert_eq!(sequence(&egress, "profiles"), sequence(&lookup, "profiles"));
+    assert!(ports(&egress).is_empty());
+    assert!(!ports(&lookup).is_empty());
+    assert!(project.unegressed.is_empty());
+    assert_eq!(
+        sequence(&egress, "networks"),
+        ["egress__lookup__lookup-egress", "own__lookup-egress"]
+    );
+    assert!(sequence(&lookup, "networks").contains(&"egress__lookup__lookup-egress".to_owned()));
+}
+
+/// The egress is written as its requirement names it: a read-only root, no kernel
+/// capability, the image's own user, no mount, no secret, no published port, no new
+/// privileges, at most 64 processes and a memory limit of 32 MiB.
+#[test]
+fn the_egress_is_written_with_the_one_posture_its_requirement_names() {
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &|_| None,
+    );
+    let egress = entry(&project, "lookup-egress");
+
+    assert_eq!(egress.get("read_only").and_then(Yaml::as_bool), Some(true));
+    assert_eq!(sequence(&egress, "cap_drop"), ["ALL"]);
+    assert!(sequence(&egress, "cap_add").is_empty());
+    assert!(egress.get("user").is_none());
+    assert!(sequence(&egress, "volumes").is_empty());
+    assert!(sequence(&egress, "env_file").is_empty());
+    assert!(sequence(&egress, "tmpfs").is_empty());
+    assert_eq!(
+        sequence(&egress, "security_opt"),
+        ["no-new-privileges:true"]
+    );
+    assert_eq!(egress.get("pids_limit").and_then(Yaml::as_u64), Some(64));
+    assert_eq!(text(&egress, "mem_limit"), "32m");
+}
+
+/// Whatever its posture, the service declaring egress is on no network translating its
+/// addresses off the host, and its egress alone is.
+#[test]
+fn a_service_declaring_egress_has_no_route_off_the_host_and_its_egress_alone_has() {
+    for posture in [Posture::Standard, Posture::Confined] {
+        let project = written(&[egressed("lookup", posture)], Some(EGRESS), &|_| None);
+        let on = |id: &str| {
+            project
+                .topology
+                .placed
+                .get(id)
+                .and_then(crate::topology::Placed::on)
+                .cloned()
+                .unwrap_or_default()
+        };
+
+        assert!(
+            on("lookup").keys().all(|network| project
+                .topology
+                .networks
+                .get(network)
+                .is_some_and(|held| !held.masquerade)),
+            "{posture:?}"
+        );
+        assert_eq!(
+            on("lookup-egress")
+                .keys()
+                .filter(|network| project
+                    .topology
+                    .networks
+                    .get(*network)
+                    .is_some_and(|held| held.masquerade))
+                .collect::<Vec<_>>(),
+            ["own__lookup-egress"],
+            "{posture:?}"
+        );
+    }
+}
+
+#[test]
+fn the_hosts_an_operators_setting_opens_are_handed_on_the_next_apply() {
+    let open = |name: &str| (name == "lookup:image_cache").then(|| OPEN.to_owned());
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &open,
+    );
+
+    assert_eq!(
+        environment(&entry(&project, "lookup-egress"), HOSTS),
+        "api.themoviedb.org,image.tmdb.org"
+    );
+}
+
+#[test]
+fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_network() {
+    let mut taken = egressed("lookup", Posture::Standard);
+    taken.services.push(a_placed("lookup-egress", &[], None));
+    for (installed, egress, why) in [
+        (
+            egressed("lookup", Posture::Standard),
+            None,
+            Unegressed::Unpinned,
+        ),
+        (taken, Some(EGRESS), Unegressed::Taken),
+    ] {
+        let project = written(&[installed], egress, &|_| None);
+        let lookup = entry(&project, "lookup");
+
+        assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");
+        assert_eq!(text(&lookup, "network_mode"), "none", "{why:?}");
+        assert!(ports(&lookup).is_empty(), "{why:?}");
+        assert_eq!(project.unegressed, [("lookup".to_owned(), why)]);
+        assert_ne!(
+            text(&entry(&project, "lookup-egress"), "image"),
+            EGRESS,
+            "{why:?}"
+        );
+    }
+}

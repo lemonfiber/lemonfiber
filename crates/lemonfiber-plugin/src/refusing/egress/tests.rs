@@ -80,3 +80,78 @@ fn an_egress_holding_anything_or_reachable_from_outside_is_refused() {
         );
     }
 }
+
+/// The tag the fixture's service is pinned at.
+fn pinned() -> String {
+    INSTALLABLE
+        .lines()
+        .find_map(|line| line.strip_prefix("tag"))
+        .and_then(|rest| rest.split('"').nth(1))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// The fixture's service declaring `egress` read at `read_at`, with a second service named
+/// `beside` where one is given.
+fn declaring(read_at: &str, beside: Option<&str>) -> Vec<String> {
+    let egress = format!(
+        "[service.egress]\nread_at = \"{read_at}\"\nhosts   = [{{ host = \"api.themoviedb.org\", read_from = [\"src/a.ts:1\"] }}]\n\n"
+    );
+    let second = beside.map_or_else(String::new, |id| {
+        format!(
+            r#"[[service]]
+id          = "{id}"
+name        = "Komga egress"
+image       = "docker.io/gotson/komga"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.11.0"
+criticality = "optional"
+posture     = "confined"
+
+"#
+        )
+    });
+    let text = INSTALLABLE
+        .replace("[[claim]]\n", &format!("{egress}{second}[[claim]]\n"))
+        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+        .replace(
+            "id      = \"komga.serves\"\n",
+            "id      = \"komga.serves\"\nservice = \"komga\"\n",
+        );
+    said(&text)
+}
+
+#[test]
+fn a_service_declaring_egress_read_its_hosts_at_the_version_it_pins() {
+    let tag = pinned();
+    let read = declaring(&tag, None);
+    assert!(read.is_empty(), "{read:?}");
+
+    let moved = declaring("0.0.1", None);
+    assert!(
+        names(
+            &moved,
+            &[
+                "service komga.egress.read_at",
+                &format!("is 0.0.1 and the service is pinned at {tag}")
+            ]
+        ),
+        "{moved:?}"
+    );
+}
+
+#[test]
+fn no_service_takes_the_name_of_the_egress_written_beside_one_declaring_egress() {
+    let tag = pinned();
+    let said = declaring(&tag, Some("komga-egress"));
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.egress",
+                "service komga-egress is too, and komga-egress is the name of the egress lemonfiber writes beside komga"
+            ]
+        ),
+        "{said:?}"
+    );
+}

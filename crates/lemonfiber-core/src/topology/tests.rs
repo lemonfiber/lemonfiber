@@ -17,6 +17,7 @@ const fn member(id: &str) -> Member<'_> {
         inside: None,
         fronts: None,
         egress_for: None,
+        egressed: false,
     }
 }
 
@@ -494,4 +495,33 @@ fn an_egress_service_alone_reaches_off_the_host_and_shares_one_network_with_what
     );
     assert!(on(&topology, "request-gate").contains_key("egress__request-gate__request-gate-egress"));
     assert!(!on(&topology, "seerr").contains_key("egress__request-gate__request-gate-egress"));
+}
+
+#[test]
+fn a_service_declaring_egress_is_given_no_route_off_the_host_whatever_its_posture() {
+    let seerr = Member {
+        publishes: true,
+        egressed: true,
+        ..member("seerr")
+    };
+    let egress = Member {
+        confined: true,
+        egress_for: Some("seerr"),
+        ..member("seerr-egress")
+    };
+    let topology = derived(&[seerr, egress], &[], &[], None, false);
+
+    let own = topology.networks.get("own__seerr");
+    assert!(own.is_some_and(|network| !network.internal && !network.masquerade));
+    assert!(topology
+        .networks
+        .get("own__seerr-egress")
+        .is_some_and(|network| network.masquerade));
+    assert_eq!(
+        on(&topology, "seerr").into_keys().collect::<BTreeSet<_>>(),
+        BTreeSet::from([
+            "own__seerr".to_owned(),
+            "egress__seerr__seerr-egress".to_owned(),
+        ])
+    );
 }

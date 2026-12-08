@@ -176,6 +176,13 @@
         }
       ]
     },
+    "unegressed": {
+      "description": "Each service declaring egress a start holds back because no egress can be written\nfor it, in words naming it and why. Empty for every other action.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "unfenced": {
       "description": "Each fenced service a start holds back because no fence can be written for it, in\nwords naming it and why. Empty for every other action.",
       "type": "array",

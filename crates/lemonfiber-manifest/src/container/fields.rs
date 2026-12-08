@@ -50,6 +50,10 @@ macro_rules! container_fields {
             /// The capability whose filler's network it runs inside.
             #[serde(default)]
             pub network: ::std::option::Option<$crate::container::Network>,
+            /// The hosts outside the machine it reaches, through an egress lemonfiber writes
+            /// beside it.
+            #[serde(default)]
+            pub egress: ::std::option::Option<$crate::container::egressed::Egress>,
             /// The one privileged shape lemonfiber writes for it, from a closed set.
             #[serde(default)]
             pub shape: ::std::option::Option<$crate::container::Shape>,

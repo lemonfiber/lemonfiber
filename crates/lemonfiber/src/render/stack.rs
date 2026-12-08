@@ -261,7 +261,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
             lemonfiber_core::pass::SERVICE
         ));
     }
-    for unfenced in &report.unfenced {
+    for unfenced in report.unfenced.iter().chain(&report.unegressed) {
         lines.put(format!("left out: {unfenced}"));
     }
     for unrendered in &report.unrendered {

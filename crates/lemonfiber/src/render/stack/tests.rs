@@ -109,7 +109,7 @@ fn a_start_writing_a_service_without_its_render_devices_says_it_runs_without_har
 }
 
 #[test]
-fn a_start_that_holds_a_fenced_service_back_says_why_and_what_was_not_asked() {
+fn a_start_that_holds_a_fenced_or_egressed_service_back_says_why_and_what_was_not_asked() {
     let report = LifecycleReport {
         status: Some(0),
         fencing: Some("the engine's host answered no address that can be read".to_owned()),
@@ -117,11 +117,13 @@ fn a_start_that_holds_a_fenced_service_back_says_why_and_what_was_not_asked() {
             "flaresolverr is fenced, and the addresses of the engine's host are not known"
                 .to_owned(),
         ],
+        unegressed: vec!["seerr declares egress, and no image is pinned".to_owned()],
         ..a_lifecycle("up", a_plan("media", Vec::new()))
     };
     let text = lifecycle(&report).text();
     assert!(
         text.contains("left out: flaresolverr is fenced, and the addresses")
+            && text.contains("left out: seerr declares egress")
             && text.contains("not asked: the engine's host answered no address"),
         "{text}"
     );

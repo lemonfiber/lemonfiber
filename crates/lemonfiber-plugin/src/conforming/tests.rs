@@ -452,6 +452,7 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "contract",
         "criticality",
         "digest",
+        "egress",
         "env",
         "fronts",
         "health",

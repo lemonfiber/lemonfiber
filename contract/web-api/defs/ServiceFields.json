@@ -32,6 +32,17 @@
         "null"
       ]
     },
+    "egress": {
+      "description": "The hosts outside the machine it reaches through the egress lemonfiber writes beside\nit, where it declares them.",
+      "anyOf": [
+        {
+          "$ref": "ServiceEgress.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "env": {
       "description": "Its environment.",
       "type": "object",

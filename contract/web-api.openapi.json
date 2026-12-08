@@ -8594,6 +8594,13 @@
             ],
             "description": "What narrowing moved, where the command was a switch. Absent for every\nother action, which is what tells a reader that nothing was left running\non purpose."
           },
+          "unegressed": {
+            "description": "Each service declaring egress a start holds back because no egress can be written\nfor it, in words naming it and why. Empty for every other action.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unfenced": {
             "description": "Each fenced service a start holds back because no fence can be written for it, in\nwords naming it and why. Empty for every other action.",
             "items": {
@@ -18555,6 +18562,95 @@
         ],
         "description": "A value written exactly as declared."
       },
+      "ServiceEgress": {
+        "additionalProperties": false,
+        "description": "The hosts outside the machine a service reaches, and the only ones.",
+        "properties": {
+          "hosts": {
+            "description": "The hosts it reaches whenever it runs.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceEgressHost"
+            },
+            "type": "array"
+          },
+          "opens": {
+            "description": "Each set of hosts it reaches only while one setting or the Plex link's mode opens it.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceEgressOpens"
+            },
+            "type": "array"
+          },
+          "read_at": {
+            "description": "The version of the service whose source the hosts were read from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hosts"
+        ],
+        "type": "object"
+      },
+      "ServiceEgressHost": {
+        "additionalProperties": false,
+        "description": "One host outside the machine, and where in the service's source it is reached.",
+        "properties": {
+          "host": {
+            "description": "The host, a lowercase DNS name of at least two labels.",
+            "type": "string"
+          },
+          "read_from": {
+            "description": "Each `path:line` in the service's source where it is reached.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "host",
+          "read_from"
+        ],
+        "type": "object"
+      },
+      "ServiceEgressOpens": {
+        "additionalProperties": false,
+        "description": "Hosts reached only while one condition holds.",
+        "properties": {
+          "hosts": {
+            "description": "The hosts it opens.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceEgressHost"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The feature, in the terms the operator reads.",
+            "type": "string"
+          },
+          "plex_link": {
+            "description": "The Plex link mode it is open in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings": {
+            "description": "The settings of the plugin's own, open where every one is `on`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "hosts"
+        ],
+        "type": "object"
+      },
       "ServiceFields": {
         "additionalProperties": false,
         "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
@@ -18587,6 +18683,17 @@
               "string",
               "null"
             ]
+          },
+          "egress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceEgress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hosts outside the machine it reaches through the egress lemonfiber writes beside\nit, where it declares them."
           },
           "env": {
             "additionalProperties": {

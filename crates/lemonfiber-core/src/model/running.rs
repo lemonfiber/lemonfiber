@@ -149,6 +149,10 @@ pub struct LifecycleReport {
     /// words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unfenced: Vec<String>,
+    /// Each service declaring egress a start holds back because no egress can be written
+    /// for it, in words naming it and why. Empty for every other action.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unegressed: Vec<String>,
     /// Why the group owning the render devices of the engine's host was not asked or not
     /// kept, where a service takes `render` and it was not. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]

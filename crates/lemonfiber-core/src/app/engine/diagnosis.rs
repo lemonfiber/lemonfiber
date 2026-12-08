@@ -398,9 +398,33 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(waiting),
         Box::new(permissions),
         Box::new(overlay),
+        Box::new(egressed(ctx, stack)),
     ];
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// What each service of the stack and of what is installed declaring egress reaches, as the
+/// operator's recorded settings leave it.
+fn egressed(ctx: &Ctx, stack: &Stack) -> crate::doctor::egressing::EgressCheck {
+    let setting = |name: &str| crate::settings::recorded_value(ctx, name);
+    let declared = stack
+        .manifest
+        .services
+        .iter()
+        .filter_map(|service| Some((service.id.as_str(), service.egress.as_ref()?)))
+        .chain(
+            stack
+                .installed
+                .iter()
+                .flat_map(|one| &one.services)
+                .filter_map(|placed| {
+                    Some((placed.service.as_str(), placed.fields.egress.as_ref()?))
+                }),
+        )
+        .map(|(service, egress)| crate::doctor::egressing::Declared::of(service, egress, &setting))
+        .collect();
+    crate::doctor::egressing::EgressCheck::new(declared)
 }
 
 /// Every check an installed plugin declares: the rows it contributes and the proofs that
@@ -428,3 +452,6 @@ fn declared_by_plugins(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
