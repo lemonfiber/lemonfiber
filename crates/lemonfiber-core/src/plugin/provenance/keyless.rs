@@ -51,6 +51,10 @@ const ISSUER_V2: &str = "1.3.6.1.4.1.57264.1.8";
 /// The Fulcio extension naming the OIDC issuer as raw text, which older certificates carry.
 const ISSUER_V1: &str = "1.3.6.1.4.1.57264.1.1";
 
+/// The Fulcio extension naming the source repository the build ran in, as a DER
+/// `UTF8String`.
+const SOURCE_REPOSITORY: &str = "1.3.6.1.4.1.57264.1.12";
+
 /// The kind and version of the log entry a DSSE envelope is entered as.
 const ENTRY: (&str, &str) = ("dsse", "0.0.1");
 
@@ -187,14 +191,14 @@ impl Window {
     }
 }
 
-/// Whether `bundle` attests the image at `digest` as signed by the identity `issuer` and
-/// `subject` names, under Sigstore's public-good trust root.
+/// Whether `bundle` attests the image at `digest` as signed by `identity`, under
+/// Sigstore's public-good trust root.
 ///
 /// # Errors
 ///
 /// Why it does not, where it does not.
-fn attested(bundle: &str, digest: &str, issuer: &str, subject: &str) -> Result<(), String> {
-    attested_under(&trusted()?, bundle, digest, (issuer, subject))
+fn attested(bundle: &str, digest: &str, identity: &Identity) -> Result<(), String> {
+    attested_under(&trusted()?, bundle, digest, identity)
 }
 
 /// Sigstore's public-good trust root, read.
@@ -212,7 +216,7 @@ fn attested_under(
     root: &Root,
     bundle: &str,
     digest: &str,
-    (issuer, subject): (&str, &str),
+    identity: &Identity,
 ) -> Result<(), String> {
     let bundle: Bundle = serde_json::from_str(bundle)
         .map_err(|why| format!("the attestation is not a Sigstore bundle ({why})"))?;
@@ -237,7 +241,7 @@ fn attested_under(
         .map_err(|_| "its log entry names no time it was taken".to_owned())?;
 
     chained(root, &certificate, at)?;
-    named(&certificate, issuer, subject)?;
+    named(&certificate, identity)?;
     let (payload, signature) = enveloped(&bundle.dsse_envelope, &certificate)?;
     about(&payload, digest)?;
     logged(root, entry, at, (&payload, &signature, &leaf))

@@ -100,14 +100,38 @@ pub(super) async fn embedded(
             &why.to_string(),
         )));
     }
+    let keys: Vec<crate::plugin::Keyed> = pinned.keys.iter().map(keyed).collect();
     let from = fetching::Fetched {
         url: pinned.origin,
         commit: pinned.revision,
         vouched: None,
+        pinned: Some(keys.as_slice()),
     };
     let result = super::carried(ctx, held, &into, Some(&from), errand, consent).await;
     taken_away(&into, &outermost);
     result
+}
+
+/// One key the bundle's pin names, as an install checks an image against it.
+fn keyed(key: &lemonfiber_bundled::Key) -> crate::plugin::Keyed {
+    let signer = match key.signer {
+        lemonfiber_bundled::Signer::Pem(pem) => crate::plugin::Signer::Pem {
+            pem: pem.to_owned(),
+        },
+        lemonfiber_bundled::Signer::Identity {
+            issuer,
+            subject,
+            repository,
+        } => crate::plugin::Signer::Identity {
+            issuer: issuer.to_owned(),
+            subject: subject.to_owned(),
+            repository: repository.to_owned(),
+        },
+    };
+    crate::plugin::Keyed {
+        service: key.service.to_owned(),
+        signer,
+    }
 }
 
 /// The outermost directory on the way to `into` that is not there yet.

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 use super::logged::{promised, unarmoured};
-use super::{chained, decoded, hexed, made_by, named, Root};
+use super::{chained, decoded, hexed, made_by, named, Identity, Root};
 
 /// The kind and version of the log entry a cosign signature is entered as.
 const HASHED: (&str, &str) = ("hashedrekord", "0.0.1");
@@ -30,13 +30,13 @@ struct Entry {
     log_id: String,
 }
 
-/// Whether `offered` is a keyless signature of the image at `digest` by the identity
-/// `issuer` and `subject` name, under `root`.
+/// Whether `offered` is a keyless signature of the image at `digest` by `identity`, under
+/// `root`.
 pub(super) fn certified(
     root: &Root,
     offered: &Offered,
     digest: &str,
-    (issuer, subject): (&str, &str),
+    identity: &Identity,
 ) -> Result<(), String> {
     let certified = offered
         .certified
@@ -55,7 +55,7 @@ pub(super) fn certified(
     let at = promise.payload.integrated_time;
 
     chained(root, &certificate, at)?;
-    named(&certificate, issuer, subject)?;
+    named(&certificate, identity)?;
     if !made_by(
         certificate.public_key(),
         &offered.signature,
@@ -128,3 +128,6 @@ pub(super) fn unhexed(text: &str) -> Option<Vec<u8>> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

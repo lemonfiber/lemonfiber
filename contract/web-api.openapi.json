@@ -20133,10 +20133,14 @@
             "type": "object"
           },
           {
-            "description": "A Sigstore keyless identity: the OIDC issuer and the certificate subject it\nissued to.",
+            "description": "A Sigstore keyless identity: the OIDC issuer, the certificate subject it issued\nto, and the source repository the certificate names the build as running in.",
             "properties": {
               "issuer": {
                 "description": "The OIDC issuer.",
+                "type": "string"
+              },
+              "repository": {
+                "description": "The source repository the certificate names, as it writes it.",
                 "type": "string"
               },
               "subject": {
@@ -20146,12 +20150,13 @@
             },
             "required": [
               "issuer",
-              "subject"
+              "subject",
+              "repository"
             ],
             "type": "object"
           }
         ],
-        "description": "Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin\ncarries it."
+        "description": "Who a plugin's images are named as signed by: a key or a keyless identity."
       },
       "Snapshot": {
         "description": "Everything the dashboard shows at one moment.\n\nEach source's panel is filled or marked unavailable on its own, so one dead\nsource degrades one region rather than the screen. The surface builds this from\nwhat it gathered; the standing is read from the same facts so it cannot\ndisagree with the panels.",
@@ -33548,7 +33553,7 @@
                   },
                   "signers": {
                     "default": [],
-                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …}`. Checked for a\nsource the operator names, and never applied to a plugin named from the catalogue\nor the bundle.",
+                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …, \"repository\": …}`.\nChecked for a source the operator names, and never applied to a plugin named from the\ncatalogue or the bundle.",
                     "items": {
                       "$ref": "#/components/schemas/Signer"
                     },
@@ -33856,7 +33861,7 @@
                   },
                   "signers": {
                     "default": [],
-                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …}`. Checked for a\nsource the operator names, and never applied to a plugin named from the catalogue\nor the bundle.",
+                    "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …, \"repository\": …}`.\nChecked for a source the operator names, and never applied to a plugin named from the\ncatalogue or the bundle.",
                     "items": {
                       "$ref": "#/components/schemas/Signer"
                     },

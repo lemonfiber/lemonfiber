@@ -27,7 +27,7 @@
       "name": "signers",
       "type": {
         "default": [],
-        "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …}`. Checked for a\nsource the operator names, and never applied to a plugin named from the catalogue\nor the bundle.",
+        "description": "Who the operator names as signing a plugin's images: each a P-256 public key as\n`{\"pem\": …}`, or a keyless identity as `{\"issuer\": …, \"subject\": …, \"repository\": …}`.\nChecked for a source the operator names, and never applied to a plugin named from the\ncatalogue or the bundle.",
         "items": {
           "$ref": "../defs/Signer.json"
         },

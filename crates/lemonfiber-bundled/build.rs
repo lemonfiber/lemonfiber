@@ -150,7 +150,7 @@ fn rust(
         let _ = writeln!(first_party, "    {trusted},");
         let _ = writeln!(
             pinned,
-            "    Pinned {{ first_party: {trusted}, origin: {:?}, release: {:?}, revision: {:?}, fills: &{:?}, copy: {:?}, stage: {}, profile: {:?}, files: &[{}] }},",
+            "    Pinned {{ first_party: {trusted}, origin: {:?}, release: {:?}, revision: {:?}, fills: &{:?}, copy: {:?}, stage: {}, profile: {:?}, files: &[{}], keys: &[{}] }},",
             one.pin.origin,
             one.pin.release,
             one.pin.revision,
@@ -158,7 +158,8 @@ fn rust(
             one.copy,
             staged(one.pin.stage),
             one.pin.profile,
-            carried(one, copies)
+            carried(one, copies),
+            keyed(&one.pin.id, &one.pin.key)
         );
     }
     format!(
@@ -171,6 +172,38 @@ fn rust(
          /// The image an egress runs, pinned by its digest, where the bundle pins one.\n\
          pub const EGRESS: Option<&str> = {egress:?};\n"
     )
+}
+
+/// Each of `keys` plugin `id`'s pin names, as the Rust that names it.
+fn keyed(id: &str, keys: &[lemonfiber_bundle::Key]) -> String {
+    let mut written = String::new();
+    for key in keys {
+        let signer = match key.signing() {
+            Some(lemonfiber_bundle::Signing::Pem(pem)) => format!("Signer::Pem({pem:?})"),
+            Some(lemonfiber_bundle::Signing::Identity {
+                issuer,
+                subject,
+                repository,
+            }) => format!(
+                "Signer::Identity {{ issuer: {issuer:?}, subject: {subject:?}, repository: \
+                 {repository:?} }}"
+            ),
+            None => {
+                eprintln!(
+                    "error: plugin {id} names a key for {} that is neither a PEM key nor an \
+                     identity",
+                    key.service
+                );
+                exit(1);
+            }
+        };
+        let _ = write!(
+            written,
+            "Key {{ service: {:?}, signer: {signer} }}, ",
+            key.service
+        );
+    }
+    written
 }
 
 /// `stage` as the Rust that names it.

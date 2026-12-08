@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Who a plugin's images are named as signed by, as a catalogue entry or a bundle pin\ncarries it.",
+  "description": "Who a plugin's images are named as signed by: a key or a keyless identity.",
   "anyOf": [
     {
       "description": "A P-256 public key, as SPKI PEM, checked by its signature alone.",
@@ -16,11 +16,15 @@
       ]
     },
     {
-      "description": "A Sigstore keyless identity: the OIDC issuer and the certificate subject it\nissued to.",
+      "description": "A Sigstore keyless identity: the OIDC issuer, the certificate subject it issued\nto, and the source repository the certificate names the build as running in.",
       "type": "object",
       "properties": {
         "issuer": {
           "description": "The OIDC issuer.",
+          "type": "string"
+        },
+        "repository": {
+          "description": "The source repository the certificate names, as it writes it.",
           "type": "string"
         },
         "subject": {
@@ -30,7 +34,8 @@
       },
       "required": [
         "issuer",
-        "subject"
+        "subject",
+        "repository"
       ]
     }
   ]

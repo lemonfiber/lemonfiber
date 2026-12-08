@@ -107,8 +107,8 @@ pub use profiled::{joining, profile_of, profiled, Profiled};
 #[cfg(test)]
 pub(crate) use provenance::P256_SPKI_PREFIX;
 pub use provenance::{
-    attested_by, based, certified_by, held, signed_by, vouched, Based, Basis, Identity, Key,
-    Provenance, Signer, Unusable, Vouch, Vouched,
+    attested_by, based, certified_by, held, signed_by, vouched, Based, Basis, Identity, Key, Keyed,
+    Named, Provenance, Signer, Unusable, Vouch, Vouched,
 };
 pub use recipes::{approval, Pair, Recipe, RecipeInput, Step};
 pub use recorded::{Answer, Asked, Recording};

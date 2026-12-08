@@ -147,6 +147,64 @@ pub struct Pin {
     /// The day its upstream last released, `YYYY-MM-DD`, at schema 2.
     #[serde(default)]
     pub last_release: Option<String>,
+    /// The keys each of its services' images is signed with, none for an image whose
+    /// publisher signs nothing.
+    #[serde(default)]
+    pub key: Vec<Key>,
+}
+
+/// One key a pin names for the image one of its plugin's services runs: a P-256 public key,
+/// or a Sigstore keyless identity.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Key {
+    /// The service whose image it signs.
+    pub service: String,
+    /// The public key as SPKI PEM, where it is one.
+    #[serde(default)]
+    pub pem: Option<String>,
+    /// The OIDC issuer of the keyless identity, where it is one.
+    #[serde(default)]
+    pub issuer: Option<String>,
+    /// The subject the identity's certificate names, where it is one.
+    #[serde(default)]
+    pub subject: Option<String>,
+    /// The source repository the identity's certificate names, where it is one.
+    #[serde(default)]
+    pub repository: Option<String>,
+}
+
+/// What one key names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signing<'a> {
+    /// A public key, as SPKI PEM.
+    Pem(&'a str),
+    /// A Sigstore keyless identity.
+    Identity {
+        /// The OIDC issuer.
+        issuer: &'a str,
+        /// The subject the certificate names.
+        subject: &'a str,
+        /// The source repository the certificate names.
+        repository: &'a str,
+    },
+}
+
+impl Key {
+    /// What this key names, where it names one thing: a PEM alone, or an issuer, a
+    /// subject and a source repository.
+    #[must_use]
+    pub fn signing(&self) -> Option<Signing<'_>> {
+        match (&self.pem, &self.issuer, &self.subject, &self.repository) {
+            (Some(pem), None, None, None) => Some(Signing::Pem(pem)),
+            (None, Some(issuer), Some(subject), Some(repository)) => Some(Signing::Identity {
+                issuer,
+                subject,
+                repository,
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// One first-party plugin the stack does not ship, as the bundle pins it.
@@ -170,6 +228,9 @@ pub struct Offered {
     pub profile: String,
     /// The day its upstream last released, `YYYY-MM-DD`.
     pub last_release: String,
+    /// The keys each of its services' images is signed with.
+    #[serde(default)]
+    pub key: Vec<Key>,
 }
 
 impl Offered {
@@ -187,6 +248,7 @@ impl Offered {
             stage: Some(Stage::Offered),
             profile: Some(self.profile.clone()),
             last_release: Some(self.last_release.clone()),
+            key: self.key.clone(),
         }
     }
 }

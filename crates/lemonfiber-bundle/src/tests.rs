@@ -277,3 +277,81 @@ fn a_fence_at_schema_1_is_refused() {
     let broken = broken("fence-first", &bundle, &[]);
     assert!(names(&broken, &["[fence]", "schema 1"]), "{broken:?}");
 }
+
+/// A copy declaring the jellyfin service and its adapter.
+const SERVED: &str = "[plugin]\nid = \"jellyfin\"\n\n[[service]]\nid = \"jellyfin\"\n\n[[service]]\nid = \"jellyfin-adapter\"\n";
+
+/// The pin of [`SERVED`], naming `keys` after it.
+fn keyed(keys: &str) -> String {
+    format!("{}\n{keys}", pinning(&hex(SERVED.as_bytes()), &[]))
+}
+
+/// A keyless identity named for the adapter's image.
+const ADAPTER_IDENTITY: &str = "[[plugin.key]]\nservice = \"jellyfin-adapter\"\nissuer = \"https://token.actions.githubusercontent.com\"\nsubject = \"https://github.com/lemonfiber/spec/.github/workflows/adapter-release.yml@0123456789abcdef0123456789abcdef01234567\"\nrepository = \"https://github.com/lemonfiber/plugin-jellyfin\"\n";
+
+#[test]
+fn a_pin_names_keys_for_its_services_images() {
+    let read = read(&catalogue(
+        "keyed",
+        &keyed(ADAPTER_IDENTITY),
+        &[("jellyfin.toml", SERVED)],
+    ));
+    let keys: Vec<(String, Option<String>)> = read
+        .unwrap_or_default()
+        .into_iter()
+        .flat_map(|held| held.pin.key)
+        .map(|key| (key.service, key.issuer))
+        .collect();
+    assert_eq!(
+        keys,
+        [(
+            "jellyfin-adapter".to_owned(),
+            Some("https://token.actions.githubusercontent.com".to_owned())
+        )]
+    );
+}
+
+#[test]
+fn a_key_for_a_service_the_copy_does_not_declare_is_refused() {
+    let said = broken(
+        "keyed-elsewhere",
+        &keyed(&ADAPTER_IDENTITY.replace("jellyfin-adapter", "emby")),
+        &[("jellyfin.toml", SERVED)],
+    );
+    assert!(
+        names(&said, &["names a key for service emby", "does not declare"]),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_key_that_is_neither_shape_or_names_no_service_is_refused() {
+    let cases = [
+        ADAPTER_IDENTITY.replace("https://token", "http://token"),
+        ADAPTER_IDENTITY.replace("subject = \"https", "pem = \"x\"\nsubject = \"https"),
+        "[[plugin.key]]\nservice = \"jellyfin\"\npem = \"not a key\"\n".to_owned(),
+        ADAPTER_IDENTITY.replace("service = \"jellyfin-adapter\"", "service = \"\""),
+        ADAPTER_IDENTITY.replace(
+            "repository = \"https://github.com/lemonfiber/plugin-jellyfin\"\n",
+            "",
+        ),
+        ADAPTER_IDENTITY.replace("plugin-jellyfin\"", "plugin-jellyfin.git\""),
+        ADAPTER_IDENTITY.replace("plugin-jellyfin\"", "plugin-jellyfin/\""),
+        ADAPTER_IDENTITY.replace(
+            "https://github.com/lemonfiber/plugin-jellyfin",
+            "https://github.com",
+        ),
+        ADAPTER_IDENTITY.replace(
+            "https://github.com/lemonfiber/plugin-jellyfin",
+            "http://github.com/lemonfiber/plugin-jellyfin",
+        ),
+    ];
+    for (at, key) in cases.iter().enumerate() {
+        let said = broken(
+            &format!("keyed-{at}"),
+            &keyed(key),
+            &[("jellyfin.toml", SERVED)],
+        );
+        assert!(names(&said, &["plugin jellyfin.key 1"]), "{key}: {said:?}");
+    }
+}

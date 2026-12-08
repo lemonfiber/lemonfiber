@@ -3,7 +3,7 @@ use lemonfiber_ports::registry::{Built, Image, Offered, Statement, Unanswerable}
 use ring::rand::SystemRandom;
 use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 
-use super::{either, held, Basis, Identity, Key, Provenance, Vouched, P256_SPKI_PREFIX};
+use super::{either, held, Basis, Identity, Key, Named, Provenance, Vouched, P256_SPKI_PREFIX};
 
 /// The image every case here is about.
 fn komga() -> Image {
@@ -255,6 +255,15 @@ criticality = "important"
     lemonfiber_plugin::Manifest::from_toml(&text).ok()
 }
 
+/// `keys` and `identities` named for the service `service`.
+fn naming(
+    service: &str,
+    keys: Vec<Key>,
+    identities: Vec<Identity>,
+) -> std::collections::BTreeMap<String, Named> {
+    std::iter::once((service.to_owned(), Named { keys, identities })).collect()
+}
+
 /// The fixture manifest read against a scripted registry, after a case shapes it.
 ///
 /// `None` only where the fixture itself stopped reading. Each case asserts on
@@ -446,7 +455,12 @@ async fn installing(holding: bool) -> Option<(Vec<&'static str>, bool, Vec<Image
         });
     }
     let named = if holding { key } else { other };
-    let images = super::signed_by(&one, (&[named], &[]), asking.as_ref()).await;
+    let images = super::signed_by(
+        &one,
+        &naming("komga", vec![named], Vec::new()),
+        asking.as_ref(),
+    )
+    .await;
     Some((
         images.iter().map(|image| image.held.as_str()).collect(),
         images.iter().all(|image| image.built_on.is_none()),
@@ -482,7 +496,7 @@ async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
         (Some((_, signature)), Some(one)) => {
             let asking = Registered::offering(Ok(offering(&about, signature)));
             Some(
-                super::signed_by(&one, (&[], &[]), asking.as_ref())
+                super::signed_by(&one, &std::collections::BTreeMap::new(), asking.as_ref())
                     .await
                     .iter()
                     .map(|image| image.held.as_str())
@@ -493,6 +507,32 @@ async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
     };
 
     assert_eq!(read, Some(vec!["unproven"]));
+}
+
+/// A key named for another service vouches for nothing this service runs, however
+/// truly it signed the image.
+#[tokio::test]
+async fn an_image_is_checked_only_against_those_named_for_the_service_that_runs_it() {
+    let about = payload(&komga().digest);
+    let read = match (signed(&about), manifest()) {
+        (Some((key, signature)), Some(one)) => {
+            let asking = Registered::offering(Ok(offering(&about, signature)));
+            let mut answers = Vec::new();
+            for service in ["komga", "komga-sidecar"] {
+                let named = naming(service, vec![key.clone()], Vec::new());
+                answers.extend(
+                    super::signed_by(&one, &named, asking.as_ref())
+                        .await
+                        .iter()
+                        .map(|image| image.held.as_str()),
+                );
+            }
+            Some(answers)
+        }
+        _ => None,
+    };
+
+    assert_eq!(read, Some(vec!["signed", "unproven"]));
 }
 
 #[test]
@@ -536,14 +576,19 @@ async fn an_install_naming_an_identity_asks_the_attestations_too() {
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
         subject: "https://github.com/gotson/komga/.github/workflows/release.yml@refs/tags/1.11.0"
             .to_owned(),
+        repository: "https://github.com/gotson/komga".to_owned(),
     };
     let read = match manifest() {
         Some(one) => Some(
-            super::signed_by(&one, (&[], &[release]), asking.as_ref())
-                .await
-                .iter()
-                .map(|image| image.held.as_str())
-                .collect::<Vec<_>>(),
+            super::signed_by(
+                &one,
+                &naming("komga", Vec::new(), vec![release]),
+                asking.as_ref(),
+            )
+            .await
+            .iter()
+            .map(|image| image.held.as_str())
+            .collect::<Vec<_>>(),
         ),
         None => None,
     };

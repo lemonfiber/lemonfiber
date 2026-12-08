@@ -34,6 +34,9 @@ pub(super) struct Fetched<'a> {
     /// What the catalogue vouched for, where it was resolved through one: the manifest
     /// the install reads is held to it, in the one read the install makes.
     pub(super) vouched: Option<&'a Vouched<'a>>,
+    /// The keys the bundle's pin names for its images, where the bundle installs it from
+    /// the tree this build carries.
+    pub(super) pinned: Option<&'a [crate::plugin::Keyed]>,
 }
 
 /// What the catalogue vouched for, which the fetched commit is held to.
@@ -94,6 +97,7 @@ pub(super) async fn fetched(
                 url,
                 commit: &commit,
                 vouched: source.vouched,
+                pinned: None,
             };
             super::carried(ctx, held, &into, Some(&from), errand, consent).await
         }
