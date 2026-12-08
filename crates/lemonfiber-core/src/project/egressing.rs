@@ -27,13 +27,14 @@ struct Written {
     service: String,
     /// Its id.
     id: String,
-    /// Its environment: the hosts it carries its service to.
+    /// Its environment: the hosts it carries its service to, and the addresses of the
+    /// engine's host it carries it to none of.
     handed: BTreeMap<String, Value>,
 }
 
 impl<'a> Egressing<'a> {
     /// What `inputs`' services declaring egress come to, as `reading` answers the image an
-    /// egress runs and the settings that open more hosts.
+    /// egress runs, the settings that open more hosts and the addresses of the engine's host.
     pub(super) fn of(inputs: &Inputs, reading: &Reading<'a>) -> Self {
         let mut unegressed = BTreeMap::new();
         let mut egresses = Vec::new();
@@ -45,16 +46,25 @@ impl<'a> Egressing<'a> {
                 (Some(_), None) => {
                     unegressed.insert(egressed.service.clone(), Unegressed::Unpinned);
                 }
+                (Some(_), Some(_)) if reading.host.is_empty() => {
+                    unegressed.insert(egressed.service.clone(), Unegressed::Unaddressed);
+                }
                 (Some(id), Some(_)) => egresses.push(Written {
                     service: egressed.service.clone(),
                     id: id.clone(),
-                    handed: BTreeMap::from([(
-                        crate::egress::HOSTS.to_owned(),
-                        Value::Constant(Constant::Text(crate::egress::hosts(
-                            &egressed.egress,
-                            reading.setting,
-                        ))),
-                    )]),
+                    handed: BTreeMap::from([
+                        (
+                            crate::egress::HOSTS.to_owned(),
+                            Value::Constant(Constant::Text(crate::egress::hosts(
+                                &egressed.egress,
+                                reading.setting,
+                            ))),
+                        ),
+                        (
+                            crate::egress::HOST_ADDRESSES.to_owned(),
+                            Value::Constant(Constant::Text(crate::fence::addresses(reading.host))),
+                        ),
+                    ]),
                 }),
             }
         }

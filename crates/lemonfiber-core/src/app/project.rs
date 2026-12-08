@@ -157,8 +157,8 @@ pub(crate) fn render_group(ctx: &Ctx) -> Option<u32> {
     held_as(ctx, crate::fence::RENDER_HELD).and_then(|held| crate::fence::group(&held))
 }
 
-/// The addresses of the engine's host, as the engine last answered them for a fence,
-/// where it answered.
+/// The addresses of the engine's host, as the engine last answered them for a fence or
+/// an egress, where it answered.
 pub(crate) fn host_addresses(ctx: &Ctx) -> Vec<std::net::IpAddr> {
     held_as(ctx, crate::fence::HELD)
         .map(|held| crate::fence::kept(&held))

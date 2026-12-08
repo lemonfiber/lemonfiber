@@ -1,5 +1,6 @@
 //! What the engine's host is asked before a project is written that holds a fenced
-//! service or one taking `render`: its addresses and the group owning its render devices.
+//! service, one declaring egress or one taking `render`: its addresses and the group
+//! owning its render devices.
 
 use lemonfiber_manifest::Service;
 
@@ -9,7 +10,7 @@ use crate::plugin::Installed;
 /// Why each answer the engine's host was asked for was not kept, where it was not.
 #[derive(Default)]
 pub(crate) struct Asked {
-    /// Why its addresses were not asked or kept for a fence.
+    /// Why its addresses were not asked or kept for a fence or an egress.
     pub(crate) fencing: Option<String>,
     /// Why the group owning its render devices was not asked or kept.
     pub(crate) rendering: Option<String>,

@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_manifest::container::egressed::{Egress, Host};
 use lemonfiber_manifest::container::Network;
 
 use crate::app::Ctx;
@@ -20,6 +21,16 @@ const FENCED_PART: &str = "flaresolverr";
 /// beside it, both fenced where `fenced` and neither otherwise, its engine running the
 /// fence as `program` answers; answers where the project is.
 fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
+    machine_declaring(name, fenced, false, program)
+}
+
+/// [`machine`], its plugin's service declaring egress where `egressed`.
+fn machine_declaring(
+    name: &str,
+    fenced: bool,
+    egressed: bool,
+    program: &Arc<Proving>,
+) -> (Ctx, PathBuf) {
     let env = crate::test_support::env_without_password(name);
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::embedded())
@@ -39,6 +50,14 @@ fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
         fenced: true,
         internal: false,
         egress_for: None,
+    });
+    service.fields.egress = egressed.then(|| Egress {
+        hosts: vec![Host {
+            host: "api.themoviedb.org".to_owned(),
+            read_from: vec!["server/index.ts:186".to_owned()],
+        }],
+        opens: Vec::new(),
+        read_at: None,
     });
     let mut register = crate::plugin::Register::empty();
     assert!(register
@@ -297,4 +316,42 @@ async fn the_fences_image_is_pulled_only_where_the_registry_may_be_reached() {
     assert_eq!(readied(&ctx, Some(IMAGE)).await, None);
     let pulled: Vec<bool> = program.asked().iter().map(|run| run.pull).collect();
     assert_eq!(pulled, vec![true, true, false, false]);
+}
+
+#[tokio::test]
+async fn a_service_declaring_egress_has_its_hosts_addresses_asked_without_asking_for_the_rules() {
+    let program = Proving::exiting(0, "192.168.1.20\n");
+    let (ctx, project) = machine_declaring("egress-asked", false, true, &program);
+
+    assert_eq!(readied(&ctx, Some(IMAGE)).await, None);
+
+    assert_eq!(
+        std::fs::read_to_string(project.join(HELD)).ok().as_deref(),
+        Some("192.168.1.20\n")
+    );
+    assert!(!project.join(NFTABLES_HELD).exists());
+    let asked: Vec<Vec<String>> = program.asked().iter().map(|run| run.args.clone()).collect();
+    assert_eq!(asked, [vec![super::ASKED.to_owned()]]);
+}
+
+#[tokio::test]
+async fn containers_that_cannot_hold_the_rules_still_have_their_hosts_addresses_asked_for_an_egress(
+) {
+    let program = Proving::commanded(
+        vec![(
+            super::PROBED,
+            Proving::exited(1, "nft refused the ruleset\n"),
+        )],
+        Proving::exited(0, "192.168.1.20\n"),
+    );
+    let (ctx, _) = machine_declaring("egress-unheld", true, true, &program);
+
+    let why = readied(&ctx, Some(IMAGE)).await.unwrap_or_default();
+
+    assert!(why.contains("nft refused the ruleset"), "{why:?}");
+    assert!(!super::super::nftables_held(&ctx));
+    assert_eq!(
+        super::super::host_addresses(&ctx),
+        crate::fence::kept("192.168.1.20")
+    );
 }
