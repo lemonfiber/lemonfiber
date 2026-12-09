@@ -6,21 +6,25 @@ use crate::health::Affected;
 use crate::instant::{Instant, HOUR};
 use crate::model::{HouseholdMember, HouseholdReport, MemberRequest, TitleKind, TitleUnit};
 
-/// A record holding three releases, a file each, as the pipeline writes them.
+/// A record holding three releases, a file each and an index each, as the pipeline writes
+/// them.
 fn record() -> Option<Record> {
     Record::read(&[
         (
             "0.17.1.json",
             r#"{"version":"0.17.1","tag":"v0.17.1","delivers":"Fixes","user_facing":true,"groups":[]}"#,
         ),
+        ("0.17.1.requirements.json", "{}"),
         (
             "0.17.0.json",
             r#"{"version":"0.17.0","tag":"v0.17.0","delivers":"Plugins, part two","user_facing":true,"groups":[]}"#,
         ),
+        ("0.17.0.requirements.json", "{}"),
         (
             "0.16.0.json",
             r#"{"version":"0.16.0","tag":"v0.16.0","user_facing":true,"groups":[]}"#,
         ),
+        ("0.16.0.requirements.json", "{}"),
     ])
 }
 
