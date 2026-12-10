@@ -127,23 +127,26 @@ fn each_difference_names_what_was_expected_and_what_was_read() {
 }
 
 #[test]
-fn a_matching_read_back_is_in_sync_whatever_was_kept() {
+fn a_matching_read_back_is_in_sync_once_the_sync_ran_after_the_last_write() {
     let kept = Kept {
         written: Some(200),
         confirmed: None,
         previewed: None,
     };
-    assert_eq!(state(false, kept, Some(100)), SyncState::InSync);
+    assert_eq!(state(false, kept, Some(200)), SyncState::InSync);
+    assert_eq!(state(false, Kept::default(), None), SyncState::InSync);
 }
 
 #[test]
-fn a_write_the_sync_has_not_run_since_is_waiting_not_failed() {
+fn a_write_the_sync_has_not_run_since_is_waiting_whatever_the_curator_holds() {
     let kept = Kept {
         written: Some(200),
         ..Kept::default()
     };
-    assert_eq!(state(true, kept, Some(100)), SyncState::Waiting);
-    assert_eq!(state(true, kept, None), SyncState::Waiting);
+    for differs in [true, false] {
+        assert_eq!(state(differs, kept, Some(100)), SyncState::Waiting);
+        assert_eq!(state(differs, kept, None), SyncState::Waiting);
+    }
 }
 
 #[test]

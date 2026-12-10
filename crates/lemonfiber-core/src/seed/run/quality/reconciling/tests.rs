@@ -7,20 +7,10 @@ use crate::app::Ctx;
 use crate::model::{QualitySync, ScoreStanding, SyncApplied, SyncState};
 use crate::ports::media::Kind as MediaKind;
 use crate::quality::{Preset, Selection};
-
-/// What the catalogue gives every curator's preset, the sync having last run at 100.
-const CATALOGUE: &str = r#"{"catalogue":"read","intended":{"formats":["WEB Tier 01"],"profiles":[{"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{"format":"WEB Tier 01","score":1700}]}],"ran":100}}"#;
+use crate::test_support::syncing::{curator, CATALOGUE};
 
 /// What a sync answers for a configuration nobody edited by hand.
 const NOTHING_EDITED: &str = "null";
-
-/// A curator holding the catalogue's one format, its profile scoring it `score`, and a
-/// format of the operator's own.
-fn curator(score: i32) -> String {
-    format!(
-        r#"{{"formats":[{{"id":1,"name":"WEB Tier 01"}},{{"id":2,"name":"Mine"}}],"profiles":[{{"id":4,"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{{"format":"WEB Tier 01","score":{score}}},{{"format":"Mine","score":-50}}]}}]}}"#
-    )
-}
 
 /// What the sync answers it last applied for every curator: the preset each is held to.
 fn applied() -> String {
@@ -50,16 +40,7 @@ fn answering(score: i32, instead: Vec<(&'static str, Answer)>) -> Arc<Fake> {
 /// running, answering as `http` does, rehearsing where `dry_run`.
 fn machine(name: &str, http: Arc<Fake>, dry_run: bool) -> Ctx {
     let mut ctx = crate::test_support::syncing::machine(name, http, dry_run);
-    for curator in crate::test_support::curators::ALL {
-        curator.moved_in(&ctx);
-    }
-    ctx.seams.engine = Arc::new(
-        crate::test_support::contracted_engine(&["sync"])
-            .alongside(crate::test_support::media::running())
-            .alongside(crate::test_support::adapted::running(
-                &crate::test_support::curators::ALL,
-            )),
-    );
+    crate::test_support::syncing::curating(&mut ctx);
     ctx
 }
 
@@ -453,6 +434,195 @@ async fn a_curator_not_yet_askable_or_holding_no_key_is_unconfigured() {
             "{synced:?}"
         );
     }
+}
+
+/// What the sync answers it last applied, where that is a preset other than the one
+/// every curator is held to.
+const ANOTHER_APPLIED: &str = r#""maximum""#;
+
+/// Every curator `ctx` holds, held to its preset by the seeding run.
+async fn seed(ctx: &Ctx) -> Vec<crate::seed::Wiring> {
+    let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
+        return Vec::new();
+    };
+    super::super::seed_quality(ctx, &fillers).await
+}
+
+#[tokio::test]
+async fn a_seed_changing_the_preset_journals_each_diff_before_writing() {
+    let http = answering(50, vec![("/applied", Answer::reply(200, ANOTHER_APPLIED))]);
+    let ctx = machine("reconciling-seed-change", Arc::clone(&http), false);
+
+    let wirings = seed(&ctx).await;
+
+    assert!(!wirings.is_empty());
+    assert!(
+        wirings
+            .iter()
+            .all(|one| one.state == crate::seed::State::Wired),
+        "{wirings:?}"
+    );
+    assert_eq!(asked(&http, "/custom_formats"), wirings.len());
+    assert_eq!(asked(&http, "/apply"), wirings.len());
+    let journal = journalled(&ctx);
+    assert_eq!(journal.len(), wirings.len());
+    assert!(journal.iter().all(|kind| matches!(
+        kind,
+        crate::journal::Kind::QualitySynced { diff, .. } if diff.scores_changed.len() == 1
+    )));
+}
+
+#[tokio::test]
+async fn a_seed_changing_the_preset_writes_nothing_while_the_catalogue_or_curator_is_unread() {
+    for (name, instead) in [
+        (
+            "reconciling-seed-unread-catalogue",
+            (
+                "/intended",
+                Answer::reply(200, r#"{"catalogue":"unreadable","why":"no clone"}"#),
+            ),
+        ),
+        (
+            "reconciling-seed-unread-curator",
+            ("/custom_formats", Answer::reply(503, "")),
+        ),
+    ] {
+        let http = answering(
+            50,
+            vec![("/applied", Answer::reply(200, ANOTHER_APPLIED)), instead],
+        );
+        let ctx = machine(name, Arc::clone(&http), false);
+
+        let wirings = seed(&ctx).await;
+
+        assert!(!wirings.is_empty(), "{name}");
+        assert!(
+            wirings
+                .iter()
+                .all(|one| matches!(one.state, crate::seed::State::Skipped { .. })),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(asked(&http, "/apply"), 0, "{name}");
+        assert!(journalled(&ctx).is_empty(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_seed_changing_the_preset_whose_prune_fails_says_so_after_writing() {
+    let http = answering(
+        1_700,
+        vec![
+            ("/applied", Answer::reply(200, ANOTHER_APPLIED)),
+            ("/remove_custom_format", Answer::reply(500, "")),
+        ],
+    );
+    let ctx = machine("reconciling-seed-prune", Arc::clone(&http), false);
+    pruning(&ctx);
+
+    let wirings = seed(&ctx).await;
+
+    assert!(!wirings.is_empty());
+    assert!(
+        wirings.iter().all(|one| matches!(
+            &one.state,
+            crate::seed::State::Failed { detail } if detail.contains("removing the custom format Mine")
+        )),
+        "{wirings:?}"
+    );
+    assert_eq!(asked(&http, "/apply"), wirings.len());
+    assert_eq!(journalled(&ctx).len(), wirings.len());
+}
+
+#[tokio::test]
+async fn a_seed_changing_the_preset_with_no_store_to_mask_against_writes_nothing() {
+    let http = answering(50, vec![("/applied", Answer::reply(200, ANOTHER_APPLIED))]);
+    let ctx = machine("reconciling-seed-unmasked", Arc::clone(&http), false);
+    let settings = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name(crate::config::paths::SETTINGS))
+        .unwrap_or_default();
+    let _ = std::fs::write(settings, "not a store");
+
+    let wirings = seed(&ctx).await;
+
+    assert!(!wirings.is_empty());
+    assert!(
+        wirings
+            .iter()
+            .all(|one| matches!(
+                &one.state,
+                crate::seed::State::Failed { detail } if detail.contains("secret store could not be read")
+            )),
+        "{wirings:?}"
+    );
+    assert_eq!(asked(&http, "/apply"), 0);
+    assert!(journalled(&ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_seed_handing_a_sync_its_first_preset_writes_it_without_reading_the_catalogue() {
+    let http = answering(50, vec![("/applied", Answer::reply(200, "null"))]);
+    let ctx = machine("reconciling-seed-first", Arc::clone(&http), false);
+
+    let wirings = seed(&ctx).await;
+
+    assert!(!wirings.is_empty());
+    assert_eq!(asked(&http, "/apply"), wirings.len());
+    assert_eq!(asked(&http, "/intended"), 0);
+    assert!(journalled(&ctx).is_empty());
+}
+
+/// Every curator `ctx` holds put back to `selection` over a hand edit: none where no
+/// stack is managed.
+async fn reapply(
+    ctx: &Ctx,
+    selection: &Selection,
+) -> Option<Result<Option<crate::model::StackEdit>, String>> {
+    let (_, _, fillers) = crate::seed::run::managed(ctx)?;
+    super::super::reapplied(ctx, &fillers, selection).await
+}
+
+#[tokio::test]
+async fn a_reapply_journals_each_diff_before_putting_the_preset_back_and_not_where_unread() {
+    let edit = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
+    let reapplied = format!(r#"{{"replaced":{edit},"applied":null}}"#);
+    let selection = Selection::everywhere(Preset::default_preset());
+    let http = answering(
+        50,
+        vec![
+            ("/edited", Answer::reply(200, edit)),
+            ("/reapply", Answer::reply(200, reapplied.clone())),
+        ],
+    );
+    let ctx = machine("reconciling-reapply", Arc::clone(&http), false);
+
+    let put_back = reapply(&ctx, &selection).await;
+
+    assert!(matches!(put_back, Some(Ok(Some(_)))), "{put_back:?}");
+    let put_backs = asked(&http, "/reapply");
+    assert!(put_backs > 0);
+    assert_eq!(journalled(&ctx).len(), put_backs);
+
+    let unread = answering(
+        50,
+        vec![
+            ("/edited", Answer::reply(200, edit)),
+            ("/reapply", Answer::reply(200, reapplied)),
+            (
+                "/intended",
+                Answer::reply(200, r#"{"catalogue":"unreadable","why":"no clone"}"#),
+            ),
+        ],
+    );
+    let ctx = machine("reconciling-reapply-unread", Arc::clone(&unread), false);
+
+    let refused = reapply(&ctx, &selection).await;
+
+    assert!(matches!(refused, Some(Err(_))), "{refused:?}");
+    assert_eq!(asked(&unread, "/reapply"), 0);
+    assert!(journalled(&ctx).is_empty());
 }
 
 /// `release` explained on `ctx`, as the television curator scores it.

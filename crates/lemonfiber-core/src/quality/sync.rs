@@ -129,18 +129,19 @@ pub(crate) fn differences(held: &Scored, intended: &Intended) -> Vec<String> {
 /// Where the sync stands with a curator whose read-back found `differs`, given what was
 /// `kept` of it and when the sync last `ran` against it.
 ///
-/// A curator that matches is in sync. One lemonfiber wrote for after the sync last ran is
-/// waiting for it. One that diverges after a confirmation with no write since is a
-/// conflict, one that diverges after the sync took a write up failed, and otherwise it has
-/// drifted, or was previewed where a rehearsal is the newest thing done to it.
+/// One lemonfiber wrote for after the sync last ran is waiting for it, whatever it holds.
+/// Otherwise a curator that matches is in sync. One that diverges after a confirmation
+/// with no write since is a conflict, one that diverges after the sync took a write up
+/// failed, and otherwise it has drifted, or was previewed where a rehearsal is the newest
+/// thing done to it.
 pub(crate) fn state(differs: bool, kept: Kept, ran: Option<u64>) -> SyncState {
-    if !differs {
-        return SyncState::InSync;
-    }
     if let Some(written) = kept.written {
         if ran.is_none_or(|ran| ran < written) {
             return SyncState::Waiting;
         }
+    }
+    if !differs {
+        return SyncState::InSync;
     }
     let confirmed_since_written = match (kept.confirmed, kept.written) {
         (Some(confirmed), Some(written)) => confirmed >= written,

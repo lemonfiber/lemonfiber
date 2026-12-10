@@ -1,7 +1,7 @@
 //! Holding each curator's quality profiles through a quality sync speaking its contract.
 
 use super::*;
-use crate::test_support::syncing::the_sync;
+use crate::test_support::syncing::{curator as holding, the_sync, CATALOGUE};
 
 /// What a sync answers for a curator it has applied nothing to.
 const NOTHING_APPLIED: &str = "null";
@@ -296,11 +296,20 @@ const REAPPLY: &str = "/lemonfiber/quality.sync/v1/reapply";
 /// A hand edit, as the sync answers it.
 const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
 
-/// A sync answering `edited` with [`AN_EDIT`] and `reapply` with `reapplied`.
+/// Where a sync is asked what the catalogue gives a preset.
+const INTENDED: &str = "/lemonfiber/quality.sync/v1/intended";
+
+/// Where a curator is asked the custom formats it holds.
+const CUSTOM_FORMATS: &str = "/custom_formats";
+
+/// A sync answering `edited` with [`AN_EDIT`], `reapply` with `reapplied`, and the
+/// catalogue and every curator as one reapply reads them.
 fn reapplying(reapplied: &'static str) -> Arc<Fake> {
     Fake::by_path(vec![
         (EDITED, Answer::reply(200, AN_EDIT)),
         (REAPPLY, Answer::reply(200, reapplied)),
+        (INTENDED, Answer::reply(200, CATALOGUE)),
+        (CUSTOM_FORMATS, Answer::reply(200, holding(1700))),
     ])
 }
 
@@ -312,17 +321,30 @@ fn asked_at(http: &Fake, path: &str) -> usize {
         .count()
 }
 
+/// A machine holding the sync and every curator askable, answering as `http` does.
+fn curating_machine(name: &str, http: &Arc<Fake>) -> Ctx {
+    let mut ctx = crate::test_support::syncing::machine(name, Arc::clone(http), false);
+    crate::test_support::syncing::curating(&mut ctx);
+    ctx
+}
+
+/// Every filler the stack `ctx` manages holds: none where it manages none.
+fn managed_fillers(ctx: &Ctx) -> crate::wiring::Fillers {
+    crate::seed::run::managed(ctx)
+        .map(|(_, _, fillers)| fillers)
+        .unwrap_or_default()
+}
+
 #[tokio::test]
 async fn a_rehearsal_shows_the_edit_and_the_real_run_puts_the_preset_back_over_it() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply");
-    let fillers = a_sync(&project, &first_party("syncer"), true);
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let edit = crate::model::StackEdit {
         path: "recyclarr.yml".to_owned(),
         diff: "- min: 0\n+ min: 25\n".to_owned(),
     };
     let http = reapplying(format!(r#"{{"replaced":{AN_EDIT},"applied":null}}"#).leak());
-    let mut ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let mut ctx = curating_machine("quality-reapply", &http);
+    let fillers = managed_fillers(&ctx);
     ctx.dry_run = true;
 
     let shown = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
@@ -342,11 +364,17 @@ async fn a_rehearsal_shows_the_edit_and_the_real_run_puts_the_preset_back_over_i
 
 #[tokio::test]
 async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_have_been() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-restart");
-    let fillers = a_sync(&project, &first_party("syncer"), true);
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let http = reapplying(r#"{"replaced":null,"applied":"on-restart"}"#);
-    let ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let mut ctx = curating_machine("quality-reapply-restart", &http);
+    let fillers = managed_fillers(&ctx);
+    ctx.seams.runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        crate::ports::process::Output {
+            status: Some(1),
+            stdout: String::new(),
+            stderr: "the engine refused".to_owned(),
+        },
+    )));
 
     let put_back = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
 

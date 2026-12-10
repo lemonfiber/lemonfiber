@@ -134,3 +134,29 @@ pub(crate) fn running(name: &str, http: std::sync::Arc<lemonfiber_fixtures::http
     );
     ctx
 }
+
+/// What the catalogue gives every curator's preset, the sync having last run at 100.
+pub(crate) const CATALOGUE: &str = r#"{"catalogue":"read","intended":{"formats":["WEB Tier 01"],"profiles":[{"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{"format":"WEB Tier 01","score":1700}]}],"ran":100}}"#;
+
+/// A curator holding the catalogue's one format, its profile scoring it `score`, and a
+/// format of the operator's own.
+pub(crate) fn curator(score: i32) -> String {
+    format!(
+        r#"{{"formats":[{{"id":1,"name":"WEB Tier 01"}},{{"id":2,"name":"Mine"}}],"profiles":[{{"id":4,"name":"WEB-1080p","minimum":0,"cutoff":10000,"scores":[{{"format":"WEB Tier 01","score":{score}}},{{"format":"Mine","score":-50}}]}}]}}"#
+    )
+}
+
+/// `ctx` with every curator's adapter moved into its plugin and running beside the sync,
+/// so a quality sync can read each curator back.
+pub(crate) fn curating(ctx: &mut Ctx) {
+    for curator in crate::test_support::curators::ALL {
+        curator.moved_in(ctx);
+    }
+    ctx.seams.engine = std::sync::Arc::new(
+        crate::test_support::contracted_engine(&["sync"])
+            .alongside(crate::test_support::media::running())
+            .alongside(crate::test_support::adapted::running(
+                &crate::test_support::curators::ALL,
+            )),
+    );
+}

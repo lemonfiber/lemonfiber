@@ -19,7 +19,7 @@ use super::connecting::{pairings, Cleared, Connection};
 use super::restarting::Restarting;
 use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
-use crate::model::StackEdit;
+use crate::model::{StackEdit, SyncState};
 use crate::ports::media::Kind;
 use crate::ports::service::{Applied, Edited, Profiled, Syncing};
 use crate::quality::Selection;
@@ -83,7 +83,7 @@ pub(crate) async fn reapplied(
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
             continue;
         };
-        match put_back(ctx, &syncer, &holding.curators, selection).await {
+        match put_back(ctx, fillers, &syncer, &holding.curators, selection).await {
             Ok(edit) => asked = Some(asked.flatten().or(edit)),
             Err(why) => return Some(Err(why)),
         }
@@ -91,11 +91,12 @@ pub(crate) async fn reapplied(
     asked.map(Ok)
 }
 
-/// Put each of `curators` back to the preset `selection` chooses through `syncer`, or on
-/// a rehearsal ask what that would replace, its upstream started again once where it
-/// takes the profiles up only then.
+/// Put each of `curators` back to the preset `selection` chooses through `syncer`, the
+/// diff that makes journalled first, or on a rehearsal ask what that would replace, its
+/// upstream started again once where it takes the profiles up only then.
 async fn put_back(
     ctx: &Ctx,
+    fillers: &Fillers,
     syncer: &Restarting,
     curators: &[(&Filler, Kind, &Address)],
     selection: &Selection,
@@ -111,6 +112,7 @@ async fn put_back(
         let edit = if ctx.dry_run {
             adapter.edited(&profiled).await
         } else {
+            reconciling::recorded(ctx, fillers, &adapter, curator, &profiled, &held).await?;
             adapter.reapply(&profiled).await.map(|reapplied| {
                 restart |= reapplied.applied == Applied::OnRestart;
                 reapplied.replaced
@@ -166,7 +168,7 @@ pub(super) async fn seed_quality(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
             let profiled = profiled(*which, at, api_key, selection);
             wirings.push(Wiring::settled(
                 connection,
-                hold(ctx, &syncer, &curator.id, &profiled).await,
+                hold(ctx, fillers, &syncer, curator, &profiled).await,
             ));
         }
     }
@@ -255,8 +257,16 @@ fn profiled(which: Kind, at: &Address, api_key: String, selection: &Selection) -
 ///
 /// Read first, so a sync already holding the preset is not written again to report a
 /// change to nothing, and an edit is put back over only through [`reapplied`]. A
-/// replaced key reaches it through [`reprofile`], which the key's replacement runs.
-async fn hold(ctx: &Ctx, restarting: &Restarting, curator: &str, profiled: &Profiled) -> State {
+/// replaced key reaches it through [`reprofile`], which the key's replacement runs. A
+/// sync handed no preset for the curator yet is handed this one; one holding another
+/// is written only through the reads, the diff and the journal an apply takes.
+async fn hold(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    restarting: &Restarting,
+    curator: &Filler,
+    profiled: &Profiled,
+) -> State {
     let syncer = sync::Adapter(restarting.adapter().clone());
     match syncer.edited(profiled).await {
         Ok(Some(edit)) => return kept(ctx, &edit),
@@ -276,9 +286,46 @@ async fn hold(ctx: &Ctx, restarting: &Restarting, curator: &str, profiled: &Prof
             profiled.preset.label(),
         );
     }
+    if applied.is_some() {
+        return rewritten(ctx, fillers, restarting, &syncer, curator, profiled).await;
+    }
     let applied = syncer.apply(profiled).await;
     if applied.is_ok() {
-        proving::written(ctx, curator).await;
+        proving::written(ctx, &curator.id).await;
     }
     restarting.taken_up(ctx, applied).await
+}
+
+/// The curator held to the preset `profiled` names in place of the one the sync holds:
+/// skipped while it or the catalogue cannot be read, failed where it is refused, the
+/// upstream taking up what it was handed either way.
+async fn rewritten(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    restarting: &Restarting,
+    syncer: &sync::Adapter,
+    curator: &Filler,
+    profiled: &Profiled,
+) -> State {
+    let mut masking = match masked::held(ctx) {
+        Ok(secrets) => secrets,
+        Err(detail) => return State::Failed { detail },
+    };
+    masking.push(profiled.api_key.clone());
+    let stopped =
+        match reconciling::changed(ctx, fillers, syncer, curator, profiled, &masking).await {
+            Ok(took) => return restarting.taken_up(ctx, Ok(took)).await,
+            Err(stopped) => stopped,
+        };
+    if let Some(took) = stopped.took {
+        restarting.taken_up(ctx, Ok(took)).await;
+    }
+    match stopped.standing {
+        Some(SyncState::Unreached | SyncState::SourceUnavailable) => State::Skipped {
+            reason: stopped.why,
+        },
+        _ => State::Failed {
+            detail: stopped.why,
+        },
+    }
 }
