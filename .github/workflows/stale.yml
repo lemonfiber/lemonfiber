@@ -11,4 +11,4 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/stale.yml@84c664ecf225c3f262d9ae160dee828925238574 # v1.0.195
+    uses: lemonfiber/spec/.github/workflows/stale.yml@6a2d5722d9f4df69014d779603092440bb9d3b66 # v1.0.196
