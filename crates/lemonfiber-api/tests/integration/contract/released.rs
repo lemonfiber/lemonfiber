@@ -90,6 +90,23 @@ fn a_directory_committed_as_the_previous_release_is_read_as_this_build_writes_it
 }
 
 #[test]
+fn a_single_file_committed_as_the_previous_release_is_read_as_one() {
+    let scratch = Scratch::new("released-single");
+    let document = json!({
+        "kinds": { "job": { "properties": { "data": { "type": "object" } } } },
+        "reads": [{ "path": "/api/version" }],
+    });
+    assert!(std::fs::create_dir_all(scratch.path()).is_ok());
+    assert!(std::fs::write(
+        scratch.path().join("web-api.contract.json"),
+        document.to_string()
+    )
+    .is_ok());
+    let read = Snapshot::read(scratch.path());
+    assert_eq!(read.ok(), Some(Snapshot::of_single(&document)));
+}
+
+#[test]
 fn a_single_file_carrying_its_own_definitions_reads_them_as_definitions() {
     let document = json!({
         "kinds": { "job": { "$schema": "x", "properties": { "data": { "$ref": "#/$defs/Started" } }, "$defs": { "Started": { "type": "object" } } } },

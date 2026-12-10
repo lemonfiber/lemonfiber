@@ -1,0 +1,29 @@
+{
+  "action": "household-decline",
+  "arguments": [
+    {
+      "name": "request",
+      "type": {
+        "default": null,
+        "description": "The request being ruled on, by the reference the household list names it with:\nthe request service's own number (`42`), or `tv-<n>`, `movies-<n>`, `music-<n>` or\n`books-<n>` for an ask the core keeps.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "reason",
+      "type": {
+        "default": null,
+        "description": "Why a request is being turned down, or why a service was chosen to fill a\ncapability.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

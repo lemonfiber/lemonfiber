@@ -1,0 +1,59 @@
+{
+  "api_version": 1,
+  "data": {
+    "applied": [],
+    "changelog": {
+      "releases": [
+        {
+          "delivers": "Plugins — what the bundled stack can do, and where a plugin comes from",
+          "patches": null,
+          "released_on": "2026-10-08",
+          "user_facing": true,
+          "version": "0.17.0",
+          "withdrawn": null
+        },
+        {
+          "delivers": "Plugins — what one is, installing one, and what that leaves readable",
+          "patches": null,
+          "released_on": "2026-09-24",
+          "user_facing": true,
+          "version": "0.16.0",
+          "withdrawn": null
+        }
+      ],
+      "requirements": {},
+      "running": null,
+      "state": "pending"
+    },
+    "changes": [],
+    "confirmed": false,
+    "in_flight": [],
+    "moves": [
+      {
+        "plugin": "jellyfin",
+        "service": "jellyfin"
+      },
+      {
+        "plugin": "prowlarr",
+        "service": "prowlarr"
+      },
+      {
+        "plugin": "qbittorrent",
+        "service": "qbittorrent"
+      },
+      {
+        "plugin": "radarr",
+        "service": "radarr"
+      },
+      {
+        "plugin": "sonarr",
+        "service": "sonarr"
+      }
+    ],
+    "offer": "d0a65676",
+    "rehearsed": false,
+    "stack_edits": [],
+    "state": "current"
+  },
+  "kind": "update"
+}

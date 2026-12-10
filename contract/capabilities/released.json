@@ -122,6 +122,7 @@
         "apply_music_format",
         "carry",
         "catalogued",
+        "custom_formats",
         "cutoff_unmet",
         "download_clients",
         "downloading",
@@ -138,6 +139,7 @@
         "item_queue",
         "library",
         "lookup",
+        "matched",
         "probe_releases",
         "quality_profiles",
         "queue",
@@ -145,6 +147,7 @@
         "register_download_client",
         "register_root_folder",
         "remove",
+        "remove_custom_format",
         "request",
         "root_folders",
         "search",
@@ -166,6 +169,7 @@
         "allow_origins",
         "allowed_origins",
         "answers_to",
+        "approve_code",
         "astray",
         "channels",
         "dated",
@@ -232,6 +236,7 @@
         "applied",
         "apply",
         "edited",
+        "intended",
         "reapply"
       ]
     },
@@ -299,6 +304,15 @@
     },
     "subtitles.fetch": {
       "1": [
+        "fetch",
+        "flag",
+        "forget",
+        "held_languages",
+        "languages",
+        "missing",
+        "placed",
+        "providers",
+        "use_providers",
         "watch",
         "watching"
       ]
