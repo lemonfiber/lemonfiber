@@ -1,6 +1,6 @@
 use super::refusing::refused;
 use super::{
-    carried, not_taught_yet, unsettled, verdict, Asked, Rehearsal, A_PASSWORD_IS_TYPED,
+    carried, not_taught_yet, verdict, Asked, Rehearsal, A_PASSWORD_IS_TYPED,
     A_RECORDING_IS_THE_RUN, A_SEARCH_IS_THE_ANSWER, MATERIAL_IS_MATERIAL,
     THE_CHECK_IS_THE_DISRUPTION, THE_WALK_IS_THE_OBSERVATION,
 };
@@ -186,7 +186,9 @@ fn what_cannot_be_rehearsed_is_told_from_the_read_beside_it() {
         (Command::Walkthrough { item: None }, true),
         (Command::Companion(crate::companion::Asked::Pair), true),
         (
-            Command::Companion(crate::companion::Asked::Certificate { confirm: true }),
+            Command::Companion(crate::companion::Asked::certificate(Some(
+                "00000000".to_owned(),
+            ))),
             false,
         ),
         (bundling(false), false),
@@ -589,7 +591,9 @@ fn taught_to_report() -> Vec<Command> {
 /// way in.
 fn answering_twice() -> Vec<Command> {
     vec![
-        Command::Companion(crate::companion::Asked::Certificate { confirm: true }),
+        Command::Companion(crate::companion::Asked::certificate(Some(
+            "00000000".to_owned(),
+        ))),
         Command::Migrate(MigrateAction::Act {
             mode: crate::migration::mode::Mode::Adopt,
             confirmed: true,
@@ -756,40 +760,4 @@ fn an_outcome_is_said_as_a_rehearsal_only_where_one_can_be() {
 
 mod carrying;
 mod keyed;
-
-/// Only what needs no stack, and what the web surface asks for itself, is carried out
-/// without what `dispatch` settles about a stack first.
-#[test]
-fn only_what_needs_no_stack_skips_the_settling() {
-    let skipping: Vec<String> = every_verdict()
-        .into_iter()
-        .filter(|(command, _)| unsettled(command))
-        .map(|(command, _)| format!("{command:?}"))
-        .collect();
-    assert!(
-        skipping.iter().all(|named| named.starts_with("Authoring(")
-            || named.starts_with("Admission(")
-            || named.starts_with("Surface(")),
-        "{skipping:?}"
-    );
-    assert_eq!(skipping.len(), 20, "{skipping:?}");
-}
-
-/// A read a stream polls settles nothing, and is asked as the route asking it is.
-#[test]
-fn a_polled_read_settles_nothing_and_is_asked_as_its_route_is() {
-    for polled in crate::app::command::polling::tests::every_polled() {
-        let route = polled.clone().twin();
-        let polling = Command::Surface(Surfacing::Polled(polled));
-        assert!(unsettled(&polling), "{polling:?}");
-        assert!(!unsettled(&route), "{route:?}");
-        let (poll, read) = (polling.asked(), route.asked());
-        assert!(
-            poll.named == read.named
-                && poll.rehearsal == read.rehearsal
-                && poll.disturbs == read.disturbs
-                && poll.answers == read.answers,
-            "{polling:?}"
-        );
-    }
-}
+mod settling;

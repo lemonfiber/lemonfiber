@@ -81,7 +81,7 @@ async fn routes(seen: &mut Seen) -> Option<()> {
     surface.live().refresh(&dashboard).await;
     seen.answered(surface.heard().await);
     seen.answered(surface.resumed("0-0").await);
-    let replacing = Command::Companion(Paired::Certificate { confirm: false });
+    let replacing = Command::Companion(Paired::certificate(None));
     let replaced = dispatch(replacing, &surface.world().ctx).await;
     seen.dispatched(
         surface.world(),

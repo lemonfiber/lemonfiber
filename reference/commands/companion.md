@@ -75,16 +75,16 @@ Options:
 ```text
 Replace the certificate the web interface presents to a paired phone.
 
-Every phone paired with this machine refuses it afterwards, as it should for a certificate it was never shown, until it is paired again. So on its own this says that and replaces nothing; `--confirm` replaces it.
+Every phone paired with this machine refuses it afterwards, as it should for a certificate it was never shown, until it is paired again. So on its own this says that, with the offer that answers it, and replaces nothing; `--offer` replaces it once the password asked for is yours.
 
 Usage: lemonfiber companion certificate [OPTIONS]
 
 Options:
-      --confirm
-          Replace it, having been told what replacing it costs
-
       --json
           Print machine-readable output
+
+      --offer <OFFER>
+          The offer the reading named, which is the yes to it
 
       --dry-run
           Say what would happen, and change nothing

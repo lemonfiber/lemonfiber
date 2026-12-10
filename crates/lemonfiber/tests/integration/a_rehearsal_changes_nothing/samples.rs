@@ -8,6 +8,7 @@ use lemonfiber_core::app::{
     QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
     Tracing, Viewing, Waiting,
 };
+use lemonfiber_core::companion;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::instant::Instant;
@@ -232,11 +233,11 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
         ),
         ("news", Command::News),
         // The verb that writes rather than the one refused outright: pairing material is
-        // refused under the flag, and a replacement, confirmed, is what would un-pair
-        // every phone if a rehearsal carried it out.
+        // refused under the flag, and a replacement answering its offer is what would
+        // un-pair every phone if a rehearsal carried it out.
         (
             "companion",
-            Command::Companion(lemonfiber_core::companion::Asked::Certificate { confirm: true }),
+            Command::Companion(companion::Asked::certificate(Some("00000000".to_owned()))),
         ),
         // The revoke rather than the mint, which is refused under the flag: a rehearsed
         // revoke that leaked through would cut a program off its stack.

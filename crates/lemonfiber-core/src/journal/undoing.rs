@@ -250,6 +250,7 @@ impl Change {
             Kind::Ran { service, running } => Action::run(service, !running),
             Kind::Restarted { service } => Action::run(service, true),
             Kind::Certified { service, .. } => Action::unreplaced(service),
+            Kind::Repinned { .. } => Action::Unrepinned,
             Kind::MovedInPlace { service, .. } => Action::unmoved(service),
             Kind::QualitySynced { curator, .. } => Action::unsynced(curator),
             Kind::Unqueued {

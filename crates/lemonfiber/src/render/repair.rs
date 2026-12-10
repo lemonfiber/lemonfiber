@@ -161,6 +161,7 @@ fn restoring(action: &Action) -> String {
             format!("the internal certificate of {service} left as it is")
         }
         Action::Unmoved { service } => format!("{service} left on its plugin"),
+        Action::Unrepinned => "the certificate paired phones pin left as it is".to_owned(),
         Action::Unsynced { curator } => format!("{curator} left as the quality sync left it"),
         Action::Regrab { kind, title, .. } => format!(
             "the dropped release of {} title {title} grabbed again",

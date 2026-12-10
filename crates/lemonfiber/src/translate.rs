@@ -466,10 +466,10 @@ pub(crate) fn pausing(asked: &RawDownloads) -> Command {
 }
 
 /// Which of the two is asked of pairing.
-pub(crate) const fn paired(asked: &RawCompanion) -> Command {
-    Command::Companion(match asked.action {
+pub(crate) fn paired(asked: &RawCompanion) -> Command {
+    Command::Companion(match &asked.action {
         CompanionCommand::Pair => Paired::Pair,
-        CompanionCommand::Certificate { confirm } => Paired::Certificate { confirm },
+        CompanionCommand::Certificate { offer } => Paired::certificate(offer.clone()),
     })
 }
 

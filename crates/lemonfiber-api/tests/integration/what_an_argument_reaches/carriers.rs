@@ -15,6 +15,7 @@ use lemonfiber_core::app::{Diagnosing, Gathering, Restoring, Teardown, Tracing};
 use lemonfiber_core::app::{Inviting, LettingGo};
 use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::bundle::Filenames;
+use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::repair::run::Consent;
@@ -234,6 +235,12 @@ fn carries_offer(command: &Command) -> bool {
         // dropped, nothing could be stopped; kept silently, what stopped is something
         // nobody read the list of.
         Command::Migrate(MigrateAction::Replace { offer }) => offer.as_deref() == Some(OFFER),
+        // And replacing the certificate phones pin, where the offer beside the password
+        // is the only yes: dropped, nothing could be replaced; kept silently, a
+        // replacement nobody read the cost of would lock every paired phone out.
+        Command::Companion(Paired::Certificate { agreement, .. }) => {
+            agreement.as_deref() == Some(OFFER)
+        }
         Command::Settings(settling) => settling::agreed(settling),
         // And a plugin's install, update, removal, proof and run, the same way: the offer is the
         // only yes, so dropped none could act, and kept silently one would act on terms

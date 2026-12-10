@@ -1,10 +1,19 @@
 {
   "api_version": 1,
   "data": {
+    "browsers": "A browser reaching this machine's web interface over this certificate meets a new one, and asks whether to trust it.",
+    "compare": "UQEN-VAUM-7FUP-7XSS",
     "consequence": "Every phone paired with this machine refuses it from then on, as it should for a certificate it was never shown, until it is paired again with new material.",
+    "device_keys": [],
     "fingerprint": "c4c8d978178c10e291af6f97a4f9759fc1c2923f4416ec3f3aa28b1652235b9d",
+    "offer": "c2d3b1eb",
+    "pairing": null,
+    "push_endpoints": [
+      "a-phone"
+    ],
     "rehearsed": false,
-    "replaced": false
+    "replaced": false,
+    "unpaired": null
   },
   "kind": "certificate"
 }

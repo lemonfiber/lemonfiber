@@ -159,16 +159,18 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 ///
 /// On a repair, a restore and a removal it sits beside a `confirm` that can stand in
 /// for it where nothing needs naming. On letting a download go, on reclaiming room, on
-/// replacing a setup, on choosing what fills a capability, on changing a setting and on
-/// installing, updating and removing a plugin there is no `confirm` at all — see
-/// [`TAKES_AGREEMENT`], which leaves all of them out — so the name of the offer is the
-/// only way to say yes. That is the point of it there: a blanket yes to a removal would
-/// be agreement from somebody who had not read what would go, one to a replacement from
-/// somebody who had not read what would stop, one to a choice from somebody who had not
-/// read what it would leave unfilled, one to a change of setting from somebody who had
-/// not read what it restarts, one to an install from somebody who had not read what a
-/// stranger's manifest would write, and one to a start from somebody who had not read
-/// what it would install.
+/// replacing a setup or the certificate phones pin, on choosing what fills a
+/// capability, on changing a setting and on installing, updating and removing a plugin
+/// there is no `confirm` at all — see [`TAKES_AGREEMENT`], which leaves all of them out
+/// — so the name of the offer is the only way to say yes. That is the point of it
+/// there: a blanket yes to a removal would be agreement from somebody who had not read
+/// what would go, one to a replacement from somebody who had not read what would stop,
+/// one to a choice from somebody who had not read what it would leave unfilled, one to
+/// a change of setting from somebody who had not read what it restarts, one to an
+/// install from somebody who had not read what a stranger's manifest would write, one
+/// to a start from somebody who had not read what it would install, and one to
+/// replacing the certificate phones pin from somebody who had not read which phones it
+/// locks out.
 ///
 /// The actions a key may call and rehearse take one too, and there it is optional: a
 /// program on a schedule calls them without one and is answered as before, and one that
@@ -198,9 +200,17 @@ pub const TAKES_CONSENT: &[&str] = &[
     "plugin-run",
     "credentials-revoke",
     "internal-certificate-replace",
+    "companion-certificate",
     "settings-set",
     "settings-clear",
 ];
+
+/// The action whose command carries the operator password, given again with its yes.
+///
+/// Replacing the certificate paired phones pin locks every one of them out until it is
+/// paired again, so its yes is the offer it was read with and the password together,
+/// and the password is counted against where the request came from as a sign-in is.
+pub const TAKES_PASSWORD: &[&str] = &["companion-certificate"];
 
 /// The action whose command carries which completed download it is about.
 ///

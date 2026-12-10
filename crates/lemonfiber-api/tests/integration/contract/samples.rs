@@ -324,9 +324,16 @@ fn serving() -> Vec<Outcome> {
         Outcome::Pairing(a_pairing()),
         Outcome::Certificate(lemonfiber_core::companion::Replacement {
             rehearsed: false,
-            replaced: false,
+            replaced: true,
             fingerprint: Some("ab".repeat(32)),
+            compare: Some(lemonfiber_core::companion::comparable(&"ab".repeat(32))),
             consequence: "Every paired phone refuses this machine until paired again.".to_owned(),
+            browsers: "A browser reaching this machine meets a new certificate.".to_owned(),
+            device_keys: Some(vec!["pixel".to_owned()]),
+            push_endpoints: Some(vec!["phone".to_owned()]),
+            offer: Some("1a2b3c4d".to_owned()),
+            pairing: Some(a_pairing()),
+            unpaired: Some("nothing reaches it".to_owned()),
         }),
         // Carrying its caution rather than leaving it out, so the optional half
         // of the shape is compared too.

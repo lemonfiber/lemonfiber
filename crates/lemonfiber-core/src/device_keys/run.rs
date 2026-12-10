@@ -105,15 +105,10 @@ pub async fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
             attestation,
             from,
         } => {
-            let now = ctx.seams.clock.now();
-            let password = ctx.asking.secret(crate::app::admitting::PASSWORD);
-            match crate::app::admitting::proves_the_operator(ctx, &password, from, now).await {
-                Ok(true) => register(ctx, &name, &public_key, attestation.as_ref())
-                    .await
-                    .map(Outcome::DeviceKey),
-                Ok(false) => Err(crate::app::admitting::not_the_password()),
-                Err(left) => Err(crate::app::admitting::Caller::held(left)),
-            }
+            crate::app::admitting::operator_proven(ctx, from).await?;
+            register(ctx, &name, &public_key, attestation.as_ref())
+                .await
+                .map(Outcome::DeviceKey)
         }
         Asked::List => list(ctx).await.map(Outcome::DeviceKeys),
         Asked::Revoke { name } => {
@@ -136,6 +131,19 @@ pub async fn list(ctx: &Ctx) -> Result<Listing, Box<Problem>> {
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
     let kept = changed(ctx, &path, |_, kept| Ok(kept.clone())).await?;
     Ok(listed(&kept, None))
+}
+
+/// The names of the device keys the record holds unrevoked, read without sweeping or
+/// writing it; nothing where there is no record to read.
+pub(crate) fn standing_names(ctx: &Ctx) -> Option<Vec<String>> {
+    let kept: Kept = crate::settings::kept::read(&at(ctx)?).ok()?;
+    Some(
+        kept.keys
+            .into_iter()
+            .filter(|record| !record.is_revoked())
+            .map(|record| record.name)
+            .collect(),
+    )
 }
 
 /// Revoke the active device key holding `name`, or say what revoking it would come to.

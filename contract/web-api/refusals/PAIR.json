@@ -1,0 +1,7 @@
+{
+  "PAIR-6": {
+    "name": "CERTIFICATE_MOVED",
+    "status": 400,
+    "description": "Raised when the certificate phones pin changed since its replacement was read."
+  }
+}
