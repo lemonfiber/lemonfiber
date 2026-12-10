@@ -483,6 +483,17 @@ fn a_device_key_is_named_as_a_key_is() {
 }
 
 #[test]
+fn a_replaced_pinned_certificate_is_named_as_what_it_replaced() {
+    let replaced = Change {
+        at: Instant::EPOCH,
+        operation: "companion-certificate".to_owned(),
+        target: "the certificate paired phones pin".to_owned(),
+        kind: Kind::Repinned { previous: None },
+    };
+    assert_eq!(described(&replaced), "the certificate paired phones pin");
+}
+
+#[test]
 fn a_grant_is_named_by_its_plugin_and_credential() {
     assert_eq!(
         described(&Change {

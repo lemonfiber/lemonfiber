@@ -44,6 +44,7 @@ fn a_key_is_left_standing_and_named() {
             },
             "the internal certificate of jellyfin",
         ),
+        (Action::Unrepinned, "the certificate paired phones pin"),
         (
             Action::Unmoved {
                 service: "decline".to_owned(),
