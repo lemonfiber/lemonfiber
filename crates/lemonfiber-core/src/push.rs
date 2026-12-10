@@ -1,10 +1,13 @@
-//! The phones that asked to be woken when this stack has something to say.
+//! The phones and browsers that asked to be woken when this stack has something to say.
 //!
 //! A phone that cannot hold the stream while it is closed registers an endpoint its
-//! `UnifiedPush` distributor gave it, with a `WebPush` key pair it made. On every alert's onset
-//! and resolution the core sends that endpoint a message encrypted to the phone, saying only
-//! that the stack has something to say. The phone then reads the stream itself, so the
-//! distributor learns when a stack spoke and never what it said.
+//! `UnifiedPush` distributor gave it, with a `WebPush` key pair it made; a browser registers
+//! the subscription its vendor's push service gave it, which only the operator's
+//! `LEMONFIBER_BROWSER_PUSH` lets through. On every alert's onset and resolution the core
+//! sends that endpoint a message encrypted to it and signed with the stack's own key pair,
+//! saying only that the stack has something to say and the id it confirms the wake by. The
+//! phone or the browser then reads what that wake was sent to say from the stack itself, so
+//! the push service learns when a stack spoke and never what it said.
 //!
 //! **The record holds a secret.** `auth` is kept private beside the configuration, and is
 //! never answered with, journaled or printed.
@@ -16,26 +19,69 @@
 pub mod run;
 mod sealing;
 pub(crate) mod telling;
+mod vapid;
 mod waking;
 pub(crate) mod woken;
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::codes::push::{
-    NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN, PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
+    BROWSER_PUSH_OFF, NOT_A_PUSH_NAME, NO_WAKE_TO_READ, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN,
+    PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
 };
 use crate::error::Code;
 
 pub(crate) use crate::config::paths::PUSH_ENDPOINTS as FILE;
 
-/// Every refusal registering, listing or removing a push endpoint answers with.
-pub const REFUSALS: [Code; 5] = [
+/// Every refusal registering, listing or removing a push endpoint, or reading a wake,
+/// answers with.
+pub const REFUSALS: [Code; 7] = [
     NOT_A_PUSH_NAME,
     PUSH_NAME_TAKEN,
     PUSH_NOT_HTTPS,
     PUSH_KEYS_UNREADABLE,
     PUSH_NOT_REGISTERED,
+    BROWSER_PUSH_OFF,
+    NO_WAKE_TO_READ,
 ];
+
+/// The domains the push services browser vendors run are under: a wake sent through one
+/// leaves the self-hosted posture through that vendor.
+pub const BROWSER_VENDORS: [&str; 4] = [
+    "fcm.googleapis.com",
+    "push.services.mozilla.com",
+    "push.apple.com",
+    "notify.windows.com",
+];
+
+/// Whether `endpoint` is reached through a push service a browser vendor runs: its host,
+/// lower-cased by the parser and read without a trailing dot, is a vendor's domain or a
+/// name under one.
+#[must_use]
+pub fn is_a_browsers(endpoint: &str) -> bool {
+    let host = host_of(endpoint);
+    let host = host.trim_end_matches('.');
+    BROWSER_VENDORS.iter().any(|vendor| {
+        host.strip_suffix(vendor)
+            .is_some_and(|under| under.is_empty() || under.ends_with('.'))
+    })
+}
+
+/// The host an `https` endpoint is registered at, where it is reached by an ASCII name:
+/// never an IP address, an internationalised label or an empty one, a trailing dot's
+/// among them. The parser has already lower-cased it.
+#[must_use]
+pub(crate) fn named_host(endpoint: &str) -> Option<String> {
+    let url = url::Url::parse(endpoint)
+        .ok()
+        .filter(|url| url.scheme() == "https")?;
+    let Some(url::Host::Domain(host)) = url.host() else {
+        return None;
+    };
+    host.split('.')
+        .all(|label| !label.is_empty() && !label.starts_with("xn--"))
+        .then(|| host.to_owned())
+}
 
 /// How many bytes of the SHA-256 of an address its fingerprint is: sixteen hexadecimal
 /// digits.
@@ -78,9 +124,10 @@ pub struct Record {
     /// When it was registered.
     #[serde(deserialize_with = "crate::instant::kept")]
     pub registered: crate::instant::Instant,
-    /// How many messages it is owed, at most as many alerts as a returning stream replays.
-    #[serde(default)]
-    pub owed: usize,
+    /// What each message it is owed is to say, oldest first, at most as many as a
+    /// returning stream replays alerts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owing: Vec<Saying>,
     /// The member whose own phone it is, by their account's id; the operator's where none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
@@ -96,6 +143,31 @@ pub struct Record {
     /// When the phone last confirmed a wake, in seconds since the Unix epoch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proven: Option<u64>,
+    /// What each wake sent to it said, newest last, by the id it carried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<Said>,
+}
+
+/// What one wake is to say, in the words every other delivery of the same news carries.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Saying {
+    /// What it is titled with.
+    pub title: String,
+    /// What it says.
+    pub says: String,
+}
+
+/// What one wake said, by the id it carried, and when it was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Said {
+    /// The id the wake carried.
+    pub id: String,
+    /// What it was titled with.
+    pub title: String,
+    /// What it said.
+    pub says: String,
+    /// When it was sent, in seconds since the Unix epoch.
+    pub at: u64,
 }
 
 /// Every endpoint this machine keeps, and which alerts have woken them.
@@ -122,8 +194,33 @@ pub struct Registered {
     pub fingerprint: String,
     /// When it was registered.
     pub registered: crate::instant::Instant,
+    /// What waking it costs, where it is reached through a push service a browser vendor
+    /// runs.
+    pub note: Option<String>,
     /// Whether this was a rehearsal: what registering would come to, with nothing kept.
     pub rehearsed: bool,
+}
+
+/// The public half of the key pair every wake this stack sends is signed with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "PushKey")]
+pub struct PushKey {
+    /// An uncompressed P-256 point, in base64url, as a browser subscribes with it.
+    pub public_key: String,
+}
+
+/// What one wake was sent to say.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "WakeReport")]
+pub struct Wake {
+    /// The id the wake carried.
+    pub id: String,
+    /// What it was titled with.
+    pub title: String,
+    /// What it said, in the words every other delivery of the same news carries.
+    pub says: String,
+    /// When it was sent.
+    pub sent: crate::instant::Instant,
 }
 
 /// One push endpoint as the listing shows it.

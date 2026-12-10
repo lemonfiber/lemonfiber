@@ -1,3 +1,4 @@
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, Purpose, Secret, State};
 use lemonfiber_fixtures::ports::Chance;
@@ -256,6 +257,7 @@ fn a_push_endpoint_registered_says_it_is_woken_or_would_be() {
         host: "push.example".to_owned(),
         fingerprint: "f7a263f8786e9f95".to_owned(),
         registered: Instant::from_seconds(1_794_009_600),
+        note: None,
         rehearsed: false,
     };
     let said = super::pushed(&report).text();
@@ -264,8 +266,40 @@ fn a_push_endpoint_registered_says_it_is_woken_or_would_be() {
         "{said}"
     );
     report.rehearsed = true;
+    report.note = Some("It leaves the self-hosted posture.".to_owned());
     let said = super::pushed(&report).text();
     assert!(said.contains("Registering would"), "{said}");
+    assert!(
+        said.contains("It leaves the self-hosted posture."),
+        "{said}"
+    );
+}
+
+#[test]
+fn the_key_a_browser_subscribes_with_and_what_a_wake_said_are_printed() {
+    let key = Outcome::PushKey(lemonfiber_core::push::PushKey {
+        public_key: "BEl62iUY".to_owned(),
+    });
+    let wake = Outcome::Wake(lemonfiber_core::push::Wake {
+        id: "w1".to_owned(),
+        title: "lemonfiber".to_owned(),
+        says: "Sonarr stopped answering".to_owned(),
+        sent: Instant::from_seconds(1_794_009_600),
+    });
+
+    assert!(super::waking(&key).text().contains("BEl62iUY"));
+    assert!(super::waking(&wake)
+        .text()
+        .contains("lemonfiber: Sonarr stopped answering"));
+    let registered = Outcome::PushEndpoint(lemonfiber_core::push::Registered {
+        name: "pixel".to_owned(),
+        host: "push.example".to_owned(),
+        fingerprint: "f7a263f8786e9f95".to_owned(),
+        registered: Instant::from_seconds(1_794_009_600),
+        note: None,
+        rehearsed: false,
+    });
+    assert!(super::waking(&registered).text().is_empty());
 }
 
 #[test]

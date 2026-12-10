@@ -10,6 +10,7 @@ use super::{kept, named, Secrets, Settings, Source};
 use crate::config::store::Failure;
 use crate::credential::fingerprint;
 
+mod browser_push;
 mod changing;
 mod choosing;
 mod credentials;

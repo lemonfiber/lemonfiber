@@ -6,11 +6,13 @@
 # flag `schtasks` reads, not a word, and so it stays where JSON escapes its quotes.
 # A run of quoted two-letter codes is a list of ISO 639-1 languages: `"ba", "be"` names
 # Bashkir and Belarusian.
+# A public key in JSON is base64url, whose letters are not words: `"public_key": "BH_…"`.
 extend-ignore-re = [
     "\\[[a-z]\\][a-zA-Z]+",
     "\\b[0-9a-f]*[0-9][0-9a-f]*\\b",
     "\"/[A-Z]+\\\\?\"",
     "(\"[a-z]{2}\",\\s*){4,}",
+    "\"public_key\": \"[A-Za-z0-9_-]+\"",
 ]
 
 [default.extend-words]

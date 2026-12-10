@@ -16,7 +16,7 @@ use crate::model::{
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
-use super::{fences, legacy, restarting, Resolved};
+use super::{fences, legacy, own, restarting, Resolved};
 
 pub(super) const REFUSING: writing::Refusing = writing::Refusing {
     moved: SETTINGS_MOVED,
@@ -275,6 +275,10 @@ fn fallback(setting: &str, readers: &Readers) -> SettingDefault {
 fn consequence(ctx: &Ctx, setting: &str, value: Option<&str>) -> Option<String> {
     if setting == crate::plex_link::SETTING {
         return crate::plex_link::consequence(value);
+    }
+    if setting == own::BROWSER_PUSH {
+        return (value.and_then(|value| own::switched(setting, value).ok()) == Some(true))
+            .then(|| own::BROWSER_PUSH_NOTE.to_owned());
     }
     if crate::outbound::behalf::switched(setting).is_some() {
         let register = crate::app::plugins::read(ctx).ok()?;

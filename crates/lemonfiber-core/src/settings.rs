@@ -23,7 +23,9 @@ pub(crate) use files::{text, written};
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
 pub(crate) use restarting::{restarted, running};
 pub(crate) use secrets::keyed::UNMATCHED;
-pub(crate) use secrets::{dropped, filed, kept, keyed_at, lapsing, Keeping, Secrets, Source};
+pub(crate) use secrets::{
+    dropped, filed, kept, keyed_at, lapsing, waking_key, Keeping, Secrets, Source,
+};
 pub(crate) use store::Settings;
 pub(crate) use view::Stores;
 pub(crate) use waiting::held_back;
@@ -114,6 +116,15 @@ pub(crate) fn quality_prune(ctx: &Ctx) -> bool {
         .value(own::QUALITY_PRUNE)
         .and_then(|value| own::switched(own::QUALITY_PRUNE, value).ok())
         .unwrap_or(own::DEFAULT_QUALITY_PRUNE)
+}
+
+/// Whether a browser may be woken through its vendor's push service: as recorded, or off
+/// where nothing is or what is recorded is neither on nor off.
+pub(crate) fn browser_push(ctx: &Ctx) -> bool {
+    recorded::Recorded::of(ctx)
+        .value(own::BROWSER_PUSH)
+        .and_then(|value| own::switched(own::BROWSER_PUSH, value).ok())
+        .unwrap_or(own::DEFAULT_BROWSER_PUSH)
 }
 
 /// The household's subtitle language profile: the codes recorded, in their order, or none

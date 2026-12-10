@@ -30,7 +30,7 @@ pub const HOUSEHOLD_TITLE: &str = "The house";
 
 /// What a message of `kind` is titled with: the house's own name for itself where it goes
 /// to a member, and the product's where it goes to the operator.
-const fn titled(kind: Notification) -> &'static str {
+pub(crate) const fn titled(kind: Notification) -> &'static str {
     match kind {
         Notification::Ready => HOUSEHOLD_TITLE,
         Notification::Problem

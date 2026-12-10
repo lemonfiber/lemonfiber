@@ -270,7 +270,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::DeviceKey(report) => keys::registered(report),
         Outcome::DeviceKeys(report) => keys::devices(report),
         Outcome::PushEndpoint(report) => keys::pushed(report),
-        Outcome::PushEndpoints(report) => keys::pushes(report),
+        Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => keys::waking(outcome),
         Outcome::Notify(report) => notifying::backends(report),
         Outcome::NotifyMine(report) => notifying::mine(report),
         Outcome::Removal(report) => removal::removal(report),

@@ -221,7 +221,7 @@ fn failures(ctx: &Ctx) -> usize {
 fn owed(ctx: &Ctx) -> Vec<usize> {
     super::at(ctx)
         .and_then(|path| super::read(&path).ok())
-        .map(|kept| kept.endpoints.iter().map(|one| one.owed).collect())
+        .map(|kept| kept.endpoints.iter().map(|one| one.owing.len()).collect())
         .unwrap_or_default()
 }
 
@@ -262,6 +262,10 @@ async fn each_onset_and_resolution_is_sent_once_to_every_endpoint() {
             .headers
             .iter()
             .any(|(name, value)| name == "Content-Encoding" && value == "aes128gcm")
+            && request
+                .headers
+                .iter()
+                .any(|(name, value)| name == "Authorization" && value.starts_with("vapid t="))
             && !octets.is_empty()
             && !String::from_utf8_lossy(octets).contains("service")
     }));
@@ -421,7 +425,13 @@ async fn what_is_owed_is_delivered_by_the_next_run() {
     let written = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
         kept.told = Some(Vec::new());
         for one in &mut kept.endpoints {
-            one.owed = 2;
+            one.owing = vec![
+                crate::push::Saying {
+                    title: "lemonfiber".to_owned(),
+                    says: "Something stopped".to_owned(),
+                };
+                2
+            ];
         }
         Ok(())
     });
@@ -586,5 +596,6 @@ fn removing_one_endpoint_of_two_keeps_what_was_sent() {
     assert_eq!(names(&ctx), ["tablet"]);
 }
 
+mod browsers;
 mod owning;
 mod telling;
