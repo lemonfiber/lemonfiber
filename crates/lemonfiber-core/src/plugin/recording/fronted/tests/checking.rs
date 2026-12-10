@@ -7,6 +7,7 @@ use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
 use super::{answering, engine, recorded, source, written, FRONTED, PROVED, WATCH};
+use crate::plugin::recording::written::ANSWERED_AGAIN;
 use crate::plugin::recording::{record, Recorded, Recorder, Retaking, Took};
 use crate::ports::http::Http;
 
@@ -129,7 +130,16 @@ async fn a_check_names_what_differs_what_is_missing_and_what_no_case_asks_and_wr
     ];
     expected.resize(written().len(), Took::Reproduced);
     expected.push(Took::Unasked);
-    assert_eq!(outcomes(&read), expected);
+    let mut said = outcomes(&read);
+    for took in &mut said {
+        if let Took::Unreproduced { why } = took {
+            if let Some((parting, again)) = why.split_once(&format!("; {ANSWERED_AGAIN} ")) {
+                assert!(again.ends_with(": \"null\""), "{again}");
+                *why = parting.to_owned();
+            }
+        }
+    }
+    assert_eq!(said, expected);
     assert_eq!(std::fs::read_to_string(&watch).unwrap_or_default(), changed);
     assert!(!at.join(PROVED).exists());
     assert!(at.join(STRAY).exists());

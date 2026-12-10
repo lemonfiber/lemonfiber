@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use super::{checked, unsettled, Varying};
+use super::{checked, unsettled, Varying, ANSWERED_AGAIN};
 use crate::plugin::recorded::{Answer, Asked, Of, Recording};
 use crate::plugin::recording::Took;
 
@@ -192,10 +192,84 @@ fn why(took: Took) -> String {
     }
 }
 
+/// Where holding `took` was refused, without what the answer taken again is.
+fn parting(took: Took) -> String {
+    let why = why(took);
+    why.split_once(&format!("; {ANSWERED_AGAIN}"))
+        .map_or_else(|| why.clone(), |(parting, _)| parting.to_owned())
+}
+
+/// A recording of `/identity` answering `status` with `content_type`, and `json` or, where
+/// there is none, a body beginning `text`.
+fn typed(status: u16, content_type: &str, json: Option<Value>, text: &str) -> Recording {
+    let mut recording = answered_with(status, Value::Null);
+    if let Of::Request { response, .. } = &mut recording.of {
+        response
+            .headers
+            .insert("content-type".to_owned(), content_type.to_owned());
+        response.body_starts_with = json.is_none().then(|| text.to_owned());
+        response.json = json;
+    }
+    recording
+}
+
+/// Why holding a recording answering 200 `[]` to `taken` was refused.
+fn refused_by(taken: &Recording) -> String {
+    let held = crate::plugin::rendered(&identity(json!([]))).unwrap_or_default();
+    why(checked(
+        "identity.json",
+        Some(&held),
+        taken,
+        false,
+        Varying::declared(&BTreeMap::new()),
+    ))
+}
+
+#[test]
+fn a_refusal_says_the_status_content_type_and_body_of_the_answer_taken_again() {
+    let problem = json!({ "type": "about:blank", "title": "Bad Gateway", "status": 502 });
+    let said = refused_by(&typed(502, "application/problem+json", Some(problem), ""));
+    assert!(
+        said.ends_with(
+            "; the answer taken again is 502 \"application/problem+json\": \
+             {\"status\":502,\"title\":\"Bad Gateway\",\"type\":\"about:blank\"}"
+        ),
+        "{said}"
+    );
+    let said = refused_by(&typed(
+        500,
+        "text/html",
+        None,
+        "<h1>Upstream unreachable</h1>",
+    ));
+    assert!(
+        said.ends_with(
+            "; the answer taken again is 500 \"text/html\": \"<h1>Upstream unreachable</h1>\""
+        ),
+        "{said}"
+    );
+}
+
+#[test]
+fn the_answer_taken_again_shows_no_credential() {
+    let token = "Zq81-taken-token-value";
+    let said = refused_by(&typed(
+        401,
+        "application/json",
+        Some(json!({ "MediaContainer": { "PlexOnlineToken": token } })),
+        "",
+    ));
+    assert!(!said.contains(token), "{said}");
+    assert!(
+        said.ends_with(": {\"MediaContainer\":\"(set, not shown)\"}"),
+        "{said}"
+    );
+}
+
 #[test]
 fn a_refusal_names_the_first_place_the_recording_parts_and_both_values() {
     assert_eq!(
-        why(held_to(
+        parting(held_to(
             &answering(FIRST, "1.43.4"),
             answering(SECOND, "1.43.5"),
             &[(PLACE, "[0-9a-f]{40}")],
@@ -204,7 +278,7 @@ fn a_refusal_names_the_first_place_the_recording_parts_and_both_values() {
          it holds \"1.43.4\" where the answer taken again holds \"1.43.5\""
     );
     assert_eq!(
-        why(held_to(
+        parting(held_to(
             &answering(FIRST, "1.43.4"),
             json!({ "MediaContainer": { "machineIdentifier": FIRST } }),
             &[],
@@ -227,7 +301,7 @@ fn a_refusal_names_the_first_place_the_recording_parts_and_both_values() {
 #[test]
 fn a_place_out_of_its_declared_shape_is_named_with_both_values() {
     assert_eq!(
-        why(held_to(
+        parting(held_to(
             &answering(FIRST, "1.43.4"),
             answering("946d83ff", "1.43.4"),
             &[(PLACE, "[0-9a-f]{40}")],
@@ -238,7 +312,7 @@ fn a_place_out_of_its_declared_shape_is_named_with_both_values() {
          answer taken again holds \"946d83ff\""
     );
     assert_eq!(
-        why(held_to(
+        parting(held_to(
             &answering(FIRST, "1.43.4"),
             json!({ "MediaContainer": { "version": "1.43.4" } }),
             &[(PLACE, "[0-9a-f]{40}")],
@@ -253,7 +327,7 @@ fn a_place_out_of_its_declared_shape_is_named_with_both_values() {
 #[test]
 fn a_refusal_says_where_no_place_can_be_named() {
     assert_eq!(
-        why(household_held_to(
+        parting(household_held_to(
             200,
             &seen_at(&json!(1_790_000_000)),
             seen_at(&Value::Null),
@@ -262,7 +336,7 @@ fn a_refusal_says_where_no_place_can_be_named() {
          instants at other places"
     );
     assert_eq!(
-        why(checked(
+        parting(checked(
             "identity.json",
             Some("not a recording"),
             &identity(answering(FIRST, "1.43.4")),
@@ -277,7 +351,7 @@ fn a_refusal_says_where_no_place_can_be_named() {
 fn a_refusal_shows_no_credential_the_recording_or_the_answer_holds() {
     let token = "Zq81-held-token-value";
     let other = "Ys72-taken-token-value";
-    let said = why(held_to(
+    let said = parting(held_to(
         &json!({ "MediaContainer": { "PlexOnlineToken": token } }),
         json!({ "MediaContainer": { "PlexOnlineToken": other } }),
         &[],
@@ -288,7 +362,7 @@ fn a_refusal_shows_no_credential_the_recording_or_the_answer_holds() {
          /response/json/MediaContainer/PlexOnlineToken it holds (set, not shown) where the \
          answer taken again holds (set, not shown)"
     );
-    let said = why(held_to(
+    let said = parting(held_to(
         &json!({ "Setting": [{ "id": "PlexOnlineToken", "value": token, "hidden": true }] }),
         json!({ "Setting": [{ "id": "PlexOnlineToken", "value": other, "hidden": true }] }),
         &[],
@@ -333,7 +407,7 @@ fn a_refusal_shows_no_credential_the_recording_or_the_answer_holds() {
 fn a_place_declared_varying_shows_no_credential_out_of_its_shape() {
     let token = "Zq81-held-token-value";
     let other = "Ys72-taken token value";
-    let said = why(held_to(
+    let said = parting(held_to(
         &json!({ "MediaContainer": { "PlexOnlineToken": token } }),
         json!({ "MediaContainer": { "PlexOnlineToken": other } }),
         &[("/MediaContainer/PlexOnlineToken", "[A-Za-z0-9-]+")],
