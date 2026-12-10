@@ -88,6 +88,44 @@ fn an_image_lemonfiber_builds_from_its_own_code_carries_lemonfiber_s_licence_and
 }
 
 #[test]
+fn an_image_the_plugins_organisation_builds_from_its_own_code_carries_lemonfiber_s_licence() {
+    let own = in_service(
+        &in_service(
+            SHIPPED,
+            "flaresolverr",
+            r#"image = "ghcr.io/flaresolverr/flaresolverr""#,
+            r#"image = "ghcr.io/lemonfiber-plugins/flaresolverr""#,
+        ),
+        "flaresolverr",
+        r#"upstream = "https://github.com/FlareSolverr/FlareSolverr""#,
+        r#"upstream = "https://github.com/lemonfiber-plugins/flaresolverr""#,
+    );
+    assert!(messages(&own).iter().any(|m| m.contains(
+        "its image is one lemonfiber builds from its own code, which carries Hippocratic-3.0"
+    )));
+}
+
+#[test]
+fn an_organisation_named_like_lemonfiber_s_is_someone_else_s() {
+    let lookalike = in_service(
+        &in_service(
+            SHIPPED,
+            "flaresolverr",
+            r#"image = "ghcr.io/flaresolverr/flaresolverr""#,
+            r#"image = "ghcr.io/lemonfiber-plugins-fork/flaresolverr""#,
+        ),
+        "flaresolverr",
+        r#"upstream = "https://github.com/FlareSolverr/FlareSolverr""#,
+        r#"upstream = "https://github.com/lemonfiberx/flaresolverr""#,
+    );
+    assert!(
+        !messages(&lookalike).iter().any(|m| m.contains("licence")),
+        "{:?}",
+        messages(&lookalike)
+    );
+}
+
+#[test]
 fn an_image_lemonfiber_builds_from_someone_else_s_code_keeps_its_osi_licence() {
     let built = in_service(
         SHIPPED,

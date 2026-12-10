@@ -68,7 +68,7 @@ const CLAIMABLE: &str = SERVES;
 const SERVING_ALONE: &[&str] = &["library"];
 
 /// Where every first-party plugin's repository lives, before its id.
-const ORIGINS: &str = "https://github.com/lemonfiber/plugin-";
+const ORIGINS: &str = "https://github.com/lemonfiber-plugins/";
 
 /// One arm, as the file pins it.
 #[derive(Debug, Clone, serde::Deserialize)]
