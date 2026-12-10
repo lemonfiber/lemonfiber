@@ -509,6 +509,21 @@ fn what_was_asked_prints_no_key_and_no_address() {
         }
     )
     .contains("pixel"));
+    assert_eq!(
+        format!("{:?}", Asked::Key { owner: None }),
+        "Key { owner: None }"
+    );
+    let reading = format!(
+        "{:?}",
+        Asked::Said {
+            id: "the-wake".to_owned(),
+            owner: Some("ada".to_owned()),
+        }
+    );
+    assert!(
+        reading.contains("ada") && !reading.contains("the-wake"),
+        "{reading}"
+    );
 }
 
 /// A machine keeping no configuration has nowhere to keep an endpoint.

@@ -81,3 +81,14 @@ fn nowhere_to_keep_a_pair_signs_nothing() {
     assert!(matches!(public(&ctx), Err(Failure::Nowhere)));
     assert_eq!(authorisation(&ctx, "https://push.example/a", 0), None);
 }
+
+#[test]
+fn a_kept_pair_that_is_not_a_p256_pair_signs_nothing() {
+    let ctx = machine("vapid-unreadable");
+    let path = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    let kept = serde_json::json!({ "schema": 1, "written_by": "0.0.0", "waking": "bm90IGEga2V5" });
+    assert!(std::fs::write(&path, kept.to_string()).is_ok());
+
+    assert!(matches!(public(&ctx), Err(Failure::Unreadable { .. })));
+    assert_eq!(authorisation(&ctx, "https://push.example/a", 0), None);
+}

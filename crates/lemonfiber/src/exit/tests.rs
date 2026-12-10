@@ -336,6 +336,22 @@ fn a_device_let_in_or_rehearsed_succeeds_and_one_left_out_fails() {
     assert_ne!(approved(false, false), success());
 }
 
+#[test]
+fn the_key_to_subscribe_with_or_what_a_wake_said_succeeds_once_it_arrives() {
+    use lemonfiber_core::push::{PushKey, Wake};
+    let key = PushKey {
+        public_key: "BAkey".to_owned(),
+    };
+    let wake = Wake {
+        id: "the-wake".to_owned(),
+        title: "lemonfiber".to_owned(),
+        says: "Sonarr stopped answering".to_owned(),
+        sent: lemonfiber_core::instant::Instant::EPOCH,
+    };
+    assert_eq!(shown(settled(&Outcome::PushKey(key))), success());
+    assert_eq!(shown(settled(&Outcome::Wake(wake))), success());
+}
+
 mod changes;
 mod questions;
 mod rewiring;

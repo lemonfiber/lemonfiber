@@ -19,14 +19,15 @@ codes! {
         remedy: "Remove that one, or register this one under another name.",
         household: fault,
     }
-    /// Raised when a push endpoint's address is not an `https` address at an ASCII host name.
+    /// Raised when a push endpoint's address is not an `https` address at a host name of plain
+    /// letters, digits and hyphens.
     PUSH_NOT_HTTPS = "PUSH-3" {
         severity: Error,
         status: 400,
         since: "0.18.0",
-        meaning: "A push endpoint is reached over https at an ASCII host name and nothing else, \
-            never an IP address, an internationalised name or one ending in a dot, and the \
-            message names the one that is not.",
+        meaning: "A push endpoint is reached over https at a host name of plain letters, \
+            digits and hyphens and nothing else, never an IP address, an internationalised \
+            name or one ending in a dot, and the message names the one that is not.",
         remedy: "Register the https address the phone's distributor gives.",
         household: fault,
     }

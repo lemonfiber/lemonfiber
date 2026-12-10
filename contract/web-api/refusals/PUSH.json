@@ -12,7 +12,7 @@
   "PUSH-3": {
     "name": "PUSH_NOT_HTTPS",
     "status": 400,
-    "description": "Raised when a push endpoint's address is not an `https` address at an ASCII host name."
+    "description": "Raised when a push endpoint's address is not an `https` address at a host name of plain letters, digits and hyphens."
   },
   "PUSH-4": {
     "name": "PUSH_KEYS_UNREADABLE",
