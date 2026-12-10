@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How much a reading can be relied on.",
+  "oneOf": [
+    {
+      "description": "Read off a local disk, so it is true as of now.",
+      "type": "object",
+      "properties": {
+        "as": {
+          "type": "string",
+          "const": "live"
+        }
+      },
+      "required": [
+        "as"
+      ]
+    },
+    {
+      "description": "Read across a network share, which answers with what it was last told —\ncarrying the moment it was taken, so a figure nobody can refresh is at least\ndated.",
+      "type": "object",
+      "properties": {
+        "as": {
+          "type": "string",
+          "const": "as_of"
+        },
+        "at": {
+          "$ref": "Instant.json"
+        }
+      },
+      "required": [
+        "as",
+        "at"
+      ]
+    }
+  ]
+}

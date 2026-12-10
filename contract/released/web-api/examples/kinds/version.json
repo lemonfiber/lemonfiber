@@ -1,0 +1,36 @@
+{
+  "api_version": 1,
+  "data": {
+    "attestation_status": 1791857382,
+    "binary": "0.18.0",
+    "changelog": {
+      "releases": [
+        {
+          "delivers": "Plugins — what the bundled stack can do, and where a plugin comes from",
+          "patches": null,
+          "released_on": "2026-10-08",
+          "user_facing": true,
+          "version": "0.17.0",
+          "withdrawn": null
+        },
+        {
+          "delivers": "Plugins — what one is, installing one, and what that leaves readable",
+          "patches": null,
+          "released_on": "2026-09-24",
+          "user_facing": true,
+          "version": "0.16.0",
+          "withdrawn": null
+        }
+      ],
+      "requirements": {},
+      "running": null,
+      "state": "pending"
+    },
+    "compose": "",
+    "stack": "0.18.0",
+    "supported_schema": [
+      1
+    ]
+  },
+  "kind": "version"
+}

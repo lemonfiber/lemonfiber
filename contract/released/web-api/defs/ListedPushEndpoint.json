@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One push endpoint as the listing shows it.",
+  "type": "object",
+  "properties": {
+    "fingerprint": {
+      "description": "The first sixteen lower-case hexadecimal digits of the SHA-256 of that address.",
+      "type": "string"
+    },
+    "host": {
+      "description": "The host the address its distributor gave reaches.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The name it was registered under.",
+      "type": "string"
+    },
+    "registered": {
+      "description": "When it was registered.",
+      "$ref": "Instant.json"
+    }
+  },
+  "required": [
+    "name",
+    "host",
+    "fingerprint",
+    "registered"
+  ]
+}

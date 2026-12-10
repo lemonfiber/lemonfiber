@@ -54,11 +54,6 @@ REGISTRY = (
         ),
     ),
     Generated(
-        recipe="just version",
-        paths=("contract/released/web-api.contract.json",),
-        sources=("justfile",),
-    ),
-    Generated(
         recipe="just released-capabilities",
         paths=("contract/capabilities/released.json",),
         sources=(
