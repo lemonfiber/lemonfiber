@@ -147,6 +147,17 @@ fn a_replaced_certificate_reads_as_its_service() {
     );
 }
 
+/// A replaced certificate paired phones pin reads as replaced.
+#[test]
+fn a_replaced_pinned_certificate_reads_as_replaced() {
+    assert_eq!(
+        did(&crate::journal::Kind::Repinned {
+            previous: Some("a".to_owned()),
+        }),
+        "replaced the certificate paired phones pin"
+    );
+}
+
 /// A quality sync reads as what it recorded, counted.
 #[test]
 fn a_quality_sync_reads_as_what_it_recorded() {

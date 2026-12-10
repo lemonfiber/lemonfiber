@@ -220,3 +220,15 @@ async fn nowhere_to_keep_one_is_refused() {
         Some(NOWHERE)
     );
 }
+
+/// A replacement is reversed by leaving it: the certificate it replaced is not kept.
+#[test]
+fn a_replacement_is_reversed_by_leaving_it() {
+    let replaced = crate::journal::Change {
+        at: crate::instant::Instant::from_seconds(1),
+        operation: super::OPERATION.to_owned(),
+        target: super::PINNED.to_owned(),
+        kind: Kind::Repinned { previous: None },
+    };
+    assert_eq!(replaced.undo().action, crate::journal::Action::Unrepinned);
+}
