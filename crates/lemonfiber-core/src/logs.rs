@@ -46,7 +46,30 @@ pub enum Level {
     Fatal,
 }
 
+/// A line as every file of lines writes it, after the service that said it: the shape a
+/// support bundle's log extract takes, which its redaction is written against.
+#[must_use]
+pub fn attributed(service: &str, line: &str) -> String {
+    format!("{service} | {line}")
+}
+
 impl Level {
+    /// Every severity, least first.
+    pub const ALL: [Self; 6] = [
+        Self::Trace,
+        Self::Debug,
+        Self::Info,
+        Self::Warn,
+        Self::Error,
+        Self::Fatal,
+    ];
+
+    /// The severity a surface's word names, or nothing where it names none.
+    #[must_use]
+    pub fn named(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|level| level.word() == word)
+    }
+
     /// The word a surface shows, in one case so two services agreeing about severity
     /// look like they agree.
     #[must_use]

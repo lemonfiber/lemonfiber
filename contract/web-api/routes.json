@@ -21,6 +21,7 @@
       "invitation",
       "job",
       "lifecycle",
+      "logs-exported",
       "notify-mine",
       "pausing",
       "play",
@@ -346,6 +347,7 @@
       "invitation",
       "job",
       "lifecycle",
+      "logs-exported",
       "notify-mine",
       "pausing",
       "play",
@@ -399,6 +401,7 @@
       "invitation",
       "job",
       "lifecycle",
+      "logs-exported",
       "notify-mine",
       "pausing",
       "play",
@@ -452,6 +455,7 @@
       "invitation",
       "job",
       "lifecycle",
+      "logs-exported",
       "notify-mine",
       "pausing",
       "play",
@@ -849,6 +853,14 @@
     "body": false,
     "kinds": [
       "version"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/walkthrough/offer",
+    "body": false,
+    "kinds": [
+      "walkthrough-offer"
     ]
   },
   {

@@ -160,6 +160,11 @@ fn operating() -> Vec<(&'static str, About, Value)> {
             json!({ "name": MEMBER, "id": HELD }),
         ),
         ("support", Stack, json!({})),
+        (
+            "logs-export",
+            Stack,
+            json!({ "forms": ["library"], "severity": "error" }),
+        ),
         ("restore", Archived, json!({})),
         ("watch", Unmounted, json!({ "forms": ["library"] })),
         (

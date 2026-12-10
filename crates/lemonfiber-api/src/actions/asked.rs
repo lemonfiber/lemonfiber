@@ -20,9 +20,9 @@ pub use takers::{
     TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM,
     TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME,
     TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
-    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING,
+    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -105,6 +105,13 @@ pub struct Arguments {
     pub write: bool,
     /// How many log lines to take from each service.
     pub logs: Option<u32>,
+    /// How many of each service's latest log lines to read, as `GET /api/logs` reads them.
+    pub tail: Option<u32>,
+    /// The least severity a log line declares to be kept: one of the words a log line's
+    /// severity is shown as.
+    pub severity: Option<String>,
+    /// Text a log line contains, regardless of case, to be kept.
+    pub text: Option<String>,
     /// Whether media filenames are shown rather than replaced.
     // Read from a bare word, so published as one.
     #[schemars(with = "bool", extend("default" = false))]
@@ -297,6 +304,9 @@ impl Arguments {
             archive: Some("lemonfiber-full-1700000000.tar.gz".to_owned()),
             at: Some(Instant::from_seconds(1_700_000_000)),
             logs: Some(1),
+            tail: Some(1),
+            severity: Some("error".to_owned()),
+            text: Some("disk".to_owned()),
             reveal: Vec::new(),
             only: Some(Only::One("vpn".to_owned())),
             check: Some("vpn.unprotected".to_owned()),

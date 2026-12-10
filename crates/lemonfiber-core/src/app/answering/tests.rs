@@ -165,7 +165,7 @@ fn dispatched() -> Vec<(Command, Kind)> {
             kind::DASHBOARD,
         ),
         (
-            Command::Surface(Surfacing::Export(crate::app::Exporting {
+            Command::Surface(Surfacing::Export(crate::app::Exporting::Shown {
                 text: String::new(),
                 written: 1,
             })),

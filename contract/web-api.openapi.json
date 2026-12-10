@@ -9127,7 +9127,7 @@
         "description": "Where an export went, or would have gone.",
         "properties": {
           "path": {
-            "description": "The file, named relative to the directory the viewer was run in.",
+            "description": "The file: named relative to the directory the viewer was run in for what a viewer\nshowed, and beneath the stack's directory for the lines the core read.",
             "type": "string"
           },
           "rehearsed": {
@@ -33183,6 +33183,95 @@
         }
       }
     },
+    "/api/actions/logs-export": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "forms": {
+                    "default": [],
+                    "description": "The forms to act on.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "services": {
+                    "default": [],
+                    "description": "The services to act on, leaving the rest of the form alone.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "severity": {
+                    "default": null,
+                    "description": "The least severity a log line declares to be kept: one of the words a log line's\nseverity is shown as.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tail": {
+                    "default": null,
+                    "description": "How many of each service's latest log lines to read, as `GET /api/logs` reads them.",
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "default": null,
+                    "description": "Text a log line contains, regardless of case, to be kept.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/migrate-adopt": {
       "post": {
         "requestBody": {
@@ -37417,6 +37506,9 @@
                       "$ref": "#/components/schemas/kind-lifecycle"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-logs-exported"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-notify-mine"
                     },
                     {
@@ -37598,6 +37690,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-lifecycle"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-logs-exported"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -37783,6 +37878,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-lifecycle"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-logs-exported"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -39423,6 +39521,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-version"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/walkthrough/offer": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-walkthrough-offer"
                 }
               }
             },

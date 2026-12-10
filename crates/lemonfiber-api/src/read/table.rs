@@ -199,6 +199,10 @@ pub const SUBTITLE_LANGUAGES: &str = "/api/subtitles/languages";
 /// When this machine last started, and what the run after it came to.
 pub const BOOT: &str = "/api/boot";
 
+/// The walkthrough worth offering this stack, or what is missing before one is: read,
+/// never started.
+pub const WALKTHROUGH_OFFER: &str = "/api/walkthrough/offer";
+
 /// What the outside watcher sees, beside what each of its monitors covers.
 pub const WATCHER: &str = "/api/watcher";
 
@@ -380,6 +384,7 @@ pub const OFFERED: &[&str] = &[
     SUBTITLES,
     SUBTITLE_LANGUAGES,
     BOOT,
+    WALKTHROUGH_OFFER,
     WATCHER,
     COPYING,
     QUEUE,
@@ -480,6 +485,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
         SUBTITLE_LANGUAGES => Ok(Command::Subtitles(SubtitlesAction::Languages)),
         BOOT => Ok(Command::Boot),
+        WALKTHROUGH_OFFER => Ok(Command::WalkthroughOffer),
         WATCHER => Ok(Command::Watcher),
         COPYING => Ok(Command::Copying),
         QUEUE => Ok(Command::Queue(Queueing::Read)),

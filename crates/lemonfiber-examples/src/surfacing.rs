@@ -55,7 +55,7 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         let answered = dispatch(command, &world.ctx).await;
         seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     }
-    let export = Command::Surface(Surfacing::Export(Exporting {
+    let export = Command::Surface(Surfacing::Export(Exporting::Shown {
         text: "sonarr | Grabbed an episode".to_owned(),
         written: 1,
     }));

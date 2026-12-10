@@ -415,10 +415,12 @@ fn reports() -> Vec<Command> {
     let mut every = always_reported();
     every.extend(taught_to_report());
     every.extend(answering_twice());
-    every.push(Command::Surface(Surfacing::Export(crate::app::Exporting {
-        text: String::new(),
-        written: 1,
-    })));
+    every.push(Command::Surface(Surfacing::Export(
+        crate::app::Exporting::Shown {
+            text: String::new(),
+            written: 1,
+        },
+    )));
     every
 }
 

@@ -1,15 +1,19 @@
-//! What the log viewer shows, redacted as a support bundle is and written beside where
-//! it was run.
+//! What the log viewer shows, or the lines a selection reads, redacted as a support
+//! bundle is and written beside where the viewer was run or beneath the stack's directory.
 
 use std::path::PathBuf;
 
 use serde::Serialize;
 
 use crate::bundle::{prose, residual, Marks, Terms};
-use crate::error::codes::bundle::{BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN};
+use crate::error::codes::bundle::{
+    BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN, NOWHERE_TO_KEEP,
+};
 use crate::error::{Problem, Remedy, State};
+use crate::logs::viewer::Filter;
+use crate::ports::docker::LogQuery;
 
-use super::{Ctx, Exporting};
+use super::{Ctx, Exporting, Selecting};
 
 /// What the export is called where a residual is found in it.
 const EXPORT: &str = "the export";
@@ -18,19 +22,23 @@ const EXPORT: &str = "the export";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "LogsExported")]
 pub struct Exported {
-    /// The file, named relative to the directory the viewer was run in.
+    /// The file: named relative to the directory the viewer was run in for what a viewer
+    /// showed, and beneath the stack's directory for the lines the core read.
     pub path: String,
     /// Whether it only said where it would have written.
     pub rehearsed: bool,
 }
 
 pub(super) async fn exported(ctx: &Ctx, asked: Exporting) -> Result<Exported, Box<Problem>> {
+    let (text, path) = match asked {
+        Exporting::Shown { text, written } => (text, named(ctx, written)),
+        Exporting::Selected(selecting) => (selected(ctx, &selecting).await?, kept(ctx)?),
+    };
     let marks = Marks::new(ctx.seams.random.as_ref()).ok_or_else(|| Box::new(markless()))?;
     let terms = Terms::default();
-    let mut said = prose(&asked.text, &marks, &terms);
+    let mut said = prose(&text, &marks, &terms);
     said.push('\n');
     let said = cleared(said, &terms)?;
-    let path = named(ctx, asked.written);
     let shown = path.display().to_string();
     if ctx.dry_run {
         return Ok(Exported {
@@ -63,7 +71,51 @@ fn named(ctx: &Ctx, written: usize) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|since| since.as_secs())
         .unwrap_or_default();
-    PathBuf::from(format!("lemonfiber-logs-{stamp}-{written}.txt"))
+    PathBuf::from(format!("{}-logs-{stamp}-{written}.txt", crate::PRODUCT))
+}
+
+/// The lines `selecting` reads that its filter keeps, each after the service that said it,
+/// as a support bundle writes them.
+async fn selected(ctx: &Ctx, selecting: &Selecting) -> Result<String, Box<Problem>> {
+    let mut filter = Filter::default();
+    if let Some(least) = selecting.least {
+        filter = filter.at_least(least);
+    }
+    if let Some(text) = &selecting.text {
+        filter = filter.containing(text);
+    }
+    let query = LogQuery::recent(selecting.tail);
+    let mut arriving =
+        crate::app::engine::logs(ctx, &selecting.forms, &selecting.services, query).await?;
+    let mut held = Vec::new();
+    while let Some(line) = arriving.recv().await {
+        if filter.admits(&line) {
+            held.push(crate::logs::attributed(&line.service, &line.line));
+        }
+    }
+    Ok(held.join("\n"))
+}
+
+/// The file an export the core read is written as, beneath the stack's directory and
+/// named for the second it was asked for.
+fn kept(ctx: &Ctx) -> Result<PathBuf, Box<Problem>> {
+    let exports = ctx
+        .archives
+        .as_ref()
+        .map(|archives| archives.paths.exports())
+        .ok_or_else(|| Box::new(nowhere()))?;
+    Ok(exports.join(format!("{}-logs-{}.txt", crate::PRODUCT, ctx.seconds())))
+}
+
+fn nowhere() -> Problem {
+    Problem::new(
+        NOWHERE_TO_KEEP,
+        "This run cannot write an export",
+        "An export the core reads is written beneath the stack's directory, and this run \
+         cannot say where that is. Nothing was written.",
+        Remedy::new("Set a home directory for this user and run it again"),
+    )
+    .in_state(State::Guided)
 }
 
 fn markless() -> Problem {
