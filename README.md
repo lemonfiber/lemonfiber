@@ -36,7 +36,7 @@ dashboard, and the local web API that the web console and phone app use. It is
 written in Rust.
 
 > **Status:** before 1.0.
-> [What is built](https://docs.lemonfiber.app/project/whats-built/) lists what
+> [What is built](https://lemonfiber.app/roadmap) lists what
 > works today and what is still planned.
 
 ## Install
@@ -72,7 +72,7 @@ lemonfiber 0.16.0
 ```
 
 Prebuilt archives with checksums, and building from source, are covered in
-[Install lemonfiber](https://docs.lemonfiber.app/start/install/).
+[Install lemonfiber](https://lemonfiber.app/docs/start/install).
 
 ## First run
 
@@ -93,18 +93,18 @@ lemonfiber doctor       # check the VPN, hardlinks, disk space and more
 
 `tv` is a *form*: a named part of the stack. `lemonfiber forms` lists them all,
 from `search` (just find things) to `full` (everything).
-[Your first stack](https://docs.lemonfiber.app/start/your-first-stack/) walks
+[Your first stack](https://lemonfiber.app/docs/start/your-first-stack) walks
 through setup step by step.
 
 ## Documentation
 
 Everything about using lemonfiber is on
-[docs.lemonfiber.app](https://docs.lemonfiber.app):
+[lemonfiber.app/docs](https://lemonfiber.app/docs):
 
-- [Running your stack](https://docs.lemonfiber.app/running/): forms, the services, quality, requests, backups
-- [When something is wrong](https://docs.lemonfiber.app/fixing/): the doctor, and every error code
-- [Command reference](https://docs.lemonfiber.app/commands/): every command and flag
-- [The API and the SDKs](https://docs.lemonfiber.app/api/): build on the local web API
+- [Running your stack](https://lemonfiber.app/docs/running): forms, the services, quality, requests, backups
+- [When something is wrong](https://lemonfiber.app/docs/fixing): the doctor, and every error code
+- [Command reference](https://lemonfiber.app/docs/commands): every command and flag
+- [The API and the SDKs](https://lemonfiber.app/docs/api): build on the local web API
 
 ## Working on lemonfiber
 

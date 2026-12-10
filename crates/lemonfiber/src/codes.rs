@@ -28,7 +28,7 @@ declared in. Run `just codes` to rewrite both.
 Every code lemonfiber can raise, and nothing else. A code is a family and a number,
 it is never recycled, and it is the token to search for. What each one means, and
 what to do about it, is in `contract/codes.json` and written for operators at
-<https://docs.lemonfiber.app/fixing/every-error-by-code/>. The last column is what a
+<https://lemonfiber.app/docs/fixing/every-error-by-code>. The last column is what a
 household member's session is told in its place: a sentence and a remedy of its own, or
 that it is a fault of the stack.
 

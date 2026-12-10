@@ -74,12 +74,6 @@ const NAMED: &[(&str, Reach, &str)] = &[
          beside the finding and nothing here fetches it",
     ),
     (
-        "docs.lemonfiber.app",
-        Reach::Printed,
-        "where the reference for an error code lives, printed beside the code so somebody \
-         reading a failure can go and look it up themselves",
-    ),
-    (
         "duckduckgo.com",
         Reach::Printed,
         "where the dashboard's search box sends what somebody types into it, unless the \
@@ -119,6 +113,12 @@ const NAMED: &[(&str, Reach, &str)] = &[
         "the prefix of the statement type a signed attestation names its payload by, read to \
          tell a statement lemonfiber checks from one it does not; it is an identifier inside \
          the attestation and nothing fetches it",
+    ),
+    (
+        "lemonfiber.app",
+        Reach::Printed,
+        "where the reference for an error code lives, printed beside the code so somebody \
+         reading a failure can go and look it up themselves",
     ),
     (
         "schemas.microsoft.com",
