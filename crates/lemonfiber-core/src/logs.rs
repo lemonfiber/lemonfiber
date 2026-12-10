@@ -46,11 +46,14 @@ pub enum Level {
     Fatal,
 }
 
-/// A line as every file of lines writes it, after the service that said it: the shape a
-/// support bundle's log extract takes, which its redaction is written against.
+/// What stands between the service that said a line and the line, in every file of lines:
+/// the shape a support bundle's log extract takes, which its redaction is written against.
+pub const SAID_BY: &str = " | ";
+
+/// A line as every file of lines writes it, after the service that said it.
 #[must_use]
 pub fn attributed(service: &str, line: &str) -> String {
-    format!("{service} | {line}")
+    format!("{service}{SAID_BY}{line}")
 }
 
 impl Level {

@@ -296,10 +296,9 @@ impl Viewer {
             .showing(&self.filter())
             .into_iter()
             .fold(String::new(), |mut text, line| {
-                text.push_str(&lemonfiber_core::logs::attributed(
-                    &plain(&line.service),
-                    &plain(&line.line),
-                ));
+                text.push_str(&plain(&line.service));
+                text.push_str(lemonfiber_core::logs::SAID_BY);
+                text.push_str(&plain(&line.line));
                 text.push('\n');
                 text
             })
