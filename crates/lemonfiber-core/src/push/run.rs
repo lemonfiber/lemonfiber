@@ -11,21 +11,22 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use super::waking::Waking;
-use super::{sealing, Kept, Listed, Listing, Record, Registered, FILE};
+use super::{sealing, Kept, Listed, Listing, PushKey, Record, Registered, FILE};
 use crate::alert::Alert;
 use crate::app::{Ctx, Outcome};
 use crate::config::store::Failure;
 use crate::config::REACH_WAKING_KEY;
 use crate::error::codes::push::{
-    NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN, PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
+    BROWSER_PUSH_OFF, NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN, PUSH_NOT_HTTPS,
+    PUSH_NOT_REGISTERED,
 };
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::journal::{Change, Kind};
 use crate::keys::names_a_key;
 
-/// What the endpoint's distributor is asked to hold a message for, a day being as long as
-/// a returning stream is replayed.
-pub(super) const HELD_FOR_SECONDS: &str = "86400";
+/// What the endpoint's distributor is asked to hold a message for, in seconds, and how long
+/// what a wake said can be read back: a day, as long as a returning stream is replayed.
+pub(super) const HELD_FOR: u64 = 86_400;
 
 /// How long one endpoint is waited for on one message.
 pub const WAITED_FOR: Duration = Duration::from_secs(10);
@@ -76,6 +77,20 @@ pub enum Asked {
         /// The member whose own phone it is, by their account's id.
         owner: Option<String>,
     },
+    /// The public half of the key every wake is signed with, for a browser to subscribe
+    /// with.
+    Key {
+        /// The member asking, by their account's id, who is answered only while browsers
+        /// are woken.
+        owner: Option<String>,
+    },
+    /// What a wake was sent to say, by the id it carried.
+    Said {
+        /// The id the wake carried.
+        id: String,
+        /// The member whose own endpoint it woke, by their account's id.
+        owner: Option<String>,
+    },
 }
 
 /// What was asked, its keys and its address withheld.
@@ -95,6 +110,11 @@ impl std::fmt::Debug for Asked {
             Self::Woken { name, owner, .. } => out
                 .debug_struct("Woken")
                 .field("name", name)
+                .field("owner", owner)
+                .finish_non_exhaustive(),
+            Self::Key { owner } => out.debug_struct("Key").field("owner", owner).finish(),
+            Self::Said { owner, .. } => out
+                .debug_struct("Said")
                 .field("owner", owner)
                 .finish_non_exhaustive(),
         }
@@ -127,12 +147,13 @@ pub fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
                 p256dh,
                 auth,
                 registered: ctx.stamp(),
-                owed: 0,
+                owing: Vec::new(),
                 owner,
                 wakes: Vec::new(),
                 last: None,
                 failures: Vec::new(),
                 proven: None,
+                said: Vec::new(),
             },
         )
         .map(Outcome::PushEndpoint),
@@ -143,6 +164,10 @@ pub fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
         Asked::Woken { name, id, owner } => {
             super::woken::confirmed(ctx, &name, &id, owner.as_deref()).map(Outcome::PushEndpoints)
         }
+        Asked::Key { owner } => key(ctx, owner.is_some()).map(Outcome::PushKey),
+        Asked::Said { id, owner } => {
+            super::woken::read(ctx, &id, owner.as_deref()).map(Outcome::Wake)
+        }
     }
 }
 
@@ -151,11 +176,15 @@ fn register(ctx: &Ctx, record: &Record) -> Result<Registered, Box<Problem>> {
     if !names_a_key(&record.name) {
         return Err(Box::new(bad_name(&record.name)));
     }
-    if !is_https(&record.endpoint) {
+    if super::named_host(&record.endpoint).is_none() {
         return Err(Box::new(not_https(&record.name)));
     }
     if sealing::readable(&record.p256dh, &record.auth).is_none() {
         return Err(Box::new(unreadable_keys(&record.name)));
+    }
+    let browsers = super::is_a_browsers(&record.endpoint);
+    if browsers && !crate::settings::browser_push(ctx) {
+        return Err(Box::new(browsers_asleep()));
     }
     let path = at(ctx).ok_or_else(nowhere)?;
     let answer = Registered {
@@ -163,6 +192,7 @@ fn register(ctx: &Ctx, record: &Record) -> Result<Registered, Box<Problem>> {
         host: super::host_of(&record.endpoint),
         fingerprint: super::fingerprint_of(&record.endpoint),
         registered: record.registered,
+        note: browsers.then(|| crate::settings::own::BROWSER_PUSH_NOTE.to_owned()),
         rehearsed: ctx.dry_run,
     };
     let mut refused = None;
@@ -188,6 +218,17 @@ fn register(ctx: &Ctx, record: &Record) -> Result<Registered, Box<Problem>> {
     };
     kept.map_err(|failure| Box::new(failure.problem()))?;
     refused.map_or(Ok(answer), Err)
+}
+
+/// The public half of the key every wake is signed with, made first where there is none:
+/// for the operator, and for a member while browsers are woken.
+fn key(ctx: &Ctx, member: bool) -> Result<PushKey, Box<Problem>> {
+    if member && !crate::settings::browser_push(ctx) {
+        return Err(Box::new(browsers_asleep()));
+    }
+    super::vapid::public(ctx)
+        .map(|public_key| PushKey { public_key })
+        .map_err(|failure| Box::new(failure.problem()))
 }
 
 /// Remove the endpoint holding `name`, where it is `owner`'s own or nobody is named.
@@ -321,11 +362,6 @@ fn taken(kept: &Kept, name: &str) -> Option<Box<Problem>> {
         .then(|| Box::new(name_taken(name)))
 }
 
-/// Whether `endpoint` is an `https` address with a host.
-fn is_https(endpoint: &str) -> bool {
-    url::Url::parse(endpoint).is_ok_and(|url| url.scheme() == "https" && url.has_host())
-}
-
 /// Write a change to the journal, by the endpoint's name alone.
 fn journalled(ctx: &Ctx, name: &str, kind: Kind) -> Result<(), Box<Problem>> {
     let paths = crate::app::targets::layout(ctx).ok_or_else(nowhere)?;
@@ -366,12 +402,16 @@ fn name_taken(name: &str) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The address is not `https`.
+/// The address is not `https` at a plain host name.
 fn not_https(name: &str) -> Problem {
     Problem::new(
         PUSH_NOT_HTTPS,
-        format!("The address given for the push endpoint {name} is not an https address"),
-        "A push endpoint is reached over https and nothing else, so nothing was registered.",
+        format!(
+            "The address given for the push endpoint {name} is not an https address at a \
+             host's name"
+        ),
+        "A push endpoint is reached over https at an ASCII host name, never an IP address, \
+         an internationalised name or one ending in a dot, so nothing was registered.",
         Remedy::new("Register the https address the phone's distributor gives"),
     )
     .in_state(State::Guided)
@@ -385,6 +425,22 @@ fn unreadable_keys(name: &str) -> Problem {
         "They are a P-256 public key and a 16-byte secret, each in base64url, so nothing was \
          registered.",
         Remedy::new("Make a new WebPush key pair on the phone, and register that"),
+    )
+    .in_state(State::Guided)
+}
+
+/// A browser's push service, asked of while browsers are not woken.
+fn browsers_asleep() -> Problem {
+    Problem::new(
+        BROWSER_PUSH_OFF,
+        "Browsers are not woken on this stack",
+        "A wake sent to a browser goes through its vendor's push service, which leaves the \
+         self-hosted posture through that vendor, and LEMONFIBER_BROWSER_PUSH is off, so \
+         nothing was registered or answered.",
+        Remedy::new(
+            "Switch LEMONFIBER_BROWSER_PUSH on to accept that, or wake a phone through a \
+             UnifiedPush distributor the household runs",
+        ),
     )
     .in_state(State::Guided)
 }

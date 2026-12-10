@@ -3,7 +3,7 @@
 
 use crate::app::Ctx;
 
-use super::{Kept, Record};
+use super::{Kept, Record, Saying};
 
 /// Whether `member` has registered a phone of their own.
 pub(crate) fn owns_one(ctx: &Ctx, member: &str) -> bool {
@@ -19,6 +19,11 @@ pub(crate) fn owns_one(ctx: &Ctx, member: &str) -> bool {
 
 /// Owe `member`'s own phones one wake, that something they asked for is ready.
 pub(crate) fn ready(ctx: &Ctx, member: &str) {
+    let ready = [Saying {
+        title: crate::notify::sending::HOUSEHOLD_TITLE.to_owned(),
+        says: crate::notify::fanning::READY.to_owned(),
+    }];
+    let browsers = crate::settings::browser_push(ctx);
     if let Some(path) = super::run::waiting_at(ctx) {
         let _ = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
             for one in kept
@@ -26,7 +31,7 @@ pub(crate) fn ready(ctx: &Ctx, member: &str) {
                 .iter_mut()
                 .filter(|one| one.owner.as_deref() == Some(member))
             {
-                one.owed = one.owed.saturating_add(1).min(super::run::MOST_OWED);
+                super::waking::owed(one, &ready, browsers);
             }
             Ok(())
         });

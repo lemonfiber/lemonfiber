@@ -81,7 +81,17 @@ fn every_outcome() -> Vec<Outcome> {
         host: "push.example".to_owned(),
         fingerprint: "f7a263f8786e9f95".to_owned(),
         registered: Instant::from_seconds(1_794_009_600),
+        note: None,
         rehearsed: false,
+    }));
+    every.push(Outcome::PushKey(lemonfiber_core::push::PushKey {
+        public_key: "BEl62iUY".to_owned(),
+    }));
+    every.push(Outcome::Wake(lemonfiber_core::push::Wake {
+        id: "w1".to_owned(),
+        title: "lemonfiber".to_owned(),
+        says: "Sonarr stopped answering".to_owned(),
+        sent: Instant::from_seconds(1_794_009_600),
     }));
     every.push(Outcome::PushEndpoints(lemonfiber_core::push::Listing {
         endpoints: Vec::new(),

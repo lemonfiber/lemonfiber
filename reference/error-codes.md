@@ -457,9 +457,11 @@ that it is a fault of the stack.
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `PUSH-1` | `NOT_A_PUSH_NAME` | error | 1 | 400 | 0.18.0 | Raised when a push endpoint is registered under a word that cannot name one. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PUSH-2` | `PUSH_NAME_TAKEN` | error | 1 | 409 | 0.18.0 | Raised when a push endpoint is registered under a name another holds. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PUSH-3` | `PUSH_NOT_HTTPS` | error | 1 | 400 | 0.18.0 | Raised when a push endpoint's address is not an `https` address. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PUSH-3` | `PUSH_NOT_HTTPS` | error | 1 | 400 | 0.18.0 | Raised when a push endpoint's address is not an `https` address at an ASCII host name. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PUSH-4` | `PUSH_KEYS_UNREADABLE` | error | 1 | 400 | 0.18.0 | Raised when the keys a push endpoint gave cannot be encrypted to. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PUSH-5` | `PUSH_NOT_REGISTERED` | error | 1 | 404 | 0.18.0 | Raised when no push endpoint holds the name asked about. | The house doesn't know this phone. Turn notifications on again in the app. |
+| `PUSH-6` | `BROWSER_PUSH_OFF` | error | 1 | 403 | 0.20.0 | Raised when a browser's push service is asked of while browser waking is off. | This house doesn't notify browsers. Ask whoever runs the house. |
+| `PUSH-7` | `NO_WAKE_TO_READ` | error | 1 | 404 | 0.20.0 | Raised when no wake by an id is there for the session asking to read it. | The house has nothing more to say about this. Open the app to see what's new. |
 
 ## `QUAL` — quality against what is available
 

@@ -620,6 +620,14 @@
     ]
   },
   {
+    "method": "GET",
+    "path": "/api/push-endpoints/key",
+    "body": false,
+    "kinds": [
+      "push-key"
+    ]
+  },
+  {
     "method": "DELETE",
     "path": "/api/push-endpoints/{name}",
     "body": true,
@@ -849,6 +857,14 @@
     "body": false,
     "kinds": [
       "version"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/wakes/{id}",
+    "body": false,
+    "kinds": [
+      "wake"
     ]
   },
   {

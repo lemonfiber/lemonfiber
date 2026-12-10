@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "note": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "registered": {
       "type": [
         "ref:Instant"

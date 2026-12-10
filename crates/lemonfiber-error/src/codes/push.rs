@@ -19,13 +19,14 @@ codes! {
         remedy: "Remove that one, or register this one under another name.",
         household: fault,
     }
-    /// Raised when a push endpoint's address is not an `https` address.
+    /// Raised when a push endpoint's address is not an `https` address at an ASCII host name.
     PUSH_NOT_HTTPS = "PUSH-3" {
         severity: Error,
         status: 400,
         since: "0.18.0",
-        meaning: "A push endpoint is reached over https and nothing else, and the message names \
-            the one that is not.",
+        meaning: "A push endpoint is reached over https at an ASCII host name and nothing else, \
+            never an IP address, an internationalised name or one ending in a dot, and the \
+            message names the one that is not.",
         remedy: "Register the https address the phone's distributor gives.",
         household: fault,
     }
@@ -49,6 +50,35 @@ codes! {
         household: {
             said: "The house doesn't know this phone.",
             remedy: "Turn notifications on again in the app.",
+        },
+    }
+    /// Raised when a browser's push service is asked of while browser waking is off.
+    BROWSER_PUSH_OFF = "PUSH-6" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "Waking a browser goes through its vendor's push service, which leaves the \
+            self-hosted posture through that vendor, and LEMONFIBER_BROWSER_PUSH is off, so \
+            nothing was registered or answered.",
+        remedy: "Switch LEMONFIBER_BROWSER_PUSH on to accept that, or wake a phone through a \
+            UnifiedPush distributor the household runs.",
+        household: {
+            said: "This house doesn't notify browsers.",
+            remedy: "Ask whoever runs the house.",
+        },
+    }
+    /// Raised when no wake by an id is there for the session asking to read it.
+    NO_WAKE_TO_READ = "PUSH-7" {
+        severity: Error,
+        status: 404,
+        since: "0.20.0",
+        meaning: "No wake by that id was sent in the last day to an endpoint this session \
+            registered, so there is nothing to read.",
+        remedy: "Read a wake from the session that registered the endpoint it woke, within a \
+            day of it.",
+        household: {
+            said: "The house has nothing more to say about this.",
+            remedy: "Open the app to see what's new.",
         },
     }
 }

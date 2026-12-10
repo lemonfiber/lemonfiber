@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "says": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "sent": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

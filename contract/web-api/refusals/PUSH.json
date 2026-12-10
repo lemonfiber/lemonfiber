@@ -12,7 +12,7 @@
   "PUSH-3": {
     "name": "PUSH_NOT_HTTPS",
     "status": 400,
-    "description": "Raised when a push endpoint's address is not an `https` address."
+    "description": "Raised when a push endpoint's address is not an `https` address at an ASCII host name."
   },
   "PUSH-4": {
     "name": "PUSH_KEYS_UNREADABLE",
@@ -23,5 +23,15 @@
     "name": "PUSH_NOT_REGISTERED",
     "status": 404,
     "description": "Raised when no push endpoint holds the name asked about."
+  },
+  "PUSH-6": {
+    "name": "BROWSER_PUSH_OFF",
+    "status": 403,
+    "description": "Raised when a browser's push service is asked of while browser waking is off."
+  },
+  "PUSH-7": {
+    "name": "NO_WAKE_TO_READ",
+    "status": 404,
+    "description": "Raised when no wake by an id is there for the session asking to read it."
   }
 }

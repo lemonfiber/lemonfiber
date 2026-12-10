@@ -72,6 +72,12 @@ fn on_a_device(outcome: &Outcome) -> ExitCode {
     held(!matches!(outcome, Outcome::Approved(report) if !report.approved && !report.rehearsed))
 }
 
+/// What the endpoints woken, the key a browser subscribes with, or what a wake said come
+/// to: each arrived, and a refusal of any of them already came back as a problem.
+const fn waking(_: &Outcome) -> ExitCode {
+    ExitCode::SUCCESS
+}
+
 /// What a choice about how the media is held comes to.
 fn media_held(outcome: &Outcome) -> ExitCode {
     match outcome {
@@ -182,6 +188,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Repair(report) => repairing(report),
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
+        Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => waking(outcome),
         Outcome::Play(_) | Outcome::Approved(_) => on_a_device(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —
@@ -316,7 +323,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::DeviceKey(_)
         | Outcome::DeviceKeys(_)
         | Outcome::PushEndpoint(_)
-        | Outcome::PushEndpoints(_)
         | Outcome::Notify(_)
         | Outcome::NotifyMine(_)
         | Outcome::Outbound(_)

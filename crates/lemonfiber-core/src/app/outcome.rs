@@ -247,6 +247,10 @@ outcomes! {
     PushEndpoint(crate::push::Registered) => PUSH_ENDPOINT [rehearsed],
     /// Every push endpoint, and what became of a removal.
     PushEndpoints(crate::push::Listing) => PUSH_ENDPOINTS [rehearsed],
+    /// The public half of the key every wake is signed with.
+    PushKey(crate::push::PushKey) => PUSH_KEY,
+    /// What one wake was sent to say.
+    Wake(crate::push::Wake) => WAKE,
     /// Where a message goes: every back-end alerts are delivered to.
     Notify(crate::model::NotifyReport) => NOTIFY [rehearsed],
     /// The ways a member may be told that something they asked for is ready.
