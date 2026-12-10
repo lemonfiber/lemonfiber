@@ -410,8 +410,9 @@ fn not_https(name: &str) -> Problem {
             "The address given for the push endpoint {name} is not an https address at a \
              host's name"
         ),
-        "A push endpoint is reached over https at an ASCII host name, never an IP address, \
-         an internationalised name or one ending in a dot, so nothing was registered.",
+        "A push endpoint is reached over https at a host name of plain letters, digits and \
+         hyphens, never an IP address, an internationalised name or one ending in a dot, so \
+         nothing was registered.",
         Remedy::new("Register the https address the phone's distributor gives"),
     )
     .in_state(State::Guided)

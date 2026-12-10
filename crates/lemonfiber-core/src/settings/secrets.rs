@@ -201,9 +201,7 @@ pub(crate) fn waking_key(
         return Ok(Some(kept));
     }
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
-        if secrets.waking.is_none() {
-            secrets.waking = made();
-        }
+        secrets.waking = secrets.waking.take().or_else(made);
         Ok(())
     })?;
     Ok(Secrets::at(path)?.waking)

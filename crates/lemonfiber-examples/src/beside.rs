@@ -78,12 +78,11 @@ async fn routes(seen: &mut Seen) -> Option<()> {
     for (method, path, body) in every_route() {
         seen.answered(surface.asked(method, path, body.as_ref()).await.envelopes);
     }
-    if woken(surface.world()).is_some() {
-        let read = surface
-            .asked("GET", &format!("/api/wakes/{WAKE}"), None)
-            .await;
-        seen.answered(read.envelopes);
-    }
+    woken(surface.world())?;
+    let read = surface
+        .asked("GET", &format!("/api/wakes/{WAKE}"), None)
+        .await;
+    seen.answered(read.envelopes);
     surface.live().refresh(&dashboard).await;
     let _ = tokio::fs::remove_dir_all(surface.world().root().join("data")).await;
     surface.live().refresh(&dashboard).await;

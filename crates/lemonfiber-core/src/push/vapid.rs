@@ -31,13 +31,8 @@ fn pair(ctx: &Ctx) -> Result<EcdsaKeyPair, Failure> {
             .ok()
             .map(|pkcs8| URL_SAFE_NO_PAD.encode(pkcs8.as_ref()))
     };
-    let kept = crate::settings::waking_key(&path, &made)?.ok_or_else(|| Failure::NotWritten {
-        path: path.clone(),
-        reason: "no key pair to sign wakes with could be made".to_owned(),
-    })?;
-    URL_SAFE_NO_PAD
-        .decode(kept)
-        .ok()
+    crate::settings::waking_key(&path, &made)?
+        .and_then(|kept| URL_SAFE_NO_PAD.decode(kept).ok())
         .and_then(|pkcs8| {
             EcdsaKeyPair::from_pkcs8(
                 &ECDSA_P256_SHA256_FIXED_SIGNING,
@@ -48,7 +43,7 @@ fn pair(ctx: &Ctx) -> Result<EcdsaKeyPair, Failure> {
         })
         .ok_or_else(|| Failure::Unreadable {
             path,
-            reason: "what it keeps to sign wakes with is not a P-256 key pair".to_owned(),
+            reason: "it keeps no P-256 key pair to sign wakes with".to_owned(),
         })
 }
 
