@@ -14,6 +14,16 @@
                     "description": "The host the service answers on, on the network the proxy shares with it.",
                     "type": "string"
                   },
+                  "lan": {
+                    "description": "The port the proxy also answers this route on, by no name and over plain HTTP,\nwhere it answers one.",
+                    "format": "uint16",
+                    "maximum": 65535,
+                    "minimum": 0,
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
                   "name": {
                     "description": "The household name, the operator's domain included.",
                     "type": "string"

@@ -33,6 +33,7 @@ pub fn stack_routes(services: &[Service], installed: &[Installed], domain: &str)
                 name: format!("{label}.{domain}"),
                 host: service.id.clone(),
                 port: inside(service.port?, service.listens),
+                lan: None,
             })
         })
         .collect()
@@ -57,6 +58,7 @@ pub fn routes(installed: &[Installed], domain: &str) -> Vec<Route> {
                 name: format!("{hostname}.{domain}"),
                 host: placed.service.clone(),
                 port: at,
+                lan: None,
             })
         })
         .collect()

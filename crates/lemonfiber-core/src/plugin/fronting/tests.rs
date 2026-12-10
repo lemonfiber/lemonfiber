@@ -83,6 +83,7 @@ fn route(label: &str, host: &str, port: u16) -> Route {
         name: format!("{label}.home.example"),
         host: host.to_owned(),
         port,
+        lan: None,
     }
 }
 
@@ -208,6 +209,7 @@ fn a_stack_household_service_is_routed_at_the_label_its_part_declares_until_it_m
             name: format!("{label}.home.example"),
             host: "seerr".to_owned(),
             port: 5055,
+            lan: None,
         })
         .into_iter()
         .collect();

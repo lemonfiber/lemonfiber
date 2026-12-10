@@ -14,11 +14,13 @@ async fn script<P: Proxying>(proxy: &P) -> Vec<String> {
                 name: "requests.home.local".to_owned(),
                 host: "requests".to_owned(),
                 port: 5055,
+                lan: Some(5055),
             },
             Route {
                 name: "books.home.local".to_owned(),
                 host: "books".to_owned(),
                 port: 8083,
+                lan: None,
             },
         ],
     };

@@ -126,6 +126,7 @@ fn a_name_the_proxy_serves_for_another_service_is_refused_and_its_own_is_not() {
         name: "files.home.example".to_owned(),
         host: host.to_owned(),
         port: 80,
+        lan: None,
     };
 
     let said = answered(&would, &[route("nas")], "home.example");

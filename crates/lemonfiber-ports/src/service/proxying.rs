@@ -17,6 +17,10 @@ pub struct Route {
     pub host: String,
     /// The port the service listens on there.
     pub port: u16,
+    /// The port the proxy also answers this route on, by no name and over plain HTTP,
+    /// where it answers one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lan: Option<u16>,
 }
 
 /// How the proxy holds TLS for every name it answers.
