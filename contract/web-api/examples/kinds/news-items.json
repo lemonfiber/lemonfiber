@@ -29,6 +29,10 @@
     ],
     "updates": [
       {
+        "delivers": "Plugins — the calls that configure what one installed, and what they may carry where",
+        "version": "0.18.0"
+      },
+      {
         "delivers": "Plugins — what the bundled stack can do, and where a plugin comes from",
         "version": "0.17.0"
       },

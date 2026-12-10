@@ -108,8 +108,8 @@ pub(super) fn a_version() -> VersionReport {
     }
 }
 
-/// The newest of a record of three releases, a file each, which is enough for every
-/// shape one can take.
+/// The newest of a record of three releases, a file each and an index each, which is
+/// enough for every shape one can take.
 ///
 /// `0.4.0` changed something somebody asked for; `0.3.1` is a patch, withdrawn,
 /// with the reason; `0.3.0` changed nothing an operator would notice. Written here
@@ -134,12 +134,14 @@ const NEWEST: &str = r##"{
     {"title": "Maintenance", "entries": [
       {"summary": "Bump a dependency", "requirements": []}
     ]}
-  ],
-  "requirements": {
-    "C2-R4": {"feature": "VPN verification", "url": "https://example.test/c2"},
-    "C2-R9": {"feature": "VPN verification", "withdrawn": true}
-  }
+  ]
 }"##;
+
+/// The requirements [`NEWEST`] cites, as its index holds them.
+const NEWEST_INDEX: &str = r#"{
+  "C2-R4": {"feature": "VPN verification", "url": "https://example.test/c2"},
+  "C2-R9": {"feature": "VPN verification", "withdrawn": true}
+}"#;
 
 /// The patch in [`NEWEST`]'s record.
 const PATCH: &str = r#"{
@@ -148,10 +150,12 @@ const PATCH: &str = r#"{
   "withdrawn": "the installer shipped a broken pin", "user_facing": true,
   "groups": [{"title": "Fixed", "entries": [
     {"summary": "Put the broken pin back", "requirements": ["A1-R2"]}
-  ]}],
-  "requirements": {
-    "A1-R2": {"feature": "Prerequisites", "url": "https://example.test/a1"}
-  }
+  ]}]
+}"#;
+
+/// The requirements [`PATCH`] cites, as its index holds them.
+const PATCH_INDEX: &str = r#"{
+  "A1-R2": {"feature": "Prerequisites", "url": "https://example.test/a1"}
 }"#;
 
 /// The release in [`NEWEST`]'s record that changed nothing an operator would notice.
@@ -169,8 +173,11 @@ pub(crate) fn notes(running: &str) -> Notes {
     Notes::told(
         Record::read(&[
             ("0.4.0.json", NEWEST),
+            ("0.4.0.requirements.json", NEWEST_INDEX),
             ("0.3.1.json", PATCH),
+            ("0.3.1.requirements.json", PATCH_INDEX),
             ("0.3.0.json", QUIET),
+            ("0.3.0.requirements.json", "{}"),
         ])
         .as_ref(),
         running,
