@@ -23,7 +23,7 @@ pub use coded::{Coded, SignInCode};
 pub use household::{AtHand, Remembered, Stacked, KEPT_FOR};
 pub use refused::{not_the_password, REFUSALS};
 pub use sessions::{Admitted, Opened, Sessions};
-pub(crate) use signing_in::{proves_the_member, proves_the_operator};
+pub(crate) use signing_in::{operator_proven, proves_the_member, proves_the_operator};
 pub use signing_in::{Offered, PASSWORD};
 
 use super::{Ctx, Outcome};

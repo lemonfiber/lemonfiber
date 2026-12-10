@@ -102,6 +102,7 @@ fn household() -> Vec<(&'static str, About, Value)> {
         ("remove", Household, json!({ "name": MEMBER })),
         ("reissue", Household, json!({ "name": MEMBER })),
         ("companion-pair", Served, json!({})),
+        ("companion-certificate", Served, json!({})),
         (
             "household-allow",
             Household,

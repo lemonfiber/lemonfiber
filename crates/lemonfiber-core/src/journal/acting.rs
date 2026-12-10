@@ -251,6 +251,11 @@ pub enum Action {
         /// The media server's service.
         service: String,
     },
+    /// Leave the certificate paired phones pin as it is.
+    ///
+    /// Worked out so the record of a replacement has a reversal to name, and never carried
+    /// out: a phone paired against the one it replaced is paired again instead.
+    Unrepinned,
     /// Leave one of lemonfiber's own guards on its plugin.
     ///
     /// Worked out so the record of the move has a reversal to name, and never carried out:

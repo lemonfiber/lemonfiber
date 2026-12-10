@@ -339,6 +339,7 @@ that it is a fault of the stack.
 | `PAIR-3` | `NO_CERTIFICATE` | error | 1 | 500 | 0.17.0 | Raised when the certificate the surface presents cannot be read or made. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PAIR-4` | `NO_ADDRESS` | error | 1 | 500 | 0.17.0 | Raised when this machine has no address a phone could reach it at. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PAIR-5` | `UNNAMED` | error | 1 | 500 | 0.17.0 | Raised when the stack's identifier cannot be read or made. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PAIR-6` | `CERTIFICATE_MOVED` | warning | 1 | 400 | 0.20.0 | Raised when the certificate phones pin changed since its replacement was read. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PLAY` — playing what the household holds
 

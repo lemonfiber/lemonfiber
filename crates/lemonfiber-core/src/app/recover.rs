@@ -22,6 +22,7 @@ use crate::settings::undoing;
 
 use super::Ctx;
 
+mod beyond;
 mod carried;
 mod journal;
 mod refusing;
@@ -299,36 +300,21 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         Action::Remove { resource, .. } | Action::Reconfigure { resource, .. } => {
             Ok(Step::BeyondReach(resource.clone()))
         }
-        // Nothing here moves a version. What runs is what the materialised stack says
-        // and what Compose was told to start, so a reversal reaching only the
-        // environment file and the filesystem leaves this standing and says so.
-        Action::Repin { previous, .. } => Ok(Step::BeyondReach(format!("version {previous}"))),
-        // A key is revoked by the reversal that puts back a named run, which holds the
-        // clock and the narrator a revoke is heard through. A reversal of an interrupted
-        // setup never meets one, and leaves it standing and says so if it ever did.
-        Action::Revoke { name } | Action::Reinstate { name } => {
-            Ok(Step::BeyondReach(format!("the key {name}")))
-        }
-        Action::RevokeDevice { name } | Action::ReinstateDevice { name } => {
-            Ok(Step::BeyondReach(format!("the device key {name}")))
-        }
-        Action::PushEndpoint { name } => Ok(Step::BeyondReach(format!("the push endpoint {name}"))),
-        Action::LetIn { member } => Ok(Step::BeyondReach(format!("the device {member} let in"))),
-        Action::Leave { path } => Ok(Step::BeyondReach(format!("the overlay {path}"))),
-        Action::Run { service, .. } => Ok(Step::BeyondReach(service.clone())),
-        Action::Unreplaced { service } => Ok(Step::BeyondReach(format!(
-            "the internal certificate of {service}"
-        ))),
-        Action::Unmoved { service } => Ok(Step::BeyondReach(format!("{service} on its plugin"))),
-        Action::Unsynced { curator } => Ok(Step::BeyondReach(format!(
-            "{curator}'s custom formats and scores"
-        ))),
-        Action::Regrab { .. } => Ok(Step::BeyondReach("a stuck download dropped".to_owned())),
-        Action::Unask { kept, whole, .. } => Ok(Step::BeyondReach(if *whole {
-            format!("the ask {kept}")
-        } else {
-            format!("the ask {kept}, for the rest of what the house held in part")
-        })),
+        Action::Repin { .. }
+        | Action::Revoke { .. }
+        | Action::Reinstate { .. }
+        | Action::RevokeDevice { .. }
+        | Action::ReinstateDevice { .. }
+        | Action::PushEndpoint { .. }
+        | Action::LetIn { .. }
+        | Action::Leave { .. }
+        | Action::Run { .. }
+        | Action::Unreplaced { .. }
+        | Action::Unmoved { .. }
+        | Action::Unrepinned
+        | Action::Unsynced { .. }
+        | Action::Regrab { .. }
+        | Action::Unask { .. } => Ok(Step::BeyondReach(beyond::named(action))),
         Action::Resettle {
             name,
             value,

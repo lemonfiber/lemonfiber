@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::FixedRandom;
 
 use super::{
     answers_to, comparable, encrypted, no_address, no_certificate, not_served, nowhere, paired,
-    replacing, served, unnamed, Material,
+    served, unnamed, Material,
 };
 use crate::app::Ctx;
 use crate::certificate;
@@ -22,7 +22,11 @@ const EXPIRES: Instant = lemonfiber_fixtures::ports::moment(600);
 
 /// A machine kept at `directory`, answering to `name`, with the household's address as
 /// the operator wrote it, if they did.
-fn machine(directory: Option<PathBuf>, name: Option<&str>, recorded: Option<&str>) -> Ctx {
+pub(super) fn machine(
+    directory: Option<PathBuf>,
+    name: Option<&str>,
+    recorded: Option<&str>,
+) -> Ctx {
     a_context()
         .settings(Settings {
             companion: directory,
@@ -36,7 +40,7 @@ fn machine(directory: Option<PathBuf>, name: Option<&str>, recorded: Option<&str
 }
 
 /// A directory the surface was served from encrypted, on the network, on `port`.
-fn served_from(named: &str, port: u16) -> Scratch {
+pub(super) fn served_from(named: &str, port: u16) -> Scratch {
     let at = Scratch::new(named);
     let _ = certificate::kept_or_made(&lemonfiber_adapters::Disk, &at);
     let _ = served::record(
@@ -220,70 +224,6 @@ async fn what_pairing_rests_on_is_refused_by_name_when_missing() {
     );
 }
 
-/// Unconfirmed, replacing says what it costs and replaces nothing; confirmed, it
-/// replaces the certificate and says what a phone pins now.
-#[test]
-fn replacing_is_said_before_it_is_done() {
-    let at = served_from("companion-replacing", 8443);
-    let ctx = machine(Some(at.to_path_buf()), Some("den"), None);
-    let before = certificate::kept(&lemonfiber_adapters::Disk, &at)
-        .ok()
-        .flatten()
-        .map(|held| held.fingerprint);
-
-    let said = replacing(&ctx, false);
-    assert!(
-        said.as_ref().is_ok_and(|report| !report.replaced
-            && report.fingerprint == before
-            && report.consequence.contains("paired again")),
-        "{said:?}"
-    );
-
-    let done = replacing(&ctx, true);
-    let after = certificate::kept(&lemonfiber_adapters::Disk, &at)
-        .ok()
-        .flatten()
-        .map(|held| held.fingerprint);
-    assert_ne!(after, before);
-    assert!(
-        done.is_ok_and(|report| report.replaced && report.fingerprint == after),
-        "the new certificate is the one reported"
-    );
-}
-
-/// With nothing made yet, the cost is still said and there is nothing to name.
-#[test]
-fn replacing_where_none_was_made_names_none() {
-    let at_scratch = Scratch::new("companion-replacing-nothing");
-    let at = at_scratch.to_path_buf();
-    let said = replacing(&machine(Some(at), None, None), false);
-    assert!(
-        said.is_ok_and(|report| !report.replaced && report.fingerprint.is_none()),
-        "nothing kept is nothing to name"
-    );
-}
-
-/// Replacing refuses where there is nowhere to keep a certificate, or where the one kept
-/// cannot be read.
-#[test]
-fn replacing_refuses_what_it_cannot_reach() {
-    assert_eq!(
-        replacing(&machine(None, None, None), true)
-            .err()
-            .map(|problem| problem.code),
-        Some(NOWHERE)
-    );
-    let at_scratch = Scratch::new("companion-replacing-unreadable");
-    let at = at_scratch.to_path_buf();
-    let _ = std::fs::write(at.join("key.pem"), "half");
-    assert_eq!(
-        replacing(&machine(Some(at), None, None), false)
-            .err()
-            .map(|problem| problem.code),
-        Some(NO_CERTIFICATE)
-    );
-}
-
 /// The address a phone reaches is the encrypted one, whatever it was built as.
 #[test]
 fn the_address_handed_over_is_always_the_encrypted_one() {
@@ -295,7 +235,7 @@ fn the_address_handed_over_is_always_the_encrypted_one() {
 }
 
 /// Both halves are reached through the command every surface sends, and a rehearsal
-/// of a confirmed replacement replaces nothing.
+/// of a replacement answering an offer replaces nothing.
 #[tokio::test]
 async fn both_halves_are_reached_through_the_one_command() {
     use crate::app::{dispatch, Command, Outcome};
@@ -311,7 +251,10 @@ async fn both_halves_are_reached_through_the_one_command() {
         .flatten()
         .map(|held| held.fingerprint);
     let rehearsed = dispatch(
-        Command::Companion(Asked::Certificate { confirm: true }),
+        Command::Companion(Asked::Certificate {
+            agreement: Some("00000000".to_owned()),
+            from: None,
+        }),
         &machine(Some(at.to_path_buf()), Some("den"), None).rehearsing(),
     )
     .await;

@@ -26,15 +26,8 @@ pub(super) enum Heard {
 }
 
 /// Tell the operator, now and in the record of alerts, what became of a key.
-///
-/// Recorded as delivered once said, because the narrator cannot fail.
 pub(super) async fn heard(ctx: &Ctx, record: &Record, heard: Heard) {
-    let alert = alert(record, &heard);
-    let mut outbox = crate::app::outbox::load(ctx);
-    outbox.owe(vec![alert.clone()]);
-    ctx.narrator.say(&alert.summary).await;
-    outbox.delivered(&|_| 0);
-    crate::app::outbox::save(ctx, &outbox);
+    crate::app::outbox::raised(ctx, alert(record, &heard)).await;
 }
 
 /// The alert a key raises, naming the key and its scope.

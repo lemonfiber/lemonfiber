@@ -1,0 +1,31 @@
+{
+  "action": "companion-certificate",
+  "arguments": [
+    {
+      "name": "password",
+      "type": {
+        "default": null,
+        "description": "The operator password, given again with a yes that asks for it.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "offer",
+      "type": {
+        "default": null,
+        "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [
+    "offer"
+  ],
+  "rehearsal": true
+}

@@ -14,8 +14,10 @@
 //! of the address nothing but a serving run knows.
 
 pub mod identifier;
+mod replacing;
 pub mod served;
 
+use std::net::IpAddr;
 use std::path::Path;
 use std::time::Duration;
 
@@ -27,25 +29,44 @@ use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::PRODUCT;
 
+pub(crate) use replacing::PINNED;
+pub use replacing::{replacing, Replacement};
+
 /// What was asked of pairing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
     /// Make pairing material a phone reads to find this stack and know it. It carries
     /// no credential, and being handed it admits nobody.
     Pair,
     /// Replace the certificate the web surface presents to a paired phone. Every phone
     /// paired against the one it replaces refuses this machine until it is paired again,
-    /// so unconfirmed it says that and replaces nothing.
+    /// so asked without an offer it says that and replaces nothing.
     Certificate {
-        /// Replace it, having been told what replacing it costs.
-        confirm: bool,
+        /// The offer a reading of the replacement named, which is the yes to it, given
+        /// with the operator password.
+        agreement: Option<String>,
+        /// Where the request came from, where it came over a socket, which the password
+        /// it carries is counted against.
+        from: Option<IpAddr>,
     },
+}
+
+impl Asked {
+    /// A replacement of the certificate answering `agreement`, from nowhere yet: the
+    /// surface that knows where a request came from names it.
+    #[must_use]
+    pub const fn certificate(agreement: Option<String>) -> Self {
+        Self::Certificate {
+            agreement,
+            from: None,
+        }
+    }
 }
 
 /// Carry out what was asked of pairing.
 ///
-/// A rehearsal of a replacement is the replacement unconfirmed, which is already the
-/// account of what it would cost.
+/// A rehearsal of a replacement is its reading, which is already the account of what it
+/// would cost.
 ///
 /// # Errors
 ///
@@ -53,9 +74,9 @@ pub enum Asked {
 pub async fn asked(ctx: &Ctx, asked: Asked) -> Result<crate::app::Outcome, Box<Problem>> {
     match asked {
         Asked::Pair => paired(ctx).await.map(crate::app::Outcome::Pairing),
-        Asked::Certificate { confirm } => {
-            replacing(ctx, confirm && !ctx.dry_run).map(crate::app::Outcome::Certificate)
-        }
+        Asked::Certificate { agreement, from } => replacing(ctx, agreement.as_deref(), from)
+            .await
+            .map(crate::app::Outcome::Certificate),
     }
 }
 
@@ -105,25 +126,6 @@ pub struct Pairing {
     pub replacing: String,
     /// What is worth knowing about the address itself, where anything is.
     pub caution: Option<String>,
-}
-
-/// What asking for the certificate to be replaced came to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
-#[schemars(rename = "CertificateReport")]
-pub struct Replacement {
-    /// Whether it was replaced. Unconfirmed, it is not, and what replacing it costs is
-    /// what is said.
-    pub replaced: bool,
-    /// What a phone would pin now: the new certificate where it was replaced, the one
-    /// kept where it was not, and nothing where none has been made.
-    pub fingerprint: Option<String>,
-    /// What replacing it means for every phone already paired.
-    pub consequence: String,
-    /// Whether this was a rehearsal: what would have happened, with none of it done.
-    ///
-    /// Said in a field of its own so that a rehearsal is never told from the real run by
-    /// its wording alone.
-    pub rehearsed: bool,
 }
 
 /// What every phone paired with this machine is told when the certificate changes.
@@ -322,37 +324,6 @@ pub(crate) async fn console_origin(ctx: &Ctx) -> Option<String> {
 /// The address a browser on this machine reaches a surface served to it alone at.
 const LOOPBACK: std::net::Ipv4Addr = std::net::Ipv4Addr::LOCALHOST;
 
-/// Replace the certificate the surface presents, or say what replacing it would cost.
-///
-/// Said first and done second: unconfirmed, nothing changes and the consequence is the
-/// answer, so nobody replaces a certificate a phone has pinned without having been told
-/// what that phone will do next.
-///
-/// # Errors
-///
-/// A [`Problem`] where there is nowhere to keep a certificate, or where the one kept or
-/// its replacement cannot be read or made.
-pub fn replacing(ctx: &Ctx, confirm: bool) -> Result<Replacement, Box<Problem>> {
-    let directory = kept_in(ctx)?;
-    let held = if confirm {
-        Some(crate::certificate::replaced(
-            ctx.seams.confined.as_ref(),
-            directory,
-        ))
-    } else {
-        crate::certificate::kept(ctx.seams.confined.as_ref(), directory).transpose()
-    }
-    .transpose()
-    .map_err(|why| Box::new(no_certificate(&why.to_string())))?;
-    Ok(Replacement {
-        rehearsed: false,
-        replaced: confirm,
-        fingerprint: held.map(|held| held.fingerprint),
-        consequence: CONSEQUENCE.to_owned(),
-    })
-}
-
-/// Where what pairing needs is kept, or why there is nowhere.
 /// The stack's own identifier, as pairing material carries it, minted and kept first
 /// where there is none; nothing where this machine has nowhere to keep one, or what it
 /// keeps is not one.
@@ -366,6 +337,7 @@ pub(crate) fn identified(ctx: &Ctx) -> Option<String> {
     identifier::kept_or_minted(directory, ctx.seams.random.as_ref()).ok()
 }
 
+/// Where what pairing needs is kept, or why there is nowhere.
 fn kept_in(ctx: &Ctx) -> Result<&Path, Box<Problem>> {
     ctx.settings
         .companion

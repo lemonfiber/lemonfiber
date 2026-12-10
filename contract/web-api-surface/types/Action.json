@@ -38,6 +38,7 @@
         "const:\"run\"",
         "const:\"unask\"",
         "const:\"unmoved\"",
+        "const:\"unrepinned\"",
         "const:\"unreplaced\"",
         "const:\"unsynced\"",
         "const:\"withdraw\""
@@ -257,6 +258,7 @@
     "\"run\"",
     "\"unask\"",
     "\"unmoved\"",
+    "\"unrepinned\"",
     "\"unreplaced\"",
     "\"unsynced\"",
     "\"withdraw\""
