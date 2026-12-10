@@ -221,6 +221,79 @@ async fn nowhere_to_keep_one_is_refused() {
     );
 }
 
+/// The reading names the device keys standing, and none revoked.
+#[tokio::test]
+async fn the_reading_names_only_the_device_keys_standing() {
+    let at = served_from("companion-replacing-keys", 8443);
+    let (ctx, _) = a_machine(&at, &a_password());
+    let record = |name: &str, revoked: Option<&str>| {
+        serde_json::json!({
+            "name": name,
+            "public_key": "AAAA",
+            "fingerprint": name.repeat(64).get(..64),
+            "backing": "tee",
+            "app": "ios:ABCDE12345.app.lemon",
+            "registered": "2026-01-01T00:00:00Z",
+            "under": "f".repeat(64),
+            "revoked": revoked,
+        })
+    };
+    let kept = serde_json::json!({
+        "schema": 1,
+        "written_by": "0.0.0",
+        "keys": [record("a", None), record("b", Some("2026-02-01T00:00:00Z"))],
+    });
+    let Some(path) = crate::device_keys::run::at(&ctx) else {
+        unreachable!("the machine keeps its configuration somewhere")
+    };
+    assert!(std::fs::write(path, kept.to_string()).is_ok());
+
+    let read = replacing(&ctx, None, None).await;
+
+    assert_eq!(
+        read.ok().and_then(|read| read.device_keys),
+        Some(vec!["a".to_owned()])
+    );
+}
+
+/// A yes that cannot be journaled replaces nothing, nor one with nowhere to journal it.
+#[tokio::test]
+async fn a_yes_that_cannot_be_journaled_replaces_nothing() {
+    let at = served_from("companion-replacing-unjournaled", 8443);
+    let (ctx, _) = a_machine(&at, &a_password());
+    let before = kept(&at);
+    let Some(paths) = crate::app::targets::layout(&ctx) else {
+        unreachable!("the machine has a layout")
+    };
+    assert!(std::fs::create_dir_all(paths.journal()).is_ok());
+
+    assert!(refused(&ctx, &offered(before.as_deref())).await.is_some());
+    assert_eq!(kept(&at), before);
+
+    let elsewhere = served_from("companion-replacing-nowhere", 8443);
+    let (mut unlaid, _) = a_machine(&elsewhere, &a_password());
+    unlaid.settings.stack_dir = None;
+    let before = kept(&elsewhere);
+    assert_eq!(
+        refused(&unlaid, &offered(before.as_deref())).await,
+        Some(crate::error::codes::config::CONFIG_NOWHERE)
+    );
+    assert_eq!(kept(&elsewhere), before);
+}
+
+/// A certificate that cannot be written is refused once the replacement is journaled.
+#[tokio::test]
+async fn a_certificate_that_cannot_be_written_is_refused() {
+    let at = Scratch::new("companion-replacing-unwritable");
+    assert!(std::fs::create_dir_all(at.join("key.pem")).is_ok());
+    let (ctx, _) = a_machine(&at, &a_password());
+
+    let refused = refused(&ctx, &offered(None)).await;
+
+    assert!(refused.is_some());
+    assert_eq!(journaled(&ctx), vec![Kind::Repinned { previous: None }]);
+}
+
 /// A replacement is reversed by leaving it: the certificate it replaced is not kept.
 #[test]
 fn a_replacement_is_reversed_by_leaving_it() {
