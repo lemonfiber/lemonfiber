@@ -17,9 +17,10 @@ const IMAGE: &str =
 /// The stack's own service that runs fenced.
 const FENCED_PART: &str = "flaresolverr";
 
-/// A machine running the stack this build carries with a plugin's service installed
-/// beside it, both fenced where `fenced` and neither otherwise, its engine running the
-/// fence as `program` answers; answers where the project is.
+/// A machine running the stack this build carries, no service of it declaring egress, with
+/// a plugin's service installed beside it, both fenced where `fenced` and neither
+/// otherwise, its engine running the fence as `program` answers; answers where the project
+/// is.
 fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
     machine_declaring(name, fenced, false, program)
 }
@@ -36,11 +37,10 @@ fn machine_declaring(
         .over(crate::test_support::embedded())
         .build()
         .with_program(Arc::clone(program) as Arc<dyn Program>);
-    if !fenced {
-        let fork = env.with_file_name("unfenced-stack");
-        lemonfiber_fixtures::stack::manifest_without(&fork, FENCED_PART);
-        ctx.stack = crate::stack::Source::External(Box::leak(fork.into_boxed_path()));
-    }
+    let fork = env.with_file_name("forked-stack");
+    let left_out: &[&str] = if fenced { &[] } else { &[FENCED_PART] };
+    lemonfiber_fixtures::stack::manifest_unegressed_without(&fork, left_out);
+    ctx.stack = crate::stack::Source::External(Box::leak(fork.into_boxed_path()));
     ctx.settings.stack_dir = Some(env.with_file_name("data").join("stack"));
     ctx.settings.env_file = Some(env.to_path_buf());
     ctx = ctx.holding(env);
@@ -290,6 +290,7 @@ async fn nothing_is_asked_without_a_fenced_service_a_pinned_fence_or_where_a_reh
     rehearsed.dry_run = true;
     assert_eq!(readied(&rehearsed, Some(IMAGE)).await, None);
     let (mut stackless, _) = machine("fence-stackless", true, &program);
+    stackless.stack = crate::test_support::embedded();
     stackless.settings.stack_dir = None;
     assert_eq!(readied(&stackless, Some(IMAGE)).await, None);
     assert!(program.asked().is_empty());

@@ -87,6 +87,22 @@ pub fn manifest_without(into: &Path, service: &str) {
     written_apart(into, &without(&[service]));
 }
 
+/// The carried stack's manifest written into `into` without each of `services`, and with
+/// no service declaring egress.
+pub fn manifest_unegressed_without(into: &Path, services: &[&str]) {
+    let mut stack = carried();
+    stack
+        .get_mut("service")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_table_mut)
+        .for_each(|service| {
+            service.remove("egress");
+        });
+    written_apart(into, &leaving_out(stack, services));
+}
+
 /// The carried stack written into `into` as [`directory_into`] writes it, without each
 /// of `services`.
 pub fn directory_without(into: &Path, services: &[&str]) {

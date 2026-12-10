@@ -448,10 +448,12 @@
         "origin": {
           "origin": "bundled"
         },
+        "service": "seerr",
+        "service_name": "Seerr",
         "title": "What each service reaches outside the machine",
         "verdict": {
-          "outcome": "skipped",
-          "reason": "no service declares egress"
+          "note": "seerr reaches api.themoviedb.org through its egress, and nothing else outside the machine. Plex sign-in is closed; it opens while PLEX_LINK_MODE is owner. TheTVDB metadata is closed; it opens while seerr:tvdb is on. Ratings is closed; it opens while seerr:ratings is on. Plex watchlist is closed; it opens while seerr:watchlist is on. Anime list is closed; it opens while seerr:anime_list is on. Artwork cache is closed; it opens while seerr:image_cache is on. TheTVDB artwork is closed; it opens while seerr:tvdb and seerr:image_cache are on",
+          "outcome": "pass"
         }
       }
     ],

@@ -28,7 +28,7 @@ services:
     - KILL
     pids_limit: 1024
   bazarr:
-    image: lscr.io/linuxserver/bazarr@sha256:c1673816321156b904af9b7e6415ea547ae9622e4acc375358f1e1eb9ed1e904
+    image: lscr.io/linuxserver/bazarr@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
     profiles:
     - subs
     restart: unless-stopped
@@ -57,7 +57,7 @@ services:
     - KILL
     pids_limit: 1024
   bindery:
-    image: ghcr.io/vavallee/bindery@sha256:c22516f3ebe69239c09021cc232765944737dfd1c5c77fa18a2213a87d65ddb9
+    image: ghcr.io/vavallee/bindery@sha256:3ba46ddae8d66123539761104adc82763ddff70d3c1d934e5f107af287ce04ec
     profiles:
     - books
     restart: unless-stopped
@@ -88,7 +88,7 @@ services:
     - KILL
     pids_limit: 1024
   caddy:
-    image: ghcr.io/lemonfiber/caddy@sha256:6fb83b5215f34ce6c48d81bc4b42f2ca973343b5a330c46463f470e189bbc147
+    image: ghcr.io/lemonfiber/caddy@sha256:e641298cacac2ddd107f4929f3d66a502dacc034a950154e651c7679081823a9
     profiles:
     - proxy
     restart: unless-stopped
@@ -145,7 +145,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:f6917a66b84c16bca67dea67758a0b37b0673715b2915c438fbcfc219cecc355
+    image: ghcr.io/lemonfiber/decline@sha256:5e646cd56be5460167e9c640ec5d21fa236d71a7ec8cc48f9f0ed0a00d457a78
     profiles:
     - media
     restart: unless-stopped
@@ -309,7 +309,7 @@ services:
     - KILL
     pids_limit: 1024
   lidarr:
-    image: lscr.io/linuxserver/lidarr@sha256:8fb40ada166dd1880cb1b166df5bcbb081107523f20ab60df05c313e2052a467
+    image: lscr.io/linuxserver/lidarr@sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af
     profiles:
     - music
     restart: unless-stopped
@@ -338,7 +338,7 @@ services:
     - KILL
     pids_limit: 1024
   navidrome:
-    image: ghcr.io/navidrome/navidrome@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
+    image: ghcr.io/navidrome/navidrome@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
     profiles:
     - media
     restart: unless-stopped
@@ -425,7 +425,7 @@ services:
     - KILL
     pids_limit: 1024
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent@sha256:1fa2f9692501f27ce51c4fffd771d63ec38f1163cb648941c324344b7c5a3915
+    image: lscr.io/linuxserver/qbittorrent@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163
     profiles:
     - lemonfiber.waiting
     restart: unless-stopped
@@ -455,7 +455,7 @@ services:
     - KILL
     pids_limit: 1024
   radarr:
-    image: lscr.io/linuxserver/radarr@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+    image: lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b
     profiles:
     - movies
     restart: unless-stopped
@@ -514,7 +514,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:8ef423c1facde744ec330edce9bebe4c3eede10c4824f103a5a22b685b6286c1
+    image: ghcr.io/lemonfiber/request-gate@sha256:59d4e1caca525ec0a459de9d665f5af1aaff5a404a5852da72794927c2198eef
     profiles:
     - media
     restart: unless-stopped
@@ -561,20 +561,17 @@ services:
     - KILL
     pids_limit: 1024
   seerr:
-    image: ghcr.io/seerr-team/seerr@sha256:27602401178d54f1964442287b9f23f67a3fa2252645ee8065839ea1c3f69e45
+    image: ghcr.io/seerr-team/seerr@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
     profiles:
-    - media
+    - lemonfiber.unegressed
     restart: unless-stopped
     user: 1000:1000
     environment:
       LOG_LEVEL: info
       TZ: Europe/Amsterdam
-    ports:
-    - 0.0.0.0:5055:5055
     volumes:
     - ./config/seerr:/app/config
-    networks:
-    - own__seerr
+    network_mode: none
     security_opt:
     - no-new-privileges:true
     cap_drop:
@@ -588,7 +585,7 @@ services:
     - KILL
     pids_limit: 1024
   sonarr:
-    image: lscr.io/linuxserver/sonarr@sha256:dffc730adcb8b4f4342792fbb27fcad9c62fb8660523f2aeb082416980d7fe0c
+    image: lscr.io/linuxserver/sonarr@sha256:44b06045a98bc1f237b9ffefc4b28dab64cb29305e4a2a94875ae93b5224e4cc
     profiles:
     - tv
     restart: unless-stopped

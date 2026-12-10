@@ -288,7 +288,14 @@ fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_ne
         assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");
         assert_eq!(text(&lookup, "network_mode"), "none", "{why:?}");
         assert!(ports(&lookup).is_empty(), "{why:?}");
-        assert_eq!(project.unegressed, [("lookup".to_owned(), why)]);
+        assert_eq!(
+            project
+                .unegressed
+                .iter()
+                .filter(|(one, _)| one == "lookup")
+                .collect::<Vec<_>>(),
+            [&("lookup".to_owned(), why)]
+        );
         assert_ne!(
             text(&entry(&project, "lookup-egress"), "image"),
             EGRESS,

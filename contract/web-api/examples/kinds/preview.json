@@ -12,19 +12,19 @@
     ],
     "installing": [
       {
-        "offer": "2bbda61bf879734dc782b93316f33fe2-d3016a34-90bd3b5a-d94c4247-d202ef8d",
+        "offer": "134e853b10480ca4e5b503b06339e8fd-d3016a34-90bd3b5a-d94c4247-d202ef8d",
         "plugin": "audiobookshelf"
       },
       {
-        "offer": "87064034376d33ea152d755fa0d6a7e4-ffd986db-90bd3b5a-5406ac10-d202ef8d",
+        "offer": "9db18dc7168cfa269022bce99eb8a6f9-ffd986db-90bd3b5a-5406ac10-d202ef8d",
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "2f977a4f6ba5a04afd29f06e7ee7a8d2-c1f3bfc7-90bd3b5a-12ef0c0a-d202ef8d",
+        "offer": "bd6366cfd8361fed0b60376fd11b8e79-c1f3bfc7-90bd3b5a-12ef0c0a-d202ef8d",
         "plugin": "decline"
       },
       {
-        "offer": "68f37bd9190436df827acb34a53d274d-9179b4de-90bd3b5a-a50794fa-d202ef8d",
+        "offer": "8e91d4957df768c369ecadb1b26f27e9-9179b4de-90bd3b5a-a50794fa-d202ef8d",
         "plugin": "navidrome"
       },
       {
@@ -32,15 +32,15 @@
         "plugin": "door"
       },
       {
-        "offer": "1494df767a3a4cf2ded9811644797dc9-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "f95297a2ce0d79d9a589a74ff1a5755e-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
         "plugin": "request-gate"
       },
       {
-        "offer": "5c2356064069ddea783ddb809e5434b8-57534884-90bd3b5a-99edc6e7-d202ef8d",
+        "offer": "d24abebc97a46276c1fe32f65429f320-57534884-90bd3b5a-99edc6e7-d202ef8d",
         "plugin": "seerr"
       }
     ],
-    "offer": "baf791a0",
+    "offer": "f8668294",
     "profiles": [
       "media",
       "notify"

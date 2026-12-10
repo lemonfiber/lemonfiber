@@ -196,10 +196,25 @@ async fn a_failed_install_beside_an_installed_plugin_takes_only_its_own_director
     assert!(crate::plugin::configuration(&stack_of(&ctx), BUNDLED).exists());
 }
 
-/// An update of `service`, or of every service where absent, confirmed or only shown.
-fn updating(service: Option<&str>, confirm: bool) -> crate::update::run::Asked {
+/// Every approval installing the plugin the bundle installs lists, as a start asks for them.
+async fn approvals(ctx: &Ctx) -> Vec<String> {
+    crate::app::plugins::read_after(ctx, BUNDLED, &[])
+        .await
+        .ok()
+        .and_then(|read| read.install)
+        .map(|install| install.would.asked(&crate::plugin::taking(&install.would)))
+        .unwrap_or_default()
+}
+
+/// An update of `service`, or of every service where absent, confirmed or only shown,
+/// with `approved` given apart from the offer.
+fn updating(
+    service: Option<&str>,
+    confirm: bool,
+    approved: Vec<String>,
+) -> crate::update::run::Asked {
     crate::update::run::Asked {
-        approved: Vec::new(),
+        approved,
         service: service.map(str::to_owned),
         confirm,
         wait: crate::app::Waiting::Never,
@@ -215,7 +230,7 @@ async fn a_rehearsal_of_an_update_names_every_move_on_offer() {
     let serving = Arc::new(Serving::listing("", MANIFEST));
     let ctx = unmoved("embedded-rehearsed", &serving);
 
-    let read = crate::update::run::update(&ctx, updating(None, false))
+    let read = crate::update::run::update(&ctx, updating(None, false, Vec::new()))
         .await
         .ok();
 
@@ -260,7 +275,7 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
     let serving = Arc::new(Serving::listing("", MANIFEST));
     let ctx = unmoved("embedded-update", &serving);
 
-    let read = crate::update::run::update(&ctx, updating(Some(BUNDLED), false))
+    let read = crate::update::run::update(&ctx, updating(Some(BUNDLED), false, Vec::new()))
         .await
         .ok();
     assert_eq!(
@@ -270,7 +285,9 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
 
-    let confirmed = crate::update::run::update(&ctx, updating(Some(BUNDLED), true)).await;
+    let confirmed =
+        crate::update::run::update(&ctx, updating(Some(BUNDLED), true, approvals(&ctx).await))
+            .await;
 
     let report = confirmed.as_ref().ok();
     assert_eq!(
@@ -317,10 +334,14 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
 async fn an_update_narrowed_to_a_part_already_moved_takes_no_move_and_leaves_the_rest_on_offer() {
     let serving = Arc::new(Serving::listing("", MANIFEST));
     let ctx = unmoved("embedded-narrowed", &serving);
-    let moved = crate::update::run::update(&ctx, updating(Some(BUNDLED), true)).await;
+    let moved =
+        crate::update::run::update(&ctx, updating(Some(BUNDLED), true, approvals(&ctx).await))
+            .await;
     assert_eq!(counted(reading(&ctx).await), Some(1), "{moved:?}");
 
-    let confirmed = crate::update::run::update(&ctx, updating(Some(BUNDLED), true)).await;
+    let confirmed =
+        crate::update::run::update(&ctx, updating(Some(BUNDLED), true, approvals(&ctx).await))
+            .await;
 
     assert_eq!(
         confirmed
@@ -402,7 +423,9 @@ async fn moving_a_part_in_place_renames_and_migrates_nothing() {
     let journalled_before = journalled(&ctx).len();
     assert_eq!(credential(&ctx).as_deref(), Some("the-admins-password"));
 
-    let confirmed = crate::update::run::update(&ctx, updating(Some(BUNDLED), true)).await;
+    let confirmed =
+        crate::update::run::update(&ctx, updating(Some(BUNDLED), true, approvals(&ctx).await))
+            .await;
 
     assert!(
         confirmed

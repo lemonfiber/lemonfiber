@@ -32,6 +32,7 @@ pub(crate) async fn restarted(ctx: &Ctx, restart: Restarting) -> Result<Outcome,
         &Action::Restart(services),
         offer.as_deref(),
         &[],
+        false,
     )
     .await
     .map(Outcome::from)
@@ -48,7 +49,7 @@ pub(crate) async fn up(
     agreed: Option<InstallsAgreed>,
 ) -> Result<Outcome, Box<Problem>> {
     let (offer, approved) = super::installing::answering(agreed.as_ref());
-    answering(ctx, forms, &Action::Up, offer, approved)
+    answering(ctx, forms, &Action::Up, offer, approved, false)
         .await
         .map(Outcome::from)
 }
@@ -82,6 +83,7 @@ pub(crate) async fn answering(
     action: &Action,
     offer: Option<&str>,
     approved: &[String],
+    leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
     // Claimed around the whole operation, and given back whether it worked or not —
     // an early return between the two would leave the stack claimed by a run that has
@@ -91,7 +93,7 @@ pub(crate) async fn answering(
     // surface was given, because that is the word the next run to ask is shown and it
     // has to mean something to somebody who did not type it.
     let claim = lock::claimed(ctx, action.name()).await?;
-    let outcome = worked(ctx, forms, action, offer, approved).await;
+    let outcome = worked(ctx, forms, action, offer, approved, leaving_held).await;
     lock::released(claim).await;
     outcome
 }

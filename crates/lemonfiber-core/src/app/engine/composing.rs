@@ -20,6 +20,9 @@ pub(super) struct Composed {
     pub(super) plan: Plan,
     /// The argument vector for the action that was asked for.
     pub(super) command: Vec<String>,
+    /// The action the argument vector is for: the one asked for, less each service a start
+    /// lemonfiber chose itself leaves out because the project holds it back.
+    pub(super) action: Action,
     /// Where the materialised stack lives, which is where Compose reads it from.
     pub(super) stack: std::path::PathBuf,
     /// Stack files the operator had edited, preserved rather than overwritten.
@@ -90,6 +93,7 @@ pub(super) async fn compose(
     ctx: &Ctx,
     forms: &[String],
     action: &Action,
+    leaving_held: bool,
 ) -> Result<Composed, Box<Problem>> {
     // First, because it is the one refusal that has to reach every path that builds
     // an invocation. An engine the reads cannot use must not become one the writes
@@ -128,6 +132,11 @@ pub(super) async fn compose(
     edits.extend(prepared.edits);
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;
+    let action = &if leaving_held {
+        super::leaving_held(action, &project)
+    } else {
+        action.clone()
+    };
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),
@@ -141,6 +150,7 @@ pub(super) async fn compose(
         manifest,
         plan,
         command,
+        action: action.clone(),
         stack,
         stack_edits: edits,
         project,

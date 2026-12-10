@@ -112,6 +112,7 @@ fn a_household_service_links_to_the_household_address_and_an_operator_surface_to
     let services = changed(services, "seerr", |one| {
         one.port = Some(5055);
         one.bind = Some(lemonfiber_manifest::Bind::Lan);
+        one.egress = None;
     });
     let shown = listed(&services, &[]);
     let link = |id: &str| {
@@ -179,6 +180,7 @@ fn a_service_naming_no_group_is_listed_under_its_tiers() {
     let services = changed(services, "seerr", |one| {
         one.dashboard.group = None;
         one.bind = Some(lemonfiber_manifest::Bind::Lan);
+        one.egress = None;
     });
     let shown = listed(&services, &[]);
     let name = |id: &str| {
