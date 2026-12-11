@@ -7,12 +7,19 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::{a_context, parts_recorded as moved, Reporting};
 use lemonfiber_fixtures::ports::Renamed;
 
+/// The domain the stack's proxy publishes the household's names under.
+const DOMAIN: &str = "home.lemonfiber.app";
+
+/// The stack's proxy, which the request service declaring egress is reached through.
+const PROXY: &str = "caddy";
+
 /// The stack this repository carries, with the named services running and well,
-/// on a machine that says what it is called.
+/// on a machine that says what it is called, its proxy publishing names under
+/// [`DOMAIN`].
 ///
-/// The name is part of the fixture rather than left out, because a door with no
-/// address is a *different* standing now — and a test that meant to be about
-/// which service the door is would otherwise be about that instead. It was:
+/// The name and the domain are part of the fixture rather than left out, because a
+/// door with no address is a *different* standing now — and a test that meant to be
+/// about which service the door is would otherwise be about that instead. It was:
 /// this fixture answered nothing, and the assertion beneath it said
 /// `Established` for a door nobody could arrive at.
 fn ctx(name: &str, up: &[&str]) -> crate::app::Ctx {
@@ -23,16 +30,29 @@ fn ctx(name: &str, up: &[&str]) -> crate::app::Ctx {
                 Lifecycle::Running,
                 Health::Healthy,
             )))
+            .settings(crate::config::Settings {
+                household_domain: Some(DOMAIN.to_owned()),
+                ..crate::config::Settings::default()
+            })
             .build()
             .with_site(Renamed::called(Some("kitchen-nas"))),
         name,
     )
 }
 
+/// The address the library beside the door is handed over at, in `report`.
+fn library_at(report: Option<&crate::model::FrontDoorReport>) -> Option<crate::door::Address> {
+    report
+        .into_iter()
+        .flat_map(|report| report.beside.iter())
+        .find(|beside| beside.service == "Jellyfin")
+        .and_then(|beside| beside.address.clone())
+}
+
 #[tokio::test]
 async fn the_request_service_is_the_door_and_the_library_stands_beside_it() {
     let report = front_door(
-        &ctx("door-beside", &["seerr", "jellyfin"]),
+        &ctx("door-beside", &["seerr", "jellyfin", PROXY]),
         crate::app::Doorway::default(),
     )
     .await;
@@ -165,24 +185,28 @@ async fn the_address_is_the_one_this_machine_answers_to_now() {
         .with_site(std::sync::Arc::clone(&renamed) as std::sync::Arc<dyn crate::ports::Site>);
     let household = moved(household, "door-renamed");
 
-    let first = front_door(&household, crate::app::Doorway::default())
-        .await
-        .ok()
-        .and_then(|report| report.address);
+    let first = library_at(
+        front_door(&household, crate::app::Doorway::default())
+            .await
+            .ok()
+            .as_ref(),
+    );
     assert_eq!(
         first.map(|address| address.url),
-        Some("http://kitchen-nas.local:5055".to_owned())
+        Some("http://kitchen-nas.local:8096".to_owned())
     );
 
     // The machine has been renamed and says something else about itself. Nothing
     // was kept, so the second answer is the second answer rather than the first.
-    let again = front_door(&household, crate::app::Doorway::default())
-        .await
-        .ok()
-        .and_then(|report| report.address);
+    let again = library_at(
+        front_door(&household, crate::app::Doorway::default())
+            .await
+            .ok()
+            .as_ref(),
+    );
     assert_eq!(
         again.map(|address| address.url),
-        Some("http://cupboard-nas.local:5055".to_owned())
+        Some("http://cupboard-nas.local:8096".to_owned())
     );
     assert_eq!(renamed.times(), 2);
 }
@@ -194,7 +218,7 @@ async fn a_machine_nothing_can_address_is_told_what_to_set() {
     // no address to hand anybody and saying so is the answer.
     let household = a_context()
         .engine(std::sync::Arc::new(Reporting::holding(
-            &["seerr"],
+            &["seerr", PROXY],
             Lifecycle::Running,
             Health::Healthy,
         )))
@@ -209,7 +233,7 @@ async fn a_machine_nothing_can_address_is_told_what_to_set() {
         report.as_ref().and_then(|report| report.address.clone()),
         None
     );
-    assert!(report.is_some_and(|report| report.meaning.contains("settings set lan-host")));
+    assert!(report.is_some_and(|report| report.meaning.contains(super::UNPROXIED.trim())));
 }
 
 #[tokio::test]
@@ -229,13 +253,15 @@ async fn the_address_the_operator_recorded_is_the_one_that_is_given() {
         .build()
         .with_site(Renamed::called(None));
     let household = moved(household, "door-recorded");
-    let address = front_door(&household, crate::app::Doorway::default())
-        .await
-        .ok()
-        .and_then(|report| report.address);
+    let address = library_at(
+        front_door(&household, crate::app::Doorway::default())
+            .await
+            .ok()
+            .as_ref(),
+    );
     assert_eq!(
         address.as_ref().map(|address| address.url.clone()),
-        Some("http://192.168.1.10:5055".to_owned())
+        Some("http://192.168.1.10:8096".to_owned())
     );
     assert!(address.and_then(|address| address.caution).is_some());
 }
@@ -411,7 +437,7 @@ async fn a_service_that_is_down_and_a_machine_with_no_address_are_two_answers() 
     let down = moved(down, "door-exited");
     let stranded = a_context()
         .engine(std::sync::Arc::new(Reporting::holding(
-            &["seerr"],
+            &["seerr", PROXY],
             Lifecycle::Running,
             Health::Healthy,
         )))
@@ -448,7 +474,7 @@ async fn a_service_that_is_down_and_a_machine_with_no_address_are_two_answers() 
 async fn a_door_with_no_address_is_not_reported_as_established() {
     let household = a_context()
         .engine(std::sync::Arc::new(Reporting::holding(
-            &["seerr"],
+            &["seerr", PROXY],
             Lifecycle::Running,
             Health::Healthy,
         )))
@@ -468,7 +494,7 @@ async fn a_door_with_no_address_is_not_reported_as_established() {
     // And what is said still carries the one thing that fixes it.
     assert!(report
         .as_ref()
-        .is_some_and(|report| report.meaning.contains("settings set lan-host")));
+        .is_some_and(|report| report.meaning.contains(super::UNPROXIED.trim())));
 }
 
 #[test]
@@ -714,7 +740,7 @@ fn a_service_beside_the_door_says_why_it_has_no_address() {
 #[tokio::test]
 async fn a_household_member_is_told_the_door_in_their_words() {
     let report = front_door(
-        &ctx("door-household", &["seerr", "jellyfin"]),
+        &ctx("door-household", &["seerr", "jellyfin", PROXY]),
         crate::app::Doorway {
             from: "203.0.113.7".parse().ok(),
             household: true,

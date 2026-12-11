@@ -1,7 +1,24 @@
 use serde_norway::Value as Yaml;
 
-use super::super::Project;
+use super::super::{generated, Project, Reading};
+use super::egressed::{EGRESS, MACHINE};
 use super::{carried, entry, ports, project, sequence};
+use crate::wiring::Chosen;
+
+/// The project the carried stack and every part it installs come to on a machine whose
+/// engine answered its addresses, with the bundle's egress pinned, as a start writes it.
+fn installed_here() -> Project {
+    generated(
+        &carried(),
+        &crate::test_support::adapted::installed_parts(),
+        &Chosen::read(None),
+        &Reading {
+            egress: Some(EGRESS),
+            host: &MACHINE,
+            ..Reading::bare()
+        },
+    )
+}
 
 fn beside(project: &Project, id: &str) -> Vec<String> {
     let document: Yaml = serde_norway::from_str(&project.text).unwrap_or_default();
@@ -37,7 +54,7 @@ fn shared(project: &Project, one: &str, other: &str) -> Vec<String> {
 #[test]
 fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_request_service_reach(
 ) {
-    let project = project(&carried(), &crate::test_support::adapted::installed_parts());
+    let project = installed_here();
     let gate = entry(&project, "request-gate");
     assert_eq!(gate.get("read_only").and_then(Yaml::as_bool), Some(true));
     assert_eq!(sequence(&gate, "cap_drop"), ["ALL"]);

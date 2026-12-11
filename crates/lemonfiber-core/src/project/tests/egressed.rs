@@ -11,10 +11,11 @@ use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 
-const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
+/// The egress image the bundle pins.
+pub(super) const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
 
 /// The addresses of the engine's host, as the engine answered them.
-const MACHINE: [IpAddr; 2] = [
+pub(super) const MACHINE: [IpAddr; 2] = [
     IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)),
     IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1)),
 ];
