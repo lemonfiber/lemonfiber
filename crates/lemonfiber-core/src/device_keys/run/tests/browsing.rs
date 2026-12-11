@@ -374,3 +374,27 @@ async fn metadata_kept_that_does_not_read_is_refused_rather_than_read_as_none() 
         Some("not metadata")
     );
 }
+
+#[tokio::test]
+async fn an_import_that_cannot_write_the_metadata_file_keeps_nothing() {
+    let (ctx, _) = a_machine("metadata-unwritten");
+    let Some(service) = Service::the_service() else {
+        unreachable!("the service's chain is made")
+    };
+    let Some(path) = metadata_at(&ctx) else {
+        unreachable!("the machine keeps its configuration somewhere")
+    };
+    let mut held_at = path.clone().into_os_string();
+    held_at.push(".lock");
+    assert!(std::fs::create_dir_all(&held_at).is_ok());
+    let offered = file(&service, &Registration::new(), 3, "FIDO_CERTIFIED");
+    let unwritten = crate::config::store::Failure::NotWritten {
+        path,
+        reason: String::new(),
+    };
+    assert_eq!(
+        code(import_under(&ctx, &offered, &service.root).await),
+        Some(crate::error::Diagnose::problem(&unwritten).code)
+    );
+    assert!(matches!(held(&ctx), Ok(None)));
+}
