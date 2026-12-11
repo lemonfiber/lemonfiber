@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::remembering::Remembering;
+use lemonfiber_fixtures::stack::LIBRARY;
 
 use super::Exported;
 use crate::app::fixtures::FakeArchive;
@@ -21,20 +22,8 @@ use crate::test_support::{a_context, Reporting};
 /// Where the stack keeps its files in these tests.
 const STACK: &str = "/srv/lemonfiber";
 
-/// The library form's services, two of which say something.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
-
-/// A run whose engine has jellyfin and seerr saying a line each of two severities, its
-/// files kept beneath [`STACK`] where `kept`.
+/// A run whose engine holds the library form, with jellyfin and seerr saying a line each
+/// of two severities, its files kept beneath [`STACK`] where `kept`.
 fn saying(kept: bool) -> (Ctx, Arc<Remembering>) {
     let engine = Reporting::holding(&LIBRARY, Lifecycle::Running, Health::Healthy)
         .saying_at(
