@@ -13,6 +13,9 @@ const UPSTREAM: &str = "conformance-upstream";
 /// The port the conformance cases route it to.
 const UPSTREAM_PORT: u16 = 80;
 
+/// The port the conformance cases have the proxy answer the route on by no name.
+const LAN_PORT: u16 = 5055;
+
 crate::contract! {
     /// `proxy.front`: the household's proxy.
     pub mod front = "proxy.front" @ 1 holds [
@@ -27,6 +30,7 @@ crate::contract! {
                         name: NAME.to_owned(),
                         host: UPSTREAM.to_owned(),
                         port: UPSTREAM_PORT,
+                        lan: Some(LAN_PORT),
                     }],
                 },
             };

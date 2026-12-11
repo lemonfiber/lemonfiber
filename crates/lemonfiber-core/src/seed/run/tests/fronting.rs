@@ -45,6 +45,7 @@ fn comics_route() -> Route {
         name: "comics.home.local".to_owned(),
         host: "komga".to_owned(),
         port: 25600,
+        lan: None,
     }
 }
 

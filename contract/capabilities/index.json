@@ -142,7 +142,7 @@
       ],
       "openapi": "proxy.front/v1/openapi.json",
       "operations": 3,
-      "sha256": "96731c1f54d3bef83af1543728df4ab52a84913d3901ca02db65fa7df3d29b2f"
+      "sha256": "9888c6b9f0fe5f55edd4fe62a93bfd2122500740b326c60665aa8e61b63a4e80"
     },
     {
       "capability": "quality.sync",

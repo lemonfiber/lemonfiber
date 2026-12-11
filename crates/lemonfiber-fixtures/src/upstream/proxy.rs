@@ -22,6 +22,7 @@ impl Proxying for Upstream {
                 name: "watch.home.local".to_owned(),
                 host: "guard".to_owned(),
                 port: 8096,
+                lan: None,
             }],
         })
     }
