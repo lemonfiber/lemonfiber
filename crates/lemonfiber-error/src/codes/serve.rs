@@ -54,8 +54,9 @@ codes! {
         meaning: "It could not serve encrypted. It presents a certificate it keeps beside its \
             configuration, and that certificate could not be read or made; the message says \
             which.",
-        remedy: "Replace the certificate with lemonfiber companion certificate --confirm, \
-            knowing every paired phone will need pairing again.",
+        remedy: "Read what replacing the certificate costs with lemonfiber companion \
+            certificate, then answer its offer, knowing every paired phone will need pairing \
+            again.",
         household: fault,
     }
     /// Raised when an answer could not be rendered.

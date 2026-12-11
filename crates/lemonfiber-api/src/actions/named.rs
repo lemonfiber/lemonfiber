@@ -88,6 +88,7 @@ pub const OFFERED: &[&str] = &[
     // An action rather than a read, because it is made rather than read: the first one
     // mints the stack's identifier, and material that expires is not for a cache.
     "companion-pair",
+    "companion-certificate",
     "household-allow",
     "household-approve",
     "household-decline",
@@ -327,6 +328,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         },
         "watch" => Ok(Command::Watch { forms }),
         "companion-pair" => Ok(Command::Companion(Paired::Pair)),
+        "companion-certificate" => Ok(Command::Companion(Paired::certificate(offer))),
         // Which one is required of both halves, and a word naming none of them is
         // refused by name rather than taken for whichever came first in the list.
         "hosting-install" => {

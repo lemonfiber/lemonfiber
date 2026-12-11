@@ -309,7 +309,7 @@ pub(super) fn read_kept(path: &Path) -> Result<Kept, Box<Problem>> {
 /// # Errors
 ///
 /// A [`Problem`] where the record cannot be read.
-pub(super) fn listed_for(ctx: &Ctx, owner: Option<&str>) -> Result<Listing, Box<Problem>> {
+pub(crate) fn listed_for(ctx: &Ctx, owner: Option<&str>) -> Result<Listing, Box<Problem>> {
     listing(ctx, None, owner)
 }
 

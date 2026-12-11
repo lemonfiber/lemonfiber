@@ -552,6 +552,15 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
     assert!(replaced.refusal.is_some_and(|refusal| refusal
         .because
         .contains("the internal certificate of jellyfin was replaced")));
+    let repinned = standing(
+        &key(Kind::Repinned { previous: None }),
+        &[],
+        &holding(&[]),
+        &unread,
+    );
+    assert!(repinned.refusal.is_some_and(|refusal| refusal
+        .because
+        .contains("the certificate paired phones pin was replaced")));
     let synced = standing(
         &key(Kind::QualitySynced {
             curator: "Sonarr".to_owned(),

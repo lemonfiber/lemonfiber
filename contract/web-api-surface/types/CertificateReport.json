@@ -1,14 +1,50 @@
 {
   "fields": {
+    "browsers": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "compare": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "consequence": {
       "type": [
         "string"
       ],
       "required": true
     },
+    "device_keys": {
+      "type": [
+        "array|null[string]"
+      ],
+      "required": false
+    },
     "fingerprint": {
       "type": [
         "null|string"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "pairing": {
+      "type": [
+        "anyOf(null,ref:Pairing)"
+      ],
+      "required": false
+    },
+    "push_endpoints": {
+      "type": [
+        "array|null[string]"
       ],
       "required": false
     },
@@ -23,6 +59,12 @@
         "boolean"
       ],
       "required": true
+    },
+    "unpaired": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

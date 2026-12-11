@@ -12,7 +12,7 @@
 //! are one picture of what has happened, and a restore that brought back one
 //! without the other would report every standing fault as new.
 
-use crate::alert::Outbox;
+use crate::alert::{Alert, Outbox};
 
 use super::Ctx;
 
@@ -31,6 +31,17 @@ pub(crate) fn save(ctx: &Ctx, outbox: &Outbox) {
     // Best effort, like the conditions it accompanies: a refresh that could not
     // write its history is one the next refresh starts afresh from.
     let _ = super::record::keep(path(ctx).as_deref(), outbox);
+}
+
+/// Tell the operator `alert` now, and keep it in the record of alerts as delivered.
+///
+/// Recorded as delivered once said, because the narrator cannot fail.
+pub(crate) async fn raised(ctx: &Ctx, alert: Alert) {
+    let mut outbox = load(ctx);
+    outbox.owe(vec![alert.clone()]);
+    ctx.narrator.say(&alert.summary).await;
+    outbox.delivered(&|_| 0);
+    save(ctx, &outbox);
 }
 
 pub(crate) use crate::config::paths::OUTBOX as FILE;

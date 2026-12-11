@@ -13,7 +13,7 @@ use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_core::PRODUCT;
-use lemonfiber_error::codes::{handoff, life, pair};
+use lemonfiber_error::codes::{handoff, life, pair, serve};
 use lemonfiber_error::Problem;
 
 use super::exit_code;
@@ -98,7 +98,10 @@ fn on_the_command_line(problem: &Problem) -> Option<String> {
         handoff::NOBODY_NAMED => format!("For example: `{PRODUCT} household handoff ana`."),
         handoff::NOT_SET_UP => format!("`{PRODUCT} setup` makes and records it."),
         pair::NOT_SERVED => format!("`{PRODUCT} ui --lan --tls --port <port>` serves it so."),
-        pair::NO_CERTIFICATE => format!("`{PRODUCT} companion certificate --confirm` replaces it."),
+        pair::NO_CERTIFICATE | serve::NO_CERTIFICATE => format!(
+            "`{PRODUCT} companion certificate` says what replacing it costs, and answering its \
+             offer replaces it."
+        ),
         pair::NO_ADDRESS => {
             format!("`{PRODUCT} settings set {HOUSEHOLD_HOST_SETTING}=<address>` records it.")
         }

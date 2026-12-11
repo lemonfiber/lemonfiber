@@ -32,15 +32,17 @@ pub mod published;
 mod reading;
 mod refused;
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
-use axum::Json;
+use axum::{Extension, Json};
 use lemonfiber_core::app::restore::Consent as RestoreConsent;
 use lemonfiber_core::app::{Command, Ctx, Restoring, Setting, Waiting};
+use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::model::kind::{Kind, JOB};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
 use lemonfiber_core::push::run::Asked as Pushing;
@@ -49,6 +51,7 @@ use crate::admission::Caller;
 use crate::entitled::{may, Door};
 use crate::events::saying::Saying;
 use crate::events::stepping::Stepping;
+use crate::guard::Arrived;
 use crate::jobs::Job;
 use crate::read::rendered;
 use crate::refusal::Refusal;
@@ -63,10 +66,10 @@ pub use asked::{
     TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL,
     TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID,
     TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING,
-    TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
-    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
-    TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE,
-    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
+    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use named::carried as reached;
 pub use named::{named, ByAKey, KEY_CALLABLE, OFFERED};
@@ -125,6 +128,7 @@ pub const fn answering(command: &Command) -> Answering {
         | Command::Wish(_)
         | Command::Notify(Notifying::Choose { .. })
         | Command::PushEndpoints(Pushing::Woken { .. })
+        | Command::Companion(Paired::Certificate { .. })
         | Command::Restore(Restoring {
             consent: RestoreConsent::List,
             ..
@@ -168,6 +172,7 @@ async fn taken(
     State(serving): State<Serving>,
     caller: Caller,
     Path(action): Path<String>,
+    arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
     given: Result<Json<Arguments>, JsonRejection>,
 ) -> Response {
@@ -187,9 +192,14 @@ async fn taken(
     };
     let asked = Asked::of(&action, &given);
     let ctx = asked_of(&serving.ctx, given.dry_run.rehearses());
+    let password = given.password.clone();
     let command = match named(&action, given) {
-        Ok(command) => command,
+        Ok(command) => arrived_from(command, arrived.map(|Extension(arrived)| arrived.from)),
         Err(why) => return declined(&why),
+    };
+    let ctx = match password {
+        Some(Handed(password)) => Arc::new(crate::admission::typed(&ctx, password)),
+        None => ctx,
     };
     // Ruled on above the fork rather than inside it, so an action handed to a job is
     // ruled on by the same sentence as one answered on the spot. A check that lived
@@ -234,6 +244,16 @@ async fn taken(
         Claim::Otherwise => return Refusal::IdempotencyKeyReused.answered(),
     };
     slot.wait().await.reply()
+}
+
+/// `command`, asked from `from` where a password it carries is counted against it.
+fn arrived_from(command: Command, from: Option<IpAddr>) -> Command {
+    match command {
+        Command::Companion(Paired::Certificate { agreement, .. }) => {
+            Command::Companion(Paired::Certificate { agreement, from })
+        }
+        other => other,
+    }
 }
 
 /// An action ruled on and ready to be carried out.

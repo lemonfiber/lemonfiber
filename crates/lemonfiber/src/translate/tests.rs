@@ -109,8 +109,13 @@ fn pairing_and_the_certificate_reach_the_core_as_asked() {
     );
     assert_eq!(
         super::paired(&RawCompanion {
-            action: CompanionCommand::Certificate { confirm: true },
+            action: CompanionCommand::Certificate {
+                offer: Some("00000000".to_owned()),
+            },
         }),
-        Command::Companion(Paired::Certificate { confirm: true })
+        Command::Companion(Paired::Certificate {
+            agreement: Some("00000000".to_owned()),
+            from: None,
+        })
     );
 }

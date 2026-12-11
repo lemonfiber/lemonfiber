@@ -678,6 +678,19 @@
             "type": "object"
           },
           {
+            "description": "Leave the certificate paired phones pin as it is.\n\nWorked out so the record of a replacement has a reversal to name, and never carried\nout: a phone paired against the one it replaced is paired again instead.",
+            "properties": {
+              "does": {
+                "const": "unrepinned",
+                "type": "string"
+              }
+            },
+            "required": [
+              "does"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Leave one of lemonfiber's own guards on its plugin.\n\nWorked out so the record of the move has a reversal to name, and never carried out:\nthe release that moved the guard moves it for good.",
             "properties": {
               "does": {
@@ -2713,16 +2726,65 @@
         "type": "object"
       },
       "CertificateReport": {
-        "description": "What asking for the certificate to be replaced came to.",
+        "description": "What reading or answering a replacement of the certificate came to.",
         "properties": {
+          "browsers": {
+            "description": "What replacing it means for a browser reaching a surface over it.",
+            "type": "string"
+          },
+          "compare": {
+            "description": "That fingerprint in the short form a person compares with what a phone shows.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consequence": {
             "description": "What replacing it means for every phone already paired.",
             "type": "string"
           },
+          "device_keys": {
+            "description": "The device keys standing, by name: phones that prove the operator, each of which\nis paired again. Nothing where they could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "fingerprint": {
-            "description": "What a phone would pin now: the new certificate where it was replaced, the one\nkept where it was not, and nothing where none has been made.",
+            "description": "The certificate a phone pins: the new one where it was replaced, the one presented\nnow where it was not, and nothing where none is kept or what is kept cannot be\nread. SHA-256 over its DER encoding, in lower-case hex.",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "offer": {
+            "description": "What answering this reading carries, with the operator password, to replace it.\nNothing once it was replaced.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pairing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pairing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pairing material for the new certificate, which a phone is paired again\nwith. Nothing until it was replaced, or where none can be made."
+          },
+          "push_endpoints": {
+            "description": "The push endpoints registered, by name, each on a phone that is paired again.\nNothing where they could not be read.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },
@@ -2731,13 +2793,21 @@
             "type": "boolean"
           },
           "replaced": {
-            "description": "Whether it was replaced. Unconfirmed, it is not, and what replacing it costs is\nwhat is said.",
+            "description": "Whether it was replaced. Read without an offer, it is not, and what replacing it\ncosts is what is said.",
             "type": "boolean"
+          },
+          "unpaired": {
+            "description": "Why no pairing material could be made for the new certificate, where none could.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "replaced",
           "consequence",
+          "browsers",
           "rehearsed"
         ],
         "type": "object"
@@ -32071,6 +32141,69 @@
         }
       }
     },
+    "/api/actions/companion-certificate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "password": {
+                    "default": null,
+                    "description": "The operator password, given again with a yes that asks for it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/companion-pair": {
       "post": {
         "requestBody": {
@@ -37381,6 +37514,9 @@
                       "$ref": "#/components/schemas/kind-beside"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-certificate"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-config"
                     },
                     {
@@ -37562,6 +37698,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-beside"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-certificate"
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"
@@ -37747,6 +37886,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-beside"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-certificate"
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"

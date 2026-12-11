@@ -17,7 +17,7 @@ use crate::journal::{is_sealed, Change, Kind};
 mod refused;
 use refused::{
     device_key_revoked, held_in_part, key_revoked, let_in, moved_for_good, only_the_phone,
-    synced_again, the_operators, withdrawn_for_good,
+    repinned_for_good, synced_again, the_operators, withdrawn_for_good,
 };
 
 /// How far a change can be put back.
@@ -264,6 +264,7 @@ pub fn standing(
             ..
         } => bounded(path, owner, *written, reads),
         Kind::Certified { service, .. } => withdrawn_for_good(service),
+        Kind::Repinned { .. } => repinned_for_good(),
         Kind::MovedInPlace { service, release } => moved_for_good(service, release),
         Kind::QualitySynced { curator, .. } => synced_again(curator),
         Kind::Overlaid { path, .. } => the_operators(path),

@@ -551,6 +551,10 @@ fn a_device_key_put_back_is_said_by_its_name() {
         "left the internal certificate of jellyfin as it is"
     );
     assert_eq!(
+        undone(Action::Unrepinned),
+        "left the certificate paired phones pin as it is"
+    );
+    assert_eq!(
         undone(Action::Unmoved {
             service: "decline".to_owned()
         }),

@@ -16,7 +16,7 @@
 
 use crate::acting;
 use carriers::{command, naming, refusal, swept, SWEEPS};
-use lemonfiber_api::actions::{Arguments, Refused};
+use lemonfiber_api::actions::{Arguments, Handed, Refused, OFFERED, TAKES_PASSWORD};
 use lemonfiber_core::app::{Command, Teardown, Waiting};
 
 #[test]
@@ -38,7 +38,35 @@ fn an_argument_is_taken_exactly_where_the_command_it_reaches_carries_it() {
 /// the run the command is dispatched in, so a sweep asking which command carries it
 /// would find none and be wrong to call that a drop; `what_a_rehearsal_answers` holds
 /// what it does instead.
-const NOT_SWEPT: [&str; 2] = ["name", "dry_run"];
+///
+/// The operator password is carried on the run too, where it is asked for, and the
+/// test below holds where it is taken instead.
+const NOT_SWEPT: [&str; 3] = ["name", "dry_run", "password"];
+
+#[test]
+fn a_password_is_refused_by_name_everywhere_but_where_it_is_asked_for() {
+    let given = |action: &str| Arguments {
+        password: Some(Handed("a password".to_owned())),
+        ..acting::exactly_what(action)
+    };
+    let wrong: Vec<String> = OFFERED
+        .iter()
+        .filter_map(|action| {
+            let refused = refusal(action, given(action));
+            let asked_for = TAKES_PASSWORD.contains(action);
+            match refused {
+                None if asked_for => None,
+                Some(Refused::Unwanted { argument, .. })
+                    if !asked_for && argument == "password" =>
+                {
+                    None
+                }
+                other => Some(format!("{action}: {other:?}")),
+            }
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
 
 /// Where the carrier is declared, read rather than transcribed.
 const CARRIER: &str = "src/actions/asked.rs";

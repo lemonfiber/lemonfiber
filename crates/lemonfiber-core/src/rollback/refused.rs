@@ -84,6 +84,15 @@ pub(super) fn withdrawn_for_good(service: &str) -> Standing {
     )
 }
 
+/// Why a replacement of the certificate paired phones pin is not put back: its key is
+/// gone, and the phones paired since pin the new one.
+pub(super) fn repinned_for_good() -> Standing {
+    Standing::refused(
+        "the certificate paired phones pin was replaced, and the one it replaced was not kept",
+        Some("pair each phone again: lemonfiber companion pair"),
+    )
+}
+
 /// A guard moved onto its plugin: the release that moved it no longer configures the
 /// stack's own service, so putting the move back would leave the guard standing nowhere.
 pub(super) fn moved_for_good(service: &str, release: &str) -> Standing {
