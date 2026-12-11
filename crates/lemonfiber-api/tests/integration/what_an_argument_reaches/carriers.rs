@@ -2,8 +2,8 @@
 
 use super::acting::{
     exactly_what, AGE, ALLOWED, ARCHIVE, AT_THE_CAP, CAPABILITY, CARRIES, DOWNLOAD, FOLLOWED,
-    HOURS, ITEM, KEPT, LIBRARY, LOGS, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON,
-    REMOVAL, SEASON, SHARE, UNRATED, WAITING, WARNED,
+    HOURS, ITEM, KEPT, LIBRARY, MINUTES, MONTHLY, NARROWED, OFFER, PERIOD, POLICY, REASON, REMOVAL,
+    SEASON, SHARE, UNRATED, WAITING, WARNED,
 };
 use lemonfiber_api::actions::{named, Arguments, Disturbing, Only, Refused, OFFERED};
 use lemonfiber_core::app::plugins::Asked as Installing;
@@ -14,7 +14,6 @@ use lemonfiber_core::app::{Command, MigrateAction, QualityAction, Setting, Waiti
 use lemonfiber_core::app::{Diagnosing, Gathering, Restoring, Teardown, Tracing};
 use lemonfiber_core::app::{Inviting, LettingGo};
 use lemonfiber_core::bundle::run::Wanted;
-use lemonfiber_core::bundle::Filenames;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::repair::run::Consent;
@@ -25,6 +24,13 @@ use plugins::{
     carries_approved, carries_credential, carries_inputs, carries_plugin, carries_recipe,
     carries_signers, carries_source, give_approved, give_credential, give_inputs, give_plugin,
     give_recipe, give_signers, give_source,
+};
+
+mod filing;
+use filing::{
+    carries_filenames, carries_logs, carries_reveal, carries_severity, carries_tail, carries_text,
+    carries_write, give_filenames, give_logs, give_reveal, give_severity, give_tail, give_text,
+    give_write, selected,
 };
 
 mod holding;
@@ -61,6 +67,9 @@ pub(super) fn refusal(action: &str, given: Arguments) -> Option<Refused> {
 
 /// Whether the command has the forms it was given in it.
 fn carries_forms(command: &Command) -> bool {
+    if let Some(selecting) = selected(command) {
+        return !selecting.forms.is_empty();
+    }
     match command {
         Command::Up { forms, .. }
         | Command::Down(Teardown { forms, .. })
@@ -94,6 +103,9 @@ fn carries_wait(command: &Command) -> bool {
 }
 
 fn carries_services(command: &Command) -> bool {
+    if let Some(selecting) = selected(command) {
+        return !selecting.services.is_empty();
+    }
     match command {
         Command::Start { services, .. }
         | Command::Halt(lemonfiber_core::app::Halting { services, .. })
@@ -300,35 +312,6 @@ fn carries_repoint(command: &Command) -> bool {
     matches!(command, Command::Restore(Restoring { repoint: true, .. }))
 }
 
-/// Whether the command was told to produce the file rather than describe one.
-fn carries_write(command: &Command) -> bool {
-    matches!(command, Command::Support(Gathering { write: true, .. }))
-}
-
-/// Whether the command has the log window it was given in it.
-fn carries_logs(command: &Command) -> bool {
-    matches!(command, Command::Support(Gathering { wanted, .. }) if wanted.lines == LOGS)
-}
-
-/// Whether the command was told to leave media filenames as they are.
-fn carries_filenames(command: &Command) -> bool {
-    matches!(
-        command,
-        Command::Support(Gathering {
-            wanted: Wanted {
-                filenames: Filenames::Shown,
-                ..
-            },
-            ..
-        })
-    )
-}
-
-/// Whether the command has the settings it was told to show as they are.
-fn carries_reveal(command: &Command) -> bool {
-    matches!(command, Command::Support(Gathering { wanted, .. }) if !wanted.reveal.is_empty())
-}
-
 fn give_forms(given: &mut Arguments) {
     given.forms = vec!["tv".to_owned()];
 }
@@ -359,22 +342,6 @@ fn give_archive(given: &mut Arguments) {
 
 fn give_repoint(given: &mut Arguments) {
     given.repoint = true;
-}
-
-fn give_write(given: &mut Arguments) {
-    given.write = true;
-}
-
-fn give_logs(given: &mut Arguments) {
-    given.logs = Some(LOGS);
-}
-
-fn give_filenames(given: &mut Arguments) {
-    given.filenames = Filenames::Shown;
-}
-
-fn give_reveal(given: &mut Arguments) {
-    given.reveal = vec!["INDEXER_KEY".to_owned()];
 }
 
 /// Whether the command has the one thing it was told to add in it.
@@ -658,7 +625,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 68] = [
+pub(super) const SWEEPS: [Sweep; 71] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -678,6 +645,9 @@ pub(super) const SWEEPS: [Sweep; 68] = [
     ("logs", give_logs, carries_logs),
     ("filenames", give_filenames, carries_filenames),
     ("reveal", give_reveal, carries_reveal),
+    ("tail", give_tail, carries_tail),
+    ("severity", give_severity, carries_severity),
+    ("text", give_text, carries_text),
     ("only", give_narrowing, carries_narrowing),
     ("check", give_check, carries_check),
     ("disruptive", give_disruption, carries_disruption),

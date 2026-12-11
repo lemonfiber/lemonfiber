@@ -24,6 +24,7 @@
       "/api/actions/household-handoff": "available",
       "/api/actions/internal-certificate-replace": "available",
       "/api/actions/invite": "available",
+      "/api/actions/logs-export": "available",
       "/api/actions/migrate-adopt": "available",
       "/api/actions/migrate-beside": "available",
       "/api/actions/migrate-import": "available",
@@ -128,6 +129,7 @@
       "/api/uninstall": "available",
       "/api/update": "available",
       "/api/version": "available",
+      "/api/walkthrough/offer": "available",
       "/api/watcher": "available",
       "/api/watching": "available",
       "/api/wiring": "available"

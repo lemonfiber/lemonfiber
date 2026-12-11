@@ -10,9 +10,9 @@ use super::takers::{
     TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM,
     TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME,
     TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
-    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE,
-    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING,
+    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 use super::Arguments;
 use crate::actions::Refused;
@@ -220,6 +220,21 @@ pub(crate) const TAKEN: &[Taken] = &[
         name: "reveal",
         takers: TAKES_BUNDLING,
         given: |arguments| !arguments.reveal.is_empty(),
+    },
+    Taken {
+        name: "tail",
+        takers: TAKES_SELECTING,
+        given: |arguments| arguments.tail.is_some(),
+    },
+    Taken {
+        name: "severity",
+        takers: TAKES_SELECTING,
+        given: |arguments| arguments.severity.is_some(),
+    },
+    Taken {
+        name: "text",
+        takers: TAKES_SELECTING,
+        given: |arguments| arguments.text.is_some(),
     },
     Taken {
         name: "only",

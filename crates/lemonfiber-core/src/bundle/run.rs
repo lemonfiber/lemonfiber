@@ -212,7 +212,7 @@ async fn logs(ctx: &Ctx, lines: u32) -> Result<String, Box<Problem>> {
     let mut arriving = crate::app::engine::logs(ctx, &[], &[], LogQuery::recent(lines)).await?;
     let mut held = Vec::new();
     while let Some(line) = arriving.recv().await {
-        held.push(format!("{} | {}", line.service, line.line));
+        held.push(crate::logs::attributed(&line.service, &line.line));
     }
     Ok(held.join("\n"))
 }

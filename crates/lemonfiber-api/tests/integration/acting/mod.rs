@@ -11,9 +11,9 @@ pub(crate) use lemonfiber_api::actions::{
     TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT,
     TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
-    TAKES_REQUEST, TAKES_RUN, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
-    TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
-    TAKES_WISH,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
+    TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES,
+    TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -69,16 +69,8 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
     let takes = |takers: &[&str]| takers.contains(&action);
     Arguments {
         signers: Vec::new(),
-        forms: if takes(TAKES_FORMS) {
-            vec!["tv".to_owned()]
-        } else {
-            Vec::new()
-        },
-        services: if takes(TAKES_SERVICES) && !takes(TAKES_WAITING) {
-            vec!["sonarr".to_owned()]
-        } else {
-            Vec::new()
-        },
+        forms: listed(takes(TAKES_FORMS), "tv"),
+        services: listed(takes(TAKES_SERVICES) && !takes(TAKES_WAITING), "sonarr"),
         wait: takes(TAKES_WAITING).into(),
         service: takes(TAKES_SERVICE).then(|| "sonarr".to_owned()),
         key: takes(TAKES_KEY).then(|| "DATA_ROOT".to_owned()),
@@ -96,29 +88,20 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         repoint: takes(TAKES_ARCHIVE),
         write: takes(TAKES_BUNDLING),
         logs: takes(TAKES_BUNDLING).then_some(LOGS),
+        tail: takes(TAKES_SELECTING).then_some(LOGS),
+        severity: takes(TAKES_SELECTING).then(|| "error".to_owned()),
+        text: takes(TAKES_SELECTING).then(|| "disk".to_owned()),
         filenames: takes(TAKES_BUNDLING).into(),
-        reveal: if takes(TAKES_BUNDLING) {
-            vec!["INDEXER_KEY".to_owned()]
-        } else {
-            Vec::new()
-        },
+        reveal: listed(takes(TAKES_BUNDLING), "INDEXER_KEY"),
         only: takes(TAKES_NARROWING).then(|| Only::One(NARROWED.to_owned())),
         check: takes(TAKES_CHECK).then(|| WARNED.to_owned()),
         disruptive: takes(TAKES_DISRUPTION).into(),
         offer: (takes(TAKES_CONSENT) && action != "up").then(|| OFFER.to_owned()),
-        agreed: if takes(TAKES_AGREED) {
-            vec![WARNED.to_owned()]
-        } else {
-            Vec::new()
-        },
+        agreed: listed(takes(TAKES_AGREED), WARNED),
         confirm: takes(TAKES_AGREEMENT),
         now: takes(TAKES_NOW).into(),
         item: takes(TAKES_ITEM).then(|| ITEM.to_owned()),
-        libraries: if takes(TAKES_ALLOWANCE) {
-            vec![LIBRARY.to_owned()]
-        } else {
-            Vec::new()
-        },
+        libraries: listed(takes(TAKES_ALLOWANCE), LIBRARY),
         age_limit: takes(TAKES_ALLOWANCE).then_some(AGE),
         unrated: takes(TAKES_ALLOWANCE).then(|| UNRATED.to_owned()),
         term: takes(TAKES_TERM).then(|| FOLLOWED.to_owned()),

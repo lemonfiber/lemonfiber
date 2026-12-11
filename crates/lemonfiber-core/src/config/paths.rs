@@ -529,6 +529,15 @@ impl Paths {
     pub fn bundles(&self) -> PathBuf {
         self.data.join("support")
     }
+
+    /// Where an export of the services' log lines the core read itself is written.
+    ///
+    /// Apart from the bundles, which a browser reads back by name as archives: an export
+    /// is one text file. Regenerable — an export is written again by asking again.
+    #[must_use]
+    pub fn exports(&self) -> PathBuf {
+        self.data.join("exports")
+    }
 }
 
 mod household;

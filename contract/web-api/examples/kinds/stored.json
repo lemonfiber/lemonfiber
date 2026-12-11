@@ -377,6 +377,12 @@
         "why": "A bundle asked for from the web surface is written here so it can be handed back to the browser that asked for it. Every value in one is replaced by a stand-in before it is written, and nothing sends one anywhere either."
       },
       {
+        "at": "/srv/lemonfiber/exports",
+        "secret": false,
+        "what": "the log lines exported from the web surface",
+        "why": "An export of the services' log lines asked for from the web surface is written here, one text file each, so the operator can open it. Every value in one is replaced by a stand-in before it is written, and nothing sends one anywhere either."
+      },
+      {
         "at": "/srv/lemonfiber/hosted",
         "secret": false,
         "what": "what a command this machine keeps running has said",

@@ -44,8 +44,8 @@ mod wishing;
 pub use self::{
     alerts::AlertAction, allowance::Allowance, bandwidth::BandwidthAsked, credentials::Asking,
     diagnosing::Diagnosing, doorway::Doorway, downloading::Downloading, exporting::Exporting,
-    fetching::Fetching, gathering::Gathering, halting::Halting, inviting::Inviting,
-    letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
+    exporting::Selecting, fetching::Fetching, gathering::Gathering, halting::Halting,
+    inviting::Inviting, letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
     quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
     reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,
     settling::Settling, teardown::Teardown, tracing::Tracing, uninstall::Removing,

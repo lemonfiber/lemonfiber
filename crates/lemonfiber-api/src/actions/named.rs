@@ -32,6 +32,7 @@ use lemonfiber_core::uninstall::{Tier, TIERS};
 use lemonfiber_core::update::run::Asked;
 
 mod choosing;
+mod exporting;
 mod extending;
 mod household;
 mod keyed;
@@ -102,6 +103,7 @@ pub const OFFERED: &[&str] = &[
     "notify-choose",
     "push-woken",
     "support",
+    "logs-export",
     "restore",
     "watch",
     "hosting-install",
@@ -225,6 +227,9 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
     }
     if settling::about_settings(action) {
         return settling::asked_for(action, given);
+    }
+    if exporting::about_exporting(action) {
+        return exporting::asked_for(given);
     }
     let Arguments {
         forms,

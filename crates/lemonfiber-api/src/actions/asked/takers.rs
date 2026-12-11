@@ -17,8 +17,10 @@
 //! a field when a request gains an argument, and this gains a list every time.
 
 mod choosing;
+mod filing;
 mod watching;
 pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
+pub use filing::{TAKES_BUNDLING, TAKES_SELECTING};
 pub use watching::{
     TAKES_CODE, TAKES_DEVICE, TAKES_LANGUAGE, TAKES_PASS, TAKES_PROGRESS, TAKES_STREAM, TAKES_TITLE,
 };
@@ -34,6 +36,9 @@ pub use watching::{
 /// location goes, which is why the command line makes them the one thing it will
 /// not run without — a watch over nothing would notice a drive vanish and have
 /// nothing to do about it.
+///
+/// An export of the services' log lines takes them as `GET /api/logs` does: the forms
+/// whose services' lines it reads.
 pub const TAKES_FORMS: &[&str] = &[
     "up",
     "down",
@@ -42,6 +47,7 @@ pub const TAKES_FORMS: &[&str] = &[
     "pull",
     "watch",
     "hosting-install",
+    "logs-export",
 ];
 
 /// The actions whose command carries the operator's agreement.
@@ -286,7 +292,10 @@ pub const TAKES_CHECK: &[&str] = &["accept"];
 /// argument, which is how Compose spells them too. A restart is the one that takes
 /// the same command either way, because restarting a form is restarting every
 /// service in it.
-pub const TAKES_SERVICES: &[&str] = &["up", "down", "restart"];
+///
+/// An export of the services' log lines is the fourth, taking them as `GET /api/logs`
+/// does: the services whose lines it reads.
+pub const TAKES_SERVICES: &[&str] = &["up", "down", "restart", "logs-export"];
 
 /// The actions whose command carries whether to let the downloads finish.
 ///
@@ -435,14 +444,6 @@ pub const TAKES_CAPABILITY: &[&str] = &["wiring-fill"];
 /// account made open and narrowed afterwards is open for as long as it takes anybody to
 /// remember.
 pub const TAKES_ALLOWANCE: &[&str] = &["invite"];
-
-/// The action whose command carries what goes in a bundle.
-///
-/// A support run and nothing else. All four decide what the file holds — whether
-/// there is a file at all, how much log to take, whether media filenames survive,
-/// and which settings are printed as they are — and no other command produces a
-/// file whose contents a caller chooses.
-pub const TAKES_BUNDLING: &[&str] = &["support"];
 
 /// The action whose command carries the one thing it was told to add.
 ///
