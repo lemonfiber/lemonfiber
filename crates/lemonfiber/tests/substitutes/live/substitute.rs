@@ -54,16 +54,6 @@ impl Substitution {
         self.capability.starts_with(DOWNLOADS)
     }
 
-    /// Its service serving the library, where it stands in for the media server.
-    #[must_use]
-    pub fn serving(&self) -> Option<String> {
-        std::iter::once(&self.capability)
-            .chain(&self.also)
-            .any(|capability| capability == lemonfiber_manifest::container::MEDIA_SERVE)
-            .then(|| super::serving(&self.plugin))
-            .flatten()
-    }
-
     /// Every service of the part it stands in for, which its choice stops.
     #[must_use]
     pub fn passed_over(&self) -> Vec<String> {
@@ -84,7 +74,7 @@ impl Substitution {
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
         if !installed.contains(&self.plugin) {
             held(
-                &core.agreed(&["plugin", "install", &self.plugin]),
+                &core.approved_installs(&["plugin", "install", &self.plugin]),
                 "install",
             )?;
         }

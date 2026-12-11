@@ -281,14 +281,6 @@ fn serving(plugin: &str) -> Option<String> {
     Some(fronted.unwrap_or(adapter))
 }
 
-/// `door` recorded as the household's front door, as an operator records it.
-fn front_door(core: &Core, door: &str) {
-    step(
-        &core.run(&["config", "set", FRONT_DOOR_KEY, door, "--confirm"], ""),
-        "the front door",
-    );
-}
-
 /// The first address `docker` prints for `args`, of the words it prints.
 fn docker_address(args: &[&str]) -> Option<String> {
     let output = std::process::Command::new("docker")
@@ -497,8 +489,8 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over and its media server named as the front door, seeded, and each of
-/// `substitutions` put in place once it is first seeded, the front door following one
-/// standing in for the media server, seeded again and each one's adapters proved. Nothing
+/// `substitutions` put in place once it is first seeded, seeded again and each one's
+/// adapters proved. Nothing
 /// where the household has no address to reach it at.
 ///
 /// # Panics
@@ -566,7 +558,10 @@ fn started_with(
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
-    front_door(&core, &door);
+    step(
+        &core.run(&["config", "set", FRONT_DOOR_KEY, &door, "--confirm"], ""),
+        "the front door",
+    );
     let mut up = vec!["up"];
     up.extend(forms);
     step(&core.approved_installs(&up), "up");
@@ -574,9 +569,6 @@ fn started_with(
     for substitution in substitutions {
         let made = substitution.made(&core);
         assert!(made.is_ok(), "{made:?}");
-        if let Some(door) = substitution.serving() {
-            front_door(&core, &door);
-        }
     }
     if !substitutions.is_empty() {
         step(&core.run(&["seed"], ""), "seed after the substitutions");
