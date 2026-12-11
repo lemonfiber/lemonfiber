@@ -96,9 +96,10 @@ fn a_service_the_manifest_named_no_group_for_is_shown_without_one() {
     assert!(!said.contains("under"), "{said}");
 }
 
-/// Nothing of a service declaring egress is published on this machine, so it is reached by
-/// name through the stack's proxy alone, and by nobody where the stack runs no proxy or its
-/// tier names no name.
+/// Nothing of a service declaring egress is published on this machine, so it is reached
+/// through the stack's proxy alone, by name, and on the port the proxy publishes for it where
+/// its tier is the household's, and by nobody where the stack runs no proxy or its tier names
+/// no name.
 #[test]
 fn a_service_declaring_egress_is_shown_reached_through_the_proxy_alone_or_by_nobody() {
     let egressed = |reached: Reached| {
@@ -123,6 +124,12 @@ fn a_service_declaring_egress_is_shown_reached_through_the_proxy_alone_or_by_nob
         ..listing(vec![egressed(household)])
     })
     .text();
+    let named = installs(&listing(vec![egressed(Reached::Proxied {
+        port: 5055,
+        hostname: "requests".to_owned(),
+        group: None,
+    })]))
+    .text();
     let unnamed = installs(&listing(vec![egressed(Reached::Loopback {
         port: 5055,
         group: None,
@@ -131,8 +138,8 @@ fn a_service_declaring_egress_is_shown_reached_through_the_proxy_alone_or_by_nob
 
     assert!(
         fronted.contains(
-            "the household as requests through the stack's proxy alone, since nothing of a \
-             service declaring egress is published on this machine, under Library"
+            "the household as requests and on port 5055 through the stack's proxy alone, since \
+             nothing of a service declaring egress is published on this machine, under Library"
         ),
         "{fronted}"
     );
@@ -144,5 +151,13 @@ fn a_service_declaring_egress_is_shown_reached_through_the_proxy_alone_or_by_nob
         unnamed.contains("nobody, since nothing of a service declaring egress is published on this machine and it has no name the stack's proxy reaches it by"),
         "{unnamed}"
     );
-    assert!(!fronted.contains("5055"), "{fronted}");
+    assert!(
+        named.contains(
+            "the household as requests through the stack's proxy alone, since nothing of a \
+             service declaring egress is published on this machine"
+        ),
+        "{named}"
+    );
+    assert!(!alone.contains("5055"), "{alone}");
+    assert!(!named.contains("5055"), "{named}");
 }

@@ -18,19 +18,8 @@ use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
+use lemonfiber_fixtures::stack::LIBRARY;
 use lemonfiber_fixtures::support::Reporting;
-
-/// Everything the `library` form declares.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
 
 /// The budget a start is given, which is what these waits elapse.
 const PATIENCE: Duration = Duration::from_secs(180);

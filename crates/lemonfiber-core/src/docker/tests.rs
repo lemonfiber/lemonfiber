@@ -261,15 +261,16 @@ fn the_worst_state_is_reported_first() {
     );
 }
 
-/// Every service `library` holds is up, so each says `library` brought it, and a
-/// service outside it says nothing brought it rather than guessing.
+/// Every service `library` holds is up, so each says `library` brought it, the proxy
+/// included, since the `proxy` form lies wholly inside `library`, and a service outside it
+/// says nothing brought it rather than guessing.
 #[test]
 fn a_surveyed_service_names_the_form_it_is_running_for() {
-    let containers: Vec<Container> = MEDIA
+    let containers: Vec<Container> = lemonfiber_fixtures::stack::LIBRARY
         .iter()
         .map(|id| container(id, Lifecycle::Running, Health::Healthy))
         .collect();
-    let profiles = ["media".to_owned(), "search".to_owned()];
+    let profiles = ["media".to_owned(), "proxy".to_owned(), "search".to_owned()];
     let surveyed = manifest()
         .map(|manifest| {
             survey(
@@ -284,7 +285,7 @@ fn a_surveyed_service_names_the_form_it_is_running_for() {
 
     assert!(!surveyed.is_empty());
     for service in &surveyed {
-        let expected: &[&str] = if service.profile == "media" {
+        let expected: &[&str] = if matches!(service.profile.as_str(), "media" | "proxy") {
             &["library"]
         } else {
             &[]

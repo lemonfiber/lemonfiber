@@ -17,20 +17,8 @@ use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::{Failure, Output, Progress};
+use lemonfiber_fixtures::stack::LIBRARY;
 use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
-
-/// Everything the `library` form declares — the services carrying the `media`
-/// profile, which is the one that form holds.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
 
 /// A context whose Compose answers this way, taking away whatever a start creates again,
 /// with the stack reported healthy.

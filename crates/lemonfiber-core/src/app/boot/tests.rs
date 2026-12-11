@@ -20,24 +20,7 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::scratch::Scratch;
 
 pub(super) use lemonfiber_fixtures::machine::Booted as Machine;
-
-/// Everything the `library` form declares, which is the form these tests bring
-/// back.
-///
-/// A form the stack this repository carries actually declares, rather than an
-/// invented one: the two questions *behind* the start are about a stack that
-/// genuinely settled, and a stack settles when the engine reports the services the
-/// manifest says the named form holds.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
+use lemonfiber_fixtures::stack::LIBRARY;
 
 /// An engine that answers listings straight away and holds nothing.
 pub(super) fn awake() -> Arc<Reporting> {

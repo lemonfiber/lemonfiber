@@ -363,6 +363,15 @@ impl Fillers {
             .find(|one| one.id == upstream && one.brought_by() == Some(plugin))
     }
 
+    /// The stack's proxy: the service the filler of `proxy.front` stands in front of, or
+    /// the filler where it fronts none; nothing where nothing fills it.
+    #[must_use]
+    pub fn proxy(&self) -> Option<&Filler> {
+        let (asker, _) =
+            self.filling(lemonfiber_contract::capabilities::proxy::front::CAPABILITY)?;
+        Some(self.fronted_by(asker).unwrap_or(asker))
+    }
+
     /// The adapter of `upstream`'s own plugin that stands in front of it, where one does.
     #[must_use]
     pub fn fronting(&self, upstream: &Filler) -> Option<&Filler> {

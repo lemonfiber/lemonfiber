@@ -292,13 +292,19 @@ fn a_form_with_a_failed_service_still_brought_the_rest() {
     assert_eq!(brought_by(Protocols::none(), &running), vec!["library"]);
 }
 
+/// A form one of whose services was stopped brought nothing; the `proxy` form inside
+/// `library`, whose one service still runs, still counts on its own.
 #[test]
 fn a_form_with_a_stopped_service_brought_nothing() {
     let mut running = services_of("library", Protocols::none());
     if let Some(first) = running.first_mut() {
         first.state = State::Stopped;
     }
-    assert!(brought_by(Protocols::none(), &running).is_empty());
+    assert_eq!(
+        running.first().map(|service| service.id.as_str()),
+        Some("audiobookshelf")
+    );
+    assert_eq!(brought_by(Protocols::none(), &running), vec!["proxy"]);
 }
 
 /// What a Usenet-only machine running `tv` and `movies` left out: the tunnel and

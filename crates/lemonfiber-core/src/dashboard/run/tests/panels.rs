@@ -135,7 +135,10 @@ async fn the_screen_gathers_the_address_to_hand_the_household() {
         filled(&door).and_then(|door| door.service.clone()),
         Some("Seerr".to_owned())
     );
-    assert_eq!(addressed(&door), None);
+    assert_eq!(
+        addressed(&door),
+        Some("http://kitchen-nas.local:5055".to_owned())
+    );
     assert_eq!(
         library_addressed(&door),
         Some("http://kitchen-nas.local:8096".to_owned())

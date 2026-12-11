@@ -341,6 +341,13 @@ impl Service {
         majors(&self.tag)
     }
 
+    /// Whether the household reaches this service through the stack's proxy alone: it
+    /// declares egress, so publishes nothing itself, at the household tier.
+    #[must_use]
+    pub fn proxied_alone(&self) -> bool {
+        self.egress.is_some() && self.bind == Some(Bind::Lan)
+    }
+
     /// Whether this service takes the egress guard's shape: the tunnel others run inside.
     #[must_use]
     pub fn guards_egress(&self) -> bool {

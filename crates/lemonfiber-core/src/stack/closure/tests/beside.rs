@@ -32,7 +32,7 @@ fn a_form_with_something_of_its_own_left_runs_the_beside_profile_with_it() {
 
     assert_eq!(
         plan.map(|plan| plan.profiles.into_iter().collect::<Vec<_>>()),
-        Some(named(&["media", BESIDE]))
+        Some(named(&["media", BESIDE, "proxy"]))
     );
 }
 

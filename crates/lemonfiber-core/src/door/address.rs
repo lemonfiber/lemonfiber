@@ -135,13 +135,30 @@ pub struct Place<'a> {
 /// it is one somebody sends on and nobody arrives at.
 #[must_use]
 pub fn proxied(label: &str, domain: Option<&str>) -> Option<Address> {
-    let domain = domain
-        .map(|domain| domain.trim().trim_end_matches('.'))
-        .filter(|domain| published(domain))?;
+    let domain = named_domain(domain)?;
     Some(Address {
         url: format!("https://{label}.{domain}"),
         caution: None,
     })
+}
+
+/// `domain`, without a trailing dot, where it is one a network could resolve: what the
+/// household's names are under, and what the proxy publishes its own ports for.
+#[must_use]
+pub fn named_domain(domain: Option<&str>) -> Option<&str> {
+    domain
+        .map(|domain| domain.trim().trim_end_matches('.'))
+        .filter(|domain| published(domain))
+}
+
+/// The address the household is handed for a service the stack's proxy alone publishes,
+/// at `label` and at the `port` the proxy publishes for it on the household network: by
+/// name where a domain a network resolves is configured, and otherwise at this machine
+/// on that port, as for any service this machine publishes.
+#[must_use]
+pub fn through_proxy(label: &str, port: Option<u16>, place: &Place<'_>) -> Option<Address> {
+    proxied(label, place.domain)
+        .or_else(|| address(place.named, place.recorded, place.environment, port?))
 }
 
 /// Whether `domain` is one a network could resolve: not empty, and not under a name

@@ -12,6 +12,7 @@ mod fencing;
 mod fronting;
 mod inputs;
 pub mod overlay;
+mod proxying;
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
@@ -181,8 +182,13 @@ pub fn generated(
         operator: reading.operator,
         owner: reading.owner,
     };
+    let proxying = proxying::Proxying::of((manifest, installed, chosen), reading.setting);
     let mut units: Vec<Unit<'_>> = every_unit(manifest, installed, &inputs, &topology, reading)
         .into_iter()
+        .map(|unit| match &proxying {
+            Some(proxying) => proxying.published(unit),
+            None => unit,
+        })
         .map(|unit| beside(unit, reading.moved))
         .map(|unit| waiting_for(unit, &waiting))
         .map(|unit| replaced_by(unit, &replaced))

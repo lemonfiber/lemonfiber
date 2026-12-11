@@ -50,7 +50,10 @@ fn a_form_resolves_to_the_closure_it_declares() {
 #[test]
 fn several_forms_are_the_union_of_their_closures() {
     let combined = profiles(&["search", "library"], Protocols::both());
-    assert_eq!(combined, Some(named(&["media", "notify", "search"])));
+    assert_eq!(
+        combined,
+        Some(named(&["media", "notify", "proxy", "search"]))
+    );
 }
 
 #[test]
@@ -109,7 +112,7 @@ fn closure_runs_before_narrowing() {
 fn a_form_that_needs_no_protocol_runs_without_one() {
     assert_eq!(
         profiles(&["library"], Protocols::none()),
-        Some(named(&["media", "notify"])),
+        Some(named(&["media", "notify", "proxy"])),
         "serving what you already have needs no provider"
     );
 }
@@ -388,16 +391,7 @@ fn distance_counts_the_edits_between_two_names() {
 #[test]
 fn a_plan_names_the_services_the_profiles_hold() {
     let started = plan(&["library"], Protocols::none()).map(|plan| plan.services);
-    let held = crate::test_support::in_the_stacks_order(&[
-        "jellyfin",
-        "door",
-        "seerr",
-        "request-gate",
-        "decline",
-        "calibre-web-automated",
-        "audiobookshelf",
-        "navidrome",
-    ]);
+    let held = crate::test_support::in_the_stacks_order(&lemonfiber_fixtures::stack::LIBRARY);
     assert!(
         held.is_some(),
         "the stack runs every service the profiles hold"

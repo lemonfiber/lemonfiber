@@ -35,6 +35,16 @@ impl Placed {
             .map(Reached::port)
     }
 
+    /// The port the stack's proxy publishes on the household network in its place, where it
+    /// declares egress on the household tier; a `proxied` one is reached by its name alone.
+    #[must_use]
+    pub fn lan(&self) -> Option<u16> {
+        match self.reached.as_ref() {
+            Some(Reached::Household { port, .. }) if self.egressed() => Some(*port),
+            _ => None,
+        }
+    }
+
     /// Every port it publishes on the host: the one it is reached on, then each further one.
     pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
         let further = if self.egressed() {

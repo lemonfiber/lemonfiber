@@ -43,6 +43,7 @@ pub mod permissions;
 pub(crate) mod plex_link;
 pub(crate) mod proved;
 pub mod providers;
+pub(crate) mod proxying;
 pub mod releases;
 pub(crate) mod requested;
 pub mod scheduled;

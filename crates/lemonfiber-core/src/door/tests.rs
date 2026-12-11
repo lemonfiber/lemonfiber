@@ -286,7 +286,13 @@ fn a_plugins_service_is_reached_through_the_proxy() {
 
     assert_eq!(
         reached,
-        vec![super::Reached::Proxied("ask"), super::Reached::Port(None)]
+        vec![
+            super::Reached::Proxied {
+                label: "ask",
+                port: None
+            },
+            super::Reached::Port(None)
+        ]
     );
     assert_eq!(
         candidates.first().map(|one| one.name),
@@ -296,9 +302,9 @@ fn a_plugins_service_is_reached_through_the_proxy() {
 
 /// The stack this build carries with every part it installs: the request service moved
 /// into its plugin is the door, judged by the contract its adapter speaks and reached
-/// through the stack's proxy at its label, as a service declaring egress is; the guard in
-/// front of the library is met under the library's name, and the listening and music
-/// servers are shelves beside them.
+/// through the stack's proxy at its label and at the port the proxy publishes for it, as a
+/// service declaring egress is; the guard in front of the library is met under the
+/// library's name, and the listening and music servers are shelves beside them.
 #[test]
 fn the_carried_stack_begins_at_its_moved_request_service() {
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK).ok();
@@ -324,7 +330,14 @@ fn the_carried_stack_begins_at_its_moved_request_service() {
     assert_eq!(ids.len(), met, "a moved service is met once");
     assert_eq!(
         begins_at(&candidates).map(|(facing, door)| (facing, door.id, door.reached)),
-        Some((Facing::Asking, "seerr", super::Reached::Proxied("requests")))
+        Some((
+            Facing::Asking,
+            "seerr",
+            super::Reached::Proxied {
+                label: "requests",
+                port: Some(5055)
+            }
+        ))
     );
     let guard = candidates
         .iter()
@@ -375,7 +388,10 @@ fn a_moved_request_service_declaring_egress_is_reached_through_the_proxy_alone()
             .iter()
             .find(|one| one.id == "seerr")
             .map(|one| one.reached),
-        Some(super::Reached::Proxied("requests"))
+        Some(super::Reached::Proxied {
+            label: "requests",
+            port: None
+        })
     );
 }
 
@@ -399,9 +415,35 @@ fn a_stack_service_declaring_egress_is_reached_by_its_shipped_name_alone() {
     assert_eq!(
         candidates.iter().map(|one| one.reached).collect::<Vec<_>>(),
         [
-            super::Reached::Proxied("requests"),
+            super::Reached::Proxied {
+                label: "requests",
+                port: None
+            },
             super::Reached::Port(None)
         ]
+    );
+}
+
+/// Where the stack runs a proxy, a service of the stack's own declaring egress is also
+/// reached at the port the proxy publishes for it, the one it declares.
+#[test]
+fn a_stack_service_declaring_egress_is_reached_at_its_port_through_the_stacks_proxy() {
+    let Ok(manifest) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        unreachable!("the embedded stack parses");
+    };
+    let fillers =
+        crate::wiring::Fillers::of(&manifest, &[], &crate::wiring::Chosen::read(None), None);
+    let candidates = super::candidates(&manifest.services, &[], &fillers);
+
+    assert_eq!(
+        candidates
+            .iter()
+            .find(|one| one.id == "seerr")
+            .map(|one| one.reached),
+        Some(super::Reached::Proxied {
+            label: "requests",
+            port: Some(5055)
+        })
     );
 }
 

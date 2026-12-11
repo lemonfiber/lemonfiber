@@ -87,6 +87,9 @@ pub const EGRESS_GUARD: &str = "network.egress-guard";
 /// The media server's capability.
 pub const MEDIA_SERVE: &str = "media.serve";
 
+/// The household proxy's capability.
+pub const PROXY_FRONT: &str = "proxy.front";
+
 /// The stream guard's capability, whose filler the core hands a certificate.
 pub const STREAM_GUARD: &str = "stream.guard";
 
