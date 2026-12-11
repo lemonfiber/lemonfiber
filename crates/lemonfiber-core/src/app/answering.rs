@@ -89,9 +89,6 @@ const fn read(command: &Command) -> &'static [Kind] {
             crate::device_keys::run::Asked::Challenge { .. }
             | crate::device_keys::run::Asked::Registering { .. },
         ) => &[kind::DEVICE_CHALLENGE],
-        Command::DeviceKeys(crate::device_keys::run::Asked::Import { .. }) => {
-            &[kind::DEVICE_KEY_METADATA]
-        }
         Command::Setup(SetupAction::Where) => &[kind::WIZARD],
         Command::Keys(crate::keys::run::Asked::List { .. }) => &[kind::KEYS],
         Command::Keys(

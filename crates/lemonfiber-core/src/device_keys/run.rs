@@ -250,7 +250,8 @@ pub async fn standing(ctx: &Ctx, name: &str) -> Result<Record, Box<Problem>> {
 }
 
 /// Write down that the device key holding `name` proved a mint now, with the count its
-/// authenticator reached where a browser's did.
+/// authenticator reached where a browser's did; a count that did not rise is told as a
+/// copy.
 ///
 /// # Errors
 ///
@@ -259,7 +260,8 @@ pub async fn standing(ctx: &Ctx, name: &str) -> Result<Record, Box<Problem>> {
 pub async fn used(ctx: &Ctx, name: &str, count: Option<u32>) -> Result<(), Box<Problem>> {
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
     let now = ctx.stamp();
-    changed(ctx, &path, |_, kept| {
+    let mut uncounted = None;
+    let written = changed(ctx, &path, |_, kept| {
         let record = kept
             .keys
             .iter_mut()
@@ -267,6 +269,7 @@ pub async fn used(ctx: &Ctx, name: &str, count: Option<u32>) -> Result<(), Box<P
             .ok_or_else(|| Box::new(not_registered(name)))?;
         if let (Some(browser), Some(count)) = (record.browser.as_mut(), count) {
             if !super::assertion::rose(browser.count, count) {
+                uncounted = Some(record.clone());
                 return Err(Box::new(count_did_not_rise(name)));
             }
             browser.count = count;
@@ -274,18 +277,17 @@ pub async fn used(ctx: &Ctx, name: &str, count: Option<u32>) -> Result<(), Box<P
         record.used = Some(now);
         Ok(())
     })
-    .await
+    .await;
+    if let Some(record) = uncounted {
+        heard(ctx, &record, &Heard::Copied).await;
+    }
+    written
 }
 
 /// Tell the operator that a mint carried a signature the device key holding `name` did
 /// not make.
 pub async fn misproved(ctx: &Ctx, record: &Record) {
     heard(ctx, record, &Heard::Misproved).await;
-}
-
-/// Tell the operator that a mint carried an assertion whose sign count did not rise.
-pub async fn copied(ctx: &Ctx, record: &Record) {
-    heard(ctx, record, &Heard::Copied).await;
 }
 
 /// Revoke every device key registered under a password that is no longer the one kept,

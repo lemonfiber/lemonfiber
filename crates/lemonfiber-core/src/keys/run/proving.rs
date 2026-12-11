@@ -10,10 +10,9 @@ use crate::device_keys::assertion::{asserted, Assertion, Unasserted};
 use crate::device_keys::attestation::webauthn::Console;
 use crate::device_keys::proof::Mint;
 use crate::device_keys::run::{
-    challenge_not_standing, copied, misproved, not_the_console, signature_wrong, standing, used,
+    challenge_not_standing, misproved, not_the_console, signature_wrong, standing, used,
     user_not_verified,
 };
-use crate::error::codes::device::COUNT_DID_NOT_RISE;
 use crate::error::Problem;
 use crate::keys::Minter;
 
@@ -197,12 +196,7 @@ async fn by_device(
             return Err(Box::new(signature_wrong()));
         }
     };
-    if let Err(problem) = used(ctx, spent.name, count).await {
-        if problem.code == COUNT_DID_NOT_RISE {
-            copied(ctx, &record).await;
-        }
-        return Err(problem);
-    }
+    used(ctx, spent.name, count).await?;
     attempts.right(&ticket, Door::Operator, now).await;
     Ok(Some(spent.name.to_owned()))
 }

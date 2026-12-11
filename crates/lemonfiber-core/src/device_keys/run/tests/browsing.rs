@@ -8,7 +8,7 @@ use crate::device_keys::authenticator::SETTING;
 use crate::device_keys::browser::{console, Registration, MODEL};
 use crate::device_keys::metadata::Unread;
 use crate::device_keys::run::browsing::{unmade, unread};
-use crate::device_keys::run::importing::{held, import_under, kept as metadata_kept};
+use crate::device_keys::run::importing::{held, import_under, kept as metadata_kept, metadata_at};
 use crate::device_keys::run::{list, makers_changed, register, registering, Registering};
 use crate::device_keys::service::{entry, payload, Service, Serving as _};
 use crate::device_keys::{encoded, Attestation, Backing};
@@ -261,31 +261,8 @@ async fn a_model_added_to_the_trusted_list_is_told_and_one_taken_off_has_its_key
 }
 
 #[tokio::test]
-async fn a_count_that_did_not_rise_is_told_as_a_copy_and_raises_the_count_nowhere() {
+async fn a_count_that_did_not_rise_is_refused_told_as_a_copy_and_kept_as_it_was() {
     let (ctx, _, registration) = ready("copied").await;
-    let console = console();
-    let attestation = sent(&registration);
-    assert!(register(&ctx, "yubikey", browser(&attestation, &console))
-        .await
-        .is_ok());
-    let Some(record) = kept(&ctx).active("yubikey").cloned() else {
-        unreachable!("the key is kept")
-    };
-    crate::device_keys::run::copied(&ctx, &record).await;
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == "A mint carried a count the device key named yubikey had passed"));
-    assert_eq!(
-        kept(&ctx)
-            .active("yubikey")
-            .and_then(|record| record.browser.as_ref().map(|held| held.count)),
-        Some(7)
-    );
-}
-
-#[tokio::test]
-async fn a_count_is_kept_only_where_it_rose_past_the_one_kept_when_it_is_written() {
-    let (ctx, _, registration) = ready("rose").await;
     let console = console();
     let attestation = sent(&registration);
     assert!(register(&ctx, "yubikey", browser(&attestation, &console))
@@ -296,9 +273,11 @@ async fn a_count_is_kept_only_where_it_rose_past_the_one_kept_when_it_is_written
             .active("yubikey")
             .and_then(|record| record.browser.as_ref().map(|held| held.count))
     };
-
     let stale = crate::device_keys::run::used(&ctx, "yubikey", Some(7)).await;
     assert_eq!(code(stale), Some(COUNT_DID_NOT_RISE));
+    assert!(told(&ctx)
+        .iter()
+        .any(|said| said == "A mint carried a count the device key named yubikey had passed"));
     assert_eq!(count(&ctx), Some(7));
     assert!(crate::device_keys::run::used(&ctx, "yubikey", Some(8))
         .await
@@ -374,4 +353,24 @@ async fn an_import_whose_journal_cannot_be_written_keeps_nothing() {
     let offered = file(&service, &Registration::new(), 3, "FIDO_CERTIFIED");
     assert!(import_under(&ctx, &offered, &service.root).await.is_err());
     assert!(matches!(held(&ctx), Ok(None)));
+}
+
+#[tokio::test]
+async fn metadata_kept_that_does_not_read_is_refused_rather_than_read_as_none() {
+    let (ctx, _) = a_machine("metadata-unreadable");
+    let Some(service) = Service::the_service() else {
+        unreachable!("the service's chain is made")
+    };
+    let Some(path) = metadata_at(&ctx) else {
+        unreachable!("the machine keeps its configuration somewhere")
+    };
+    assert!(std::fs::write(&path, "not metadata").is_ok());
+    assert!(held(&ctx).is_err());
+    assert!(metadata_kept(&ctx).is_err());
+    let offered = file(&service, &Registration::new(), 3, "FIDO_CERTIFIED");
+    assert!(import_under(&ctx, &offered, &service.root).await.is_err());
+    assert_eq!(
+        std::fs::read_to_string(&path).ok().as_deref(),
+        Some("not metadata")
+    );
 }
