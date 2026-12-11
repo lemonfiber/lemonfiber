@@ -22,6 +22,10 @@ lemonfiber = "lemonfiber"
 Servarr = "Servarr"
 # The ID3v2 frame naming a track's lead artist, `TPE1`, read as a word before its digit.
 TPE = "TPE"
+# CBOR Object Signing and Encryption, the format a WebAuthn authenticator writes its key in.
+COSE = "COSE"
+Cose = "Cose"
+cose = "cose"
 
 [files]
 # The embedded app is lemonfiber-web's built output: minified JavaScript whose
