@@ -35,7 +35,7 @@ codes! {
         meaning: "There is no read by that name. Every read this surface answers is named in the \
             contract, and this name is not one of them.",
         remedy: "Ask for one of the reads the contract names. [The \
-            envelope](https://docs.lemonfiber.app/api/the-envelope/) sets them out.",
+            envelope](https://lemonfiber.app/docs/api/the-envelope) sets them out.",
         household: {
             said: "The house didn't understand what was asked.",
             remedy: "Try again, and tell whoever runs the house if it keeps happening.",

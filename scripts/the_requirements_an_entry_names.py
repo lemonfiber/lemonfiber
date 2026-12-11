@@ -25,9 +25,9 @@ convention, and the same checkout, that `reads_match_the_contract.py` uses:
   git cliff --latest --strip header | python3 scripts/the_requirements_an_entry_names.py --spec ../spec
 
 A requirement is defined in exactly one table row in exactly one file (1345 of
-them, no duplicates), so the map is unambiguous, and the route the docs site
-serves that file on is the one `gen_redirects.py` computes: the path, lowercased,
-without its suffix and without a `README` segment.
+them, no duplicates), so the map is unambiguous, and the route lemonfiber.app
+serves that file on is the path, lowercased, without its suffix, without a
+`README` segment and without the number each folder or file name starts with.
 
 The anchor is the heading the table sits under — `## Acceptance criteria` on all
 73 feature pages, `## Requirements` on 37 of the rest. Two governance pages have
@@ -45,8 +45,12 @@ import pathlib
 import re
 import sys
 
-# Where the docs site serves the specification.
-SITE = "https://docs.lemonfiber.app/spec"
+# Where lemonfiber.app serves the specification.
+SITE = "https://lemonfiber.app/docs/spec"
+
+# The number a folder or file name starts with, which orders it and is no part of
+# its address: `20-architecture` is served as `architecture`.
+NUMBERED = re.compile(r"^\d{2,4}[-_](?=\D)")
 
 # A requirement, defined: the table row that brings it into being. This is the
 # spec's own `REQ_DEF` — the grammar every gate in that repository reads — and it
@@ -85,18 +89,15 @@ class Page:
     @property
     def url(self) -> str:
         fragment = f"#{self.anchor}" if self.anchor else ""
-        return f"{SITE}/{self.route}/{fragment}"
+        return f"{SITE}/{self.route}{fragment}"
 
 
 def route_of(relative: pathlib.PurePosixPath) -> str:
-    """The path docs.lemonfiber.app serves for a specification file.
-
-    The same computation `gen_redirects.py` makes in the spec repository, which
-    is what makes these URLs the ones that already resolve rather than a second
-    opinion about where the page ought to live.
-    """
+    """The path lemonfiber.app serves a specification file on, under `SITE`: the
+    path, lowercased, without its suffix, without a `README` segment and without
+    the number each folder or file name starts with."""
     without = relative.with_suffix("")
-    return "/".join(part.lower() for part in without.parts if part != "README")
+    return "/".join(NUMBERED.sub("", part.lower()) for part in without.parts if part != "README")
 
 
 def title_of(text: str, fallback: str) -> str:

@@ -28,7 +28,7 @@ codes! {
         meaning: "A service answered in a way lemonfiber does not recognise, so it will not \
             guess at what would fix it.",
         remedy: "Nothing is known to fix this. Send a [support \
-            bundle](https://docs.lemonfiber.app/fixing/the-support-bundle/); the service's own \
+            bundle](https://lemonfiber.app/docs/fixing/the-support-bundle); the service's own \
             words are attached to the message.",
         household: fault,
     }

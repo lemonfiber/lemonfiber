@@ -1,15 +1,13 @@
 """The contract page names the reads this surface serves, and only those.
 
-Four artefacts describe the same set of read endpoints, and until now only three
+Three artefacts describe the same set of read endpoints, and until now only two
 of them were read by anything:
 
   crates/lemonfiber-api/src/read/table.rs  the routes, declared in `OFFERED`
   .docs/architecture/surface-parity.md   held to them by tests/architecture/surface_parity.rs
   spec 20-architecture/contracts/web-api.md, `## Reading`   held to nothing
-  the docs site's envelope table      recounted against its vendored copy of the
-                                      page above, so only ever as current as that
 
-The unread one is the middle of that chain, which makes it the one that goes
+The unread one is the last of them, which makes it the one that goes
 quietly wrong: `GET /api/explain` shipped while the block still listed twelve
 endpoints, the parity table was updated because a test demanded it, and the docs
 site went on counting twelve because the page it counts still said twelve. This

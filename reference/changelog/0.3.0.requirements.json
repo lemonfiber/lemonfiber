@@ -1,14 +1,14 @@
 {
-  "E3-R2": {"feature": "Backup & restore", "url": "https://docs.lemonfiber.app/spec/10-functional/features/e-maintenance/e3-backup-restore/#acceptance-criteria"},
-  "E3-R7": {"feature": "Backup & restore", "url": "https://docs.lemonfiber.app/spec/10-functional/features/e-maintenance/e3-backup-restore/#acceptance-criteria"},
-  "E3-R10": {"feature": "Backup & restore", "url": "https://docs.lemonfiber.app/spec/10-functional/features/e-maintenance/e3-backup-restore/#acceptance-criteria"},
-  "B3-R5": {"feature": "Live dashboard", "url": "https://docs.lemonfiber.app/spec/10-functional/features/b-running/b3-dashboard/#acceptance-criteria"},
-  "B3-R7": {"feature": "Live dashboard", "url": "https://docs.lemonfiber.app/spec/10-functional/features/b-running/b3-dashboard/#acceptance-criteria"},
-  "B3-R8": {"feature": "Live dashboard", "url": "https://docs.lemonfiber.app/spec/10-functional/features/b-running/b3-dashboard/#acceptance-criteria"},
-  "B3-R2": {"feature": "Live dashboard", "url": "https://docs.lemonfiber.app/spec/10-functional/features/b-running/b3-dashboard/#acceptance-criteria"},
-  "B3-R3": {"feature": "Live dashboard", "url": "https://docs.lemonfiber.app/spec/10-functional/features/b-running/b3-dashboard/#acceptance-criteria"},
-  "C5-R6": {"feature": "Storage & hardlink management", "url": "https://docs.lemonfiber.app/spec/10-functional/features/c-trust/c5-storage/#acceptance-criteria"},
-  "L1-R1": {"feature": "v1 release engineering", "url": "https://docs.lemonfiber.app/spec/10-functional/features/l-release/l1-release-engineering/#acceptance-criteria"},
-  "GOV-R12": {"feature": "Canonical spec", "url": "https://docs.lemonfiber.app/spec/50-governance/canonical-spec/"},
-  "OPS-R1": {"feature": "Releasing", "url": "https://docs.lemonfiber.app/spec/70-operations/releasing/#requirements"}
+  "E3-R2": {"feature": "Backup & restore", "url": "https://lemonfiber.app/docs/spec/functional/features/e-maintenance/e3-backup-restore#acceptance-criteria"},
+  "E3-R7": {"feature": "Backup & restore", "url": "https://lemonfiber.app/docs/spec/functional/features/e-maintenance/e3-backup-restore#acceptance-criteria"},
+  "E3-R10": {"feature": "Backup & restore", "url": "https://lemonfiber.app/docs/spec/functional/features/e-maintenance/e3-backup-restore#acceptance-criteria"},
+  "B3-R5": {"feature": "Live dashboard", "url": "https://lemonfiber.app/docs/spec/functional/features/b-running/b3-dashboard#acceptance-criteria"},
+  "B3-R7": {"feature": "Live dashboard", "url": "https://lemonfiber.app/docs/spec/functional/features/b-running/b3-dashboard#acceptance-criteria"},
+  "B3-R8": {"feature": "Live dashboard", "url": "https://lemonfiber.app/docs/spec/functional/features/b-running/b3-dashboard#acceptance-criteria"},
+  "B3-R2": {"feature": "Live dashboard", "url": "https://lemonfiber.app/docs/spec/functional/features/b-running/b3-dashboard#acceptance-criteria"},
+  "B3-R3": {"feature": "Live dashboard", "url": "https://lemonfiber.app/docs/spec/functional/features/b-running/b3-dashboard#acceptance-criteria"},
+  "C5-R6": {"feature": "Storage & hardlink management", "url": "https://lemonfiber.app/docs/spec/functional/features/c-trust/c5-storage#acceptance-criteria"},
+  "L1-R1": {"feature": "v1 release engineering", "url": "https://lemonfiber.app/docs/spec/functional/features/l-release/l1-release-engineering#acceptance-criteria"},
+  "GOV-R12": {"feature": "Canonical spec", "url": "https://lemonfiber.app/docs/spec/governance/canonical-spec"},
+  "OPS-R1": {"feature": "Releasing", "url": "https://lemonfiber.app/docs/spec/operations/releasing#requirements"}
 }
