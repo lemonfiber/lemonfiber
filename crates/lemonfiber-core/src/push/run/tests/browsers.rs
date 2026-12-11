@@ -135,6 +135,15 @@ fn the_key_is_the_operators_and_a_members_only_while_browsers_are_woken() {
     assert_eq!(key(Some("ada")).ok(), operators.ok());
 }
 
+#[test]
+fn no_key_is_answered_where_the_secret_store_cannot_be_read() {
+    let (ctx, _) = browsing("push-browser-no-key", true);
+    let store = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(std::fs::create_dir_all(&store).is_ok());
+
+    assert!(asked(&ctx, Asked::Key { owner: None }).is_err());
+}
+
 #[tokio::test]
 async fn a_browser_already_registered_is_not_woken_once_browsers_are_not() {
     let (ctx, distributor) = browsing("push-browser-asleep", true);

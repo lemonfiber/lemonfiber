@@ -197,14 +197,13 @@ pub(crate) fn waking_key(
     path: &Path,
     made: &dyn Fn() -> Option<String>,
 ) -> Result<Option<String>, Failure> {
-    if let Some(kept) = Secrets::at(path)?.waking {
-        return Ok(Some(kept));
-    }
+    let mut waking = None;
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
         secrets.waking = secrets.waking.take().or_else(made);
+        waking.clone_from(&secrets.waking);
         Ok(())
     })?;
-    Ok(Secrets::at(path)?.waking)
+    Ok(waking)
 }
 
 pub(crate) struct Keeping<'a> {
