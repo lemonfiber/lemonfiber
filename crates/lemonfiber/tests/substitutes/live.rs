@@ -33,9 +33,9 @@ const INDEXER: &str = "prowlarr";
 /// The credential the indexer's key is held under.
 const INDEXER_KEY: &str = "prowlarr:upstream-key";
 
-/// The plugin the bundle serves the library with, whose media server a stack this build
-/// sets up names as its front door.
-const SERVER: &str = "jellyfin";
+/// The plugin the bundle guards the media stream with, whose guard a stack this build sets
+/// up names as its front door.
+const GUARD: &str = "door";
 
 /// What setup answers once its answers are written. Its own start stops at the install a
 /// stack's first start offers, which `up` then agrees to, approving what each install asks.
@@ -272,15 +272,6 @@ fn providing(plugin: &str, capability: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The service of the bundle's copy of `plugin` that serves the library: the one its
-/// media server's adapter fronts, or that adapter where it fronts none.
-fn serving(plugin: &str) -> Option<String> {
-    let adapter = providing(plugin, lemonfiber_manifest::container::MEDIA_SERVE)?;
-    let fronted =
-        declared(plugin, &adapter, "fronts").and_then(|fronts| fronts.as_str().map(str::to_owned));
-    Some(fronted.unwrap_or(adapter))
-}
-
 /// The first address `docker` prints for `args`, of the words it prints.
 fn docker_address(args: &[&str]) -> Option<String> {
     let output = std::process::Command::new("docker")
@@ -488,7 +479,7 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over and its media server named as the front door, seeded, and each of
+/// it fetches over and its stream guard named as the front door, seeded, and each of
 /// `substitutions` put in place once it is first seeded, seeded again and each one's
 /// adapters proved. Nothing
 /// where the household has no address to reach it at.
@@ -547,8 +538,11 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let door = serving(SERVER);
-    assert!(door.is_some(), "no service of {SERVER} serves the library");
+    let door = providing(GUARD, lemonfiber_manifest::container::STREAM_GUARD);
+    assert!(
+        door.is_some(),
+        "no service of {GUARD} guards the media stream"
+    );
     let door = door?;
     let addressed: Vec<String> =
         std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))

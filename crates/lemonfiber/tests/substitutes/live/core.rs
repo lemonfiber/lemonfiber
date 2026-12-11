@@ -31,6 +31,9 @@ const INSTALLING: &str = "installing";
 /// The key an install a start offers lists every approval its reading asks for under.
 const APPROVALS: &str = "approvals";
 
+/// The key an install's reading lists each privileged shape it would take under.
+const TAKING: &str = "taking";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
@@ -296,19 +299,27 @@ pub fn offer_in(said: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Every install a start's reading `said` offers, wherever it lists them.
-fn offered_in(said: &serde_json::Value) -> Vec<&serde_json::Value> {
+/// Every item a reading `said` lists under `key`, wherever it lists them.
+fn listed_under<'a>(said: &'a serde_json::Value, key: &str) -> Vec<&'a serde_json::Value> {
     match said {
         serde_json::Value::Object(fields) => fields
             .iter()
             .flat_map(|(name, value)| match value {
-                serde_json::Value::Array(offered) if name == INSTALLING => offered.iter().collect(),
-                other => offered_in(other),
+                serde_json::Value::Array(listed) if name == key => listed.iter().collect(),
+                other => listed_under(other, key),
             })
             .collect(),
-        serde_json::Value::Array(items) => items.iter().flat_map(offered_in).collect(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .flat_map(|item| listed_under(item, key))
+            .collect(),
         _ => Vec::new(),
     }
+}
+
+/// Every install a start's reading `said` offers, wherever it lists them.
+fn offered_in(said: &serde_json::Value) -> Vec<&serde_json::Value> {
+    listed_under(said, INSTALLING)
 }
 
 /// Every plugin a start's reading `said` offers to install, wherever it lists them.
@@ -320,12 +331,18 @@ fn installs_in(said: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
-/// Every approval the installs a start's reading `said` offers list, once each.
+/// Every approval the installs a reading `said` offers list, and each shape an install's
+/// reading would take names, once each.
 fn asked_in(said: &serde_json::Value) -> Vec<String> {
-    let mut asked: Vec<String> = offered_in(said)
+    let offered = offered_in(said)
         .into_iter()
         .filter_map(|one| one.get(APPROVALS).and_then(serde_json::Value::as_array))
-        .flatten()
+        .flatten();
+    let taken = listed_under(said, TAKING)
+        .into_iter()
+        .filter_map(|shape| shape.get(APPROVAL));
+    let mut asked: Vec<String> = offered
+        .chain(taken)
         .filter_map(serde_json::Value::as_str)
         .map(str::to_owned)
         .collect();
@@ -397,4 +414,13 @@ fn every_approval_an_offered_install_lists_is_approved_once() {
     ], "approval": "not@listed"}}]);
     assert_eq!(asked_in(&offered), ["render@jellyfin", "token@sonarr"]);
     assert!(asked_in(&serde_json::json!({"data": {"approvals": ["x@y"]}})).is_empty());
+}
+
+#[test]
+fn every_shape_an_install_would_take_is_approved_once() {
+    let reading = serde_json::json!({"kind": "install", "data": {"install": {"taking": [
+        {"service": "emby", "shape": "render", "approval": "render@emby"},
+        {"service": "emby-transcoder", "shape": "render", "approval": "render@emby"}
+    ], "would": {"services": [{"shape": "render"}]}}}});
+    assert_eq!(asked_in(&reading), ["render@emby"]);
 }
