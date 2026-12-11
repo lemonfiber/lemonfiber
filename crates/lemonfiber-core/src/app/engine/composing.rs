@@ -132,11 +132,8 @@ pub(super) async fn compose(
     edits.extend(prepared.edits);
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;
-    let action = &if leaving_held {
-        super::holding::leaving_held(action, &project)
-    } else {
-        action.clone()
-    };
+    let left = leaving_held.then(|| super::holding::leaving_held(action, &project));
+    let action = left.as_ref().unwrap_or(action);
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),

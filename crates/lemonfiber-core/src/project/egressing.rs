@@ -104,18 +104,19 @@ impl<'a> Egressing<'a> {
     /// of `units` directly.
     pub(super) fn carry(&self, units: &mut [Unit<'_>]) {
         let ids: Vec<String> = units.iter().map(|unit| unit.id.to_owned()).collect();
-        for written in &self.egresses {
-            let Some(unit) = units.iter_mut().find(|unit| unit.id == written.service) else {
-                continue;
-            };
-            unit.carried = Some(Carried {
-                through: written.id.clone(),
-                beside: ids
-                    .iter()
-                    .filter(|id| **id != written.service)
-                    .cloned()
-                    .collect(),
-            });
+        for unit in units.iter_mut() {
+            unit.carried = self
+                .egresses
+                .iter()
+                .find(|written| written.service == unit.id)
+                .map(|written| Carried {
+                    through: written.id.clone(),
+                    beside: ids
+                        .iter()
+                        .filter(|id| **id != written.service)
+                        .cloned()
+                        .collect(),
+                });
         }
     }
 
