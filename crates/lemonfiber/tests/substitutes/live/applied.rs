@@ -9,8 +9,9 @@ use super::core::Core;
 use super::{bridged, container, declared, started_with, step, undone, Substitution, USENET};
 
 /// The domain the household's names are put under, so a name the proxy answers is known
-/// before the stack is started.
-const DOMAIN: &str = "arm.test";
+/// before the stack is started: one a home network resolves, since the proxy publishes its
+/// own ports only under such a domain.
+const DOMAIN: &str = "arm.home.arpa";
 
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];

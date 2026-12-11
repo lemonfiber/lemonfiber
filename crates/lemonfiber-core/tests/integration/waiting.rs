@@ -106,8 +106,8 @@ async fn the_first_line_arrives_seconds_in_rather_than_minutes_in() {
     assert_eq!(
         said.first().map(String::as_str),
         Some(
-            "Still starting: audiobookshelf, calibre-web-automated, decline, door, jellyfin, \
-             navidrome, request-gate, seerr — 5 seconds so far, of 180."
+            "Still starting: audiobookshelf, caddy, calibre-web-automated, decline, door, \
+             jellyfin, navidrome, request-gate, seerr — 5 seconds so far, of 180."
         )
     );
 }

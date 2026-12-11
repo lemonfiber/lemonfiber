@@ -1,20 +1,15 @@
-//! A fixture naming a form's services is held to the form the stack declares.
+//! The fixture naming a form's services is held to the form the stack declares.
 //!
-//! The list exists five times over, once per test file that drives a form through
-//! starting or waiting, and each copy is a second statement of something the pinned
-//! stack already says. That is fine until the stack moves, and then it is the worst
-//! shape a fixture can take: the fake answers only for the names it was given, the
-//! code waits for the form's actual membership, and the two never meet. Nothing goes
-//! red. The test hangs.
+//! Every test that drives a form through starting or waiting reads its services from one
+//! list in `lemonfiber-fixtures`, which is a second statement of something the pinned
+//! stack already says. A list that falls behind the stack is the worst shape a fixture
+//! can take: the fake answers only for the names it was given, the code waits for the
+//! form's actual membership, and the two never meet. Nothing goes red. The test hangs.
+//! The failure this gives instead takes milliseconds and names the file.
 //!
-//! It cost fifty-one minutes of a coverage runner when a twentieth bundled service
-//! arrived on the `media` profile and five fixtures went on naming four. The failure
-//! this replaces it with takes milliseconds and names the file.
-//!
-//! Text rather than structure, because the copies live in two crates and three of them
-//! are `const`s inside a `mod tests` no other crate can reach — and what is being
-//! checked is what somebody wrote down, which is exactly what a scan of the written
-//! thing can see.
+//! Text rather than structure, because a copy can be written in any test file of either
+//! crate, inside a `mod tests` no other crate can reach, and what is being checked is
+//! what somebody wrote down, which is exactly what a scan of the written thing can see.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -25,11 +20,14 @@ use crate::source_tree::sources;
 ///
 /// One form rather than all of them, because one form is what is written down by hand:
 /// `library` is the set a starting or waiting test drives, and no other form has a
-/// fixture naming its members. A second one appearing here is a second one to add.
+/// fixture naming its members.
 const FORM: &str = "library";
 
 /// How a fixture names it.
 const DECLARED: &str = "const LIBRARY: [&str;";
+
+/// The file holding the one list every test driving the form reads.
+const SHARED: &str = "crates/lemonfiber-fixtures/src/stack.rs";
 
 /// Every service the shipped stack's `library` form holds, read from its manifest.
 ///
@@ -90,21 +88,19 @@ fn fixtures() -> Vec<(PathBuf, BTreeSet<String>)> {
     found
 }
 
-/// The scan found the fixtures it is about, before anything is concluded from them.
+/// The scan found the one fixture it is about, and no copy of it, before anything is
+/// concluded from it.
 ///
-/// An empty list agrees with everything, so a scan that quietly found nothing would
-/// make the comparison below pass and mean nothing — which is one level down the same
-/// failure this file exists to catch.
+/// An empty list agrees with everything, so a scan that quietly found nothing would make
+/// the comparison below pass and mean nothing, which is one level down the same failure
+/// this file exists to catch. A second list is a second statement to fall behind.
 #[test]
-fn the_fixtures_this_is_about_were_actually_found() {
-    let found = fixtures();
+fn the_one_fixture_this_is_about_was_found() {
+    let found: Vec<PathBuf> = fixtures().into_iter().map(|(path, _)| path).collect();
     assert!(
-        found.len() >= 5,
-        "this found {} fixtures naming `{FORM}` and there are at least five — the \
-         declaration has been written some other way and the ones it no longer sees \
-         are unguarded: {:?}",
-        found.len(),
-        found.iter().map(|(path, _)| path).collect::<Vec<_>>()
+        found.len() == 1 && found.iter().all(|path| path.ends_with(SHARED)),
+        "this found {found:?} naming `{FORM}`, where the one list is {SHARED}: the \
+         declaration has been written some other way, or copied"
     );
     assert!(
         declared().len() > 1,
@@ -113,7 +109,7 @@ fn the_fixtures_this_is_about_were_actually_found() {
     );
 }
 
-/// Each fixture names exactly what the form holds.
+/// The fixture names exactly what the form holds.
 ///
 /// Both directions in one comparison, because both hang: a fixture short of a service
 /// leaves the code waiting for one that never answers, and a fixture carrying one the

@@ -26,15 +26,10 @@ impl ProxyCheck {
     pub(crate) const fn new(proxy: Option<String>, named: bool) -> Self {
         Self { proxy, named }
     }
-}
 
-#[async_trait]
-impl Check for ProxyCheck {
-    fn category(&self) -> Category {
-        Category::Network
-    }
-
-    async fn run(&self) -> Vec<Finding> {
+    /// What the check finds: skipped where no proxy runs, and otherwise which ports the
+    /// proxy publishes.
+    fn found(&self) -> Vec<Finding> {
         let Some(proxy) = &self.proxy else {
             return vec![Finding::in_category(
                 Category::Network,
@@ -62,6 +57,17 @@ impl Check for ProxyCheck {
             Verdict::Pass { note: Some(note) },
         )
         .about(proxy)]
+    }
+}
+
+#[async_trait]
+impl Check for ProxyCheck {
+    fn category(&self) -> Category {
+        Category::Network
+    }
+
+    async fn run(&self) -> Vec<Finding> {
+        self.found()
     }
 }
 
