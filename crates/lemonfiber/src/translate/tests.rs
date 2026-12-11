@@ -114,3 +114,27 @@ fn pairing_and_the_certificate_reach_the_core_as_asked() {
         Command::Companion(Paired::Certificate { confirm: true })
     );
 }
+
+#[test]
+fn metadata_reaches_the_core_as_its_file_holds_it_and_an_unreadable_file_is_refused() {
+    use lemonfiber::cli::{DeviceKeyCommand, RawDeviceKey};
+    use lemonfiber_core::device_keys::run::Asked as Devices;
+    let scratch = lemonfiber_fixtures::scratch::Scratch::new("translate-metadata");
+    let file = scratch.join("blob.jwt");
+    let _ = std::fs::write(&file, "header.payload.signature");
+    let asked = |file| RawDeviceKey {
+        action: DeviceKeyCommand::Metadata { file },
+    };
+    assert_eq!(
+        super::device_keyed(&asked(file)),
+        Ok(Command::DeviceKeys(Devices::Import {
+            metadata: "header.payload.signature".to_owned(),
+            password: false,
+            from: None,
+        }))
+    );
+    assert_eq!(
+        super::device_keyed(&asked(scratch.join("absent.jwt"))),
+        Err(crate::exit::USAGE)
+    );
+}

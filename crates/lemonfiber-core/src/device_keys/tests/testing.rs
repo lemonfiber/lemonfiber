@@ -3,8 +3,9 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rcgen::{
-    BasicConstraints, CertificateParams, CustomExtension, DistinguishedName, DnType, IsCa, Issuer,
-    KeyPair, PublicKeyData, SerialNumber, SigningKey, PKCS_ECDSA_P256_SHA256,
+    BasicConstraints, CertificateParams, CustomExtension, DistinguishedName, DnType,
+    ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, PublicKeyData, SerialNumber, SigningKey,
+    PKCS_ECDSA_P256_SHA256,
 };
 
 use super::identity::AppIdentity;
@@ -23,6 +24,14 @@ pub(crate) fn at(seconds: u64) -> SystemTime {
 /// A fresh P-256 key pair.
 pub(crate) fn pair() -> KeyPair {
     KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap_or_else(|_| unreachable!())
+}
+
+/// The two coordinates of `pair`'s public point.
+pub(crate) fn point(pair: &KeyPair) -> (Vec<u8>, Vec<u8>) {
+    let info = pair.subject_public_key_info();
+    let (_, point) = info.split_at(info.len().saturating_sub(64));
+    let (x, y) = point.split_at(32);
+    (x.to_vec(), y.to_vec())
 }
 
 /// The public half of `pair`, as a device key reads it.
@@ -170,6 +179,45 @@ impl Authority {
         self.certify_numbered(name, key, extensions, None)
     }
 
+    /// A `packed` attestation certificate for `key`, this authority's, issued to the
+    /// attesting unit, carrying `extensions`.
+    pub(crate) fn certify_attesting(
+        &self,
+        key: &impl PublicKeyData,
+        extensions: Vec<CustomExtension>,
+    ) -> Vec<u8> {
+        let mut params = named("Test Authenticator", None);
+        params
+            .distinguished_name
+            .push(DnType::OrganizationalUnitName, "Authenticator Attestation");
+        params.custom_extensions = extensions;
+        params
+            .signed_by(key, &self.issuer)
+            .unwrap_or_else(|_| unreachable!())
+            .der()
+            .to_vec()
+    }
+
+    /// A TPM's attestation identity key certificate for `key`, this authority's: its
+    /// subject empty, naming the TPM by an alternative name, for identity keys alone.
+    pub(crate) fn certify_identity(
+        &self,
+        key: &impl PublicKeyData,
+        extensions: Vec<CustomExtension>,
+    ) -> Vec<u8> {
+        let mut params = CertificateParams::new(vec!["tpm.example".to_owned()])
+            .unwrap_or_else(|_| unreachable!());
+        params.distinguished_name = DistinguishedName::new();
+        params.is_ca = IsCa::ExplicitNoCa;
+        params.extended_key_usages = vec![ExtendedKeyUsagePurpose::Other(arcs("2.23.133.8.3"))];
+        params.custom_extensions = extensions;
+        params
+            .signed_by(key, &self.issuer)
+            .unwrap_or_else(|_| unreachable!())
+            .der()
+            .to_vec()
+    }
+
     /// The same certificate, numbered `serial` where one is given.
     pub(crate) fn certify_numbered(
         &self,
@@ -235,5 +283,11 @@ pub(crate) mod cbor {
     /// A byte string.
     pub(crate) fn bytes(bytes: &[u8]) -> Vec<u8> {
         [head(2, bytes.len()), bytes.to_vec()].concat()
+    }
+
+    /// An integer.
+    pub(crate) fn integer(value: i64) -> Vec<u8> {
+        let argument = usize::try_from(if value < 0 { -1 - value } else { value }).unwrap_or(0);
+        head(u8::from(value < 0), argument)
     }
 }

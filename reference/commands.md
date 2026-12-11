@@ -78,6 +78,7 @@ Commands:
   ui             Serve the web interface, for as long as you leave it running
   companion      Pair a phone with this stack, or replace the certificate a paired phone pins
   key            Mint, list or revoke the keys another program reaches the web interface with
+  device-key     Import the authenticator metadata the keys a browser proves you with are read against
   push-endpoint  List or remove the phones that asked to be woken when this stack has something to say
   notify         Add, prove, change, list or remove the back-ends the stack delivers its alerts to
   restore        Restore your configuration from a backup archive
@@ -180,6 +181,7 @@ Options:
 - [`lemonfiber pass`](commands/pass.md)
 - [`lemonfiber companion`](commands/companion.md)
 - [`lemonfiber key`](commands/key.md)
+- [`lemonfiber device-key`](commands/device-key.md)
 - [`lemonfiber push-endpoint`](commands/push-endpoint.md)
 - [`lemonfiber notify`](commands/notify.md)
 - [`lemonfiber restore`](commands/restore.md)

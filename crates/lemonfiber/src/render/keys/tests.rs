@@ -2,7 +2,7 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, Purpose, Secret, State};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{claimed, devices, listing, minted, registered};
+use super::{claimed, devices, imported, listing, minted, registered};
 use crate::render::fixtures::drawn_under;
 
 /// A secret minted from a source a test chose.
@@ -193,6 +193,7 @@ fn a_device(revoked: bool) -> lemonfiber_core::device_keys::Listed {
         registered: Instant::from_seconds(1_791_849_600),
         used: (!revoked).then_some(Instant::from_seconds(1_791_853_200)),
         revoked: revoked.then_some(Instant::from_seconds(1_791_856_800)),
+        credential: None,
     }
 }
 
@@ -220,6 +221,11 @@ fn the_device_keys_are_listed_with_where_each_stands_and_what_a_revoke_did() {
             keys: vec![a_device(false), a_device(true)],
             revoked: revoked.map(str::to_owned),
             rehearsed,
+            metadata: Some(lemonfiber_core::device_keys::Held {
+                serial: 92,
+                next_update: Instant::from_seconds(1_794_009_600),
+                imported: Instant::from_seconds(1_791_849_600),
+            }),
         })
         .text()
     };
@@ -228,15 +234,66 @@ fn the_device_keys_are_listed_with_where_each_stands_and_what_a_revoke_did() {
     assert!(said.contains("never used"), "{said}");
     assert!(said.contains("revoked 2026-10-13T02:00:00 UTC"), "{said}");
     assert!(said.contains("active"), "{said}");
+    assert!(
+        said.contains("Authenticator metadata 92 imported 2026-10-13T00:00:00 UTC"),
+        "{said}"
+    );
     assert!(listed(Some("pixel"), false).contains("Revoked the device key pixel."));
     assert!(listed(Some("pixel"), true).contains("Revoking would refuse the device key pixel"));
     let none = devices(&lemonfiber_core::device_keys::Listing {
         keys: Vec::new(),
         revoked: None,
         rehearsed: false,
+        metadata: None,
     })
     .text();
     assert!(none.contains("No device key has been registered"), "{none}");
+    assert!(!none.contains("Authenticator metadata"), "{none}");
+}
+
+#[test]
+fn only_a_device_key_outcome_is_shaped_as_one() {
+    let other = lemonfiber_core::app::Outcome::Keys(Listing {
+        keys: Vec::new(),
+        revoked: None,
+        purposes: String::new(),
+        rehearsed: false,
+    });
+    assert!(super::device_keyed(&other).text().is_empty());
+}
+
+#[test]
+fn metadata_imported_says_what_it_revoked_or_would_revoke() {
+    let report = |revoked: Vec<String>, rehearsed: bool| {
+        imported(&lemonfiber_core::device_keys::Imported {
+            serial: 92,
+            next_update: Instant::from_seconds(1_794_009_600),
+            imported: Instant::from_seconds(1_791_849_600),
+            revoked,
+            rehearsed,
+        })
+        .text()
+    };
+    let quiet = report(Vec::new(), false);
+    assert!(
+        quiet.contains("Imported authenticator metadata 92."),
+        "{quiet}"
+    );
+    assert!(!quiet.contains("compromised"), "{quiet}");
+    let revoked = report(vec!["yubikey".to_owned()], false);
+    assert!(
+        revoked.contains("made yubikey, so they were revoked"),
+        "{revoked}"
+    );
+    let rehearsed = report(vec!["yubikey".to_owned()], true);
+    assert!(
+        rehearsed.contains("Importing would keep authenticator metadata 92"),
+        "{rehearsed}"
+    );
+    assert!(
+        rehearsed.contains("which importing would revoke"),
+        "{rehearsed}"
+    );
 }
 
 /// One push endpoint, as a listing shows it.

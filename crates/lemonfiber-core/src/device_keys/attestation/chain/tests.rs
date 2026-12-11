@@ -1,6 +1,6 @@
 use rcgen::{BasicConstraints, CustomExtension};
 
-use super::{read, verified, Dated};
+use super::{reaches, read, verified, Dated};
 use crate::device_keys::testing::{arcs, now, pair, sequence, tlv, Authority};
 
 /// The chain `certificates`, read and checked against `roots` at the test moment.
@@ -14,6 +14,19 @@ fn a_key_certified_by_an_authority_the_root_signed_reads_back_to_it() {
     let authority = root.below("authority", Some(BasicConstraints::Unconstrained));
     let own = authority.certify("own", &pair(), Vec::new());
     assert!(holds(&[own, authority.der.clone()], &[&root.der]));
+}
+
+#[test]
+fn an_authority_reaches_the_root_alone_or_through_the_authority_above_it() {
+    let root = Authority::root("root");
+    let authority = root.below("authority", Some(BasicConstraints::Unconstrained));
+    let below = authority.below("below", Some(BasicConstraints::Unconstrained));
+    let read_back = |certificates: &[Vec<u8>]| {
+        read(certificates).is_some_and(|read| reaches(&read, &[&root.der], now()))
+    };
+    assert!(read_back(std::slice::from_ref(&authority.der)));
+    assert!(read_back(&[below.der.clone(), authority.der.clone()]));
+    assert!(!read_back(std::slice::from_ref(&below.der)));
 }
 
 #[test]

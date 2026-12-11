@@ -21,12 +21,20 @@ use crate::error::{Diagnose, Problem};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
+use super::attestation::webauthn::Console;
+use super::authenticator;
 use super::identity::{self, AppIdentity};
 use super::{Attestation, Kept, Listed, Listing, Record, FILE};
+use browsing::count_did_not_rise;
+pub use browsing::{not_the_console, user_not_verified};
 use heard::{heard, Heard, Revoked};
+#[cfg(feature = "testing")]
+pub use importing::import_under;
+pub use importing::{import, kept as kept_metadata, metadata_at};
 pub use refused::{challenge_not_standing, no_challenge, signature_wrong};
 use refused::{not_registered, nowhere};
-pub use registering::{challenged, register};
+pub use registering::{challenged, register, registering, Registering};
+pub use trusting::makers_changed;
 
 /// What was asked of the device keys.
 #[derive(Clone, PartialEq, Eq)]
@@ -36,10 +44,31 @@ pub enum Asked {
     Register {
         /// What to call it.
         name: String,
-        /// Its public half, as its `SubjectPublicKeyInfo` in base64url.
-        public_key: String,
+        /// Its public half, as its `SubjectPublicKeyInfo` in base64url, where a phone
+        /// sent one.
+        public_key: Option<String>,
         /// The platform's attestation of where it lives, where one was given.
         attestation: Option<Attestation>,
+        /// Where the request came from, where it came over a socket.
+        from: Option<IpAddr>,
+        /// The session a browser's registration challenge was issued to.
+        session: String,
+        /// The console a browser's registration was made at, where the request came from
+        /// one this stack serves.
+        console: Option<Console>,
+    },
+    /// Issue a challenge for a browser to register a device key with.
+    Registering {
+        /// The session the challenge is issued to, and only it may spend it.
+        session: String,
+    },
+    /// Import authenticator metadata, replacing the file kept.
+    Import {
+        /// The file, as it was downloaded.
+        metadata: String,
+        /// Whether the operator password the asker gives must prove the operator first,
+        /// as it must over the web API.
+        password: bool,
         /// Where the request came from, where it came over a socket.
         from: Option<IpAddr>,
     },
@@ -59,7 +88,7 @@ pub enum Asked {
     },
 }
 
-/// The operation every journal entry about a device key is written under.
+/// What was asked, without the session, the public half, the attestation or the file.
 impl std::fmt::Debug for Asked {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -74,6 +103,11 @@ impl std::fmt::Debug for Asked {
                 .field("attestation", attestation)
                 .field("from", from)
                 .finish(),
+            Self::Registering { .. } => out.write_str("Registering"),
+            Self::Import { password, .. } => out
+                .debug_struct("Import")
+                .field("password", password)
+                .finish_non_exhaustive(),
             Self::List => out.write_str("List"),
             Self::Revoke { name } => out.debug_struct("Revoke").field("name", name).finish(),
             Self::Challenge { name, .. } => out
@@ -84,6 +118,7 @@ impl std::fmt::Debug for Asked {
     }
 }
 
+/// The operation every journal entry about a device key is written under.
 pub(crate) const OPERATION: &str = "device-key";
 
 /// Where this machine keeps its device keys, or nothing where it keeps no configuration.
@@ -104,16 +139,30 @@ pub async fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
             public_key,
             attestation,
             from,
+            session,
+            console,
         } => {
-            let now = ctx.seams.clock.now();
-            let password = ctx.asking.secret(crate::app::admitting::PASSWORD);
-            match crate::app::admitting::proves_the_operator(ctx, &password, from, now).await {
-                Ok(true) => register(ctx, &name, &public_key, attestation.as_ref())
-                    .await
-                    .map(Outcome::DeviceKey),
-                Ok(false) => Err(crate::app::admitting::not_the_password()),
-                Err(left) => Err(crate::app::admitting::Caller::held(left)),
+            proved(ctx, from).await?;
+            let asked = Registering {
+                public_key: public_key.as_deref(),
+                attestation: attestation.as_ref(),
+                session: &session,
+                console: console.as_ref(),
+            };
+            register(ctx, &name, asked).await.map(Outcome::DeviceKey)
+        }
+        Asked::Registering { session } => registering(ctx, &session)
+            .await
+            .map(|issued| Outcome::Admitting(crate::app::admitting::Answer::Challenge(issued))),
+        Asked::Import {
+            metadata,
+            password,
+            from,
+        } => {
+            if password {
+                proved(ctx, from).await?;
             }
+            import(ctx, &metadata).await.map(Outcome::DeviceKeyMetadata)
         }
         Asked::List => list(ctx).await.map(Outcome::DeviceKeys),
         Asked::Revoke { name } => {
@@ -126,6 +175,18 @@ pub async fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
     }
 }
 
+/// Nothing where the password the asker gives proves the operator, and the refusal where
+/// it does not.
+async fn proved(ctx: &Ctx, from: Option<IpAddr>) -> Result<(), Box<Problem>> {
+    let now = ctx.seams.clock.now();
+    let password = ctx.asking.secret(crate::app::admitting::PASSWORD);
+    match crate::app::admitting::proves_the_operator(ctx, &password, from, now).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(crate::app::admitting::not_the_password()),
+        Err(left) => Err(crate::app::admitting::Caller::held(left)),
+    }
+}
+
 /// Every device key this machine has registered.
 ///
 /// # Errors
@@ -135,7 +196,7 @@ pub async fn asked(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
 pub async fn list(ctx: &Ctx) -> Result<Listing, Box<Problem>> {
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
     let kept = changed(ctx, &path, |_, kept| Ok(kept.clone())).await?;
-    Ok(listed(&kept, None))
+    listed(ctx, &kept, None)
 }
 
 /// Revoke the active device key holding `name`, or say what revoking it would come to.
@@ -166,7 +227,7 @@ pub async fn revoke(ctx: &Ctx, name: &str) -> Result<Listing, Box<Problem>> {
     journaled?;
     Ok(Listing {
         rehearsed: ctx.dry_run,
-        ..listed(&kept, Some(found.name))
+        ..listed(ctx, &kept, Some(found.name))?
     })
 }
 
@@ -179,7 +240,7 @@ pub async fn revoke(ctx: &Ctx, name: &str) -> Result<Listing, Box<Problem>> {
 /// cannot be said.
 pub async fn standing(ctx: &Ctx, name: &str) -> Result<Record, Box<Problem>> {
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
-    trusted(ctx).map_err(|failure| Box::new(failure.problem()))?;
+    makers(ctx).map_err(|failure| Box::new(failure.problem()))?;
     changed(ctx, &path, |_, kept| {
         kept.active(name)
             .cloned()
@@ -188,12 +249,14 @@ pub async fn standing(ctx: &Ctx, name: &str) -> Result<Record, Box<Problem>> {
     .await
 }
 
-/// Write down that the device key holding `name` proved a mint now.
+/// Write down that the device key holding `name` proved a mint now, with the count its
+/// authenticator reached where a browser's did.
 ///
 /// # Errors
 ///
-/// A [`Problem`] where it no longer stands, or the record cannot be written.
-pub async fn used(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
+/// A [`Problem`] where it no longer stands, a browser's count did not rise past the one
+/// kept, or the record cannot be written.
+pub async fn used(ctx: &Ctx, name: &str, count: Option<u32>) -> Result<(), Box<Problem>> {
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
     let now = ctx.stamp();
     changed(ctx, &path, |_, kept| {
@@ -202,6 +265,12 @@ pub async fn used(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
             .iter_mut()
             .find(|record| record.name == name && !record.is_revoked())
             .ok_or_else(|| Box::new(not_registered(name)))?;
+        if let (Some(browser), Some(count)) = (record.browser.as_mut(), count) {
+            if !super::assertion::rose(browser.count, count) {
+                return Err(Box::new(count_did_not_rise(name)));
+            }
+            browser.count = count;
+        }
         record.used = Some(now);
         Ok(())
     })
@@ -212,6 +281,11 @@ pub async fn used(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
 /// not make.
 pub async fn misproved(ctx: &Ctx, record: &Record) {
     heard(ctx, record, &Heard::Misproved).await;
+}
+
+/// Tell the operator that a mint carried an assertion whose sign count did not rise.
+pub async fn copied(ctx: &Ctx, record: &Record) {
+    heard(ctx, record, &Heard::Copied).await;
 }
 
 /// Revoke every device key registered under a password that is no longer the one kept,
@@ -225,39 +299,6 @@ pub async fn swept(ctx: &Ctx) -> Result<(), Box<Problem>> {
         return Ok(());
     };
     changed(ctx, &path, |_, _| Ok(())).await
-}
-
-/// Tell the operator of every app identity the setting naming the operator's own builds
-/// gained or lost in going from `was` to `now`, then revoke every device key an app no
-/// longer trusted made, as changing the setting asks.
-///
-/// # Errors
-///
-/// A [`Problem`] where the record cannot be read, swept or written.
-pub async fn apps_changed(
-    ctx: &Ctx,
-    was: Option<&str>,
-    now: Option<&str>,
-) -> Result<(), Box<Problem>> {
-    let named = |value: Option<&str>| -> Vec<String> {
-        value
-            .map(|value| {
-                identity::read_all(value)
-                    .0
-                    .iter()
-                    .map(AppIdentity::written)
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    let (before, after) = (named(was), named(now));
-    for added in after.iter().filter(|identity| !before.contains(identity)) {
-        heard::app(ctx, added, true).await;
-    }
-    for removed in before.iter().filter(|identity| !after.contains(identity)) {
-        heard::app(ctx, removed, false).await;
-    }
-    swept(ctx).await
 }
 
 /// Revoke every active device key kept in the configuration directory `config`, as a
@@ -331,6 +372,19 @@ fn trusted(ctx: &Ctx) -> Result<Vec<AppIdentity>, Failure> {
     identity::trusted(settings.as_deref())
 }
 
+/// Every maker this stack trusts now, each app and each authenticator model as a device
+/// key records what made it, or why the settings naming them cannot be read.
+fn makers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    let settings = crate::app::targets::beside_env(ctx, crate::config::paths::SETTINGS);
+    let apps = identity::trusted(settings.as_deref())?;
+    let models = authenticator::trusted(settings.as_deref())?;
+    Ok(apps
+        .iter()
+        .map(AppIdentity::written)
+        .chain(models.iter().map(|model| authenticator::maker(model)))
+        .collect())
+}
+
 /// The fingerprint of the password kept now, where one is.
 fn password(ctx: &Ctx) -> Option<String> {
     ctx.settings
@@ -379,8 +433,7 @@ fn swept_then(
     change: &mut dyn FnMut(&Ctx, &mut Kept),
 ) -> (Swept, Result<(), Box<Problem>>) {
     let under = password(ctx);
-    let apps: Result<Vec<String>, Failure> =
-        trusted(ctx).map(|apps| apps.iter().map(AppIdentity::written).collect());
+    let apps = makers(ctx);
     let now = ctx.stamp();
     let mut swept = Vec::new();
     let mut journaled = Ok(());
@@ -393,7 +446,11 @@ fn swept_then(
                 let why = if Some(&record.under) != under.as_ref() {
                     Revoked::PasswordChanged
                 } else if apps.as_ref().is_ok_and(|apps| !apps.contains(&record.app)) {
-                    Revoked::AppRemoved
+                    if record.app.starts_with(authenticator::PREFIX) {
+                        Revoked::ModelRemoved
+                    } else {
+                        Revoked::AppRemoved
+                    }
                 } else {
                     return None;
                 };
@@ -449,13 +506,14 @@ fn mark_revoked(kept: &mut Kept, name: &str, now: Instant) {
     }
 }
 
-/// The listing of `kept`.
-fn listed(kept: &Kept, revoked: Option<String>) -> Listing {
-    Listing {
+/// The listing of `kept`, with the authenticator metadata kept.
+fn listed(ctx: &Ctx, kept: &Kept, revoked: Option<String>) -> Result<Listing, Box<Problem>> {
+    Ok(Listing {
         keys: kept.keys.iter().map(Listed::from).collect(),
         revoked,
         rehearsed: false,
-    }
+        metadata: importing::held(ctx)?,
+    })
 }
 
 /// A refusal of a registration after the password proved the operator, heard first.
@@ -478,9 +536,12 @@ fn journalled(ctx: &Ctx, name: &str, kind: Kind) -> Result<(), Box<Problem>> {
         .map_err(|failure| Box::new(failure.problem()))
 }
 
+mod browsing;
 mod heard;
+mod importing;
 mod refused;
 mod registering;
+mod trusting;
 
 #[cfg(test)]
 mod tests;

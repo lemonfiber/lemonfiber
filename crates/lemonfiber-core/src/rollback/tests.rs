@@ -513,6 +513,15 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
     assert!(device_revoked.refusal.is_some_and(|refusal| refusal
         .because
         .contains("a revoked device key is never made good again")));
+    let imported = standing(
+        &key(Kind::DeviceKeyMetadataImported { serial: 92 }),
+        &[],
+        &holding(&[]),
+        &unread,
+    );
+    assert!(imported.refusal.is_some_and(|refusal| refusal
+        .because
+        .contains("an older file would bring back what it changed")));
     for kind in [
         Kind::PushEndpointRegistered {
             name: "pixel".to_owned(),

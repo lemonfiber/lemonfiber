@@ -243,6 +243,8 @@ outcomes! {
     DeviceKey(crate::device_keys::Registered) => DEVICE_KEY,
     /// Every device key this machine has registered, and what became of a revoke.
     DeviceKeys(crate::device_keys::Listing) => DEVICE_KEYS [rehearsed],
+    /// Authenticator metadata imported, and the device keys it revoked.
+    DeviceKeyMetadata(crate::device_keys::Imported) => DEVICE_KEY_METADATA [rehearsed],
     /// A push endpoint registered.
     PushEndpoint(crate::push::Registered) => PUSH_ENDPOINT [rehearsed],
     /// Every push endpoint, and what became of a removal.

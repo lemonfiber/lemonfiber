@@ -217,6 +217,7 @@ impl Change {
                 Action::PushEndpoint { name: name.clone() }
             }
             Kind::DeviceApproved { member } => Action::let_in(member),
+            Kind::DeviceKeyMetadataImported { serial } => Action::KeepMetadata { serial: *serial },
             Kind::Setting {
                 name,
                 previous,

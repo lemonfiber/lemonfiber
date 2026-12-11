@@ -135,6 +135,9 @@ fn restoring(action: &Action) -> String {
         Action::RevokeDevice { name } => format!("the device key {name} revoked"),
         Action::PushEndpoint { name } => format!("the push endpoint {name} left as it stands"),
         Action::LetIn { member } => format!("the device {member} let in left as it stands"),
+        Action::KeepMetadata { serial } => {
+            format!("the authenticator metadata numbered {serial} left as it stands")
+        }
         Action::ReinstateDevice { name } => format!("the device key {name} good again"),
         Action::Resettle {
             name,

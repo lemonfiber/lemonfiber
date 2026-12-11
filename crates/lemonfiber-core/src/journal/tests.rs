@@ -542,24 +542,22 @@ fn a_device_key_change_is_reversed_by_name() {
         target: "pixel".to_owned(),
         kind,
     };
-    let registered = change(Kind::DeviceKeyRegistered {
-        name: "pixel".to_owned(),
-        backing: "tee".to_owned(),
-    });
-    let revoked = change(Kind::DeviceKeyRevoked {
-        name: "pixel".to_owned(),
-    });
+    let undone = |kind: Kind| change(kind).undo().action;
+    let pixel = || "pixel".to_owned();
     assert_eq!(
-        registered.undo().action,
-        Action::RevokeDevice {
-            name: "pixel".to_owned()
-        }
+        undone(Kind::DeviceKeyRegistered {
+            name: pixel(),
+            backing: "tee".to_owned(),
+        }),
+        Action::RevokeDevice { name: pixel() }
     );
     assert_eq!(
-        revoked.undo().action,
-        Action::ReinstateDevice {
-            name: "pixel".to_owned()
-        }
+        undone(Kind::DeviceKeyRevoked { name: pixel() }),
+        Action::ReinstateDevice { name: pixel() }
+    );
+    assert_eq!(
+        undone(Kind::DeviceKeyMetadataImported { serial: 92 }),
+        Action::KeepMetadata { serial: 92 }
     );
     for kind in [
         Kind::PushEndpointRegistered {

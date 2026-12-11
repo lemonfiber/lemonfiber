@@ -408,6 +408,9 @@ fn undone(undo: &Undo) -> String {
         Action::RevokeDevice { name } => format!("revoked the device key {name}"),
         Action::PushEndpoint { name } => format!("left the push endpoint {name} as it stands"),
         Action::LetIn { member } => format!("left the device {member} let in as it stands"),
+        Action::KeepMetadata { serial } => {
+            format!("left the authenticator metadata numbered {serial} as it stands")
+        }
         Action::ReinstateDevice { name } => format!("made the device key {name} good again"),
         Action::Resettle { name, .. } => format!("put the setting {name} back"),
         Action::Rehold { name, .. } => format!("put the secret {name} back"),

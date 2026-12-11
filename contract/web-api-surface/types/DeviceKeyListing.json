@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "metadata": {
+      "type": [
+        "anyOf(null,ref:DeviceKeyMetadata)"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"

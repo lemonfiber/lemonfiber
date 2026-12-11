@@ -111,6 +111,8 @@ pub(crate) const OUTBOX: &str = "outbox.json";
 pub(crate) const HALTED: &str = "halted.json";
 /// The public halves of the keys a phone proves the operator with.
 pub const DEVICE_KEYS: &str = "device-keys.json";
+/// The authenticator metadata the operator imported, as it was downloaded.
+pub const DEVICE_KEY_METADATA: &str = "device-key-metadata.json";
 /// The phones that asked to be woken, with the `WebPush` secret each is encrypted to.
 pub const PUSH_ENDPOINTS: &str = "push-endpoints.json";
 /// Every notification back-end the stack delivers to.
@@ -323,6 +325,12 @@ impl Paths {
     #[must_use]
     pub fn device_keys(&self) -> PathBuf {
         self.config.join(DEVICE_KEYS)
+    }
+
+    /// The authenticator metadata the operator imported, as it was downloaded.
+    #[must_use]
+    pub fn device_key_metadata(&self) -> PathBuf {
+        self.config.join(DEVICE_KEY_METADATA)
     }
 
     /// The phones that asked to be woken, with the `WebPush` secret each is encrypted to.

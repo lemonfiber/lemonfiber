@@ -10,7 +10,7 @@
 //! created through an API — is beyond its reach, and named as such rather than
 //! passed over, since undoing that needs the service this reversal cannot speak to.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::config::store;
 use crate::error::Problem;
@@ -27,6 +27,7 @@ mod journal;
 mod refusing;
 mod regrabbing;
 mod reseeding;
+mod withdrawing;
 
 use refusing::Fault;
 
@@ -268,25 +269,7 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             key,
             owner,
             written,
-        } => {
-            let record = super::bounded::record_beside(env_file);
-            match super::bounded::withdraw(
-                confined,
-                Path::new(path),
-                key,
-                owner,
-                *written,
-                Some(&record),
-            ) {
-                Ok(super::bounded::Withdrawn::Done) => Ok(Step::Done),
-                // Somebody's work now, like a setting chosen since: left, and named.
-                Ok(super::bounded::Withdrawn::TheirsNow) => Ok(Step::TheirsNow(path.clone())),
-                Err(reason) => Err(Fault::NotWithdrawn {
-                    path: PathBuf::from(path),
-                    reason,
-                }),
-            }
-        }
+        } => withdrawing::withdrawn(confined, env_file, path, key, owner, *written),
         Action::Rewind {
             path,
             previous,
@@ -314,6 +297,9 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         }
         Action::PushEndpoint { name } => Ok(Step::BeyondReach(format!("the push endpoint {name}"))),
         Action::LetIn { member } => Ok(Step::BeyondReach(format!("the device {member} let in"))),
+        Action::KeepMetadata { serial } => Ok(Step::BeyondReach(format!(
+            "the authenticator metadata numbered {serial}"
+        ))),
         Action::Leave { path } => Ok(Step::BeyondReach(format!("the overlay {path}"))),
         Action::Run { service, .. } => Ok(Step::BeyondReach(service.clone())),
         Action::Unreplaced { service } => Ok(Step::BeyondReach(format!(

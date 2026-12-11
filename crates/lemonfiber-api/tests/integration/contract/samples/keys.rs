@@ -1,5 +1,8 @@
 //! The keys a client mints, claims and registers, as the samples hold them.
 
+/// The authenticator model a browser's sample key comes from.
+const MODEL: &str = "ee882879-721c-4913-9775-3dfcce97072a";
+
 /// A device key registered from an Android phone's `StrongBox`.
 pub(super) fn a_device_key() -> lemonfiber_core::device_keys::Registered {
     lemonfiber_core::device_keys::Registered {
@@ -24,14 +27,34 @@ pub(super) fn every_device_key() -> lemonfiber_core::device_keys::Listing {
             1_760_252_400,
         )),
         revoked: None,
+        credential: None,
     };
     let mut gone = listed("old-phone", Backing::Tee);
     gone.revoked = Some(lemonfiber_core::instant::Instant::from_seconds(
         1_760_256_000,
     ));
+    let mut browser = listed("yubikey", Backing::SecurityKey);
+    browser.app = lemonfiber_core::device_keys::authenticator::maker(MODEL);
+    browser.credential = Some("Y3JlZGVudGlhbA".to_owned());
     Listing {
-        keys: vec![listed("iphone", Backing::Enclave), gone],
+        keys: vec![listed("iphone", Backing::Enclave), gone, browser],
         revoked: Some("old-phone".to_owned()),
+        rehearsed: false,
+        metadata: Some(lemonfiber_core::device_keys::Held {
+            serial: 92,
+            next_update: lemonfiber_core::instant::Instant::from_seconds(1_764_547_200),
+            imported: lemonfiber_core::instant::Instant::from_seconds(1_760_248_800),
+        }),
+    }
+}
+
+/// Authenticator metadata imported, having revoked a key a compromised model made.
+pub(super) fn metadata_imported() -> lemonfiber_core::device_keys::Imported {
+    lemonfiber_core::device_keys::Imported {
+        serial: 92,
+        next_update: lemonfiber_core::instant::Instant::from_seconds(1_764_547_200),
+        imported: lemonfiber_core::instant::Instant::from_seconds(1_760_248_800),
+        revoked: vec!["yubikey".to_owned()],
         rehearsed: false,
     }
 }

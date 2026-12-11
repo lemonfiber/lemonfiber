@@ -1,4 +1,6 @@
-use super::{host_is_here, origin_is_here, Binding, Presented, Token, TOKEN_HEADER, WIDTH};
+use super::{
+    console, host_is_here, origin_is_here, Binding, Presented, Token, TOKEN_HEADER, WIDTH,
+};
 use lemonfiber_fixtures::ports::Chance;
 
 /// The byte every test mints from, chosen because its hex is two of one digit,
@@ -192,4 +194,37 @@ fn an_encrypted_page_is_held_to_the_same_address() {
 fn a_credential_presented_says_nothing_it_holds() {
     let said = format!("{:?}", Presented("a-session-token".to_owned()));
     assert_eq!(said, "Presented");
+}
+
+#[test]
+fn the_console_is_this_servers_name_over_https_or_a_loopback_name_in_the_clear() {
+    let named = Binding {
+        port: 8471,
+        beyond: true,
+        named: Some("house.example".to_owned()),
+    };
+    let read = |origin: &str, at: &Binding| {
+        console(Some(origin), at).map(|console| (console.origin, console.host))
+    };
+    assert_eq!(
+        read("https://House.example:8471", &named),
+        Some((
+            "https://House.example:8471".to_owned(),
+            "house.example".to_owned()
+        ))
+    );
+    assert_eq!(
+        read("http://localhost:8471", &bound()),
+        Some(("http://localhost:8471".to_owned(), "localhost".to_owned()))
+    );
+    for (origin, at) in [
+        ("http://house.example:8471", &named),
+        ("https://127.0.0.1:8471", &named),
+        ("https://house.example", &named),
+        ("https://house.example:9999", &named),
+        ("ftp://localhost:8471", &bound()),
+    ] {
+        assert_eq!(read(origin, at), None, "{origin}");
+    }
+    assert!(console(None, &bound()).is_none());
 }

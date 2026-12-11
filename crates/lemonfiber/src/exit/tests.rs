@@ -339,3 +339,22 @@ fn a_device_let_in_or_rehearsed_succeeds_and_one_left_out_fails() {
 mod changes;
 mod questions;
 mod rewiring;
+
+#[test]
+fn the_device_keys_listed_and_metadata_imported_each_arrived() {
+    let imported = Outcome::DeviceKeyMetadata(lemonfiber_core::device_keys::Imported {
+        serial: 92,
+        next_update: lemonfiber_core::instant::Instant::from_seconds(1_794_009_600),
+        imported: lemonfiber_core::instant::Instant::from_seconds(1_791_849_600),
+        revoked: vec!["yubikey".to_owned()],
+        rehearsed: true,
+    });
+    let listed = Outcome::DeviceKeys(lemonfiber_core::device_keys::Listing {
+        keys: Vec::new(),
+        revoked: None,
+        rehearsed: false,
+        metadata: None,
+    });
+    assert_eq!(shown(settled(&imported)), success());
+    assert_eq!(shown(settled(&listed)), success());
+}

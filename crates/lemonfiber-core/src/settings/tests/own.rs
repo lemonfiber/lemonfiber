@@ -1,7 +1,7 @@
 use crate::settings::own::{
     is_configs, is_core, refusal, Unset, BACKUP_LIMIT, CODES_BY_ADDRESS, CODES_PERIOD,
     CODES_PER_PERIOD, CODES_WAITING, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_DOMAIN,
-    DEFAULT_SEARCH, DEVICE_KEY_APPS, DOMAIN, GUIDE_HOURS,
+    DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS,
 };
 
 fn fingerprint() -> String {
@@ -66,6 +66,26 @@ fn an_identity_in_neither_form_is_refused_naming_it() {
     assert!(refusal(DEVICE_KEY_APPS, "ios:ABCDE12345.ok,")
         .is_some_and(|said| said.contains("an empty entry")));
     assert_eq!(refusal("gluetun:countries", "windows:anything"), None);
+}
+
+#[test]
+fn an_authenticator_model_is_taken_by_its_aaguid_and_anything_else_refused_naming_it() {
+    assert!(is_core(DEVICE_KEY_AUTHENTICATORS));
+    let model = "ee882879-721c-4913-9775-3dfcce97072a";
+    assert_eq!(refusal(DEVICE_KEY_AUTHENTICATORS, model), None);
+    assert_eq!(
+        refusal(
+            DEVICE_KEY_AUTHENTICATORS,
+            &format!("{model}, {}", model.to_uppercase())
+        ),
+        None
+    );
+    let said = refusal(DEVICE_KEY_AUTHENTICATORS, &format!("{model},yubikey"));
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.contains("yubikey") && !said.contains(model)),
+        "{said:?}"
+    );
 }
 
 #[test]

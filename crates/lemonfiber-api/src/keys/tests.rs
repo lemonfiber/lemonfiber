@@ -57,7 +57,7 @@ fn a_mint_names_exactly_what_it_needs_and_nothing_else() {
     assert!(serde_json::from_str::<Minting>(padded).is_err());
     let unproven = r#"{"name":"ha","scope":"act","purpose":"other"}"#;
     let unproven = serde_json::from_str::<Minting>(unproven);
-    assert!(unproven.is_ok_and(|minting| proof(&minting, &session()).is_none()));
+    assert!(unproven.is_ok_and(|minting| proof(&minting, &session(), None).is_none()));
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_mint_carries_the_password_or_the_whole_of_a_device_keys_proof_and_never_bot
         }
         serde_json::from_value::<Minting>(body)
             .ok()
-            .and_then(|minting| proof(&minting, &session()))
+            .and_then(|minting| proof(&minting, &session(), None))
     };
     let device = serde_json::json!({"device": "pixel", "challenge": "c", "signature": "s"});
     assert!(matches!(
@@ -86,6 +86,18 @@ fn a_mint_carries_the_password_or_the_whole_of_a_device_keys_proof_and_never_bot
     }
     assert!(mint(both).is_none());
     assert!(mint(serde_json::json!({"device": "pixel", "challenge": "c"})).is_none());
+    let assertion = serde_json::json!({
+        "authenticator_data": "a", "client_data": "c", "signature": "s"
+    });
+    let browser = serde_json::json!({"device": "pixel", "challenge": "c", "assertion": assertion});
+    assert!(matches!(
+        mint(browser),
+        Some(Proof::Browser { session, console: None, .. }) if session == "a-session"
+    ));
+    let both = serde_json::json!({
+        "device": "pixel", "challenge": "c", "signature": "s", "assertion": assertion
+    });
+    assert!(mint(both).is_none());
 }
 
 #[test]

@@ -4,6 +4,7 @@
     "added": [
       "approval",
       "automations",
+      "device-key-metadata",
       "subtitle-flag",
       "subtitle-languages",
       "subtitles"
@@ -17,6 +18,9 @@
       "Automation",
       "AutomationKind",
       "AutomationsReport",
+      "DeviceKeyAssertion",
+      "DeviceKeyMetadata",
+      "DeviceKeyMetadataImported",
       "EpisodeNumbers",
       "FetchOutcome",
       "FormatContribution",
@@ -53,14 +57,19 @@
     "removed": [],
     "changed": [
       "Action",
+      "DeviceKeyAttestation",
+      "DeviceKeyBacking",
+      "DeviceKeyListing",
       "Disposition",
       "Indexer",
       "LifecycleReport",
+      "ListedDeviceKey",
       "MoveOffered",
       "PluginInstalled",
       "PluginPlaced",
       "Provider",
       "QualityReport",
+      "RegisteredDeviceKey",
       "Role",
       "Schedule",
       "ServiceFields",
@@ -111,6 +120,22 @@
     "added": [
       "CRED-6",
       "CRED-7",
+      "DEVICE-14",
+      "DEVICE-15",
+      "DEVICE-16",
+      "DEVICE-17",
+      "DEVICE-18",
+      "DEVICE-19",
+      "DEVICE-20",
+      "DEVICE-21",
+      "DEVICE-22",
+      "DEVICE-23",
+      "DEVICE-24",
+      "DEVICE-25",
+      "DEVICE-26",
+      "DEVICE-27",
+      "DEVICE-28",
+      "DEVICE-29",
       "PLAY-20",
       "PLAY-21",
       "PLAY-22",
@@ -123,7 +148,9 @@
       "STACK-18"
     ],
     "removed": [],
-    "changed": []
+    "changed": [
+      "ASK-11"
+    ]
   },
   "events": {
     "added": [],

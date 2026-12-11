@@ -110,6 +110,22 @@ pub(crate) fn verified(
     certificates.len() > 1 && dates_hold && links_hold && authorities_hold && anchored(last, roots)
 }
 
+/// Whether `certificates`, the attesting certificate first, read back to one of `roots`
+/// at `now`, every certificate's dates held: as [`verified`] reads a chain, but where the
+/// first certificate is an authority's own, which a root may have signed directly.
+pub(crate) fn reaches(
+    certificates: &[X509Certificate<'_>],
+    roots: &[&[u8]],
+    now: SystemTime,
+) -> bool {
+    match certificates {
+        [only] => {
+            moment(now).is_some_and(|at| only.validity().is_valid_at(at)) && anchored(only, roots)
+        }
+        _ => verified(certificates, roots, now, Dated::Every),
+    }
+}
+
 /// Whether `above` issued and signed `below`.
 fn issued(below: &X509Certificate<'_>, above: &X509Certificate<'_>) -> bool {
     below.issuer().as_raw() == above.subject().as_raw() && signed_by(below, above.public_key())

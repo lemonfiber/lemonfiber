@@ -268,7 +268,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::KeyClaim(report) => keys::claimed(report),
         Outcome::Keys(report) => keys::listing(report),
         Outcome::DeviceKey(report) => keys::registered(report),
-        Outcome::DeviceKeys(report) => keys::devices(report),
+        Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => keys::device_keyed(outcome),
         Outcome::PushEndpoint(report) => keys::pushed(report),
         Outcome::PushEndpoints(report) => keys::pushes(report),
         Outcome::Notify(report) => notifying::backends(report),

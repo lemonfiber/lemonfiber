@@ -2,6 +2,8 @@ use crate::device_keys::identity::{read_all, SETTING};
 
 pub(crate) const DEVICE_KEY_APPS: &str = SETTING;
 
+pub(crate) const DEVICE_KEY_AUTHENTICATORS: &str = crate::device_keys::authenticator::SETTING;
+
 /// Where the dashboard's search box sends a search, the terms appended to it.
 pub(crate) const DASHBOARD_SEARCH: &str = "LEMONFIBER_DASHBOARD_SEARCH";
 
@@ -138,8 +140,9 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 16] = [
+pub(crate) const CORE: [(&str, Unset); 17] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
+    (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
     (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
     (CODE_COUNTS[0].0, Unset::Number(CODE_COUNTS[0].3)),
@@ -223,6 +226,17 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     }
     if name == SUBTITLE_SETTLE.0 {
         return code_count(&SUBTITLE_SETTLE, value).err();
+    }
+    if name == DEVICE_KEY_AUTHENTICATORS {
+        let (_, wrong) = crate::device_keys::authenticator::read_all(value);
+        return (!wrong.is_empty()).then(|| {
+            format!(
+                "{name} is a comma-separated list of authenticator models, each its AAGUID: 32 \
+                 hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens, and {} is \
+                 not one",
+                entries(&wrong)
+            )
+        });
     }
     if name != DEVICE_KEY_APPS {
         return None;

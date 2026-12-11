@@ -16,6 +16,7 @@ use lemonfiber_core::audio::Format;
 use lemonfiber_core::bandwidth::Pausing;
 use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::companion::Asked as Paired;
+use lemonfiber_core::device_keys::run::Asked as Devices;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::keys::run::Asked as Keyed;
 use lemonfiber_core::keys::Minter;
@@ -32,10 +33,10 @@ use lemonfiber_ports::media::offered;
 use crate::exit::USAGE;
 use crate::say::complain;
 use lemonfiber::cli::{
-    AlertCommand, Asked, CompanionCommand, ConfigAction, DownloadsCommand, HostingCommand, Kept,
-    KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand, QueueCommand, RawBandwidth,
-    RawCompanion, RawDownloads, RawKey, RawPushEndpoint, RawRemoval, RawRemoving, RawRestart,
-    Request, SubtitlesCommand, UpdateCommand, WiringCommand,
+    AlertCommand, Asked, CompanionCommand, ConfigAction, DeviceKeyCommand, DownloadsCommand,
+    HostingCommand, Kept, KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand,
+    QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
+    RawRemoval, RawRemoving, RawRestart, Request, SubtitlesCommand, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
@@ -479,6 +480,25 @@ pub(crate) fn pushing(asked: RawPushEndpoint) -> Command {
         PushEndpointCommand::List => Pushing::List { owner: None },
         PushEndpointCommand::Remove { name } => Pushing::Remove { name, owner: None },
     })
+}
+
+/// What was asked of the device keys, as the operator at this machine's terminal asks it:
+/// the file named read whole.
+///
+/// # Errors
+///
+/// Where the file cannot be read, naming it and why.
+pub(crate) fn device_keyed(asked: &RawDeviceKey) -> Result<Command, u8> {
+    let DeviceKeyCommand::Metadata { file } = &asked.action;
+    let metadata = std::fs::read_to_string(file).map_err(|unread| {
+        complain!("error: {} could not be read: {unread}", file.display());
+        USAGE
+    })?;
+    Ok(Command::DeviceKeys(Devices::Import {
+        metadata,
+        password: false,
+        from: None,
+    }))
 }
 
 /// What was asked of the keys, as the operator at this machine's terminal asks it.

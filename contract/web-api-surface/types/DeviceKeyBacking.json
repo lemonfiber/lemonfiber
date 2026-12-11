@@ -2,6 +2,8 @@
   "fields": {},
   "variants": [
     "\"enclave\"",
+    "\"platform\"",
+    "\"security-key\"",
     "\"strongbox\"",
     "\"tee\""
   ]

@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use lemonfiber_core::keys::Scope;
 
-use super::{operator, Registering};
+use super::{operator, Importing, Registering};
 use crate::admission::{Caller, Keyed};
 
 #[test]
@@ -61,4 +61,16 @@ fn a_registration_names_exactly_what_it_needs_and_an_attestation_its_platform() 
     let unattested = serde_json::json!({ "name": "pixel", "public_key": "k", "password": "p" });
     assert!(serde_json::from_value::<Registering>(unattested)
         .is_ok_and(|registering| registering.attestation.is_none()));
+}
+
+#[test]
+fn an_import_never_prints_the_file_or_the_password() {
+    let asked = serde_json::json!({ "metadata": "the-file", "password": "the-password" });
+    let printed = serde_json::from_value::<Importing>(asked)
+        .map(|importing| format!("{importing:?}"))
+        .unwrap_or_default();
+    assert!(printed.starts_with("Importing"), "{printed}");
+    for withheld in ["the-file", "the-password"] {
+        assert!(!printed.contains(withheld), "{printed}");
+    }
 }
