@@ -22,6 +22,7 @@ mod fenced;
 mod fetching;
 mod grounded;
 pub(crate) mod halted;
+mod holding;
 mod inflight;
 mod installing;
 mod lock;
@@ -226,26 +227,6 @@ async fn guards_moved(
 /// it goes — and the two must not be able to disagree about which services a form
 /// holds, what would be left out, or whether stopping is even allowed. Running the
 /// command is the only part that differs, so it is the only part that is not here.
-/// Each service a start holds back because no fence, and each because no egress, can be
-/// written for it, in words naming it and why; nothing for any other action.
-///
-/// # Errors
-///
-/// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
-/// refuse it.
-fn held_back_by(
-    action: &Action,
-    project: &crate::project::Project,
-) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
-    if !starts(action) {
-        return Ok((Vec::new(), Vec::new()));
-    }
-    Ok((
-        fenced::held_back(action, project)?,
-        egressed::held_back(action, project)?,
-    ))
-}
-
 async fn readied(
     ctx: &Ctx,
     forms: &[String],
@@ -315,7 +296,7 @@ async fn readied(
         _ => None,
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
-    let (unfenced, unegressed) = held_back_by(action, &project)?;
+    let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,
@@ -415,26 +396,6 @@ pub(crate) async fn booted(
     action: &Action,
 ) -> Result<LifecycleReport, Box<Problem>> {
     answering(ctx, forms, action, None, &[], true).await
-}
-
-/// `action` with each service `project` holds back left out of the services a start names,
-/// or `action` itself where it names nothing else, since a start naming none is the whole plan.
-fn leaving_held(action: &Action, project: &crate::project::Project) -> Action {
-    let held = |service: &String| {
-        project.unfenced.iter().any(|(one, _)| one == service)
-            || project.unegressed.iter().any(|(one, _)| one == service)
-    };
-    match action {
-        Action::Start(services) => {
-            let kept: Vec<String> = services.iter().filter(|one| !held(one)).cloned().collect();
-            if kept.is_empty() {
-                action.clone()
-            } else {
-                Action::Start(kept)
-            }
-        }
-        other => other.clone(),
-    }
 }
 
 /// The operation itself, with the stack already claimed for it.

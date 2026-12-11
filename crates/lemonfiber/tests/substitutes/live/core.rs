@@ -28,6 +28,9 @@ const APPROVAL: &str = "approval";
 /// The key a start's reading lists each install it offers under.
 const INSTALLING: &str = "installing";
 
+/// The key an install a start offers lists every approval its reading asks for under.
+const APPROVALS: &str = "approvals";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
@@ -158,6 +161,14 @@ impl Core {
         })
     }
 
+    /// Run `args`, and where it names an offer, run it again answering that offer and
+    /// approving as itself every approval each install it offers lists, as an operator
+    /// answering a start does.
+    #[must_use]
+    pub fn approved_installs(&self, args: &[&str]) -> Ran {
+        self.answered(args, asked_in)
+    }
+
     /// [`Self::answering`], every plugin an offer it answered named to install held to being
     /// installed.
     fn answered(
@@ -285,23 +296,42 @@ pub fn offer_in(said: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Every plugin a start's reading `said` offers to install, wherever it lists them.
-fn installs_in(said: &serde_json::Value) -> Vec<String> {
+/// Every install a start's reading `said` offers, wherever it lists them.
+fn offered_in(said: &serde_json::Value) -> Vec<&serde_json::Value> {
     match said {
         serde_json::Value::Object(fields) => fields
             .iter()
             .flat_map(|(name, value)| match value {
-                serde_json::Value::Array(offered) if name == INSTALLING => offered
-                    .iter()
-                    .filter_map(|one| one.get("plugin").and_then(serde_json::Value::as_str))
-                    .map(str::to_owned)
-                    .collect(),
-                other => installs_in(other),
+                serde_json::Value::Array(offered) if name == INSTALLING => offered.iter().collect(),
+                other => offered_in(other),
             })
             .collect(),
-        serde_json::Value::Array(items) => items.iter().flat_map(installs_in).collect(),
+        serde_json::Value::Array(items) => items.iter().flat_map(offered_in).collect(),
         _ => Vec::new(),
     }
+}
+
+/// Every plugin a start's reading `said` offers to install, wherever it lists them.
+fn installs_in(said: &serde_json::Value) -> Vec<String> {
+    offered_in(said)
+        .into_iter()
+        .filter_map(|one| one.get("plugin").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Every approval the installs a start's reading `said` offers list, once each.
+fn asked_in(said: &serde_json::Value) -> Vec<String> {
+    let mut asked: Vec<String> = offered_in(said)
+        .into_iter()
+        .filter_map(|one| one.get(APPROVALS).and_then(serde_json::Value::as_array))
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    asked.sort();
+    asked.dedup();
+    asked
 }
 
 /// Each of `named` that the listing of what is installed, `listed`, does not hold.
@@ -356,4 +386,15 @@ fn a_plugin_an_answered_offer_named_that_is_not_installed_is_named() {
     assert_eq!(uninstalled(&named, &listed), ["radarr"]);
     assert!(uninstalled(&["prowlarr".to_owned()], &listed).is_empty());
     assert!(installs_in(&serde_json::json!({"data": {"install": {"plugin": "x"}}})).is_empty());
+}
+
+#[test]
+fn every_approval_an_offered_install_lists_is_approved_once() {
+    let offered = serde_json::json!([{"kind": "lifecycle", "data": {"offer": "e90647cb", "installing": [
+        {"plugin": "jellyfin", "offer": "a", "approvals": ["render@jellyfin", "token@sonarr"]},
+        {"plugin": "radarr", "offer": "b", "approvals": ["token@sonarr"]},
+        {"plugin": "prowlarr", "offer": "c"}
+    ], "approval": "not@listed"}}]);
+    assert_eq!(asked_in(&offered), ["render@jellyfin", "token@sonarr"]);
+    assert!(asked_in(&serde_json::json!({"data": {"approvals": ["x@y"]}})).is_empty());
 }

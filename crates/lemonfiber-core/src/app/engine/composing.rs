@@ -133,7 +133,7 @@ pub(super) async fn compose(
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;
     let action = &if leaving_held {
-        super::leaving_held(action, &project)
+        super::holding::leaving_held(action, &project)
     } else {
         action.clone()
     };

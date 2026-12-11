@@ -32,7 +32,7 @@ const INDEXER: &str = "prowlarr";
 const INDEXER_KEY: &str = "prowlarr:upstream-key";
 
 /// What setup answers once its answers are written. Its own start stops at the install a
-/// stack's first start offers, which `up` then agrees to.
+/// stack's first start offers, which `up` then agrees to, approving what each install asks.
 const APPLIED: &str = "applied";
 
 /// How a stack downloads what its curators grab, as setup is told and the indexer site
@@ -541,7 +541,7 @@ fn started_with(
     step(&core.agreed(&set), "the household's address");
     let mut up = vec!["up"];
     up.extend(forms);
-    step(&core.agreed(&up), "up");
+    step(&core.approved_installs(&up), "up");
     step(&core.run(&["seed"], ""), "seed");
     for substitution in substitutions {
         let made = substitution.made(&core);
