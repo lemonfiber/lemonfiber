@@ -22,6 +22,8 @@ pub use self::substitute::Substitution;
 
 use std::time::{Duration, Instant};
 
+use lemonfiber_core::config::FRONT_DOOR_KEY;
+
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
 
@@ -30,6 +32,10 @@ const INDEXER: &str = "prowlarr";
 
 /// The credential the indexer's key is held under.
 const INDEXER_KEY: &str = "prowlarr:upstream-key";
+
+/// The plugin the bundle serves the library with, whose media server a stack this build
+/// sets up names as its front door.
+const SERVER: &str = "jellyfin";
 
 /// What setup answers once its answers are written. Its own start stops at the install a
 /// stack's first start offers, which `up` then agrees to, approving what each install asks.
@@ -473,8 +479,9 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over, seeded, and each of `substitutions` put in place once it is first
-/// seeded, seeded again and each one's adapters proved. Nothing
+/// it fetches over and its media server named as the front door, seeded, and each of
+/// `substitutions` put in place once it is first seeded, the front door following one
+/// standing in for the media server, seeded again and each one's adapters proved. Nothing
 /// where the household has no address to reach it at.
 ///
 /// # Panics
@@ -531,14 +538,20 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let addressed: Vec<String> =
-        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
-            .chain(settings.iter().copied())
-            .map(|(setting, value)| format!("{setting}={value}"))
-            .collect();
+    let door = providing(SERVER, lemonfiber_manifest::container::MEDIA_SERVE);
+    assert!(door.is_some(), "no service of {SERVER} serves the library");
+    let door = door?;
+    let addressed: Vec<String> = [
+        (lemonfiber_manifest::container::LAN_HOST, household.as_str()),
+        (FRONT_DOOR_KEY, door.as_str()),
+    ]
+    .into_iter()
+    .chain(settings.iter().copied())
+    .map(|(setting, value)| format!("{setting}={value}"))
+    .collect();
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
-    step(&core.agreed(&set), "the household's address");
+    step(&core.agreed(&set), "the household's address and front door");
     let mut up = vec!["up"];
     up.extend(forms);
     step(&core.approved_installs(&up), "up");
@@ -546,6 +559,12 @@ fn started_with(
     for substitution in substitutions {
         let made = substitution.made(&core);
         assert!(made.is_ok(), "{made:?}");
+        if let Some(door) = substitution.serving() {
+            step(
+                &core.agreed(&["settings", "set", &format!("{FRONT_DOOR_KEY}={door}")]),
+                "the front door",
+            );
+        }
     }
     if !substitutions.is_empty() {
         step(&core.run(&["seed"], ""), "seed after the substitutions");

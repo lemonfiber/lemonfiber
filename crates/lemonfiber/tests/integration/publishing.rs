@@ -208,8 +208,7 @@ fn household_in(services: &[Service]) -> BTreeSet<&str> {
 }
 
 /// The household services that publish a port of their own: each but a service declaring
-/// egress, which publishes none of its ports and is reached only through the stack's proxy
-/// (`ARCH-R498`).
+/// egress, which publishes none of its ports and is reached only through the stack's proxy.
 fn publishing_their_own(services: &[Service]) -> BTreeSet<&str> {
     services
         .iter()
