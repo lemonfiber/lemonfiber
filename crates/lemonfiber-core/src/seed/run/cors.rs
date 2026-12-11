@@ -29,6 +29,15 @@ fn connection(server: &MediaServer) -> String {
     )
 }
 
+/// What gives the household an address for a front door this machine publishes on a port.
+const UNADDRESSED: &str = "Give this machine an address the household reaches, with lemonfiber \
+                           settings set lan-host=<address>, then run seed again.";
+
+/// What gives the household an address for a front door the stack's proxy alone publishes.
+const UNPROXIED: &str = "Give the stack's proxy a domain whose addresses point at this machine, \
+                         with lemonfiber settings set domain=<domain>, run the proxy with \
+                         lemonfiber up proxy, then run seed again.";
+
 /// Hold the media server's allow-list to the front door's origin, where the stack has a
 /// media server.
 pub(super) async fn seed_cors(
@@ -47,27 +56,28 @@ pub(super) async fn seed_cors(
     if client.is_none() && !minting {
         return None;
     }
-    let Some(origin) = front_door_origin(ctx, services, fillers).await else {
-        let mut wiring = Wiring::settled(
-            connection(server),
-            State::Skipped {
-                reason: format!(
-                    "there is no front door address to name, and an empty list would let \
-                     every origin read {}",
+    let origin = match front_door_origin(ctx, services, fillers).await {
+        Ok(origin) => origin,
+        Err(fix) => {
+            let mut wiring = Wiring::settled(
+                connection(server),
+                State::Skipped {
+                    reason: format!(
+                        "there is no front door address to name, and an empty list would let \
+                         every origin read {}",
+                        server.name()
+                    ),
+                },
+            );
+            wiring.escalate(
+                format!(
+                    "{} still answers a browser reading it from any origin.",
                     server.name()
                 ),
-            },
-        );
-        wiring.escalate(
-            format!(
-                "{} still answers a browser reading it from any origin.",
-                server.name()
-            ),
-            "Give this machine an address the household reaches, with lemonfiber settings set \
-             lan-host=<address>, then run seed again."
-                .to_owned(),
-        );
-        return Some(wiring);
+                fix.to_owned(),
+            );
+            return Some(wiring);
+        }
     };
     let mut wanted = vec![origin.clone()];
     wanted.extend(
@@ -121,7 +131,7 @@ fn alike(held: &[String], wanted: &[String]) -> bool {
 }
 
 /// The origin the household front door is reached at, where the door is the stack's
-/// own.
+/// own, or what would give the household one where nothing here can work it out.
 ///
 /// The door the operator chose, or the one the stack begins at, at the address the
 /// household is handed for it — the same derivation every surface that shows the door
@@ -137,7 +147,7 @@ async fn front_door_origin(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
     fillers: &crate::wiring::Fillers,
-) -> Option<String> {
+) -> Result<String, &'static str> {
     let first_party: Vec<crate::plugin::Installed> = crate::app::plugins::read(ctx)
         .map(|register| {
             register
@@ -152,10 +162,14 @@ async fn front_door_origin(
         .unwrap_or_default();
     let candidates = crate::door::candidates(services, &first_party, fillers);
     let (_, door) = crate::door::chosen(&candidates, ctx.settings.front_door.as_deref());
-    let (_, door) = door?;
+    let (_, door) = door.ok_or(UNADDRESSED)?;
     let named = ctx.site.name().await;
     crate::door::run::reached(door, &crate::door::run::place(ctx, named.as_deref()))
         .map(|address| address.url)
+        .ok_or(match door.reached {
+            crate::door::Reached::Port(_) => UNADDRESSED,
+            crate::door::Reached::Proxied(_) => UNPROXIED,
+        })
 }
 
 /// What an allow-list names, said as a reader would: every origin where it names none.

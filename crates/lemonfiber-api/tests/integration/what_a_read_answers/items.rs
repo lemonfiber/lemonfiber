@@ -134,7 +134,7 @@ async fn the_one_address_for_the_household_is_answered_under_its_own_kind() {
     // answer names the request service and names the index over every service as
     // something that is not a way in, rather than leaving a browser to decide.
     let household = Reporting::holding(
-        &["door", "seerr", "homepage"],
+        &["door", "seerr", "homepage", "caddy"],
         Lifecycle::Running,
         Health::Healthy,
     );
@@ -144,6 +144,7 @@ async fn the_one_address_for_the_household_is_answered_under_its_own_kind() {
     let _ = std::fs::create_dir_all(&at);
     let settings = Settings {
         env_file: Some(at.join(".env")),
+        household_domain: Some("home.lemonfiber.app".to_owned()),
         ..Settings::default()
     };
     // The machine is scripted: what this one is called differs on every machine the
@@ -157,7 +158,7 @@ async fn the_one_address_for_the_household_is_answered_under_its_own_kind() {
             && body.starts_with(r#"{"api_version":1,"kind":"front-door","data":{"#)
             && body.contains(r#""standing":"established""#)
             && body.contains(r#""service":"Seerr""#)
-            && body.contains(r#""url":"http://kitchen-nas.local:5055","caution":null"#)
+            && body.contains(r#""url":"https://requests.home.lemonfiber.app","caution":null"#)
             && body.contains(r#""facing":"asking""#)
             && body.contains(r#""service":"Homepage","facing":"operators""#)),
         "the front door is answered in the front-door envelope"

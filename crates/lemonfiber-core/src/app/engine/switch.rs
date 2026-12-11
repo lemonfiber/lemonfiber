@@ -135,7 +135,8 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
         project,
         networking,
         renewal,
-    } = Box::pin(compose(ctx, forms, &Action::Up)).await?;
+        ..
+    } = Box::pin(compose(ctx, forms, &Action::Up, false)).await?;
 
     let running = standing(ctx, &manifest).await?;
     let mut switched = moved(&running, &plan.services);

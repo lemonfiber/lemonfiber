@@ -30,8 +30,23 @@
     "in_flight": [],
     "moves": [
       {
+        "approvals": [
+          "render@jellyfin"
+        ],
         "plugin": "jellyfin",
-        "service": "jellyfin"
+        "service": "jellyfin",
+        "taking": [
+          {
+            "approval": "render@jellyfin",
+            "devices": [
+              "/dev/dri"
+            ],
+            "grants": [],
+            "grouped": true,
+            "service": "jellyfin",
+            "shape": "render"
+          }
+        ]
       },
       {
         "plugin": "prowlarr",
@@ -50,7 +65,7 @@
         "service": "sonarr"
       }
     ],
-    "offer": "d0a65676",
+    "offer": "b3125b49",
     "rehearsed": false,
     "stack_edits": [],
     "state": "current"

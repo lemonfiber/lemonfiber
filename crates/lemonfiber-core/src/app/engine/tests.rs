@@ -237,7 +237,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
         .rehearsing();
     let action = crate::stack::compose::Action::Up;
 
-    let composed = super::composing::compose(&ctx, &["library".to_owned()], &action).await;
+    let composed = super::composing::compose(&ctx, &["library".to_owned()], &action, false).await;
     let carried = match composed {
         Ok(composed) => composed.renewal.carried_out(&ctx).await.is_ok(),
         Err(_) => false,

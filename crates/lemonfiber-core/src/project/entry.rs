@@ -166,6 +166,17 @@ pub struct Unit<'a> {
     pub reaches_host: bool,
     /// When it runs, where it runs to completion on a schedule rather than for good.
     pub schedule: Option<&'a lemonfiber_manifest::schedule::Schedule>,
+    /// How it reaches outside the machine, where an egress is written beside it.
+    pub carried: Option<Carried>,
+}
+
+/// How a service declaring egress reaches outside the machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Carried {
+    /// The egress it is carried through.
+    pub through: String,
+    /// Every other service of the stack, which it reaches without the egress.
+    pub beside: Vec<String>,
 }
 
 /// What an entry's values are read from beyond its unit.
@@ -416,7 +427,8 @@ fn rendered(shape: Option<Shape>, group: Option<u32>) -> (Vec<String>, Vec<Strin
 }
 
 /// Its environment: every variable the manifest declares that has a value to write, then
-/// the time zone and the operator's pair where it asks for it, which no manifest overrides.
+/// the time zone, the operator's pair where it asks for it, and the proxy it is carried
+/// through where it declares egress, none of which a manifest overrides.
 fn environment(unit: &Unit<'_>, values: &Values<'_>) -> BTreeMap<String, String> {
     let mut written: BTreeMap<String, String> = unit
         .env
@@ -434,6 +446,16 @@ fn environment(unit: &Unit<'_>, values: &Values<'_>) -> BTreeMap<String, String>
         let (uid, gid) = ids(unit, values);
         written.insert(variables.uid_env.clone(), uid);
         written.insert(variables.gid_env.clone(), gid);
+    }
+    if let Some(carried) = &unit.carried {
+        written.insert(
+            crate::egress::PROXY.to_owned(),
+            literal(&crate::egress::proxy(&carried.through)),
+        );
+        written.insert(
+            crate::egress::BYPASS.to_owned(),
+            literal(&crate::egress::bypass(&carried.beside)),
+        );
     }
     written
 }

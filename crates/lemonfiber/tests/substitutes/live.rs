@@ -22,6 +22,8 @@ pub use self::substitute::Substitution;
 
 use std::time::{Duration, Instant};
 
+use lemonfiber_core::config::FRONT_DOOR_KEY;
+
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
 
@@ -31,8 +33,12 @@ const INDEXER: &str = "prowlarr";
 /// The credential the indexer's key is held under.
 const INDEXER_KEY: &str = "prowlarr:upstream-key";
 
+/// The plugin the bundle guards the media stream with, whose guard a stack this build sets
+/// up names as its front door.
+const GUARD: &str = "door";
+
 /// What setup answers once its answers are written. Its own start stops at the install a
-/// stack's first start offers, which `up` then agrees to.
+/// stack's first start offers, which `up` then agrees to, approving what each install asks.
 const APPLIED: &str = "applied";
 
 /// How a stack downloads what its curators grab, as setup is told and the indexer site
@@ -473,8 +479,9 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over, seeded, and each of `substitutions` put in place once it is first
-/// seeded, seeded again and each one's adapters proved. Nothing
+/// it fetches over and its stream guard named as the front door, seeded, and each of
+/// `substitutions` put in place once it is first seeded, seeded again and each one's
+/// adapters proved. Nothing
 /// where the household has no address to reach it at.
 ///
 /// # Panics
@@ -531,6 +538,12 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
+    let door = providing(GUARD, lemonfiber_manifest::container::STREAM_GUARD);
+    assert!(
+        door.is_some(),
+        "no service of {GUARD} guards the media stream"
+    );
+    let door = door?;
     let addressed: Vec<String> =
         std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
             .chain(settings.iter().copied())
@@ -539,9 +552,13 @@ fn started_with(
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
+    step(
+        &core.run(&["config", "set", FRONT_DOOR_KEY, &door, "--confirm"], ""),
+        "the front door",
+    );
     let mut up = vec!["up"];
     up.extend(forms);
-    step(&core.agreed(&up), "up");
+    step(&core.approved_installs(&up), "up");
     step(&core.run(&["seed"], ""), "seed");
     for substitution in substitutions {
         let made = substitution.made(&core);

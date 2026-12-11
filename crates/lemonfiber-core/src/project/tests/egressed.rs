@@ -6,15 +6,16 @@ use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading, UNEGRESSED};
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::egress::{Unegressed, HOSTS, HOST_ADDRESSES, OPEN};
+use crate::egress::{Unegressed, BYPASS, HOSTS, HOST_ADDRESSES, OPEN, PROXY};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 
-const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
+/// The egress image the bundle pins.
+pub(super) const EGRESS: &str = "ghcr.io/lemonfiber/egress:0.20.0@sha256:0a63000000000000000000000000000000000000000000000000000000000000";
 
 /// The addresses of the engine's host, as the engine answered them.
-const MACHINE: [IpAddr; 2] = [
+pub(super) const MACHINE: [IpAddr; 2] = [
     IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20)),
     IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 1)),
 ];
@@ -91,6 +92,38 @@ fn an_egress_is_written_beside_a_service_declaring_one_and_starts_with_it() {
         ["egress__lookup__lookup-egress", "own__lookup-egress"]
     );
     assert!(sequence(&lookup, "networks").contains(&"egress__lookup__lookup-egress".to_owned()));
+}
+
+#[test]
+fn a_service_declaring_egress_is_pointed_at_its_egress_and_reaches_the_stack_directly() {
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &|_| None,
+    );
+    let lookup = entry(&project, "lookup");
+    let bypassed = environment(&lookup, BYPASS);
+    let bypassed: Vec<&str> = bypassed.split(',').collect();
+
+    assert_eq!(environment(&lookup, PROXY), "http://lookup-egress:3128");
+    assert_eq!(bypassed.get(..2), Some(&["localhost", "127.0.0.1"][..]));
+    assert!(bypassed.contains(&"lookup-egress"), "{bypassed:?}");
+    assert!(bypassed.contains(&"jellyfin"), "{bypassed:?}");
+    assert!(!bypassed.contains(&"lookup"), "{bypassed:?}");
+    for unpointed in ["lookup-egress", "jellyfin"] {
+        let entry = entry(&project, unpointed);
+        assert!(environment(&entry, PROXY).is_empty(), "{unpointed}");
+        assert!(environment(&entry, BYPASS).is_empty(), "{unpointed}");
+    }
+}
+
+#[test]
+fn a_service_declaring_egress_held_back_for_want_of_one_is_pointed_at_nothing() {
+    let project = written(&[egressed("lookup", Posture::Standard)], None, &|_| None);
+    let lookup = entry(&project, "lookup");
+
+    assert!(environment(&lookup, PROXY).is_empty());
+    assert!(environment(&lookup, BYPASS).is_empty());
 }
 
 /// The egress is written as its requirement names it: a read-only root, no kernel
@@ -288,7 +321,14 @@ fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_ne
         assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");
         assert_eq!(text(&lookup, "network_mode"), "none", "{why:?}");
         assert!(ports(&lookup).is_empty(), "{why:?}");
-        assert_eq!(project.unegressed, [("lookup".to_owned(), why)]);
+        assert_eq!(
+            project
+                .unegressed
+                .iter()
+                .filter(|(one, _)| one == "lookup")
+                .collect::<Vec<_>>(),
+            [&("lookup".to_owned(), why)]
+        );
         assert_ne!(
             text(&entry(&project, "lookup-egress"), "image"),
             EGRESS,

@@ -5,6 +5,9 @@ networks:
   ask__door__media.serve__jellyfin:
     external: true
     name: lemonfiber_ask__door__media.serve__jellyfin
+  egress__seerr__seerr-egress:
+    external: true
+    name: lemonfiber_egress__seerr__seerr-egress
   link__decline__jellyfin:
     external: true
     name: lemonfiber_link__decline__jellyfin
@@ -77,9 +80,9 @@ networks:
   own__sabnzbd:
     external: true
     name: lemonfiber_own__sabnzbd
-  own__seerr:
+  own__seerr-egress:
     external: true
-    name: lemonfiber_own__seerr
+    name: lemonfiber_own__seerr-egress
   own__sonarr:
     external: true
     name: lemonfiber_own__sonarr

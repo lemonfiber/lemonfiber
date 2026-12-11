@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
-use super::entry::{literal, Unit};
+use super::entry::{literal, Carried, Unit};
 use super::inputs::Inputs;
 use super::{Reading, UNEGRESSED};
 use crate::egress::Unegressed;
@@ -100,6 +100,26 @@ impl<'a> Egressing<'a> {
             .collect()
     }
 
+    /// Each of `units` an egress is written for, carried through it, reaching every other
+    /// of `units` directly.
+    pub(super) fn carry(&self, units: &mut [Unit<'_>]) {
+        let ids: Vec<String> = units.iter().map(|unit| unit.id.to_owned()).collect();
+        for unit in units.iter_mut() {
+            unit.carried = self
+                .egresses
+                .iter()
+                .find(|written| written.service == unit.id)
+                .map(|written| Carried {
+                    through: written.id.clone(),
+                    beside: ids
+                        .iter()
+                        .filter(|id| **id != written.service)
+                        .cloned()
+                        .collect(),
+                });
+        }
+    }
+
     /// Nowhere, where `id` is held back for want of its egress: it is placed on no network.
     pub(super) fn placed(&self, id: &str) -> Option<Placed> {
         self.unegressed.contains_key(id).then_some(Placed::Nowhere)
@@ -143,6 +163,7 @@ impl Written {
             granted: &[],
             reaches_host: false,
             schedule: None,
+            carried: None,
         }
     }
 }

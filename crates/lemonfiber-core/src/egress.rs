@@ -21,6 +21,16 @@ pub const HOST_ADDRESSES: &str = "EGRESS_HOST_ADDRESSES";
 /// The port the egress answers on.
 pub const PORT: u16 = 3128;
 
+/// The variable naming the proxy a service declaring egress reaches outside the machine
+/// through.
+pub const PROXY: &str = "HTTPS_PROXY";
+
+/// The variable naming the hosts that service reaches without its egress.
+pub const BYPASS: &str = "NO_PROXY";
+
+/// The names a container calls itself by, which no service reaches through its egress.
+const LOCAL: [&str; 2] = ["localhost", "127.0.0.1"];
+
 /// The memory an egress is held to, in MiB.
 pub const MEMORY_MIB: u32 = 32;
 
@@ -38,6 +48,23 @@ const BETWEEN: &str = ",";
 #[must_use]
 pub fn of(service: &str) -> String {
     format!("{service}{SUFFIX}")
+}
+
+/// What [`PROXY`] names for a service carried through the egress `egress`.
+#[must_use]
+pub fn proxy(egress: &str) -> String {
+    format!("http://{egress}:{PORT}")
+}
+
+/// What [`BYPASS`] names for a service reaching each of `beside` in the stack directly:
+/// the container itself, then each of them, separated by a comma.
+#[must_use]
+pub fn bypass(beside: &[String]) -> String {
+    LOCAL
+        .into_iter()
+        .chain(beside.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(BETWEEN)
 }
 
 /// Whether `opens` is open, as `setting` answers the operator's values: where it names

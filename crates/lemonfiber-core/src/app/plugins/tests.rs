@@ -277,24 +277,16 @@ pub(super) async fn answered(
     let approved: Vec<String> = reading
         .install
         .as_ref()
-        .map(|install| install.would.recipes.as_slice())
+        .map(|install| &install.would)
+        .or_else(|| reading.update.as_ref().map(|update| &update.install.would))
+        .map(|would| would.asked(&crate::plugin::taking(would)))
         .or_else(|| {
-            reading
-                .update
-                .as_ref()
-                .map(|update| update.install.would.recipes.as_slice())
-        })
-        .or_else(|| {
-            reading
-                .demand
-                .as_ref()
-                .map(|demand| std::slice::from_ref(&demand.recipe))
-        })
-        .map(|recipes| {
-            crate::plugin::Recipe::approvals(recipes)
-                .into_iter()
-                .map(str::to_owned)
-                .collect()
+            reading.demand.as_ref().map(|demand| {
+                crate::plugin::Recipe::approvals(std::slice::from_ref(&demand.recipe))
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            })
         })
         .unwrap_or_default();
     let consent = super::Consent {

@@ -81,7 +81,7 @@ impl Served {
 /// # Errors
 ///
 /// Where the key is not minted, or the web surface takes neither request, each named with
-/// the title it asked for.
+/// the title it asked for, and the causes the core kept for asking not working.
 pub fn asked(
     core: &Core,
     served: &Served,
@@ -125,7 +125,12 @@ pub fn asked(
         return Ok(());
     };
     std::thread::sleep(ASKED_AGAIN_AFTER);
-    asking().map_err(|again| format!("{first}\nasked once more: {again}"))
+    asking().map_err(|again| {
+        let kept = std::fs::read_to_string(core.paths().asking_faults()).unwrap_or_default();
+        format!(
+            "{first}\nasked once more: {again}\nwhat asking was kept as not working for: {kept}"
+        )
+    })
 }
 
 /// `member`'s ask for `asked`, its seasons `seasons`, of the title as they find it now.

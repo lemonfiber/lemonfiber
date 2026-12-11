@@ -179,6 +179,7 @@ fn generated_reading(operator: &dyn Fn(&str) -> Option<String>) -> serde_norway:
         &lemonfiber_core::project::Reading {
             operator,
             fence: lemonfiber_bundled::FENCE,
+            egress: lemonfiber_bundled::EGRESS,
             host: &HOST,
             nftables: true,
             ..lemonfiber_core::project::Reading::bare()
@@ -202,6 +203,16 @@ fn household_in(services: &[Service]) -> BTreeSet<&str> {
     services
         .iter()
         .filter(|service| service.bind == Some(Bind::Lan))
+        .map(|service| service.id.as_str())
+        .collect()
+}
+
+/// The household services that publish a port of their own: each but a service declaring
+/// egress, which publishes none of its ports and is reached only through the stack's proxy.
+fn publishing_their_own(services: &[Service]) -> BTreeSet<&str> {
+    services
+        .iter()
+        .filter(|service| service.bind == Some(Bind::Lan) && service.egress.is_none())
         .map(|service| service.id.as_str())
         .collect()
 }
@@ -311,7 +322,8 @@ fn every_household_service_says_why_it_is_one() {
     );
 }
 
-/// Every household service is published on the LAN knob, and none on loopback.
+/// Every household service publishing a port of its own is published on the LAN knob, and
+/// none on loopback.
 ///
 /// The other direction from the rule above, and it is not the same claim. That one
 /// says nothing is on the network without a reason; this one says the services whose
@@ -325,7 +337,7 @@ fn every_household_service_says_why_it_is_one() {
 #[test]
 fn every_household_service_is_published_through_the_one_setting_that_narrows_them() {
     let services = declared();
-    let household = household_in(&services);
+    let household = publishing_their_own(&services);
     assert!(
         !household.is_empty(),
         "the manifest calls no service a household one, so this checks nothing"
@@ -376,7 +388,7 @@ fn every_household_service_is_published_through_the_one_setting_that_narrows_the
 #[test]
 fn the_one_setting_that_narrows_the_household_tier_reaches_the_network_until_it_is_narrowed() {
     let services = declared();
-    let household = household_in(&services);
+    let household = publishing_their_own(&services);
     let ports: BTreeSet<u16> = services
         .iter()
         .filter(|service| household.contains(service.id.as_str()))

@@ -22,6 +22,7 @@ mod fenced;
 mod fetching;
 mod grounded;
 pub(crate) mod halted;
+mod holding;
 mod inflight;
 mod installing;
 mod lock;
@@ -117,7 +118,7 @@ pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool
     let action = Action::Start(services.to_vec());
     let Composed {
         command, renewal, ..
-    } = Box::pin(compose(ctx, &[], &action)).await?;
+    } = Box::pin(compose(ctx, &[], &action, false)).await?;
     before(ctx, &action, services)?;
     renewal.carried_out(ctx).await?;
     let started = throttled::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
@@ -147,7 +148,7 @@ pub(crate) async fn invocation(
     forms: &[String],
     action: &Action,
 ) -> Result<Invocation, Box<Problem>> {
-    let composed = Box::pin(compose(ctx, forms, action)).await?;
+    let composed = Box::pin(compose(ctx, forms, action, false)).await?;
     Ok(Invocation {
         addressed: addressed(action, &composed.plan),
         command: composed.command,
@@ -226,27 +227,12 @@ async fn guards_moved(
 /// it goes — and the two must not be able to disagree about which services a form
 /// holds, what would be left out, or whether stopping is even allowed. Running the
 /// command is the only part that differs, so it is the only part that is not here.
-/// Each service a start holds back because no fence, and each because no egress, can be
-/// written for it, in words naming it and why; nothing for any other action.
-///
-/// # Errors
-///
-/// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
-/// refuse it.
-fn held_back_by(
+async fn readied(
+    ctx: &Ctx,
+    forms: &[String],
     action: &Action,
-    project: &crate::project::Project,
-) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
-    if !starts(action) {
-        return Ok((Vec::new(), Vec::new()));
-    }
-    Ok((
-        fenced::held_back(action, project)?,
-        egressed::held_back(action, project)?,
-    ))
-}
-
-async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied, Box<Problem>> {
+    leaving_held: bool,
+) -> Result<Readied, Box<Problem>> {
     // Asked first, and of every action rather than only of a teardown: a stack
     // brought up against a machine that has not got its location comes up empty, and
     // one stopped there stops something that was never started. Before the stack is
@@ -271,12 +257,14 @@ async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied
         manifest,
         plan,
         command,
+        action,
         stack_edits,
         project,
         networking,
         renewal,
         ..
-    } = Box::pin(compose(ctx, forms, action)).await?;
+    } = Box::pin(compose(ctx, forms, action, leaving_held)).await?;
+    let action = &action;
 
     // Asked before anything is run, and only of a teardown. Bringing a form up or
     // restarting part of one takes nothing away from anybody; stopping is the one
@@ -308,7 +296,7 @@ async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied
         _ => None,
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
-    let (unfenced, unegressed) = held_back_by(action, &project)?;
+    let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,
@@ -360,6 +348,7 @@ async fn readied(ctx: &Ctx, forms: &[String], action: &Action) -> Result<Readied
         sweep,
         copies,
         renewal,
+        action: action.clone(),
     })
 }
 
@@ -377,6 +366,9 @@ struct Readied {
     copies: super::project::Copies,
     /// What a start takes away before it runs.
     renewal: Renewal,
+    /// The action it settled: the one asked for, less each service a start lemonfiber chose
+    /// itself leaves out because the project holds it back.
+    action: Action,
 }
 
 /// Resolve forms, build the command, and run it unless this is a rehearsal.
@@ -389,7 +381,21 @@ pub(crate) async fn lifecycle(
     forms: &[String],
     action: &Action,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    answering(ctx, forms, action, None, &[]).await
+    answering(ctx, forms, action, None, &[], false).await
+}
+
+/// A start lemonfiber chose itself, of `forms` with `action`: where the project holds back a
+/// service it names, that service is left out and reported held, and the rest start.
+///
+/// # Errors
+///
+/// What [`lifecycle`] returns, but for a held-back service it names.
+pub(crate) async fn booted(
+    ctx: &Ctx,
+    forms: &[String],
+    action: &Action,
+) -> Result<LifecycleReport, Box<Problem>> {
+    answering(ctx, forms, action, None, &[], true).await
 }
 
 /// The operation itself, with the stack already claimed for it.
@@ -399,11 +405,12 @@ async fn worked(
     action: &Action,
     offer: Option<&str>,
     approved: &[String],
+    leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
-                Box::pin(readied(&ctx.clone().rehearsing(), forms, action)).await?;
+                Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
             if let Some(offline) =
                 Box::pin(installing::answer(ctx, offline, offer, approved)).await?
             {
@@ -418,7 +425,9 @@ async fn worked(
         sweep,
         copies,
         renewal,
-    } = readied(ctx, forms, action).await?;
+        action,
+    } = readied(ctx, forms, action, leaving_held).await?;
+    let action = &action;
     offered::answered(action, &mut report, offer)?;
 
     // A rehearsal stops here deliberately: it has already done everything except

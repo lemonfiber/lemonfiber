@@ -266,7 +266,7 @@ async fn tried(
     let action = waiting
         .as_ref()
         .map_or(Action::Up, |(started, _)| Action::Start(started.clone()));
-    let mut outcome = super::engine::lifecycle(ctx, forms, &action).await;
+    let mut outcome = super::engine::booted(ctx, forms, &action).await;
     for attempt in 1..tries {
         if outcome.as_ref().is_ok_and(came_up) {
             break;
@@ -278,7 +278,7 @@ async fn tried(
             ))
             .await;
         tokio::time::sleep(between).await;
-        outcome = super::engine::lifecycle(ctx, forms, &action).await;
+        outcome = super::engine::booted(ctx, forms, &action).await;
     }
     outcome.map(|mut report| {
         if let Some((_, offline)) = waiting {

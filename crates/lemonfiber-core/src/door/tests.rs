@@ -295,10 +295,10 @@ fn a_plugins_service_is_reached_through_the_proxy() {
 }
 
 /// The stack this build carries with every part it installs: the request service moved
-/// into its plugin is the door, judged by the contract its adapter speaks and reached on
-/// the port it is published on as the stack's own was, the guard in front of the library
-/// is met under the library's name, and the listening and music servers are shelves beside
-/// them.
+/// into its plugin is the door, judged by the contract its adapter speaks and reached
+/// through the stack's proxy at its label, as a service declaring egress is; the guard in
+/// front of the library is met under the library's name, and the listening and music
+/// servers are shelves beside them.
 #[test]
 fn the_carried_stack_begins_at_its_moved_request_service() {
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK).ok();
@@ -324,7 +324,7 @@ fn the_carried_stack_begins_at_its_moved_request_service() {
     assert_eq!(ids.len(), met, "a moved service is met once");
     assert_eq!(
         begins_at(&candidates).map(|(facing, door)| (facing, door.id, door.reached)),
-        Some((Facing::Asking, "seerr", super::Reached::Port(Some(5055))))
+        Some((Facing::Asking, "seerr", super::Reached::Proxied("requests")))
     );
     let guard = candidates
         .iter()

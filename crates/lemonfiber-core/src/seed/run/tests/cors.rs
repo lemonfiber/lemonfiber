@@ -3,8 +3,12 @@
 use super::*;
 use crate::test_support::media;
 
-/// The origin the front door below is reached at.
-const DOOR: &str = "http://192.168.1.20:5055";
+/// The domain the stack's proxy publishes the household's names under.
+const DOMAIN: &str = "home.lemonfiber.app";
+
+/// The origin the front door below is reached at: the request service, which the household
+/// reaches through the stack's proxy alone, at its label under [`DOMAIN`].
+const DOOR: &str = "https://requests.home.lemonfiber.app";
 
 /// A service published to the household.
 fn published(mut service: lemonfiber_manifest::Service) -> lemonfiber_manifest::Service {
@@ -17,12 +21,13 @@ fn stack() -> Vec<lemonfiber_manifest::Service> {
     vec![published(media_server_svc()), published(requests_svc())]
 }
 
-/// A context whose household is reached at a recorded address, with every part the bundle
-/// installs recorded, asking the media server moved into its plugin as its administrator
-/// where `administered` says, answering over `http`.
+/// A context whose household is reached at a recorded address and the stack's proxy at
+/// [`DOMAIN`], with every part the bundle installs recorded, asking the media server moved
+/// into its plugin as its administrator where `administered` says, answering over `http`.
 fn cors_ctx(name: &str, administered: bool, http: Arc<Fake>) -> Ctx {
-    let ctx = unmoved_ctx(name, administered, http);
+    let mut ctx = unmoved_ctx(name, administered, http);
     crate::test_support::adapted::parts_recorded(&ctx);
+    ctx.settings.household_domain = Some(DOMAIN.to_owned());
     ctx
 }
 
@@ -160,23 +165,31 @@ async fn a_rehearsal_says_what_it_would_write_and_writes_nothing() {
     assert!(written.is_empty(), "{written:?}");
 }
 
-/// With no front door address the list is left as it stands and the pass warns,
-/// because the empty list is the one that opens it.
+/// With no front door address the list is left as it stands and the pass warns, naming
+/// the domain the proxy publishes the request service under as the fix, because the empty
+/// list is the one that opens it.
 #[tokio::test]
 async fn with_no_front_door_address_nothing_is_written_and_the_pass_warns() {
     let http = serving(OPEN, true);
     let mut ctx = cors_ctx("cors-nowhere", true, http.clone());
     ctx.settings.household_host = None;
+    ctx.settings.household_domain = None;
 
     let wiring = seeded(&ctx, &stack()).await;
 
     assert!(
-        wiring
-            .as_ref()
-            .is_some_and(|one| is_skipped(one) && one.severity.is_warning()),
+        wiring.as_ref().is_some_and(|one| is_skipped(one)
+            && fixed_by(one, "domain=")
+            && fixed_by(one, "up proxy")),
         "{wiring:?}"
     );
     assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
+/// Whether `wiring` warns, naming `fix` in what it says to do.
+fn fixed_by(wiring: &Wiring, fix: &str) -> bool {
+    matches!(&wiring.severity,
+        crate::seed::Severity::Warning { remediation, .. } if remediation.contains(fix))
 }
 
 /// A media server lemonfiber holds no account on is not configured; a rehearsal before
@@ -273,7 +286,7 @@ async fn a_stack_with_no_door_or_a_door_with_no_port_names_no_origin() {
         assert!(
             wiring
                 .as_ref()
-                .is_some_and(|one| is_skipped(one) && one.severity.is_warning()),
+                .is_some_and(|one| is_skipped(one) && fixed_by(one, "lan-host=")),
             "{name}: {wiring:?}"
         );
         assert!(http.requests().is_empty(), "{name}: {:?}", http.requests());
@@ -281,7 +294,7 @@ async fn a_stack_with_no_door_or_a_door_with_no_port_names_no_origin() {
 }
 
 /// **A stranger's origin is never allowed to read the media server.** Another plugin's
-/// request service, published through the proxy at a configured domain and named as the
+/// request service, published through the proxy at the configured domain and named as the
 /// front door, does not put its origin on the media server's allow-list: the list stays
 /// on the door the stack and its first-party parts make.
 #[tokio::test]
@@ -290,7 +303,6 @@ async fn a_strangers_door_never_puts_its_origin_on_the_allow_list() {
     let base = cors_ctx("cors-plugin-door", true, http.clone());
     let ctx = Ctx {
         settings: Settings {
-            household_domain: Some("home.lan".to_owned()),
             front_door: Some("requests".to_owned()),
             ..base.settings.clone()
         },
@@ -313,7 +325,7 @@ async fn a_strangers_door_never_puts_its_origin_on_the_allow_list() {
 
     assert!(
         wiring.is_some_and(|wiring| !matches!(&wiring.state,
-            State::WouldWire { ours: Some(origin), .. } if origin.contains("home.lan"))),
+            State::WouldWire { ours: Some(origin), .. } if origin.contains("://ask."))),
         "a stranger's origin was offered for the allow-list"
     );
     assert_eq!(written, vec![DOOR.to_owned()]);

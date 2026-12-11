@@ -74,7 +74,7 @@ impl Substitution {
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
         if !installed.contains(&self.plugin) {
             held(
-                &core.agreed(&["plugin", "install", &self.plugin]),
+                &core.approved_installs(&["plugin", "install", &self.plugin]),
                 "install",
             )?;
         }

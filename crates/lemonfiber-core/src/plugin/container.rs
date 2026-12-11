@@ -106,6 +106,7 @@ pub(crate) fn unit<'a>(
         granted: &[],
         reaches_host: crate::notify::events::tells(&placed.speaks),
         schedule: fields.schedule.as_ref(),
+        carried: None,
     }
 }
 

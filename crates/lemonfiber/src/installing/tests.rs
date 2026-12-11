@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use lemonfiber_core::app::{offline, Ctx, InstallOffered, InstallsAgreed};
 
-use super::{agreed, answered, approving, is_yes, Agreed, ASK_TO_INSTALL};
+use super::{agreed, answered, approving, asking_to_approve, is_yes, Agreed, ASK_TO_INSTALL};
 
 /// Only an explicit yes installs; a no, a stray return and any other word start nothing.
 #[test]
@@ -69,23 +69,36 @@ async fn an_install_on_offer_is_asked_and_a_yes_answers_its_offer() {
         .await
         .ok()
         .flatten()
-        .and_then(|offline| offline.offer);
+        .and_then(|offline| {
+            let approved = offline
+                .installs
+                .iter()
+                .flat_map(|one| one.approvals.clone())
+                .collect();
+            offline
+                .offer
+                .map(|offer| InstallsAgreed { offer, approved })
+        });
     assert!(standing.is_some());
 
     let (yes, put) = asked(&ctx, true, "y").await;
     let (no, _) = asked(&ctx, true, "n").await;
 
+    assert_eq!(yes, standing.clone().map(Agreed::Yes));
+    let approving_each = standing
+        .iter()
+        .flat_map(|agreed| &agreed.approved)
+        .map(|approval| asking_to_approve(approval));
     assert_eq!(
-        yes,
-        standing
-            .clone()
-            .map(|offer| Agreed::Yes(InstallsAgreed::to(offer)))
+        put,
+        std::iter::once(ASK_TO_INSTALL.to_owned())
+            .chain(approving_each)
+            .collect::<Vec<_>>()
     );
-    assert_eq!(put, [ASK_TO_INSTALL]);
     assert_eq!(no, Some(Agreed::No));
     assert_eq!(
         answered(&ctx, &library(), true, &|_| "yes".to_owned()).await,
-        standing.map(InstallsAgreed::to)
+        standing
     );
     assert_eq!(
         answered(&ctx, &library(), true, &|_| String::new()).await,

@@ -152,7 +152,7 @@ pub async fn pull_progress(
     ctx: &Ctx,
     forms: &[String],
 ) -> Result<Receiver<Progress>, Box<Problem>> {
-    let command = Box::pin(compose(ctx, forms, &Action::Pull(Vec::new())))
+    let command = Box::pin(compose(ctx, forms, &Action::Pull(Vec::new()), false))
         .await?
         .command;
     ctx.seams
@@ -193,7 +193,7 @@ pub async fn start_progress(
     let action = aimed(services);
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            Box::pin(readied(&ctx.clone().rehearsing(), forms, &action)).await?;
+            Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
             let (offer, approved) = super::installing::answering(agreed);
             if let Some(offline) =
                 Box::pin(super::installing::answer(ctx, offline, offer, approved)).await?
@@ -209,7 +209,8 @@ pub async fn start_progress(
         sweep,
         copies,
         renewal,
-    } = readied(ctx, forms, &action).await?;
+        ..
+    } = readied(ctx, forms, &action, false).await?;
     // Refused where the data location is not there, after waiting for it. The
     // waited-on path asks the same thing at the same point, for the reason the
     // minting below is done on both: a start that went one way and not the other
@@ -259,7 +260,7 @@ pub async fn started(
         manifest,
         mut report,
         ..
-    } = readied(ctx, forms, &action).await?;
+    } = readied(ctx, forms, &action, false).await?;
     report.status = status;
     // The waited-on path writes the same record at the same point. A start that went
     // one way and not the other would leave the next boot bringing back whatever the

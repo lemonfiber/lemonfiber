@@ -441,6 +441,43 @@ fn waiting(outcome: &Result<LifecycleReport, Box<Problem>>) -> Vec<String> {
         .collect()
 }
 
+/// A boot with a part waiting for its install, on an engine whose host's addresses are not
+/// known, leaves out the service declaring egress that no egress can be written for, says
+/// why, and starts the rest.
+#[tokio::test]
+async fn a_boot_with_a_part_waiting_leaves_out_a_service_held_back_and_starts_the_rest() {
+    let ran: Vec<&str> = LIBRARY
+        .into_iter()
+        .filter(|service| *service != "jellyfin")
+        .collect();
+    let (settings, dir) = settings_with_a_stack("held-back-waiting");
+    let ctx = ctx_answering(
+        settings,
+        plugged_in(1_000),
+        Arc::new(Reporting::holding(
+            &ran,
+            Lifecycle::Running,
+            Health::Healthy,
+        )),
+        spoke(""),
+    )
+    .holding(dir);
+    asked_for_the_library(&ctx);
+
+    let outcome = run(&ctx).await;
+
+    let report = outcome.as_ref().ok();
+    assert!(
+        report.is_some_and(|one| one.unegressed.iter().any(|why| why.starts_with("seerr "))),
+        "{outcome:?}"
+    );
+    assert!(
+        report.is_some_and(|one| !one.command.iter().any(|word| word == "seerr")
+            && one.command.iter().any(|word| word == "navidrome")),
+        "{outcome:?}"
+    );
+}
+
 /// A boot where every service the forms hold waits for its install starts nothing, and
 /// says for the next interaction which parts wait and that `up` offers them.
 #[tokio::test]

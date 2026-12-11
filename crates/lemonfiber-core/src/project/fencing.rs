@@ -158,6 +158,7 @@ impl Fence {
             granted: &crate::fence::GRANTED,
             reaches_host: false,
             schedule: None,
+            carried: None,
         }
     }
 }

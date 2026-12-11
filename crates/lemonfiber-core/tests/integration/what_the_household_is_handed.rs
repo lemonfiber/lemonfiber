@@ -36,6 +36,12 @@ use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::{Bind, Manifest, Service};
 use lemonfiber_ports::docker::{Health, Lifecycle};
 
+/// The domain the stack's proxy publishes the household's names under.
+const DOMAIN: &str = "home.lemonfiber.app";
+
+/// The stack's proxy, which the request service declaring egress is reached through.
+const PROXY: &str = "caddy";
+
 /// What that stack declares.
 fn declared() -> Manifest {
     let read = stack().checked_manifest(frozen_day()).ok();
@@ -93,12 +99,13 @@ async fn answered(chose: Option<&str>) -> FrontDoorReport {
     let settings = Settings {
         front_door: chose.map(str::to_owned),
         env_file: Some(env),
+        household_domain: Some(DOMAIN.to_owned()),
         ..Settings::default()
     };
     let ctx = lemonfiber_testing::a_context()
         .holding(at_scratch)
         .engine(Arc::new(Reporting::holding(
-            &["seerr", "door"],
+            &["seerr", "door", PROXY],
             Lifecycle::Running,
             Health::Healthy,
         )))
@@ -173,9 +180,10 @@ async fn only_what_faces_the_household_is_handed_over() {
     // naming it. The rest are named in order to be refused **by name**, and an
     // address on one of those would be that refusal undone.
     let report = answered(None).await;
-    assert!(report
-        .address
-        .is_some_and(|address| address.url.contains("kitchen-nas.local:5055")));
+    assert_eq!(
+        report.address.as_ref().map(|address| address.url.clone()),
+        Some(format!("https://requests.{DOMAIN}"))
+    );
 
     let handed: Vec<&str> = report
         .beside

@@ -59,16 +59,26 @@ fn fresh(name: &str, serving: &Arc<Serving>) -> Ctx {
 /// What an up of the library form, answering `offer`, came to.
 async fn up(
     ctx: &Ctx,
-    offer: Option<String>,
+    offer: Option<InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<crate::error::Problem>> {
     let up = Command::Up {
         forms: library(),
-        offer: offer.map(InstallsAgreed::to),
+        offer,
     };
     match crate::app::dispatch(up, ctx).await? {
         Outcome::Lifecycle(report) => Ok(*report),
         other => unreachable!("an up answers with its lifecycle report, not {other:?}"),
     }
+}
+
+/// The yes a start's report asks for: its offer, with every approval its installs list.
+fn yes(report: LifecycleReport) -> Option<InstallsAgreed> {
+    let approved = report
+        .installing
+        .iter()
+        .flat_map(|one| one.approvals.clone())
+        .collect();
+    report.offer.map(|offer| InstallsAgreed { offer, approved })
 }
 
 /// Whether a start went past the install it offered: it ran, whatever its services then
@@ -128,7 +138,7 @@ async fn a_rehearsed_up_names_the_install_and_installs_nothing() {
 async fn an_up_answering_the_offer_installs_the_part_and_starts() {
     let serving = watching();
     let ctx = fresh("offline-answered", &serving);
-    let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
     assert!(offer.is_some());
 
     let report = up(&ctx, offer).await;
@@ -145,7 +155,7 @@ async fn an_up_answering_a_moved_offer_is_refused() {
     let serving = watching();
     let ctx = fresh("offline-moved", &serving);
 
-    let refused = up(&ctx, Some("not-the-offer".to_owned())).await;
+    let refused = up(&ctx, Some(InstallsAgreed::to("not-the-offer".to_owned()))).await;
 
     assert_eq!(
         refused.err().map(|problem| problem.code),
@@ -208,7 +218,7 @@ async fn an_install_that_does_not_hold_stops_the_start() {
     let serving = watching();
     let ctx =
         fresh("offline-unheld", &serving).with_http(lemonfiber_fixtures::http::Fake::silent());
-    let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
     assert!(offer.is_some());
 
     let refused = up(&ctx, offer).await.err();
@@ -243,7 +253,7 @@ async fn an_install_put_back_over_a_running_stack_is_offered_again() {
         Reporting::holding(&[ADAPTER, "navidrome"], Lifecycle::Running, Health::Healthy)
             .publishing(&[(ADAPTER, "127.0.0.1", 8080)]),
     );
-    let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
     assert!(offer.is_some());
 
     let refused = up(&ctx, offer).await.err();
@@ -271,7 +281,7 @@ async fn an_install_put_back_over_a_running_stack_is_offered_again() {
 
 /// A start offering the install over `ctx`, then answering it, came to.
 async fn answered(ctx: &Ctx) -> Option<crate::error::Code> {
-    let offer = up(ctx, None).await.ok().and_then(|report| report.offer);
+    let offer = up(ctx, None).await.ok().and_then(yes);
     assert!(offer.is_some());
     up(ctx, offer).await.err().map(|problem| problem.code)
 }
@@ -338,16 +348,10 @@ async fn a_directory_there_before_a_failed_install_is_left_with_what_it_holds() 
 async fn a_streamed_start_answering_the_offer_installs_and_starts() {
     let serving = watching();
     let ctx = fresh("offline-streamed-answered", &serving);
-    let offer = up(&ctx, None).await.ok().and_then(|report| report.offer);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
     assert!(offer.is_some());
 
-    let opened = crate::app::start_progress(
-        &ctx,
-        &library(),
-        &[],
-        offer.map(InstallsAgreed::to).as_ref(),
-    )
-    .await;
+    let opened = crate::app::start_progress(&ctx, &library(), &[], offer.as_ref()).await;
 
     assert!(opened.is_ok(), "{:?}", opened.err());
     assert_eq!(counted(reading(&ctx).await), Some(1));
@@ -404,7 +408,9 @@ async fn an_up_whose_install_could_not_be_read_offers_no_yes_and_says_why() {
     );
     assert!(rehearsed.is_some_and(|report| report.installing.iter().all(|one| one.why.is_some())));
 
-    let refused = up(&ctx, Some("any-offer".to_owned())).await.err();
+    let refused = up(&ctx, Some(InstallsAgreed::to("any-offer".to_owned())))
+        .await
+        .err();
     assert_eq!(
         refused.as_ref().map(|problem| problem.code),
         Some(crate::error::codes::life::OFFLINE_INSTALL_UNREAD)
@@ -423,7 +429,9 @@ async fn a_switch_and_a_streamed_start_refuse_a_yes_no_offer_stands_for() {
 
     let unanswered = switch(&ctx, None).await.ok();
     assert_eq!(unanswered.map(|report| report.offer), Some(None));
-    let refused = switch(&ctx, Some("any-offer".to_owned())).await.err();
+    let refused = switch(&ctx, Some(InstallsAgreed::to("any-offer".to_owned())))
+        .await
+        .err();
     assert_eq!(
         refused.map(|problem| problem.code),
         Some(crate::error::codes::life::OFFLINE_INSTALL_UNREAD)
@@ -463,11 +471,11 @@ async fn an_unread_record_offers_nothing_and_an_unread_install_says_why() {
 /// What a switch to the library form, answering `offer`, came to.
 async fn switch(
     ctx: &Ctx,
-    offer: Option<String>,
+    offer: Option<InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<crate::error::Problem>> {
     let switch = Command::Switch {
         forms: library(),
-        offer: offer.map(InstallsAgreed::to),
+        offer,
     };
     match crate::app::dispatch(switch, ctx).await? {
         Outcome::Lifecycle(report) => Ok(*report),
@@ -498,7 +506,7 @@ async fn a_switch_offers_the_install_as_an_up_does() {
     ));
     assert_eq!(counted(reading(&ctx).await), Some(0));
 
-    let switched = switch(&ctx, unanswered.and_then(|one| one.offer)).await;
+    let switched = switch(&ctx, unanswered.and_then(yes)).await;
     assert!(no_offer(&switched), "{switched:?}");
     assert_eq!(counted(reading(&ctx).await), Some(1));
 }

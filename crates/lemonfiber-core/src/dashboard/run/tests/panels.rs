@@ -108,6 +108,16 @@ fn addressed(door: &Panel<crate::model::FrontDoorReport>) -> Option<String> {
         .map(|address| address.url.clone())
 }
 
+/// The address the library beside a gathered door is handed over at.
+fn library_addressed(door: &Panel<crate::model::FrontDoorReport>) -> Option<String> {
+    filled(door)
+        .iter()
+        .flat_map(|door| door.beside.iter())
+        .find(|beside| beside.service == "Jellyfin")
+        .and_then(|beside| beside.address.as_ref())
+        .map(|address| address.url.clone())
+}
+
 #[tokio::test]
 async fn the_screen_gathers_the_address_to_hand_the_household() {
     // On the screen without being asked, because the operator who needs it has
@@ -125,9 +135,10 @@ async fn the_screen_gathers_the_address_to_hand_the_household() {
         filled(&door).and_then(|door| door.service.clone()),
         Some("Seerr".to_owned())
     );
+    assert_eq!(addressed(&door), None);
     assert_eq!(
-        addressed(&door),
-        Some("http://kitchen-nas.local:5055".to_owned())
+        library_addressed(&door),
+        Some("http://kitchen-nas.local:8096".to_owned())
     );
 }
 
@@ -143,11 +154,11 @@ async fn a_machine_renamed_between_refreshes_is_addressed_as_it_is_now() {
         "panel-renamed",
     );
 
-    let first = addressed(&gather(&watching, None).await.door);
-    let again = addressed(&gather(&watching, None).await.door);
+    let first = library_addressed(&gather(&watching, None).await.door);
+    let again = library_addressed(&gather(&watching, None).await.door);
 
-    assert_eq!(first, Some("http://kitchen-nas.local:5055".to_owned()));
-    assert_eq!(again, Some("http://cupboard-nas.local:5055".to_owned()));
+    assert_eq!(first, Some("http://kitchen-nas.local:8096".to_owned()));
+    assert_eq!(again, Some("http://cupboard-nas.local:8096".to_owned()));
 }
 
 #[tokio::test]
