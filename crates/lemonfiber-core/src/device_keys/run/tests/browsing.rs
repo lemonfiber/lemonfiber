@@ -4,7 +4,7 @@ use base64::Engine as _;
 use super::{a_machine, journaled, kept, phone, told};
 use crate::app::Ctx;
 use crate::device_keys::attestation::webauthn::Unmade;
-use crate::device_keys::authenticator::SETTING;
+use crate::device_keys::authenticator::{trusted, SETTING};
 use crate::device_keys::browser::{console, Registration, MODEL};
 use crate::device_keys::metadata::Unread;
 use crate::device_keys::run::browsing::{unmade, unread};
@@ -18,6 +18,7 @@ use crate::error::codes::device::{
     NOT_METADATA, NOT_P256, NOT_THE_CONSOLE, NO_ATTACHMENT, NO_BROWSER_ATTESTATION, NO_METADATA,
     SYNCED_PASSKEY, UNTRUSTED_MODEL, USER_NOT_VERIFIED,
 };
+use crate::error::Diagnose as _;
 use crate::journal::Kind;
 use crate::test_support::a_context;
 
@@ -169,6 +170,37 @@ async fn a_browsers_key_with_no_metadata_imported_is_refused() {
     let attestation = sent(&registration);
     let refused = register(&ctx, "yubikey", browser(&attestation, &console)).await;
     assert_eq!(code(refused), Some(NO_METADATA));
+}
+
+#[tokio::test]
+async fn a_registration_meeting_settings_or_metadata_that_do_not_read_is_refused_with_why() {
+    let (ctx, _, mut registration) = ready("browser-unread").await;
+    let console = console();
+    let settings =
+        crate::app::targets::beside_env(&ctx, crate::config::paths::SETTINGS).unwrap_or_default();
+    assert!(std::fs::write(&settings, "not settings").is_ok());
+    let unread_settings = trusted(Some(&settings))
+        .err()
+        .map(|failure| failure.problem().code);
+    assert!(unread_settings.is_some());
+    let attestation = sent(&registration);
+    let refused = register(&ctx, "yubikey", browser(&attestation, &console)).await;
+    assert_eq!(code(refused), unread_settings);
+    trusting(&ctx, &[MODEL]);
+    let Some(metadata) = metadata_at(&ctx) else {
+        unreachable!("the machine keeps its configuration somewhere")
+    };
+    assert!(std::fs::write(&metadata, "not metadata").is_ok());
+    let unread_metadata = code(metadata_kept(&ctx));
+    assert!(unread_metadata.is_some());
+    let Ok(issued) = registering(&ctx, "a-session").await else {
+        unreachable!("a challenge is issued")
+    };
+    registration.challenge = issued.challenge;
+    let attestation = sent(&registration);
+    let refused = register(&ctx, "yubikey", browser(&attestation, &console)).await;
+    assert_eq!(code(refused), unread_metadata);
+    assert!(kept(&ctx).keys.is_empty());
 }
 
 #[tokio::test]

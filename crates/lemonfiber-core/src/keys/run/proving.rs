@@ -98,7 +98,7 @@ pub(super) async fn proved(
                 session: &session,
                 from: proving.from,
             };
-            by_device(ctx, spent, |record| {
+            by_device(ctx, spent, &|record| {
                 let signed = record.browser.is_none()
                     && record
                         .key()
@@ -130,7 +130,7 @@ pub(super) async fn proved(
                 session: &session,
                 from: proving.from,
             };
-            by_device(ctx, spent, |record| {
+            by_device(ctx, spent, &|record| {
                 let (Some(key), Some(_)) = (record.key(), record.browser.as_ref()) else {
                     return Err(Unasserted::Wrong);
                 };
@@ -169,7 +169,7 @@ struct Spent<'a> {
 async fn by_device(
     ctx: &Ctx,
     spent: Spent<'_>,
-    checked: impl FnOnce(&crate::device_keys::Record) -> Result<Option<u32>, Unasserted>,
+    checked: &(dyn Fn(&crate::device_keys::Record) -> Result<Option<u32>, Unasserted> + Sync),
 ) -> Result<Option<String>, Box<Problem>> {
     let now = ctx.seams.clock.now();
     let record = standing(ctx, spent.name).await?;
