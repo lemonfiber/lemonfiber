@@ -219,7 +219,7 @@ codes! {
     NO_RELEASE_TO_EXPLAIN = "READ-17" {
         severity: Error,
         status: 400,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "A release's score is explained only given the release's title and the media \
             type whose curator scores it, tv or movies.",
         remedy: "Ask again with both, or with neither for the quality choice alone.",

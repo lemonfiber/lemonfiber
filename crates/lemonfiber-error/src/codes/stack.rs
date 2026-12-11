@@ -203,7 +203,7 @@ codes! {
     SERVICE_UNEGRESSED = "STACK-18" {
         severity: Error,
         status: 409,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "The service declares egress: it reaches outside the machine only through \
             an egress lemonfiber writes beside it, which carries it to the hosts it names and \
             to no other, and it is given no route off the host of its own. No egress can be \

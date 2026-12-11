@@ -239,7 +239,7 @@ codes! {
     NOT_A_LANGUAGE = "PLAY-20" {
         severity: Error,
         status: 400,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "That does not name a language. A subtitle's language is named by its ISO \
             639-1 code, two lowercase letters.",
         remedy: "Name the language by its ISO 639-1 code.",
@@ -252,7 +252,7 @@ codes! {
     UNFLAGGED = "PLAY-21" {
         severity: Error,
         status: 409,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "The subtitle was not flagged: the media server or every curator the \
             subtitle finder watches answers no catalogue reference for the title, the finder \
             does not answer watching the curator holding it, or the finder refused the flag \
@@ -269,7 +269,7 @@ codes! {
     CODE_NOT_APPROVED = "PLAY-22" {
         severity: Error,
         status: 409,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "The media server approved no device with that code: it holds no such code, \
             the code lapsed, or it was approved already. Which of these it was is not said.",
         remedy: "Show a new code on the device and type it as the device shows it.",
@@ -282,7 +282,7 @@ codes! {
     CANNOT_APPROVE = "PLAY-23" {
         severity: Error,
         status: 503,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "The media server's plugin cannot approve a code another device shows, so a \
             member cannot let a device in this way. Nothing was changed.",
         remedy: "Sign the device in on the media server itself, or install a media server \
@@ -296,7 +296,7 @@ codes! {
     TOO_MANY_APPROVALS = "PLAY-24" {
         severity: Warning,
         status: 429,
-        since: "0.19.0",
+        since: "0.19.1",
         meaning: "This member has asked to approve as many device codes as they may for now, \
             so this code was not tried. The message says how long is left, and so does the \
             answer's Retry-After header.",
