@@ -558,7 +558,24 @@ fn started_with(
     );
     let mut up = vec!["up"];
     up.extend(forms);
-    step(&core.approved_installs(&up), "up");
+    let ran_up = core.approved_installs(&up);
+    if !ran_up.succeeded {
+        let shell = |line: &str| {
+            std::process::Command::new("sh")
+                .args(["-c", line])
+                .output()
+                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+                .unwrap_or_default()
+        };
+        let at = root.display();
+        eprintln!(
+            "DIAG listening:\n{}\nDIAG containers:\n{}\nDIAG project ports:\n{}",
+            shell("sudo ss -ltnpH 2>&1 || ss -ltnH"),
+            shell("docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'"),
+            shell(&format!("grep -rn -B30 ':443' {at} --include='*.yml' 2>/dev/null | grep -E '^[^ ]*-  [a-z]|:443|:80:|:5055' | head -60"))
+        );
+    }
+    step(&ran_up, "up");
     step(&core.run(&["seed"], ""), "seed");
     for substitution in substitutions {
         let made = substitution.made(&core);
