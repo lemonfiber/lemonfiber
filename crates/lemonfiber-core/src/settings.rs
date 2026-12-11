@@ -192,6 +192,15 @@ pub(crate) fn recorded_value(ctx: &Ctx, name: &str) -> Option<String> {
     recorded::Recorded::of(ctx).value(name).map(str::to_owned)
 }
 
+/// Whether the operator recorded a domain a network resolves, under which the stack's proxy
+/// publishes its own ports.
+pub(crate) fn names_a_domain(ctx: &Ctx) -> bool {
+    crate::door::named_domain(
+        recorded_value(ctx, lemonfiber_manifest::container::DOMAIN).as_deref(),
+    )
+    .is_some()
+}
+
 /// The domain the household's names are under: the one recorded, or the default where
 /// none is.
 pub(crate) fn household_domain(ctx: &Ctx) -> String {

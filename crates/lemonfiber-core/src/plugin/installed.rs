@@ -389,6 +389,18 @@ impl Installed {
         }
     }
 
+    /// The service of this plugin a speaker of `proxy.front` answers for: the proxy it
+    /// brings, where it brings one.
+    #[must_use]
+    pub fn proxy(&self) -> Option<&Placed> {
+        let speaker = self.services.iter().find(|one| {
+            one.provides.iter().any(|provided| {
+                provided == lemonfiber_contract::capabilities::proxy::front::CAPABILITY
+            })
+        })?;
+        self.upstream_of(speaker)
+    }
+
     /// What installing this manifest would settle.
     ///
     /// A function of the manifest alone, so every decision it takes can be put in

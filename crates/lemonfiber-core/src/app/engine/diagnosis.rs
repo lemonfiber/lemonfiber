@@ -440,11 +440,7 @@ fn egressed(ctx: &Ctx, stack: &Stack) -> crate::doctor::egressing::EgressCheck {
 fn proxied(ctx: &Ctx, stack: &Stack) -> crate::doctor::proxying::ProxyCheck {
     let fillers = crate::app::targets::fillers_here(ctx, &stack.manifest);
     let proxy = fillers.proxy().map(|proxy| proxy.id.clone());
-    let domain = crate::settings::recorded_value(ctx, lemonfiber_manifest::container::DOMAIN);
-    crate::doctor::proxying::ProxyCheck::new(
-        proxy,
-        crate::door::named_domain(domain.as_deref()).is_some(),
-    )
+    crate::doctor::proxying::ProxyCheck::new(proxy, crate::settings::names_a_domain(ctx))
 }
 
 /// Every check an installed plugin declares: the rows it contributes and the proofs that
@@ -456,7 +452,8 @@ fn proxied(ctx: &Ctx, stack: &Stack) -> crate::doctor::proxying::ProxyCheck {
 /// composed once, from the record of what was installed, so a row asks the port the
 /// install published rather than a port something guessed.
 fn declared_by_plugins(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
-    let answering = crate::plugin::answering(&stack.installed);
+    let answering =
+        crate::plugin::answering(&stack.installed, crate::settings::names_a_domain(ctx));
     stack
         .installed
         .iter()

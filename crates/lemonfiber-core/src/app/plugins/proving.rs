@@ -253,7 +253,10 @@ pub(crate) async fn asked(
     for (placed, stated) in speaking.zip(stated.iter_mut().skip(manifest.proofs.len())) {
         stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
     }
-    let reached = crate::plugin::answering(std::slice::from_ref(installed));
+    let reached = crate::plugin::answering(
+        std::slice::from_ref(installed),
+        crate::settings::names_a_domain(ctx),
+    );
     for (proof, stated) in manifest.proofs.iter().zip(stated.iter_mut()) {
         let placed = stated
             .of
