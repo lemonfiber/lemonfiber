@@ -8,7 +8,7 @@
       "done": null,
       "rehearsed": false,
       "would": {
-        "agreement": "5bb7d955",
+        "agreement": "31358f1b",
         "downgrade": false,
         "manifest": {
           "created_at": 1893456000,
@@ -27,7 +27,7 @@
               "label": "materialised stack"
             }
           ],
-          "product_version": "0.19.0",
+          "product_version": "0.19.1",
           "schema": 1,
           "scope": {
             "scope": "whole_stack"
