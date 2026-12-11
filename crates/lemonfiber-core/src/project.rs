@@ -193,6 +193,7 @@ pub fn generated(
     let egresses = egressing.units(&units);
     units.extend(fences);
     units.extend(egresses);
+    egressing.carry(&mut units);
     let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
         if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
@@ -415,6 +416,7 @@ fn pass_unit<'a>(
         granted: &[],
         reaches_host: false,
         schedule: None,
+        carried: None,
     })
 }
 
@@ -478,6 +480,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         granted: &[],
         reaches_host: false,
         schedule: service.schedule.as_ref(),
+        carried: None,
     }
 }
 

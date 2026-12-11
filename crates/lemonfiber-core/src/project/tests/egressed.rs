@@ -6,7 +6,7 @@ use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading, UNEGRESSED};
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::egress::{Unegressed, HOSTS, HOST_ADDRESSES, OPEN};
+use crate::egress::{Unegressed, BYPASS, HOSTS, HOST_ADDRESSES, OPEN, PROXY};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
@@ -92,6 +92,38 @@ fn an_egress_is_written_beside_a_service_declaring_one_and_starts_with_it() {
         ["egress__lookup__lookup-egress", "own__lookup-egress"]
     );
     assert!(sequence(&lookup, "networks").contains(&"egress__lookup__lookup-egress".to_owned()));
+}
+
+#[test]
+fn a_service_declaring_egress_is_pointed_at_its_egress_and_reaches_the_stack_directly() {
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &|_| None,
+    );
+    let lookup = entry(&project, "lookup");
+    let bypassed = environment(&lookup, BYPASS);
+    let bypassed: Vec<&str> = bypassed.split(',').collect();
+
+    assert_eq!(environment(&lookup, PROXY), "http://lookup-egress:3128");
+    assert_eq!(bypassed.get(..2), Some(&["localhost", "127.0.0.1"][..]));
+    assert!(bypassed.contains(&"lookup-egress"), "{bypassed:?}");
+    assert!(bypassed.contains(&"jellyfin"), "{bypassed:?}");
+    assert!(!bypassed.contains(&"lookup"), "{bypassed:?}");
+    for unpointed in ["lookup-egress", "jellyfin"] {
+        let entry = entry(&project, unpointed);
+        assert!(environment(&entry, PROXY).is_empty(), "{unpointed}");
+        assert!(environment(&entry, BYPASS).is_empty(), "{unpointed}");
+    }
+}
+
+#[test]
+fn a_service_declaring_egress_held_back_for_want_of_one_is_pointed_at_nothing() {
+    let project = written(&[egressed("lookup", Posture::Standard)], None, &|_| None);
+    let lookup = entry(&project, "lookup");
+
+    assert!(environment(&lookup, PROXY).is_empty());
+    assert!(environment(&lookup, BYPASS).is_empty());
 }
 
 /// The egress is written as its requirement names it: a read-only root, no kernel
