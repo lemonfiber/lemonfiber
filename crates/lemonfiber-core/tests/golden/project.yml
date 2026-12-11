@@ -96,8 +96,7 @@ services:
     environment:
       TZ: Europe/Amsterdam
     ports:
-    - 0.0.0.0:80:8080
-    - 0.0.0.0:443:8443
+    - 0.0.0.0:5055:5055
     volumes:
     - ./config/caddy:/etc/caddy:ro
     - ./mounts/caddy/data:/data

@@ -150,17 +150,7 @@ async fn a_rehearsed_switch_says_what_it_would_stop_without_stopping_it() {
 async fn a_real_switch_stops_then_starts_then_waits() {
     let ctx = lemonfiber_testing::a_context()
         .engine(Arc::new(Reporting::holding(
-            &[
-                "jellyfin",
-                "door",
-                "seerr",
-                "request-gate",
-                "decline",
-                "calibre-web-automated",
-                "audiobookshelf",
-                "navidrome",
-                "qbittorrent",
-            ],
+            &[&lemonfiber_fixtures::stack::LIBRARY[..], &["qbittorrent"]].concat(),
             Lifecycle::Running,
             Health::Healthy,
         )))

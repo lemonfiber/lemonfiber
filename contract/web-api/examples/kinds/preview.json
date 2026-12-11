@@ -4,7 +4,7 @@
     "dropped": [],
     "filtered": [],
     "footprint": {
-      "estimated_mib": 1564,
+      "estimated_mib": 1614,
       "unestimated": []
     },
     "forms": [
@@ -12,11 +12,15 @@
     ],
     "installing": [
       {
-        "offer": "134e853b10480ca4e5b503b06339e8fd-d3016a34-90bd3b5a-d94c4247-d202ef8d",
+        "offer": "86d1bcf30fe03886ad5ad31b27dda640-6f4e64b8-90bd3b5a-90bd3b5a-d202ef8d",
+        "plugin": "caddy"
+      },
+      {
+        "offer": "134e853b10480ca4e5b503b06339e8fd-d3016a34-90bd3b5a-829050d6-d202ef8d",
         "plugin": "audiobookshelf"
       },
       {
-        "offer": "9db18dc7168cfa269022bce99eb8a6f9-ffd986db-90bd3b5a-5406ac10-d202ef8d",
+        "offer": "9db18dc7168cfa269022bce99eb8a6f9-ffd986db-90bd3b5a-499d55d2-d202ef8d",
         "plugin": "calibre-web-automated"
       },
       {
@@ -28,7 +32,7 @@
         "plugin": "navidrome"
       },
       {
-        "offer": "e48795c1214e3aaff2dcaf2aee2f5ed3-b6a0cd63-90bd3b5a-17490ba8-d202ef8d",
+        "offer": "e48795c1214e3aaff2dcaf2aee2f5ed3-b6a0cd63-90bd3b5a-e9b37cae-d202ef8d",
         "plugin": "door"
       },
       {
@@ -36,20 +40,22 @@
         "plugin": "request-gate"
       },
       {
-        "offer": "d24abebc97a46276c1fe32f65429f320-57534884-90bd3b5a-99edc6e7-d202ef8d",
+        "offer": "d24abebc97a46276c1fe32f65429f320-57534884-90bd3b5a-f76e3866-d202ef8d",
         "plugin": "seerr"
       }
     ],
-    "offer": "f8668294",
+    "offer": "19b9af37",
     "profiles": [
       "media",
-      "notify"
+      "notify",
+      "proxy"
     ],
     "running": [
       "jellyfin"
     ],
     "services": [
       "audiobookshelf",
+      "caddy",
       "calibre-web-automated",
       "decline",
       "door",

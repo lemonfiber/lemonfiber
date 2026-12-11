@@ -152,3 +152,31 @@ fn a_proxied_service_is_reached_at_its_label_in_front_of_a_real_domain() {
         assert_eq!(proxied("ask", unresolved), None, "{unresolved:?}");
     }
 }
+
+/// A service the proxy alone publishes is handed over by its name where a real domain is
+/// configured, and otherwise at this machine on the port the proxy publishes for it, the
+/// same address any service this machine publishes is handed over at; with neither a
+/// domain nor that port, there is none.
+#[test]
+fn a_service_through_the_proxy_is_reached_by_name_else_at_the_proxy_port() {
+    use super::{through_proxy, Place};
+
+    let place = |domain| Place {
+        named: Some("kitchen-nas"),
+        recorded: None,
+        domain,
+        environment: Environment::MacOs,
+    };
+    assert_eq!(
+        through_proxy("requests", Some(5055), &place(Some("home.lan"))).map(|one| one.url),
+        Some("https://requests.home.lan".to_owned())
+    );
+    for domain in [None, Some("home.example")] {
+        assert_eq!(
+            through_proxy("requests", Some(5055), &place(domain)).map(|one| one.url),
+            Some("http://kitchen-nas.local:5055".to_owned()),
+            "{domain:?}"
+        );
+        assert_eq!(through_proxy("requests", None, &place(domain)), None);
+    }
+}

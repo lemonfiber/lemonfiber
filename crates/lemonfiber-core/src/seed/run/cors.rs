@@ -167,8 +167,10 @@ async fn front_door_origin(
     crate::door::run::reached(door, &crate::door::run::place(ctx, named.as_deref()))
         .map(|address| address.url)
         .ok_or(match door.reached {
-            crate::door::Reached::Port(_) => UNADDRESSED,
-            crate::door::Reached::Proxied(_) => UNPROXIED,
+            crate::door::Reached::Port(_) | crate::door::Reached::Proxied { port: Some(_), .. } => {
+                UNADDRESSED
+            }
+            crate::door::Reached::Proxied { port: None, .. } => UNPROXIED,
         })
 }
 

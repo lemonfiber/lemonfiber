@@ -16,6 +16,7 @@ use crate::test_support::{
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Renamed;
+use lemonfiber_fixtures::stack::LIBRARY;
 
 /// Storage facts a volume with `total` bytes, `available` free, would report.
 fn facts(available: u64, total: u64) -> StorageFacts {
@@ -42,18 +43,6 @@ fn ctx(engine: Reporting) -> Ctx {
         .build()
         .with_patience(Duration::ZERO)
 }
-
-/// Every service the `library` form declares.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
 
 /// The door a gather filled, or nothing where its panel could not be filled.
 const fn filled(

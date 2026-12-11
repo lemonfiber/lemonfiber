@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::net::IpAddr;
 
 use lemonfiber::carried::STACK;
+use lemonfiber_manifest::container::PROXY_FRONT;
 use lemonfiber_manifest::{Bind, Service};
 
 /// The address a service reachable only from the host machine is published on.
@@ -207,12 +208,14 @@ fn household_in(services: &[Service]) -> BTreeSet<&str> {
         .collect()
 }
 
-/// The household services that publish a port of their own: each but a service declaring
-/// egress, which publishes none of its ports and is reached only through the stack's proxy.
-fn publishing_their_own(services: &[Service]) -> BTreeSet<&str> {
+/// The household services this machine publishes a port of with no domain recorded: each
+/// but the stack's proxy, whose own ports wait for a domain. A service declaring egress
+/// publishes none of its own, and the proxy publishes its port in its place.
+fn published_without_a_domain(services: &[Service]) -> BTreeSet<&str> {
     services
         .iter()
-        .filter(|service| service.bind == Some(Bind::Lan) && service.egress.is_none())
+        .filter(|service| service.bind == Some(Bind::Lan))
+        .filter(|service| !service.provides.iter().any(|one| one == PROXY_FRONT))
         .map(|service| service.id.as_str())
         .collect()
 }
@@ -322,8 +325,8 @@ fn every_household_service_says_why_it_is_one() {
     );
 }
 
-/// Every household service publishing a port of its own is published on the LAN knob, and
-/// none on loopback.
+/// Every household service this machine publishes a port of is published on the LAN knob,
+/// and none on loopback.
 ///
 /// The other direction from the rule above, and it is not the same claim. That one
 /// says nothing is on the network without a reason; this one says the services whose
@@ -337,7 +340,7 @@ fn every_household_service_says_why_it_is_one() {
 #[test]
 fn every_household_service_is_published_through_the_one_setting_that_narrows_them() {
     let services = declared();
-    let household = publishing_their_own(&services);
+    let household = published_without_a_domain(&services);
     assert!(
         !household.is_empty(),
         "the manifest calls no service a household one, so this checks nothing"
@@ -388,7 +391,7 @@ fn every_household_service_is_published_through_the_one_setting_that_narrows_the
 #[test]
 fn the_one_setting_that_narrows_the_household_tier_reaches_the_network_until_it_is_narrowed() {
     let services = declared();
-    let household = publishing_their_own(&services);
+    let household = published_without_a_domain(&services);
     let ports: BTreeSet<u16> = services
         .iter()
         .filter(|service| household.contains(service.id.as_str()))

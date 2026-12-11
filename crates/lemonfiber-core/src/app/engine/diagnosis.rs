@@ -398,10 +398,19 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(waiting),
         Box::new(permissions),
         Box::new(overlay),
-        Box::new(egressed(ctx, stack)),
     ];
+    checks.extend(reached_through_the_proxy(ctx, stack));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// How the household reaches what the stack's proxy fronts: what each service declaring
+/// egress reaches, and whether the proxy publishes its own ports.
+fn reached_through_the_proxy(ctx: &Ctx, stack: &Stack) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(egressed(ctx, stack)),
+        Box::new(proxied(ctx, stack)),
+    ]
 }
 
 /// What each service of the stack and of what is installed declaring egress reaches, as the
@@ -427,6 +436,13 @@ fn egressed(ctx: &Ctx, stack: &Stack) -> crate::doctor::egressing::EgressCheck {
     crate::doctor::egressing::EgressCheck::new(declared)
 }
 
+/// Whether the stack's proxy publishes its own ports, as the domain recorded leaves it.
+fn proxied(ctx: &Ctx, stack: &Stack) -> crate::doctor::proxying::ProxyCheck {
+    let fillers = crate::app::targets::fillers_here(ctx, &stack.manifest);
+    let proxy = fillers.proxy().map(|proxy| proxy.id.clone());
+    crate::doctor::proxying::ProxyCheck::new(proxy, crate::settings::names_a_domain(ctx))
+}
+
 /// Every check an installed plugin declares: the rows it contributes and the proofs that
 /// ask its services.
 ///
@@ -436,7 +452,8 @@ fn egressed(ctx: &Ctx, stack: &Stack) -> crate::doctor::egressing::EgressCheck {
 /// composed once, from the record of what was installed, so a row asks the port the
 /// install published rather than a port something guessed.
 fn declared_by_plugins(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
-    let answering = crate::plugin::answering(&stack.installed);
+    let answering =
+        crate::plugin::answering(&stack.installed, crate::settings::names_a_domain(ctx));
     stack
         .installed
         .iter()

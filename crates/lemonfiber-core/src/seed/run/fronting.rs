@@ -69,7 +69,7 @@ async fn asked(ctx: &Ctx, fillers: &Fillers) -> Option<(Restarting, String)> {
     match spoken(ctx, asker, front::CAPABILITY, front::MAJOR).await {
         Spoken::Over(adapter) => Some((
             Restarting::of(fillers, asker, adapter),
-            fillers.fronted_by(asker).unwrap_or(asker).id.clone(),
+            fillers.proxy().unwrap_or(asker).id.clone(),
         )),
         Spoken::Unanswered | Spoken::Not => None,
     }

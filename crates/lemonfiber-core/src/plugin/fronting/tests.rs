@@ -230,3 +230,58 @@ fn a_stack_household_service_is_routed_at_the_label_its_part_declares_until_it_m
     let moved = crate::test_support::adapted::installed_parts();
     assert!(super::stack_routes(&[requests], &moved, "home.example").is_empty());
 }
+
+fn egress() -> lemonfiber_manifest::container::egressed::Egress {
+    lemonfiber_manifest::container::egressed::Egress {
+        hosts: Vec::new(),
+        opens: Vec::new(),
+        read_at: None,
+    }
+}
+
+/// A service declaring egress on the household tier publishes nothing, so its route carries
+/// the port it declares as the one the proxy answers it on by no name, and that port is
+/// among those the proxy publishes; one declaring none, and one on the `proxied` tier the
+/// household reaches by its name alone, are routed by name alone.
+#[test]
+fn a_service_declaring_egress_is_also_answered_on_its_port_and_no_other_is() {
+    use lemonfiber_manifest::Bind;
+    let mut lookup = placed("lookup", Some(household(None)));
+    lookup.fields.egress = Some(egress());
+    let mut named = placed(
+        "named",
+        Some(Reached::Proxied {
+            port: 8282,
+            hostname: "named".to_owned(),
+            group: None,
+        }),
+    );
+    named.fields.egress = Some(egress());
+    let plugin = installed(vec![lookup, placed("komga", Some(household(None))), named]);
+    let mut requests = crate::door::fixtures::service("seerr", Some(Bind::Lan));
+    requests.port = Some(5055);
+    requests.egress = Some(egress());
+    let mut operator = crate::door::fixtures::service("sonarr", Some(Bind::Loopback));
+    operator.port = Some(8989);
+    operator.egress = Some(egress());
+    let services = [requests, operator];
+
+    assert_eq!(
+        routes(std::slice::from_ref(&plugin), "home.example")
+            .iter()
+            .map(|route| route.lan)
+            .collect::<Vec<_>>(),
+        [Some(25600), None, None]
+    );
+    assert_eq!(
+        super::stack_routes(&services, &[], "home.example")
+            .iter()
+            .map(|route| route.lan)
+            .collect::<Vec<_>>(),
+        [Some(5055)]
+    );
+    assert_eq!(
+        super::lan_ports(&services, std::slice::from_ref(&plugin)),
+        [5055, 25600]
+    );
+}

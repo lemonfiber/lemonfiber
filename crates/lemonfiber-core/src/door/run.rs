@@ -7,8 +7,8 @@
 
 use crate::app::{Ctx, Doorway};
 use crate::door::{
-    address, proxied, reaches, whence, Address, Candidate, Chosen, Facing, Place, Reached, Reaches,
-    Refusal, Whence,
+    address, reaches, whence, Address, Candidate, Chosen, Facing, Place, Reached, Reaches, Refusal,
+    Whence,
 };
 use crate::error::{Diagnose, Problem};
 use crate::model::{Beside, FrontDoorReport, Standing};
@@ -159,7 +159,7 @@ fn arrives(door: &Candidate<'_>, candidates: &[Candidate<'_>], running: Running<
     up(door)
         && match door.reached {
             Reached::Port(_) => true,
-            Reached::Proxied(_) => candidates
+            Reached::Proxied { .. } => candidates
                 .iter()
                 .filter(|candidate| candidate.facing == Some(Facing::Carriage))
                 .any(up),
@@ -171,12 +171,13 @@ fn arrives(door: &Candidate<'_>, candidates: &[Candidate<'_>], running: Running<
 /// At this machine on the port the stack publishes, for the stack's own — nothing for
 /// one it publishes no port for, since an address with no port on it is one a browser
 /// answers with a refusal and the manifest is where a port is declared. Through the
-/// stack's proxy at its label in front of the configured domain, for a plugin's — the
-/// one way the household reaches it, and nothing where no domain is configured.
+/// stack's proxy, the one way the household reaches it, for a service it fronts: at its
+/// label in front of the configured domain, or at this machine on the port the proxy
+/// publishes for it where no domain is configured, and nothing where it publishes none.
 pub(crate) fn reached(candidate: &Candidate<'_>, place: &Place<'_>) -> Option<Address> {
     match candidate.reached {
         Reached::Port(port) => address(place.named, place.recorded, place.environment, port?),
-        Reached::Proxied(label) => proxied(label, place.domain),
+        Reached::Proxied { label, port } => crate::door::through_proxy(label, port, place),
     }
 }
 
@@ -238,8 +239,8 @@ const UNADDRESSED: &str = " Nothing here can work out an address for this machin
 /// the way it is published.
 pub(crate) const fn unaddressed(door: &Candidate<'_>) -> &'static str {
     match door.reached {
-        Reached::Port(_) => UNADDRESSED,
-        Reached::Proxied(_) => UNPROXIED,
+        Reached::Port(_) | Reached::Proxied { port: Some(_), .. } => UNADDRESSED,
+        Reached::Proxied { port: None, .. } => UNPROXIED,
     }
 }
 
@@ -347,8 +348,8 @@ fn unreached(candidate: &Candidate<'_>, facing: Facing) -> &'static str {
     }
     match candidate.reached {
         Reached::Port(None) => NO_PORT,
-        Reached::Port(Some(_)) => UNADDRESSED.trim_start(),
-        Reached::Proxied(_) => UNPROXIED.trim_start(),
+        Reached::Port(Some(_)) | Reached::Proxied { port: Some(_), .. } => UNADDRESSED.trim_start(),
+        Reached::Proxied { port: None, .. } => UNPROXIED.trim_start(),
     }
 }
 

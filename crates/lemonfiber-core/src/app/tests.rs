@@ -23,6 +23,7 @@ use crate::test_support::{
     a_context, media, nowhere, refused, spoke, Recording, Reporting, Scripted,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::stack::LIBRARY;
 use std::time::Duration;
 
 fn ctx(scripted: Result<Output, Failure>) -> Ctx {
@@ -190,18 +191,6 @@ fn watching(engine: Reporting) -> Ctx {
         // real network. Keeps the doctor tests self-contained and offline.
         .with_http(Fake::silent())
 }
-
-/// Everything the `library` form declares.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
 
 /// The status a survey produced, as pairs of service and state.
 fn stated(outcome: Result<Outcome, Box<super::Problem>>) -> Option<Vec<(String, ServiceState)>> {

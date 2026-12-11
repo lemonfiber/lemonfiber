@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::stream::guard;
 use lemonfiber_manifest::{Bind, HealthKind, Service};
 use lemonfiber_ports::service::{Entry, Group, PageWidget, Panels};
@@ -40,6 +41,9 @@ struct Listing<'a> {
     /// port is published on this machine and nowhere else, or nowhere, as for a service
     /// declaring egress.
     proxied: Option<&'a str>,
+    /// The port the stack's proxy publishes on the household network in its place, where
+    /// it declares egress.
+    lan: Option<u16>,
     /// The path it answers over HTTP to say it is up.
     health: Option<&'a str>,
 }
@@ -67,6 +71,7 @@ impl<'a> Listing<'a> {
                 .egress
                 .as_ref()
                 .and(lemonfiber_plugin::refusing::shipped_label(&service.id)),
+            lan: crate::plugin::stack_lan(service),
             health: service
                 .health
                 .as_ref()
@@ -94,6 +99,7 @@ impl<'a> Listing<'a> {
                 Some(Reached::Household { hostname, .. }) if placed.egressed() => Some(hostname),
                 _ => None,
             },
+            lan: placed.lan(),
             health: placed.health.as_deref(),
         }
     }
@@ -120,6 +126,7 @@ pub(crate) fn panels(
         .chain(placed.iter().map(|one| Listing::placed(one)))
         .collect();
     let guarded = guarded(fillers, &listings);
+    let proxy = fillers.filling(front::CAPABILITY).is_some();
     let mut groups: Vec<Group> = Vec::new();
     let mut hosts: BTreeSet<String> = BTreeSet::new();
     for listing in &listings {
@@ -130,7 +137,7 @@ pub(crate) fn panels(
             Some((media, guard)) if media == listing.id => guard,
             _ => listing,
         };
-        let Some(link) = link(place, reached) else {
+        let Some(link) = link(place, reached, proxy) else {
             continue;
         };
         let checked = checked(fillers.service(listing.id), listing.health);
@@ -184,14 +191,15 @@ fn guarded<'b, 'a>(
     Some((media.id, guard))
 }
 
-/// Where a browser goes for `listing`: its name through the stack's proxy for a proxied
-/// service, the address the household is handed for another household service, and this
-/// machine on its port for an operator surface or where neither can be worked out; nothing
-/// where it is published nowhere and no name reaches it.
-fn link(place: &Place<'_>, listing: &Listing<'_>) -> Option<String> {
+/// Where a browser goes for `listing`: through the stack's proxy for a proxied service,
+/// by its name or, where the stack runs a `proxy`, at the port it publishes for it, the
+/// address the household is handed for another household service, and this machine on its
+/// port for an operator surface or where neither can be worked out; nothing where it is
+/// published nowhere and nothing reaches it.
+fn link(place: &Place<'_>, listing: &Listing<'_>, proxy: bool) -> Option<String> {
     if let Some(address) = listing
         .proxied
-        .and_then(|label| crate::door::proxied(label, place.domain))
+        .and_then(|label| crate::door::through_proxy(label, listing.lan.filter(|_| proxy), place))
     {
         return Some(address.url);
     }

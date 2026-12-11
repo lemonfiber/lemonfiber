@@ -426,3 +426,24 @@ async fn a_list_the_media_server_refuses_is_reported_and_no_single_origin_asked_
     );
     assert!(media::served(&http.requests(), "allow_only").is_empty());
 }
+
+/// Where no domain is recorded, the request service the stack's proxy alone publishes is
+/// the front door at this machine on the port the proxy publishes for it, and that is the
+/// origin the list names.
+#[tokio::test]
+async fn a_door_only_the_proxy_publishes_is_named_at_the_proxy_port_with_no_domain() {
+    let http = serving(OPEN, true);
+    let ctx = unmoved_ctx("cors-proxy-port", true, http.clone());
+    crate::test_support::adapted::parts_recorded(&ctx);
+    let fillers = fillers_beside(
+        stack(),
+        &crate::test_support::adapted::installed_parts(),
+        stack_root(),
+    );
+
+    let wiring =
+        super::super::cors::seed_cors(&ctx, &stack(), &fillers, served(&stack()).as_ref()).await;
+
+    assert_eq!(wiring.map(|one| one.state), Some(State::Wired));
+    assert_eq!(written(&http), vec!["http://192.168.1.20:5055".to_owned()]);
+}

@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::container::{choices, earlier};
 use crate::{Date, Manifest, Protocol, Removed, Service};
 
+mod proxied;
 mod wiring;
 
 /// Tags that move under you. A pin meaning "whatever is newest" is not a pin.
@@ -103,6 +104,7 @@ pub fn validate(manifest: &Manifest, today: Date) -> Vec<Violation> {
     check_forms(manifest, &profiles, &mut found);
     check_services(manifest, &profiles, today, &mut found);
     check_ports(manifest, &mut found);
+    proxied::check(manifest, &mut found);
     check_removed(manifest, &mut found);
     wiring::check(manifest, &mut found);
     found

@@ -11,6 +11,10 @@
 //! on the household network. The record cannot carry a hostname for one in the first
 //! place, so there is nothing here to refuse. Nor is a route ever made to the port a
 //! service speaks its contracts on.
+//!
+//! **A service declaring egress is also answered on its port.** It publishes nothing
+//! itself, so its route carries the port it declares as the one the proxy answers it on
+//! by no name, and the proxy publishes that port on the household network in its place.
 
 use lemonfiber_manifest::container::{exposes, inside, Reach};
 use lemonfiber_manifest::{Bind, Service};
@@ -33,9 +37,34 @@ pub fn stack_routes(services: &[Service], installed: &[Installed], domain: &str)
                 name: format!("{label}.{domain}"),
                 host: service.id.clone(),
                 port: inside(service.port?, service.listens),
-                lan: None,
+                lan: stack_lan(service),
             })
         })
+        .collect()
+}
+
+/// The port the stack's proxy publishes on the household network in place of the stack's
+/// own `service`, where it declares egress and the household reaches it.
+#[must_use]
+pub fn stack_lan(service: &Service) -> Option<u16> {
+    service.port.filter(|_| service.proxied_alone())
+}
+
+/// Every port the stack's proxy publishes on the household network in place of a service
+/// of the stack's own `services` none of `installed` moved in place of, or of `installed`,
+/// in the order they are declared.
+#[must_use]
+pub fn lan_ports(services: &[Service], installed: &[Installed]) -> Vec<u16> {
+    services
+        .iter()
+        .filter(|service| !crate::project::moved_in_place(installed, &service.id))
+        .filter_map(stack_lan)
+        .chain(
+            installed
+                .iter()
+                .flat_map(|plugin| &plugin.services)
+                .filter_map(super::Placed::lan),
+        )
         .collect()
 }
 
@@ -58,7 +87,7 @@ pub fn routes(installed: &[Installed], domain: &str) -> Vec<Route> {
                 name: format!("{hostname}.{domain}"),
                 host: placed.service.clone(),
                 port: at,
-                lan: None,
+                lan: placed.lan(),
             })
         })
         .collect()

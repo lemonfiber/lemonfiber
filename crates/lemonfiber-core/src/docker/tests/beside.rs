@@ -5,18 +5,7 @@ use crate::config::Protocols;
 use crate::docker::{survey_beside, undeclared_beside, Halted, State};
 use crate::plugin::Profiled;
 use crate::ports::docker::{Health, Lifecycle};
-
-/// The services the stack's `library` form brings.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
+use lemonfiber_fixtures::stack::LIBRARY;
 
 /// A service of a plugin the bundle installs, in the stack profile `profile`.
 fn beside(id: &str, profile: &str) -> Profiled {

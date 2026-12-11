@@ -13,6 +13,19 @@ use std::path::Path;
 use lemonfiber_manifest::assembly::{split, ROOT, SERVICES};
 use toml::{Table, Value};
 
+/// Every service the carried stack's `library` form runs.
+pub const LIBRARY: [&str; 9] = [
+    "jellyfin",
+    "door",
+    "seerr",
+    "request-gate",
+    "decline",
+    "calibre-web-automated",
+    "audiobookshelf",
+    "navidrome",
+    "caddy",
+];
+
 /// The carried stack's service `id` as its manifest pins it, or nothing where the
 /// stack does not declare it.
 #[must_use]

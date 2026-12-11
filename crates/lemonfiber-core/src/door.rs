@@ -38,7 +38,9 @@ use lemonfiber_manifest::{Bind, Service};
 
 use crate::plugin::{Installed, Placed};
 
-pub use address::{address, proxied, publishes_a_name, Address, Place, ONLY_HERE};
+pub use address::{
+    address, named_domain, proxied, publishes_a_name, through_proxy, Address, Place, ONLY_HERE,
+};
 pub use chosen::{chosen, Chosen, Refusal, KEPT};
 pub use reaching::Reaches;
 pub(crate) use reaching::{reaches, whence, Whence};
@@ -233,8 +235,14 @@ fn served(media: &[String]) -> Facing {
 pub enum Reached<'a> {
     /// At this machine, on the port the stack publishes it on, where it publishes one.
     Port(Option<u16>),
-    /// Through the stack's proxy, at this one label in front of the operator's domain.
-    Proxied(&'a str),
+    /// Through the stack's proxy: at this label in front of the operator's domain, and at
+    /// the port the proxy publishes on the household network in its place, where it does.
+    Proxied {
+        /// The label in front of the operator's domain.
+        label: &'a str,
+        /// The port the proxy publishes for it, where the stack runs a proxy that does.
+        port: Option<u16>,
+    },
 }
 
 /// One service the household might be sent to, the stack's or an installed plugin's.
@@ -263,6 +271,7 @@ pub fn candidates<'a>(
     installed: &'a [Installed],
     fillers: &crate::wiring::Fillers,
 ) -> Vec<Candidate<'a>> {
+    let proxy = fillers.filling(front::CAPABILITY).is_some();
     let bundled = services
         .iter()
         .filter(|service| !crate::project::moved_in_place(installed, &service.id))
@@ -280,7 +289,10 @@ pub fn candidates<'a>(
                 &service.egress,
                 lemonfiber_plugin::refusing::shipped_label(&service.id),
             ) {
-                (Some(_), Some(label)) => Reached::Proxied(label),
+                (Some(_), Some(label)) => Reached::Proxied {
+                    label,
+                    port: crate::plugin::stack_lan(service).filter(|_| proxy),
+                },
                 (Some(_), None) => Reached::Port(None),
                 (None, _) => Reached::Port(service.port),
             },
@@ -306,9 +318,14 @@ pub fn candidates<'a>(
                 {
                     Reached::Port(Some(port))
                 }
-                (_, Some(reached)) => reached
-                    .hostname()
-                    .map_or(Reached::Port(None), Reached::Proxied),
+                (_, Some(reached)) => {
+                    reached
+                        .hostname()
+                        .map_or(Reached::Port(None), |label| Reached::Proxied {
+                            label,
+                            port: placed.lan().filter(|_| proxy),
+                        })
+                }
                 (_, None) => Reached::Port(None),
             },
         })

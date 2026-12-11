@@ -423,7 +423,7 @@ fn with_no_proxy_in_front_or_a_register_that_will_not_read_a_browser_has_no_addr
     let mut unproxied = bundled("no-proxy", Some("home.lan"));
     let carried = Box::leak(Box::new(crate::stack::Carried {
         manifest: Box::leak(
-            lemonfiber_fixtures::stack::assembled_without(&["caddy"]).into_boxed_str(),
+            lemonfiber_fixtures::stack::assembled_without(&["caddy", "seerr"]).into_boxed_str(),
         ),
         files: crate::stack::BUNDLED.files,
     }));

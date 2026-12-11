@@ -18,19 +18,8 @@ use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
+use lemonfiber_fixtures::stack::LIBRARY;
 use lemonfiber_fixtures::support::Reporting;
-
-/// Everything the `library` form declares.
-const LIBRARY: [&str; 8] = [
-    "jellyfin",
-    "door",
-    "seerr",
-    "request-gate",
-    "decline",
-    "calibre-web-automated",
-    "audiobookshelf",
-    "navidrome",
-];
 
 /// The budget a start is given, which is what these waits elapse.
 const PATIENCE: Duration = Duration::from_secs(180);
@@ -117,8 +106,8 @@ async fn the_first_line_arrives_seconds_in_rather_than_minutes_in() {
     assert_eq!(
         said.first().map(String::as_str),
         Some(
-            "Still starting: audiobookshelf, calibre-web-automated, decline, door, jellyfin, \
-             navidrome, request-gate, seerr — 5 seconds so far, of 180."
+            "Still starting: audiobookshelf, caddy, calibre-web-automated, decline, door, \
+             jellyfin, navidrome, request-gate, seerr — 5 seconds so far, of 180."
         )
     );
 }

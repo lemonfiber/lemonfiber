@@ -23,4 +23,5 @@ requirement = [
   { id = "B1-R19", state = "done", evidence = ["crates/lemonfiber-core/src/docker.rs", "crates/lemonfiber-core/src/app/engine/status.rs"] },
   { id = "B1-R20", state = "done", evidence = ["crates/lemonfiber-core/src/docker.rs", "crates/lemonfiber-core/src/app/engine/status.rs"] },
   { id = "B1-R21", state = "done", evidence = ["crates/lemonfiber-core/src/stack/closure.rs", "crates/lemonfiber-core/src/app/engine/preview.rs"] },
+  { id = "B1-R22", state = "done", evidence = ["crates/lemonfiber-manifest/src/validate/proxied.rs", "crates/lemonfiber-manifest/src/validate/proxied/tests.rs::every_form_running_a_service_only_the_proxy_reaches_runs_the_proxy_too", "crates/lemonfiber-manifest/src/validate/proxied/tests.rs::a_form_running_a_service_only_the_proxy_reaches_without_the_proxy_is_refused", "crates/lemonfiber-manifest/src/validate/proxied/tests.rs::a_service_only_the_proxy_reaches_with_nothing_providing_the_proxy_is_refused"] },
 ]

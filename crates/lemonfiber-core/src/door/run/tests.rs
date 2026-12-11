@@ -233,7 +233,7 @@ async fn a_machine_nothing_can_address_is_told_what_to_set() {
         report.as_ref().and_then(|report| report.address.clone()),
         None
     );
-    assert!(report.is_some_and(|report| report.meaning.contains(super::UNPROXIED.trim())));
+    assert!(report.is_some_and(|report| report.meaning.contains(UNADDRESSED.trim())));
 }
 
 #[tokio::test]
@@ -494,7 +494,7 @@ async fn a_door_with_no_address_is_not_reported_as_established() {
     // And what is said still carries the one thing that fixes it.
     assert!(report
         .as_ref()
-        .is_some_and(|report| report.meaning.contains(super::UNPROXIED.trim())));
+        .is_some_and(|report| report.meaning.contains(UNADDRESSED.trim())));
 }
 
 #[test]
@@ -729,8 +729,18 @@ fn a_service_beside_the_door_says_why_it_has_no_address() {
             UNADDRESSED.trim_start(),
         ),
         (
-            crate::door::Reached::Proxied("watch"),
+            crate::door::Reached::Proxied {
+                label: "watch",
+                port: None,
+            },
             super::UNPROXIED.trim_start(),
+        ),
+        (
+            crate::door::Reached::Proxied {
+                label: "watch",
+                port: Some(8096),
+            },
+            UNADDRESSED.trim_start(),
         ),
     ] {
         assert_eq!(super::unreached(&candidate(reached), Facing::Watching), why);

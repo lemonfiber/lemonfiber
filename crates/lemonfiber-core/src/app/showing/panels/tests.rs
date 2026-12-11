@@ -395,6 +395,41 @@ fn a_service_declaring_egress_links_through_the_proxy_alone() {
     assert_eq!(link(&place(), &requests), None);
 }
 
+/// Where the stack runs a proxy and no domain is configured, a service declaring egress
+/// links to this machine at the port the proxy publishes for it, the one it declares.
+#[test]
+fn a_service_declaring_egress_links_to_the_proxy_port_where_no_domain_is_configured() {
+    let mut placed = crate::test_support::a_placed("lookup", &[], Some(5056));
+    placed.name = "Lookup".to_owned();
+    placed.reached = Some(Reached::Household {
+        port: 5056,
+        hostname: "lookup".to_owned(),
+        group: None,
+    });
+    placed.fields.egress = Some(lemonfiber_manifest::container::egressed::Egress {
+        hosts: Vec::new(),
+        opens: Vec::new(),
+        read_at: None,
+    });
+    let installed = [crate::test_support::an_installed("lookup", vec![placed])];
+    let stack = carried();
+    let requests = stack
+        .iter()
+        .find(|one| one.id == "seerr")
+        .map(|one| one.name.clone())
+        .unwrap_or_default();
+    let panels = listed(&stack, &installed);
+
+    assert_eq!(
+        entry(&panels, "Lookup").map(|one| one.link.as_str()),
+        Some("http://192.168.1.20:5056")
+    );
+    assert_eq!(
+        entry(&panels, &requests).map(|one| one.link.as_str()),
+        Some("http://192.168.1.20:5055")
+    );
+}
+
 /// The defaults are the stack's answer rather than this module's, so they are held to the
 /// dashboard the stack ships: each is a group there, holding the tier it is the default
 /// for.
