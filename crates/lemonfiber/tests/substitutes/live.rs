@@ -272,6 +272,23 @@ fn providing(plugin: &str, capability: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The service of the bundle's copy of `plugin` that serves the library: the one its
+/// media server's adapter fronts, or that adapter where it fronts none.
+fn serving(plugin: &str) -> Option<String> {
+    let adapter = providing(plugin, lemonfiber_manifest::container::MEDIA_SERVE)?;
+    let fronted =
+        declared(plugin, &adapter, "fronts").and_then(|fronts| fronts.as_str().map(str::to_owned));
+    Some(fronted.unwrap_or(adapter))
+}
+
+/// `door` recorded as the household's front door, as an operator records it.
+fn front_door(core: &Core, door: &str) {
+    step(
+        &core.run(&["config", "set", FRONT_DOOR_KEY, door, "--confirm"], ""),
+        "the front door",
+    );
+}
+
 /// The first address `docker` prints for `args`, of the words it prints.
 fn docker_address(args: &[&str]) -> Option<String> {
     let output = std::process::Command::new("docker")
@@ -538,20 +555,18 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let door = providing(SERVER, lemonfiber_manifest::container::MEDIA_SERVE);
+    let door = serving(SERVER);
     assert!(door.is_some(), "no service of {SERVER} serves the library");
     let door = door?;
-    let addressed: Vec<String> = [
-        (lemonfiber_manifest::container::LAN_HOST, household.as_str()),
-        (FRONT_DOOR_KEY, door.as_str()),
-    ]
-    .into_iter()
-    .chain(settings.iter().copied())
-    .map(|(setting, value)| format!("{setting}={value}"))
-    .collect();
+    let addressed: Vec<String> =
+        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
+            .chain(settings.iter().copied())
+            .map(|(setting, value)| format!("{setting}={value}"))
+            .collect();
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
-    step(&core.agreed(&set), "the household's address and front door");
+    step(&core.agreed(&set), "the household's address");
+    front_door(&core, &door);
     let mut up = vec!["up"];
     up.extend(forms);
     step(&core.approved_installs(&up), "up");
@@ -560,10 +575,7 @@ fn started_with(
         let made = substitution.made(&core);
         assert!(made.is_ok(), "{made:?}");
         if let Some(door) = substitution.serving() {
-            step(
-                &core.agreed(&["settings", "set", &format!("{FRONT_DOOR_KEY}={door}")]),
-                "the front door",
-            );
+            front_door(&core, &door);
         }
     }
     if !substitutions.is_empty() {

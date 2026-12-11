@@ -57,11 +57,10 @@ impl Substitution {
     /// Its service serving the library, where it stands in for the media server.
     #[must_use]
     pub fn serving(&self) -> Option<String> {
-        let serve = lemonfiber_manifest::container::MEDIA_SERVE;
         std::iter::once(&self.capability)
             .chain(&self.also)
-            .any(|capability| capability == serve)
-            .then(|| super::providing(&self.plugin, serve))
+            .any(|capability| capability == lemonfiber_manifest::container::MEDIA_SERVE)
+            .then(|| super::serving(&self.plugin))
             .flatten()
     }
 
