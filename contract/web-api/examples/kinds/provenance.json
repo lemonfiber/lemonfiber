@@ -48,12 +48,12 @@
         "upstream": "https://github.com/crocodilestick/Calibre-Web-Automated"
       },
       {
-        "digest": "sha256:5e646cd56be5460167e9c640ec5d21fa236d71a7ec8cc48f9f0ed0a00d457a78",
+        "digest": "sha256:1dc3bf085fd6d38a151c81a9bc6531d94d2686cf134986c48863ebaa67d196da",
         "id": "decline",
         "image": "ghcr.io/lemonfiber/decline",
         "license": "Hippocratic-3.0",
         "name": "Decline service",
-        "pinned": "0.19.0",
+        "pinned": "0.19.1",
         "upstream": "https://github.com/lemonfiber/lemonfiber-decline"
       },
       {
@@ -102,12 +102,12 @@
         "upstream": "https://github.com/jellyfin/jellyfin"
       },
       {
-        "digest": "sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af",
+        "digest": "sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4",
         "id": "lidarr",
         "image": "lscr.io/linuxserver/lidarr",
         "license": "GPL-3.0-only",
         "name": "Lidarr",
-        "pinned": "3.1.6.5079-ls51",
+        "pinned": "3.1.6.5079-ls52",
         "upstream": "https://github.com/Lidarr/Lidarr"
       },
       {
@@ -165,12 +165,12 @@
         "upstream": "https://github.com/recyclarr/recyclarr"
       },
       {
-        "digest": "sha256:59d4e1caca525ec0a459de9d665f5af1aaff5a404a5852da72794927c2198eef",
+        "digest": "sha256:4974a37401642f443ee664aad25835ef0b6380ea0fea845efe0c4731e6b4d0d5",
         "id": "request-gate",
         "image": "ghcr.io/lemonfiber/request-gate",
         "license": "Hippocratic-3.0",
         "name": "Request gate",
-        "pinned": "0.19.0",
+        "pinned": "0.19.1",
         "upstream": "https://github.com/lemonfiber/lemonfiber-request-gate"
       },
       {

@@ -144,7 +144,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:5e646cd56be5460167e9c640ec5d21fa236d71a7ec8cc48f9f0ed0a00d457a78
+    image: ghcr.io/lemonfiber/decline@sha256:1dc3bf085fd6d38a151c81a9bc6531d94d2686cf134986c48863ebaa67d196da
     profiles:
     - media
     restart: unless-stopped
@@ -308,7 +308,7 @@ services:
     - KILL
     pids_limit: 1024
   lidarr:
-    image: lscr.io/linuxserver/lidarr@sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af
+    image: lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4
     profiles:
     - music
     restart: unless-stopped
@@ -513,7 +513,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:59d4e1caca525ec0a459de9d665f5af1aaff5a404a5852da72794927c2198eef
+    image: ghcr.io/lemonfiber/request-gate@sha256:4974a37401642f443ee664aad25835ef0b6380ea0fea845efe0c4731e6b4d0d5
     profiles:
     - media
     restart: unless-stopped
