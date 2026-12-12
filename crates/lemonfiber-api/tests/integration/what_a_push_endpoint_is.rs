@@ -247,7 +247,38 @@ async fn a_hanging_endpoint_leaves_the_reads_time_unchanged() {
     );
 }
 
-/// A key of any scope is refused at all three routes.
+/// The operator reads the key a browser subscribes with, the same on every read, and a wake
+/// nobody sent has nothing to read.
+#[tokio::test]
+async fn the_key_is_read_and_a_wake_nobody_sent_is_not() {
+    let (router, token) = a_machine("signing");
+    let key = |router| {
+        presented(
+            router,
+            "GET",
+            "/api/push-endpoints/key",
+            &token,
+            Some((HERE, false)),
+        )
+    };
+
+    let first = key(router.clone()).await;
+    let again = key(router.clone()).await;
+    assert_eq!(read(&first.body, "/kind"), "push-key", "{}", first.body);
+    assert_eq!(
+        read(&first.body, "/data/public_key").len(),
+        87,
+        "{}",
+        first.body
+    );
+    assert_eq!(first.body, again.body);
+
+    let unsent = presented(router, "GET", "/api/wakes/w1", &token, Some((HERE, false))).await;
+    assert_eq!(unsent.status, StatusCode::NOT_FOUND, "{}", unsent.body);
+    assert_eq!(code(&unsent), "PUSH-7", "{}", unsent.body);
+}
+
+/// A key of any scope is refused at every route.
 #[tokio::test]
 async fn a_key_may_not_keep_push_endpoints() {
     let keys = crate::what_a_key_admits::keeping_keys("push");
@@ -261,6 +292,8 @@ async fn a_key_may_not_keep_push_endpoints() {
         ("GET", "/api/push-endpoints", "{}"),
         ("POST", "/api/push-endpoints", body.as_str()),
         ("DELETE", "/api/push-endpoints/pixel", "{}"),
+        ("GET", "/api/push-endpoints/key", "{}"),
+        ("GET", "/api/wakes/w1", "{}"),
     ] {
         let (answer, _) = sent(
             router.clone(),

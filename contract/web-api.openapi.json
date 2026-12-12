@@ -15321,6 +15321,19 @@
         ],
         "type": "object"
       },
+      "PushKey": {
+        "description": "The public half of the key pair every wake this stack sends is signed with.",
+        "properties": {
+          "public_key": {
+            "description": "An uncompressed P-256 point, in base64url, as a browser subscribes with it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "type": "object"
+      },
       "QualityOffered": {
         "description": "What a quality choice may be made from, each in the plain terms the command takes it in.",
         "properties": {
@@ -16264,6 +16277,13 @@
           "name": {
             "description": "The name it was registered under.",
             "type": "string"
+          },
+          "note": {
+            "description": "What waking it costs, where it is reached through a push service a browser vendor\nruns.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "registered": {
             "$ref": "#/components/schemas/Instant",
@@ -24863,6 +24883,34 @@
         ],
         "type": "object"
       },
+      "WakeReport": {
+        "description": "What one wake was sent to say.",
+        "properties": {
+          "id": {
+            "description": "The id the wake carried.",
+            "type": "string"
+          },
+          "says": {
+            "description": "What it said, in the words every other delivery of the same news carries.",
+            "type": "string"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was sent."
+          },
+          "title": {
+            "description": "What it was titled with.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "says",
+          "sent"
+        ],
+        "type": "object"
+      },
       "WalkthroughReport": {
         "description": "What a first-content walkthrough did — the whole of it, narrated line by line as it\nhappened and gathered here so the ending can be rendered, serialised and exited on.",
         "properties": {
@@ -26591,6 +26639,9 @@
             "$ref": "#/components/schemas/kind-push-endpoints"
           },
           {
+            "$ref": "#/components/schemas/kind-push-key"
+          },
+          {
             "$ref": "#/components/schemas/kind-quality"
           },
           {
@@ -26706,6 +26757,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-version"
+          },
+          {
+            "$ref": "#/components/schemas/kind-wake"
           },
           {
             "$ref": "#/components/schemas/kind-walkthrough"
@@ -29813,6 +29867,46 @@
         "title": "Envelope",
         "type": "object"
       },
+      "kind-push-key": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PushKey",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "kind-quality": {
         "description": "The wrapper every machine-readable payload arrives in.",
         "properties": {
@@ -31344,6 +31438,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/VersionReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-wake": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WakeReport",
             "description": "The payload."
           },
           "host": {
@@ -38489,6 +38623,33 @@
         }
       }
     },
+    "/api/push-endpoints/key": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-push-key"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/push-endpoints/{name}": {
       "delete": {
         "parameters": [
@@ -39423,6 +39584,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-version"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/wakes/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-wake"
                 }
               }
             },

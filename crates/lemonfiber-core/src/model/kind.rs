@@ -89,6 +89,11 @@ kinds! {
     PUSH_ENDPOINT = "push-endpoint",
     /// Every push endpoint, and what became of a removal.
     PUSH_ENDPOINTS = "push-endpoints",
+    /// The public half of the key every wake is signed with, for a browser to subscribe
+    /// with.
+    PUSH_KEY = "push-key",
+    /// What one wake was sent to say.
+    WAKE = "wake",
     /// What the diagnostic checks found.
     DOCTOR = "doctor",
     /// Work that ended before it finished, and why.

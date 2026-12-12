@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 
-use super::run::{said_as, waiting_at, GONE, HELD_FOR_SECONDS, MOST_OWED, WAITED_FOR};
-use super::{sealing, Kept, Record};
+use super::run::{said_as, waiting_at, GONE, HELD_FOR, MOST_OWED, WAITED_FOR};
+use super::{sealing, vapid, Kept, Record, Said, Saying};
 use crate::alert::Alert;
 use crate::app::Ctx;
 use crate::model::DeliveryOutcome;
@@ -30,20 +30,25 @@ impl Waking {
         let Some(path) = waiting_at(ctx) else {
             return;
         };
-        let carried: BTreeSet<String> = alerts.iter().filter_map(said_as).collect();
+        let browsers = crate::settings::browser_push(ctx);
         let mut owing = Vec::new();
         let written = crate::settings::kept::changed(&path, &mut |kept: &mut Kept| {
-            let new = kept.told.as_ref().map_or(0, |told| {
-                carried.iter().filter(|one| !told.contains(one)).count()
-            });
-            kept.told = Some(carried.iter().cloned().collect());
+            let mut carried = BTreeSet::new();
+            let fresh: Vec<Saying> = alerts
+                .iter()
+                .filter_map(|alert| said_as(alert).map(|said| (said, alert)))
+                .filter(|(said, _)| carried.insert(said.clone()))
+                .filter(|(said, _)| kept.told.as_ref().is_some_and(|told| !told.contains(said)))
+                .map(|(_, alert)| saying(alert))
+                .collect();
+            kept.told = Some(carried.into_iter().collect());
             for one in kept.endpoints.iter_mut().filter(|one| one.owner.is_none()) {
-                one.owed = one.owed.saturating_add(new).min(MOST_OWED);
+                owed(one, &fresh, browsers);
             }
             owing = kept
                 .endpoints
                 .iter()
-                .filter(|one| one.owed > 0)
+                .filter(|one| !one.owing.is_empty())
                 .map(|one| one.name.clone())
                 .collect();
             Ok(())
@@ -76,34 +81,68 @@ impl Waking {
     }
 }
 
+/// What a wake about `alert` says: what every other delivery of it says.
+fn saying(alert: &Alert) -> Saying {
+    Saying {
+        title: crate::notify::sending::titled(alert.notification).to_owned(),
+        says: alert.said(),
+    }
+}
+
+/// Owe `record` what `fresh` says, the newest kept where that is more than it may be owed;
+/// and nothing at all where it is a browser's while browsers are not woken.
+pub(super) fn owed(record: &mut Record, fresh: &[Saying], browsers: bool) {
+    if asleep(record, browsers) {
+        record.owing.clear();
+        return;
+    }
+    record.owing.extend(fresh.iter().cloned());
+    let over = record.owing.len().saturating_sub(MOST_OWED);
+    record.owing.drain(..over);
+}
+
+/// Whether `record` is reached through a browser vendor's push service while browsers are
+/// not woken.
+fn asleep(record: &Record, browsers: bool) -> bool {
+    !browsers && super::is_a_browsers(&record.endpoint)
+}
+
 /// Send `name` everything it is owed, one message at a time, each carrying an id its phone
 /// confirms it by, until its distributor answers that it is gone: the endpoint stays, the
 /// failure shown, until the phone or the operator removes it.
 async fn delivered(ctx: &Ctx, path: &Path, name: &str) {
-    while let Some(record) = next_owed(path, name) {
+    let browsers = crate::settings::browser_push(ctx);
+    while let Some((record, saying)) = next_owed(path, name, browsers) {
         let Some(id) = super::woken::fresh(ctx) else {
             return;
         };
         let (outcome, gone) = woke(ctx, &record, &id).await;
-        super::woken::sent(path, name, &id, &outcome, crate::notify::now(ctx));
+        let said = Said {
+            id,
+            title: saying.title,
+            says: saying.says,
+            at: crate::notify::now(ctx),
+        };
+        super::woken::sent(path, name, &said, &outcome);
         if gone {
             return;
         }
     }
 }
 
-/// `name`'s record, with the message about to be sent no longer owed: nothing where it owes
-/// none, has been removed, or the record cannot be written, so nothing is sent twice.
-fn next_owed(path: &Path, name: &str) -> Option<Record> {
+/// `name`'s record and what the message about to be sent says, no longer owed: nothing
+/// where it owes none, is a browser's while browsers are not woken, has been removed, or the
+/// record cannot be written, so nothing is sent twice.
+fn next_owed(path: &Path, name: &str, browsers: bool) -> Option<(Record, Saying)> {
     let mut next = None;
     let written = crate::settings::kept::changed(path, &mut |kept: &mut Kept| {
         next = kept
             .endpoints
             .iter_mut()
-            .find(|one| one.name == name && one.owed > 0)
+            .find(|one| one.name == name && !one.owing.is_empty() && !asleep(one, browsers))
             .map(|one| {
-                one.owed -= 1;
-                one.clone()
+                let saying = one.owing.remove(0);
+                (one.clone(), saying)
             });
         Ok(())
     });
@@ -125,6 +164,11 @@ async fn woke(ctx: &Ctx, record: &Record, id: &str) -> (DeliveryOutcome, bool) {
         let unreadable = DeliveryOutcome::Failed("its keys cannot be encrypted to".to_owned());
         return (unreadable, false);
     };
+    let Some(signed) = vapid::authorisation(ctx, &record.endpoint, crate::notify::now(ctx)) else {
+        let unsigned =
+            DeliveryOutcome::Failed("this stack's waking key cannot be read or made".to_owned());
+        return (unsigned, false);
+    };
     let request = Request {
         method: Method::Post,
         url: record.endpoint.clone(),
@@ -134,8 +178,9 @@ async fn woke(ctx: &Ctx, record: &Record, id: &str) -> (DeliveryOutcome, bool) {
                 "Content-Type".to_owned(),
                 "application/octet-stream".to_owned(),
             ),
-            ("TTL".to_owned(), HELD_FOR_SECONDS.to_owned()),
+            ("TTL".to_owned(), HELD_FOR.to_string()),
             ("Urgency".to_owned(), "high".to_owned()),
+            ("Authorization".to_owned(), signed),
         ],
         body: None,
         pinned: None,

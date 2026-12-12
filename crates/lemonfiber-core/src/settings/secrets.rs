@@ -16,6 +16,8 @@ pub(crate) struct Secrets {
     held: BTreeMap<String, Kept>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    waking: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,6 +184,26 @@ pub(crate) fn keyed_at(path: &Path, random: &dyn Random) -> Result<Secrets, Fail
         Ok(())
     })?;
     Secrets::at(path)
+}
+
+/// The key pair this stack signs every wake it sends with, as PKCS #8 in base64url, made by
+/// `made` where none is kept yet. It is never a named secret, so nothing lists, reveals or
+/// answers with it.
+///
+/// # Errors
+///
+/// Where the store cannot be read, or the pair made cannot be written into it.
+pub(crate) fn waking_key(
+    path: &Path,
+    made: &dyn Fn() -> Option<String>,
+) -> Result<Option<String>, Failure> {
+    let mut waking = None;
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        secrets.waking = secrets.waking.take().or_else(made);
+        waking.clone_from(&secrets.waking);
+        Ok(())
+    })?;
+    Ok(waking)
 }
 
 pub(crate) struct Keeping<'a> {
