@@ -1,0 +1,12 @@
+{
+  "ARCH-R503": {"feature": "Contract: the web API", "url": "https://lemonfiber.app/docs/spec/architecture/contracts/web-api#requirements"},
+  "C10-R35": {"feature": "Integration keys", "url": "https://lemonfiber.app/docs/spec/functional/features/c-trust/c10-integration-keys#acceptance-criteria"},
+  "OPS-R48": {"feature": "Release staging — the version train", "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements"},
+  "OPS-R85": {"feature": "Release staging — the version train", "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements"},
+  "OPS-R92": {"feature": "Release staging — the version train", "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements"},
+  "OPS-R35": {"feature": "Release staging — the version train", "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements"},
+  "OPS-R86": {"feature": "Releasing", "url": "https://lemonfiber.app/docs/spec/operations/releasing#requirements"},
+  "L1-R1": {"feature": "v1 release engineering", "url": "https://lemonfiber.app/docs/spec/functional/features/l-release/l1-release-engineering#acceptance-criteria"},
+  "ARCH-R521": {"feature": "Contract: `plugin.toml`", "url": "https://lemonfiber.app/docs/spec/architecture/contracts/plugin-manifest#requirements"},
+  "ARCH-R520": {"feature": "Contract: `plugin.toml`", "url": "https://lemonfiber.app/docs/spec/architecture/contracts/plugin-manifest#requirements"}
+}

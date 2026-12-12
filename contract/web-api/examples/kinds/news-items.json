@@ -29,6 +29,10 @@
     ],
     "updates": [
       {
+        "delivers": "The household's library: find, ask for and play, under the member's own limits",
+        "version": "0.19.2"
+      },
+      {
         "delivers": null,
         "version": "0.19.1"
       },

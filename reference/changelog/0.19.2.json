@@ -1,0 +1,25 @@
+{
+  "version": "0.19.2",
+  "tag": "v0.19.2",
+  "released_on": "2026-12-12",
+  "delivers": "The household's library: find, ask for and play, under the member's own limits",
+  "patches": "0.19.0",
+  "carried": null,
+  "withdrawn": null,
+  "user_facing": false,
+  "groups": [
+    {
+      "title": "Maintenance",
+      "entries": [
+        {"summary": "A public key in JSON is base64url, and COSE is a word", "requirements": ["ARCH-R503", "C10-R35"], "reference": "#1529"},
+        {"summary": "Take the shared workflows at v1.0.197", "requirements": ["OPS-R48", "OPS-R85", "OPS-R92"], "reference": "#1543"},
+        {"summary": "The workspace carries 0.19.2, which is what is about to ship", "requirements": ["OPS-R35", "OPS-R86"], "reference": "#1542"},
+        {"summary": "A release builds the binary's own package, not the whole workspace", "requirements": ["L1-R1"], "reference": "#1539"},
+        {"summary": "A failed up names what holds the host's ports", "requirements": ["ARCH-R521"], "reference": "#1541"},
+        {"summary": "The core embeds the plugins released as 0.19.2", "requirements": ["OPS-R86", "ARCH-R520", "ARCH-R521"], "reference": "#1544"}
+      ]
+    }
+  ],
+  "withdraws": {},
+  "withdrawn_requirements": []
+}

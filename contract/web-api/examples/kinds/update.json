@@ -5,25 +5,107 @@
     "changelog": {
       "releases": [
         {
+          "delivers": "The household's library: find, ask for and play, under the member's own limits",
+          "patches": "0.19.0",
+          "released_on": "2026-12-12",
+          "user_facing": false,
+          "version": "0.19.2",
+          "withdrawn": null
+        },
+        {
           "delivers": null,
           "patches": "0.19.0",
           "released_on": null,
           "user_facing": true,
           "version": "0.19.1",
           "withdrawn": null
-        },
-        {
-          "delivers": "Plugins — the calls that configure what one installed, and what they may carry where",
-          "patches": null,
-          "released_on": "2026-11-30",
-          "user_facing": true,
-          "version": "0.18.0",
-          "withdrawn": null
         }
       ],
-      "requirements": {},
-      "running": null,
-      "state": "pending"
+      "requirements": {
+        "ARCH-R503": {
+          "feature": "Contract: the web API",
+          "shipped_in": [
+            "0.19.2"
+          ],
+          "url": "https://lemonfiber.app/docs/spec/architecture/contracts/web-api#requirements",
+          "withdrawn": false
+        },
+        "C10-R35": {
+          "feature": "Integration keys",
+          "shipped_in": [
+            "0.19.2"
+          ],
+          "url": "https://lemonfiber.app/docs/spec/functional/features/c-trust/c10-integration-keys#acceptance-criteria",
+          "withdrawn": false
+        },
+        "OPS-R48": {
+          "feature": "Release staging — the version train",
+          "shipped_in": [
+            "0.19.2",
+            "0.19.1",
+            "0.18.0",
+            "0.17.0",
+            "0.16.0"
+          ],
+          "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements",
+          "withdrawn": false
+        },
+        "OPS-R85": {
+          "feature": "Release staging — the version train",
+          "shipped_in": [
+            "0.19.2",
+            "0.19.1",
+            "0.18.0"
+          ],
+          "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements",
+          "withdrawn": false
+        },
+        "OPS-R92": {
+          "feature": "Release staging — the version train",
+          "shipped_in": [
+            "0.19.2",
+            "0.19.1",
+            "0.18.0"
+          ],
+          "url": "https://lemonfiber.app/docs/spec/operations/staging#requirements",
+          "withdrawn": false
+        }
+      },
+      "running": {
+        "carried": null,
+        "delivers": "The household's library: find, ask for and play, under the member's own limits",
+        "groups": [
+          {
+            "entries": [
+              {
+                "reference": "#1529",
+                "requirements": [
+                  "ARCH-R503",
+                  "C10-R35"
+                ],
+                "summary": "A public key in JSON is base64url, and COSE is a word"
+              },
+              {
+                "reference": "#1543",
+                "requirements": [
+                  "OPS-R48",
+                  "OPS-R85",
+                  "OPS-R92"
+                ],
+                "summary": "Take the shared workflows at v1.0.197"
+              }
+            ],
+            "title": "Maintenance"
+          }
+        ],
+        "patches": "0.19.0",
+        "released_on": "2026-12-12",
+        "tag": "v0.19.2",
+        "user_facing": false,
+        "version": "0.19.2",
+        "withdrawn": null
+      },
+      "state": "current"
     },
     "changes": [],
     "confirmed": false,
