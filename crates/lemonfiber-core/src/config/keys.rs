@@ -229,7 +229,7 @@ pub(crate) const DOMAIN_KEY: &str = "DOMAIN";
 /// prefix. What a name here may be is [`crate::door`]'s to decide and not this
 /// module's: the question is which tier a service is published on, and the answer
 /// belongs where the rest of that reasoning already lives.
-pub const FRONT_DOOR_KEY: &str = "LEMONFIBER_FRONT_DOOR";
+pub(crate) const FRONT_DOOR_KEY: &str = "LEMONFIBER_FRONT_DOOR";
 
 /// The base URL of the indexer the operator gave at setup.
 pub(crate) const INDEXER_URL_KEY: &str = "INDEXER_URL";
