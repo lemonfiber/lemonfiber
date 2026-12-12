@@ -207,6 +207,38 @@ fn step(ran: &self::core::Ran, what: &str) {
     assert!(ran.succeeded, "{what} failed:\n{}", ran.printed);
 }
 
+/// What listens on the host's TCP ports, with the process holding each, and every
+/// container the engine holds, as the commands print them.
+fn ports_held() -> String {
+    const ASKED: [(&str, &[&str]); 2] = [
+        ("sudo", &["-n", "ss", "-ltnpH"]),
+        (
+            "docker",
+            &["ps", "-a", "--format", "{{.Names}} {{.Status}} {{.Ports}}"],
+        ),
+    ];
+    ASKED
+        .iter()
+        .map(|(program, args)| {
+            let line = format!("{program} {}", args.join(" "));
+            std::process::Command::new(program)
+                .args(*args)
+                .output()
+                .map_or_else(
+                    |error| format!("{line}: {error}"),
+                    |out| {
+                        format!(
+                            "{line}:\n{}{}",
+                            String::from_utf8_lossy(&out.stdout),
+                            String::from_utf8_lossy(&out.stderr)
+                        )
+                    },
+                )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Wait until `done`, looking every [`LOOKING`] for at most `within`.
 fn waited(within: Duration, done: impl FnMut() -> bool) -> bool {
     waited_every(within, LOOKING, done)
@@ -541,7 +573,13 @@ fn started_with(
     step(&core.agreed(&set), "the household's address");
     let mut up = vec!["up"];
     up.extend(forms);
-    step(&core.approved_installs(&up), "up");
+    let started = core.approved_installs(&up);
+    assert!(
+        started.succeeded,
+        "up failed:\n{}\nwhat holds the host's ports:\n{}",
+        started.printed,
+        ports_held()
+    );
     step(&core.run(&["seed"], ""), "seed");
     for substitution in substitutions {
         let made = substitution.made(&core);
