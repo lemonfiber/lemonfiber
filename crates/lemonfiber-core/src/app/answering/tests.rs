@@ -313,6 +313,17 @@ fn each_keeping_answers_with_its_own_kind() {
             Command::PushEndpoints(crate::push::run::Asked::List { owner: None }),
             kind::PUSH_ENDPOINTS,
         ),
+        (
+            Command::PushEndpoints(crate::push::run::Asked::Key { owner: None }),
+            kind::PUSH_KEY,
+        ),
+        (
+            Command::PushEndpoints(crate::push::run::Asked::Said {
+                id: "wake".to_owned(),
+                owner: None,
+            }),
+            kind::WAKE,
+        ),
     ];
     for (command, expected) in keeping {
         assert_eq!(

@@ -18,6 +18,17 @@
       },
       {
         "choices": null,
+        "default": "off",
+        "environment": null,
+        "name": "LEMONFIBER_BROWSER_PUSH",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "5",
         "environment": null,
         "name": "LEMONFIBER_COPY_STALLED_MINUTES",

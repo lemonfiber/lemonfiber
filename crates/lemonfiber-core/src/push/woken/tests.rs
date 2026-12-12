@@ -9,7 +9,7 @@ use crate::config::Settings;
 use crate::error::codes::notify::NO_SUCH_WAKE;
 use crate::instant::Instant;
 use crate::model::DeliveryOutcome;
-use crate::push::{Kept, Record};
+use crate::push::{Kept, Record, Said};
 
 fn record(name: &str, owner: Option<&str>) -> Record {
     Record {
@@ -18,12 +18,22 @@ fn record(name: &str, owner: Option<&str>) -> Record {
         p256dh: String::new(),
         auth: String::new(),
         registered: Instant::EPOCH,
-        owed: 0,
+        owing: Vec::new(),
         owner: owner.map(str::to_owned),
         wakes: Vec::new(),
         last: None,
         failures: Vec::new(),
         proven: None,
+        said: Vec::new(),
+    }
+}
+
+fn said(id: &str, at: u64) -> Said {
+    Said {
+        id: id.to_owned(),
+        title: "lemonfiber".to_owned(),
+        says: "Something stopped".to_owned(),
+        at,
     }
 }
 
@@ -60,13 +70,12 @@ fn endpoint(path: &Path, name: &str) -> Option<Record> {
 fn a_wake_taken_waits_for_its_phone_and_one_refused_is_a_failure_kept() {
     let (_ctx, path) = machine("push-wakes-sent");
 
-    sent(&path, "ada-phone", "w1", &DeliveryOutcome::Sent, 10);
+    sent(&path, "ada-phone", &said("w1", 10), &DeliveryOutcome::Sent);
     sent(
         &path,
         "operator",
-        "w2",
+        &said("w2", 11),
         &DeliveryOutcome::Failed("410".to_owned()),
-        11,
     );
 
     let ada = endpoint(&path, "ada-phone");
@@ -86,7 +95,7 @@ fn a_wake_taken_waits_for_its_phone_and_one_refused_is_a_failure_kept() {
 #[test]
 fn only_whoever_registered_the_phone_confirms_its_wake_and_only_once() {
     let (ctx, path) = machine("push-wakes-confirmed");
-    sent(&path, "ada-phone", "w1", &DeliveryOutcome::Sent, 10);
+    sent(&path, "ada-phone", &said("w1", 10), &DeliveryOutcome::Sent);
 
     let stranger = confirmed(&ctx, "ada-phone", "w1", Some("bo"));
     let operator = confirmed(&ctx, "ada-phone", "w1", None);
@@ -114,7 +123,7 @@ fn a_wake_to_a_phone_no_longer_registered_is_written_nowhere() {
     let (_ctx, path) = machine("push-wakes-gone");
     let before = std::fs::read_to_string(&path).unwrap_or_default();
 
-    sent(&path, "pixel", "w1", &DeliveryOutcome::Sent, 10);
+    sent(&path, "pixel", &said("w1", 10), &DeliveryOutcome::Sent);
 
     assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), before);
 }
@@ -122,7 +131,7 @@ fn a_wake_to_a_phone_no_longer_registered_is_written_nowhere() {
 #[test]
 fn a_rehearsed_confirmation_keeps_nothing_and_an_unreadable_record_refuses_one() {
     let (ctx, path) = machine("push-wakes-rehearsed");
-    sent(&path, "ada-phone", "w1", &DeliveryOutcome::Sent, 10);
+    sent(&path, "ada-phone", &said("w1", 10), &DeliveryOutcome::Sent);
 
     let rehearsed = confirmed(&ctx.clone().rehearsing(), "ada-phone", "w1", Some("ada"));
 

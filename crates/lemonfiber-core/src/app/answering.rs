@@ -96,6 +96,8 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::DeviceKeys(crate::device_keys::run::Asked::List) => &[kind::DEVICE_KEYS],
         Command::DeviceKeys(crate::device_keys::run::Asked::Register { .. }) => &[kind::DEVICE_KEY],
         Command::PushEndpoints(crate::push::run::Asked::List { .. }) => &[kind::PUSH_ENDPOINTS],
+        Command::PushEndpoints(crate::push::run::Asked::Key { .. }) => &[kind::PUSH_KEY],
+        Command::PushEndpoints(crate::push::run::Asked::Said { .. }) => &[kind::WAKE],
         Command::Logs(_) => &[kind::LOGS],
         Command::InFlight { .. } => &[kind::IN_FLIGHT],
         Command::Served(_) | Command::Serving => &[kind::SERVED],

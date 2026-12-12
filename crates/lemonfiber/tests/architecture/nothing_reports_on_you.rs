@@ -118,7 +118,9 @@ const NAMED: &[(&str, Reach, &str)] = &[
         "lemonfiber.app",
         Reach::Printed,
         "where the reference for an error code lives, printed beside the code so somebody \
-         reading a failure can go and look it up themselves",
+         reading a failure can go and look it up themselves; and the sender every wake's \
+         signature names, the same on every stack so it names no household, an identifier \
+         inside the signed token a push service reads that nothing fetches",
     ),
     (
         "schemas.microsoft.com",

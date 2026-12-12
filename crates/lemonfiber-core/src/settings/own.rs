@@ -68,6 +68,18 @@ pub(crate) const QUALITY_PRUNE: &str = "LEMONFIBER_QUALITY_PRUNE";
 /// Whether a quality sync prunes where nothing is recorded.
 pub(crate) const DEFAULT_QUALITY_PRUNE: bool = false;
 
+/// Whether a browser may be woken through its vendor's push service.
+pub(crate) const BROWSER_PUSH: &str = "LEMONFIBER_BROWSER_PUSH";
+
+/// Whether a browser may be woken where nothing is recorded.
+pub(crate) const DEFAULT_BROWSER_PUSH: bool = false;
+
+/// What switching browser waking on costs, said beside the change and every registration
+/// it lets through.
+pub(crate) const BROWSER_PUSH_NOTE: &str = "A wake sent to a browser goes through its vendor's \
+    push service, so it leaves the self-hosted posture through that vendor: the vendor learns \
+    when this stack woke the browser, never what it said.";
+
 /// The household's subtitle language profile: ISO 639-1 codes, comma-separated, in
 /// preference order.
 pub(crate) const SUBTITLE_LANGUAGES: &str = "LEMONFIBER_SUBTITLE_LANGUAGES";
@@ -138,7 +150,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 16] = [
+pub(crate) const CORE: [(&str, Unset); 17] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
     (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
@@ -147,6 +159,7 @@ pub(crate) const CORE: [(&str, Unset); 16] = [
     (CODE_COUNTS[2].0, Unset::Number(CODE_COUNTS[2].3)),
     (CODES_BY_ADDRESS, Unset::Switch(DEFAULT_BY_ADDRESS)),
     (QUALITY_PRUNE, Unset::Switch(DEFAULT_QUALITY_PRUNE)),
+    (BROWSER_PUSH, Unset::Switch(DEFAULT_BROWSER_PUSH)),
     (SUBTITLE_LANGUAGES, Unset::Nothing),
     (SUBTITLE_PROVIDERS, Unset::Nothing),
     (SUBTITLE_SETTLE.0, Unset::Number(SUBTITLE_SETTLE.3)),
@@ -206,7 +219,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if let Some(counted) = CODE_COUNTS.iter().find(|(counted, ..)| *counted == name) {
         return code_count(counted, value).err();
     }
-    if name == CODES_BY_ADDRESS || name == QUALITY_PRUNE {
+    if [CODES_BY_ADDRESS, QUALITY_PRUNE, BROWSER_PUSH].contains(&name) {
         return switched(name, value).err();
     }
     if name == BACKUP_LIMIT {

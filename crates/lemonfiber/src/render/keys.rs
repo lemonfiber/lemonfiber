@@ -4,6 +4,7 @@
 //! The secret comes first and once, because it is the one thing on the screen that is
 //! never shown again: everything under it is how to use it and what to know.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, State};
 
 use super::{qr, Lines};
@@ -184,11 +185,40 @@ pub(super) fn pushed(report: &lemonfiber_core::push::Registered) -> Lines {
             report.name
         )
     });
+    if let Some(note) = report.note.as_deref() {
+        lines.put(note);
+    }
+    lines
+}
+
+/// The endpoints woken, the key a browser subscribes with, or what a wake said.
+pub(super) fn waking(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::PushEndpoints(report) => pushes(report),
+        Outcome::PushKey(report) => push_key(report),
+        Outcome::Wake(report) => wake(report),
+        _ => Lines::default(),
+    }
+}
+
+/// The public half of the key every wake is signed with.
+fn push_key(report: &lemonfiber_core::push::PushKey) -> Lines {
+    let mut lines = Lines::default();
+    lines.put("Every wake this stack sends is signed with the key a browser subscribes with:");
+    lines.put(format!("  {}", report.public_key));
+    lines
+}
+
+/// What one wake was sent to say.
+fn wake(report: &lemonfiber_core::push::Wake) -> Lines {
+    let mut lines = Lines::default();
+    lines.put(format!("{}: {}", report.title, report.says));
+    lines.put(format!("  sent {}", report.sent.said()));
     lines
 }
 
 /// Every push endpoint, and what became of a removal.
-pub(super) fn pushes(report: &lemonfiber_core::push::Listing) -> Lines {
+fn pushes(report: &lemonfiber_core::push::Listing) -> Lines {
     let mut lines = Lines::default();
     if let Some(name) = report.removed.as_deref() {
         lines.put(if report.rehearsed {

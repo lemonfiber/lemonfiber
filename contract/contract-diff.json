@@ -4,9 +4,11 @@
     "added": [
       "approval",
       "automations",
+      "push-key",
       "subtitle-flag",
       "subtitle-languages",
-      "subtitles"
+      "subtitles",
+      "wake"
     ],
     "removed": [],
     "changed": []
@@ -27,6 +29,7 @@
       "ProfileLimit",
       "Proof",
       "ProofState",
+      "PushKey",
       "QualitySync",
       "Room",
       "ScoreChange",
@@ -48,7 +51,8 @@
       "SyncApplied",
       "SyncDiff",
       "SyncState",
-      "UnfoundSubtitle"
+      "UnfoundSubtitle",
+      "WakeReport"
     ],
     "removed": [],
     "changed": [
@@ -61,6 +65,7 @@
       "PluginPlaced",
       "Provider",
       "QualityReport",
+      "RegisteredPushEndpoint",
       "Role",
       "Schedule",
       "ServiceFields",
@@ -119,11 +124,15 @@
       "PLUGIN-54",
       "PLUGIN-55",
       "PLUGIN-56",
+      "PUSH-6",
+      "PUSH-7",
       "READ-17",
       "STACK-18"
     ],
     "removed": [],
-    "changed": []
+    "changed": [
+      "PUSH-3"
+    ]
   },
   "events": {
     "added": [],

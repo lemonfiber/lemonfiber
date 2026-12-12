@@ -15,6 +15,13 @@
       "description": "The name it was registered under.",
       "type": "string"
     },
+    "note": {
+      "description": "What waking it costs, where it is reached through a push service a browser vendor\nruns.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "registered": {
       "description": "When it was registered.",
       "$ref": "Instant.json"

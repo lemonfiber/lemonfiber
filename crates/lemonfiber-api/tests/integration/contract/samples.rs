@@ -441,7 +441,17 @@ fn keeping() -> Vec<Outcome> {
             host: "push.example".to_owned(),
             fingerprint: "f7a263f8786e9f95".to_owned(),
             registered: lemonfiber_core::instant::Instant::from_seconds(1_762_473_600),
+            note: Some("A wake sent to a browser leaves the self-hosted posture.".to_owned()),
             rehearsed: false,
+        }),
+        Outcome::PushKey(lemonfiber_core::push::PushKey {
+            public_key: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U".to_owned(),
+        }),
+        Outcome::Wake(lemonfiber_core::push::Wake {
+            id: "c2VudC10by1hLXBob25l".to_owned(),
+            title: "lemonfiber".to_owned(),
+            says: "Sonarr stopped answering".to_owned(),
+            sent: lemonfiber_core::instant::Instant::from_seconds(1_762_473_600),
         }),
         Outcome::PushEndpoints(lemonfiber_core::push::Listing {
             endpoints: vec![lemonfiber_core::push::Listed {

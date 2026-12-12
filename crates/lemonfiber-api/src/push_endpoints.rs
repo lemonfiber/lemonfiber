@@ -1,9 +1,10 @@
-//! Registering, listing and removing the phones that asked to be woken.
+//! Registering, listing and removing the phones and browsers that asked to be woken, the
+//! key a browser subscribes with, and what each wake was sent to say.
 //!
-//! **The operator's, and each member's own.** The operator's phones are told when the
-//! stack speaks; a member session registers, lists and removes only its own phone, which is
-//! told only that something they asked for is ready. A key of any scope is refused at all
-//! three routes.
+//! **The operator's, and each member's own.** The operator's endpoints are told when the
+//! stack speaks; a member session registers, lists and removes only its own, which is told
+//! only that something they asked for is ready, and reads back only what its own were sent.
+//! A key of any scope is refused at every route.
 //!
 //! **A registration carries a secret**, so it takes the connection a key may cross.
 
@@ -28,6 +29,12 @@ pub const PUSH_ENDPOINTS: &str = "/api/push-endpoints";
 
 /// Where one push endpoint is removed, by its name.
 pub const A_PUSH_ENDPOINT: &str = "/api/push-endpoints/{name}";
+
+/// Where the public half of the key every wake is signed with is read.
+pub const PUSH_KEY: &str = "/api/push-endpoints/key";
+
+/// Where what one wake was sent to say is read, by the id it carried.
+pub const A_WAKE: &str = "/api/wakes/{id}";
 
 /// What a registration is asked with.
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -58,7 +65,7 @@ pub(crate) fn body() -> (&'static str, schemars::Schema) {
     (PUSH_ENDPOINTS, schemars::schema_for!(Registering))
 }
 
-/// The three routes push endpoints are kept through, each answering as the command it
+/// The routes push endpoints are kept and read through, each answering as the command it
 /// reaches does.
 #[must_use]
 pub fn routes() -> Serves<Serving> {
@@ -87,12 +94,44 @@ pub fn routes() -> Serves<Serving> {
             answered(registering),
         )
         .delete(A_PUSH_ENDPOINT, removed, Taking::Body, answered(removing))
+        .get(PUSH_KEY, key, answered(Asked::Key { owner: None }))
+        .get(
+            A_WAKE,
+            wake,
+            answered(Asked::Said {
+                id: String::new(),
+                owner: None,
+            }),
+        )
 }
 
 /// Every push endpoint.
 async fn listed(State(serving): State<Serving>, caller: Caller) -> Response {
     match owner(&caller) {
         Ok(owner) => carried_out(&serving.ctx, Command::PushEndpoints(Asked::List { owner })).await,
+        Err(refused) => *refused,
+    }
+}
+
+/// The public half of the key every wake is signed with: the operator's, and a member's
+/// while browsers are woken.
+async fn key(State(serving): State<Serving>, caller: Caller) -> Response {
+    match owner(&caller) {
+        Ok(owner) => carried_out(&serving.ctx, Command::PushEndpoints(Asked::Key { owner })).await,
+        Err(refused) => *refused,
+    }
+}
+
+/// What one wake was sent to say, to the session that registered the endpoint it woke.
+async fn wake(State(serving): State<Serving>, caller: Caller, Path(id): Path<String>) -> Response {
+    match owner(&caller) {
+        Ok(owner) => {
+            carried_out(
+                &serving.ctx,
+                Command::PushEndpoints(Asked::Said { id, owner }),
+            )
+            .await
+        }
         Err(refused) => *refused,
     }
 }
@@ -152,7 +191,8 @@ pub(crate) fn owner(caller: &Caller) -> Result<Option<String>, Box<Response>> {
         Caller::Operator | Caller::Machine => Ok(None),
         Caller::Member(id) => Ok(Some(id.clone())),
         Caller::Key(_) => Err(Box::new(Refusal::NotForAKey.saying(
-            "A key may not register, list or remove push endpoints, whatever its scope.",
+            "A key may not register, list, remove or read push endpoints or what they were \
+             sent, whatever its scope.",
         ))),
     }
 }
