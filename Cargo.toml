@@ -240,6 +240,7 @@ install-path = "CARGO_HOME"
 # Whether to install an updater program
 install-updater = false
 precise-builds = true
+pr-run-mode = "upload"
 
 # The profile that 'dist' will build with
 # Debug information is line tables and nothing more.
