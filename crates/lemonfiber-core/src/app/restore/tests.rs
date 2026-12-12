@@ -634,6 +634,7 @@ fn holding_a_device_key(named: &str, root: &str, vault: &Arc<FakeArchive>) -> (C
             under: credential.fingerprint(),
             used: None,
             revoked: None,
+            browser: None,
         });
         Ok(())
     });

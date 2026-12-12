@@ -27,6 +27,10 @@ fn a_key_is_left_standing_and_named() {
             "the push endpoint ha",
         ),
         (
+            Action::KeepMetadata { serial: 92 },
+            "the authenticator metadata numbered 92",
+        ),
+        (
             Action::LetIn {
                 member: "Ada".to_owned(),
             },

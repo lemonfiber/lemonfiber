@@ -176,6 +176,16 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::device_keys,
     },
     Entry {
+        accessor: "device_key_metadata",
+        what: "the authenticator metadata you imported",
+        why: "The file the FIDO Alliance's Metadata Service publishes, as you downloaded it: \
+              which security keys and platform authenticators there are, where each keeps \
+              its keys, and the roots that vouch for them. A browser's key is read against \
+              it, and nothing is fetched to refresh it.",
+        secret: false,
+        at: Paths::device_key_metadata,
+    },
+    Entry {
         accessor: "push_endpoints",
         what: "the phones that asked to be woken",
         why: "The address each phone's distributor gave, the keys a message is encrypted to, \

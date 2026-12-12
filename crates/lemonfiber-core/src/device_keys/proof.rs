@@ -54,13 +54,19 @@ impl Mint<'_> {
     /// whose parts holds one is proved by nothing.
     #[must_use]
     pub fn proved(&self, challenge: &str, signature: &str, key: &PublicKey) -> bool {
-        let one_line = [challenge, self.name, self.scope, self.purpose]
-            .iter()
-            .all(|part| !part.contains(LINE_END));
         let Some(signature) = decoded(signature) else {
             return false;
         };
-        one_line && key.signed(self.signed(challenge).as_bytes(), &signature)
+        self.one_line(challenge) && key.signed(self.signed(challenge).as_bytes(), &signature)
+    }
+
+    /// Whether `challenge` and every part of this mint hold no line end, which would let
+    /// one text read as another.
+    #[must_use]
+    pub fn one_line(&self, challenge: &str) -> bool {
+        [challenge, self.name, self.scope, self.purpose]
+            .iter()
+            .all(|part| !part.contains(LINE_END))
     }
 }
 

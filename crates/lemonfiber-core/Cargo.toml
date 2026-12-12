@@ -7,6 +7,12 @@ edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
+[features]
+# `device_keys::run::import_under`, for the contract's examples, which import authenticator
+# metadata signed under a root of their own. Taken only by the examples, so shipped code
+# imports under the root the build ships.
+testing = []
+
 [dependencies]
 lemonfiber-conformance = { workspace = true }
 lemonfiber-contract = { workspace = true }

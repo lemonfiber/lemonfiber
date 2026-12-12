@@ -556,6 +556,10 @@ fn a_device_key_put_back_is_said_by_its_name() {
                 member: "Ada".to_owned(),
             },
         },
+        Undo {
+            target: "authenticator-metadata".to_owned(),
+            action: Action::KeepMetadata { serial: 3 },
+        },
     ];
     let said = reversed(&putting_back(undos, Vec::new())).text();
     assert!(said.contains("the device key pixel revoked"), "{said}");
@@ -566,6 +570,10 @@ fn a_device_key_put_back_is_said_by_its_name() {
     );
     assert!(
         said.contains("the device Ada let in left as it stands"),
+        "{said}"
+    );
+    assert!(
+        said.contains("the authenticator metadata numbered 3 left as it stands"),
         "{said}"
     );
 }

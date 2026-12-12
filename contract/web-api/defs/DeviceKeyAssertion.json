@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A browser's assertion, as a mint carries it.",
+  "type": "object",
+  "properties": {
+    "authenticator_data": {
+      "description": "The authenticator data, in base64url.",
+      "type": "string"
+    },
+    "client_data": {
+      "description": "The client data, as the browser wrote it, in base64url.",
+      "type": "string"
+    },
+    "signature": {
+      "description": "ECDSA P-256 over SHA-256, in DER, in base64url, of the authenticator data followed\nby the SHA-256 of the client data.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "authenticator_data",
+    "client_data",
+    "signature"
+  ]
+}

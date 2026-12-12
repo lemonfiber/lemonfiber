@@ -51,6 +51,17 @@
       },
       {
         "choices": null,
+        "default": null,
+        "environment": null,
+        "name": "LEMONFIBER_DEVICE_KEY_AUTHENTICATORS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "12",
         "environment": null,
         "name": "LEMONFIBER_GUIDE_HOURS",

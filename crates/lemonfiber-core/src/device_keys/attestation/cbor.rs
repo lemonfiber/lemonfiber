@@ -1,4 +1,4 @@
-//! Reading the CBOR an App Attest attestation object is written in, strictly.
+//! Reading the CBOR an attestation object is written in, strictly.
 //!
 //! One header at a time, each of the kind the object holds there, with a length given
 //! up front: an indefinite length, a segmented string, a length past what is left of the
@@ -6,6 +6,15 @@
 
 use ciborium_io::Read as _;
 use ciborium_ll::{Decoder, Header};
+
+/// An integer or a byte string, as a COSE key's values are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Scalar {
+    /// An integer.
+    Integer(i64),
+    /// A byte string.
+    Bytes(Vec<u8>),
+}
 
 /// A reader over one CBOR document.
 pub(crate) struct Cbor<'a> {
@@ -52,6 +61,26 @@ impl<'a> Cbor<'a> {
     pub(crate) fn bytes(&mut self) -> Option<Vec<u8>> {
         match self.decoder.pull().ok()? {
             Header::Bytes(Some(length)) => self.taken(length),
+            _ => None,
+        }
+    }
+
+    /// The integer read next, of the width a signed one holds.
+    pub(crate) fn integer(&mut self) -> Option<i64> {
+        match self.scalar()? {
+            Scalar::Integer(value) => Some(value),
+            Scalar::Bytes(_) => None,
+        }
+    }
+
+    /// The integer or byte string read next, whichever it is.
+    pub(crate) fn scalar(&mut self) -> Option<Scalar> {
+        match self.decoder.pull().ok()? {
+            Header::Positive(value) => i64::try_from(value).ok().map(Scalar::Integer),
+            Header::Negative(value) => i64::try_from(value)
+                .ok()
+                .map(|value| Scalar::Integer(-1 - value)),
+            Header::Bytes(Some(length)) => self.taken(length).map(Scalar::Bytes),
             _ => None,
         }
     }

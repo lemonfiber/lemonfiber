@@ -59,14 +59,9 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             current: previous.clone().unwrap_or_default(),
         }),
         Kind::KeyMinted { name, scope } | Kind::KeyCollected { name, scope } => {
-            Some(Kind::KeyRevoked {
-                name: name.clone(),
-                scope: scope.clone(),
-            })
+            Some(revoked(name, Some(scope)))
         }
-        Kind::DeviceKeyRegistered { name, .. } => {
-            Some(Kind::DeviceKeyRevoked { name: name.clone() })
-        }
+        Kind::DeviceKeyRegistered { name, .. } => Some(revoked(name, None)),
         Kind::Setting {
             name,
             previous,
@@ -125,6 +120,7 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::DeviceKeyRevoked { .. }
         | Kind::PushEndpointRegistered { .. }
         | Kind::DeviceApproved { .. }
+        | Kind::DeviceKeyMetadataImported { .. }
         | Kind::PushEndpointRemoved { .. }
         | Kind::Overlaid { .. }
         | Kind::Restarted { .. }
@@ -133,6 +129,19 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::QualitySynced { .. }
         | Kind::Unqueued { .. }
         | Kind::Asked { .. } => None,
+    }
+}
+
+/// The revoke of the key `name`, of `scope`, or of the device key `name` where there is
+/// no scope.
+fn revoked(name: &str, scope: Option<&String>) -> crate::journal::Kind {
+    let name = name.to_owned();
+    match scope {
+        Some(scope) => crate::journal::Kind::KeyRevoked {
+            name,
+            scope: scope.clone(),
+        },
+        None => crate::journal::Kind::DeviceKeyRevoked { name },
     }
 }
 

@@ -200,6 +200,22 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/api/device-keys/challenge",
+    "body": false,
+    "kinds": [
+      "device-challenge"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/device-keys/metadata",
+    "body": true,
+    "kinds": [
+      "device-key-metadata"
+    ]
+  },
+  {
     "method": "DELETE",
     "path": "/api/device-keys/{name}",
     "body": true,

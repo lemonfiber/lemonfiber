@@ -16,8 +16,8 @@ use crate::journal::{is_sealed, Change, Kind};
 
 mod refused;
 use refused::{
-    device_key_revoked, held_in_part, key_revoked, let_in, moved_for_good, only_the_phone,
-    synced_again, the_operators, withdrawn_for_good,
+    device_key_revoked, held_in_part, key_revoked, let_in, metadata_imported, moved_for_good,
+    only_the_phone, synced_again, the_operators, withdrawn_for_good,
 };
 
 /// How far a change can be put back.
@@ -276,6 +276,7 @@ pub fn standing(
             only_the_phone(name)
         }
         Kind::DeviceApproved { member } => let_in(member),
+        Kind::DeviceKeyMetadataImported { serial } => metadata_imported(*serial),
         Kind::Rewritten {
             path,
             previous,

@@ -643,6 +643,7 @@ async fn a_value_that_cannot_be_written_is_refused() {
         (MODE, "two\nlines"),
         ("gluetun:countries", ""),
         (crate::settings::own::DEVICE_KEY_APPS, "android:nope"),
+        (crate::settings::own::DEVICE_KEY_AUTHENTICATORS, "yubikey"),
     ] {
         let refused = asked(&machine.ctx, name, Some(value), None).await;
         assert_eq!(code(&refused), Some("SETTING-4"), "{name}");

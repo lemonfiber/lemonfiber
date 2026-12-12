@@ -86,6 +86,10 @@ fn a_device_key_reads_as_its_name() {
         }),
         "revoked the device key pixel"
     );
+    assert_eq!(
+        did(&crate::journal::Kind::DeviceKeyMetadataImported { serial: 92 }),
+        "imported authenticator metadata numbered 92"
+    );
 }
 
 /// A push endpoint is named by its name, registered or removed.

@@ -85,9 +85,10 @@ const fn read(command: &Command) -> &'static [Kind] {
             &[kind::SIGN_IN_CODE, kind::ADMISSION]
         }
         Command::Admission(super::admitting::Asked::Caller(_)) => &[kind::CALLER],
-        Command::DeviceKeys(crate::device_keys::run::Asked::Challenge { .. }) => {
-            &[kind::DEVICE_CHALLENGE]
-        }
+        Command::DeviceKeys(
+            crate::device_keys::run::Asked::Challenge { .. }
+            | crate::device_keys::run::Asked::Registering { .. },
+        ) => &[kind::DEVICE_CHALLENGE],
         Command::Setup(SetupAction::Where) => &[kind::WIZARD],
         Command::Keys(crate::keys::run::Asked::List { .. }) => &[kind::KEYS],
         Command::Keys(

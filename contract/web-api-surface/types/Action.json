@@ -16,6 +16,7 @@
       "type": [
         "const:\"delete\"",
         "const:\"keep-copy\"",
+        "const:\"keep-metadata\"",
         "const:\"leave\"",
         "const:\"let-in\"",
         "const:\"move-back\"",
@@ -177,6 +178,12 @@
       ],
       "required": true
     },
+    "serial": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
     "service": {
       "type": [
         "string"
@@ -235,6 +242,7 @@
   "variants": [
     "\"delete\"",
     "\"keep-copy\"",
+    "\"keep-metadata\"",
     "\"leave\"",
     "\"let-in\"",
     "\"move-back\"",

@@ -4,12 +4,19 @@
   "type": "object",
   "properties": {
     "app": {
-      "description": "The app that made it.",
+      "description": "What made it: the app, or the authenticator model as `authenticator:` and its\nAAGUID.",
       "type": "string"
     },
     "backing": {
       "description": "Where it lives, as its attestation said.",
       "$ref": "DeviceKeyBacking.json"
+    },
+    "credential": {
+      "description": "The credential id a browser asks its authenticator for it by, in base64url, where\na browser registered it.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "fingerprint": {
       "description": "The SHA-256 of its public half's `SubjectPublicKeyInfo`, in lower-case hex.",

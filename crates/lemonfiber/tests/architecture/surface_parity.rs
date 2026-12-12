@@ -126,9 +126,10 @@ const DASHBOARD: &str = "dashboard";
 /// command line is always the stack's own build, so it has nothing to ask. The door a
 /// key minted as a claim is collected at is a program's, on another machine, holding
 /// nothing but the claim: the operator mints the claim at the command line, and the
-/// command line has no key to collect. The device-key routes are a phone's: a device
-/// key proves the operator for a mint asked over the web, and a command line at the
-/// machine proves nothing to anybody, so it registers, lists and challenges none. The door
+/// command line has no key to collect. The device-key routes are a phone's or a
+/// browser's: a device key proves the operator for a mint asked over the web, and a
+/// command line at the machine proves nothing to anybody, so it registers, lists and
+/// challenges none. The door
 /// a service tells the core what happened at is a curator's or the media server's, holding
 /// nothing but the key the core minted for it, and nobody at a command line has anything
 /// to tell it. The door a member signs in by a code at is a household device's, holding no
@@ -137,7 +138,7 @@ const DASHBOARD: &str = "dashboard";
 /// that run printed how it serves when it began.
 ///
 /// Anything else this surface routes belongs in a row.
-const UNREQUESTED: [&str; 13] = [
+const UNREQUESTED: [&str; 14] = [
     "/api/events",
     "/api/capabilities",
     "/api/actions/{action}",
@@ -149,6 +150,7 @@ const UNREQUESTED: [&str; 13] = [
     "/api/device-keys",
     "/api/device-keys/{name}",
     "/api/device-keys/{name}/challenge",
+    "/api/device-keys/challenge",
     "/api/notify/events",
     "/api/served",
 ];

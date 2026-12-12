@@ -5,6 +5,7 @@
 //! declaration, so a route the surface gains is a route the list names, and the list
 //! cannot name a route nothing serves.
 
+use axum::extract::DefaultBodyLimit;
 use axum::handler::Handler;
 use axum::http::Method;
 use axum::routing::{delete, get, post, MethodRouter};
@@ -80,6 +81,24 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
         T: 'static,
     {
         self.served(Method::POST, path, post(handler), taking, kinds)
+    }
+
+    /// `handler` serving `POST` at `path`, taking a body of up to `largest` bytes rather
+    /// than the two megabytes any other route takes, and answering under `kinds`.
+    #[must_use]
+    pub fn post_up_to<H, T>(
+        self,
+        path: &'static str,
+        handler: H,
+        largest: usize,
+        kinds: &[Kind],
+    ) -> Self
+    where
+        H: Handler<T, S>,
+        T: 'static,
+    {
+        let routed = post(handler).layer(DefaultBodyLimit::max(largest));
+        self.served(Method::POST, path, routed, Taking::Body, kinds)
     }
 
     /// `handler` serving `DELETE` at `path`, taking what `taking` says and answering under

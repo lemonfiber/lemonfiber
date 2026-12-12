@@ -391,6 +391,26 @@
       ]
     },
     {
+      "description": "Leave the authenticator metadata imported as it stands.\n\nWorked out so the record of an import has a reversal to name, and never carried\nout: an older file would bring back what the newer one changed.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "keep-metadata"
+        },
+        "serial": {
+          "description": "The serial number of the file imported.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "does",
+        "serial"
+      ]
+    },
+    {
       "description": "Leave a device a member let in as it stands.\n\nWorked out so the record of an approval has a reversal to name, and never carried\nout: the device holds its own session at the media server.",
       "type": "object",
       "properties": {

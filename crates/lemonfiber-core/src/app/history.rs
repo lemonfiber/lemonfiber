@@ -148,6 +148,9 @@ fn did(kind: &Kind) -> String {
         Kind::PushEndpointRegistered { name } => format!("registered the push endpoint {name}"),
         Kind::PushEndpointRemoved { name } => format!("removed the push endpoint {name}"),
         Kind::DeviceApproved { member } => format!("let {member}'s device in by its code"),
+        Kind::DeviceKeyMetadataImported { serial } => {
+            format!("imported authenticator metadata numbered {serial}")
+        }
         Kind::Setting {
             name,
             current: Some(current),
@@ -156,15 +159,10 @@ fn did(kind: &Kind) -> String {
         Kind::Setting { name, default, .. } => cleared(name, default.as_ref()),
         Kind::Secret {
             name,
-            current: None,
+            previous,
+            current,
             ..
-        } => format!("forgot the secret {name}"),
-        Kind::Secret {
-            name,
-            previous: None,
-            ..
-        } => format!("kept the secret {name}"),
-        Kind::Secret { name, .. } => format!("replaced the secret {name}"),
+        } => secret(name, previous.is_some(), current.is_some()),
         Kind::Granted {
             plugin,
             grant,
@@ -202,6 +200,16 @@ fn did(kind: &Kind) -> String {
             kept,
             whole,
         } => asked(*unit, reference, kept, *whole),
+    }
+}
+
+/// The secret `name` forgotten where it holds nothing `now`, kept where it held nothing
+/// `before`, and replaced otherwise.
+fn secret(name: &str, before: bool, now: bool) -> String {
+    match (before, now) {
+        (_, false) => format!("forgot the secret {name}"),
+        (false, true) => format!("kept the secret {name}"),
+        (true, true) => format!("replaced the secret {name}"),
     }
 }
 

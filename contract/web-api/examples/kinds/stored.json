@@ -269,6 +269,12 @@
         "why": "The public half of each key a phone registered to stand in for your password when a key is minted, with what attested where it lives. Nothing here could sign anything."
       },
       {
+        "at": "/srv/lemonfiber/device-key-metadata.json",
+        "secret": false,
+        "what": "the authenticator metadata you imported",
+        "why": "The file the FIDO Alliance's Metadata Service publishes, as you downloaded it: which security keys and platform authenticators there are, where each keeps its keys, and the roots that vouch for them. A browser's key is read against it, and nothing is fetched to refresh it."
+      },
+      {
         "at": "/srv/lemonfiber/push-endpoints.json",
         "secret": true,
         "what": "the phones that asked to be woken",

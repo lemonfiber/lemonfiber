@@ -5,7 +5,10 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::{Chance, Stopped};
 use x509_parser::prelude::{FromDer as _, X509Certificate};
 
-use super::{apps_changed, at, list, register, revoke, revoked_by, standing, swept, undone, used};
+use super::{
+    at, list, makers_changed, register, revoke, revoked_by, standing, swept, undone, used,
+    Registering,
+};
 use crate::admission::Credential;
 use crate::app::Ctx;
 use crate::config::Settings;
@@ -99,7 +102,19 @@ fn trusting(ctx: &Ctx, apps: &[AppIdentity]) {
 async fn registered(ctx: &Ctx, name: &str) {
     trusting(ctx, &[recorded_app(ctx)]);
     let (attestation, key) = recorded();
-    assert!(register(ctx, name, &key, Some(&attestation)).await.is_ok());
+    assert!(register(ctx, name, phone(&key, Some(&attestation)))
+        .await
+        .is_ok());
+}
+
+/// What a phone's registration of `key` with `attestation` is asked with.
+fn phone<'a>(key: &'a str, attestation: Option<&'a Attestation>) -> Registering<'a> {
+    Registering {
+        public_key: Some(key),
+        attestation,
+        session: "a-session",
+        console: None,
+    }
 }
 
 /// The device keys the machine keeps, as they are on disk.
@@ -144,7 +159,7 @@ async fn a_recorded_phone_is_registered_with_its_backing_and_app_journaled_and_h
     let (ctx, heard) = a_machine("registered");
     trusting(&ctx, &[recorded_app(&ctx)]);
     let (attestation, key) = recorded();
-    let answered = register(&ctx, "pixel", &key, Some(&attestation)).await;
+    let answered = register(&ctx, "pixel", phone(&key, Some(&attestation))).await;
     let Ok(answered) = answered else {
         unreachable!("a trusted recording registers");
     };
@@ -172,19 +187,23 @@ async fn a_registration_is_refused_for_each_reason_with_a_code_of_its_own() {
         answered.err().map(|problem| problem.code)
     };
     assert_eq!(
-        code(register(&ctx, "Not A Name", &key, Some(&attestation)).await),
+        code(register(&ctx, "Not A Name", phone(&key, Some(&attestation))).await),
         Some(NOT_A_DEVICE_NAME)
     );
     assert_eq!(
-        code(register(&ctx, "pixel", "AAAA", Some(&attestation)).await),
+        code(register(&ctx, "metadata", phone(&key, Some(&attestation))).await),
+        Some(NOT_A_DEVICE_NAME)
+    );
+    assert_eq!(
+        code(register(&ctx, "pixel", phone("AAAA", Some(&attestation))).await),
         Some(NOT_P256)
     );
     assert_eq!(
-        code(register(&ctx, "pixel", &key, None).await),
+        code(register(&ctx, "pixel", phone(&key, None)).await),
         Some(NO_ATTESTATION)
     );
     assert_eq!(
-        code(register(&ctx, "pixel", &key, Some(&attestation)).await),
+        code(register(&ctx, "pixel", phone(&key, Some(&attestation))).await),
         Some(UNTRUSTED_APP)
     );
     assert!(told(&ctx).iter().any(|said| said.contains("was refused")));
@@ -196,12 +215,12 @@ async fn a_name_or_a_public_half_another_device_key_holds_is_refused_naming_it()
     let (ctx, _) = a_machine("taken");
     registered(&ctx, "pixel").await;
     let (attestation, key) = recorded();
-    let again = register(&ctx, "pixel", &key, Some(&attestation)).await;
+    let again = register(&ctx, "pixel", phone(&key, Some(&attestation))).await;
     assert_eq!(
         again.err().map(|problem| problem.code),
         Some(DEVICE_NAME_TAKEN)
     );
-    let twice = register(&ctx, "another", &key, Some(&attestation)).await;
+    let twice = register(&ctx, "another", phone(&key, Some(&attestation))).await;
     let Err(twice) = twice else {
         unreachable!("one public half registers once");
     };
@@ -350,12 +369,15 @@ async fn a_sweep_whose_journal_cannot_be_written_revokes_every_stale_key_all_the
 async fn a_proved_mint_is_written_down_as_its_last_use() {
     let (ctx, _) = a_machine("used");
     registered(&ctx, "pixel").await;
-    assert!(used(&ctx, "pixel").await.is_ok());
+    assert!(used(&ctx, "pixel", None).await.is_ok());
     assert!(kept(&ctx)
         .active("pixel")
         .is_some_and(|record| record.used.is_some()));
     assert_eq!(
-        used(&ctx, "nobody").await.err().map(|problem| problem.code),
+        used(&ctx, "nobody", None)
+            .await
+            .err()
+            .map(|problem| problem.code),
         Some(NOT_REGISTERED)
     );
 }
@@ -440,7 +462,7 @@ async fn changing_the_apps_names_each_identity_gained_or_lost_and_revokes_what_a
     let recorded = recorded_app(&ctx).written();
     let other = "ios:ABCDE12345.app.other";
     let both = format!("{recorded},{other}");
-    assert!(apps_changed(&ctx, Some(&recorded), Some(&both))
+    assert!(makers_changed(&ctx, SETTING, Some(&recorded), Some(&both))
         .await
         .is_ok());
     assert!(told(&ctx)
@@ -451,7 +473,9 @@ async fn changing_the_apps_names_each_identity_gained_or_lost_and_revokes_what_a
         &ctx,
         &AppIdentity::read(other).into_iter().collect::<Vec<_>>(),
     );
-    assert!(apps_changed(&ctx, Some(&both), Some(other)).await.is_ok());
+    assert!(makers_changed(&ctx, SETTING, Some(&both), Some(other))
+        .await
+        .is_ok());
     assert!(told(&ctx)
         .iter()
         .any(|said| said == &format!("The app {recorded} may no longer register device keys")));
@@ -493,7 +517,7 @@ async fn a_registration_whose_journal_cannot_be_written_registers_nothing() {
     let _ = std::fs::remove_file(&journal);
     assert!(std::fs::create_dir_all(&journal).is_ok());
     let (attestation, key) = recorded();
-    assert!(register(&ctx, "pixel", &key, Some(&attestation))
+    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
         .await
         .is_err());
     assert!(kept(&ctx).named("pixel").is_none());
@@ -528,7 +552,7 @@ fn each_reason_an_attestation_vouches_for_nothing_is_refused_under_a_code_of_its
 async fn a_machine_keeping_no_configuration_registers_and_lists_no_device_key() {
     let ctx = a_context().build();
     let (attestation, key) = recorded();
-    let registered = register(&ctx, "pixel", &key, Some(&attestation)).await;
+    let registered = register(&ctx, "pixel", phone(&key, Some(&attestation))).await;
     assert_eq!(
         registered.err().map(|problem| problem.code),
         Some(super::refused::nowhere().code)
@@ -542,7 +566,7 @@ async fn a_machine_keeping_no_device_keys_revokes_proves_and_puts_back_none() {
     let ctx = a_context().build();
     assert!(revoke(&ctx, "pixel").await.is_err());
     assert!(standing(&ctx, "pixel").await.is_err());
-    assert!(used(&ctx, "pixel").await.is_err());
+    assert!(used(&ctx, "pixel", None).await.is_err());
     assert!(undone(&ctx, "pixel").await.is_err());
 }
 
@@ -579,20 +603,20 @@ async fn a_registration_needs_a_password_kept_settings_that_read_and_a_journal()
     if let Some(path) = ctx.settings.admission.as_deref() {
         assert!(crate::admission::forget(path).is_ok());
     }
-    assert!(register(&ctx, "pixel", &key, Some(&attestation))
+    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
         .await
         .is_err());
     let (ctx, _) = a_machine("unread-settings");
     let settings =
         crate::app::targets::beside_env(&ctx, crate::config::paths::SETTINGS).unwrap_or_default();
     assert!(std::fs::write(&settings, "not a settings store").is_ok());
-    assert!(register(&ctx, "pixel", &key, Some(&attestation))
+    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
         .await
         .is_err());
     let (mut ctx, _) = a_machine("no-journal");
     trusting(&ctx, &[recorded_app(&ctx)]);
     ctx.settings.stack_dir = None;
-    assert!(register(&ctx, "pixel", &key, Some(&attestation))
+    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
         .await
         .is_err());
     assert!(kept(&ctx).named("pixel").is_none());
@@ -604,7 +628,7 @@ async fn a_name_held_by_a_revoked_device_key_is_refused_saying_when_it_was_revok
     registered(&ctx, "pixel").await;
     assert!(revoke(&ctx, "pixel").await.is_ok());
     let (attestation, key) = recorded();
-    let refused = register(&ctx, "pixel", &key, Some(&attestation)).await;
+    let refused = register(&ctx, "pixel", phone(&key, Some(&attestation))).await;
     assert!(refused.is_err_and(
         |problem| problem.code == DEVICE_NAME_TAKEN && problem.meaning.contains("revoked")
     ));
@@ -617,9 +641,11 @@ async fn each_thing_asked_of_the_device_keys_is_carried_out() {
     let (attestation, key) = recorded();
     let wrong = super::Asked::Register {
         name: "pixel".to_owned(),
-        public_key: key.clone(),
+        public_key: Some(key.clone()),
         attestation: Some(attestation.clone()),
         from: None,
+        session: String::new(),
+        console: None,
     };
     let mistyped = ctx
         .clone()
@@ -633,9 +659,11 @@ async fn each_thing_asked_of_the_device_keys_is_carried_out() {
     );
     let registering = super::Asked::Register {
         name: "pixel".to_owned(),
-        public_key: key,
+        public_key: Some(key),
         attestation: Some(attestation),
         from: None,
+        session: String::new(),
+        console: None,
     };
     let typed = ctx
         .clone()
@@ -718,17 +746,33 @@ fn what_is_asked_of_the_device_keys_is_debugged_without_a_session() {
         },
         super::Asked::Register {
             name: "pixel".to_owned(),
-            public_key: "k3y".to_owned(),
+            public_key: Some("k3y".to_owned()),
             attestation: None,
+            from: None,
+            session: "s3ss10n".to_owned(),
+            console: None,
+        },
+        super::Asked::Registering {
+            session: "s3ss10n".to_owned(),
+        },
+        super::Asked::Import {
+            metadata: "m3tadata".to_owned(),
+            password: true,
             from: None,
         },
     ];
     let said: Vec<String> = asked.iter().map(|one| format!("{one:?}")).collect();
     assert_eq!(said.first().map(String::as_str), Some("List"));
+    assert!(said.iter().all(|one| one.contains("pixel")
+        || one == "List"
+        || one == "Registering"
+        || one.starts_with("Import")));
     assert!(said
         .iter()
-        .all(|one| one.contains("pixel") || one == "List"));
+        .any(|one| one.starts_with("Import") && one.contains("true")));
     assert!(said
         .iter()
-        .all(|one| !one.contains("s3ss10n") && !one.contains("k3y")));
+        .all(|one| !one.contains("s3ss10n") && !one.contains("k3y") && !one.contains("m3tadata")));
 }
+
+mod browsing;

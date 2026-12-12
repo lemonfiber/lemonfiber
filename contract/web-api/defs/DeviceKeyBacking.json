@@ -16,6 +16,16 @@
       "description": "The processor's trusted environment on an Android phone, as the hardware\nattested; outside the operating system's reach, without a chip of its own.",
       "type": "string",
       "const": "tee"
+    },
+    {
+      "description": "A security key attached to the device a browser runs on, as the authenticator\nmetadata says of its model.",
+      "type": "string",
+      "const": "security-key"
+    },
+    {
+      "description": "An authenticator built into the device a browser runs on, as the authenticator\nmetadata says of its model.",
+      "type": "string",
+      "const": "platform"
     }
   ]
 }

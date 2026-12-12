@@ -121,6 +121,13 @@ const NAMED: &[(&str, Reach, &str)] = &[
          reading a failure can go and look it up themselves",
     ),
     (
+        "mds3.fidoalliance.org",
+        Reach::Printed,
+        "where the FIDO Alliance's Metadata Service publishes the authenticator metadata file, \
+         printed so the operator knows where to download it; lemonfiber imports only the file \
+         the operator hands it and never fetches it",
+    ),
+    (
         "schemas.microsoft.com",
         Reach::Printed,
         "the namespace a Windows task definition is written in, which names the format Task \

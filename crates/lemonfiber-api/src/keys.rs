@@ -24,9 +24,12 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 
 use axum::body::Bytes;
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::Command;
+use lemonfiber_core::device_keys::assertion::Assertion;
+use lemonfiber_core::device_keys::Console;
 use lemonfiber_core::keys::run::{Asked, Proof, Proving};
 use lemonfiber_core::keys::Minter;
 use serde::Deserialize;
@@ -73,6 +76,11 @@ struct Minting {
     /// `key`, each ended by a line feed.
     #[serde(default)]
     signature: Option<String>,
+    /// From a browser, in place of `signature`: its `WebAuthn` assertion, made at the
+    /// console with the SHA-256 of those same lines as the challenge the browser is
+    /// handed, so the client data carries that digest in base64url.
+    #[serde(default)]
+    assertion: Option<Assertion>,
     /// Whether to mint it as a claim: the reply carries the link a program collects it
     /// with, once, within ten minutes, and no secret.
     #[serde(default)]
@@ -119,6 +127,7 @@ impl std::fmt::Debug for Minting {
             .field("device", &self.device)
             .field("challenge", &self.challenge.as_ref().map(|_| "withheld"))
             .field("signature", &self.signature.as_ref().map(|_| "withheld"))
+            .field("assertion", &self.assertion)
             .field("claim", &self.claim)
             .finish()
     }
@@ -184,6 +193,7 @@ async fn minted(
     caller: Caller,
     Extension(presented): Extension<Presented>,
     arrived: Option<Extension<Arrived>>,
+    headers: HeaderMap,
     given: Result<Json<Minting>, JsonRejection>,
 ) -> Response {
     let by = match keeper(&caller) {
@@ -197,7 +207,8 @@ async fn minted(
     let Ok(Json(given)) = given else {
         return Refusal::NotAKeyRequest.answered();
     };
-    let Some(proof) = proof(&given, &presented) else {
+    let console = crate::device_keys::console(&headers, &serving.bound);
+    let Some(proof) = proof(&given, &presented, console) else {
         return Refusal::NotAKeyRequest.answered();
     };
     let ctx = match given.password.clone() {
@@ -218,21 +229,30 @@ async fn minted(
     carried_out(&ctx, Command::Keys(asked)).await
 }
 
-/// What the body offers as proof: the password alone, or a device key's signature over a
-/// challenge issued to the session the request carries.
-fn proof(given: &Minting, presented: &Presented) -> Option<Proof> {
+/// What the body offers as proof: the password alone, a device key's signature over a
+/// challenge issued to the session the request carries, or a browser's assertion over one
+/// at `console`.
+fn proof(given: &Minting, presented: &Presented, console: Option<Console>) -> Option<Proof> {
     match (
         &given.password,
         &given.device,
         &given.challenge,
         &given.signature,
+        &given.assertion,
     ) {
-        (Some(_), None, None, None) => Some(Proof::Password),
-        (None, Some(name), Some(challenge), Some(signature)) => Some(Proof::Device {
+        (Some(_), None, None, None, None) => Some(Proof::Password),
+        (None, Some(name), Some(challenge), Some(signature), None) => Some(Proof::Device {
             name: name.clone(),
             challenge: challenge.clone(),
             signature: signature.clone(),
             session: presented.0.clone(),
+        }),
+        (None, Some(name), Some(challenge), None, Some(assertion)) => Some(Proof::Browser {
+            name: name.clone(),
+            challenge: challenge.clone(),
+            assertion: assertion.clone(),
+            session: presented.0.clone(),
+            console,
         }),
         _ => None,
     }

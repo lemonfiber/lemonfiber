@@ -10,6 +10,17 @@
         "$ref": "ListedDeviceKey.json"
       }
     },
+    "metadata": {
+      "description": "The authenticator metadata kept, left out where none is.",
+      "anyOf": [
+        {
+          "$ref": "DeviceKeyMetadata.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what revoking would come to, with nothing revoked.",
       "type": "boolean"

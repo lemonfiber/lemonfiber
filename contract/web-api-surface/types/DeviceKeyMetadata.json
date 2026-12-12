@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "imported": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "next_update": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "serial": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

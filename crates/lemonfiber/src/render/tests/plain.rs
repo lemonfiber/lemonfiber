@@ -201,6 +201,7 @@ fn every_shape_this_module_prints_is_reachable() {
             keys: Vec::new(),
             revoked: None,
             rehearsed: false,
+            metadata: None,
         }),
         false,
     );
@@ -211,6 +212,16 @@ fn every_shape_this_module_prints_is_reachable() {
             backing: lemonfiber_core::device_keys::Backing::Tee,
             app: "ios:ABCDE12345.app.lemon".to_owned(),
             registered: lemonfiber_core::instant::Instant::from_seconds(1_791_849_600),
+        }),
+        false,
+    );
+    render(
+        &Outcome::DeviceKeyMetadata(lemonfiber_core::device_keys::Imported {
+            serial: 92,
+            next_update: lemonfiber_core::instant::Instant::from_seconds(1_794_009_600),
+            imported: lemonfiber_core::instant::Instant::from_seconds(1_791_849_600),
+            revoked: Vec::new(),
+            rehearsed: false,
         }),
         false,
     );

@@ -17,6 +17,13 @@ const UNCOMPRESSED: u8 = 0x04;
 /// The one curve a device key may be on, as a refusal names it.
 pub const CURVE: &str = "P-256";
 
+/// A P-256 `SubjectPublicKeyInfo` in DER up to its point: the sequence, the algorithm
+/// naming an elliptic-curve key on P-256, and the bit string's head.
+const INFO_BEFORE_THE_POINT: [u8; 26] = [
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+];
+
 /// The public half of a P-256 key pair, as its `SubjectPublicKeyInfo`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct PublicKey {
@@ -59,6 +66,13 @@ impl PublicKey {
             encoded: encoded.to_vec(),
             point: point.to_vec(),
         })
+    }
+
+    /// The key whose uncompressed point is `x` and `y`, each 32 bytes, as a COSE key gives
+    /// one, or nothing where that is no P-256 key.
+    #[must_use]
+    pub fn from_coordinates(x: &[u8], y: &[u8]) -> Option<Self> {
+        Self::from_der(&[INFO_BEFORE_THE_POINT.as_slice(), &[UNCOMPRESSED], x, y].concat())
     }
 
     /// The `SubjectPublicKeyInfo`, as it was sent.

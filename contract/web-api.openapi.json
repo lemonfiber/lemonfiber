@@ -474,6 +474,26 @@
             "type": "object"
           },
           {
+            "description": "Leave the authenticator metadata imported as it stands.\n\nWorked out so the record of an import has a reversal to name, and never carried\nout: an older file would bring back what the newer one changed.",
+            "properties": {
+              "does": {
+                "const": "keep-metadata",
+                "type": "string"
+              },
+              "serial": {
+                "description": "The serial number of the file imported.",
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "does",
+              "serial"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Leave a device a member let in as it stands.\n\nWorked out so the record of an approval has a reversal to name, and never carried\nout: the device holds its own session at the media server.",
             "properties": {
               "does": {
@@ -4464,6 +4484,30 @@
         ],
         "type": "object"
       },
+      "DeviceKeyAssertion": {
+        "additionalProperties": false,
+        "description": "A browser's assertion, as a mint carries it.",
+        "properties": {
+          "authenticator_data": {
+            "description": "The authenticator data, in base64url.",
+            "type": "string"
+          },
+          "client_data": {
+            "description": "The client data, as the browser wrote it, in base64url.",
+            "type": "string"
+          },
+          "signature": {
+            "description": "ECDSA P-256 over SHA-256, in DER, in base64url, of the authenticator data followed\nby the SHA-256 of the client data.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authenticator_data",
+          "client_data",
+          "signature"
+        ],
+        "type": "object"
+      },
       "DeviceKeyAttestation": {
         "description": "An attestation as a phone sends it, tagged by the platform that made it.",
         "oneOf": [
@@ -4507,6 +4551,30 @@
               "object"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "A browser's `WebAuthn` registration, made with the registration challenge the core\nissued; the public half is read from it.",
+            "properties": {
+              "attestation_object": {
+                "description": "The attestation object's CBOR, in base64url.",
+                "type": "string"
+              },
+              "client_data": {
+                "description": "The client data, as the browser wrote it, in base64url.",
+                "type": "string"
+              },
+              "platform": {
+                "const": "webauthn",
+                "type": "string"
+              }
+            },
+            "required": [
+              "platform",
+              "attestation_object",
+              "client_data"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -4527,6 +4595,16 @@
             "const": "tee",
             "description": "The processor's trusted environment on an Android phone, as the hardware\nattested; outside the operating system's reach, without a chip of its own.",
             "type": "string"
+          },
+          {
+            "const": "security-key",
+            "description": "A security key attached to the device a browser runs on, as the authenticator\nmetadata says of its model.",
+            "type": "string"
+          },
+          {
+            "const": "platform",
+            "description": "An authenticator built into the device a browser runs on, as the authenticator\nmetadata says of its model.",
+            "type": "string"
           }
         ]
       },
@@ -4539,6 +4617,17 @@
               "$ref": "#/components/schemas/ListedDeviceKey"
             },
             "type": "array"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceKeyMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The authenticator metadata kept, left out where none is."
           },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what revoking would come to, with nothing revoked.",
@@ -4554,6 +4643,69 @@
         },
         "required": [
           "keys",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "DeviceKeyMetadata": {
+        "description": "The authenticator metadata kept, as the listing names it.",
+        "properties": {
+          "imported": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was imported."
+          },
+          "next_update": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When the file says the next one is published."
+          },
+          "serial": {
+            "description": "The serial number the file gives itself.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "serial",
+          "next_update",
+          "imported"
+        ],
+        "type": "object"
+      },
+      "DeviceKeyMetadataImported": {
+        "description": "Authenticator metadata imported, and the device keys the import revoked.",
+        "properties": {
+          "imported": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was imported."
+          },
+          "next_update": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When the file says the next one is published."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what importing would come to, with nothing kept or\nrevoked.",
+            "type": "boolean"
+          },
+          "revoked": {
+            "description": "The device keys it revoked, by name, each made by a model it says is revoked or\ncompromised.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "serial": {
+            "description": "The serial number the file gives itself.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "serial",
+          "next_update",
+          "imported",
+          "revoked",
           "rehearsed"
         ],
         "type": "object"
@@ -8834,12 +8986,19 @@
         "description": "One device key as the listing shows it.",
         "properties": {
           "app": {
-            "description": "The app that made it.",
+            "description": "What made it: the app, or the authenticator model as `authenticator:` and its\nAAGUID.",
             "type": "string"
           },
           "backing": {
             "$ref": "#/components/schemas/DeviceKeyBacking",
             "description": "Where it lives, as its attestation said."
+          },
+          "credential": {
+            "description": "The credential id a browser asks its authenticator for it by, in base64url, where\na browser registered it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "fingerprint": {
             "description": "The SHA-256 of its public half's `SubjectPublicKeyInfo`, in lower-case hex.",
@@ -16221,7 +16380,7 @@
         "description": "A device key registered.",
         "properties": {
           "app": {
-            "description": "The app that made it, as `LEMONFIBER_DEVICE_KEY_APPS` spells an identity.",
+            "description": "What made it: the app, as `LEMONFIBER_DEVICE_KEY_APPS` spells an identity, or the\nauthenticator model, as `authenticator:` and its AAGUID.",
             "type": "string"
           },
           "backing": {
@@ -25906,7 +26065,7 @@
                 "type": "null"
               }
             ],
-            "description": "The platform's attestation of where the key lives."
+            "description": "The platform's attestation of where the key lives: a browser's is its `WebAuthn`\nregistration, made with the challenge `POST /api/device-keys/challenge` issued."
           },
           "name": {
             "description": "What to call it: lower-case letters, digits, dots, dashes and underscores.",
@@ -25917,16 +26076,39 @@
             "type": "string"
           },
           "public_key": {
-            "description": "The public half of a P-256 key pair, as its `SubjectPublicKeyInfo` in base64url,\nits point uncompressed.",
-            "type": "string"
+            "default": null,
+            "description": "The public half of a P-256 key pair, as its `SubjectPublicKeyInfo` in base64url,\nits point uncompressed; left out of a browser's registration, whose attestation\ncarries it.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "name",
-          "public_key",
           "password"
         ],
         "title": "DeviceKeyRegistering",
+        "type": "object"
+      },
+      "body-device-keys-metadata": {
+        "additionalProperties": false,
+        "description": "What an import of authenticator metadata is asked with.",
+        "properties": {
+          "metadata": {
+            "description": "The file the FIDO Alliance's Metadata Service publishes, as it was downloaded.",
+            "type": "string"
+          },
+          "password": {
+            "description": "The operator's password, given again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadata",
+          "password"
+        ],
+        "title": "DeviceKeyMetadataImporting",
         "type": "object"
       },
       "body-device-keys-name": {
@@ -25946,6 +26128,17 @@
         "additionalProperties": false,
         "description": "What a mint is asked with.",
         "properties": {
+          "assertion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceKeyAssertion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From a browser, in place of `signature`: its `WebAuthn` assertion, made at the\nconsole with the SHA-256 of those same lines as the challenge the browser is\nhanded, so the client data carries that digest in base64url."
+          },
           "challenge": {
             "default": null,
             "description": "The challenge the core issued for this device key, as it was handed over.",
@@ -26439,6 +26632,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-device-key"
+          },
+          {
+            "$ref": "#/components/schemas/kind-device-key-metadata"
           },
           {
             "$ref": "#/components/schemas/kind-device-keys"
@@ -27784,6 +27980,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/RegisteredDeviceKey",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-device-key-metadata": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DeviceKeyMetadataImported",
             "description": "The payload."
           },
           "host": {
@@ -36656,6 +36892,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-device-key"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/device-keys/challenge": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-device-challenge"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/device-keys/metadata": {
+      "post": {
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/body-device-keys-metadata"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-device-key-metadata"
                 }
               }
             },

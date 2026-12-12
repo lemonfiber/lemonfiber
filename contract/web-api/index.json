@@ -71,6 +71,7 @@
   },
   "bodies": {
     "/api/device-keys": "bodies/device-keys.json",
+    "/api/device-keys/metadata": "bodies/device-keys-metadata.json",
     "/api/device-keys/{name}": "bodies/device-keys-name.json",
     "/api/keys": "bodies/keys.json",
     "/api/keys/claim": "bodies/keys-claim.json",
@@ -192,6 +193,7 @@
     "dashboard": "kinds/dashboard.json",
     "device-challenge": "kinds/device-challenge.json",
     "device-key": "kinds/device-key.json",
+    "device-key-metadata": "kinds/device-key-metadata.json",
     "device-keys": "kinds/device-keys.json",
     "doctor": "kinds/doctor.json",
     "ended": "kinds/ended.json",
@@ -356,6 +358,7 @@
       "dashboard": "examples/kinds/dashboard.json",
       "device-challenge": "examples/kinds/device-challenge.json",
       "device-key": "examples/kinds/device-key.json",
+      "device-key-metadata": "examples/kinds/device-key-metadata.json",
       "device-keys": "examples/kinds/device-keys.json",
       "doctor": "examples/kinds/doctor.json",
       "ended": "examples/kinds/ended.json",

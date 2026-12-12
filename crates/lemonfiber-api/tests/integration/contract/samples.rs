@@ -31,7 +31,9 @@ use built::{
 };
 use configured::the_configuration;
 use installed::what_is_installed;
-use keys::{a_device_key, a_key_claim, a_minted_key, every_device_key, every_key};
+use keys::{
+    a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
+};
 use watched::{a_subtitle_finder, a_watcher, an_automation};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
@@ -436,6 +438,7 @@ fn keeping() -> Vec<Outcome> {
         Outcome::Keys(every_key()),
         Outcome::DeviceKey(a_device_key()),
         Outcome::DeviceKeys(every_device_key()),
+        Outcome::DeviceKeyMetadata(metadata_imported()),
         Outcome::PushEndpoint(lemonfiber_core::push::Registered {
             name: "pixel".to_owned(),
             host: "push.example".to_owned(),

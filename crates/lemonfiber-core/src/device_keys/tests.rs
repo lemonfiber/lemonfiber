@@ -14,6 +14,7 @@ fn record(name: &str, fingerprint: &str, revoked: Option<Instant>) -> Record {
         under: String::new(),
         used: None,
         revoked,
+        browser: None,
     }
 }
 
@@ -37,7 +38,13 @@ fn a_name_finds_its_device_key_revoked_or_not_and_only_an_active_one_stands() {
 
 #[test]
 fn each_backing_is_written_as_the_listing_and_the_journal_write_it() {
-    for backing in [Backing::Strongbox, Backing::Enclave, Backing::Tee] {
+    for backing in [
+        Backing::Strongbox,
+        Backing::Enclave,
+        Backing::Tee,
+        Backing::SecurityKey,
+        Backing::Platform,
+    ] {
         assert_eq!(
             serde_json::to_value(backing).ok(),
             Some(serde_json::Value::String(backing.written().to_owned()))
@@ -68,6 +75,16 @@ fn an_attestation_says_its_platform_and_nothing_it_carries() {
         object: "object".to_owned(),
     };
     assert_eq!(format!("{ios:?}"), "Attestation(ios)");
+    let webauthn = super::Attestation::Webauthn {
+        attestation_object: "object".to_owned(),
+        client_data: "client".to_owned(),
+    };
+    assert_eq!(format!("{webauthn:?}"), "Attestation(webauthn)");
+    let key = super::testing::public(&super::testing::pair());
+    assert_eq!(
+        webauthn.verified(&key, &[], super::testing::now()),
+        Err(super::Unattested::Unverified)
+    );
 }
 
 #[test]

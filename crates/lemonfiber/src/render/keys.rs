@@ -1,9 +1,10 @@
-//! A key minted, the keys listed, and the device keys a phone proves the operator with,
-//! on a terminal.
+//! A key minted, the keys listed, and the device keys a phone or a browser proves the
+//! operator with, on a terminal.
 //!
 //! The secret comes first and once, because it is the one thing on the screen that is
 //! never shown again: everything under it is how to use it and what to know.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, State};
 
 use super::{qr, Lines};
@@ -147,6 +148,14 @@ pub(super) fn devices(report: &lemonfiber_core::device_keys::Listing) -> Lines {
         });
         lines.put(String::new());
     }
+    if let Some(held) = &report.metadata {
+        lines.put(format!(
+            "Authenticator metadata {} imported {}, next published {}.",
+            held.serial,
+            held.imported.said(),
+            held.next_update.said()
+        ));
+    }
     if report.keys.is_empty() {
         lines.put("No device key has been registered on this machine.");
         return lines;
@@ -169,6 +178,36 @@ pub(super) fn devices(report: &lemonfiber_core::device_keys::Listing) -> Lines {
             key.registered.said()
         ));
         lines.put(format!("    fingerprint  {}", key.fingerprint));
+    }
+    lines
+}
+
+/// The device keys listed, or the authenticator metadata imported.
+pub(super) fn device_keyed(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::DeviceKeys(report) => devices(report),
+        Outcome::DeviceKeyMetadata(report) => imported(report),
+        _ => Lines::default(),
+    }
+}
+
+/// Authenticator metadata imported, and the device keys it revoked.
+pub(super) fn imported(report: &lemonfiber_core::device_keys::Imported) -> Lines {
+    let mut lines = Lines::default();
+    let serial = report.serial;
+    lines.put(if report.rehearsed {
+        format!("Importing would keep authenticator metadata {serial} in place of what is kept.")
+    } else {
+        format!("Imported authenticator metadata {serial}.")
+    });
+    lines.put(format!("  next published  {}", report.next_update.said()));
+    if !report.revoked.is_empty() {
+        let names = report.revoked.join(", ");
+        lines.put(if report.rehearsed {
+            format!("It says a compromised model made {names}, which importing would revoke.")
+        } else {
+            format!("It says a compromised model made {names}, so they were revoked.")
+        });
     }
     lines
 }

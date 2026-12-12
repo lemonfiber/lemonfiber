@@ -42,7 +42,32 @@ pub(super) fn samples() -> Vec<(&'static str, Command)> {
     all.extend(over_what_a_member_watches());
     all.extend(over_what_this_machine_keeps());
     all.extend(over_where_alerts_go());
+    all.extend(over_the_keys());
     all
+}
+
+/// The keys programs hold, and the authenticator metadata a browser's device key is read
+/// against.
+fn over_the_keys() -> Vec<(&'static str, Command)> {
+    vec![
+        // The revoke rather than the mint, which is refused under the flag: a rehearsed
+        // revoke that leaked through would cut a program off its stack.
+        (
+            "key",
+            Command::Keys(lemonfiber_core::keys::run::Asked::Revoke {
+                name: "home-assistant".to_owned(),
+                by: lemonfiber_core::keys::Minter::Operator,
+            }),
+        ),
+        (
+            "device-key",
+            Command::DeviceKeys(lemonfiber_core::device_keys::run::Asked::Import {
+                metadata: "a.metadata.file".to_owned(),
+                password: false,
+                from: None,
+            }),
+        ),
+    ]
 }
 
 /// What a member watches: the live TV channels and guide, a channel tuned, and a title
@@ -237,15 +262,6 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
         (
             "companion",
             Command::Companion(lemonfiber_core::companion::Asked::Certificate { confirm: true }),
-        ),
-        // The revoke rather than the mint, which is refused under the flag: a rehearsed
-        // revoke that leaked through would cut a program off its stack.
-        (
-            "key",
-            Command::Keys(lemonfiber_core::keys::run::Asked::Revoke {
-                name: "home-assistant".to_owned(),
-                by: lemonfiber_core::keys::Minter::Operator,
-            }),
         ),
         ("outbound", Command::Outbound),
         ("provenance", Command::Provenance),

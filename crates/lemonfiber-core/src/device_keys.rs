@@ -19,11 +19,19 @@
 //! **A device key belongs to the app that made it.** A device key whose app this stack no
 //! longer trusts, removed from the setting or from the official list a build ships, is
 //! revoked the next time the record is opened, by whatever route the trust was withdrawn.
+//!
+//! **A browser's key belongs to its authenticator model.** A security key or platform
+//! authenticator registers by `WebAuthn`, read against the authenticator metadata the
+//! operator imported and the models the operator trusts; a key whose model is no longer
+//! trusted, or that newer metadata says is compromised, is revoked.
 
+pub mod assertion;
 pub mod attestation;
+pub mod authenticator;
 pub mod challenge;
 pub mod identity;
 pub mod listing;
+pub mod metadata;
 pub mod proof;
 mod public;
 pub mod run;
@@ -33,21 +41,25 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
 use crate::error::codes::device::{
-    ATTESTATION_REVOKED, ATTESTATION_UNVERIFIED, CHALLENGE_NOT_STANDING, DEVICE_NAME_TAKEN,
-    IN_SOFTWARE, NOT_A_DEVICE_NAME, NOT_P256, NOT_REGISTERED, NO_ATTESTATION, NO_CHALLENGE,
-    PUBLIC_HALF_TAKEN, SIGNATURE_WRONG, UNTRUSTED_APP,
+    ATTESTATION_REVOKED, ATTESTATION_UNVERIFIED, BROWSER_ATTESTATION_UNVERIFIED,
+    CHALLENGE_NOT_STANDING, COUNT_DID_NOT_RISE, DEVICE_NAME_TAKEN, IN_SOFTWARE, METADATA_DATED,
+    METADATA_OLDER, METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NOT_A_DEVICE_NAME,
+    NOT_ES256, NOT_METADATA, NOT_P256, NOT_REGISTERED, NOT_THE_CONSOLE, NO_ATTACHMENT,
+    NO_ATTESTATION, NO_BROWSER_ATTESTATION, NO_CHALLENGE, NO_METADATA, PUBLIC_HALF_TAKEN,
+    SIGNATURE_WRONG, SYNCED_PASSKEY, UNTRUSTED_APP, UNTRUSTED_MODEL, USER_NOT_VERIFIED,
 };
 use crate::error::Code;
 
+pub use attestation::webauthn::Console;
 pub use attestation::{Attestation, Attested, Unattested};
 pub use challenge::{Challenges, Issued};
 pub use identity::AppIdentity;
-pub use listing::{Challenged, Listed, Listing, Registered};
+pub use listing::{Challenged, Held, Imported, Listed, Listing, Registered};
 pub use public::{PublicKey, CURVE};
 
 /// Every refusal registering, listing, revoking or proving with a device key answers
 /// with, which a client names by its code.
-pub const REFUSALS: [Code; 13] = [
+pub const REFUSALS: [Code; 29] = [
     NOT_A_DEVICE_NAME,
     DEVICE_NAME_TAKEN,
     PUBLIC_HALF_TAKEN,
@@ -61,9 +73,29 @@ pub const REFUSALS: [Code; 13] = [
     SIGNATURE_WRONG,
     NO_CHALLENGE,
     ATTESTATION_REVOKED,
+    NO_BROWSER_ATTESTATION,
+    BROWSER_ATTESTATION_UNVERIFIED,
+    NO_METADATA,
+    MODEL_UNLISTED,
+    NO_ATTACHMENT,
+    MODEL_COMPROMISED,
+    SYNCED_PASSKEY,
+    USER_NOT_VERIFIED,
+    NOT_THE_CONSOLE,
+    UNTRUSTED_MODEL,
+    NOT_ES256,
+    NOT_METADATA,
+    METADATA_UNVERIFIED,
+    METADATA_DATED,
+    METADATA_OLDER,
+    COUNT_DID_NOT_RISE,
 ];
 
 pub use crate::config::paths::DEVICE_KEYS as FILE;
+
+/// The words no device key is named: the web surface serves a path of its own under
+/// each, beside the path a device key is revoked at.
+pub const RESERVED: [&str; 2] = ["challenge", "metadata"];
 
 /// Where a device key lives, as its attestation says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -78,6 +110,12 @@ pub enum Backing {
     /// The processor's trusted environment on an Android phone, as the hardware
     /// attested; outside the operating system's reach, without a chip of its own.
     Tee,
+    /// A security key attached to the device a browser runs on, as the authenticator
+    /// metadata says of its model.
+    SecurityKey,
+    /// An authenticator built into the device a browser runs on, as the authenticator
+    /// metadata says of its model.
+    Platform,
 }
 
 impl Backing {
@@ -88,6 +126,8 @@ impl Backing {
             Self::Strongbox => "strongbox",
             Self::Enclave => "enclave",
             Self::Tee => "tee",
+            Self::SecurityKey => "security-key",
+            Self::Platform => "platform",
         }
     }
 }
@@ -116,6 +156,19 @@ pub struct Record {
     /// When it was revoked, where it has been.
     #[serde(default, deserialize_with = "crate::instant::kept_option")]
     pub revoked: Option<crate::instant::Instant>,
+    /// How a browser finds it and how far its authenticator has counted, where a browser
+    /// registered it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<Browser>,
+}
+
+/// What a browser's device key is kept with besides its public half.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Browser {
+    /// The credential id the browser finds the key by, in base64url.
+    pub credential: String,
+    /// The signature count its authenticator last gave.
+    pub count: u32,
 }
 
 impl Record {
@@ -177,6 +230,14 @@ pub(crate) fn encoded(bytes: &[u8]) -> String {
 #[cfg(test)]
 #[path = "device_keys/tests/testing.rs"]
 pub(crate) mod testing;
+
+#[cfg(test)]
+#[path = "device_keys/tests/browser.rs"]
+pub(crate) mod browser;
+
+#[cfg(test)]
+#[path = "device_keys/tests/service.rs"]
+pub(crate) mod service;
 
 #[cfg(test)]
 mod tests;

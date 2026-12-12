@@ -1,13 +1,10 @@
 //! The subcommands, and nothing about what any of them means.
 //!
-//! Apart from the parser that carries it for one reason: this enum is the whole of
-//! what the binary can be asked to do, so it grows every time the binary learns
-//! anything, and a file holding it as well as the global flags and the help would
-//! outgrow one sitting on the next command rather than eventually.
+//! Apart from the parser because this enum is the whole of what the binary can be asked
+//! to do, and grows with everything it learns.
 //!
-//! What the flags of a single subcommand look like stays in the small modules
-//! beside this one — a subcommand with enough of its own to say has always had a
-//! file for it, and this file is the index of them rather than a second home.
+//! What the flags of a single subcommand look like stays in the small modules beside this
+//! one; this file is the index of them rather than a second home.
 
 use std::path::PathBuf;
 
@@ -16,9 +13,10 @@ use clap::Subcommand;
 use super::{
     AlertCommand, Asked, ConfigAction, HostingCommand, HouseholdCommand, MigrateCommand,
     PluginCommand, QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCompanion,
-    RawCredentials, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify, RawPass,
-    RawPushEndpoint, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace, RawStopSeeding,
-    RawSwitch, RawTrace, RawUi, RawUp, RawWhom, SubtitlesCommand, UpdateCommand, Watching,
+    RawCredentials, RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify,
+    RawPass, RawPushEndpoint, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
+    RawStopSeeding, RawSwitch, RawTrace, RawUi, RawUp, RawWhom, SubtitlesCommand, UpdateCommand,
+    Watching,
 };
 
 /// What the operator asked for.
@@ -529,6 +527,8 @@ pub enum Request {
     Companion(RawCompanion),
     /// Mint, list or revoke the keys another program reaches the web interface with.
     Key(RawKey),
+    /// Import the authenticator metadata the keys a browser proves you with are read against.
+    DeviceKey(RawDeviceKey),
     /// List or remove the phones that asked to be woken when this stack has something to say.
     PushEndpoint(RawPushEndpoint),
     /// Add, prove, change, list or remove the back-ends the stack delivers its alerts to.
