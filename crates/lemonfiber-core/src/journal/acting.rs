@@ -180,6 +180,14 @@ pub enum Action {
         /// The endpoint's name.
         name: String,
     },
+    /// Leave the authenticator metadata imported as it stands.
+    ///
+    /// Worked out so the record of an import has a reversal to name, and never carried
+    /// out: an older file would bring back what the newer one changed.
+    KeepMetadata {
+        /// The serial number of the file imported.
+        serial: u64,
+    },
     /// Leave a device a member let in as it stands.
     ///
     /// Worked out so the record of an approval has a reversal to name, and never carried

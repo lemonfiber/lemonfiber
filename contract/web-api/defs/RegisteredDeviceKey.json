@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "app": {
-      "description": "The app that made it, as `LEMONFIBER_DEVICE_KEY_APPS` spells an identity.",
+      "description": "What made it: the app, as `LEMONFIBER_DEVICE_KEY_APPS` spells an identity, or the\nauthenticator model, as `authenticator:` and its AAGUID.",
       "type": "string"
     },
     "backing": {

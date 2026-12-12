@@ -301,8 +301,8 @@ impl Refusal {
             }
             // What arrived is not quoted back, because it carries the password or a claim.
             Self::NotAKeyRequest => {
-                "The body of this request is not a key's name, scope and purpose with the \
-                 password, nor a claim alone."
+                "The body of this request is not what this route reads, as its reference \
+                 describes it."
             }
             Self::NotARevocation => {
                 "The body of this request is not dry_run alone, so nothing was revoked or \

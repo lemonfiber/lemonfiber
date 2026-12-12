@@ -85,6 +85,8 @@ kinds! {
     DEVICE_KEY = "device-key",
     /// Every device key this machine has registered, and what became of a revoke.
     DEVICE_KEYS = "device-keys",
+    /// Authenticator metadata imported, and the device keys it revoked.
+    DEVICE_KEY_METADATA = "device-key-metadata",
     /// A push endpoint registered, to wake a phone.
     PUSH_ENDPOINT = "push-endpoint",
     /// Every push endpoint, and what became of a removal.

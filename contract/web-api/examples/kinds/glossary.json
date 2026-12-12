@@ -59,6 +59,20 @@
       },
       {
         "also_called": [],
+        "deep": null,
+        "forms": [],
+        "short": "The FIDO Alliance, the industry body behind security keys and passkeys. Its Metadata Service publishes which authenticator models there are, where each keeps its keys, and which have been found wanting.",
+        "word": "FIDO"
+      },
+      {
+        "also_called": [],
+        "deep": null,
+        "forms": [],
+        "short": "The number every security key or platform authenticator of one model carries, the same for all of them. lemonfiber trusts a model by it, never one authenticator.",
+        "word": "AAGUID"
+      },
+      {
+        "also_called": [],
         "deep": "lemonfiber checks that the torrent client's traffic genuinely leaves through the tunnel rather than trusting that it was configured to. A tunnel that is up but not carrying the traffic is the failure that looks like success.",
         "forms": [],
         "short": "A tunnel your torrent traffic leaves through, so your own connection is not the one seen doing it.",

@@ -271,6 +271,12 @@ pub enum Kind {
         /// The endpoint's name.
         name: String,
     },
+    /// Authenticator metadata was imported, replacing the file kept. Nothing undoes it: an
+    /// older file would bring back what the newer one changed, and is refused.
+    DeviceKeyMetadataImported {
+        /// The serial number the file gives itself.
+        serial: u64,
+    },
     /// A member let a device of theirs in on their own account by the code it showed,
     /// recorded by the member alone and never by the code. Nothing undoes it from here: the
     /// device holds its own session at the media server.

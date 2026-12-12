@@ -366,10 +366,10 @@ fn bodies() -> BTreeMap<String, Schema> {
     crate::setup::bodies()
         .into_iter()
         .chain(crate::revoking::bodies())
+        .chain(crate::device_keys::bodies())
         .chain([
             crate::keys::body(),
             crate::keys::collecting_body(),
-            crate::device_keys::body(),
             crate::push_endpoints::body(),
             crate::notify_events::body(),
             crate::admission::body(),

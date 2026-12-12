@@ -41,6 +41,15 @@ const UNSPELT: &str = "an Android app whose package name is not one Android allo
 /// The origin of a key the hardware made itself.
 const GENERATED: u8 = 0;
 
+/// The authorization binding a key to every app on the phone.
+const ALL_APPLICATIONS: u32 = 600;
+
+/// The authorization saying what a key may be used for.
+const PURPOSE: u32 = 1;
+
+/// The purpose of a key that signs.
+const SIGN: u8 = 2;
+
 /// Where the description says something lives, in the order the format numbers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Level {
@@ -130,6 +139,47 @@ fn attested_under(
         .cloned()
         .ok_or_else(|| Unattested::Untrusted(named(&described)))?;
     Ok(Attested { backing, app })
+}
+
+/// Whether the key description `own` carries was written for a `WebAuthn` registration
+/// whose client data hashes to `client`: that hash its challenge, the key made by the
+/// hardware for signing, and bound to no one app rather than to every app on the phone.
+pub(super) fn for_webauthn(own: &X509Certificate<'_>, client: &[u8]) -> bool {
+    let Some(fields) =
+        extension(own, KEY_DESCRIPTION).and_then(|value| within(value, der::tag::SEQUENCE))
+    else {
+        return false;
+    };
+    let challenged = fields
+        .get(4)
+        .and_then(|field| universal(field, der::tag::OCTETS))
+        .is_some_and(|challenge| challenge.data == client);
+    let lists: Vec<&Any<'_>> = [fields.get(6), fields.get(7)]
+        .into_iter()
+        .flatten()
+        .filter(|list| universal(list, der::tag::SEQUENCE).is_some())
+        .collect();
+    let every_app = lists
+        .iter()
+        .any(|list| authorization(list, ALL_APPLICATIONS).is_some());
+    let hardware = fields
+        .get(7)
+        .and_then(|list| universal(list, der::tag::SEQUENCE));
+    let made_here = hardware
+        .and_then(|list| authorization(list, ORIGIN))
+        .and_then(read_one)
+        .is_some_and(|origin| {
+            universal(&origin, der::tag::INTEGER).is_some_and(|origin| origin.data == [GENERATED])
+        });
+    let signs = hardware
+        .and_then(|list| authorization(list, PURPOSE))
+        .and_then(|purposes| members(&read_one(purposes)?))
+        .is_some_and(|purposes| {
+            purposes.iter().any(|purpose| {
+                universal(purpose, der::tag::INTEGER).is_some_and(|purpose| purpose.data == [SIGN])
+            })
+        });
+    challenged && !every_app && made_here && signs
 }
 
 /// Whether `identity` is the app the description names.

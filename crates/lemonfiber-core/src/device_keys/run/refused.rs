@@ -26,9 +26,11 @@ pub(super) fn bad_name(name: &str) -> Problem {
         format!(
             "A device key's name travels in an address, an alert and the journal, so it is \
              lower-case letters, digits, dots, dashes and underscores, beginning with a letter \
-             or a digit, and at most {LONGEST_NAME} characters."
+             or a digit, and at most {LONGEST_NAME} characters; and it is none of {}, the \
+             words the web surface keeps for paths of its own beside it.",
+            crate::device_keys::RESERVED.join(" and ")
         ),
-        Remedy::new("Name it after the phone that holds it, as in pixel-8"),
+        Remedy::new("Name it after the device that holds it, as in pixel-8"),
     )
 }
 

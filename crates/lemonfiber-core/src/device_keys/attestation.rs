@@ -1,8 +1,9 @@
-//! The platform's word on where a device key lives, and which app made it.
+//! The platform's word on where a device key lives, and which app or authenticator
+//! model made it.
 //!
-//! Read against the roots this build ships and the snapshot of Google's attestation
-//! status list it carries, and nothing else: verifying an attestation sends no request
-//! anywhere.
+//! Read against the roots this build ships, the snapshot of Google's attestation status
+//! list it carries and the authenticator metadata the operator imported, and nothing else:
+//! verifying an attestation sends no request anywhere.
 
 mod android;
 mod apple;
@@ -10,6 +11,7 @@ mod cbor;
 pub(crate) mod chain;
 mod der;
 pub mod status;
+pub mod webauthn;
 
 use std::time::SystemTime;
 
@@ -35,6 +37,14 @@ pub enum Attestation {
         /// The attestation object's CBOR, in base64url.
         object: String,
     },
+    /// A browser's `WebAuthn` registration, made with the registration challenge the core
+    /// issued; the public half is read from it.
+    Webauthn {
+        /// The attestation object's CBOR, in base64url.
+        attestation_object: String,
+        /// The client data, as the browser wrote it, in base64url.
+        client_data: String,
+    },
 }
 
 /// What is said of an attestation: which platform made it, and nothing it carries.
@@ -43,6 +53,7 @@ impl std::fmt::Debug for Attestation {
         out.write_str(match self {
             Self::Android { .. } => "Attestation(android)",
             Self::Ios { .. } => "Attestation(ios)",
+            Self::Webauthn { .. } => "Attestation(webauthn)",
         })
     }
 }
@@ -72,7 +83,8 @@ pub enum Unattested {
 }
 
 impl Attestation {
-    /// What this vouches for `key` at `now`, from an app among `trusted`.
+    /// What this vouches for `key` at `now`, from an app among `trusted`: a phone's
+    /// attestation, for a browser's is read with what it was made at.
     ///
     /// # Errors
     ///
@@ -96,6 +108,7 @@ impl Attestation {
                 let object = decoded(object).ok_or(Unattested::Unverified)?;
                 apple::attested(&object, key, trusted, now)
             }
+            Self::Webauthn { .. } => Err(Unattested::Unverified),
         }
     }
 }

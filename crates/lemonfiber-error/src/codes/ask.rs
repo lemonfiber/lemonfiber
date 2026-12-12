@@ -133,17 +133,18 @@ codes! {
             remedy: "Try again, and tell whoever runs the house if it keeps happening.",
         },
     }
-    /// Raised where the body of a mint is not a key's name, scope, purpose and the
-    /// password, or the body of a collection is not a claim alone.
+    /// Raised where the body of a request that carries a key or the password is not what
+    /// its route reads: a mint, a collection, a device key's or a push endpoint's
+    /// registration, or an import of authenticator metadata.
     NOT_A_KEY_REQUEST = "ASK-11" {
         severity: Error,
         status: 400,
         since: "0.17.0",
-        meaning: "The body of a request to mint a key is not a key's name, scope and purpose \
-            with the password, or the body of a request to collect one is not a claim alone, \
-            so no key was minted or collected.",
-        remedy: "Send a mint the name, scope, purpose and password, and a collection the claim \
-            alone.",
+        meaning: "The body of a request that carries a key or the password is not what its \
+            route reads, so nothing was minted, collected, registered or imported.",
+        remedy: "Send the body the route's reference describes: a mint the name, scope, \
+            purpose and password, a collection the claim alone, and a registration or an \
+            import the fields its reference lists.",
         household: {
             said: "The house didn't understand what was asked.",
             remedy: "Try again, and tell whoever runs the house if it keeps happening.",

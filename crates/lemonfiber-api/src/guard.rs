@@ -203,6 +203,30 @@ pub fn origin_is_here(origin: Option<&str>, at: &Binding) -> bool {
     })
 }
 
+/// The console a browser's request came from, as this server serves it: the `Origin` it
+/// named, where that is this server's own address, written by a name rather than an
+/// address, and over `https` or on loopback; nothing otherwise.
+///
+/// The one place a browser's device key may be made and used, since `WebAuthn` binds a key
+/// to a site by its name and a secure page is how a browser offers one.
+#[must_use]
+pub fn console(
+    origin: Option<&str>,
+    at: &Binding,
+) -> Option<lemonfiber_core::device_keys::Console> {
+    let origin = origin?;
+    let (encrypted, stated) = origin
+        .strip_prefix("https://")
+        .map(|stated| (true, stated))
+        .or_else(|| origin.strip_prefix("http://").map(|stated| (false, stated)))?;
+    let (host, _) = stated.rsplit_once(':')?;
+    let named = !is_address(host) && (encrypted || is_loopback_name(host));
+    (named && names_here(stated, at)).then(|| lemonfiber_core::device_keys::Console {
+        origin: origin.to_owned(),
+        host: host.to_ascii_lowercase(),
+    })
+}
+
 /// Whether `stated` carries this server's port and names somewhere it answers.
 fn names_here(stated: &str, at: &Binding) -> bool {
     let Some((name, port)) = stated.rsplit_once(':') else {

@@ -138,6 +138,7 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::DeviceKeyRevoked { .. }
         | Kind::PushEndpointRegistered { .. }
         | Kind::DeviceApproved { .. }
+        | Kind::DeviceKeyMetadataImported { .. }
         | Kind::PushEndpointRemoved { .. }
         | Kind::Overlaid { .. }
         | Kind::Restarted { .. }

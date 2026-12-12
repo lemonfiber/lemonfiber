@@ -480,6 +480,8 @@ async fn a_key_is_refused_at_every_device_key_route_whatever_its_scope() {
         ("POST", "/api/device-keys"),
         ("DELETE", "/api/device-keys/pixel"),
         ("POST", "/api/device-keys/pixel/challenge"),
+        ("POST", "/api/device-keys/challenge"),
+        ("POST", "/api/device-keys/metadata"),
     ] {
         let answer = presented(
             router.clone(),

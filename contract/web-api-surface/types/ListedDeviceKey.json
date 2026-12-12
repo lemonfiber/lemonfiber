@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "credential": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "fingerprint": {
       "type": [
         "string"

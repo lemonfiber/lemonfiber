@@ -1,8 +1,13 @@
-//! A phone's device key registered, listed and challenged, from a recorded attestation.
+//! A phone's device key registered, listed and challenged, from a recorded attestation,
+//! and the authenticator metadata a browser's key is read against imported.
 
 use base64::Engine as _;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::device_keys::identity::SETTING;
+use lemonfiber_core::device_keys::metadata::SIGNER;
+use lemonfiber_core::device_keys::run::import_under;
 use lemonfiber_fixtures::attestations::ANDROID_RSA_ROOT;
+use lemonfiber_fixtures::metadata::{entry, payload, Service, SIGNED_AT};
 use lemonfiber_fixtures::passwords::a_password;
 use serde_json::{json, Value};
 
@@ -70,5 +75,29 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
     ] {
         seen.answered(surface.asked(method, &path, body.as_ref()).await.envelopes);
     }
+    Some(())
+}
+
+/// Authenticator metadata imported, signed under a root of the example's own: the core
+/// verifies it against the root the build ships, which signs nothing an example can.
+pub(crate) async fn imported(seen: &mut Seen) -> Option<()> {
+    let world = World::named("device-key-metadata").at(SIGNED_AT);
+    let service = Service::signing_as(SIGNER, 2039)?;
+    let file = service.signed(
+        &payload(
+            3,
+            &[entry(
+                "ee882879-721c-4913-9775-3dfcce97072a",
+                &["external", "wired"],
+                "FIDO_CERTIFIED",
+            )],
+        ),
+        "ES256",
+    );
+    let answered = import_under(&world.ctx, &file, &service.root).await;
+    seen.dispatched(
+        &world,
+        answered.map(|imported| Outcome::DeviceKeyMetadata(imported).envelope().to_json()),
+    );
     Some(())
 }

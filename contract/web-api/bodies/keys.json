@@ -4,6 +4,17 @@
   "description": "What a mint is asked with.",
   "type": "object",
   "properties": {
+    "assertion": {
+      "description": "From a browser, in place of `signature`: its `WebAuthn` assertion, made at the\nconsole with the SHA-256 of those same lines as the challenge the browser is\nhanded, so the client data carries that digest in base64url.",
+      "anyOf": [
+        {
+          "$ref": "../defs/DeviceKeyAssertion.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "challenge": {
       "description": "The challenge the core issued for this device key, as it was handed over.",
       "type": [
