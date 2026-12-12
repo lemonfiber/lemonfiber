@@ -144,7 +144,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:1dc3bf085fd6d38a151c81a9bc6531d94d2686cf134986c48863ebaa67d196da
+    image: ghcr.io/lemonfiber/decline@sha256:13f957a7e52d9b40b02f40c7ece322aa4702af45a23b88272b0d3f673c46cb3f
     profiles:
     - media
     restart: unless-stopped
@@ -424,7 +424,7 @@ services:
     - KILL
     pids_limit: 1024
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163
+    image: lscr.io/linuxserver/qbittorrent@sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a
     profiles:
     - lemonfiber.waiting
     restart: unless-stopped
@@ -513,7 +513,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:4974a37401642f443ee664aad25835ef0b6380ea0fea845efe0c4731e6b4d0d5
+    image: ghcr.io/lemonfiber/request-gate@sha256:ca06ee4563456a1e74ac6a96dc49b8d44fcec4b8754b08df40835df99a2d4850
     profiles:
     - media
     restart: unless-stopped
