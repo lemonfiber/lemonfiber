@@ -138,12 +138,12 @@
         "upstream": "https://github.com/Prowlarr/Prowlarr"
       },
       {
-        "digest": "sha256:d8a89f6696f87d5c8490cdea6c18ce997841dd86444920c17989eb4faddd345a",
+        "digest": "sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163",
         "id": "qbittorrent",
         "image": "lscr.io/linuxserver/qbittorrent",
         "license": "GPL-2.0-only",
         "name": "qBittorrent",
-        "pinned": "5.3.1_v2.1.3-ls492",
+        "pinned": "5.3.1_v2.1.3-ls491",
         "upstream": "https://github.com/qbittorrent/qBittorrent"
       },
       {
