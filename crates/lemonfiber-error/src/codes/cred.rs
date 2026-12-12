@@ -61,7 +61,7 @@ codes! {
     GIVEN_REJECTED = "CRED-6" {
         severity: Error,
         status: 400,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "The service answered and refused the credential given, so it was not kept. A \
             credential is kept only once it is proven, and whatever was in force before is \
             still in force.",
@@ -73,7 +73,7 @@ codes! {
     GIVEN_UNANSWERED = "CRED-7" {
         severity: Error,
         status: 502,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "Nothing answered for the service, so the credential given could not be \
             proven and was not kept. A credential is kept only once it is proven, and whatever \
             was in force before is still in force.",

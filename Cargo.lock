@@ -1651,7 +1651,7 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "lemonfiber"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-adapter-kit"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -1722,7 +1722,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-adapters"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -1751,7 +1751,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-api"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "axum",
@@ -1777,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-bundle"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "lemonfiber-manifest",
  "lemonfiber-platform",
@@ -1789,7 +1789,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-bundled"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "include_dir",
  "lemonfiber-bundle",
@@ -1802,7 +1802,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-conformance"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "lemonfiber-contract",
@@ -1815,7 +1815,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-contract"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "lemonfiber-fixtures",
@@ -1829,7 +1829,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-core"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1875,7 +1875,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-error"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "schemars",
  "serde",
@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-examples"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1902,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-fixtures"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -1918,7 +1918,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-manifest"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "lemonfiber-bundled",
  "schemars",
@@ -1930,7 +1930,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-outward"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "lemonfiber-fixtures",
@@ -1941,7 +1941,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-pinned"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "axum",
  "futures-util",
@@ -1957,7 +1957,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-platform"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "libc",
  "rustix",
@@ -1967,7 +1967,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-plugin"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "lemonfiber-bundled",
  "lemonfiber-contract",
@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-ports"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-random"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "getrandom 0.4.3",
  "lemonfiber-ports",
@@ -2028,7 +2028,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-sidecar"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "base64 0.23.1",
  "ring",
@@ -2038,7 +2038,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-testing"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "async-trait",
  "include_dir",
@@ -2057,7 +2057,7 @@ dependencies = [
 
 [[package]]
 name = "lemonfiber-words"
-version = "0.19.1"
+version = "0.19.2"
 dependencies = [
  "lemonfiber-error",
  "schemars",

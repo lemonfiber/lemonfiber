@@ -137,8 +137,8 @@ that it is a fault of the stack.
 | `CRED-3` | `INDEXER_LIMITED` | warning | 1 | 500 | 0.2.0 | Raised when the indexer authenticates the key but cannot serve it right now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-4` | `REPLACEMENT_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where a replacement of the media server's internal certificate answers an offer that is not the one a fresh reading builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-5` | `ASTRAY` | warning | 1 | 500 | 0.18.0 | Raised where the media server holds a key or account under one of the stack's services' names that lemonfiber did not make or no longer knows. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.1 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.1 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 
@@ -182,8 +182,8 @@ that it is a fault of the stack.
 | `DOCKER-6` | `ENDPOINT_UNSUPPORTED` | error | 1 | 500 | 0.15.0 | Raised when an endpoint names a transport this build cannot drive. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `DOCKER-7` | `UNKNOWN_CONTEXT` | error | 1 | 500 | 0.15.0 | Raised when a named Docker context is not one this machine records. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `DOCKER-8` | `HOST_SILENT` | error | 1 | 500 | 0.15.0 | Raised when a remote host does not answer for a reason nothing here recognises. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `DOCKER-9` | `ENDPOINT_MISSHAPEN` | error | 1 | 500 | 0.19.1 | Raised when an ssh:// endpoint carries something no ssh destination may. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `DOCKER-10` | `CLIENT_MISSING` | error | 1 | 500 | 0.19.1 | Raised when the ssh program an ssh:// endpoint is reached through is not on this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DOCKER-9` | `ENDPOINT_MISSHAPEN` | error | 1 | 500 | 0.19.2 | Raised when an ssh:// endpoint carries something no ssh destination may. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DOCKER-10` | `CLIENT_MISSING` | error | 1 | 500 | 0.19.2 | Raised when the ssh program an ssh:// endpoint is reached through is not on this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `ENV` — the container engine
 
@@ -363,11 +363,11 @@ that it is a fault of the stack.
 | `PLAY-17` | `PASSLESS` | warning | 1 | 503 | 0.18.0 | Said where the pass service has no key to issue a pass with, no pass could be sealed, or a renewal could not be told to it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLAY-18` | `UNPLACED` | warning | 1 | 502 | 0.18.0 | Said where the paths the media server answered or declared do not stay on the front door once an item is filled in, or no declared path covers them. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLAY-19` | `NO_BROWSER_ROUTE` | warning | 1 | 503 | 0.18.0 | Said where no proxy fronts the household's services, or the guard publishes no route a browser reaches it at. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLAY-20` | `NOT_A_LANGUAGE` | error | 1 | 400 | 0.19.1 | Said where a member names a subtitle's language by something that is not an ISO 639-1 code. | That isn't a language the house knows. Choose a language from the ones the title offers. |
-| `PLAY-21` | `UNFLAGGED` | error | 1 | 409 | 0.19.1 | Said where a member's flag of a subtitle cannot be acted on. | That subtitle can't be flagged right now. Try again later, and tell whoever runs the house if it keeps happening. |
-| `PLAY-22` | `CODE_NOT_APPROVED` | error | 1 | 409 | 0.19.1 | Said where the code a member typed approved no device. | That code didn't let a device in. Show a new code on the device and type it again. |
-| `PLAY-23` | `CANNOT_APPROVE` | error | 1 | 503 | 0.19.1 | Said where the media server cannot approve a code another device shows. | Devices can't be let in with a code here. Ask whoever runs the house about it. |
-| `PLAY-24` | `TOO_MANY_APPROVALS` | warning | 1 | 429 | 0.19.1 | Said where a member has typed as many codes as they may for now. | Too many codes were tried, so the house is waiting a while. Wait a little, then try the code again. |
+| `PLAY-20` | `NOT_A_LANGUAGE` | error | 1 | 400 | 0.19.2 | Said where a member names a subtitle's language by something that is not an ISO 639-1 code. | That isn't a language the house knows. Choose a language from the ones the title offers. |
+| `PLAY-21` | `UNFLAGGED` | error | 1 | 409 | 0.19.2 | Said where a member's flag of a subtitle cannot be acted on. | That subtitle can't be flagged right now. Try again later, and tell whoever runs the house if it keeps happening. |
+| `PLAY-22` | `CODE_NOT_APPROVED` | error | 1 | 409 | 0.19.2 | Said where the code a member typed approved no device. | That code didn't let a device in. Show a new code on the device and type it again. |
+| `PLAY-23` | `CANNOT_APPROVE` | error | 1 | 503 | 0.19.2 | Said where the media server cannot approve a code another device shows. | Devices can't be let in with a code here. Ask whoever runs the house about it. |
+| `PLAY-24` | `TOO_MANY_APPROVALS` | warning | 1 | 429 | 0.19.2 | Said where a member has typed as many codes as they may for now. | Too many codes were tried, so the house is waiting a while. Wait a little, then try the code again. |
 
 ## `PLUGIN` — installing and running plugins
 
@@ -426,9 +426,9 @@ that it is a fault of the stack.
 | `PLUGIN-51` | `KEY_UNREADABLE` | error | 1 | 400 | 0.18.0 | Raised when a key an author names to verify a plugin's images against cannot be read, or is not a PEM public key on the P-256 curve. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-52` | `UNDECLARED_FORM` | error | 1 | 400 | 0.18.0 | Raised when a plugin's manifest names a form the stack does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-53` | `UNCLAIMED_RECIPE` | error | 1 | 400 | 0.18.0 | Raised when a recipe runs on claim in a plugin none of whose services speaks `owner.claim@1`; the manifest's every other fault is listed beside it. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-54` | `UNSIGNED_AS_NAMED` | error | 1 | 400 | 0.19.1 | Raised when an image a plugin pins carries a signature that verifies against none of the keys named for that image. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.1 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.1 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-54` | `UNSIGNED_AS_NAMED` | error | 1 | 400 | 0.19.2 | Raised when an image a plugin pins carries a signature that verifies against none of the keys named for that image. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 
@@ -515,7 +515,7 @@ that it is a fault of the stack.
 | `READ-14` | `NOT_A_LINE_COUNT` | error | 1 | 400 | 0.17.0 | Raised where how many log lines to begin with is not a number within the ceiling. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 | `READ-15` | `NOT_A_CHOICE` | error | 1 | 400 | 0.17.0 | Raised where a parameter that takes a yes or a no is neither true nor false. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 | `READ-16` | `MEMBER_AND_DEFAULTS` | error | 1 | 400 | 0.17.0 | Raised where a household read named a member and asked for the household's defaults as well. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
-| `READ-17` | `NO_RELEASE_TO_EXPLAIN` | error | 1 | 400 | 0.19.1 | Raised where a release's score was asked about without both the release and the media type that scores it, or with a media type that is neither tv nor movies. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
+| `READ-17` | `NO_RELEASE_TO_EXPLAIN` | error | 1 | 400 | 0.19.2 | Raised where a release's score was asked about without both the release and the media type that scores it, or with a media type that is neither tv nor movies. | The house didn't understand what was asked. Try again, and tell whoever runs the house if it keeps happening. |
 
 ## `REHEARSE` — asking what a command would do
 
@@ -662,7 +662,7 @@ that it is a fault of the stack.
 | `STACK-15` | `SERVICE_UNFENCED` | error | 1 | 409 | 0.18.0 | Raised where a start names a fenced service no fence can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-16` | `NETWORK_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where a network of the project could not be listed, created or taken away before a start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.1 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 
