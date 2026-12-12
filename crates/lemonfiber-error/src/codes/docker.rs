@@ -92,7 +92,7 @@ codes! {
     ENDPOINT_MISSHAPEN = "DOCKER-9" {
         severity: Error,
         status: 500,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "An ssh:// endpoint carries a password, a path, a query or a fragment, or a \
             user, host or port no ssh destination may be. Nothing was run, read or changed.",
         remedy: "Write the endpoint as ssh://user@host or ssh://user@host:port.",
@@ -102,7 +102,7 @@ codes! {
     CLIENT_MISSING = "DOCKER-10" {
         severity: Error,
         status: 500,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "An ssh:// engine is reached through the system ssh client, and no ssh program \
             was found where this machine looks for programs. Nothing was read or changed.",
         remedy: "Install the OpenSSH client, so that ssh runs when typed in a terminal.",

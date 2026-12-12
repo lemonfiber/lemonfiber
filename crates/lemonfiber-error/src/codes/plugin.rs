@@ -509,7 +509,7 @@ codes! {
     UNSIGNED_AS_NAMED = "PLUGIN-54" {
         severity: Error,
         status: 400,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "An image the plugin pins carries a signature or an attestation, and it \
             verifies against none of the keys named for that image. A claimed signature that \
             does not hold is refused: nothing was installed or written, and the message names \
@@ -522,7 +522,7 @@ codes! {
     NAMED_KEY_UNREADABLE = "PLUGIN-55" {
         severity: Error,
         status: 400,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "A key named for the plugin's images is neither a P-256 public key nor a \
             keyless identity lemonfiber reads, so its images cannot be checked against it. \
             Nothing was installed or written, and the message names the key and what is wrong \
@@ -534,7 +534,7 @@ codes! {
     KEY_FOR_UNDECLARED = "PLUGIN-56" {
         severity: Error,
         status: 400,
-        since: "0.19.1",
+        since: "0.19.2",
         meaning: "A key is named for the image of a service the plugin does not declare, so \
             the keys named and the plugin are not about the same images. Nothing was installed \
             or written, and the message names the key and the service.",

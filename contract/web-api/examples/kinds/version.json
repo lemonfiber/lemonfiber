@@ -2,7 +2,7 @@
   "api_version": 1,
   "data": {
     "attestation_status": 1791857382,
-    "binary": "0.19.1",
+    "binary": "0.19.2",
     "changelog": {
       "releases": [
         {
@@ -27,7 +27,7 @@
       "state": "pending"
     },
     "compose": "",
-    "stack": "0.19.1",
+    "stack": "0.19.2",
     "supported_schema": [
       1
     ]
