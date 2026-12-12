@@ -178,7 +178,11 @@ fn checked(
         .zip(crate::plugin::rendered(taken).as_deref().and_then(read))
         .map_or_else(
             || Some(UNREAD.to_owned()),
-            |(held, taken)| parted(held, taken, varying, RETAKEN),
+            |(held, taken)| {
+                parted(held, taken.clone(), varying, RETAKEN).map(|how| {
+                    answered_again(&taken).map_or(how.clone(), |again| format!("{how}; {again}"))
+                })
+            },
         );
     match (parting, unnoted) {
         (Some(how), _) => Took::Unreproduced {
@@ -191,6 +195,26 @@ fn checked(
 
 /// What is said of a recording that is not JSON.
 const UNREAD: &str = "it is not JSON";
+
+/// How the answer taken again is introduced where a recording of a request parts from it.
+pub(super) const ANSWERED_AGAIN: &str = "the answer taken again is";
+
+/// The status, the content type and the body of the answer a recording of a request,
+/// `taken`, holds, each as [`shown`] says it; nothing where `taken` holds no answer.
+fn answered_again(taken: &Value) -> Option<String> {
+    taken.pointer(&format!("/{RESPONSE}"))?;
+    let at = |field: &str| shown(&format!("/{RESPONSE}/{field}"), taken.clone());
+    let body = if taken.pointer(&format!("/{RESPONSE}/json")).is_some() {
+        at("json")
+    } else {
+        at("body_starts_with")
+    };
+    Some(format!(
+        "{ANSWERED_AGAIN} {} {}: {body}",
+        at("status"),
+        at("headers/content-type")
+    ))
+}
 
 /// What is said where the answer taken again holds its instants at other places.
 const MOVED_INSTANTS: &str = "the answer taken again holds its instants at other places";
