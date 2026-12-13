@@ -560,6 +560,27 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
     }
 }
 
+#[test]
+fn a_preset_handed_with_no_diff_is_put_back_whole() {
+    let handed = Change {
+        at: Instant::from_seconds(1),
+        operation: "seed".to_owned(),
+        target: "Sonarr".to_owned(),
+        kind: Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+            unread: Some(crate::journal::Unread {
+                preset: "balanced".to_owned(),
+                why: "the guides' metadata.json is not there".to_owned(),
+            }),
+        },
+    };
+
+    let read = standing(&handed, &[], &holding(&[]), &unread);
+
+    assert_eq!((read.reversal, read.refusal), (Reversal::Whole, None));
+}
+
 /// A plugin's document a choice of filler wrote over, holding `written` in its place.
 fn rewritten(written: &str) -> Change {
     Change {

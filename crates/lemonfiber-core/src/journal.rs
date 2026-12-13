@@ -461,7 +461,12 @@ impl Journal {
     /// still depended on.
     #[must_use]
     pub fn rewind(&self) -> Vec<Undo> {
-        self.changes.iter().rev().map(Change::undo).collect()
+        self.changes
+            .iter()
+            .rev()
+            .filter(|change| !change.wrote_nothing())
+            .map(Change::undo)
+            .collect()
     }
 }
 

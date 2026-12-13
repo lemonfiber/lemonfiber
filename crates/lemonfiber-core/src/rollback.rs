@@ -272,7 +272,11 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         Kind::Certified { service, .. } => withdrawn_for_good(service),
         Kind::Repinned { .. } => repinned_for_good(),
         Kind::MovedInPlace { service, release } => moved_for_good(service, release),
-        Kind::QualitySynced { curator, .. } => synced_again(curator),
+        Kind::QualitySynced {
+            curator,
+            unread: None,
+            ..
+        } => synced_again(curator),
         Kind::Overlaid { path, .. } => the_operators(path),
         Kind::KeyRevoked { name, .. } => key_revoked(name),
         Kind::DeviceKeyRevoked { name } => device_key_revoked(name),
@@ -291,7 +295,8 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         } => overwritten(path, previous, *written, reads),
         Kind::Seeded { path, written, .. } => reseeded(path, *written, reads),
         // A setting, a path, one field of a service's record, or a key to revoke — each
-        // reversed by something this product actually does.
+        // reversed by something this product actually does; and a preset handed with no
+        // diff, which wrote nothing to put back.
         Kind::Set { .. }
         | Kind::Made { .. }
         | Kind::Moved { .. }
@@ -307,6 +312,9 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         | Kind::Ran { .. }
         | Kind::Restarted { .. }
         | Kind::Unqueued { .. }
+        | Kind::QualitySynced {
+            unread: Some(_), ..
+        }
         | Kind::Asked { whole: true, .. } => Standing::whole(),
     }
 }

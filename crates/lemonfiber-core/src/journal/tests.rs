@@ -334,6 +334,27 @@ fn undoing_a_set_that_had_nothing_before_removes_it() {
 }
 
 #[test]
+fn rewinding_passes_over_a_preset_handed_with_no_diff() {
+    let mut journal = Journal::new();
+    journal.record(made("/srv/media"));
+    journal.record(Change {
+        at: STAMPED,
+        operation: "apply".to_owned(),
+        target: "Sonarr".to_owned(),
+        kind: Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+            unread: Some(crate::journal::Unread {
+                preset: "balanced".to_owned(),
+                why: "the guides' metadata.json is not there".to_owned(),
+            }),
+        },
+    });
+
+    assert_eq!(journal.rewind(), vec![made("/srv/media").undo()]);
+}
+
+#[test]
 fn rewinding_unwinds_most_recent_first() {
     // A later change may depend on an earlier one, so it must come undone
     // first — and a set recorded between two creations is unwound in its own
