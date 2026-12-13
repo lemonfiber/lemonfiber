@@ -9,6 +9,7 @@ mod door;
 mod idle;
 mod nothing_is_carried_through;
 mod reading;
+mod what_a_browsers_key_proves;
 mod what_a_choice_of_filler_means;
 mod what_a_claim_collects;
 mod what_a_claim_opens;

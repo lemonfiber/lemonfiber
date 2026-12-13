@@ -5,7 +5,7 @@ use futures_util::future::OptionFuture;
 use crate::app::plugins::writing;
 use crate::app::Ctx;
 use crate::config::paths::SETTINGS;
-use crate::device_keys::run::apps_changed;
+use crate::device_keys::run::makers_changed;
 use crate::error::codes::setting::{ALREADY_HOLDS, OWNER_SET_UP, SETTINGS_MOVED};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::instant::Instant;
@@ -157,12 +157,21 @@ async fn written(
     super::store::recorded(&env.with_file_name(SETTINGS), changing)
         .map_err(|failure| Box::new(failure.problem()))?;
     writing::overwritten(ctx, overwrites, REFUSING)?;
-    let apps = change
-        .settings
-        .iter()
-        .find(|one| one.setting == super::own::DEVICE_KEY_APPS);
-    if let Some(apps) = apps {
-        apps_changed(ctx, apps.was.as_deref(), apps.value.as_deref()).await?;
+    let trusting = change.settings.iter().filter(|one| {
+        [
+            super::own::DEVICE_KEY_APPS,
+            super::own::DEVICE_KEY_AUTHENTICATORS,
+        ]
+        .contains(&one.setting.as_str())
+    });
+    for list in trusting {
+        makers_changed(
+            ctx,
+            &list.setting,
+            list.was.as_deref(),
+            list.value.as_deref(),
+        )
+        .await?;
     }
     if changing.contains_key(super::own::DASHBOARD_SEARCH) {
         let _ = crate::seed::run::reshow(ctx).await;

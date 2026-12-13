@@ -1,0 +1,11 @@
+{
+  "api_version": 1,
+  "data": {
+    "imported": 1798761600,
+    "next_update": 1798761600,
+    "rehearsed": false,
+    "revoked": [],
+    "serial": 3
+  },
+  "kind": "device-key-metadata"
+}

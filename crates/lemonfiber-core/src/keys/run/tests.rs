@@ -721,4 +721,23 @@ fn a_proof_is_debugged_without_what_proves_it() {
         "{said}"
     );
     assert_eq!(format!("{:?}", super::Proof::Password), "Password");
+    let browser = super::Proof::Browser {
+        name: "yubikey".to_owned(),
+        challenge: "ch4ll3ng3".to_owned(),
+        assertion: crate::device_keys::assertion::Assertion {
+            authenticator_data: "d4t4".to_owned(),
+            client_data: "cl13nt".to_owned(),
+            signature: "s1gn4tur3".to_owned(),
+        },
+        session: "s3ss10n".to_owned(),
+        console: None,
+    };
+    let said = format!("{browser:?}");
+    assert!(said.contains("yubikey"), "{said}");
+    assert!(
+        ["ch4ll3ng3", "d4t4", "cl13nt", "s1gn4tur3", "s3ss10n"]
+            .iter()
+            .all(|secret| !said.contains(secret)),
+        "{said}"
+    );
 }

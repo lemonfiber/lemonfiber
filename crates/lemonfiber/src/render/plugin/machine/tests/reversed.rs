@@ -539,6 +539,10 @@ fn a_device_key_put_back_is_said_by_its_name() {
         "left the device Ada let in as it stands"
     );
     assert_eq!(
+        undone(Action::KeepMetadata { serial: 3 }),
+        "left the authenticator metadata numbered 3 as it stands"
+    );
+    assert_eq!(
         undone(Action::Leave {
             path: "/cfg/overlay.yml".to_owned()
         }),

@@ -45,7 +45,10 @@ pub(super) const fn devices(asked: &Devices) -> Asked {
         Devices::List => reads("device-key list"),
         Devices::Register { .. } => cannot("device-key register", A_REGISTRATION_IS_PROVED),
         Devices::Revoke { .. } => reports("device-key revoke", &[kind::DEVICE_KEYS]),
-        Devices::Challenge { .. } => cannot("device-key challenge", A_CHALLENGE_IS_SPENT),
+        Devices::Challenge { .. } | Devices::Registering { .. } => {
+            cannot("device-key challenge", A_CHALLENGE_IS_SPENT)
+        }
+        Devices::Import { .. } => reports("device-key metadata", &[kind::DEVICE_KEY_METADATA]),
     }
 }
 

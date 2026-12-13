@@ -134,7 +134,7 @@ pub(super) enum Begun {
     /// What a walk was asked to look for, which is empty where nothing was named.
     Looked(String),
     /// The forms a guard was chosen for, and what guarding them comes to.
-    Chosen(Taken),
+    Chosen(Box<Taken>),
 }
 
 /// The two, the one the list opens on apart from the rest.
@@ -249,7 +249,7 @@ pub(super) fn picking(
             if let Some(taken) = super::offer::or_refused(stage, taken) {
                 *stage = Stage::Beginning {
                     lasting,
-                    begun: Begun::Chosen(taken),
+                    begun: Begun::Chosen(Box::new(taken)),
                 };
             }
         }

@@ -78,6 +78,12 @@ const fn waking(_: &Outcome) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// What the device keys listed or the authenticator metadata imported come to: each
+/// arrived, and a refusal of either already came back as a problem.
+const fn device_keyed(_: &Outcome) -> ExitCode {
+    ExitCode::SUCCESS
+}
+
 /// What a choice about how the media is held comes to.
 fn media_held(outcome: &Outcome) -> ExitCode {
     match outcome {
@@ -190,6 +196,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
         Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => waking(outcome),
         Outcome::Play(_) | Outcome::Approved(_) => on_a_device(outcome),
+        Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => device_keyed(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —
         // like a held quality choice, it needs the operator's say-so, so a script sees a
@@ -321,7 +328,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::KeyClaim(_)
         | Outcome::Keys(_)
         | Outcome::DeviceKey(_)
-        | Outcome::DeviceKeys(_)
         | Outcome::PushEndpoint(_)
         | Outcome::Notify(_)
         | Outcome::NotifyMine(_)

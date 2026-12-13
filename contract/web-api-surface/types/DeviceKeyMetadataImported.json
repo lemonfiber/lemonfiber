@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "imported": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "next_update": {
+      "type": [
+        "ref:Instant"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "revoked": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "serial": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

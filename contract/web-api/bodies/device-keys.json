@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "attestation": {
-      "description": "The platform's attestation of where the key lives.",
+      "description": "The platform's attestation of where the key lives: a browser's is its `WebAuthn`\nregistration, made with the challenge `POST /api/device-keys/challenge` issued.",
       "anyOf": [
         {
           "$ref": "../defs/DeviceKeyAttestation.json"
@@ -24,14 +24,17 @@
       "type": "string"
     },
     "public_key": {
-      "description": "The public half of a P-256 key pair, as its `SubjectPublicKeyInfo` in base64url,\nits point uncompressed.",
-      "type": "string"
+      "description": "The public half of a P-256 key pair, as its `SubjectPublicKeyInfo` in base64url,\nits point uncompressed; left out of a browser's registration, whose attestation\ncarries it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
     }
   },
   "additionalProperties": false,
   "required": [
     "name",
-    "public_key",
     "password"
   ]
 }

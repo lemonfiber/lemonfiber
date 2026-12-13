@@ -92,6 +92,10 @@ fn every_kind_with_an_inverse_is_recorded_the_other_way_round_and_the_rest_are_n
         }),
         None
     );
+    assert_eq!(
+        inverted(&Kind::DeviceKeyMetadataImported { serial: 92 }),
+        None
+    );
 }
 
 #[test]

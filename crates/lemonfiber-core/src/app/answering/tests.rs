@@ -190,12 +190,32 @@ fn dispatched() -> Vec<(Command, Kind)> {
             )),
             kind::CALLER,
         ),
+    ]
+}
+
+/// Each question asked of the device keys that answers with a kind of its own.
+fn of_the_device_keys() -> Vec<(Command, Kind)> {
+    vec![
         (
             Command::DeviceKeys(crate::device_keys::run::Asked::Challenge {
                 name: "pixel".to_owned(),
                 session: "a-session".to_owned(),
             }),
             kind::DEVICE_CHALLENGE,
+        ),
+        (
+            Command::DeviceKeys(crate::device_keys::run::Asked::Registering {
+                session: "a-session".to_owned(),
+            }),
+            kind::DEVICE_CHALLENGE,
+        ),
+        (
+            Command::DeviceKeys(crate::device_keys::run::Asked::Import {
+                metadata: "a-file".to_owned(),
+                password: false,
+                from: None,
+            }),
+            kind::DEVICE_KEY_METADATA,
         ),
     ]
 }
@@ -254,7 +274,12 @@ fn authoring() -> Vec<(Command, Kind)> {
 /// A command that only reads answers with the one kind its outcome is written under.
 #[test]
 fn each_reading_answers_with_its_own_kind() {
-    for (command, expected) in reading().into_iter().chain(dispatched()).chain(authoring()) {
+    let every = reading()
+        .into_iter()
+        .chain(dispatched())
+        .chain(of_the_device_keys())
+        .chain(authoring());
+    for (command, expected) in every {
         assert_eq!(
             command.answered_under(),
             &[expected],
@@ -303,9 +328,11 @@ fn each_keeping_answers_with_its_own_kind() {
         (
             Command::DeviceKeys(crate::device_keys::run::Asked::Register {
                 name: "phone".to_owned(),
-                public_key: "key".to_owned(),
+                public_key: Some("key".to_owned()),
                 attestation: None,
                 from: None,
+                session: String::new(),
+                console: None,
             }),
             kind::DEVICE_KEY,
         ),

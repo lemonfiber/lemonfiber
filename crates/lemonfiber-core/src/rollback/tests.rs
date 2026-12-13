@@ -490,89 +490,73 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
         &unread,
     );
     assert_eq!(minted.reversal, Reversal::Whole);
-    let revoked = standing(
-        &key(Kind::KeyRevoked {
-            name: "ha".to_owned(),
-            scope: "read".to_owned(),
-        }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(revoked
-        .refusal
-        .is_some_and(|refusal| refusal.because.contains("never made good again")));
-    let device_revoked = standing(
-        &key(Kind::DeviceKeyRevoked {
-            name: "pixel".to_owned(),
-        }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(device_revoked.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("a revoked device key is never made good again")));
-    for kind in [
-        Kind::PushEndpointRegistered {
-            name: "pixel".to_owned(),
-        },
-        Kind::PushEndpointRemoved {
-            name: "pixel".to_owned(),
-        },
-    ] {
-        let pushed = standing(&key(kind), &[], &holding(&[]), &unread);
-        assert!(pushed.refusal.is_some_and(|refusal| refusal
-            .because
-            .contains("only the phone holds the keys of the push endpoint pixel")));
+    let refused = [
+        (
+            Kind::KeyRevoked {
+                name: "ha".to_owned(),
+                scope: "read".to_owned(),
+            },
+            "never made good again",
+        ),
+        (
+            Kind::DeviceKeyRevoked {
+                name: "pixel".to_owned(),
+            },
+            "a revoked device key is never made good again",
+        ),
+        (
+            Kind::DeviceKeyMetadataImported { serial: 92 },
+            "an older file would bring back what it changed",
+        ),
+        (
+            Kind::PushEndpointRegistered {
+                name: "pixel".to_owned(),
+            },
+            "only the phone holds the keys of the push endpoint pixel",
+        ),
+        (
+            Kind::PushEndpointRemoved {
+                name: "pixel".to_owned(),
+            },
+            "only the phone holds the keys of the push endpoint pixel",
+        ),
+        (
+            Kind::Overlaid {
+                path: "/cfg/overlay.yml".to_owned(),
+                previous: None,
+                current: Some("a".to_owned()),
+            },
+            "the overlay /cfg/overlay.yml is the operator's own file",
+        ),
+        (
+            Kind::Certified {
+                service: "jellyfin".to_owned(),
+                previous: Some("a".to_owned()),
+                current: "b".to_owned(),
+            },
+            "the internal certificate of jellyfin was replaced",
+        ),
+        (
+            Kind::Repinned { previous: None },
+            "the certificate paired phones pin was replaced",
+        ),
+        (
+            Kind::QualitySynced {
+                curator: "Sonarr".to_owned(),
+                diff: crate::model::SyncDiff::default(),
+            },
+            "Sonarr's custom formats and scores are the community catalogue's",
+        ),
+    ];
+    for (kind, says) in refused {
+        let refusal = standing(&key(kind), &[], &holding(&[]), &unread).refusal;
+        assert!(
+            refusal
+                .as_ref()
+                .is_some_and(|refusal| refusal.because.contains(says)),
+            "{refusal:?}"
+        );
     }
-    let overlaid = standing(
-        &key(Kind::Overlaid {
-            path: "/cfg/overlay.yml".to_owned(),
-            previous: None,
-            current: Some("a".to_owned()),
-        }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(overlaid.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("the overlay /cfg/overlay.yml is the operator's own file")));
-    let replaced = standing(
-        &key(Kind::Certified {
-            service: "jellyfin".to_owned(),
-            previous: Some("a".to_owned()),
-            current: "b".to_owned(),
-        }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(replaced.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("the internal certificate of jellyfin was replaced")));
-    let repinned = standing(
-        &key(Kind::Repinned { previous: None }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(repinned.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("the certificate paired phones pin was replaced")));
-    let synced = standing(
-        &key(Kind::QualitySynced {
-            curator: "Sonarr".to_owned(),
-            diff: crate::model::SyncDiff::default(),
-        }),
-        &[],
-        &holding(&[]),
-        &unread,
-    );
-    assert!(synced.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("Sonarr's custom formats and scores are the community catalogue's")));
 }
 
 /// A plugin's document a choice of filler wrote over, holding `written` in its place.

@@ -208,6 +208,16 @@ macro_rules! taken {
     };
 }
 
+/// What naming `forms` asks: what forms there are where it names none, and what the ones
+/// named would come to otherwise.
+fn forming(forms: Vec<String>) -> Command {
+    if forms.is_empty() {
+        Command::Forms
+    } else {
+        Command::Preview { forms }
+    }
+}
+
 /// The account of the disk, answered with `agreement` where it was, of the categories `only`
 /// names.
 const fn spaced(agreement: Option<String>, only: Vec<String>) -> Command {
@@ -259,8 +269,7 @@ async fn main() -> ExitCode {
         Request::Version => Command::Version,
         // Naming nothing asks what forms there are; naming one asks what it would
         // come to. Two questions about the same subject, so one word answers both.
-        Request::Forms { forms } if forms.is_empty() => Command::Forms,
-        Request::Forms { forms } => Command::Preview { forms },
+        Request::Forms { forms } => forming(forms),
         // Starting and stopping both say what they will affect first. Restarting does
         // not: it affects what is running rather than what a form holds — a restart of
         // one named service touches one service — so "starts eight services" before it
@@ -343,6 +352,7 @@ async fn main() -> ExitCode {
         Request::Bandwidth(asked) => translate::sharing(asked),
         Request::Downloads(asked) => translate::pausing(&asked),
         Request::Key(asked) => translate::keyed(asked),
+        Request::DeviceKey(asked) => taken!(translate::device_keyed(&asked)),
         Request::PushEndpoint(asked) => translate::pushing(asked),
         Request::Notify(asked) => translate::notifying(asked, &|name| std::env::var(name).ok()),
         Request::Seed => Command::Seed,

@@ -23,6 +23,17 @@ pub(super) fn device_key_revoked(name: &str) -> Standing {
     )
 }
 
+/// Why the import of authenticator metadata numbered `serial` is not put back.
+pub(super) fn metadata_imported(serial: u64) -> Standing {
+    Standing::refused(
+        &format!(
+            "authenticator metadata numbered {serial} was imported, and an older file would \
+             bring back what it changed"
+        ),
+        Some("import a newer file from the FIDO Alliance's Metadata Service"),
+    )
+}
+
 /// Why a registration or a removal of the push endpoint `name` is not put back.
 pub(super) fn only_the_phone(name: &str) -> Standing {
     Standing::refused(

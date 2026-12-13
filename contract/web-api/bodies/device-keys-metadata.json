@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeviceKeyMetadataImporting",
+  "description": "What an import of authenticator metadata is asked with.",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "description": "The file the FIDO Alliance's Metadata Service publishes, as it was downloaded.",
+      "type": "string"
+    },
+    "password": {
+      "description": "The operator's password, given again.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "metadata",
+    "password"
+  ]
+}

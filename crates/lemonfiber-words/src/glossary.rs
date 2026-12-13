@@ -162,6 +162,18 @@ pub const TERMS: &[Term] = &[
                 expects you to.",
     ),
     Term::new(
+        "FIDO",
+        "The FIDO Alliance, the industry body behind security keys and passkeys. Its \
+                Metadata Service publishes which authenticator models there are, where \
+                each keeps its keys, and which have been found wanting.",
+    ),
+    Term::new(
+        "AAGUID",
+        "The number every security key or platform authenticator of one model carries, \
+                the same for all of them. lemonfiber trusts a model by it, never one \
+                authenticator.",
+    ),
+    Term::new(
         "VPN",
         "A tunnel your torrent traffic leaves through, so your own connection is \
                 not the one seen doing it.",

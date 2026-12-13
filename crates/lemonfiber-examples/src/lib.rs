@@ -61,6 +61,7 @@ async fn gather() -> Result<Examples, Vec<String>> {
         ("the reads", asked::every(&mut seen).await),
         ("the routes beside them", beside::every(&mut seen).await),
         ("the devices", devices::every(&mut seen).await),
+        ("the metadata imported", devices::imported(&mut seen).await),
         ("the codes", coded::every(&mut seen).await),
         ("the actions", acted::every(&mut seen).await),
         ("the authoring questions", authoring::every(&mut seen).await),

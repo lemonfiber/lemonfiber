@@ -382,6 +382,20 @@ fn a_setting_that_was_present_but_empty_is_captured_as_empty_not_absent() {
 }
 
 #[test]
+fn an_import_of_authenticator_metadata_is_named_by_its_serial() {
+    let imported = Change {
+        at: Instant::EPOCH,
+        operation: "device-key".to_owned(),
+        target: "authenticator-metadata".to_owned(),
+        kind: Kind::DeviceKeyMetadataImported { serial: 92 },
+    };
+    assert_eq!(
+        described(&imported),
+        "the authenticator metadata numbered 92"
+    );
+}
+
+#[test]
 fn a_device_key_is_named_as_a_key_is() {
     let change = |kind| Change {
         at: Instant::EPOCH,
@@ -402,6 +416,7 @@ fn a_device_key_is_named_as_a_key_is() {
         })),
         "the revoke of the device key pixel"
     );
+
     assert_eq!(
         described(&change(Kind::PushEndpointRegistered {
             name: "pixel".to_owned(),

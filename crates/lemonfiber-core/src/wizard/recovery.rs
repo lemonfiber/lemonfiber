@@ -162,6 +162,9 @@ pub fn described(change: &Change) -> String {
         Kind::PushEndpointRegistered { name } => format!("the push endpoint {name}"),
         Kind::PushEndpointRemoved { name } => format!("the removal of the push endpoint {name}"),
         Kind::DeviceApproved { member } => format!("the device {member} let in"),
+        Kind::DeviceKeyMetadataImported { serial } => {
+            format!("the authenticator metadata numbered {serial}")
+        }
         Kind::Setting { name, .. } => format!("the setting {name}"),
         Kind::Secret { name, .. } => format!("the secret {name}"),
         Kind::Granted { plugin, grant, .. } => {

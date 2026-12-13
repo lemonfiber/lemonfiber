@@ -42,6 +42,30 @@
         "platform",
         "object"
       ]
+    },
+    {
+      "description": "A browser's `WebAuthn` registration, made with the registration challenge the core\nissued; the public half is read from it.",
+      "type": "object",
+      "properties": {
+        "attestation_object": {
+          "description": "The attestation object's CBOR, in base64url.",
+          "type": "string"
+        },
+        "client_data": {
+          "description": "The client data, as the browser wrote it, in base64url.",
+          "type": "string"
+        },
+        "platform": {
+          "type": "string",
+          "const": "webauthn"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "attestation_object",
+        "client_data"
+      ]
     }
   ]
 }
