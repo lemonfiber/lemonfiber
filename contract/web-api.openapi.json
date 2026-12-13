@@ -20366,6 +20366,19 @@
         ],
         "type": "object"
       },
+      "SignedOut": {
+        "description": "What signing out came to.",
+        "properties": {
+          "ended": {
+            "description": "Whether a session this run held was ended.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ended"
+        ],
+        "type": "object"
+      },
       "Signer": {
         "anyOf": [
           {
@@ -26959,6 +26972,9 @@
             "$ref": "#/components/schemas/kind-sign-in-code"
           },
           {
+            "$ref": "#/components/schemas/kind-signed-out"
+          },
+          {
             "$ref": "#/components/schemas/kind-space"
           },
           {
@@ -30864,6 +30880,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/SignInCode",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-signed-out": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SignedOut",
             "description": "The payload."
           },
           "host": {
@@ -39457,6 +39513,31 @@
       }
     },
     "/api/session": {
+      "delete": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-signed-out"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      },
       "post": {
         "parameters": [],
         "requestBody": {

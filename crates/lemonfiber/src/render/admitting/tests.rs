@@ -1,4 +1,4 @@
-use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode};
+use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode, SignedOut};
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::device_keys::Challenged;
@@ -34,10 +34,12 @@ fn a_session_is_said_without_its_secret() {
         until: at(),
         member: Some("m1".to_owned()),
         name: Some("Ada".to_owned()),
+        wake: "w4k3".to_owned(),
     };
     let said = admitted(&session).text();
     assert!(said.contains("Ada is signed in until"), "{said}");
     assert!(!said.contains("s3cr3t"), "{said}");
+    assert!(!said.contains("w4k3"), "{said}");
     let operator = Admitted {
         member: None,
         name: None,
@@ -134,4 +136,11 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
     ))
     .text();
     assert!(none.contains("No stack identifier is kept here."), "{none}");
+}
+
+#[test]
+fn signing_out_says_whether_a_session_ended() {
+    let said = |ended| shaped(&Outcome::Admitting(Answer::SignedOut(SignedOut { ended }))).text();
+    assert_eq!(said(true).trim(), "Signed out.");
+    assert_eq!(said(false).trim(), "No session to end.");
 }

@@ -17,7 +17,7 @@ use crate::instant::Instant;
 use crate::model::{Delivery, DeliveryOutcome};
 
 /// How many random bytes name one wake.
-const ID_BYTES: usize = 12;
+const ID_BYTES: usize = 16;
 
 /// The most wakes kept waiting for their phone's word, and the most failures kept.
 const MOST_KEPT: usize = 20;

@@ -38,6 +38,18 @@ pub struct Admitted {
     /// The member's display name as the media server holds it, where it is a member's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The wake secret drawn beside the session, which a browser holds as a cookie and
+    /// no envelope carries.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub wake: String,
+}
+
+/// What signing out came to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SignedOut {
+    /// Whether a session this run held was ended.
+    pub ended: bool,
 }
 
 /// Who a session was opened for.
@@ -69,6 +81,7 @@ impl Opened {
 struct Session {
     until: SystemTime,
     who: Opened,
+    wake: String,
 }
 
 /// The sessions this run has opened.
@@ -86,18 +99,24 @@ impl Sessions {
         now: SystemTime,
         who: Opened,
     ) -> Option<Admitted> {
-        let bytes = random.bytes(WIDTH).filter(|bytes| bytes.len() == WIDTH)?;
-        let token = crate::secret::render(&bytes);
+        let drawn = |random: &dyn Random| {
+            random
+                .bytes(WIDTH)
+                .filter(|bytes| bytes.len() == WIDTH)
+                .map(|bytes| crate::secret::render(&bytes))
+        };
+        let (token, wake) = drawn(random).zip(drawn(random))?;
         let until = now.checked_add(LASTS)?;
         let opened = Admitted {
             token: token.clone(),
             until: Instant::of(until),
             member: who.member(),
             name: None,
+            wake: wake.clone(),
         };
         let mut held = self.held.lock().await;
         held.retain(|_, session| session.until > now);
-        held.insert(token, Session { until, who });
+        held.insert(token, Session { until, who, wake });
         Some(opened)
     }
 
@@ -118,6 +137,21 @@ impl Sessions {
         let mut held = self.held.lock().await;
         held.retain(|_, session| session.until > now);
         Some(held.get(offered)?.who.clone())
+    }
+
+    /// Who the session the wake secret `offered` was drawn beside was opened for, where it
+    /// is one still open at `now`.
+    pub async fn woken_for(&self, offered: &str, now: SystemTime) -> Option<Opened> {
+        let mut held = self.held.lock().await;
+        held.retain(|_, session| session.until > now);
+        held.values()
+            .find(|session| session.wake == offered)
+            .map(|session| session.who.clone())
+    }
+
+    /// End the session `offered`, answering whether it was one this run held.
+    pub async fn ended(&self, offered: &str) -> bool {
+        self.held.lock().await.remove(offered).is_some()
     }
 }
 

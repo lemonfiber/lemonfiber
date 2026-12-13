@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use super::{Admitted, Calling, SignInCode};
+use super::{Admitted, Calling, SignInCode, SignedOut};
 use crate::device_keys::Challenged;
 use crate::model::kind::{self, Kind};
 use crate::model::Envelope;
@@ -19,6 +19,8 @@ pub enum Answer {
     Caller(Calling),
     /// A challenge for a device key to sign, and when it stops standing.
     Challenge(Challenged),
+    /// A session ended, or none to end.
+    SignedOut(SignedOut),
 }
 
 impl Answer {
@@ -30,6 +32,7 @@ impl Answer {
             Self::SignInCode(_) => kind::SIGN_IN_CODE,
             Self::Caller(_) => kind::CALLER,
             Self::Challenge(_) => kind::DEVICE_CHALLENGE,
+            Self::SignedOut(_) => kind::SIGNED_OUT,
         }
     }
 
@@ -45,6 +48,7 @@ impl Answer {
             kind::DEVICE_CHALLENGE,
             schemars::schema_for!(Envelope<Challenged>),
         );
+        each(kind::SIGNED_OUT, schemars::schema_for!(Envelope<SignedOut>));
     }
 }
 
@@ -55,6 +59,7 @@ impl Serialize for Answer {
             Self::SignInCode(code) => code.serialize(serializer),
             Self::Caller(calling) => calling.serialize(serializer),
             Self::Challenge(challenged) => challenged.serialize(serializer),
+            Self::SignedOut(out) => out.serialize(serializer),
         }
     }
 }

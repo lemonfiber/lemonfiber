@@ -281,6 +281,7 @@ fn read_beside() -> Vec<Command> {
             crate::app::admitting::Carried {
                 offered: None,
                 arrived: None,
+                woken: false,
             },
         )),
         Command::Logs(crate::app::ReadingLogs {

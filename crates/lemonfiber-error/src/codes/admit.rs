@@ -259,4 +259,20 @@ codes! {
             is at fault.",
         household: fault,
     }
+    /// Raised when a wake is confirmed by the wake cookie without the surface's own header.
+    WAKE_UNASKED = "ADMIT-20" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "A wake was confirmed by the browser's wake cookie without the header the \
+            surface's own worker sends, so it may have been asked by another site's page and \
+            nothing was confirmed.",
+        remedy: "Confirm a wake from the surface's own worker, which sends \
+            X-Lemonfiber-Session: cookie.",
+        household: {
+            said: "That came from somewhere other than this house's own page, so nothing was \
+                confirmed.",
+            remedy: "Open the house's page from the address you always use.",
+        },
+    }
 }

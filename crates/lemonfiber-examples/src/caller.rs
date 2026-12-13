@@ -28,6 +28,7 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
     let carried = Carried {
         offered: Some(session.token),
         arrived: None,
+        woken: false,
     };
     let answered = dispatch(Command::Admission(Asked::Caller(carried)), ctx).await;
     seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));

@@ -43,6 +43,8 @@ pub enum Refusal {
     NotForAKey,
     /// What was sent to sign in by a code is not a request for one.
     NotACodeRequest,
+    /// A wake was confirmed by the cookie without the surface's own header.
+    WakeUnasked,
     /// A read was given a parameter its answer has nowhere to put.
     Unwanted,
     /// A parameter carrying one value was given more than once.
@@ -126,13 +128,14 @@ impl Refusal {
     ///
     /// What the contract lists, so a variant added above and not here is a code no
     /// client can name. A test holds the two together.
-    pub const EVERY: [Self; 40] = [
+    pub const EVERY: [Self; 41] = [
         Self::NotAdmitted,
         Self::Elsewhere,
         Self::NotAPassword,
         Self::KeyInTheClear,
         Self::NotForAKey,
         Self::NotACodeRequest,
+        Self::WakeUnasked,
         Self::Unwanted,
         Self::Repeated,
         Self::NoSuchRead,
@@ -179,6 +182,7 @@ impl Refusal {
             Self::KeyInTheClear => admit::KEY_IN_THE_CLEAR,
             Self::NotForAKey => admit::NOT_FOR_A_KEY,
             Self::NotACodeRequest => admit::NOT_A_CODE_REQUEST,
+            Self::WakeUnasked => admit::WAKE_UNASKED,
             Self::Unwanted => read::UNWANTED,
             Self::Repeated => read::REPEATED,
             Self::NoSuchRead => read::NO_SUCH_READ,
@@ -241,6 +245,9 @@ impl Refusal {
             Self::Elsewhere => "This request said it came from somewhere this server is not.",
             Self::NotAPassword => "The body of this request is not a password.",
             Self::NotACodeRequest => "The body of this request is not a sign-in by a code.",
+            Self::WakeUnasked => {
+                "Nothing was confirmed: the wake came by the cookie without the surface's own header."
+            }
             // Said before the key was looked at, so it says nothing about whether the key
             // was right: only that it came the wrong way.
             Self::KeyInTheClear => {
@@ -347,6 +354,10 @@ impl Refusal {
             Self::NotACodeRequest => {
                 Remedy::new("Send {} to ask for a code, or the handle as waiting to finish one")
             }
+            Self::WakeUnasked => Remedy::new(
+                "Confirm a wake from the surface's own worker, which sends \
+                 X-Lemonfiber-Session: cookie",
+            ),
             Self::Unwanted => Remedy::new("Ask again, naming only what this read takes"),
             Self::Repeated => Remedy::new("Ask again, naming it once"),
             Self::NoSuchRead => Remedy::new("Ask for one of the reads the contract names"),
