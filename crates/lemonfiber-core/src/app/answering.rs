@@ -19,7 +19,7 @@ use super::command::{
 use super::setup::SetupAction;
 use super::{authoring, plugins};
 use super::{Command, SubtitlesAction};
-use crate::automations::{AnnounceAction, Automating, CrossSeedAction};
+use crate::automations::Automating;
 
 impl Command {
     /// The kinds `command`'s answer is written under.
@@ -55,8 +55,6 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::Trace(_) => &[kind::TRACE],
         Command::Stuck => &[kind::STUCK],
         Command::Automations(Automating::List) => &[kind::AUTOMATIONS],
-        Command::Automations(Automating::CrossSeed(CrossSeedAction::Show)) => &[kind::CROSS_SEED],
-        Command::Automations(Automating::Announce(AnnounceAction::Show)) => &[kind::ANNOUNCE],
         Command::Subtitles(SubtitlesAction::Languages) => &[kind::SUBTITLE_LANGUAGES],
         Command::Boot => &[kind::BOOT],
         Command::Watcher => &[kind::WATCHER],

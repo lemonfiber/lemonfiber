@@ -346,3 +346,6 @@ pub trait CrossSeeding: Send + Sync {
     /// Returns [`Failure`] where it is unreachable or refuses.
     async fn use_indexers(&self, given: &CrossSeedIndexers) -> Result<Handed, Failure>;
 }
+
+#[cfg(test)]
+mod tests;

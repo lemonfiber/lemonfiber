@@ -58,30 +58,35 @@ fn reaching(fillers: &Fillers) -> Vec<Reaching<'_>> {
         if !automates(&asker) {
             continue;
         }
-        let id = asker.id.clone();
-        if !found.iter().any(|one| one.asker.id == id) {
-            found.push(Reaching {
+        if let Some(one) = found.iter_mut().find(|one| one.asker.id == asker.id) {
+            one.reached(pairing.filler, at, made);
+        } else {
+            let mut one = Reaching {
                 asker,
                 clients: Vec::new(),
                 indexers: Vec::new(),
                 curators: Vec::new(),
-            });
+            };
+            one.reached(pairing.filler, at, made);
+            found.push(one);
         }
-        let Some(one) = found.iter_mut().find(|one| one.asker.id == id) else {
-            continue;
-        };
+    }
+    found
+}
+
+impl<'a> Reaching<'a> {
+    /// `filler`, reached at `at`, kept as what `made` connects it as: a download client,
+    /// an indexer, or a curator; nothing where it is none of them.
+    fn reached(&mut self, filler: &'a Filler, at: &'a Address, made: Connection) {
         match made {
-            Connection::DownloadClient(protocol) => {
-                one.clients.push((pairing.filler, at, protocol));
-            }
-            Connection::Feeds => one.indexers.push(pairing.filler),
+            Connection::DownloadClient(protocol) => self.clients.push((filler, at, protocol)),
+            Connection::Feeds => self.indexers.push(filler),
             Connection::Destination { protocol, media } => {
-                one.curators.push((pairing.filler, at, protocol, media));
+                self.curators.push((filler, at, protocol, media));
             }
             _ => {}
         }
     }
-    found
 }
 
 /// Hand every automation what it reaches: the cross-seed tool its torrent client and its

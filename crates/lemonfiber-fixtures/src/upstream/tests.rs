@@ -255,7 +255,10 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
 /// its source, and writes down what it is told.
 #[tokio::test]
 async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_told() {
-    use lemonfiber_ports::service::{CrossSeedAsked, CrossSeedStarted, CrossSeeding};
+    use lemonfiber_ports::service::{
+        Credential, CrossSeedAsked, CrossSeedClient, CrossSeedIndexers, CrossSeedStarted,
+        CrossSeeding, Handed,
+    };
 
     let upstream = Upstream::default();
 
@@ -280,6 +283,25 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
             |proved| proved.is_some_and(|proved| proved.link.inode == proved.source.inode
                 && proved.link.device == proved.source.device)
         ));
+    let client = CrossSeedClient {
+        dry_run: false,
+        host: "qbittorrent".to_owned(),
+        port: 8081,
+        protocol: Protocol("qbittorrent".to_owned()),
+        credential: Credential::ApiKey("the-clients-key".to_owned()),
+    };
+    assert!(upstream
+        .use_client(&client)
+        .await
+        .is_ok_and(|handed| handed == Handed::Changed));
+    let indexers = CrossSeedIndexers {
+        dry_run: true,
+        indexers: Vec::new(),
+    };
+    assert!(upstream
+        .use_indexers(&indexers)
+        .await
+        .is_ok_and(|handed| handed == Handed::Unchanged));
     assert_eq!(
         upstream.told(),
         [
@@ -288,7 +310,9 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
             "pass",
             "matches",
             "credentials",
-            "proved"
+            "proved",
+            "use_client false qbittorrent:8081",
+            "use_indexers true 0"
         ]
     );
 }
@@ -297,7 +321,9 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
 /// filter that caught it, and writes down what it is told.
 #[tokio::test]
 async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_told() {
-    use lemonfiber_ports::service::{AnnounceDecision, AnnounceReplay, Announcing};
+    use lemonfiber_ports::service::{
+        AnnounceDecision, AnnounceDestinations, AnnounceReplay, Announcing, Handed,
+    };
 
     let upstream = Upstream::default();
     let last = upstream.last_matched().await.ok().flatten();
@@ -340,4 +366,30 @@ async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_
         .told()
         .iter()
         .any(|told| told == &format!("replay {}", replay.tracker)));
+    let destinations = AnnounceDestinations {
+        dry_run: true,
+        destinations: Vec::new(),
+    };
+    assert!(upstream
+        .use_destinations(&destinations)
+        .await
+        .is_ok_and(|handed| handed == Handed::OnRestart));
+    assert_eq!(
+        upstream.told().last().map(String::as_str),
+        Some("use_destinations true 0")
+    );
+}
+
+/// The upstream as an indexer hands each feed it searches and writes down that it was asked.
+#[tokio::test]
+async fn the_upstream_as_an_indexer_hands_its_feeds_and_writes_down_the_ask() {
+    use lemonfiber_ports::service::Feeding;
+
+    let upstream = Upstream::default();
+
+    assert!(upstream
+        .feeds()
+        .await
+        .is_ok_and(|feeds| feeds.iter().all(|feed| !feed.url.is_empty()) && feeds.len() == 1));
+    assert_eq!(upstream.told(), ["feeds"]);
 }

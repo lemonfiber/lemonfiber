@@ -113,6 +113,32 @@ async fn what_is_in_force_once_it_restarts_restarts_the_upstream_journalled_firs
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_rehearsal_sibling_is_restarted_beside_its_upstream_each_journalled() {
+    let runner = ran();
+    let ctx = machine("restarting-sibling", runner.clone());
+    let sibling = Restarting {
+        rehearsal: Some("jellyfin-adapter".to_owned()),
+        ..restarting()
+    };
+
+    let state = sibling.taken_up(&ctx, Ok(Applied::OnRestart)).await;
+
+    assert_eq!(
+        state,
+        State::Restarted {
+            service: "jellyfin and jellyfin-adapter".to_owned()
+        }
+    );
+    assert_eq!(restarts(&runner), 2);
+    let kept = journalled(&ctx);
+    for service in ["jellyfin", "jellyfin-adapter"] {
+        assert!(kept.contains(&Kind::Restarted {
+            service: service.to_owned()
+        }));
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_restart_nothing_can_journal_is_not_made() {
     let runner = ran();
     let mut ctx = machine("restarting-unjournalled", runner.clone());

@@ -82,12 +82,11 @@ fn announce() -> crate::plugin::Installed {
 }
 
 /// `tool`, written at `project` and its `plugin` trusted as first-party, beside the torrent client moved
-/// into its plugin, every curator moved into its own, and the indexer moved into its own
-/// where `indexing`.
+/// into its plugin, every curator moved into its own, and `indexer` where there is one.
 fn beside(
     project: &std::path::Path,
     (plugin, tool): (&'static str, crate::plugin::Installed),
-    indexing: bool,
+    indexer: Option<crate::plugin::Installed>,
 ) -> crate::wiring::Fillers {
     let curators = vec![
         curator("sonarr", 8989, "tv"),
@@ -96,7 +95,7 @@ fn beside(
     let installed: Vec<crate::plugin::Installed> = [tool]
         .into_iter()
         .chain(crate::test_support::torrent::moved())
-        .chain(INDEXER.installed().filter(|_| indexing))
+        .chain(indexer)
         .chain(curators_moved(&curators))
         .collect();
     fillers_trusting(
@@ -144,7 +143,7 @@ async fn the_cross_seed_tool_is_handed_its_torrent_client_where_it_answers() {
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), false),
+        &beside(&project, (SEEDING, cross_seed(None)), None),
         (http.clone(), false),
     )
     .await;
@@ -175,7 +174,7 @@ async fn a_client_already_held_is_said_to_be_already_wired() {
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), false),
+        &beside(&project, (SEEDING, cross_seed(None)), None),
         (http, false),
     )
     .await;
@@ -197,7 +196,7 @@ async fn a_rehearsal_asks_the_tool_to_rehearse_and_says_what_it_would_hand() {
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), false),
+        &beside(&project, (SEEDING, cross_seed(None)), None),
         (http.clone(), true),
     )
     .await;
@@ -228,7 +227,7 @@ async fn a_tool_taking_it_up_on_restart_says_its_rehearsal_sibling_restarts_with
         &beside(
             &project,
             (SEEDING, cross_seed(Some("cross-seed-rehearsal"))),
-            false,
+            None,
         ),
         (http, true),
     )
@@ -254,7 +253,7 @@ async fn a_tool_that_refuses_is_not_reported_as_wired() {
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), false),
+        &beside(&project, (SEEDING, cross_seed(None)), None),
         (http, false),
     )
     .await;
@@ -279,7 +278,7 @@ async fn an_indexer_below_the_minor_that_answers_feeds_hands_no_indexer_and_says
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), true),
+        &beside(&project, (SEEDING, cross_seed(None)), INDEXER.installed()),
         (http.clone(), false),
     )
     .await;
@@ -301,7 +300,7 @@ async fn the_announce_watcher_is_handed_every_client_and_curator_at_once() {
     let wirings = handed(
         &project,
         "autobrr",
-        &beside(&project, (ANNOUNCING, announce()), false),
+        &beside(&project, (ANNOUNCING, announce()), None),
         (http.clone(), false),
     )
     .await;
@@ -361,7 +360,7 @@ async fn a_curator_holding_no_minted_key_holds_every_destination_back() {
 
     let wirings = super::super::automating::seed_automations(
         &ctx,
-        &beside(&project, (ANNOUNCING, announce()), false),
+        &beside(&project, (ANNOUNCING, announce()), None),
     )
     .await;
 
@@ -384,11 +383,184 @@ async fn a_tool_speaking_neither_contract_is_handed_nothing() {
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, silent), false),
+        &beside(&project, (SEEDING, silent), None),
         (http.clone(), false),
     )
     .await;
 
     assert!(wirings.is_empty(), "{wirings:?}");
     assert!(http.requests().is_empty());
+}
+
+/// The indexer moved into its plugin, its adapter declaring `indexer.search` at the minor
+/// that answers `feeds`.
+fn feeding() -> Option<crate::plugin::Installed> {
+    INDEXER.installed().map(|mut installed| {
+        for placed in &mut installed.services {
+            if placed.service == INDEXER.adapter {
+                placed.speaks = vec!["indexer.search@1.2".to_owned()];
+            }
+        }
+        installed
+    })
+}
+
+/// What the pass hands the cross-seed tool over `http` beside [`feeding`], the indexer's
+/// adapter running and keyed where `reached`.
+async fn fed(project: &std::path::Path, http: Arc<Fake>, reached: bool) -> Vec<Wiring> {
+    let mut ctx = contracted_ctx(project, "cross-seed", true, http);
+    if reached {
+        ctx.seams.engine = Arc::new(INDEXER.running().over(Arc::clone(&ctx.seams.engine)));
+        ctx.seams.confined = crate::test_support::adapted::holding_keys(
+            Arc::clone(&ctx.seams.confined),
+            &[INDEXER.adapter],
+        );
+    }
+    super::super::automating::seed_automations(
+        &ctx,
+        &beside(project, (SEEDING, cross_seed(None)), feeding()),
+    )
+    .await
+}
+
+/// The state the pass came to searching every indexer.
+fn searching(wirings: &[Wiring]) -> Option<&State> {
+    wirings
+        .iter()
+        .find(|wiring| wiring.connection == "cross-seed the stand-in searching every indexer")
+        .map(|wiring| &wiring.state)
+}
+
+#[tokio::test]
+async fn every_feed_the_indexer_answers_is_handed_to_the_cross_seed_tool_at_once() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-fed");
+    let feed = crate::ports::service::TorznabFeed {
+        name: "a source".to_owned(),
+        url: "http://prowlarr:9696/1/api".to_owned(),
+        api_key: "the-indexers-key".to_owned(),
+    };
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (
+            crate::test_support::indexer::searching("feeds"),
+            answered(&[feed.clone()]),
+        ),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+
+    let wirings = fed(&project, http.clone(), true).await;
+
+    assert_eq!(searching(&wirings), Some(&State::Wired), "{wirings:?}");
+    let given: Vec<crate::ports::service::CrossSeedIndexers> = sent(&http, USE_INDEXERS);
+    assert_eq!(
+        given,
+        [crate::ports::service::CrossSeedIndexers {
+            dry_run: false,
+            indexers: vec![feed],
+        }]
+    );
+}
+
+#[tokio::test]
+async fn an_indexer_refusing_its_feeds_hands_the_tool_none() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-unfed");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (
+            crate::test_support::indexer::searching("feeds"),
+            refused(Kind::Refused),
+        ),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+
+    let wirings = fed(&project, http.clone(), true).await;
+
+    let state = searching(&wirings);
+    assert!(state.is_some(), "{wirings:?}");
+    assert!(!matches!(state, Some(State::Wired | State::AlreadyWired)));
+    assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
+}
+
+#[tokio::test]
+async fn an_indexer_that_cannot_be_asked_hands_the_tool_none_and_says_why() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-unasked");
+    let http = Fake::by_path(vec![
+        (USE_CLIENT, answered(&Handed::Unchanged)),
+        (USE_INDEXERS, answered(&Handed::Changed)),
+    ]);
+
+    let wirings = fed(&project, http.clone(), false).await;
+
+    assert!(
+        matches!(searching(&wirings), Some(State::Skipped { reason })
+            if reason.contains("cannot be asked over indexer.search")),
+        "{wirings:?}"
+    );
+    assert!(sent::<serde_json::Value>(&http, USE_INDEXERS).is_empty());
+}
+
+#[tokio::test]
+async fn a_tool_taking_it_up_on_restart_that_cannot_be_restarted_says_it_failed() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-unrestarted");
+    let http = Fake::by_path(vec![(USE_CLIENT, answered(&Handed::OnRestart))]);
+
+    let wirings = handed(
+        &project,
+        "cross-seed",
+        &beside(&project, (SEEDING, cross_seed(None)), None),
+        (http, false),
+    )
+    .await;
+
+    assert!(
+        matches!(wirings.as_slice(), [one] if matches!(&one.state, State::Failed { detail }
+            if detail.contains("only once it starts again"))),
+        "{wirings:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_client_holding_no_credential_is_not_handed_to_the_cross_seed_tool() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-uncredentialed");
+    let http = Fake::by_path(vec![(USE_CLIENT, answered(&Handed::Changed))]);
+    let ctx = forgetting_minted(contracted_ctx(&project, "cross-seed", true, http.clone()));
+
+    let wirings = super::super::automating::seed_automations(
+        &ctx,
+        &beside(&project, (SEEDING, cross_seed(None)), None),
+    )
+    .await;
+
+    assert!(
+        matches!(wirings.as_slice(), [one] if matches!(one.state, State::Skipped { .. })),
+        "{wirings:?}"
+    );
+    assert!(sent::<serde_json::Value>(&http, USE_CLIENT).is_empty());
+}
+
+#[tokio::test]
+async fn a_watcher_reaching_curators_only_over_another_contract_is_handed_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-otherwise");
+    let http = Fake::by_path(vec![(USE_DESTINATIONS, answered(&Handed::Changed))]);
+    let mut watcher = automation(
+        ANNOUNCING,
+        "autobrr",
+        "release.announce",
+        &[asking("library.curate", true)],
+    );
+    for placed in &mut watcher.services {
+        placed.speaks.push("subtitles.fetch@1".to_owned());
+        placed.provides.push("subtitles.fetch".to_owned());
+    }
+
+    let wirings = handed(
+        &project,
+        "autobrr",
+        &beside(&project, (ANNOUNCING, watcher), None),
+        (http.clone(), false),
+    )
+    .await;
+
+    assert!(wirings.is_empty(), "{wirings:?}");
+    assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
 }

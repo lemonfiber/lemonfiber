@@ -459,6 +459,12 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
             ProofState::Unproven,
             "it does not answer ready",
         ),
+        (
+            super::super::fixtures::READY,
+            down(),
+            ProofState::Unknown,
+            "",
+        ),
         (CREDENTIALS, down(), ProofState::Unknown, ""),
         (
             CREDENTIALS,
