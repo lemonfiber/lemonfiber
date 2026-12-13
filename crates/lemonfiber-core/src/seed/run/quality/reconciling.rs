@@ -9,8 +9,7 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::proving::{
-    held_to, keyless, previewed, read_curator, read_kept, read_one, unasked, unmasked, unproved,
-    waiting, written,
+    held_to, keyless, previewed, read_kept, read_one, unasked, unmasked, unproved, written,
 };
 use super::{holding, keyed, syncer, Ctx};
 use crate::journal::{Change, Kind};
@@ -23,6 +22,10 @@ use crate::quality::sync::Kept;
 use crate::quality::Selection;
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
+
+mod first;
+
+use first::First;
 
 /// Why an apply with nowhere to journal its diff wrote nothing.
 const NOWHERE: &str = "there is nowhere to journal the diff, so nothing was written";
@@ -271,111 +274,6 @@ fn said(who: &str, failure: &Failure, masking: &[String]) -> String {
         "{who} did not answer: {}",
         super::masked::said(&failure.to_string(), masking)
     )
-}
-
-/// A curator whose sync holds no preset for it yet, handed its first while the sync's
-/// catalogue cannot be read.
-struct First<'a> {
-    /// The run asking.
-    ctx: &'a Ctx,
-    /// Every filler of the stack.
-    fillers: &'a Fillers,
-    /// The sync, over `quality.sync`.
-    adapter: &'a sync::Adapter,
-    /// The curator.
-    curator: &'a Filler,
-    /// The curator as the sync is asked about it.
-    profiled: &'a Profiled,
-    /// Every secret the sync's and the curator's words are masked against.
-    masking: &'a [String],
-}
-
-impl First<'_> {
-    /// The preset handed once the curator answers, recorded first in the journal as
-    /// handed with no diff since the catalogue could not be read as `unread` says: how the
-    /// sync takes it up, or why nothing was handed.
-    async fn handed(&self, unread: &str) -> Result<Applied, Stopped> {
-        read_curator(self.ctx, self.fillers, self.curator, self.masking)
-            .await
-            .map_err(|(standing, why)| Stopped {
-                standing: Some(standing),
-                why,
-                took: None,
-            })?;
-        let stopped = |why| Stopped {
-            standing: None,
-            why,
-            took: None,
-        };
-        journalled(
-            self.ctx,
-            self.curator,
-            Kind::QualitySynced {
-                curator: self.curator.name.clone(),
-                diff: crate::model::SyncDiff::default(),
-                unread: Some(crate::journal::Unread {
-                    preset: self.profiled.preset.label().to_owned(),
-                    why: super::masked::said(unread, self.masking),
-                }),
-            },
-        )
-        .map_err(stopped)?;
-        let took = self
-            .adapter
-            .apply(self.profiled)
-            .await
-            .map_err(|failure| stopped(said("the quality sync", &failure, self.masking)))?;
-        written(self.ctx, &self.curator.id).await;
-        Ok(took)
-    }
-
-    /// `account`, the curator filing `media_type` whose catalogue could not be read as
-    /// `unread` says, handed its first preset in an operator's run where the sync holds
-    /// none for it and no hand edit stands, rehearsed only on a rehearsal: its account and
-    /// how the sync takes the preset up where it was handed it.
-    async fn in_run(
-        &self,
-        account: QualitySync,
-        media_type: String,
-        unread: &str,
-    ) -> (QualitySync, Option<Applied>) {
-        let answered = |applied, account: QualitySync| QualitySync {
-            applied: Some(applied),
-            ..account
-        };
-        let refused = |failure: &Failure| SyncApplied::Refused {
-            why: said("the quality sync", failure, self.masking),
-        };
-        match self.adapter.edited(self.profiled).await {
-            Ok(None) => {}
-            Ok(Some(edit)) => {
-                let kept = match super::masked::named(&edit.path, self.masking) {
-                    Ok(path) => SyncApplied::Kept { path },
-                    Err(why) => SyncApplied::Refused { why },
-                };
-                return (answered(kept, account), None);
-            }
-            Err(failure) => return (answered(refused(&failure), account), None),
-        }
-        match self.adapter.applied(self.profiled.which).await {
-            Ok(None) => {}
-            Ok(Some(_)) => return (account, None),
-            Err(failure) => return (answered(refused(&failure), account), None),
-        }
-        if self.ctx.dry_run {
-            return (answered(SyncApplied::Rehearsed, account), None);
-        }
-        match self.handed(unread).await {
-            Ok(took) => {
-                let waits = waiting(self.curator, media_type, unread, self.masking, self.ctx);
-                (answered(SyncApplied::Written, waits), Some(took))
-            }
-            Err(stopped) => (
-                answered(SyncApplied::Refused { why: stopped.why }, account),
-                None,
-            ),
-        }
-    }
 }
 
 /// What holding a curator to the catalogue reads: where it stands, the curator's answer,
