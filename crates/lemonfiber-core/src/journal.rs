@@ -385,14 +385,18 @@ pub enum Kind {
         /// Whether the curator held none of it before.
         whole: bool,
     },
-    /// A quality sync's diff for one curator, recorded before it was applied. Nothing undoes
-    /// it: what a curator held before a sync is the catalogue's to put back, by syncing
-    /// again.
+    /// A quality sync's diff for one curator, recorded before it was applied, or the first
+    /// preset a sync was handed with no diff while its catalogue could not be read. Nothing
+    /// undoes it: what a curator held before a sync is the catalogue's to put back, by
+    /// syncing again.
     QualitySynced {
         /// The curator, by name.
         curator: String,
         /// What the apply creates, changes and removes.
         diff: crate::model::SyncDiff,
+        /// The preset handed with no diff, and why; absent where the diff was made.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unread: Option<Unread>,
     },
     /// A service was started again so it takes up what its adapter applied.
     Restarted {
@@ -407,6 +411,16 @@ pub enum Kind {
         /// Whether it was left running.
         running: bool,
     },
+}
+
+/// The first preset a quality sync was handed for a curator with no diff, because the
+/// sync's catalogue could not be read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unread {
+    /// The preset handed, by the name it is stored under.
+    pub preset: String,
+    /// Why the catalogue could not be read, in the sync's words, masked.
+    pub why: String,
 }
 
 /// The record of what lemonfiber changed.

@@ -544,6 +544,7 @@ fn a_mint_goes_back_and_a_revoke_does_not() {
             Kind::QualitySynced {
                 curator: "Sonarr".to_owned(),
                 diff: crate::model::SyncDiff::default(),
+                unread: None,
             },
             "Sonarr's custom formats and scores are the community catalogue's",
         ),

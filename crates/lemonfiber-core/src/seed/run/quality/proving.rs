@@ -55,11 +55,21 @@ pub(crate) async fn proved(
             };
             let catalogued = adapter.intended(&asked).await;
             let mine = kept.get(&curator.id).copied().unwrap_or_default();
-            let account = match read_one(ctx, fillers, curator, catalogued, &secrets).await {
-                Ok((held, intended, _)) => {
-                    held_to(ctx, curator, media_type, &held, &intended, mine)
+            let account = match (catalogued, unconfirmed(mine)) {
+                (Ok(Catalogued::Unreadable { why }), true) => {
+                    match read_curator(ctx, fillers, curator, &secrets).await {
+                        Ok(_) => waiting(curator, media_type, &why, &secrets, ctx),
+                        Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
+                    }
                 }
-                Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
+                (catalogued, _) => {
+                    match read_one(ctx, fillers, curator, catalogued, &secrets).await {
+                        Ok((held, intended, _)) => {
+                            held_to(ctx, curator, media_type, &held, &intended, mine)
+                        }
+                        Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
+                    }
+                }
             };
             if account.state == SyncState::InSync {
                 confirmed.push((curator.id.clone(), account.proof.checked));
@@ -74,6 +84,40 @@ pub(crate) async fn proved(
     })
     .await;
     found
+}
+
+/// Whether lemonfiber wrote for a curator, as `mine` keeps it, and no read-back has
+/// confirmed it since.
+fn unconfirmed(mine: Kept) -> bool {
+    match (mine.written, mine.confirmed) {
+        (Some(written), Some(confirmed)) => confirmed < written,
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
+}
+
+/// `curator`, filing `media_type`, waiting for the sync to run since lemonfiber wrote for
+/// it, its catalogue unread as the sync said in `why`, masked against `secrets`: proven
+/// nothing, since there is nothing yet to hold the curator to.
+pub(super) fn waiting(
+    curator: &Filler,
+    media_type: String,
+    why: &str,
+    secrets: &[String],
+    ctx: &Ctx,
+) -> QualitySync {
+    let why = format!(
+        "the quality sync has not run against it since lemonfiber wrote, and {}",
+        unreadable(why, secrets)
+    );
+    let account = unproved(curator, media_type, SyncState::Waiting, why, ctx);
+    QualitySync {
+        proof: Proof {
+            state: ProofState::Unproven,
+            ..account.proof
+        },
+        ..account
+    }
 }
 
 /// Every curator `holding` holds, answered unconfigured because its sync cannot be asked
@@ -159,13 +203,7 @@ pub(super) async fn read_one(
     let intended = match catalogued {
         Ok(Catalogued::Read { intended }) => intended,
         Ok(Catalogued::Unreadable { why }) => {
-            return Err((
-                SyncState::SourceUnavailable,
-                format!(
-                    "the quality catalogue could not be read: {}",
-                    super::masked::said(&why, secrets)
-                ),
-            ))
+            return Err((SyncState::SourceUnavailable, unreadable(&why, secrets)))
         }
         Err(Failure::Unsupported { .. }) => {
             return Err((
@@ -184,6 +222,27 @@ pub(super) async fn read_one(
             ))
         }
     };
+    let (held, curate) = read_curator(ctx, fillers, curator, secrets).await?;
+    Ok((held, intended, curate))
+}
+
+/// Why the catalogue could not be read, as the sync said it in `why`, masked against
+/// `secrets`.
+pub(super) fn unreadable(why: &str, secrets: &[String]) -> String {
+    format!(
+        "the quality catalogue could not be read: {}",
+        super::masked::said(why, secrets)
+    )
+}
+
+/// The custom formats and scores `curator` holds and the client it answered through, or
+/// where the sync stands without them and why, anything it said masked against `secrets`.
+pub(super) async fn read_curator(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    curator: &Filler,
+    secrets: &[String],
+) -> Result<(Scored, curate::Adapter), (SyncState, String)> {
     let Some(curate) = super::super::curating::curated(ctx, fillers, curator).await else {
         return Err((
             SyncState::Unconfigured,
@@ -191,7 +250,7 @@ pub(super) async fn read_one(
         ));
     };
     match curate.custom_formats().await {
-        Ok(held) => Ok((held, intended, curate)),
+        Ok(held) => Ok((held, curate)),
         Err(Failure::Unsupported { .. }) => Err((
             SyncState::Unconfigured,
             format!(

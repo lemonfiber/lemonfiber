@@ -257,9 +257,10 @@ fn profiled(which: Kind, at: &Address, api_key: String, selection: &Selection) -
 ///
 /// Read first, so a sync already holding the preset is not written again to report a
 /// change to nothing, and an edit is put back over only through [`reapplied`]. A
-/// replaced key reaches it through [`reprofile`], which the key's replacement runs. A
-/// sync handed no preset for the curator yet is handed this one; one holding another
-/// is written only through the reads, the diff and the journal an apply takes.
+/// replaced key reaches it through [`reprofile`], which the key's replacement runs. The
+/// preset is written only through the reads, the diff and the journal an apply takes, a
+/// sync holding none for the curator yet being handed it with no diff while only its
+/// catalogue cannot be read.
 async fn hold(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -286,19 +287,20 @@ async fn hold(
             profiled.preset.label(),
         );
     }
-    if applied.is_some() {
-        return rewritten(ctx, fillers, restarting, &syncer, curator, profiled).await;
-    }
-    let applied = syncer.apply(profiled).await;
-    if applied.is_ok() {
-        proving::written(ctx, &curator.id).await;
-    }
-    restarting.taken_up(ctx, applied).await
+    let handing = match applied {
+        Some(_) => reconciling::Handing::Change,
+        None => reconciling::Handing::First,
+    };
+    rewritten(
+        ctx, fillers, restarting, &syncer, curator, profiled, handing,
+    )
+    .await
 }
 
-/// The curator held to the preset `profiled` names in place of the one the sync holds:
-/// skipped while it or the catalogue cannot be read, failed where it is refused, the
-/// upstream taking up what it was handed either way.
+/// The curator held to the preset `profiled` names, as `handing` says it is handed:
+/// skipped while it or the catalogue cannot be read, apart from a first hand-over, which
+/// goes ahead with no diff while only the catalogue cannot be; failed where it is refused,
+/// the upstream taking up what it was handed either way.
 async fn rewritten(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -306,17 +308,21 @@ async fn rewritten(
     syncer: &sync::Adapter,
     curator: &Filler,
     profiled: &Profiled,
+    handing: reconciling::Handing,
 ) -> State {
     let mut masking = match masked::held(ctx) {
         Ok(secrets) => secrets,
         Err(detail) => return State::Failed { detail },
     };
     masking.push(profiled.api_key.clone());
-    let stopped =
-        match reconciling::changed(ctx, fillers, syncer, curator, profiled, &masking).await {
-            Ok(took) => return restarting.taken_up(ctx, Ok(took)).await,
-            Err(stopped) => stopped,
-        };
+    let stopped = match reconciling::changed(
+        ctx, fillers, syncer, curator, profiled, &masking, handing,
+    )
+    .await
+    {
+        Ok(took) => return restarting.taken_up(ctx, Ok(took)).await,
+        Err(stopped) => stopped,
+    };
     if let Some(took) = stopped.took {
         restarting.taken_up(ctx, Ok(took)).await;
     }

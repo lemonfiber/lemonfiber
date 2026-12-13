@@ -645,6 +645,7 @@ fn a_quality_sync_round_trips_and_is_reversed_by_leaving_it() {
                 }],
                 ..crate::model::SyncDiff::default()
             },
+            unread: None,
         },
     };
     let read: Result<Change, _> =
@@ -652,6 +653,34 @@ fn a_quality_sync_round_trips_and_is_reversed_by_leaving_it() {
     assert_eq!(read.ok(), Some(synced.clone()));
     assert_eq!(
         synced.undo().action,
+        Action::Unsynced {
+            curator: "Sonarr".to_owned()
+        }
+    );
+}
+
+/// A first preset handed with no diff survives the log format with why the catalogue was
+/// unread, and is reversed as a sync's diff is, by leaving the curator as it left it.
+#[test]
+fn a_first_preset_handed_round_trips_and_is_reversed_by_leaving_it() {
+    let handed = Change {
+        at: Instant::from_seconds(1),
+        operation: crate::quality::OPERATION.to_owned(),
+        target: "Sonarr".to_owned(),
+        kind: Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+            unread: Some(crate::journal::Unread {
+                preset: "balanced".to_owned(),
+                why: "no clone".to_owned(),
+            }),
+        },
+    };
+    let read: Result<Change, _> =
+        serde_json::from_str(&serde_json::to_string(&handed).unwrap_or_default());
+    assert_eq!(read.ok(), Some(handed.clone()));
+    assert_eq!(
+        handed.undo().action,
         Action::Unsynced {
             curator: "Sonarr".to_owned()
         }

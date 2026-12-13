@@ -190,7 +190,11 @@ fn did(kind: &Kind) -> String {
         Kind::MovedInPlace { service, release } => {
             format!("moved {service} onto its plugin for good, in {release}")
         }
-        Kind::QualitySynced { curator, diff } => synced(curator, diff),
+        Kind::QualitySynced {
+            curator,
+            diff,
+            unread,
+        } => synced(curator, diff, unread.as_ref()),
         Kind::Unqueued { kind, title, .. } => format!(
             "dropped a stuck download of {} title {title} and searched for it again",
             kind.media_type()
@@ -228,8 +232,20 @@ fn asked(unit: crate::collected::Unit, reference: &str, kept: &str, whole: bool)
     )
 }
 
-/// What a quality sync of `curator` recorded, counted.
-fn synced(curator: &str, diff: &crate::model::SyncDiff) -> String {
+/// What a quality sync of `curator` recorded, counted, or the preset it was handed with no
+/// diff and why, where it was `unread`.
+fn synced(
+    curator: &str,
+    diff: &crate::model::SyncDiff,
+    unread: Option<&crate::journal::Unread>,
+) -> String {
+    if let Some(unread) = unread {
+        return format!(
+            "handed the quality sync the preset {} for {curator}, with no diff: the catalogue \
+             could not be read: {}",
+            unread.preset, unread.why
+        );
+    }
     format!(
         "synced {curator}'s custom formats: {} created, {} profiles created, {} scores \
          changed, {} removed",
