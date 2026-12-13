@@ -334,23 +334,37 @@ async fn an_unreadable_catalogue_writes_nothing() {
 }
 
 #[tokio::test]
-async fn a_journal_that_cannot_be_written_stops_the_write() {
-    let http = answering(50, Vec::new());
-    let ctx = machine("reconciling-unjournalled", Arc::clone(&http), false);
-    let Some(journal) = crate::app::targets::layout(&ctx).map(|paths| paths.journal()) else {
-        unreachable!("the machine has a layout");
-    };
-    let _ = std::fs::remove_file(&journal);
-    let _ = std::fs::create_dir_all(&journal);
+async fn a_journal_that_cannot_be_written_stops_the_write_and_the_first_hand_over() {
+    for (name, instead) in [
+        ("reconciling-unjournalled", Vec::new()),
+        (
+            "reconciling-unjournalled-first",
+            vec![
+                ("/applied", Answer::reply(200, NOTHING_APPLIED)),
+                ("/intended", Answer::reply(200, NOT_FETCHED)),
+            ],
+        ),
+    ] {
+        let http = answering(50, instead);
+        let ctx = machine(name, Arc::clone(&http), false);
+        let Some(journal) = crate::app::targets::layout(&ctx).map(|paths| paths.journal()) else {
+            unreachable!("the machine has a layout");
+        };
+        let _ = std::fs::remove_file(&journal);
+        let _ = std::fs::create_dir_all(&journal);
 
-    let synced = reconcile(&ctx).await;
+        let synced = reconcile(&ctx).await;
 
-    assert!(!synced.is_empty());
-    assert!(synced.iter().all(|one| matches!(
-        &one.applied,
-        Some(SyncApplied::Refused { why }) if why.contains("could not be journalled")
-    )));
-    assert_eq!(asked(&http, "/apply"), 0);
+        assert!(!synced.is_empty(), "{name}");
+        assert!(
+            synced.iter().all(|one| matches!(
+                &one.applied,
+                Some(SyncApplied::Refused { why }) if why.contains("could not be journalled")
+            )),
+            "{name}: {synced:?}"
+        );
+        assert_eq!(asked(&http, "/apply"), 0, "{name}");
+    }
 }
 
 #[tokio::test]
@@ -567,6 +581,9 @@ const NOTHING_APPLIED: &str = "null";
 /// What a sync that has not fetched its catalogue yet answers for it.
 const NOT_FETCHED: &str = r#"{"catalogue":"unreadable","why":"no clone"}"#;
 
+/// What a run says of a quality sync that did not answer.
+const UNANSWERED: &str = "the quality sync did not answer";
+
 /// Every curator `ctx` holds, proved.
 async fn prove(ctx: &Ctx) -> Vec<QualitySync> {
     let Some((_, _, fillers)) = crate::seed::run::managed(ctx) else {
@@ -734,6 +751,7 @@ async fn an_operators_run_hands_a_first_preset_with_no_diff_and_a_rehearsal_writ
 #[tokio::test]
 async fn an_operators_run_leaves_a_first_preset_unhanded_over_a_hand_edit_or_a_refusal() {
     let edit = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
+    let unnamed = r#"{"path":"","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
     for (name, instead, applied, journals) in [
         (
             "reconciling-run-first-edited",
@@ -752,8 +770,34 @@ async fn an_operators_run_leaves_a_first_preset_unhanded_over_a_hand_edit_or_a_r
         (
             "reconciling-run-first-apply-refused",
             ("/apply", Answer::reply(500, "")),
-            Some(SyncApplied::Refused { why: String::new() }),
+            Some(SyncApplied::Refused {
+                why: UNANSWERED.to_owned(),
+            }),
             true,
+        ),
+        (
+            "reconciling-run-first-edit-refused",
+            ("/edited", Answer::reply(500, "")),
+            Some(SyncApplied::Refused {
+                why: UNANSWERED.to_owned(),
+            }),
+            false,
+        ),
+        (
+            "reconciling-run-first-edit-unnamed",
+            ("/edited", Answer::reply(200, unnamed)),
+            Some(SyncApplied::Refused {
+                why: "not a path".to_owned(),
+            }),
+            false,
+        ),
+        (
+            "reconciling-run-first-holding-refused",
+            ("/applied", Answer::reply(500, "")),
+            Some(SyncApplied::Refused {
+                why: UNANSWERED.to_owned(),
+            }),
+            false,
         ),
     ] {
         let mut routes = vec![("/intended", Answer::reply(200, NOT_FETCHED))];
@@ -769,8 +813,8 @@ async fn an_operators_run_leaves_a_first_preset_unhanded_over_a_hand_edit_or_a_r
         assert!(!synced.is_empty(), "{name}");
         assert!(
             synced.iter().all(|one| match (&one.applied, &applied) {
-                (Some(SyncApplied::Refused { why }), Some(SyncApplied::Refused { .. })) => {
-                    why.contains("the quality sync did not answer")
+                (Some(SyncApplied::Refused { why }), Some(SyncApplied::Refused { why: said })) => {
+                    why.contains(said.as_str())
                 }
                 (one, applied) => one == applied,
             } && one.state == SyncState::SourceUnavailable),

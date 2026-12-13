@@ -407,7 +407,8 @@ async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_h
 }
 
 #[tokio::test]
-async fn a_sync_that_refuses_or_a_curator_with_no_key_is_said_and_one_not_speaking_is_not_asked() {
+async fn a_refusing_sync_or_an_unkeyed_curator_is_said_and_an_unspoken_or_unkeyed_sync_is_not_asked(
+) {
     let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-refused");
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let refusing = contracted_ctx(
@@ -433,13 +434,20 @@ async fn a_sync_that_refuses_or_a_curator_with_no_key_is_said_and_one_not_speaki
         &selection,
     )
     .await;
+    let unheld = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-unasked");
+    let unasked = super::super::quality::reapplied(
+        &contracted_ctx(&unheld, "sync", false, reapplying("null")),
+        &a_sync(&unheld, &first_party("syncer"), true),
+        &selection,
+    )
+    .await;
 
     assert!(matches!(refused, Some(Err(_))), "{refused:?}");
     assert!(
         matches!(&unkeyed, Some(Err(why)) if why == "lemonfiber holds no key for Sonarr"),
         "{unkeyed:?}"
     );
-    assert_eq!(unspoken, None);
+    assert_eq!((unspoken, unasked), (None, None));
 }
 
 #[tokio::test]
