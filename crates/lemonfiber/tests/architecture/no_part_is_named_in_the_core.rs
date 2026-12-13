@@ -85,9 +85,21 @@ const NAMED: &[Named] = &[
         until: Until::NativeApi,
     },
     Named {
+        file: "crates/lemonfiber-contract/src/capabilities/release.rs",
+        part: "qbittorrent",
+        count: 1,
+        until: Until::NativeApi,
+    },
+    Named {
         file: "crates/lemonfiber-contract/src/capabilities/request.rs",
         part: "jellyfin",
         count: 2,
+        until: Until::NativeApi,
+    },
+    Named {
+        file: "crates/lemonfiber-contract/src/capabilities/torrent.rs",
+        part: "qbittorrent",
+        count: 1,
         until: Until::NativeApi,
     },
     Named {

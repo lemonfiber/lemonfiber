@@ -20,6 +20,7 @@ mod joined;
 mod mounting;
 mod running_as;
 
+pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 
@@ -109,35 +110,6 @@ impl Tier {
             Self::Loopback => LOOPBACK,
             Self::Household => household,
         }
-    }
-}
-
-/// How a service takes the library.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Library {
-    /// It is not mounted.
-    Apart,
-    /// It is mounted to be written.
-    Taken,
-    /// It is mounted read-only.
-    Read,
-}
-
-impl Library {
-    /// How a service declaring `takes_data` and `data_ro` takes it.
-    #[must_use]
-    pub const fn declared(takes_data: bool, data_ro: bool) -> Self {
-        match (takes_data, data_ro) {
-            (false, _) => Self::Apart,
-            (true, false) => Self::Taken,
-            (true, true) => Self::Read,
-        }
-    }
-
-    /// Whether it is mounted at all.
-    #[must_use]
-    pub const fn mounted(self) -> bool {
-        !matches!(self, Self::Apart)
     }
 }
 

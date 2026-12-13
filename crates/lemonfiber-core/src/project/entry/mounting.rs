@@ -7,10 +7,39 @@ use lemonfiber_manifest::container::{
 };
 
 use super::{
-    literal, operated, Library, Unit, Values, CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET,
-    LIBRARY_VOLUME, MOUNT_TREE,
+    literal, operated, Unit, Values, CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET, LIBRARY_VOLUME,
+    MOUNT_TREE,
 };
 use crate::config::DATA_ROOT_KEY;
+
+/// How a service takes the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Library {
+    /// It is not mounted.
+    Apart,
+    /// It is mounted to be written.
+    Taken,
+    /// It is mounted read-only.
+    Read,
+}
+
+impl Library {
+    /// How a service declaring `takes_data` and `data_ro` takes it.
+    #[must_use]
+    pub const fn declared(takes_data: bool, data_ro: bool) -> Self {
+        match (takes_data, data_ro) {
+            (false, _) => Self::Apart,
+            (true, false) => Self::Taken,
+            (true, true) => Self::Read,
+        }
+    }
+
+    /// Whether it is mounted at all.
+    #[must_use]
+    pub const fn mounted(self) -> bool {
+        !matches!(self, Self::Apart)
+    }
+}
 
 /// The library where it asked for it, its own configuration directory, and each path
 /// mounted from its own mount tree.

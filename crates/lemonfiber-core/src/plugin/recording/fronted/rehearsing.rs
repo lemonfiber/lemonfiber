@@ -1,0 +1,59 @@
+//! The adapter's rehearsal sibling, where it names one: served beside the upstream from
+//! its own pin and waited on until healthy.
+
+use super::super::addressed::Addressed;
+use super::super::served::{healthy, inside, settled_as, started};
+use super::super::Recorder;
+use super::preparing::Prepared;
+use super::serving::operator;
+use super::Fronting;
+use crate::plugin::container::LOOPBACK;
+use crate::ports::serving::{Serve, Served};
+
+/// The adapter's rehearsal sibling, where it names one apart from its upstream: run as the
+/// upstream runs, from its own pin, with its own copy and the upstream's library, reaching
+/// whatever the upstream reaches.
+pub(super) fn rehearsal(
+    adapter: Fronting<'_>,
+    prepared: &Prepared,
+    reaching: &[String],
+) -> Option<Serve> {
+    let (_, sibling) = adapter.rehearsal?;
+    let copy = prepared.rehearsal.as_ref()?;
+    Some(Serve {
+        reaching: reaching.to_vec(),
+        ..settled_as(sibling, copy, prepared.data.as_deref(), &operator(prepared))
+    })
+}
+
+/// The step starting the adapter's rehearsal sibling.
+pub(super) const REHEARSAL: &str = "rehearsal's container";
+
+/// The adapter's rehearsal sibling started beside `served` from `rehearsal` and waited on
+/// until healthy, where it names one: the sibling where it started, and why it is not
+/// ready where it is not.
+pub(super) async fn rehearsed(
+    recorder: Recorder<'_>,
+    adapter: Fronting<'_>,
+    rehearsal: Option<&Serve>,
+    served: &Served,
+) -> (Option<Served>, Option<String>) {
+    let (Some(serve), Some((service, placed))) = (rehearsal, adapter.rehearsal) else {
+        return (None, None);
+    };
+    let sibling = match started(recorder.serving, serve, Some(served)).await {
+        Ok(sibling) => sibling,
+        Err(why) => return (None, Some(why)),
+    };
+    let http = Addressed::to(recorder.transport.opened(), LOOPBACK, inside(placed));
+    let unready = healthy(
+        recorder.serving,
+        http.as_ref(),
+        service.health.as_ref(),
+        &sibling,
+        recorder.patience,
+    )
+    .await
+    .err();
+    (Some(sibling), unready)
+}
