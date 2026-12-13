@@ -215,3 +215,70 @@ fn the_embedded_gluetun_declares_its_wireguard_key_as_its_own() {
         .and_then(Value::as_str)
         .is_some_and(|why| !why.is_empty()));
 }
+
+/// The `[plugin].id` of every plugin in the catalogue with a service speaking `facet`.
+fn speakers(facet: &str) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let Ok(plugins) = std::fs::read_dir(Path::new(CATALOGUE).join("bundle/plugins")) else {
+        return found;
+    };
+    for plugin in plugins.flatten() {
+        let Ok(text) = std::fs::read_to_string(plugin.path().join("plugin.toml")) else {
+            continue;
+        };
+        let parsed: Table = toml::from_str(&text).unwrap_or_default();
+        let named = parsed
+            .get("plugin")
+            .and_then(|plugin| plugin.get("id"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let speaks = services(&text).iter().any(|service| {
+            service
+                .get("speaks")
+                .and_then(Value::as_array)
+                .is_some_and(|spoken| {
+                    spoken
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .any(|contract| contract.split('@').next() == Some(facet))
+                })
+        });
+        if speaks {
+            found.insert(named);
+        }
+    }
+    found
+}
+
+#[test]
+fn every_facet_is_spoken_by_more_than_one_plugin() {
+    let spoken: Vec<(&str, BTreeSet<String>)> = lemonfiber_contract::capabilities::FACETS
+        .iter()
+        .map(|facet| (*facet, speakers(facet)))
+        .collect();
+
+    assert_eq!(
+        spoken,
+        vec![
+            (
+                "indexer.pull",
+                ["bindery", "lidarr", "medusa", "radarr", "sonarr"]
+                    .map(str::to_owned)
+                    .into()
+            ),
+            (
+                "owner.claim",
+                [
+                    "audiobookshelf",
+                    "bindery",
+                    "calibre-web-automated",
+                    "navidrome",
+                    "nzbhydra2"
+                ]
+                .map(str::to_owned)
+                .into()
+            ),
+        ]
+    );
+}

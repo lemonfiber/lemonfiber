@@ -57,13 +57,25 @@ const ELSEWHERE: &str = "sha256:000000000000000000000000000000000000000000000000
 /// release at the digest its image is pinned by where `at_its_pin` and at another where
 /// not, and every contract call refused without its key.
 fn answering(at_its_pin: bool) -> Arc<Fake> {
+    saying(at_its_pin, "")
+}
+
+/// Each guard's plugin answering as [`answering`] does, its account of itself naming
+/// its contract with `written` after the major.
+fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
     let (gate, decline) = (guards::GATE.contract(), guards::DECLINE.contract());
+    let spoken = |capability: &str, major: u32| {
+        format!(
+            "{}{written}",
+            lemonfiber_contract::spoken(capability, major)
+        )
+    };
     Fake::by_path(vec![
         (
             asked_about(gate),
             about(
                 guards::GATE,
-                &lemonfiber_contract::spoken(gate::CAPABILITY, gate::MAJOR),
+                &spoken(gate::CAPABILITY, gate::MAJOR),
                 at_its_pin,
             ),
         ),
@@ -71,7 +83,7 @@ fn answering(at_its_pin: bool) -> Arc<Fake> {
             asked_about(decline),
             about(
                 guards::DECLINE,
-                &lemonfiber_contract::spoken(decline::CAPABILITY, decline::MAJOR),
+                &spoken(decline::CAPABILITY, decline::MAJOR),
                 at_its_pin,
             ),
         ),
@@ -280,6 +292,35 @@ async fn a_move_the_install_refuses_stays_on_offer_saying_why() {
 #[tokio::test]
 async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
     let ctx = unmoved("guards-unproven").with_http(answering(false));
+
+    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+
+    assert_eq!(
+        moved
+            .iter()
+            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                DECLINE,
+                false,
+                Some("its install was taken back over decline-speaks")
+            ),
+            (
+                GATE,
+                false,
+                Some("its install was taken back over request-gate-speaks")
+            ),
+        ]
+    );
+    assert!(installed(&ctx).is_empty());
+}
+
+/// A guard whose adapter names its contract at a minor its manifest does not name is not
+/// taken, its account of itself departing from what it declares.
+#[tokio::test]
+async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_back() {
+    let ctx = unmoved("guards-other-minor").with_http(saying(true, ".0"));
 
     let moved = super::taken(&ctx, &manifest(&ctx)).await;
 
