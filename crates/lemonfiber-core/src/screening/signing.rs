@@ -6,7 +6,7 @@ use crate::error::codes::play::SIGNS_NO_DEVICE_IN;
 use crate::error::Problem;
 use crate::ports::service::Member;
 
-use super::{refused, unanswered};
+use super::{failed, refused};
 
 /// A new session on `member`'s own account under the device id `signed_in_as`, and its
 /// token.
@@ -19,7 +19,7 @@ pub(super) async fn signed_in(
         .serve
         .signed_in(&member.id, signed_in_as)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .ok_or_else(|| {
             refused(
                 SIGNS_NO_DEVICE_IN,

@@ -20,7 +20,7 @@ use crate::model::{GuideReport, Guided};
 use crate::ports::service::{Airing, Channel, Failure, Listing, Member};
 use crate::rating::Limits;
 
-use super::{admitted, limits, member, reachable, server, unanswered};
+use super::{admitted, failed, limits, member, reachable, server};
 
 /// The live TV guide `named` may watch: each channel with its programmes from now
 /// across the guide window.
@@ -63,7 +63,7 @@ async fn listed(server: &Media, member: &Member, hours: u32) -> Result<Vec<Listi
     match server.serve.guide(&member.id, hours).await {
         Ok(listings) => Ok(listings),
         Err(Failure::Unsupported { .. }) => Ok(Vec::new()),
-        Err(_) => Err(unanswered()),
+        Err(failure) => Err(failed(&failure)),
     }
 }
 

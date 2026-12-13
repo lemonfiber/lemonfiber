@@ -47,7 +47,7 @@ pub(crate) const UNENDED: u64 = crate::instant::MINUTE;
 
 use super::door::{self, Door};
 use super::tuned::{self, Open};
-use super::{member, refused, server, unanswered};
+use super::{failed, member, refused, server, unanswered};
 
 /// The live TV channels `named` may watch, each with the programme on it now.
 ///
@@ -121,7 +121,7 @@ async fn reachable(server: &Media, member: &Member) -> Result<Vec<Channel>, Box<
     match server.serve.channels(&member.id).await {
         Ok(channels) => Ok(channels),
         Err(Failure::Unsupported { .. }) => Ok(Vec::new()),
-        Err(_) => Err(unanswered()),
+        Err(failure) => Err(failed(&failure)),
     }
 }
 
@@ -225,7 +225,7 @@ async fn opened(
     let opened = match server.serve.tune(&member.id, channel).await {
         Ok(Some(opened)) => opened,
         Ok(None) | Err(Failure::Unsupported { .. }) => return Err(no_live_tv()),
-        Err(_) => return Err(unanswered()),
+        Err(failure) => return Err(failed(&failure)),
     };
     let issued = admitted.lapsing(ctx.seconds());
     let open = Open {

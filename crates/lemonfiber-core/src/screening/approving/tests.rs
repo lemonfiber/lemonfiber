@@ -13,6 +13,9 @@ use crate::test_support::{media, moved_household};
 /// A code shaped like the one a device's own app shows.
 const SHOWN: &str = "482913";
 
+/// A code a device shows in letters and digits.
+const SPELLED: &str = "QK7RZ2";
+
 /// The media server answering `approve_code` with `answer`, holding Ada and Bea.
 fn approving(answer: Answer) -> Arc<Transport> {
     Transport::by_path(vec![
@@ -174,6 +177,80 @@ async fn a_server_that_does_not_answer_is_refused_as_silent() {
     assert_eq!(
         refusal(&ctx, approve("Ada", SHOWN)).await.as_deref(),
         Some("PLAY-5")
+    );
+}
+
+/// What Jellyfin answers a code it holds no record of and a code it approved already
+/// alike.
+const JELLYFIN_FAILS: &str = "HTTP 500: Error processing request.";
+
+/// A server failing with `words`, as its adapter refuses it.
+fn failing(words: &str) -> Answer {
+    let refusal = lemonfiber_contract::wire::Refusal::new(Refused::Refused, words);
+    Answer::served(
+        Refused::Refused.status(),
+        lemonfiber_contract::wire::PROBLEM,
+        serde_json::to_string(&refusal).unwrap_or_default(),
+    )
+}
+
+#[tokio::test]
+async fn a_server_that_fails_tells_the_operator_its_words_and_the_member_none() {
+    let transport = approving(failing(JELLYFIN_FAILS));
+    let ctx = ctx_over(&transport, "failing");
+
+    let problem = viewed(&ctx, approve("Ada", SHOWN)).await.err();
+    let detail = problem
+        .as_deref()
+        .and_then(|problem| problem.detail.clone())
+        .unwrap_or_default();
+    let spoken = problem.as_deref().map(lemonfiber_error::household::spoken);
+
+    assert_eq!(
+        problem.as_deref().map(|problem| problem.code.to_string()),
+        Some("PLAY-5".to_owned())
+    );
+    assert!(detail.contains(JELLYFIN_FAILS), "{detail}");
+    assert_eq!(
+        spoken.map(|spoken| (spoken.code.to_string(), spoken.detail)),
+        Some(("PLAY-5".to_owned(), None))
+    );
+    assert!(journaled(&ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_server_failing_with_the_code_in_its_words_never_tells_the_code() {
+    let transport = approving(failing(&format!("HTTP 500: no request {SHOWN} pending")));
+    let ctx = ctx_over(&transport, "failing-saying");
+
+    let detail = viewed(&ctx, approve("Ada", SHOWN))
+        .await
+        .err()
+        .and_then(|problem| problem.detail)
+        .unwrap_or_default();
+
+    assert!(
+        !detail.contains(SHOWN) && detail.contains("no request (the code, not shown) pending"),
+        "{detail}"
+    );
+}
+
+#[tokio::test]
+async fn a_server_saying_the_code_in_another_case_never_tells_it_either() {
+    let echoed = SPELLED.to_ascii_lowercase();
+    let transport = approving(failing(&format!("HTTP 500: no request {echoed} pending")));
+    let ctx = ctx_over(&transport, "failing-lowered");
+
+    let detail = viewed(&ctx, approve("Ada", SPELLED))
+        .await
+        .err()
+        .and_then(|problem| problem.detail)
+        .unwrap_or_default();
+
+    assert!(
+        !detail.to_ascii_lowercase().contains(&echoed)
+            && detail.contains("no request (the code, not shown) pending"),
+        "{detail}"
     );
 }
 
