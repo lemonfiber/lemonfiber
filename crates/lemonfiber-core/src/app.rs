@@ -73,6 +73,7 @@ pub(crate) mod import;
 pub(crate) mod invite;
 pub(crate) mod letting;
 pub(crate) mod materialise;
+pub mod member_faults;
 pub mod members;
 pub(crate) mod music;
 pub mod needing;
