@@ -360,6 +360,14 @@
     "file": false
   },
   {
+    "path": "/api/walkthrough/offer",
+    "parameters": [],
+    "kinds": [
+      "walkthrough-offer"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/watcher",
     "parameters": [],
     "kinds": [

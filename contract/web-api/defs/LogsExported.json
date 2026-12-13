@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "path": {
-      "description": "The file, named relative to the directory the viewer was run in.",
+      "description": "The file: named relative to the directory the viewer was run in for what a viewer\nshowed, and beneath the stack's directory for the lines the core read.",
       "type": "string"
     },
     "rehearsed": {

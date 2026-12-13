@@ -526,19 +526,9 @@ impl Paths {
     pub fn copying(&self) -> PathBuf {
         self.data.join("copying")
     }
-
-    /// Where support bundles are written for a caller that named no directory.
-    ///
-    /// Not the backups directory, though both hold a `.tar.gz`: retention prunes
-    /// what it finds beside the backups, and a bundle left there would be deleted
-    /// by a rule about how many backups to keep. Regenerable — a bundle is produced
-    /// again by asking again.
-    #[must_use]
-    pub fn bundles(&self) -> PathBuf {
-        self.data.join("support")
-    }
 }
 
+mod filing;
 mod household;
 mod machine;
 mod notifying;

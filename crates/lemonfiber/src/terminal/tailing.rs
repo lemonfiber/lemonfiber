@@ -157,7 +157,7 @@ async fn following(
                 Some(press) => match viewer.pressed(press) {
                     Asked::Export => {
                         written += 1;
-                        let asked = Exporting { text: viewer.exported(), written };
+                        let asked = Exporting::Shown { text: viewer.exported(), written };
                         written_apart(&mut exports, Arc::clone(&shared), asked);
                     }
                     // Opening them is the asking, so what was opened is recorded.
