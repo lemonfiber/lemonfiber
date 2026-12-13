@@ -270,8 +270,9 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.19.2",
-        meaning: "The media server approved no device with that code: it holds no such code, \
-            the code lapsed, or it was approved already. Which of these it was is not said.",
+        meaning: "The media server approved no device with that code: it holds no such code or \
+            the code lapsed, or, where the server tells it apart from its own failure, the code \
+            was approved already. Which of these it was is not said.",
         remedy: "Show a new code on the device and type it as the device shows it.",
         household: {
             said: "That code didn't let a device in.",

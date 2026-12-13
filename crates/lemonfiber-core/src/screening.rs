@@ -30,7 +30,7 @@ use crate::error::codes::play::{
 };
 use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
-use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
+use crate::ports::service::{Failure, Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
@@ -174,7 +174,7 @@ async fn title(ctx: &Ctx, whose: &Whom, id: &str) -> Result<TitleReport, Box<Pro
         .serve
         .title(member.as_ref().map(|member| member.id.as_str()), id)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .ok_or_else(|| refused(NOT_ON_THEIR_SHELF, "That title is not on this shelf"))?;
     let door = door::standing(ctx, server.serve.as_ref()).await;
     let (member, id) = member.map_or_else(Default::default, |member| (member.name, member.id));
@@ -212,7 +212,7 @@ pub(crate) async fn picture(
         .serve
         .picture(member.as_ref().map(|member| member.id.as_str()), id, which)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .and_then(passed_on)
         .ok_or_else(|| refused(NO_SUCH_PICTURE, "That title has no such picture"))
 }
@@ -317,7 +317,7 @@ async fn watched(
             .serve
             .progressed(&member.id, id, &how_far)
             .await
-            .map_err(|_| unanswered())?;
+            .map_err(|failure| failed(&failure))?;
     }
     Ok(WatchedReport {
         id: id.to_owned(),
@@ -494,7 +494,10 @@ async fn member(server: &dyn Household, named: &str) -> Result<Member, Box<Probl
     if named.trim().is_empty() {
         return Err(nobody());
     }
-    let accounts = server.household().await.map_err(|_| unanswered())?;
+    let accounts = server
+        .household()
+        .await
+        .map_err(|failure| failed(&failure))?;
     crate::app::held::account(&accounts, named)
         .cloned()
         .ok_or_else(|| {
@@ -536,6 +539,12 @@ fn nobody() -> Box<Problem> {
 /// The refusal for a server that did not answer.
 fn unanswered() -> Box<Problem> {
     refused(SERVER_SILENT, "The media server did not answer")
+}
+
+/// The refusal for a server whose answer was `failure`, carrying what it said for the
+/// operator.
+fn failed(failure: &Failure) -> Box<Problem> {
+    Box::new((*unanswered()).with_detail(failure.to_string()))
 }
 
 #[cfg(test)]

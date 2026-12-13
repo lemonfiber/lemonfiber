@@ -69,8 +69,9 @@ pub trait Screening: Send + Sync {
     /// server's administrator may, and answer whether it was approved. Nothing answers a
     /// token or a session: the server hands those to the device.
     ///
-    /// A code the server does not hold, has let lapse or has approved already is answered
-    /// `false`.
+    /// A code the server does not hold or has let lapse is answered `false`, and so is a
+    /// code it has approved already where its answer tells that apart from its own
+    /// failure; where it does not, the failure is answered.
     ///
     /// # Errors
     ///

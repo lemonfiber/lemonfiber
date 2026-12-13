@@ -5,7 +5,7 @@
 //! media server answers for it, never by its title, and the member is answered only
 //! whether another subtitle is being looked for.
 
-use super::{an_item, member, not_an_item, refused, server, unanswered, Ctx};
+use super::{an_item, failed, member, not_an_item, refused, server, Ctx};
 use crate::error::codes::play::{NOT_A_LANGUAGE, NOT_ON_THEIR_SHELF, UNFLAGGED};
 use crate::error::Problem;
 use crate::model::SubtitleFlagReport;
@@ -39,7 +39,7 @@ pub(super) async fn flagged(
         .serve
         .title(Some(member.id.as_str()), id)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .ok_or_else(|| refused(NOT_ON_THEIR_SHELF, "That title is not on this shelf"))?;
     let unflagged = || refused(UNFLAGGED, "That subtitle was not flagged");
     let referenced = referenced(&title.item).ok_or_else(unflagged)?;
