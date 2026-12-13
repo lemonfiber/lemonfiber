@@ -21,16 +21,12 @@ use crate::spoken::{Audience, Refused};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Operation(pub(crate) String);
 
-/// `request` answered, its response carrying the operation it was routed as.
-pub(crate) async fn named(request: Request, next: Next) -> Response {
-    let answered = request
-        .extensions()
-        .get::<MatchedPath>()
-        .map(|routed| operation(request.method(), routed.as_str(), request.uri().path()));
+/// `request`, routed as `routed`, answered, its response carrying the operation it was
+/// routed as.
+pub(crate) async fn named(routed: MatchedPath, request: Request, next: Next) -> Response {
+    let answered = operation(request.method(), routed.as_str(), request.uri().path());
     let mut response = next.run(request).await;
-    if let Some(answered) = answered {
-        response.extensions_mut().insert(answered);
-    }
+    response.extensions_mut().insert(answered);
     response
 }
 

@@ -205,3 +205,17 @@ async fn a_routed_call_carries_the_operation_it_was_routed_as() {
         Some(Operation(format!("GET {TITLE}")))
     );
 }
+
+/// A household call no route answers carries no operation, so it raises nothing.
+#[test]
+fn a_member_asking_for_no_route_raises_nothing() {
+    let ctx = ctx_at("member-fault-unrouted");
+
+    heard(
+        &ctx,
+        Audience::Household,
+        &StatusCode::NOT_FOUND.into_response(),
+    );
+
+    assert!(conditions::load(&ctx).is_empty());
+}
