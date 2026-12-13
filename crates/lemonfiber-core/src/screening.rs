@@ -16,6 +16,7 @@ pub mod door;
 mod flagging;
 pub mod grants;
 pub mod guarded;
+mod refusing;
 mod signing;
 mod tuned;
 mod tuning;
@@ -28,12 +29,13 @@ use crate::error::codes::play::{
     NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
     TOO_MANY_APPROVALS, UNFLAGGED,
 };
-use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
+use crate::error::{Code, Diagnose as _, Problem};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
-use crate::ports::service::{Failure, Household, HowFar, Image, Member, Picture, PICTURE_MOST};
+use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
+use refusing::{failed, nobody, not_an_item, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
@@ -511,41 +513,6 @@ async fn member(server: &dyn Household, named: &str) -> Result<Member, Box<Probl
 /// Said where what was part-way through could not be read.
 const UNREAD: &str = "The media server would not say what was part-way through, so it is \
                       reported as unread rather than as nothing.";
-
-/// A refusal under `code`, with the registry's meaning and remedy.
-fn refused(code: crate::error::Code, summary: &str) -> Box<Problem> {
-    let declared = code.declaration();
-    Box::new(
-        Problem::new(
-            code,
-            summary,
-            declared.map_or("", |declared| declared.meaning()),
-            Remedy::new(declared.map_or("", |declared| declared.remedy())),
-        )
-        .in_state(State::Guided),
-    )
-}
-
-/// The refusal for an id that names nothing the server could hold.
-fn not_an_item() -> Box<Problem> {
-    refused(NOT_AN_ITEM, "That is not a title the household could hold")
-}
-
-/// The refusal for nobody named.
-fn nobody() -> Box<Problem> {
-    refused(NOBODY_NAMED, "Nobody was named")
-}
-
-/// The refusal for a server that did not answer.
-fn unanswered() -> Box<Problem> {
-    refused(SERVER_SILENT, "The media server did not answer")
-}
-
-/// The refusal for a server whose answer was `failure`, carrying what it said for the
-/// operator.
-fn failed(failure: &Failure) -> Box<Problem> {
-    Box::new((*unanswered()).with_detail(failure.to_string()))
-}
 
 #[cfg(test)]
 mod tests;
