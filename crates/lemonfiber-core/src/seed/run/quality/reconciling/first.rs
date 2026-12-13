@@ -27,6 +27,8 @@ pub(super) struct First<'a> {
     pub(super) profiled: &'a Profiled,
     /// Every secret the sync's and the curator's words are masked against.
     pub(super) masking: &'a [String],
+    /// The operation the run handing it is journalled under.
+    pub(super) operation: &'static str,
 }
 
 impl First<'_> {
@@ -49,6 +51,7 @@ impl First<'_> {
         journalled(
             self.ctx,
             self.curator,
+            self.operation,
             Kind::QualitySynced {
                 curator: self.curator.name.clone(),
                 diff: crate::model::SyncDiff::default(),

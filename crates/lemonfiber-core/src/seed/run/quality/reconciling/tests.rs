@@ -72,15 +72,16 @@ fn asked(http: &Fake, operation: &str) -> usize {
         .count()
 }
 
-/// Every quality sync journalled under `ctx`.
-fn journalled(ctx: &Ctx) -> Vec<crate::journal::Kind> {
+/// Every write to a quality sync `ctx` journalled under `operation`, the run that made it.
+fn journalled(ctx: &Ctx, operation: &str) -> Vec<crate::journal::Kind> {
     crate::app::targets::layout(ctx)
         .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
         .map(|journal| {
             journal
                 .changes()
                 .iter()
-                .filter(|change| change.operation == crate::quality::OPERATION)
+                .filter(|change| change.operation == operation)
+                .filter(|change| matches!(change.kind, crate::journal::Kind::QualitySynced { .. }))
                 .map(|change| change.kind.clone())
                 .collect()
         })
@@ -117,7 +118,7 @@ async fn a_rehearsal_answers_each_diff_writes_nothing_and_is_previewed() {
         "{synced:?}"
     );
     assert_eq!(asked(&http, "/apply"), 0);
-    assert!(journalled(&ctx).is_empty());
+    assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
 }
 
 #[tokio::test]
@@ -135,7 +136,7 @@ async fn an_apply_journals_each_diff_before_writing_and_then_waits_for_the_sync(
     );
     assert_eq!(asked(&http, "/apply"), synced.len());
     assert_eq!(asked(&http, "/remove_custom_format"), 0);
-    let journal = journalled(&ctx);
+    let journal = journalled(&ctx, crate::quality::OPERATION);
     assert_eq!(journal.len(), synced.len());
     assert!(journal.iter().all(|kind| matches!(
         kind,
@@ -181,7 +182,7 @@ async fn a_curator_already_holding_the_preset_is_left_unwritten() {
         .iter()
         .all(|one| one.state == SyncState::InSync && one.applied == Some(SyncApplied::Unchanged)));
     assert_eq!(asked(&http, "/apply"), 0);
-    assert!(journalled(&ctx).is_empty());
+    assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
 }
 
 #[tokio::test]
@@ -480,7 +481,7 @@ async fn a_seed_changing_the_preset_journals_each_diff_before_writing() {
     );
     assert_eq!(asked(&http, "/custom_formats"), wirings.len());
     assert_eq!(asked(&http, "/apply"), wirings.len());
-    let journal = journalled(&ctx);
+    let journal = journalled(&ctx, crate::seed::OPERATION);
     assert_eq!(journal.len(), wirings.len());
     assert!(journal.iter().all(|kind| matches!(
         kind,
@@ -519,7 +520,10 @@ async fn a_seed_changing_the_preset_writes_nothing_while_the_catalogue_or_curato
             "{name}: {wirings:?}"
         );
         assert_eq!(asked(&http, "/apply"), 0, "{name}");
-        assert!(journalled(&ctx).is_empty(), "{name}");
+        assert!(
+            journalled(&ctx, crate::seed::OPERATION).is_empty(),
+            "{name}"
+        );
     }
 }
 
@@ -546,7 +550,10 @@ async fn a_seed_changing_the_preset_whose_prune_fails_says_so_after_writing() {
         "{wirings:?}"
     );
     assert_eq!(asked(&http, "/apply"), wirings.len());
-    assert_eq!(journalled(&ctx).len(), wirings.len());
+    assert_eq!(
+        journalled(&ctx, crate::seed::OPERATION).len(),
+        wirings.len()
+    );
 }
 
 #[tokio::test]
@@ -574,7 +581,7 @@ async fn a_seed_changing_the_preset_with_no_store_to_mask_against_writes_nothing
         "{wirings:?}"
     );
     assert_eq!(asked(&http, "/apply"), 0);
-    assert!(journalled(&ctx).is_empty());
+    assert!(journalled(&ctx, crate::seed::OPERATION).is_empty());
 }
 
 /// What a sync answers for a curator it has applied nothing to.
@@ -615,7 +622,7 @@ async fn a_reapply_journals_each_diff_before_putting_the_preset_back_and_not_whe
     assert!(matches!(put_back, Some(Ok(Some(_)))), "{put_back:?}");
     let put_backs = asked(&http, "/reapply");
     assert!(put_backs > 0);
-    assert_eq!(journalled(&ctx).len(), put_backs);
+    assert_eq!(journalled(&ctx, crate::quality::OPERATION).len(), put_backs);
 
     let unread = answering(
         50,
@@ -634,7 +641,7 @@ async fn a_reapply_journals_each_diff_before_putting_the_preset_back_and_not_whe
 
     assert!(matches!(refused, Some(Err(_))), "{refused:?}");
     assert_eq!(asked(&unread, "/reapply"), 0);
-    assert!(journalled(&ctx).is_empty());
+    assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
 }
 
 /// `release` explained on `ctx`, as the television curator scores it.

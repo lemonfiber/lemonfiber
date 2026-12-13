@@ -78,6 +78,7 @@ pub(crate) async fn reconciled(
                                 curator,
                                 profiled: &asked,
                                 masking: &masking,
+                                operation: crate::quality::OPERATION,
                             };
                             asking.in_run(account, media_type, &unread).await
                         }
@@ -102,6 +103,7 @@ pub(crate) async fn reconciled(
                 curator,
                 profiled: &asked,
                 masking: &masking,
+                operation: crate::quality::OPERATION,
             };
             let (applied, took) = asking.reconcile(&account, &held).await;
             restart |= took == Some(Applied::OnRestart);
@@ -165,6 +167,8 @@ struct Asking<'a> {
     profiled: &'a Profiled,
     /// Every secret the sync's and the curator's words are masked against.
     masking: &'a [String],
+    /// The operation the run writing is journalled under.
+    operation: &'static str,
 }
 
 impl Asking<'_> {
@@ -231,6 +235,7 @@ impl Asking<'_> {
         journalled(
             self.ctx,
             self.curator,
+            self.operation,
             Kind::QualitySynced {
                 curator: self.curator.name.clone(),
                 diff: account.diff.clone(),
@@ -266,13 +271,13 @@ impl Asking<'_> {
     }
 }
 
-/// `kind`, a write to the sync for `curator`, recorded in the journal before it is made:
-/// a write nothing records is not made.
-fn journalled(ctx: &Ctx, curator: &Filler, kind: Kind) -> Result<(), String> {
+/// `kind`, a write to the sync for `curator`, recorded in the journal under `operation`,
+/// the run writing it, before it is made: a write nothing records is not made.
+fn journalled(ctx: &Ctx, curator: &Filler, operation: &str, kind: Kind) -> Result<(), String> {
     let paths = crate::app::targets::layout(ctx).ok_or_else(|| NOWHERE.to_owned())?;
     let change = Change {
         at: ctx.stamp(),
-        operation: crate::quality::OPERATION.to_owned(),
+        operation: operation.to_owned(),
         target: curator.name.clone(),
         kind,
     };
@@ -371,6 +376,7 @@ pub(super) async fn changed(
             curator,
             profiled,
             masking,
+            operation: crate::seed::OPERATION,
         };
         return first.handed(why).await;
     }
@@ -388,6 +394,7 @@ pub(super) async fn changed(
         curator,
         profiled,
         masking,
+        operation: crate::seed::OPERATION,
     };
     asking
         .write(&read.account, &read.held)
@@ -421,6 +428,7 @@ pub(super) async fn recorded(
         curator,
         profiled,
         masking,
+        operation: crate::quality::OPERATION,
     };
     asking.journalled(&read.account)
 }

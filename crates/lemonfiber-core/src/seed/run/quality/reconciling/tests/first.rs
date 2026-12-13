@@ -30,7 +30,7 @@ fn handed_with_no_diff(journal: &[crate::journal::Kind]) -> bool {
 }
 
 #[tokio::test]
-async fn a_seed_handing_a_sync_its_first_preset_journals_its_diff_where_the_catalogue_reads() {
+async fn a_seed_handing_a_sync_its_first_preset_journals_its_diff_in_the_seeds_own_run() {
     let http = answering(50, vec![("/applied", Answer::reply(200, NOTHING_APPLIED))]);
     let ctx = machine("reconciling-seed-first", Arc::clone(&http), false);
 
@@ -44,7 +44,8 @@ async fn a_seed_handing_a_sync_its_first_preset_journals_its_diff_where_the_cata
         "{wirings:?}"
     );
     assert_eq!(asked(&http, "/apply"), wirings.len());
-    let journal = journalled(&ctx);
+    assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
+    let journal = journalled(&ctx, crate::seed::OPERATION);
     assert_eq!(journal.len(), wirings.len());
     assert!(journal.iter().all(|kind| matches!(
         kind,
@@ -74,7 +75,7 @@ async fn a_seed_handing_a_first_preset_before_the_catalogue_is_fetched_journals_
     );
     assert_eq!(asked(&http, "/custom_formats"), wirings.len());
     assert_eq!(asked(&http, "/apply"), wirings.len());
-    let journal = journalled(&ctx);
+    let journal = journalled(&ctx, crate::seed::OPERATION);
     assert_eq!(journal.len(), wirings.len());
     assert!(handed_with_no_diff(&journal), "{journal:?}");
 
@@ -115,7 +116,7 @@ async fn a_first_preset_is_not_handed_while_the_curator_is_unread_too() {
         "{wirings:?}"
     );
     assert_eq!(asked(&http, "/apply"), 0);
-    assert!(journalled(&ctx).is_empty());
+    assert!(journalled(&ctx, crate::seed::OPERATION).is_empty());
 }
 
 #[tokio::test]
@@ -162,7 +163,7 @@ async fn an_operators_run_hands_a_first_preset_with_no_diff_and_a_rehearsal_writ
             "{dry_run}: {synced:?}"
         );
         assert_eq!(asked(&http, "/apply"), writes, "{dry_run}");
-        let journal = journalled(&ctx);
+        let journal = journalled(&ctx, crate::quality::OPERATION);
         assert_eq!(journal.len(), writes, "{dry_run}");
         assert!(handed_with_no_diff(&journal), "{journal:?}");
     }
@@ -240,7 +241,7 @@ async fn an_operators_run_leaves_a_first_preset_unhanded_over_a_hand_edit_or_a_r
             } && one.state == SyncState::SourceUnavailable),
             "{name}: {synced:?}"
         );
-        let journal = journalled(&ctx);
+        let journal = journalled(&ctx, crate::quality::OPERATION);
         assert_eq!(
             journal.len(),
             usize::from(journals) * synced.len(),
