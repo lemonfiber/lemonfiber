@@ -154,9 +154,6 @@ fn unsaid(words: &str, code: &str) -> String {
     let mut kept = String::with_capacity(words.len());
     let mut from = 0;
     for (at, _) in lowered.match_indices(&sought) {
-        if at < from {
-            continue;
-        }
         kept.push_str(words.get(from..at).unwrap_or_default());
         kept.push_str(CODE_UNSAID);
         from = at + sought.len();
