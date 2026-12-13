@@ -13,13 +13,19 @@ use super::proving::{
 };
 use super::{holding, keyed, syncer, Ctx};
 use crate::journal::{Change, Kind};
-use crate::model::{QualitySync, ScoreExplained, ScoreStanding, SyncApplied};
+use crate::model::{QualitySync, ScoreExplained, ScoreStanding, SyncApplied, SyncState};
 use crate::ports::media::Kind as MediaKind;
-use crate::ports::service::{Applied, CustomFormats, Profiled, Scored, Syncing};
+use crate::ports::service::{
+    Applied, Catalogued, CustomFormats, Failure, Intended, Profiled, Scored, Syncing,
+};
 use crate::quality::sync::Kept;
 use crate::quality::Selection;
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
+
+mod first;
+
+use first::First;
 
 /// Why an apply with nowhere to journal its diff wrote nothing.
 const NOWHERE: &str = "there is nowhere to journal the diff, so nothing was written";
@@ -55,16 +61,41 @@ pub(crate) async fn reconciled(
             let mut masking = secrets.clone();
             masking.push(asked.api_key.clone());
             let catalogued = adapter.intended(&asked).await;
-            let (held, intended, curate) =
-                match read_one(ctx, fillers, curator, catalogued, &masking).await {
-                    Ok(read) => read,
-                    Err((standing, why)) => {
-                        ours.push(unproved(curator, media_type, standing, why, ctx));
-                        continue;
-                    }
-                };
-            let mine = read_kept(ctx).get(&curator.id).copied().unwrap_or_default();
-            let account = held_to(ctx, curator, media_type.clone(), &held, &intended, mine);
+            let unread = match &catalogued {
+                Ok(Catalogued::Unreadable { why }) => Some(why.clone()),
+                _ => None,
+            };
+            let read = match accounted(ctx, fillers, curator, &asked, catalogued, &masking).await {
+                Ok(read) => read,
+                Err((standing, why)) => {
+                    let account = unproved(curator, media_type.clone(), standing, why, ctx);
+                    let first = match unread {
+                        Some(unread) => {
+                            let asking = First {
+                                ctx,
+                                fillers,
+                                adapter: &adapter,
+                                curator,
+                                profiled: &asked,
+                                masking: &masking,
+                                operation: crate::quality::OPERATION,
+                            };
+                            asking.in_run(account, media_type, &unread).await
+                        }
+                        None => (account, None),
+                    };
+                    restart |= first.1 == Some(Applied::OnRestart);
+                    ours.push(first.0);
+                    continue;
+                }
+            };
+            let Read {
+                account,
+                held,
+                intended,
+                curate,
+                mine,
+            } = read;
             let asking = Asking {
                 ctx,
                 adapter: &adapter,
@@ -72,6 +103,7 @@ pub(crate) async fn reconciled(
                 curator,
                 profiled: &asked,
                 masking: &masking,
+                operation: crate::quality::OPERATION,
             };
             let (applied, took) = asking.reconcile(&account, &held).await;
             restart |= took == Some(Applied::OnRestart);
@@ -93,19 +125,32 @@ pub(crate) async fn reconciled(
             });
         }
         if restart {
-            if let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await {
-                for one in &mut ours {
-                    if one.applied == Some(SyncApplied::Written) {
-                        one.applied = Some(SyncApplied::Refused {
-                            why: super::masked::said(&detail, &secrets),
-                        });
-                    }
-                }
-            }
+            restarted(ctx, &syncer, &mut ours, &secrets).await;
         }
         found.extend(ours);
     }
     found
+}
+
+/// The sync started again so it takes up what was written to it, and where it did not
+/// start, each of `ours` it was written for refused with why, masked against `secrets`.
+async fn restarted(
+    ctx: &Ctx,
+    syncer: &super::Restarting,
+    ours: &mut [QualitySync],
+    secrets: &[String],
+) {
+    let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await else {
+        return;
+    };
+    for one in ours
+        .iter_mut()
+        .filter(|one| one.applied == Some(SyncApplied::Written))
+    {
+        one.applied = Some(SyncApplied::Refused {
+            why: super::masked::said(&detail, secrets),
+        });
+    }
 }
 
 /// One curator being reconciled through one sync.
@@ -122,6 +167,8 @@ struct Asking<'a> {
     profiled: &'a Profiled,
     /// Every secret the sync's and the curator's words are masked against.
     masking: &'a [String],
+    /// The operation the run writing is journalled under.
+    operation: &'static str,
 }
 
 impl Asking<'_> {
@@ -156,36 +203,45 @@ impl Asking<'_> {
             previewed(self.ctx, &self.curator.id).await;
             return (SyncApplied::Rehearsed, None);
         }
-        if let Err(why) = self.journalled(account) {
-            return (SyncApplied::Refused { why }, None);
+        match self.write(account, held).await {
+            Ok(took) => (SyncApplied::Written, Some(took)),
+            Err((why, took)) => (SyncApplied::Refused { why }, took),
         }
+    }
+
+    /// The diff `account` holds journalled, the preset handed to the sync and each format
+    /// the diff removes taken off the curator: how the sync takes the preset up, or why
+    /// the write stopped and how the sync took it up where it was handed it.
+    async fn write(
+        &self,
+        account: &QualitySync,
+        held: &Scored,
+    ) -> Result<Applied, (String, Option<Applied>)> {
+        self.journalled(account).map_err(|why| (why, None))?;
         let took = match self.adapter.apply(self.profiled).await {
             Ok(took) => took,
-            Err(failure) => return (self.refused("the quality sync", &failure), None),
+            Err(failure) => return Err((said("the quality sync", &failure, self.masking), None)),
         };
         written(self.ctx, &self.curator.id).await;
-        match self.pruned(&account.diff.formats_removed, held).await {
-            Ok(()) => (SyncApplied::Written, Some(took)),
-            Err(why) => (SyncApplied::Refused { why }, Some(took)),
-        }
+        self.pruned(&account.diff.formats_removed, held)
+            .await
+            .map(|()| took)
+            .map_err(|why| (why, Some(took)))
     }
 
     /// The diff written down before anything is applied: an apply nothing records is not
     /// made.
     fn journalled(&self, account: &QualitySync) -> Result<(), String> {
-        let paths = crate::app::targets::layout(self.ctx).ok_or_else(|| NOWHERE.to_owned())?;
-        let change = Change {
-            at: self.ctx.stamp(),
-            operation: crate::quality::OPERATION.to_owned(),
-            target: self.curator.name.clone(),
-            kind: Kind::QualitySynced {
+        journalled(
+            self.ctx,
+            self.curator,
+            self.operation,
+            Kind::QualitySynced {
                 curator: self.curator.name.clone(),
                 diff: account.diff.clone(),
+                unread: None,
             },
-        };
-        crate::app::recover::journalled(&paths.journal(), &[change]).map_err(|failure| {
-            format!("the diff could not be journalled, so nothing was written: {failure}")
-        })
+        )
     }
 
     /// Each custom format named in `removed` taken off the curator by the id it holds it
@@ -208,14 +264,173 @@ impl Asking<'_> {
     }
 
     /// Nothing written, because `who` did not answer as `failure` says.
-    fn refused(&self, who: &str, failure: &crate::ports::service::Failure) -> SyncApplied {
+    fn refused(&self, who: &str, failure: &Failure) -> SyncApplied {
         SyncApplied::Refused {
-            why: format!(
-                "{who} did not answer: {}",
-                super::masked::said(&failure.to_string(), self.masking)
-            ),
+            why: said(who, failure, self.masking),
         }
     }
+}
+
+/// `kind`, a write to the sync for `curator`, recorded in the journal under `operation`,
+/// the run writing it, before it is made: a write nothing records is not made.
+fn journalled(ctx: &Ctx, curator: &Filler, operation: &str, kind: Kind) -> Result<(), String> {
+    let paths = crate::app::targets::layout(ctx).ok_or_else(|| NOWHERE.to_owned())?;
+    let change = Change {
+        at: ctx.stamp(),
+        operation: operation.to_owned(),
+        target: curator.name.clone(),
+        kind,
+    };
+    crate::app::recover::journalled(&paths.journal(), &[change]).map_err(|failure| {
+        format!("the diff could not be journalled, so nothing was written: {failure}")
+    })
+}
+
+/// That `who` did not answer, as `failure` says, masked against `masking`.
+fn said(who: &str, failure: &Failure, masking: &[String]) -> String {
+    format!(
+        "{who} did not answer: {}",
+        super::masked::said(&failure.to_string(), masking)
+    )
+}
+
+/// What holding a curator to the catalogue reads: where it stands, the curator's answer,
+/// the catalogue's, the client the curator answered through and what was kept of it.
+struct Read {
+    /// Where holding the curator to the catalogue stands.
+    account: QualitySync,
+    /// The curator's answer.
+    held: Scored,
+    /// The catalogue's answer.
+    intended: Intended,
+    /// The client the curator answered through.
+    curate: curate::Adapter,
+    /// What lemonfiber kept of the curator.
+    mine: Kept,
+}
+
+/// `curator` and the catalogue's answer `catalogued` for the preset `profiled` names,
+/// and where holding one to the other stands, or where the sync stands without them and
+/// why.
+async fn accounted(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    curator: &Filler,
+    profiled: &Profiled,
+    catalogued: Result<Catalogued, Failure>,
+    masking: &[String],
+) -> Result<Read, (SyncState, String)> {
+    let (held, intended, curate) = read_one(ctx, fillers, curator, catalogued, masking).await?;
+    let mine = read_kept(ctx).get(&curator.id).copied().unwrap_or_default();
+    let media_type = profiled.which.media_type().to_owned();
+    let account = held_to(ctx, curator, media_type, &held, &intended, mine);
+    Ok(Read {
+        account,
+        held,
+        intended,
+        curate,
+        mine,
+    })
+}
+
+/// Why a change of preset was not written, or not wholly.
+pub(super) struct Stopped {
+    /// Where the sync stands where the curator or the catalogue could not be read.
+    pub(super) standing: Option<SyncState>,
+    /// Why, masked.
+    pub(super) why: String,
+    /// How the sync takes the preset up, where it was handed it before the write stopped.
+    pub(super) took: Option<Applied>,
+}
+
+/// Whether the sync is handed a curator's first preset or another in place of the one it
+/// holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Handing {
+    /// The sync holds no preset for the curator yet.
+    First,
+    /// The sync holds another preset for the curator.
+    Change,
+}
+
+/// The preset `profiled` names written for `curator`, through the reads, the diff and the
+/// journal an apply takes: nothing written where the curator or the catalogue cannot be
+/// read, apart from a first hand-over, which once the curator answers is handed with no
+/// diff while the catalogue cannot be read. How the sync takes it up, or why the write
+/// stopped.
+pub(super) async fn changed(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    adapter: &sync::Adapter,
+    curator: &Filler,
+    profiled: &Profiled,
+    masking: &[String],
+    handing: Handing,
+) -> Result<Applied, Stopped> {
+    let catalogued = adapter.intended(profiled).await;
+    if let (Handing::First, Ok(Catalogued::Unreadable { why })) = (handing, &catalogued) {
+        let first = First {
+            ctx,
+            fillers,
+            adapter,
+            curator,
+            profiled,
+            masking,
+            operation: crate::seed::OPERATION,
+        };
+        return first.handed(why).await;
+    }
+    let read = accounted(ctx, fillers, curator, profiled, catalogued, masking)
+        .await
+        .map_err(|(standing, why)| Stopped {
+            standing: Some(standing),
+            why,
+            took: None,
+        })?;
+    let asking = Asking {
+        ctx,
+        adapter,
+        curate: &read.curate,
+        curator,
+        profiled,
+        masking,
+        operation: crate::seed::OPERATION,
+    };
+    asking
+        .write(&read.account, &read.held)
+        .await
+        .map_err(|(why, took)| Stopped {
+            standing: None,
+            why,
+            took,
+        })
+}
+
+/// The diff putting the preset `profiled` names back over a hand edit makes for
+/// `curator`, journalled before it is put back: why not where the curator or the
+/// catalogue cannot be read or the journal cannot be written.
+pub(super) async fn recorded(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    adapter: &sync::Adapter,
+    curator: &Filler,
+    profiled: &Profiled,
+    masking: &[String],
+) -> Result<(), String> {
+    let catalogued = adapter.intended(profiled).await;
+    let read = accounted(ctx, fillers, curator, profiled, catalogued, masking)
+        .await
+        .map_err(|(_, why)| why)?;
+    let asking = Asking {
+        ctx,
+        adapter,
+        curate: &read.curate,
+        curator,
+        profiled,
+        masking,
+        operation: crate::quality::OPERATION,
+    };
+    asking.journalled(&read.account)
 }
 
 /// `release` explained as the curator filing `kind` scores it, from what it matches the

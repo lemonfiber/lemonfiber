@@ -171,26 +171,26 @@ fn did(kind: &Kind) -> String {
         Kind::Granted { plugin, grant, .. } => {
             format!("ended {plugin}'s grant of {}", grant.credential)
         }
-        Kind::Overlaid {
-            path,
-            current: None,
-            ..
-        } => format!("saw the overlay {path} taken away"),
-        Kind::Overlaid { path, .. } => format!("saw the overlay {path} change"),
+        Kind::Overlaid { path, current, .. } => match current {
+            None => format!("saw the overlay {path} taken away"),
+            Some(_) => format!("saw the overlay {path} change"),
+        },
         Kind::Certified { service, .. } => {
             format!("replaced the internal certificate of {service}")
         }
         Kind::Repinned { .. } => format!("replaced {}", crate::companion::PINNED),
-        Kind::Ran {
-            service,
-            running: true,
-        } => format!("started {service}"),
-        Kind::Ran { service, .. } => format!("stopped {service}"),
+        Kind::Ran { service, running } => {
+            format!("{} {service}", if *running { "started" } else { "stopped" })
+        }
         Kind::Restarted { service } => format!("restarted {service}"),
         Kind::MovedInPlace { service, release } => {
             format!("moved {service} onto its plugin for good, in {release}")
         }
-        Kind::QualitySynced { curator, diff } => synced(curator, diff),
+        Kind::QualitySynced {
+            curator,
+            diff,
+            unread,
+        } => synced(curator, diff, unread.as_ref()),
         Kind::Unqueued { kind, title, .. } => format!(
             "dropped a stuck download of {} title {title} and searched for it again",
             kind.media_type()
@@ -228,8 +228,20 @@ fn asked(unit: crate::collected::Unit, reference: &str, kept: &str, whole: bool)
     )
 }
 
-/// What a quality sync of `curator` recorded, counted.
-fn synced(curator: &str, diff: &crate::model::SyncDiff) -> String {
+/// What a quality sync of `curator` recorded, counted, or the preset it was handed with no
+/// diff and why, where it was `unread`.
+fn synced(
+    curator: &str,
+    diff: &crate::model::SyncDiff,
+    unread: Option<&crate::journal::Unread>,
+) -> String {
+    if let Some(unread) = unread {
+        return format!(
+            "handed the quality sync the preset {} for {curator}, with no diff: the catalogue \
+             could not be read: {}",
+            unread.preset, unread.why
+        );
+    }
     format!(
         "synced {curator}'s custom formats: {} created, {} profiles created, {} scores \
          changed, {} removed",

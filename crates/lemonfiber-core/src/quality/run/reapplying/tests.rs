@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use super::{customised, reapplied};
 use crate::model::StackEdit;
 use crate::quality::{Preset, Selection};
-use crate::test_support::syncing::{machine, minted_for_every_part};
+use crate::test_support::syncing::{curating, curator, machine, minted_for_every_part, CATALOGUE};
 
 /// A hand edit, as the sync answers it.
 const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
@@ -23,6 +23,8 @@ async fn a_hand_edit_is_shown_and_put_back_through_a_sync_speaking_its_contract(
             "/reapply",
             Answer::reply(200, r#"{"replaced":null,"applied":null}"#),
         ),
+        ("/intended", Answer::reply(200, CATALOGUE)),
+        ("/custom_formats", Answer::reply(200, curator(1700))),
     ]);
     let rehearsing = machine("reapplying-shown", Arc::clone(&http), true);
 
@@ -35,7 +37,8 @@ async fn a_hand_edit_is_shown_and_put_back_through_a_sync_speaking_its_contract(
     );
     assert!(customised(&rehearsing, &selection()).await);
 
-    let acting = machine("reapplying-put-back", http, false);
+    let mut acting = machine("reapplying-put-back", http, false);
+    curating(&mut acting);
     assert_eq!(reapplied(&acting, &selection()).await.ok(), Some(None));
 }
 
@@ -116,8 +119,11 @@ async fn a_sync_taking_the_profiles_up_once_it_restarts_is_restarted_once() {
             Answer::reply(200, r#"{"replaced":null,"applied":"on-restart"}"#),
         ),
         ("/lemonfiber/adapter/v1/ready", Answer::reply(200, "true")),
+        ("/intended", Answer::reply(200, CATALOGUE)),
+        ("/custom_formats", Answer::reply(200, curator(1700))),
     ]);
     let mut ctx = machine("reapplying-restarted", http, false);
+    curating(&mut ctx);
     ctx.seams.runner = runner.clone();
 
     assert_eq!(reapplied(&ctx, &selection()).await.ok(), Some(None));

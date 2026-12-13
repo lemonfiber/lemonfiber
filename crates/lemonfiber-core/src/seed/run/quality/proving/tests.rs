@@ -147,6 +147,61 @@ async fn a_write_the_sync_has_not_run_since_waits_rather_than_failing() {
         .all(|state| *state == SyncState::Waiting));
 }
 
+/// What a sync that has not fetched its catalogue yet answers for it.
+const NOT_FETCHED: &str = r#"{"catalogue":"unreadable","why":"no clone"}"#;
+
+#[tokio::test]
+async fn a_write_waiting_on_an_unfetched_catalogue_whose_curator_cannot_be_read_is_unreached() {
+    let ctx = machine(
+        "proving-waiting-unread",
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, NOT_FETCHED)),
+            ("/custom_formats", Answer::reply(503, "")),
+        ]),
+    );
+    for curator in crate::test_support::curators::ALL {
+        written(&ctx, curator.plugin).await;
+    }
+
+    let synced = read(&ctx).await;
+
+    assert!(!synced.is_empty());
+    assert!(states(&synced)
+        .iter()
+        .all(|state| *state == SyncState::Unreached));
+}
+
+#[tokio::test]
+async fn an_unfetched_catalogue_after_a_confirmed_write_is_unavailable_and_not_waiting() {
+    let confirming = machine(
+        "proving-confirmed-unfetched",
+        Fake::by_path(vec![
+            (
+                "/intended",
+                Answer::reply(200, catalogue(u64::from(u32::MAX))),
+            ),
+            ("/custom_formats", Answer::reply(200, curator(1_700))),
+        ]),
+    );
+    for curator in crate::test_support::curators::ALL {
+        written(&confirming, curator.plugin).await;
+    }
+    assert!(states(&read(&confirming).await)
+        .iter()
+        .all(|state| *state == SyncState::InSync));
+    let unfetched = confirming.with_http(Fake::by_path(vec![
+        ("/intended", Answer::reply(200, NOT_FETCHED)),
+        ("/custom_formats", Answer::reply(200, curator(1_700))),
+    ]));
+
+    let synced = read(&unfetched).await;
+
+    assert!(!synced.is_empty());
+    assert!(states(&synced)
+        .iter()
+        .all(|state| *state == SyncState::SourceUnavailable));
+}
+
 #[tokio::test]
 async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
     let confirming = machine(

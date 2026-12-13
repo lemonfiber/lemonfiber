@@ -455,6 +455,7 @@ fn a_device_key_is_named_as_a_key_is() {
         described(&change(Kind::QualitySynced {
             curator: "Sonarr".to_owned(),
             diff: crate::model::SyncDiff::default(),
+            unread: None,
         })),
         "the quality sync of Sonarr"
     );

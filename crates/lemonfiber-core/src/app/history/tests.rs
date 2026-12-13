@@ -173,9 +173,27 @@ fn a_quality_sync_reads_as_what_it_recorded() {
         did(&crate::journal::Kind::QualitySynced {
             curator: "Sonarr".to_owned(),
             diff,
+            unread: None,
         }),
         "synced Sonarr's custom formats: 1 created, 0 profiles created, 0 scores changed, 0 \
          removed"
+    );
+}
+
+/// A first preset handed with no diff reads as the preset handed and why no diff was made.
+#[test]
+fn a_first_preset_handed_reads_as_handed_with_no_diff() {
+    assert_eq!(
+        did(&crate::journal::Kind::QualitySynced {
+            curator: "Sonarr".to_owned(),
+            diff: crate::model::SyncDiff::default(),
+            unread: Some(crate::journal::Unread {
+                preset: "balanced".to_owned(),
+                why: "no clone".to_owned(),
+            }),
+        }),
+        "handed the quality sync the preset balanced for Sonarr, with no diff: the catalogue \
+         could not be read: no clone"
     );
 }
 

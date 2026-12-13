@@ -1,7 +1,7 @@
 //! Holding each curator's quality profiles through a quality sync speaking its contract.
 
 use super::*;
-use crate::test_support::syncing::the_sync;
+use crate::test_support::syncing::{curator as holding, the_sync, CATALOGUE};
 
 /// What a sync answers for a curator it has applied nothing to.
 const NOTHING_APPLIED: &str = "null";
@@ -47,14 +47,30 @@ struct Told {
     profiled: crate::ports::service::Profiled,
 }
 
-/// A sync answering `edited` with no edit, `applied` with `applied` and taking every
-/// `apply`.
+/// A sync answering `edited` with no edit, `applied` with `applied`, the catalogue and every
+/// curator as a hand-over reads them, and taking every `apply`.
 fn syncing(applied: &'static str) -> Arc<Fake> {
     Fake::by_path(vec![
         (EDITED, Answer::reply(200, NOTHING_EDITED)),
         (APPLIED, Answer::reply(200, applied)),
         (APPLY, Answer::reply(204, "")),
+        (INTENDED, Answer::reply(200, CATALOGUE)),
+        (CUSTOM_FORMATS, Answer::reply(200, holding(1700))),
     ])
+}
+
+/// [`contracted_ctx`] keyed, with every curator's adapter moved into its plugin and running,
+/// so a hand-over can read each curator before it writes.
+fn reading_curators(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
+    let mut ctx = contracted_ctx(project, "sync", true, http);
+    ctx.settings.stack_dir = Some(project.to_path_buf());
+    crate::test_support::syncing::curating(&mut ctx);
+    for curator in crate::test_support::curators::ALL {
+        let key = crate::plugin::key_file(project, curator.adapter);
+        let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
+        let _ = std::fs::write(&key, crate::test_support::adapted::KEY);
+    }
+    ctx
 }
 
 /// The bodies of every `apply` the sync was told.
@@ -70,7 +86,7 @@ fn applied_bodies(http: &Fake) -> Vec<String> {
 async fn a_first_party_sync_holds_each_video_curator_to_the_chosen_preset_over_its_contract() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("quality-contracted");
     let http = syncing(NOTHING_APPLIED);
-    let ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let ctx = reading_curators(&project, http.clone());
     let fillers = a_sync(&project, &first_party("syncer"), true);
 
     let wirings = super::super::quality::seed_quality(&ctx, &fillers).await;
@@ -86,9 +102,13 @@ async fn a_first_party_sync_holds_each_video_curator_to_the_chosen_preset_over_i
             ("Radarr's quality profiles", &crate::seed::State::Wired),
         ]
     );
-    assert!(http.requests().iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/quality.sync/v1/")));
+    assert!(http
+        .requests()
+        .iter()
+        .filter(|one| one.url.contains("/quality.sync/"))
+        .all(|one| one
+            .url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/quality.sync/v1/")));
     let told: Vec<Option<(&str, u16, String, crate::quality::Preset)>> = applied_bodies(&http)
         .iter()
         .map(|body| {
@@ -246,6 +266,8 @@ async fn a_sync_that_refuses_a_read_or_a_write_is_reported_rather_than_passed_ov
         (EDITED, Answer::reply(200, NOTHING_EDITED)),
         (APPLIED, Answer::reply(200, NOTHING_APPLIED)),
         (APPLY, Answer::reply(500, "")),
+        (INTENDED, Answer::reply(200, CATALOGUE)),
+        (CUSTOM_FORMATS, Answer::reply(200, holding(1700))),
     ]);
 
     let not_read = super::super::quality::seed_quality(
@@ -260,11 +282,11 @@ async fn a_sync_that_refuses_a_read_or_a_write_is_reported_rather_than_passed_ov
     )
     .await;
     let written = lemonfiber_fixtures::scratch::Scratch::new("quality-refusing-written");
-    let unwritten_ctx = contracted_ctx(&written, "sync", true, unwritten.clone());
+    let unwritten_ctx = reading_curators(&written, unwritten.clone());
     let not_written = super::super::quality::seed_quality(&unwritten_ctx, &fillers).await;
     let reprofiling = lemonfiber_fixtures::scratch::Scratch::new("quality-refusing-reprofiled");
     let not_reprofiled = super::super::quality::reprofile(
-        &contracted_ctx(&reprofiling, "sync", true, unwritten.clone()),
+        &reading_curators(&reprofiling, unwritten.clone()),
         &fillers,
         "radarr",
     )
@@ -296,11 +318,20 @@ const REAPPLY: &str = "/lemonfiber/quality.sync/v1/reapply";
 /// A hand edit, as the sync answers it.
 const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
 
-/// A sync answering `edited` with [`AN_EDIT`] and `reapply` with `reapplied`.
+/// Where a sync is asked what the catalogue gives a preset.
+const INTENDED: &str = "/lemonfiber/quality.sync/v1/intended";
+
+/// Where a curator is asked the custom formats it holds.
+const CUSTOM_FORMATS: &str = "/custom_formats";
+
+/// A sync answering `edited` with [`AN_EDIT`], `reapply` with `reapplied`, and the
+/// catalogue and every curator as one reapply reads them.
 fn reapplying(reapplied: &'static str) -> Arc<Fake> {
     Fake::by_path(vec![
         (EDITED, Answer::reply(200, AN_EDIT)),
         (REAPPLY, Answer::reply(200, reapplied)),
+        (INTENDED, Answer::reply(200, CATALOGUE)),
+        (CUSTOM_FORMATS, Answer::reply(200, holding(1700))),
     ])
 }
 
@@ -312,17 +343,30 @@ fn asked_at(http: &Fake, path: &str) -> usize {
         .count()
 }
 
+/// A machine holding the sync and every curator askable, answering as `http` does.
+fn curating_machine(name: &str, http: &Arc<Fake>) -> Ctx {
+    let mut ctx = crate::test_support::syncing::machine(name, Arc::clone(http), false);
+    crate::test_support::syncing::curating(&mut ctx);
+    ctx
+}
+
+/// Every filler the stack `ctx` manages holds: none where it manages none.
+fn managed_fillers(ctx: &Ctx) -> crate::wiring::Fillers {
+    crate::seed::run::managed(ctx)
+        .map(|(_, _, fillers)| fillers)
+        .unwrap_or_default()
+}
+
 #[tokio::test]
 async fn a_rehearsal_shows_the_edit_and_the_real_run_puts_the_preset_back_over_it() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply");
-    let fillers = a_sync(&project, &first_party("syncer"), true);
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let edit = crate::model::StackEdit {
         path: "recyclarr.yml".to_owned(),
         diff: "- min: 0\n+ min: 25\n".to_owned(),
     };
     let http = reapplying(format!(r#"{{"replaced":{AN_EDIT},"applied":null}}"#).leak());
-    let mut ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let mut ctx = curating_machine("quality-reapply", &http);
+    let fillers = managed_fillers(&ctx);
     ctx.dry_run = true;
 
     let shown = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
@@ -342,11 +386,17 @@ async fn a_rehearsal_shows_the_edit_and_the_real_run_puts_the_preset_back_over_i
 
 #[tokio::test]
 async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_have_been() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-restart");
-    let fillers = a_sync(&project, &first_party("syncer"), true);
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let http = reapplying(r#"{"replaced":null,"applied":"on-restart"}"#);
-    let ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let mut ctx = curating_machine("quality-reapply-restart", &http);
+    let fillers = managed_fillers(&ctx);
+    ctx.seams.runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        crate::ports::process::Output {
+            status: Some(1),
+            stdout: String::new(),
+            stderr: "the engine refused".to_owned(),
+        },
+    )));
 
     let put_back = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
 
@@ -357,7 +407,8 @@ async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_h
 }
 
 #[tokio::test]
-async fn a_sync_that_refuses_or_a_curator_with_no_key_is_said_and_one_not_speaking_is_not_asked() {
+async fn a_refusing_sync_or_an_unkeyed_curator_is_said_and_an_unspoken_or_unkeyed_sync_is_not_asked(
+) {
     let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-refused");
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let refusing = contracted_ctx(
@@ -383,13 +434,20 @@ async fn a_sync_that_refuses_or_a_curator_with_no_key_is_said_and_one_not_speaki
         &selection,
     )
     .await;
+    let unheld = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-unasked");
+    let unasked = super::super::quality::reapplied(
+        &contracted_ctx(&unheld, "sync", false, reapplying("null")),
+        &a_sync(&unheld, &first_party("syncer"), true),
+        &selection,
+    )
+    .await;
 
     assert!(matches!(refused, Some(Err(_))), "{refused:?}");
     assert!(
         matches!(&unkeyed, Some(Err(why)) if why == "lemonfiber holds no key for Sonarr"),
         "{unkeyed:?}"
     );
-    assert_eq!(unspoken, None);
+    assert_eq!((unspoken, unasked), (None, None));
 }
 
 #[tokio::test]
@@ -517,7 +575,7 @@ fn two_syncs(project: &std::path::Path, chosen: Option<&str>) -> crate::wiring::
 async fn only_the_sync_the_cores_ask_settles_on_holds_the_curators() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("quality-settled");
     let http = syncing(NOTHING_APPLIED);
-    let ctx = contracted_ctx(&project, "sync", true, http.clone());
+    let ctx = reading_curators(&project, http.clone());
 
     let contested = super::super::quality::seed_quality(&ctx, &two_syncs(&project, None)).await;
     let passed_over = super::super::quality::seed_quality(

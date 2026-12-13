@@ -155,6 +155,19 @@ impl Action {
 }
 
 impl Change {
+    /// Whether it wrote nothing a reversal puts back: a preset handed to the quality sync
+    /// with no diff, which wrote nothing to the curator and stays the operator's choice.
+    #[must_use]
+    pub const fn wrote_nothing(&self) -> bool {
+        matches!(
+            self.kind,
+            Kind::QualitySynced {
+                unread: Some(_),
+                ..
+            }
+        )
+    }
+
     /// The action that reverses this change.
     #[must_use]
     pub fn undo(&self) -> Undo {
