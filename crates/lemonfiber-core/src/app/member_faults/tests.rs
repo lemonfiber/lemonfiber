@@ -29,7 +29,7 @@ impl Kept {
 
 #[async_trait]
 impl Channel for Kept {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "kept"
     }
 
