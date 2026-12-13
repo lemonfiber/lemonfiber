@@ -17,5 +17,5 @@ requirement = [
   { id = "F10-R14", state = "done", evidence = ["crates/lemonfiber-plugin/src/schema/evidence.rs", "crates/lemonfiber-plugin/src/extension.rs", "crates/lemonfiber-plugin/src/refusing/failing.rs", "crates/lemonfiber-core/src/plugin/claimed/asserting.rs", "crates/lemonfiber-core/src/plugin/judging.rs", "crates/lemonfiber-core/src/app/plugins/proving.rs"] },
   { id = "F10-R15", state = "done", evidence = ["crates/lemonfiber-plugin/src/schema/evidence.rs", "crates/lemonfiber-plugin/src/extension.rs", "crates/lemonfiber-plugin/src/refusing/failing.rs", "crates/lemonfiber-core/src/plugin/claimed/asserting.rs", "crates/lemonfiber-core/src/plugin/judging.rs", "crates/lemonfiber-core/src/app/plugins/proving.rs"] },
   { id = "F10-R16", state = "done", evidence = ["crates/lemonfiber-plugin/src/schema/evidence.rs", "crates/lemonfiber-plugin/src/extension.rs", "crates/lemonfiber-plugin/src/refusing/failing.rs", "crates/lemonfiber-core/src/plugin/claimed/asserting.rs", "crates/lemonfiber-core/src/plugin/judging.rs", "crates/lemonfiber-core/src/app/plugins/proving.rs"] },
-  { id = "F10-R17", state = "done", evidence = ["plugin-template:plugin.toml"] },
+  { id = "F10-R17", state = "done", evidence = ["template:plugin.toml"] },
 ]

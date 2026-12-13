@@ -60,11 +60,14 @@ fn word(half: &str) -> bool {
 /// The OSI-approved identifiers a service licence may use.
 const OSI: &str = include_str!("spdx_osi.txt");
 
-/// Where lemonfiber publishes the images it builds from its own code, and nothing else.
-const OWN_IMAGES: &str = "ghcr.io/lemonfiber/";
+/// The organisations that hold lemonfiber's own code and publish the images it builds.
+const OWN_ORGANISATIONS: &[&str] = &["lemonfiber", "lemonfiber-plugins"];
 
-/// Where lemonfiber's own code is published.
-const OWN_UPSTREAM: &str = "https://github.com/lemonfiber/";
+/// Where lemonfiber publishes the images it builds, before the organisation.
+const IMAGE_REGISTRY: &str = "ghcr.io/";
+
+/// Where lemonfiber's own code is published, before the organisation.
+const CODE_FORGE: &str = "https://github.com/";
 
 /// The licence lemonfiber's own code carries, and so every image it builds from it.
 const OWN_LICENCE: &str = "Hippocratic-3.0";
@@ -429,6 +432,14 @@ fn published(service: &Service) -> Option<String> {
         .then(|| "publishes a port and does not say which interface".to_owned())
 }
 
+/// Whether `address` names something under `host` in one of lemonfiber's own organisations.
+fn owned(address: &str, host: &str) -> bool {
+    address
+        .strip_prefix(host)
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(organisation, _)| OWN_ORGANISATIONS.contains(&organisation))
+}
+
 /// A memory estimate, where one is declared, is some memory.
 fn estimated(service: &Service) -> Option<String> {
     (service.memory_mib == Some(0))
@@ -439,7 +450,7 @@ fn estimated(service: &Service) -> Option<String> {
 /// builds its image from its own code, and an OSI one everywhere else, an image
 /// lemonfiber builds from someone else's code included.
 fn licensed(service: &Service, osi: &BTreeSet<&str>) -> Option<String> {
-    if service.image.starts_with(OWN_IMAGES) && service.upstream.starts_with(OWN_UPSTREAM) {
+    if owned(&service.image, IMAGE_REGISTRY) && owned(&service.upstream, CODE_FORGE) {
         return (service.license != OWN_LICENCE).then(|| {
             format!(
                 "declares licence {}, but its image is one lemonfiber builds from its own \
