@@ -171,21 +171,17 @@ fn did(kind: &Kind) -> String {
         Kind::Granted { plugin, grant, .. } => {
             format!("ended {plugin}'s grant of {}", grant.credential)
         }
-        Kind::Overlaid {
-            path,
-            current: None,
-            ..
-        } => format!("saw the overlay {path} taken away"),
-        Kind::Overlaid { path, .. } => format!("saw the overlay {path} change"),
+        Kind::Overlaid { path, current, .. } => match current {
+            None => format!("saw the overlay {path} taken away"),
+            Some(_) => format!("saw the overlay {path} change"),
+        },
         Kind::Certified { service, .. } => {
             format!("replaced the internal certificate of {service}")
         }
         Kind::Repinned { .. } => format!("replaced {}", crate::companion::PINNED),
-        Kind::Ran {
-            service,
-            running: true,
-        } => format!("started {service}"),
-        Kind::Ran { service, .. } => format!("stopped {service}"),
+        Kind::Ran { service, running } => {
+            format!("{} {service}", if *running { "started" } else { "stopped" })
+        }
         Kind::Restarted { service } => format!("restarted {service}"),
         Kind::MovedInPlace { service, release } => {
             format!("moved {service} onto its plugin for good, in {release}")
