@@ -35,6 +35,10 @@ use serde_json::{json, Value};
 /// Where every world writes the repository's stack, beneath its own directory.
 const STACK: &str = "stack";
 
+/// The digest every image a world records as installed is pinned at.
+pub(crate) const DIGEST: &str =
+    "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
+
 /// The domain the household reaches the front door at.
 const HOUSEHOLD_DOMAIN: &str = "home.lan";
 
@@ -168,8 +172,7 @@ impl World {
     /// into their plugins and answering through `transport`.
     #[must_use]
     pub(crate) fn housing(mut self, transport: Arc<Fake>) -> Self {
-        self.ctx = adapted::asking(self.ctx.clone().with_http(transport), &PARTS);
-        self.ctx.seams.engine = Arc::new(running().alongside(adapted::running(&PARTS)));
+        self = self.beside(&PARTS, transport);
         for part in PARTS {
             part.moved_in(&self.ctx);
         }
@@ -191,7 +194,7 @@ impl World {
             "services": [{
                 "service": SCHEDULED,
                 "image": "example.invalid/configarr",
-                "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "digest": DIGEST,
                 "tag": "1.0.0",
                 "config_path": "/config",
                 "takes_data": false,
@@ -201,10 +204,24 @@ impl World {
                 } },
             }],
         }] });
+        self.recording(&register);
+        self
+    }
+
+    /// `register` written as the plugins this world has installed.
+    pub(crate) fn recording(&self, register: &Value) {
         let _ = std::fs::write(
             self.root.join(lemonfiber_core::config::paths::PLUGINS),
             register.to_string(),
         );
+    }
+
+    /// The same world, each of `adapted` running beside its stack, keyed and answering
+    /// through `transport`.
+    #[must_use]
+    pub(crate) fn beside(mut self, adapted: &[adapted::Adapted], transport: Arc<Fake>) -> Self {
+        self.ctx = adapted::asking(self.ctx.clone().with_http(transport), adapted);
+        self.ctx.seams.engine = Arc::new(running().alongside(adapted::running(adapted)));
         self
     }
 

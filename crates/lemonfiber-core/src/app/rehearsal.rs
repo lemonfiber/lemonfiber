@@ -43,6 +43,7 @@ use super::engine::Waiting;
 use super::setup::SetupAction;
 use super::{authoring, plugins};
 use super::{Command, Ctx, Wishing};
+use crate::automations::Automating;
 
 /// Why a search cannot be rehearsed.
 ///
@@ -281,7 +282,7 @@ const fn described(command: &Command) -> Asked {
         Command::History => reads("history"),
         Command::Status { .. } => reads("ps"),
         Command::Stuck => reads("stuck"),
-        Command::Automations => reads("automations"),
+        Command::Automations(asked) => automated(asked),
         Command::Boot => reads("boot"),
         Command::Watcher => reads("watcher"),
         Command::Copying => reads("copying"),
@@ -432,6 +433,16 @@ const fn described(command: &Command) -> Asked {
         // expects, so a rehearsal of it names the values that would be taken on.
         Command::Seed => reports("seed", &[kind::SEED]),
         Command::Adopt => reports("adopt", &[kind::SEED]),
+    }
+}
+
+/// What a rehearsal of an automation's command answers: its read, or the report of what it
+/// would have asked.
+const fn automated(asked: &Automating) -> Asked {
+    match asked {
+        Automating::List => reads("automations"),
+        Automating::CrossSeed(_) => reports("cross-seed", &[kind::CROSS_SEED]),
+        Automating::Announce(_) => reports("announce", &[kind::ANNOUNCE]),
     }
 }
 

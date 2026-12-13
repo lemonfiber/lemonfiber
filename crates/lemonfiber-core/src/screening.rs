@@ -28,7 +28,7 @@ use crate::error::codes::play::{
     NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
     TOO_MANY_APPROVALS, UNFLAGGED,
 };
-use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
+use crate::error::{Code, Diagnose as _, Problem, State};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
 use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
@@ -511,16 +511,7 @@ const UNREAD: &str = "The media server would not say what was part-way through, 
 
 /// A refusal under `code`, with the registry's meaning and remedy.
 fn refused(code: crate::error::Code, summary: &str) -> Box<Problem> {
-    let declared = code.declaration();
-    Box::new(
-        Problem::new(
-            code,
-            summary,
-            declared.map_or("", |declared| declared.meaning()),
-            Remedy::new(declared.map_or("", |declared| declared.remedy())),
-        )
-        .in_state(State::Guided),
-    )
+    Box::new(Problem::declared(code, summary).in_state(State::Guided))
 }
 
 /// The refusal for an id that names nothing the server could hold.

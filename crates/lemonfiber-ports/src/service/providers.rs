@@ -205,3 +205,14 @@ pub trait Indexers: Send + Sync {
     /// Returns [`Failure`] where the aggregator could not be read.
     async fn indexers(&self, now: SystemTime) -> Result<Vec<IndexerUse>, Failure>;
 }
+
+/// The torznab feed of each indexer an aggregator searches.
+#[async_trait]
+pub trait Feeding: Send + Sync {
+    /// Each enabled indexer's feed, as a service on the stack's network reaches it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn feeds(&self) -> Result<Vec<super::TorznabFeed>, Failure>;
+}

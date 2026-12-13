@@ -13,6 +13,7 @@ publish = false
 lemonfiber = { workspace = true }
 lemonfiber-api = { workspace = true }
 lemonfiber-adapters = { workspace = true }
+lemonfiber-contract = { workspace = true }
 lemonfiber-core = { workspace = true, features = ["testing"] }
 lemonfiber-fixtures = { workspace = true }
 lemonfiber-testing = { workspace = true }

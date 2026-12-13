@@ -235,7 +235,7 @@ pub fn generated(
             (id, written)
         })
         .collect();
-    let taken = units.iter().any(|unit| unit.takes_data);
+    let taken = units.iter().any(|unit| unit.library.mounted());
     let unrendered = unrendered(&units, reading);
     let document = Document {
         name: literal(reading.name),
@@ -403,11 +403,12 @@ fn pass_unit<'a>(
         image: literal(image),
         published: Vec::new(),
         contract: None,
-        takes_data: false,
+        library: crate::project::entry::Library::Apart,
         config_path: Some(crate::pass::CONFIGURATION),
         config_ro: true,
         mounts: &[],
         shares: None,
+        rehearses: None,
         tmpfs: &[],
         env: &UNSET,
         user: UserMode::Uid,
@@ -463,13 +464,14 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         image,
         published,
         contract: None,
-        takes_data: service.takes_data,
+        library: entry::Library::declared(service.takes_data, service.data_ro),
         config_path: Some(configuration(
             service.config_path.as_deref().unwrap_or_default(),
         )),
         config_ro: service.config_ro,
         mounts: &service.mount,
         shares: None,
+        rehearses: None,
         tmpfs: &service.tmpfs,
         env: &service.env,
         user: UserMode::of(service.user_mode.as_ref(), false, service.posture),

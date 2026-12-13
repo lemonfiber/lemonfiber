@@ -68,6 +68,11 @@ pub(crate) const QUALITY_SYNC: &str = "quality-sync.json";
 /// Which subtitle providers lemonfiber leaves out of a subtitle finder's use, and why, what
 /// each watched curator's library held, and what each finder's last test fetch came to.
 pub(crate) const SUBTITLES: &str = "subtitles.json";
+/// Whether the torrent client refused the cross-seed tool's credential since its proof last
+/// saw it taken, and what that proof came to.
+pub(crate) const CROSS_SEED: &str = "cross-seed.json";
+/// When each announce filter was loaded, and what the announce proof came to.
+pub(crate) const ANNOUNCE: &str = "announce.json";
 /// What a subtitle fetch holds while it runs.
 pub(crate) const SUBTITLES_FETCH: &str = "subtitles-fetch.lock";
 /// The operator's notification choice.

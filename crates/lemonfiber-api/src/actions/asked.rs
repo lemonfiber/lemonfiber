@@ -17,13 +17,13 @@ mod unwanted;
 pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
-    TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM,
-    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME,
-    TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
+    TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS,
+    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE,
+    TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
     TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
     TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
-    TAKES_WISH,
+    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
+    TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -213,8 +213,13 @@ pub struct Arguments {
     pub up: Option<String>,
     /// The hours the household is awake, as `HH:MM-HH:MM` on the wall clock.
     pub active: Option<String>,
-    /// What the line carries, as `<down>/<up>`, where the operator knows.
+    /// What the household's line carries, as `<down>/<up>`, where the operator knows; or the
+    /// announce line a replay decides, as the channel delivered it.
     pub line: Option<String>,
+    /// The tracker an announce line was announced on.
+    pub tracker: Option<String>,
+    /// The one filter an announce line is held against, or every filter where absent.
+    pub filter: Option<String>,
     /// A monthly allowance for what the stack itself moves.
     pub cap: Option<String>,
     /// What is to happen when that cap is reached, decided in advance.
@@ -335,6 +340,8 @@ impl Arguments {
             up: Some("50%".to_owned()),
             active: Some("07:00-23:00".to_owned()),
             line: Some("100MiB/10MiB".to_owned()),
+            tracker: Some("tracker".to_owned()),
+            filter: Some("filter".to_owned()),
             cap: Some("1TiB".to_owned()),
             exceeded: Some("pause".to_owned()),
             unrestricted_for: Some(1),

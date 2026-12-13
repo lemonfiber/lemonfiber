@@ -4,9 +4,9 @@ use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Aggregator, AggregatorAt, Aggregators, AppSync, Application, Cookie, Failure, IndexerUse,
-    Indexers, KnownAggregator, KnownSolver, Limits, Protocol, PullsIndexers, RegisteredApplication,
-    Solved, SolverAt, Solvers, Solving,
+    Aggregator, AggregatorAt, Aggregators, AppSync, Application, Cookie, Failure, Feeding,
+    IndexerUse, Indexers, KnownAggregator, KnownSolver, Limits, Protocol, PullsIndexers,
+    RegisteredApplication, Solved, SolverAt, Solvers, Solving, TorznabFeed,
 };
 
 use super::{Upstream, SERVICE};
@@ -91,6 +91,18 @@ impl Solvers for Upstream {
     async fn add_proxy(&self, solver: &SolverAt) -> Result<(), Failure> {
         self.tell(format!("solver {solver:?}"));
         Ok(())
+    }
+}
+
+#[async_trait]
+impl Feeding for Upstream {
+    async fn feeds(&self) -> Result<Vec<TorznabFeed>, Failure> {
+        self.tell("feeds".to_owned());
+        Ok(vec![TorznabFeed {
+            name: "a source".to_owned(),
+            url: "http://indexer:9696/1/api".to_owned(),
+            api_key: "an indexer key".to_owned(),
+        }])
     }
 }
 

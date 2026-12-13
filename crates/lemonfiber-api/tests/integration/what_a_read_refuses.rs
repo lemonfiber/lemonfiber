@@ -138,16 +138,31 @@ fn a_read_no_name_reaches_is_refused_rather_than_invented() {
     );
 }
 
+/// Whether `body` is the refusal of a read that does not exist, or no refusal at all.
+fn unserved(body: &str) -> bool {
+    let code = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|read| {
+            read.pointer("/data/code")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        });
+    code.is_none_or(|code| code == Refusal::NoSuchRead.code().as_str())
+}
+
 #[tokio::test]
 async fn every_read_this_surface_offers_by_name_is_one_it_serves() {
     // The converse of the table being reachable by name: a name offered to another
     // surface and served by nothing here would be a read only that surface could
     // make. Asked for rather than read out of the source, so what is proven is that
-    // the path answers and not that somebody wrote it down twice.
+    // the path answers and not that somebody wrote it down twice. A read of something
+    // this stack does not run answers `404` under a code of its own, so only the code
+    // a read that does not exist answers with counts as missing.
     let mut missing: Vec<&str> = Vec::new();
     for read in table::OFFERED {
         let answered = asked(world(running(), stack()), read).await;
-        if answered.is_none_or(|(status, _)| status == StatusCode::NOT_FOUND) {
+        if answered.is_none_or(|(status, body)| status == StatusCode::NOT_FOUND && unserved(&body))
+        {
             missing.push(read);
         }
     }

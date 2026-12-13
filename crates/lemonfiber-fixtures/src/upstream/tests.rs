@@ -250,3 +250,94 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
     ));
     assert!(WatchingNothing.forget(item).await.is_ok());
 }
+
+/// The upstream as a cross-seed tool answers each read with a hardlinked match proved to be
+/// its source, and writes down what it is told.
+#[tokio::test]
+async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_told() {
+    use lemonfiber_ports::service::{CrossSeedAsked, CrossSeedStarted, CrossSeeding};
+
+    let upstream = Upstream::default();
+
+    assert!(upstream.paths().await.is_ok_and(|paths| paths
+        .sources
+        .iter()
+        .all(|source| source.starts_with("/data/torrents/"))));
+    assert!(upstream
+        .search(CrossSeedAsked { dry_run: true })
+        .await
+        .is_ok_and(|started| started == CrossSeedStarted::Started));
+    assert!(upstream
+        .pass()
+        .await
+        .is_ok_and(|pass| pass.is_some_and(|pass| pass.ended.is_some())));
+    assert!(upstream.matches().await.is_ok_and(|items| items.len() == 1));
+    assert!(upstream.credentials().await.is_ok());
+    assert!(upstream
+        .proved()
+        .await
+        .is_ok_and(
+            |proved| proved.is_some_and(|proved| proved.link.inode == proved.source.inode
+                && proved.link.device == proved.source.device)
+        ));
+    assert_eq!(
+        upstream.told(),
+        [
+            "paths",
+            "search true",
+            "pass",
+            "matches",
+            "credentials",
+            "proved"
+        ]
+    );
+}
+
+/// The upstream as an announce watcher answers each read, its last match caught again by the
+/// filter that caught it, and writes down what it is told.
+#[tokio::test]
+async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_told() {
+    use lemonfiber_ports::service::{AnnounceDecision, AnnounceReplay, Announcing};
+
+    let upstream = Upstream::default();
+    let last = upstream.last_matched().await.ok().flatten();
+    let replay = AnnounceReplay {
+        line: last
+            .as_ref()
+            .map(|last| last.line.clone())
+            .unwrap_or_default(),
+        tracker: last
+            .as_ref()
+            .map(|last| last.tracker.clone())
+            .unwrap_or_default(),
+        filter: None,
+    };
+
+    assert!(upstream
+        .channels()
+        .await
+        .is_ok_and(|channels| channels.len() == 1));
+    assert!(upstream.held().await.is_ok_and(|held| held.len() == 1));
+    assert!(upstream.unparsed().await.is_ok());
+    assert!(upstream.destinations().await.is_ok());
+    assert!(upstream
+        .reload()
+        .await
+        .is_ok_and(|filters| filters.len() == 1));
+    assert!(upstream
+        .replay(&replay)
+        .await
+        .is_ok_and(|decision| matches!(
+            decision,
+            AnnounceDecision::Caught { filter }
+                if last.as_ref().is_some_and(|last| last.filter == filter)
+        )));
+    assert_eq!(
+        upstream.operations().first().map(String::as_str),
+        Some("last_matched")
+    );
+    assert!(upstream
+        .told()
+        .iter()
+        .any(|told| told == &format!("replay {}", replay.tracker)));
+}

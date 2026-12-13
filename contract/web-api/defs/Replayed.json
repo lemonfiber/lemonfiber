@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The decision a replayed announce line came to, nothing grabbed.",
+  "oneOf": [
+    {
+      "description": "One filter caught it.",
+      "type": "object",
+      "properties": {
+        "filter": {
+          "description": "The filter.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "caught"
+        }
+      },
+      "required": [
+        "state",
+        "filter"
+      ]
+    },
+    {
+      "description": "No filter caught it.",
+      "type": "object",
+      "properties": {
+        "filters": {
+          "description": "Why each did not.",
+          "type": "array",
+          "items": {
+            "$ref": "AnnounceUncaught.json"
+          }
+        },
+        "state": {
+          "type": "string",
+          "const": "uncaught"
+        }
+      },
+      "required": [
+        "state",
+        "filters"
+      ]
+    },
+    {
+      "description": "The line could not be read.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unparsed"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "The watcher cannot decide a line without grabbing it, so none was decided.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unsupported"
+        },
+        "why": {
+          "description": "Why, in the watcher's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    },
+    {
+      "description": "The watcher did not decide it.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "unanswered"
+        },
+        "why": {
+          "description": "Why, in the watcher's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

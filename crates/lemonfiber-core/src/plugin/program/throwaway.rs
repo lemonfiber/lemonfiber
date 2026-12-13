@@ -106,13 +106,39 @@ impl Throwaway {
         Self::beneath(&std::env::temp_dir(), starting, random)
     }
 
+    /// A fresh copy of the files at `starting`, each secret `beside` wrote written as the
+    /// same value, and each other secret they name minted from `random`: a second instance
+    /// of the service `beside` is a copy of, holding what it holds.
+    pub(crate) fn alongside(
+        starting: Starting<'_>,
+        random: &dyn Random,
+        beside: &Self,
+    ) -> Result<Self, String> {
+        Self::holding(
+            &std::env::temp_dir(),
+            Some(starting),
+            random,
+            beside.minted.clone(),
+        )
+    }
+
     /// A fresh copy of the files at `starting` in a directory of its own beneath `temp`.
     fn beneath(
         temp: &Path,
         starting: Option<Starting<'_>>,
         random: &dyn Random,
     ) -> Result<Self, String> {
-        let minting = RefCell::new(BTreeMap::new());
+        Self::holding(temp, starting, random, BTreeMap::new())
+    }
+
+    /// The same, each secret `kept` names written as the value it keeps.
+    fn holding(
+        temp: &Path,
+        starting: Option<Starting<'_>>,
+        random: &dyn Random,
+        kept: BTreeMap<String, String>,
+    ) -> Result<Self, String> {
+        let minting = RefCell::new(kept);
         let shapes = starting
             .as_ref()
             .map(|starting| crate::plugin::seeding::shapes(starting.root))

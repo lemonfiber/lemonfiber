@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How a link was formed.",
+  "oneOf": [
+    {
+      "description": "A hardlink, sharing the source's inode.",
+      "type": "string",
+      "const": "hardlink"
+    },
+    {
+      "description": "A symlink, where a hardlink could not form.",
+      "type": "string",
+      "const": "symlink"
+    }
+  ]
+}

@@ -26,6 +26,10 @@ Commands:
   alerts         Choose how much lemonfiber tells you about, in plain language
   quality        Choose how good your media should look, in plain language
   subtitles      Show the subtitle finder or its languages, fetch subtitles now, or prove its wiring
+  automations    Say each automation running beside the stack, and whether it is proved to work
+  watcher        Say what the outside watcher sees beside what each of its monitors covers, and what no active monitor covers
+  cross-seed     Show cross-seeding, start a pass, or prove its wiring
+  announce       Show announce-driven grabbing, read its filters again, replay a line, or prove its wiring
   doctor         Run the checks that prove the stack is doing what it should
   plugin         Install, update, remove and prove plugins, and read what one may declare
   watch          Guard the data location while forms run, stopping them if it disappears
@@ -43,9 +47,7 @@ Commands:
   history        Show everything lemonfiber changed, newest first, and how far each could be put back
   undo           Put back one run of changes, named by the stamp `lemonfiber history` shows
   stuck          List the items whose downloads are stuck — the landing point for "N stuck", each named so `lemonfiber trace` follows it on its own
-  automations    Say each automation running beside the stack, and whether it is proved to work
   boot           Say when this machine last started, and whether the stack, its tunnel and its forwarded port came back after it
-  watcher        Say what the outside watcher sees beside what each of its monitors covers, and what no active monitor covers
   copying        Say the backup or restore running here now, how far it has got and how it is moving
   queue          Say what the download queue holds that is wedged, why, how many strikes each has, and what the newest runs did to it
   front-door     Name the one address to send somebody who lives here
@@ -128,6 +130,10 @@ Options:
 - [`lemonfiber alerts`](commands/alerts.md)
 - [`lemonfiber quality`](commands/quality.md)
 - [`lemonfiber subtitles`](commands/subtitles.md)
+- [`lemonfiber automations`](commands/automations.md)
+- [`lemonfiber watcher`](commands/watcher.md)
+- [`lemonfiber cross-seed`](commands/cross-seed.md)
+- [`lemonfiber announce`](commands/announce.md)
 - [`lemonfiber doctor`](commands/doctor.md)
 - [`lemonfiber plugin`](commands/plugin.md)
 - [`lemonfiber watch`](commands/watch.md)
@@ -145,9 +151,7 @@ Options:
 - [`lemonfiber history`](commands/history.md)
 - [`lemonfiber undo`](commands/undo.md)
 - [`lemonfiber stuck`](commands/stuck.md)
-- [`lemonfiber automations`](commands/automations.md)
 - [`lemonfiber boot`](commands/boot.md)
-- [`lemonfiber watcher`](commands/watcher.md)
 - [`lemonfiber copying`](commands/copying.md)
 - [`lemonfiber queue`](commands/queue.md)
 - [`lemonfiber front-door`](commands/front-door.md)

@@ -61,6 +61,7 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         mem_limit_mib: None,
         publish: Vec::new(),
         takes_data: false,
+        data_ro: false,
         config_path: None,
         config_ro: false,
         mount: Vec::new(),
@@ -79,6 +80,7 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         reaches: None,
         listens: port,
         shares_config: None,
+        rehearsal: None,
         rebuilt: Vec::new(),
     }
 }
@@ -722,6 +724,7 @@ fn nothing_declared_leaves_every_service_in_the_pass() {
 mod aggregators;
 mod applications;
 mod asking;
+mod automating;
 mod baseline;
 mod contracted_gate;
 mod cors;

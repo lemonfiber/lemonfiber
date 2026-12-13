@@ -10,11 +10,12 @@
 use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::owner::claim;
+use lemonfiber_contract::wire;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::plugin::{Installed, Register};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::filesystem::Confined;
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Request, Response};
 use lemonfiber_core::ports::service::Owner;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::confined::Keyed;
@@ -334,6 +335,36 @@ pub fn reaching(mut ctx: Ctx, adapted: &[Adapted]) -> Ctx {
         one.moved_in(&ctx);
     }
     ctx
+}
+
+/// The operation of `capability` `request` asks, where it asks one.
+#[must_use]
+pub fn operation<'r>(request: &'r Request, capability: &str, major: u32) -> Option<&'r str> {
+    let prefix = lemonfiber_contract::path(capability, major, "");
+    let at = request.url.find(&prefix)?;
+    request.url.get(at + prefix.len()..)
+}
+
+/// What an adapter serving a call answers on the wire.
+#[must_use]
+pub fn responded(served: Result<wire::Answer, wire::Refusal>) -> Response {
+    match served {
+        Ok(wire::Answer::Json(body)) => Response {
+            status: 200,
+            headers: Vec::new(),
+            body: String::from_utf8(body).unwrap_or_default(),
+        },
+        Ok(wire::Answer::Reset) => Response {
+            status: wire::RESET,
+            headers: Vec::new(),
+            body: String::new(),
+        },
+        Err(refusal) => Response {
+            status: refusal.kind.status(),
+            headers: vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())],
+            body: serde_json::to_string(&refusal).unwrap_or_default(),
+        },
+    }
 }
 
 /// Where `operation` of `capability` is asked in `major`, held for as long as a test runs.

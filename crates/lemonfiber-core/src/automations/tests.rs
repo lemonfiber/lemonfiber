@@ -1,6 +1,9 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::scratch::Scratch;
 
+use super::fixtures::{bare, installed, ready, unregistered};
 use super::{listed, sync, syncing, HOLDS_NONE, NO_CURATOR, THE_PRESET};
+use crate::app::{AnnounceAction, CrossSeedAction};
 use crate::model::{AutomationKind, Proof, ProofState, QualitySync, SyncDiff, SyncState};
 
 /// A curator `curator` whose read-back came to `state`, last run at `checked`.
@@ -197,4 +200,69 @@ async fn a_stack_running_no_quality_sync_lists_none_and_one_that_cannot_be_read_
     let directory = ctx.settings.stack_dir.clone().unwrap_or_default();
     let _ = std::fs::write(directory.join(crate::config::paths::PLUGINS), "not json");
     assert!(listed(&ctx).await.is_err());
+}
+
+#[tokio::test]
+async fn a_cross_seed_tool_or_an_announce_watcher_installed_is_listed_unproven_by_its_service() {
+    for (service, capability, kind) in [
+        ("cross-seed", "torrent.crossseed", AutomationKind::CrossSeed),
+        ("autobrr", "release.announce", AutomationKind::Announce),
+    ] {
+        let project = Scratch::new(&format!("automations-{service}"));
+        let ctx = installed(
+            &project,
+            service,
+            capability,
+            &[],
+            Fake::by_path(vec![ready()]),
+        );
+
+        let listed = listed(&ctx)
+            .await
+            .unwrap_or_else(|problem| unreachable!("{problem:?}"));
+
+        assert!(
+            listed.automations.iter().any(|one| one.kind == kind
+                && one.name == service
+                && one.proof.state == ProofState::Unproven),
+            "{:?}",
+            listed.automations
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_stack_whose_plugins_cannot_be_read_refuses_every_automation_it_runs() {
+    let project = Scratch::new("automations-unregistered");
+    let ctx = installed(
+        &project,
+        "cross-seed",
+        "torrent.crossseed",
+        &[],
+        Fake::by_path(Vec::new()),
+    );
+    unregistered(&ctx);
+
+    assert!(super::crossseeding::answered(&ctx, CrossSeedAction::Show)
+        .await
+        .is_err());
+    assert!(super::announcing::answered(&ctx, AnnounceAction::Show)
+        .await
+        .is_err());
+}
+
+#[test]
+fn a_rehearsal_changes_nothing_kept_beside_the_configuration() {
+    let project = Scratch::new("automations-rehearsed-kept");
+    let mut ctx = bare(&project, "cross-seed", &[], Fake::by_path(Vec::new()));
+    ctx.dry_run = true;
+
+    super::kept::amend_beside(
+        &ctx,
+        crate::config::paths::CROSS_SEED,
+        |kept: &mut Vec<String>| kept.push("rehearsed".to_owned()),
+    );
+
+    let kept: Vec<String> = super::kept::beside(&ctx, crate::config::paths::CROSS_SEED);
+    assert!(kept.is_empty(), "{kept:?}");
 }

@@ -30,7 +30,7 @@ use crate::ports::http::{Http, Method, Request, Response, JSON};
 use crate::ports::serving::Served;
 use filling::Filling;
 use preparing::Prepared;
-use serving::{parties, serves};
+use serving::{parties, rehearsing, serves};
 use speaking::{contracts, fixture, named};
 use tapped::Tapped;
 
@@ -88,6 +88,9 @@ pub(super) struct Fronting<'a> {
     pub(super) service: &'a lemonfiber_plugin::Service,
     /// How installing it places it.
     pub(super) placed: &'a Placed,
+    /// The sibling it configures as its upstream's rehearsal instance, and how installing
+    /// it places it, where it names one.
+    pub(super) rehearsal: Option<(&'a lemonfiber_plugin::Service, &'a Placed)>,
 }
 
 /// What the upstream answered each of its requests and the adapter each case, scrubbed.
@@ -114,14 +117,19 @@ pub(super) async fn answers(
     let (reaching, answering) = parties(recorder, adapter, upstream, envelope.is_some())
         .await
         .map_err(failing)?;
+    let rehearsal = rehearsing(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
     let served = started(recorder.serving, &serve, None)
         .await
         .map_err(|why| failing(Faulted::new("container", why, Vec::new())))?;
-    let beside = match &apart {
-        None => Ok(served.clone()),
-        Some(apart) => started(recorder.serving, apart, Some(&served)).await,
+    let (sibling, unrehearsed) = rehearsed(recorder, adapter, rehearsal.as_ref(), &served).await;
+    let beside = match (unrehearsed, &apart) {
+        (Some(why), _) => Err((REHEARSAL, why)),
+        (None, None) => Ok(served.clone()),
+        (None, Some(apart)) => started(recorder.serving, apart, Some(&served))
+            .await
+            .map_err(|why| (ADAPTER, why)),
     };
     let outcome = match &beside {
         Ok(fronting) => {
@@ -143,11 +151,7 @@ pub(super) async fn answers(
             .asked(items)
             .await
         }
-        Err(why) => Err(Faulted::new(
-            "adapter's container",
-            why.clone(),
-            prepared.made.clone(),
-        )),
+        Err((step, why)) => Err(Faulted::new(step, why.clone(), prepared.made.clone())),
     };
     let finished = match outcome {
         Ok(answered) => Ok(answered),
@@ -171,9 +175,51 @@ pub(super) async fn answers(
     if let (Ok(fronting), false) = (&beside, alone) {
         recorder.serving.removed(fronting).await;
     }
+    if let Some(sibling) = &sibling {
+        recorder.serving.removed(sibling).await;
+    }
     recorder.serving.removed(&served).await;
     drop(answering);
     finished
+}
+
+/// The step starting the adapter's container.
+const ADAPTER: &str = "adapter's container";
+
+/// The step starting the adapter's rehearsal sibling.
+const REHEARSAL: &str = "rehearsal's container";
+
+/// The adapter's rehearsal sibling started beside `served` from `rehearsal` and waited on
+/// until healthy, where it names one: the sibling where it started, and why it is not
+/// ready where it is not.
+async fn rehearsed(
+    recorder: Recorder<'_>,
+    adapter: Fronting<'_>,
+    rehearsal: Option<&crate::ports::serving::Serve>,
+    served: &Served,
+) -> (Option<Served>, Option<String>) {
+    let (Some(serve), Some((service, placed))) = (rehearsal, adapter.rehearsal) else {
+        return (None, None);
+    };
+    let sibling = match started(recorder.serving, serve, Some(served)).await {
+        Ok(sibling) => sibling,
+        Err(why) => return (None, Some(why)),
+    };
+    let http = Addressed::to(
+        recorder.transport.opened(),
+        LOOPBACK,
+        super::served::inside(placed),
+    );
+    let unready = healthy(
+        recorder.serving,
+        http.as_ref(),
+        service.health.as_ref(),
+        &sibling,
+        recorder.patience,
+    )
+    .await
+    .err();
+    (Some(sibling), unready)
 }
 
 /// A step that failed, why, and every credential the run had made by then.

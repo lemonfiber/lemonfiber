@@ -132,6 +132,12 @@ pub(super) async fn taken(
             .map(|(adapter, placed)| Fronting {
                 service: adapter,
                 placed,
+                rehearsal: placed.fields.rehearsal.as_ref().and_then(|rehearsal| {
+                    pairs
+                        .iter()
+                        .find(|(sibling, _)| sibling.id == rehearsal.service)
+                        .map(|(sibling, placed)| (*sibling, *placed))
+                }),
             });
         if mine.is_empty() && fronting.is_none() {
             continue;

@@ -40,6 +40,13 @@ that it is a fault of the stack.
 | `ADMIT-18` | `NOT_A_CODE_REQUEST` | error | 1 | 400 | 0.18.0 | Raised when what was sent to ask for or finish a sign-in by a code cannot be read. | That sign-in couldn't be read. Try again. |
 | `ADMIT-19` | `NO_SESSION` | error | 1 | 500 | 0.18.0 | Raised when this machine would not supply the bytes a session's secret is made of. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `ANNOUNCE` — grabbing a release as it is announced
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `ANNOUNCE-1` | `NO_LINE` | error | 1 | 400 | 0.20.0 | Raised where a replay named no announce line, or one longer than a line can be. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `ANNOUNCE-2` | `NO_SUCH_FILTER` | error | 1 | 404 | 0.20.0 | Raised where a replay named a filter the announce watcher has not loaded. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `ASK` — putting a request to the web surface
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
@@ -79,6 +86,12 @@ that it is a fault of the stack.
 | `ASKING-14` | `CURATOR_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the curator for music or books did not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-15` | `PICTURE_UNREACHED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a title's picture could not be reached. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-16` | `HOST_UNNOTED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the host a picture lies at could not be noted in the account of what leaves this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+
+## `AUTOMATION` — the automations a stack runs beside its services
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `AUTOMATION-1` | `NOT_RUN` | error | 1 | 404 | 0.20.0 | Raised where an automation the stack does not run was asked about or asked to act. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `BACKUP` — capturing your configuration
 
@@ -793,6 +806,13 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `WORD-1` | `UNRECOGNISED` | error | 1 | 404 | 0.9.0 | A word this product does not explain, as a refusal that says what it does. Through the error model rather than a bare line, so it carries a code and a way forward like every other refusal — and the way forward is the list itself, which is short enough to be the answer rather than a pointer at one. It lies in the naming: the word is the whole of what was asked for, and there is no entry for it. A surface that reported this as its own failure would be telling a caller to try again at something that will never work. | A fault of the stack: not working right now, with whoever runs the house told. |
+
+## `XSEED` — seeding what is already held to other trackers
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `XSEED-1` | `HALTED` | error | 1 | 409 | 0.20.0 | Raised where a cross-seed search was asked while the torrent client refuses the credential the tool holds for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `XSEED-2` | `CROSS_DEVICE` | error | 1 | 409 | 0.20.0 | Raised where a cross-seed search was asked while the link directory and a source root are not on one filesystem. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## Retired
 

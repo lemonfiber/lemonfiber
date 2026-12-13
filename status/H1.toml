@@ -1,0 +1,10 @@
+# One row per requirement this repository has worked on; read by spec's
+# status_check.py and the release gate.
+
+requirement = [
+  { id = "H1-R5", state = "partial", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/placing.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_is_refused_where_the_links_and_the_data_are_on_two_filesystems", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_on_one_filesystem_starts_a_pass"] },
+  { id = "H1-R7", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/proving.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_its_source_proves_the_wiring_and_reads_seeding", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_another_file_leaves_the_wiring_unproven"] },
+  { id = "H1-R8", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_tool_never_proved_reads_unproven_however_well_its_pass_went"] },
+  { id = "H1-R13", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_refused_client_halts_searches_until_a_proof_sees_it_taken"] },
+  { id = "H1-R14", state = "done", evidence = ["crates/lemonfiber/src/cli/under.rs", "crates/lemonfiber-api/src/actions/named/automating.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_on_one_filesystem_starts_a_pass"] },
+]

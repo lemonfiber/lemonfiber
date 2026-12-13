@@ -1,14 +1,14 @@
 //! What a service's entry mounts: the library where it asked for it, its own configuration
-//! directory, the directory of the service it fronts, and each path from its own mount tree,
-//! each only where the model allows it.
+//! directory, the directory of the service it fronts and of its rehearsal sibling, and each
+//! path from its own mount tree, each only where the model allows it.
 
 use lemonfiber_manifest::container::{
     is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION,
 };
 
 use super::{
-    literal, operated, Unit, Values, CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET, LIBRARY_VOLUME,
-    MOUNT_TREE,
+    literal, operated, Library, Unit, Values, CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET,
+    LIBRARY_VOLUME, MOUNT_TREE,
 };
 use crate::config::DATA_ROOT_KEY;
 
@@ -17,12 +17,17 @@ use crate::config::DATA_ROOT_KEY;
 pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let service = literal(unit.id);
     let mut volumes = Vec::new();
-    if unit.takes_data {
+    let takes_data = unit.library.mounted();
+    if takes_data {
         let from = match values.nfs {
             Some(_) => LIBRARY_VOLUME.to_owned(),
             None => operated(values, DATA_ROOT_KEY, LIBRARY),
         };
-        volumes.push(format!("{from}:{LIBRARY_TARGET}"));
+        volumes.push(mounted(
+            &from,
+            LIBRARY_TARGET,
+            unit.library == Library::Read,
+        ));
     }
     volumes.extend(unit.config_path.map(|path| {
         mounted(
@@ -31,15 +36,22 @@ pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
             unit.config_ro,
         )
     }));
-    if let Some((fronted, to)) = unit.shares.filter(|(_, to)| is_target(to, unit.takes_data)) {
+    if let Some((fronted, to)) = unit.shares.filter(|(_, to)| is_target(to, takes_data)) {
         volumes.push(mounted(
             &format!("./{CONFIGURATION_TREE}/{}", literal(fronted)),
             to,
             false,
         ));
+        if let Some((sibling, at)) = unit.rehearses.filter(|(_, at)| is_target(at, takes_data)) {
+            volumes.push(mounted(
+                &format!("./{CONFIGURATION_TREE}/{}", literal(sibling)),
+                at,
+                false,
+            ));
+        }
     }
     volumes.extend(
-        mounts(unit.mounts, unit.takes_data).map(|Mount { from, to, ro }| {
+        mounts(unit.mounts, takes_data).map(|Mount { from, to, ro }| {
             mounted(
                 &format!("./{MOUNT_TREE}/{service}/{}", literal(from)),
                 to,

@@ -32,6 +32,10 @@
         "null"
       ]
     },
+    "data_ro": {
+      "description": "Whether its data mount is read-only.",
+      "type": "boolean"
+    },
     "egress": {
       "description": "The hosts outside the machine it reaches through the egress lemonfiber writes beside\nit, where it declares them.",
       "anyOf": [
@@ -94,6 +98,17 @@
       "items": {
         "type": "string"
       }
+    },
+    "rehearsal": {
+      "description": "The sibling it configures as its upstream's rehearsal instance, and where that\nsibling's configuration directory lands in it.",
+      "anyOf": [
+        {
+          "$ref": "ServiceRehearsal.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "schedule": {
       "description": "When it runs, where it runs to completion on a schedule rather than for good.",

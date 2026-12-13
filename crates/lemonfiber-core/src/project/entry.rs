@@ -112,6 +112,35 @@ impl Tier {
     }
 }
 
+/// How a service takes the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Library {
+    /// It is not mounted.
+    Apart,
+    /// It is mounted to be written.
+    Taken,
+    /// It is mounted read-only.
+    Read,
+}
+
+impl Library {
+    /// How a service declaring `takes_data` and `data_ro` takes it.
+    #[must_use]
+    pub const fn declared(takes_data: bool, data_ro: bool) -> Self {
+        match (takes_data, data_ro) {
+            (false, _) => Self::Apart,
+            (true, false) => Self::Taken,
+            (true, true) => Self::Read,
+        }
+    }
+
+    /// Whether it is mounted at all.
+    #[must_use]
+    pub const fn mounted(self) -> bool {
+        !matches!(self, Self::Apart)
+    }
+}
+
 /// One service, as its entry needs it, whichever manifest declared it.
 pub struct Unit<'a> {
     /// Its id, which is its container's name in the project.
@@ -124,8 +153,8 @@ pub struct Unit<'a> {
     pub published: Vec<(Tier, u16, u16)>,
     /// An adapter's contract port, published on loopback at a port the engine chooses.
     pub contract: Option<u16>,
-    /// Whether the library is mounted for it.
-    pub takes_data: bool,
+    /// How the library is mounted for it.
+    pub library: Library,
     /// Where inside the container its configuration directory lands, where it is given one:
     /// every service is, and a fence, which reads nothing but its environment, is not.
     pub config_path: Option<&'a str>,
@@ -136,6 +165,9 @@ pub struct Unit<'a> {
     /// The service of its own plugin whose whole configuration directory it shares, and
     /// where that lands inside it.
     pub shares: Option<(&'a str, &'a str)>,
+    /// The sibling of its own plugin it configures as its upstream's rehearsal instance,
+    /// and where that sibling's whole configuration directory lands inside it.
+    pub rehearses: Option<(&'a str, &'a str)>,
     /// Its scratch paths in memory.
     pub tmpfs: &'a [String],
     /// Its environment as the manifest declares it.
@@ -367,7 +399,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             Vec::new()
         },
         volumes: mounting::volumes(unit, values),
-        tmpfs: tmpfs(unit.tmpfs, unit.takes_data)
+        tmpfs: tmpfs(unit.tmpfs, unit.library.mounted())
             .map(|path| literal(path))
             .collect(),
         networks: Joined::on(networks),

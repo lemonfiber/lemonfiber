@@ -1,6 +1,17 @@
 //! The samples of what runs beside the stack: the watcher outside it and the automations
 //! it runs.
 
+use lemonfiber_core::app::Outcome;
+
+/// What the automations the stack runs beside its services answer with.
+pub(super) fn automating() -> Vec<Outcome> {
+    vec![
+        Outcome::Automations(an_automation()),
+        Outcome::CrossSeed(a_cross_seed()),
+        Outcome::Announce(an_announce()),
+    ]
+}
+
 /// A watcher whose entry point's monitor watches the stack's own network, beside a
 /// heartbeat, an operator's monitor and a service nothing watches.
 pub(super) fn a_watcher() -> lemonfiber_core::model::WatcherReport {
@@ -64,7 +75,7 @@ pub(super) fn a_watcher() -> lemonfiber_core::model::WatcherReport {
 }
 
 /// A quality sync listed, its read-back not run yet.
-pub(super) fn an_automation() -> lemonfiber_core::model::AutomationsReport {
+fn an_automation() -> lemonfiber_core::model::AutomationsReport {
     use lemonfiber_core::model::{
         Automation, AutomationKind, AutomationsReport, Proof, ProofState,
     };
@@ -141,6 +152,129 @@ pub(super) fn a_subtitle_finder() -> lemonfiber_core::model::SubtitlesReport {
                 unfound: Vec::new(),
             },
         }],
+        rehearsed: false,
+    }
+}
+
+/// Cross-seeding proved by a link sharing its source's inode, one pass done with one
+/// indexer failing, one item added and another a near miss.
+fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
+    use lemonfiber_core::model::{
+        ClientStanding, CrossSeedReport, CrossSeedState, Proof, ProofState, Searched,
+    };
+    use lemonfiber_core::ports::service::{
+        CredentialTaken, CrossSeedIndexer, CrossSeedLink, CrossSeedMatch, CrossSeedPass,
+        IndexerAnswered, IndexerCredential, MatchDecision, MatchedItem,
+    };
+    CrossSeedReport {
+        state: CrossSeedState::Seeding,
+        tool: "cross-seed-adapter".to_owned(),
+        proof: Proof {
+            state: ProofState::Working,
+            checked: Some(1_762_500_000),
+            against: "a matched item searched again".to_owned(),
+            why: None,
+        },
+        pass: Some(CrossSeedPass {
+            started: 1_762_499_000,
+            ended: Some(1_762_499_600),
+            dry_run: false,
+            indexers: vec![
+                CrossSeedIndexer {
+                    name: "IPTorrents".to_owned(),
+                    answered: IndexerAnswered::Answered,
+                },
+                CrossSeedIndexer {
+                    name: "TorrentLeech".to_owned(),
+                    answered: IndexerAnswered::Failed {
+                        why: "the indexer answered 503".to_owned(),
+                    },
+                },
+            ],
+        }),
+        items: vec![MatchedItem {
+            item: "Sintel.2010.1080p.BluRay".to_owned(),
+            matches: vec![
+                CrossSeedMatch {
+                    tracker: "IPTorrents".to_owned(),
+                    decision: MatchDecision::Added {
+                        link: "/data/torrents/cross-seed/Sintel.2010.1080p.BluRay".to_owned(),
+                        kind: CrossSeedLink::Hardlink,
+                    },
+                },
+                CrossSeedMatch {
+                    tracker: "TorrentLeech".to_owned(),
+                    decision: MatchDecision::NearMiss {
+                        difference: "one file more than the local copy holds".to_owned(),
+                    },
+                },
+            ],
+        }],
+        client: ClientStanding::Accepted,
+        indexers: vec![IndexerCredential {
+            name: "IPTorrents".to_owned(),
+            credential: CredentialTaken::Accepted,
+        }],
+        searched: Some(Searched::Started),
+        rehearsed: false,
+    }
+}
+
+/// Announce-driven grabbing proved by a replayed line, one channel connected, one filter
+/// holding a match at its cap, a line replayed and caught.
+fn an_announce() -> lemonfiber_core::model::AnnounceReport {
+    use lemonfiber_core::model::{
+        AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded, Replayed,
+    };
+    use lemonfiber_core::ports::service::{
+        AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter,
+        CredentialTaken, GrabCap, HeldBecause, HeldMatch,
+    };
+    AnnounceReport {
+        state: AnnounceState::Holding,
+        watcher: "autobrr-adapter".to_owned(),
+        proof: Proof {
+            state: ProofState::Working,
+            checked: Some(1_762_500_000),
+            against: "the line a filter last matched, replayed".to_owned(),
+            why: None,
+        },
+        channels: vec![AnnounceChannel {
+            network: "irc.iptorrents.com".to_owned(),
+            name: "#ipt.announce".to_owned(),
+            tracker: "IPTorrents".to_owned(),
+            state: AnnounceChannelState::Connected,
+            last_line: Some(1_762_500_200),
+        }],
+        filters: vec![FilterRead {
+            filter: AnnounceFilter {
+                name: "films".to_owned(),
+                enabled: true,
+                destination: "qbittorrent".to_owned(),
+                cap: Some(GrabCap {
+                    grabs: 2,
+                    window: 3_600,
+                }),
+                grabs: 2,
+                capped: true,
+                last_matched: Some(1_762_500_100),
+            },
+            silent: false,
+        }],
+        held: vec![HeldMatch {
+            filter: "films".to_owned(),
+            release: "Sintel.2010.2160p.WEB".to_owned(),
+            because: HeldBecause::Capped,
+        }],
+        unparsed: 3,
+        destinations: vec![AnnounceDestination {
+            name: "qbittorrent".to_owned(),
+            credential: CredentialTaken::Accepted,
+        }],
+        reloaded: Some(Reloaded::Loaded { filters: 1 }),
+        replayed: Some(Replayed::Caught {
+            filter: "films".to_owned(),
+        }),
         rehearsed: false,
     }
 }

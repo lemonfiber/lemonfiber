@@ -244,8 +244,9 @@ pub fn taking(installed: &Installed) -> Vec<Taking> {
         .collect()
 }
 
-/// An adapter that writes the files of the service it fronts, through that service's
-/// whole configuration directory mounted into it.
+/// An adapter that writes the files of another service of its plugin, the one it fronts or
+/// that one's rehearsal sibling, through that service's whole configuration directory
+/// mounted into it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "PluginSharing")]
 pub struct Sharing {
@@ -258,19 +259,27 @@ pub struct Sharing {
 }
 
 /// Every adapter of the plugin sharing the configuration directory of the service it
-/// fronts, in the order the record keeps them.
+/// fronts, and of the sibling it configures as that service's rehearsal, in the order the
+/// record keeps them.
 #[must_use]
 pub fn sharing(installed: &Installed) -> Vec<Sharing> {
     installed
         .services
         .iter()
         .filter_map(|placed| {
-            Some(Sharing {
+            let fronted = Sharing {
                 adapter: placed.service.clone(),
                 upstream: placed.fronts.clone()?,
                 at: placed.fields.shares_config.clone()?,
-            })
+            };
+            let rehearsed = placed.fields.rehearsal.as_ref().map(|rehearsal| Sharing {
+                adapter: placed.service.clone(),
+                upstream: rehearsal.service.clone(),
+                at: rehearsal.at.clone(),
+            });
+            Some(std::iter::once(fronted).chain(rehearsed))
         })
+        .flatten()
         .collect()
 }
 

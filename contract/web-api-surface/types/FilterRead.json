@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "cap": {
+      "type": [
+        "anyOf(null,ref:GrabCap)"
+      ],
+      "required": false
+    },
+    "capped": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "destination": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "enabled": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "grabs": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "last_matched": {
+      "type": [
+        "integer|null/int64"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "silent": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

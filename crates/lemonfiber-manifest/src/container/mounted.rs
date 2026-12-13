@@ -59,6 +59,23 @@ impl Container<'_> {
             }
             self.landed(at, path, &mut targets, found);
         }
+        if let Some(rehearsal) = self.rehearsal {
+            let at = self.at("rehearsal");
+            if self.shares_config.is_none() {
+                found.push((
+                    at.clone(),
+                    "configures a rehearsal beside the configuration it shares, and shares none"
+                        .to_owned(),
+                ));
+            }
+            self.landed(at, &rehearsal.at, &mut targets, found);
+        }
+        if self.data_ro && !self.takes_data {
+            found.push((
+                self.at("data_ro"),
+                "takes the data mount read-only, and takes no data mount".to_owned(),
+            ));
+        }
         if let Some(certificate) = self.certificate {
             found.extend(
                 certificate

@@ -29,9 +29,11 @@
 //! ones that take none.
 
 mod asked;
+mod automating;
 mod naming;
 mod wanted;
 
+pub use automating::{ANNOUNCE, AUTOMATIONS, CROSS_SEED};
 pub(crate) use naming::{askable, THE_STACK, THIS_BINARY};
 use naming::{
     askable_kinds, channels, diagnosing, following, guide, household, moving, narrowed, part_way,
@@ -184,9 +186,6 @@ pub const TRACE: &str = "/api/trace";
 
 /// The items whose downloads have stopped.
 pub const STUCK: &str = "/api/stuck";
-
-/// Each automation the stack runs beside its services, with whether it works.
-pub const AUTOMATIONS: &str = "/api/automations";
 
 /// The subtitle finder: where it stands, the language profile, each provider, each item
 /// missing a wanted language, and the proof of its wiring.
@@ -383,6 +382,8 @@ pub const OFFERED: &[&str] = &[
     AUTOMATIONS,
     SUBTITLES,
     SUBTITLE_LANGUAGES,
+    CROSS_SEED,
+    ANNOUNCE,
     BOOT,
     WALKTHROUGH_OFFER,
     WATCHER,
@@ -481,7 +482,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         NEWS => Ok(Command::News),
         TRACE => following(term, season.as_deref()),
         STUCK => Ok(Command::Stuck),
-        AUTOMATIONS => Ok(Command::Automations),
+        AUTOMATIONS | CROSS_SEED | ANNOUNCE => Ok(automating::asked(read)),
         SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
         SUBTITLE_LANGUAGES => Ok(Command::Subtitles(SubtitlesAction::Languages)),
         BOOT => Ok(Command::Boot),

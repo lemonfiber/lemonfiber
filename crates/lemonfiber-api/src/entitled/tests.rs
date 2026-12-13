@@ -1,4 +1,4 @@
-use lemonfiber_core::app::{Command, Diagnosing, Shelf, Whom};
+use lemonfiber_core::app::{Automating, Command, Diagnosing, Shelf, Whom};
 
 use super::{callable_by_a_key, may, Door, Permitted};
 use crate::admission::Caller;
@@ -749,8 +749,12 @@ fn the_automations_are_read_by_the_operator_and_a_reading_key_alone() {
     use lemonfiber_core::keys::Scope;
     for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {
         assert_eq!(
-            may(&caller, Door::Reading, Command::Automations),
-            Permitted::This(Command::Automations)
+            may(
+                &caller,
+                Door::Reading,
+                Command::Automations(Automating::List)
+            ),
+            Permitted::This(Command::Automations(Automating::List))
         );
     }
     let theirs = key(Scope::Member {
@@ -759,12 +763,17 @@ fn the_automations_are_read_by_the_operator_and_a_reading_key_alone() {
     });
     for caller in [member(), theirs] {
         assert_eq!(
-            may(&caller, Door::Reading, Command::Automations),
+            may(
+                &caller,
+                Door::Reading,
+                Command::Automations(Automating::List)
+            ),
             Permitted::Nothing
         );
     }
 }
 
+mod automations;
 mod companion;
 mod subtitles;
 mod surfacing;

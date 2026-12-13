@@ -8,12 +8,12 @@ pub(crate) use lemonfiber_api::actions::{
     named, Arguments, Handed, Only, Refused, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE,
     TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING,
     TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DEVICE,
-    TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT,
-    TAKES_KEY, TAKES_LANGUAGE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW,
-    TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
-    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
-    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_VALUE,
-    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_ITEM, TAKES_ITEM_ID,
+    TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME,
+    TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
+    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING,
+    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -53,6 +53,11 @@ fn settings_for(action: &str, takers: &[&str]) -> impl Iterator<Item = String> {
         .into_iter()
 }
 
+/// `value` alone where an action takes it, and nothing where it does not.
+fn listed(taken: bool, value: &str) -> Vec<String> {
+    taken.then(|| value.to_owned()).into_iter().collect()
+}
+
 /// Exactly what the table says this action takes, and nothing else.
 ///
 /// Built from the same lists the translation refuses by, so the arguments under
@@ -60,11 +65,6 @@ fn settings_for(action: &str, takers: &[&str]) -> impl Iterator<Item = String> {
 /// everything any action could need is what hid this: the one sweep shaped to
 /// catch a dropped argument named `forms`, `key`, `value` and `preset`, and never
 /// sent `services` or `confirm`.
-/// `value` alone where an action takes it, and nothing where it does not.
-fn listed(taken: bool, value: &str) -> Vec<String> {
-    taken.then(|| value.to_owned()).into_iter().collect()
-}
-
 pub(crate) fn exactly_what(action: &str) -> Arguments {
     let takes = |takers: &[&str]| takers.contains(&action);
     Arguments {
@@ -127,7 +127,9 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         down: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         up: takes(TAKES_SHARING).then(|| SHARE.to_owned()),
         active: takes(TAKES_SHARING).then(|| HOURS.to_owned()),
-        line: takes(TAKES_SHARING).then(|| CARRIES.to_owned()),
+        line: takes(TAKES_LINE).then(|| CARRIES.to_owned()),
+        tracker: takes(TAKES_TRACKER).then(|| TRACKER.to_owned()),
+        filter: takes(TAKES_FILTER).then(|| FILTER.to_owned()),
         cap: takes(TAKES_SHARING).then(|| MONTHLY.to_owned()),
         exceeded: takes(TAKES_SHARING).then(|| AT_THE_CAP.to_owned()),
         unrestricted_for: takes(TAKES_SHARING).then_some(MINUTES),
@@ -296,6 +298,10 @@ pub(crate) const HOURS: &str = "06:30-22:45";
 /// What a line carries, both directions. Lopsided, because a home connection is,
 /// and a command that folded the two into one would come back symmetrical.
 pub(crate) const CARRIES: &str = "60MiB/6MiB";
+/// The tracker a replayed announce line arrived on.
+pub(crate) const TRACKER: &str = "IPTorrents";
+/// The filter a replayed announce line is held against.
+pub(crate) const FILTER: &str = "films";
 
 /// A month's allowance, as an operator writes one.
 pub(crate) const MONTHLY: &str = "1TiB";

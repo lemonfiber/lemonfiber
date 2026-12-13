@@ -1169,6 +1169,220 @@
         ],
         "type": "object"
       },
+      "AnnounceChannel": {
+        "additionalProperties": false,
+        "description": "One announce channel.",
+        "properties": {
+          "last_line": {
+            "description": "When it last delivered a line, in whole Unix seconds, or none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "network": {
+            "description": "The network it is on.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AnnounceChannelState",
+            "description": "Whether it is connected."
+          },
+          "tracker": {
+            "description": "The tracker it announces.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "network",
+          "name",
+          "tracker",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AnnounceChannelState": {
+        "description": "Whether an announce channel is connected.",
+        "oneOf": [
+          {
+            "const": "connected",
+            "description": "Connected.",
+            "type": "string"
+          },
+          {
+            "const": "disconnected",
+            "description": "Not connected.",
+            "type": "string"
+          }
+        ]
+      },
+      "AnnounceDestination": {
+        "additionalProperties": false,
+        "description": "One download destination's credential.",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/CredentialTaken",
+            "description": "Whether its credential is taken."
+          },
+          "name": {
+            "description": "The destination, as the watcher names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "credential"
+        ],
+        "type": "object"
+      },
+      "AnnounceReport": {
+        "description": "Announce-driven grabbing, and what an announce command did with it.",
+        "properties": {
+          "channels": {
+            "description": "Each announce channel.",
+            "items": {
+              "$ref": "#/components/schemas/AnnounceChannel"
+            },
+            "type": "array"
+          },
+          "destinations": {
+            "description": "Each download destination's credential.",
+            "items": {
+              "$ref": "#/components/schemas/AnnounceDestination"
+            },
+            "type": "array"
+          },
+          "filters": {
+            "description": "Each filter, and whether it is silent.",
+            "items": {
+              "$ref": "#/components/schemas/FilterRead"
+            },
+            "type": "array"
+          },
+          "held": {
+            "description": "Each match held.",
+            "items": {
+              "$ref": "#/components/schemas/HeldMatch"
+            },
+            "type": "array"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the wiring is proved."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.",
+            "type": "boolean"
+          },
+          "reloaded": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reloaded"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What reading the filters again came to; absent where it was not asked."
+          },
+          "replayed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Replayed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision a replay came to; absent where none was asked."
+          },
+          "state": {
+            "$ref": "#/components/schemas/AnnounceState",
+            "description": "Where it stands."
+          },
+          "unparsed": {
+            "description": "How many lines were recorded unparsed and skipped.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "watcher": {
+            "description": "The watcher, by the service id it runs under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "watcher",
+          "proof",
+          "channels",
+          "filters",
+          "held",
+          "unparsed",
+          "destinations",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "AnnounceState": {
+        "description": "Where announce-driven grabbing stands.",
+        "oneOf": [
+          {
+            "const": "unproven",
+            "description": "The proof has not held.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "Proved, and no channel delivered a line in the last hour.",
+            "type": "string"
+          },
+          {
+            "const": "watching",
+            "description": "Proved, and a channel delivered a line in the last hour.",
+            "type": "string"
+          },
+          {
+            "const": "holding",
+            "description": "A filter holds at its cap.",
+            "type": "string"
+          },
+          {
+            "const": "degraded",
+            "description": "A channel is disconnected, or a destination refuses its credential.",
+            "type": "string"
+          },
+          {
+            "const": "disconnected",
+            "description": "No channel is connected.",
+            "type": "string"
+          }
+        ]
+      },
+      "AnnounceUncaught": {
+        "additionalProperties": false,
+        "description": "Why one filter did not catch a line.",
+        "properties": {
+          "filter": {
+            "description": "The filter.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why, in the watcher's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter",
+          "why"
+        ],
+        "type": "object"
+      },
       "Answer": {
         "description": "How one download client answered about the limits on it.",
         "oneOf": [
@@ -3265,6 +3479,42 @@
         ],
         "type": "object"
       },
+      "ClientStanding": {
+        "description": "Whether the torrent client takes the cross-seed tool's credential.",
+        "oneOf": [
+          {
+            "description": "It does.",
+            "properties": {
+              "state": {
+                "const": "accepted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It does not, and nothing is added until it does.",
+            "properties": {
+              "state": {
+                "const": "halted",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the tool's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Code": {
         "description": "A stable identifier for a kind of problem.\n\nStability is the whole point: an operator who searches for a code should find\nthe same answer a year later. Every code is declared in the error crate's `codes`\nmodule, and a code is never recycled.",
         "type": "string"
@@ -4206,6 +4456,44 @@
           }
         ]
       },
+      "CredentialTaken": {
+        "description": "Whether a credential is taken.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "It is taken.",
+            "properties": {
+              "state": {
+                "const": "accepted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It is refused.",
+            "properties": {
+              "state": {
+                "const": "refused",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the tool's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Criticality": {
         "description": "How much a service's absence costs.\n\nSerialisable as well as readable, because it reaches an operator: a status\nreport that says a service is down without saying whether that matters\nleaves them to guess, and the manifest already holds the answer.",
         "oneOf": [
@@ -4232,6 +4520,201 @@
           {
             "const": "optional",
             "description": "Nice to have.",
+            "type": "string"
+          }
+        ]
+      },
+      "CrossSeedIndexer": {
+        "additionalProperties": false,
+        "description": "One indexer a pass asked.",
+        "properties": {
+          "answered": {
+            "$ref": "#/components/schemas/IndexerAnswered",
+            "description": "How it answered."
+          },
+          "name": {
+            "description": "The indexer, as the tool names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "answered"
+        ],
+        "type": "object"
+      },
+      "CrossSeedLink": {
+        "description": "How a link was formed.",
+        "oneOf": [
+          {
+            "const": "hardlink",
+            "description": "A hardlink, sharing the source's inode.",
+            "type": "string"
+          },
+          {
+            "const": "symlink",
+            "description": "A symlink, where a hardlink could not form.",
+            "type": "string"
+          }
+        ]
+      },
+      "CrossSeedMatch": {
+        "additionalProperties": false,
+        "description": "One match a pass decided.",
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/MatchDecision",
+            "description": "What was decided."
+          },
+          "tracker": {
+            "description": "The tracker the match is on.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracker",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "CrossSeedPass": {
+        "additionalProperties": false,
+        "description": "The last pass, or the one running.",
+        "properties": {
+          "dry_run": {
+            "description": "Whether it was a dry run.",
+            "type": "boolean"
+          },
+          "ended": {
+            "description": "When it ended, in whole Unix seconds, or none while it runs.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "indexers": {
+            "description": "Each indexer it asked.",
+            "items": {
+              "$ref": "#/components/schemas/CrossSeedIndexer"
+            },
+            "type": "array"
+          },
+          "started": {
+            "description": "When it started, in whole Unix seconds.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started",
+          "dry_run",
+          "indexers"
+        ],
+        "type": "object"
+      },
+      "CrossSeedReport": {
+        "description": "Cross-seeding, and what a cross-seed command did with it.",
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ClientStanding",
+            "description": "Whether the torrent client takes the tool's credential."
+          },
+          "indexers": {
+            "description": "Each indexer's credential.",
+            "items": {
+              "$ref": "#/components/schemas/IndexerCredential"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "Each local item that pass matched, and what it decided for each match.",
+            "items": {
+              "$ref": "#/components/schemas/MatchedItem"
+            },
+            "type": "array"
+          },
+          "pass": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossSeedPass"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last pass, or the one running; absent where none has run."
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the wiring is proved."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: a pass asked adds nothing, and answers what it would.",
+            "type": "boolean"
+          },
+          "searched": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Searched"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What asking a pass came to; absent where none was asked."
+          },
+          "state": {
+            "$ref": "#/components/schemas/CrossSeedState",
+            "description": "Where it stands."
+          },
+          "tool": {
+            "description": "The tool, by the service id it runs under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "tool",
+          "proof",
+          "items",
+          "client",
+          "indexers",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "CrossSeedState": {
+        "description": "Where cross-seeding stands.",
+        "oneOf": [
+          {
+            "const": "unproven",
+            "description": "The proof has not held.",
+            "type": "string"
+          },
+          {
+            "const": "ready",
+            "description": "Proved, with nothing else to say.",
+            "type": "string"
+          },
+          {
+            "const": "searching",
+            "description": "A pass is running.",
+            "type": "string"
+          },
+          {
+            "const": "seeding",
+            "description": "The last pass added a match, seeding from the files on disk.",
+            "type": "string"
+          },
+          {
+            "const": "degraded",
+            "description": "An indexer failed the last pass.",
+            "type": "string"
+          },
+          {
+            "const": "no-match",
+            "description": "The last pass ended adding nothing.",
             "type": "string"
           }
         ]
@@ -5915,6 +6398,65 @@
           }
         ]
       },
+      "FilterRead": {
+        "description": "One filter, as the operator reads it.",
+        "properties": {
+          "cap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrabCap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its cap, or none."
+          },
+          "capped": {
+            "description": "Whether it holds at its cap.",
+            "type": "boolean"
+          },
+          "destination": {
+            "description": "The destination it delivers to, as the watcher names it.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is enabled.",
+            "type": "boolean"
+          },
+          "grabs": {
+            "description": "The grabs inside the window now.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_matched": {
+            "description": "When it last matched, in whole Unix seconds, or none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "silent": {
+            "description": "Whether it is enabled and matched nothing over the silence window.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "destination",
+          "grabs",
+          "capped",
+          "silent"
+        ],
+        "type": "object"
+      },
       "Filtered": {
         "description": "A service a closure asked for that the configuration leaves out, and why.",
         "properties": {
@@ -6470,6 +7012,29 @@
           "name",
           "bytes",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "GrabCap": {
+        "additionalProperties": false,
+        "description": "A filter's cap: so many grabs inside a window.",
+        "properties": {
+          "grabs": {
+            "description": "The grabs allowed inside the window.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "window": {
+            "description": "The window's length, in seconds.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grabs",
+          "window"
         ],
         "type": "object"
       },
@@ -7279,6 +7844,73 @@
         ],
         "type": "object"
       },
+      "HeldBecause": {
+        "description": "Why a match is held.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Its filter holds at its cap.",
+            "properties": {
+              "state": {
+                "const": "capped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Its destination did not answer.",
+            "properties": {
+              "destination": {
+                "description": "The destination.",
+                "type": "string"
+              },
+              "state": {
+                "const": "unanswered",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the watcher's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "destination",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "HeldMatch": {
+        "additionalProperties": false,
+        "description": "One match held.",
+        "properties": {
+          "because": {
+            "$ref": "#/components/schemas/HeldBecause",
+            "description": "Why it is held."
+          },
+          "filter": {
+            "description": "The filter that matched it.",
+            "type": "string"
+          },
+          "release": {
+            "description": "The release.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter",
+          "release",
+          "because"
+        ],
+        "type": "object"
+      },
       "HeldReport": {
         "description": "What one member can watch, and who they are.",
         "properties": {
@@ -7798,6 +8430,63 @@
         "required": [
           "url",
           "key"
+        ],
+        "type": "object"
+      },
+      "IndexerAnswered": {
+        "description": "How one indexer answered a pass.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "It answered every search the pass asked of it.",
+            "properties": {
+              "state": {
+                "const": "answered",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It failed during the pass, which went on with the others.",
+            "properties": {
+              "state": {
+                "const": "failed",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the tool's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "IndexerCredential": {
+        "additionalProperties": false,
+        "description": "One indexer's credential.",
+        "properties": {
+          "credential": {
+            "$ref": "#/components/schemas/CredentialTaken",
+            "description": "Whether it is taken."
+          },
+          "name": {
+            "description": "The indexer, as the tool names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "credential"
         ],
         "type": "object"
       },
@@ -9409,6 +10098,155 @@
             "type": "string"
           }
         ]
+      },
+      "MatchDecision": {
+        "description": "What a pass decided for one match.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Added to the torrent client, seeding from the files on disk.",
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/CrossSeedLink",
+                "description": "How."
+              },
+              "link": {
+                "description": "The link it formed.",
+                "type": "string"
+              },
+              "state": {
+                "const": "added",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "link",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What a dry run would add.",
+            "properties": {
+              "state": {
+                "const": "would-add",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The layout differs, as an enclosing folder on one side only does.",
+            "properties": {
+              "difference": {
+                "description": "The difference, in the tool's words.",
+                "type": "string"
+              },
+              "state": {
+                "const": "near-miss",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "difference"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Only part of the data matches.",
+            "properties": {
+              "missing": {
+                "description": "Each piece the household does not hold.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "state": {
+                "const": "partial",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "missing"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Left alone.",
+            "properties": {
+              "state": {
+                "const": "skipped",
+                "type": "string"
+              },
+              "why": {
+                "description": "The exclusion, or the tracker it already seeds on, in the tool's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Refused, because the source and the link are not on one filesystem.",
+            "properties": {
+              "link": {
+                "description": "Where the link would have formed.",
+                "type": "string"
+              },
+              "source": {
+                "description": "The source.",
+                "type": "string"
+              },
+              "state": {
+                "const": "refused",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "source",
+              "link"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "MatchedItem": {
+        "additionalProperties": false,
+        "description": "One local item a pass matched, and each match.",
+        "properties": {
+          "item": {
+            "description": "The item, as the torrent client names it.",
+            "type": "string"
+          },
+          "matches": {
+            "description": "Each match.",
+            "items": {
+              "$ref": "#/components/schemas/CrossSeedMatch"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item",
+          "matches"
+        ],
+        "type": "object"
       },
       "MediaKind": {
         "description": "The two kinds of video a household files by resolution.",
@@ -14496,7 +15334,7 @@
         ]
       },
       "PluginSharing": {
-        "description": "An adapter that writes the files of the service it fronts, through that service's\nwhole configuration directory mounted into it.",
+        "description": "An adapter that writes the files of another service of its plugin, the one it fronts or\nthat one's rehearsal sibling, through that service's whole configuration directory\nmounted into it.",
         "properties": {
           "adapter": {
             "description": "The adapter.",
@@ -16649,6 +17487,49 @@
         ],
         "type": "object"
       },
+      "Reloaded": {
+        "description": "What reading an announce watcher's filters again came to.",
+        "oneOf": [
+          {
+            "description": "It read them, loading this many.",
+            "properties": {
+              "filters": {
+                "description": "How many filters it loaded.",
+                "format": "uint",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "const": "loaded",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "filters"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "It did not read them.",
+            "properties": {
+              "state": {
+                "const": "unanswered",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the watcher's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Relocation": {
         "description": "A restore whose archive was taken against a different data root than the one\nconfigured now, so its stored paths would land where nothing exists.",
         "properties": {
@@ -16992,6 +17873,99 @@
             "const": "partial",
             "description": "Those still kept, and some raised since are not.",
             "type": "string"
+          }
+        ]
+      },
+      "Replayed": {
+        "description": "The decision a replayed announce line came to, nothing grabbed.",
+        "oneOf": [
+          {
+            "description": "One filter caught it.",
+            "properties": {
+              "filter": {
+                "description": "The filter.",
+                "type": "string"
+              },
+              "state": {
+                "const": "caught",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "filter"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "No filter caught it.",
+            "properties": {
+              "filters": {
+                "description": "Why each did not.",
+                "items": {
+                  "$ref": "#/components/schemas/AnnounceUncaught"
+                },
+                "type": "array"
+              },
+              "state": {
+                "const": "uncaught",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "filters"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The line could not be read.",
+            "properties": {
+              "state": {
+                "const": "unparsed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The watcher cannot decide a line without grabbing it, so none was decided.",
+            "properties": {
+              "state": {
+                "const": "unsupported",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the watcher's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The watcher did not decide it.",
+            "properties": {
+              "state": {
+                "const": "unanswered",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the watcher's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -18060,6 +19034,55 @@
         ],
         "type": "object"
       },
+      "Searched": {
+        "description": "What asking a cross-seed pass came to.",
+        "oneOf": [
+          {
+            "description": "A pass started.",
+            "properties": {
+              "state": {
+                "const": "started",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A pass was already running, so none started.",
+            "properties": {
+              "state": {
+                "const": "busy",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The tool did not start one.",
+            "properties": {
+              "state": {
+                "const": "unanswered",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why, in the tool's words.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "why"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Season": {
         "description": "One season of a series, with its episodes.",
         "properties": {
@@ -18933,6 +19956,10 @@
               "null"
             ]
           },
+          "data_ro": {
+            "description": "Whether its data mount is read-only.",
+            "type": "boolean"
+          },
           "egress": {
             "anyOf": [
               {
@@ -18995,6 +20022,17 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "rehearsal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceRehearsal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sibling it configures as its upstream's rehearsal instance, and where that\nsibling's configuration directory lands in it."
           },
           "schedule": {
             "anyOf": [
@@ -19192,6 +20230,25 @@
         },
         "required": [
           "port"
+        ],
+        "type": "object"
+      },
+      "ServiceRehearsal": {
+        "additionalProperties": false,
+        "description": "A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and\nwhere the adapter finds its whole configuration directory.",
+        "properties": {
+          "at": {
+            "description": "The absolute path inside the adapter its configuration directory lands at.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The sibling service, by id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "at"
         ],
         "type": "object"
       },
@@ -26683,6 +27740,9 @@
             "$ref": "#/components/schemas/kind-alerts"
           },
           {
+            "$ref": "#/components/schemas/kind-announce"
+          },
+          {
             "$ref": "#/components/schemas/kind-approval"
           },
           {
@@ -26741,6 +27801,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-credentials"
+          },
+          {
+            "$ref": "#/components/schemas/kind-cross-seed"
           },
           {
             "$ref": "#/components/schemas/kind-dashboard"
@@ -27184,6 +28247,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/AlertReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-announce": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AnnounceReport",
             "description": "The payload."
           },
           "host": {
@@ -27984,6 +29087,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/Inventory",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-cross-seed": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CrossSeedReport",
             "description": "The payload."
           },
           "host": {
@@ -32254,6 +33397,169 @@
         }
       }
     },
+    "/api/actions/announce-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/announce-reload": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/announce-replay": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "filter": {
+                    "default": null,
+                    "description": "The one filter an announce line is held against, or every filter where absent.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "line": {
+                    "default": null,
+                    "description": "What the household's line carries, as `<down>/<up>`, where the operator knows; or the\nannounce line a replay decides, as the channel delivered it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tracker": {
+                    "default": null,
+                    "description": "The tracker an announce line was announced on.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/ask": {
       "post": {
         "requestBody": {
@@ -32447,7 +33753,7 @@
                   },
                   "line": {
                     "default": null,
-                    "description": "What the line carries, as `<down>/<up>`, where the operator knows.",
+                    "description": "What the household's line carries, as `<down>/<up>`, where the operator knows; or the\nannounce line a replay decides, as the channel delivered it.",
                     "type": [
                       "string",
                       "null"
@@ -32725,6 +34031,98 @@
                     ]
                   }
                 },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/cross-seed-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/cross-seed-search": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
                 "type": "object"
               }
             }
@@ -36653,6 +38051,33 @@
         }
       }
     },
+    "/api/announce": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-announce"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/askable": {
       "get": {
         "parameters": [
@@ -37176,6 +38601,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-credentials"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/cross-seed": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-cross-seed"
                 }
               }
             },
@@ -38022,6 +39474,9 @@
                       "$ref": "#/components/schemas/kind-adoption"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-announce"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-approval"
                     },
                     {
@@ -38044,6 +39499,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-credentials"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-cross-seed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-doctor"
@@ -38211,6 +39669,9 @@
                       "$ref": "#/components/schemas/kind-adoption"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-announce"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-approval"
                     },
                     {
@@ -38233,6 +39694,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-credentials"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-cross-seed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-doctor"
@@ -38402,6 +39866,9 @@
                       "$ref": "#/components/schemas/kind-adoption"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-announce"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-approval"
                     },
                     {
@@ -38424,6 +39891,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-credentials"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-cross-seed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-doctor"

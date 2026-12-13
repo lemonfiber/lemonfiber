@@ -18,12 +18,19 @@ const LAYOUT_MODULES: &str = "crates/lemonfiber-core/src/config/paths/";
 
 /// The calls that keep something beside the environment file, by what precedes the
 /// name they are given.
-const KEEPING: [&str; 3] = ["beside_env(", "record::beside(", "record::keep_beside("];
+const KEEPING: [&str; 5] = [
+    "beside_env(",
+    "record::beside(",
+    "record::keep_beside(",
+    "kept::beside(",
+    "kept::amend_beside(",
+];
 
 /// The files that define those calls and pass on a name they were handed.
-const DEFINING: [&str; 2] = [
+const DEFINING: [&str; 3] = [
     "crates/lemonfiber-core/src/app/record.rs",
     "crates/lemonfiber-core/src/app/targets/layout.rs",
+    "crates/lemonfiber-core/src/automations/kept.rs",
 ];
 
 /// Every name the layout declares and joins into a place of its own.

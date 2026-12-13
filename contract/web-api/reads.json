@@ -352,6 +352,22 @@
     "file": false
   },
   {
+    "path": "/api/cross-seed",
+    "parameters": [],
+    "kinds": [
+      "cross-seed"
+    ],
+    "file": false
+  },
+  {
+    "path": "/api/announce",
+    "parameters": [],
+    "kinds": [
+      "announce"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/boot",
     "parameters": [],
     "kinds": [

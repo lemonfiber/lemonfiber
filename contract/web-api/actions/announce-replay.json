@@ -1,0 +1,40 @@
+{
+  "action": "announce-replay",
+  "arguments": [
+    {
+      "name": "line",
+      "type": {
+        "default": null,
+        "description": "What the household's line carries, as `<down>/<up>`, where the operator knows; or the\nannounce line a replay decides, as the channel delivered it.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "tracker",
+      "type": {
+        "default": null,
+        "description": "The tracker an announce line was announced on.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
+      "name": "filter",
+      "type": {
+        "default": null,
+        "description": "The one filter an announce line is held against, or every filter where absent.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

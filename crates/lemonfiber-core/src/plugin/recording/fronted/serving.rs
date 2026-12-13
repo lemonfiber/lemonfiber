@@ -19,7 +19,7 @@ use crate::ports::serving::{Bound, Serve};
 /// apart from its upstream: as lemonfiber runs them, both run as whoever owns their copies
 /// as install runs both as the operator, the adapter from the
 /// image a check names in place of its pin, its upstream's copy mounted where it shares
-/// its upstream's configuration. An adapter that is its own upstream is the
+/// its upstream's configuration and its rehearsal sibling's where it names one. An adapter that is its own upstream is the
 /// one container, run as the adapter. An upstream that runs only at the times its
 /// schedule names is never started: its adapter is the one container, reaching
 /// `reaching`, with the upstream's copy mounted where it shares it.
@@ -30,13 +30,7 @@ pub(super) fn serves(
     prepared: &Prepared,
     reaching: Vec<String>,
 ) -> (Serve, Option<Serve>) {
-    let operator = prepared
-        .held()
-        .owner()
-        .map_or_else(Operator::recording, |(uid, gid)| Operator {
-            ids: (uid.to_string(), gid.to_string()),
-            ..Operator::recording()
-        });
+    let operator = operator(prepared);
     let alone = adapter.placed.service == upstream.service;
     let shared = adapter
         .placed
@@ -53,10 +47,23 @@ pub(super) fn serves(
             target: at.clone(),
             read_only: false,
         });
+    let rehearsed = shared
+        .as_ref()
+        .and(adapter.placed.fields.rehearsal.as_ref())
+        .zip(prepared.rehearsal.as_ref())
+        .filter(|(rehearsal, _)| {
+            lemonfiber_manifest::container::is_target(&rehearsal.at, adapter.placed.takes_data)
+        })
+        .map(|(rehearsal, copy)| Bound {
+            source: copy.path().to_path_buf(),
+            target: rehearsal.at.clone(),
+            read_only: false,
+        });
     let adapting = |data: Option<&Path>| {
         let started = settled_as(adapter.placed, prepared.held(), data, &operator);
         let mut binds = started.binds.clone();
         binds.extend(shared.clone());
+        binds.extend(rehearsed.clone());
         Serve {
             image: recorder
                 .taking
@@ -91,6 +98,33 @@ pub(super) fn serves(
         ..settled
     };
     (serve, (!alone).then(|| adapting(None)))
+}
+
+/// Whoever owns the copy holding the adapter's key, as both containers run.
+fn operator(prepared: &Prepared) -> Operator {
+    prepared
+        .held()
+        .owner()
+        .map_or_else(Operator::recording, |(uid, gid)| Operator {
+            ids: (uid.to_string(), gid.to_string()),
+            ..Operator::recording()
+        })
+}
+
+/// The adapter's rehearsal sibling, where it names one apart from its upstream: run as the
+/// upstream runs, from its own pin, with its own copy and the upstream's library, reaching
+/// whatever the upstream reaches.
+pub(super) fn rehearsing(
+    adapter: Fronting<'_>,
+    prepared: &Prepared,
+    reaching: &[String],
+) -> Option<Serve> {
+    let (_, sibling) = adapter.rehearsal?;
+    let copy = prepared.rehearsal.as_ref()?;
+    Some(Serve {
+        reaching: reaching.to_vec(),
+        ..settled_as(sibling, copy, prepared.data.as_deref(), &operator(prepared))
+    })
 }
 
 /// Every party the cases of each contract `adapter` speaks point the upstream at, by the

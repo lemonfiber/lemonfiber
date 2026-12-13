@@ -2,6 +2,7 @@
 
 use super::*;
 use lemonfiber::cli::RawRestart;
+use lemonfiber_core::app::Automating;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Gathering, Tracing};
 use lemonfiber_core::app::{Inviting, LettingGo};
@@ -452,13 +453,49 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
 
 #[test]
 fn the_watcher_and_the_automations_are_each_their_own_read() {
-    use lemonfiber::cli::Request;
+    use lemonfiber::cli::Beside;
     assert_eq!(
-        crate::translate::beside(&Request::Automations),
-        Command::Automations
+        crate::translate::beside(Beside::Automations),
+        Command::Automations(Automating::List)
     );
-    assert_eq!(
-        crate::translate::beside(&Request::Watcher),
-        Command::Watcher
-    );
+    assert_eq!(crate::translate::beside(Beside::Watcher), Command::Watcher);
+}
+
+#[test]
+fn each_cross_seed_and_announce_command_reaches_the_core_as_its_action() {
+    use lemonfiber::cli::{AnnounceCommand, Beside, CrossSeedCommand};
+    use lemonfiber_core::app::{AnnounceAction, CrossSeedAction};
+    for (asked, action) in [
+        (CrossSeedCommand::Show, CrossSeedAction::Show),
+        (CrossSeedCommand::Search, CrossSeedAction::Search),
+        (CrossSeedCommand::Prove, CrossSeedAction::Prove),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::CrossSeed(asked)),
+            Command::Automations(Automating::CrossSeed(action))
+        );
+    }
+    let replay = AnnounceCommand::Replay {
+        line: "New Torrent: Sintel".to_owned(),
+        tracker: "tracker".to_owned(),
+        filter: Some("films".to_owned()),
+    };
+    for (asked, action) in [
+        (AnnounceCommand::Show, AnnounceAction::Show),
+        (AnnounceCommand::Reload, AnnounceAction::Reload),
+        (AnnounceCommand::Prove, AnnounceAction::Prove),
+        (
+            replay,
+            AnnounceAction::Replay {
+                line: "New Torrent: Sintel".to_owned(),
+                tracker: "tracker".to_owned(),
+                filter: Some("films".to_owned()),
+            },
+        ),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::Announce(asked)),
+            Command::Automations(Automating::Announce(action))
+        );
+    }
 }

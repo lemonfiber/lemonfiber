@@ -16,10 +16,12 @@
 //! Apart from [`super`] because the two grow for different reasons: the carrier gains
 //! a field when a request gains an argument, and this gains a list every time.
 
+mod automating;
 mod choosing;
 mod filing;
 mod setting;
 mod watching;
+pub use automating::{TAKES_FILTER, TAKES_LINE, TAKES_TRACKER};
 pub use choosing::{TAKES_ITEM_ID, TAKES_MEDIA_TYPE, TAKES_PRESET};
 pub use filing::{TAKES_BUNDLING, TAKES_SELECTING};
 pub use setting::{TAKES_KEY, TAKES_SETTINGS, TAKES_VALUE, TAKES_VALUES};

@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::error::{Problem, Remedy};
+use crate::error::Problem;
 use crate::instant::Instant;
 use crate::ports::FileSystem;
 use crate::wishing::fault::{Cause, Faults, Kept};
@@ -101,22 +101,18 @@ fn verdict(faults: &Faults, now: Instant) -> Verdict {
     };
     let times: u64 = recent.iter().map(|(_, kept)| kept.times).sum();
     let code = latest.code();
-    let meaning = code.declaration().map_or("", |declared| declared.meaning());
-    let remedy = code.declaration().map_or("", |declared| declared.remedy());
     let listed = recent
         .iter()
         .map(|(cause, kept)| said(*cause, *kept))
         .collect::<Vec<String>>()
         .join("; ");
     Verdict::Warn(
-        Problem::new(
+        Problem::declared(
             code,
             format!(
                 "A member was told asking isn't working {times} time{} in the last day",
                 if times == 1 { "" } else { "s" }
             ),
-            meaning,
-            Remedy::new(remedy),
         )
         .with_detail(listed),
     )

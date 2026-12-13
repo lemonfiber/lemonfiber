@@ -37,6 +37,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         account: Vec::new(),
         majors: service.majors(),
         fronts: None,
+        rehearsal: None,
         upstream: BTreeMap::new(),
         native: None,
         replaces: None,
@@ -92,6 +93,11 @@ pub(super) fn brought(
         account: account(one, placed),
         majors: lemonfiber_manifest::majors(&placed.tag),
         fronts: placed.fronts.clone(),
+        rehearsal: placed
+            .fields
+            .rehearsal
+            .as_ref()
+            .map(|rehearsal| rehearsal.service.clone()),
         upstream: placed.upstream_held(plugin),
         native: placed.native.clone(),
         replaces: placed.replaces.clone(),

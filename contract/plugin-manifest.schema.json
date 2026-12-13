@@ -648,6 +648,7 @@
           "minimum": 0
         },
         "criticality": {"description": "How much its absence costs.", "$ref": "#/$defs/PluginCriticality"},
+        "data_ro": {"description": "Whether the data mount is read-only, where it takes it.", "type": "boolean", "default": false},
         "digest": {"description": "`sha256:…`. What actually runs.\n\nA tag is not a pin: it is a name the publisher can repoint, so the image\nreviewed and the image run can differ with nothing in the manifest changing.\nThe digest is what lemonfiber writes into the generated entry.", "type": "string"},
         "egress": {
           "description": "The hosts outside the machine it reaches, through an egress lemonfiber writes\nbeside it.",
@@ -761,6 +762,14 @@
           "type": "array",
           "default": [],
           "items": {"type": "string"}
+        },
+        "rehearsal": {
+          "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceRehearsal"},
+            {"type": "null"}
+          ],
+          "default": null
         },
         "replaces": {
           "description": "The id of the stack's own service this service moves in place of, which is its own\nid: it keeps that service's container, configuration and data, and may take its\nport and the name the proxy answers for it.",
@@ -1163,6 +1172,16 @@
       },
       "additionalProperties": false,
       "required": ["port"]
+    },
+    "ServiceRehearsal": {
+      "description": "A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and\nwhere the adapter finds its whole configuration directory.",
+      "type": "object",
+      "properties": {
+        "at": {"description": "The absolute path inside the adapter its configuration directory lands at.", "type": "string"},
+        "service": {"description": "The sibling service, by id.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["service", "at"]
     },
     "ServiceSecretOf": {
       "description": "A secret the manifest declares.",

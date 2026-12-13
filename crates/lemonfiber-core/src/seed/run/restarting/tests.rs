@@ -48,6 +48,7 @@ fn restarting() -> Restarting {
             "k3y",
         ),
         upstream: "jellyfin".to_owned(),
+        rehearsal: None,
     }
 }
 

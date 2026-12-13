@@ -15,6 +15,22 @@ pub enum Applied {
     OnRestart,
 }
 
+/// What handing a service what it should hold came to: nothing to change, changed and in
+/// force, or changed and in force once the upstream restarts; on a rehearsal, what it would
+/// come to.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Handed {
+    /// It already held it.
+    Unchanged,
+    /// It holds it now.
+    Changed,
+    /// It holds it once the upstream restarts.
+    OnRestart,
+}
+
 /// What an operation applied that is in force only once the upstream restarts says.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,

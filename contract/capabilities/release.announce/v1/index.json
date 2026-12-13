@@ -1,0 +1,54 @@
+{
+  "capability": "release.announce",
+  "files": [
+    {
+      "path": "release.announce/v1/openapi.json",
+      "sha256": "ed2a17d06b127694243e649bf3e71e9a07fc6f4b123b736fa80b7d360ea57f9a"
+    },
+    {
+      "path": "release.announce/v1/operations/channels.json",
+      "sha256": "4371b0429694e83c09b4f9f6a2596e173066a29382382099ddb8508aaa6fbbc2"
+    },
+    {
+      "path": "release.announce/v1/operations/filters.json",
+      "sha256": "5ca26e6383e4bd88a948cab6741e12752873f871a8dfaffeaaa8015fd93f0c8c"
+    },
+    {
+      "path": "release.announce/v1/operations/held.json",
+      "sha256": "781dbb0fdaeb59352db442c89e473af756a0c2890e112661bef82760032e75fb"
+    },
+    {
+      "path": "release.announce/v1/operations/unparsed.json",
+      "sha256": "dae1f42f96b0eb4fd30c32756f28a314fce9683478f359638524879c8fdd5963"
+    },
+    {
+      "path": "release.announce/v1/operations/destinations.json",
+      "sha256": "7107cb18f74785f8199b4867fdde2458fadcc52f892c19e133999127118b8b7a"
+    },
+    {
+      "path": "release.announce/v1/operations/reload.json",
+      "sha256": "422c491b0ef3480cb7059550681d22adaf61db2210727a7b3e2f1803dab13b23"
+    },
+    {
+      "path": "release.announce/v1/operations/replay.json",
+      "sha256": "7dc5374e04ad24a0c4b70c4c5cd79a7dbd0c5bef5e98f2b3248a3009204ac711"
+    },
+    {
+      "path": "release.announce/v1/operations/last_matched.json",
+      "sha256": "82ff4748d85efe0840b344b5b01812d67536b61e3700efd192254a79a7ef07d4"
+    },
+    {
+      "path": "release.announce/v1/operations/use_destinations.json",
+      "sha256": "a8efa59ac6cc123be21a80225052d5abd9c76ad90efce014c07c3d0ae9c7df15"
+    },
+    {
+      "path": "release.announce/v1/holds.json",
+      "sha256": "3580082212dbceb268e12e486c0ab7c92e82244edb10ad5e412ce24f514b9a96"
+    },
+    {
+      "path": "release.announce/v1/conformance.json",
+      "sha256": "6bc8afbf4a12a6c79975da1a3b11ca1ad3ad924c4ca04517c61060653359898d"
+    }
+  ],
+  "major": 1
+}

@@ -1,0 +1,111 @@
+//! Announce-driven grabbing as the operator reads it: where it stands, each channel, each
+//! filter, each match held, the lines left unparsed, and the proof of its wiring.
+
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use super::Proof;
+use crate::ports::service::{
+    AnnounceChannel, AnnounceDestination, AnnounceFilter, AnnounceUncaught, HeldMatch,
+};
+
+/// Announce-driven grabbing, and what an announce command did with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AnnounceReport {
+    /// Where it stands.
+    pub state: AnnounceState,
+    /// The watcher, by the service id it runs under.
+    pub watcher: String,
+    /// Whether the wiring is proved.
+    pub proof: Proof,
+    /// Each announce channel.
+    pub channels: Vec<AnnounceChannel>,
+    /// Each filter, and whether it is silent.
+    pub filters: Vec<FilterRead>,
+    /// Each match held.
+    pub held: Vec<HeldMatch>,
+    /// How many lines were recorded unparsed and skipped.
+    pub unparsed: u64,
+    /// Each download destination's credential.
+    pub destinations: Vec<AnnounceDestination>,
+    /// What reading the filters again came to; absent where it was not asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reloaded: Option<Reloaded>,
+    /// The decision a replay came to; absent where none was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replayed: Option<Replayed>,
+    /// Whether this was a rehearsal: what would have happened, with none of it done.
+    pub rehearsed: bool,
+}
+
+/// One filter, as the operator reads it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct FilterRead {
+    /// The filter, as the watcher answers it.
+    #[serde(flatten)]
+    pub filter: AnnounceFilter,
+    /// Whether it is enabled and matched nothing over the silence window.
+    pub silent: bool,
+}
+
+/// Where announce-driven grabbing stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum AnnounceState {
+    /// The proof has not held.
+    Unproven,
+    /// Proved, and no channel delivered a line in the last hour.
+    Ready,
+    /// Proved, and a channel delivered a line in the last hour.
+    Watching,
+    /// A filter holds at its cap.
+    Holding,
+    /// A channel is disconnected, or a destination refuses its credential.
+    Degraded,
+    /// No channel is connected.
+    Disconnected,
+}
+
+/// What reading an announce watcher's filters again came to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case", tag = "state")]
+pub enum Reloaded {
+    /// It read them, loading this many.
+    Loaded {
+        /// How many filters it loaded.
+        filters: usize,
+    },
+    /// It did not read them.
+    Unanswered {
+        /// Why, in the watcher's words.
+        why: String,
+    },
+}
+
+/// The decision a replayed announce line came to, nothing grabbed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case", tag = "state")]
+pub enum Replayed {
+    /// One filter caught it.
+    Caught {
+        /// The filter.
+        filter: String,
+    },
+    /// No filter caught it.
+    Uncaught {
+        /// Why each did not.
+        filters: Vec<AnnounceUncaught>,
+    },
+    /// The line could not be read.
+    Unparsed,
+    /// The watcher cannot decide a line without grabbing it, so none was decided.
+    Unsupported {
+        /// Why, in the watcher's words.
+        why: String,
+    },
+    /// The watcher did not decide it.
+    Unanswered {
+        /// Why, in the watcher's words.
+        why: String,
+    },
+}

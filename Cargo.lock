@@ -1891,6 +1891,7 @@ dependencies = [
  "lemonfiber",
  "lemonfiber-adapters",
  "lemonfiber-api",
+ "lemonfiber-contract",
  "lemonfiber-core",
  "lemonfiber-fixtures",
  "lemonfiber-testing",

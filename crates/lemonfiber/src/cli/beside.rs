@@ -1,0 +1,58 @@
+//! What runs beside the stack, each its own command: the watcher outside it, and each
+//! automation with the verbs under it.
+
+use clap::Subcommand;
+
+/// What runs beside the stack, each its own command.
+#[derive(Debug, Subcommand)]
+pub enum Beside {
+    /// Say each automation running beside the stack, and whether it is proved to work.
+    Automations,
+    /// Say what the outside watcher sees beside what each of its monitors covers, and what
+    /// no active monitor covers.
+    Watcher,
+    /// Show cross-seeding, start a pass, or prove its wiring.
+    #[command(subcommand, name = "cross-seed")]
+    CrossSeed(CrossSeedCommand),
+    /// Show announce-driven grabbing, read its filters again, replay a line, or prove its
+    /// wiring.
+    #[command(subcommand)]
+    Announce(AnnounceCommand),
+}
+
+/// What to do with cross-seeding.
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum CrossSeedCommand {
+    /// Show where cross-seeding stands, the last pass, what it matched, whether the torrent
+    /// client takes its credential, and the proof of its wiring.
+    Show,
+    /// Start a pass, answering at once; with --dry-run, a pass that adds nothing.
+    Search,
+    /// Prove the wiring: the tool's credentials, and a matched item searched again linked
+    /// to the file it seeds from.
+    Prove,
+}
+
+/// What to do with announce-driven grabbing.
+#[derive(Debug, Subcommand)]
+pub enum AnnounceCommand {
+    /// Show where announce-driven grabbing stands, each channel, each filter, each match
+    /// held, the lines left unparsed, and the proof of its wiring.
+    Show,
+    /// Read the filters again.
+    Reload,
+    /// Decide an announce line against the filters, grabbing nothing.
+    Replay {
+        /// The announce line, as the channel delivered it.
+        line: String,
+        /// The tracker it was announced on.
+        #[arg(long)]
+        tracker: String,
+        /// The one filter to hold it against, rather than every filter.
+        #[arg(long)]
+        filter: Option<String>,
+    },
+    /// Prove the wiring: each destination's credential, and the line a filter last matched,
+    /// replayed.
+    Prove,
+}

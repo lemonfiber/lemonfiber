@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One announce channel.",
+  "type": "object",
+  "properties": {
+    "last_line": {
+      "description": "When it last delivered a line, in whole Unix seconds, or none.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "name": {
+      "description": "Its name.",
+      "type": "string"
+    },
+    "network": {
+      "description": "The network it is on.",
+      "type": "string"
+    },
+    "state": {
+      "description": "Whether it is connected.",
+      "$ref": "AnnounceChannelState.json"
+    },
+    "tracker": {
+      "description": "The tracker it announces.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "network",
+    "name",
+    "tracker",
+    "state"
+  ]
+}

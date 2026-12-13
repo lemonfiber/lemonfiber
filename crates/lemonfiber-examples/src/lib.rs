@@ -9,6 +9,7 @@
 mod acted;
 mod asked;
 mod authoring;
+mod automating;
 mod beside;
 mod caller;
 mod coded;

@@ -7,8 +7,10 @@
 
 use std::sync::Mutex;
 
+mod announce;
 mod archive;
 pub mod collecting;
+mod crossseed;
 mod dashboard;
 pub mod downloading;
 pub mod gate;
