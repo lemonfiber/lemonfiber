@@ -365,6 +365,8 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("request.intake@1".to_owned(), "fulfilment_target_filing"),
             ("request.intake@1".to_owned(), "refile_fulfilment_target"),
             ("request.intake@1".to_owned(), "minted_as"),
+            ("request.intake@1".to_owned(), "route_out"),
+            ("request.intake@1".to_owned(), "set_route_out"),
             ("identity.source@1".to_owned(), "sign_in_by_code"),
             ("identity.source@1".to_owned(), "signed_by_code"),
             ("media.serve@1".to_owned(), "approve_code"),

@@ -250,3 +250,35 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
     ));
     assert!(WatchingNothing.forget(item).await.is_ok());
 }
+
+#[tokio::test]
+async fn the_upstream_as_a_request_service_reaches_out_itself_and_writes_down_a_route_it_is_handed()
+{
+    use lemonfiber_ports::service::{RouteOut, RoutingOut};
+
+    let upstream = Upstream::default();
+    let route = RouteOut {
+        proxy: Some("http://request-egress:3128".to_owned()),
+        carried: ["api.themoviedb.org".to_owned()].into(),
+        direct: ["series".to_owned()].into(),
+    };
+
+    let unproxied = RouteOut {
+        proxy: None,
+        ..route.clone()
+    };
+
+    let held = upstream.route_out().await;
+    let written = upstream.set_route_out(&route).await;
+    let unwritten = upstream.set_route_out(&unproxied).await;
+
+    assert!(matches!(held, Ok(ref one) if *one == RouteOut::default()));
+    assert!(written.is_ok() && unwritten.is_ok());
+    assert_eq!(
+        upstream.told(),
+        [
+            r#"route {"proxy":"http://request-egress:3128","carried":["api.themoviedb.org"],"direct":["series"]}"#,
+            r#"route {"proxy":null,"carried":["api.themoviedb.org"],"direct":["series"]}"#,
+        ]
+    );
+}

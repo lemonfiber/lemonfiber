@@ -5,8 +5,8 @@ use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Address, Addressing, Approving, Asking, Endpoint, Failure, FulfilmentTarget, Headroom, Holding,
     HouseholdRequest, IdentitySource, Left, MediaServerLink, MediaStatus, Noticing, Occasion,
-    QualityProfile, Quota, RegisteredTarget, RequestStatus, Requesting, Requests, TargetFiling,
-    Telling,
+    QualityProfile, Quota, RegisteredTarget, RequestStatus, Requesting, Requests, RouteOut,
+    RoutingOut, TargetFiling, Telling,
 };
 use lemonfiber_ports::service::{Asked, Detail, Found, Page, Searching, Season, Wish};
 
@@ -213,6 +213,18 @@ impl Addressing for Upstream {
 impl Noticing for Upstream {
     async fn set_notices(&self, notices: &[String]) -> Result<(), Failure> {
         self.tell(format!("notices {notices:?}"));
+        Ok(())
+    }
+}
+
+#[async_trait]
+impl RoutingOut for Upstream {
+    async fn route_out(&self) -> Result<RouteOut, Failure> {
+        Ok(RouteOut::default())
+    }
+
+    async fn set_route_out(&self, route: &RouteOut) -> Result<(), Failure> {
+        self.tell(format!("route {}", json(route)));
         Ok(())
     }
 }

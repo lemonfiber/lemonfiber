@@ -43,6 +43,7 @@ mod proxying;
 mod quality;
 mod recounting;
 mod requests;
+mod routing_out;
 mod scoring;
 mod screening;
 mod searching;
@@ -121,6 +122,7 @@ pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,
 };
+pub use routing_out::{RouteOut, RoutingOut};
 pub use scoring::{CustomFormat, CustomFormats, FormatScore, Matched, Scored, ScoredProfile};
 pub use screening::{
     EpisodeDetail, EpisodeNumbers, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium,
