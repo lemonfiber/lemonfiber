@@ -57,6 +57,7 @@
     "removed": [],
     "changed": [
       "Action",
+      "CertificateReport",
       "Disposition",
       "Indexer",
       "LifecycleReport",
@@ -90,6 +91,7 @@
   },
   "actions": {
     "added": [
+      "companion-certificate",
       "device-approve",
       "quality-sync",
       "subtitle-flag",
@@ -116,6 +118,7 @@
     "added": [
       "CRED-6",
       "CRED-7",
+      "PAIR-6",
       "PLAY-20",
       "PLAY-21",
       "PLAY-22",

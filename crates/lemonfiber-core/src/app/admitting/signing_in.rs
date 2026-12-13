@@ -197,6 +197,21 @@ pub(crate) async fn proves_the_operator(
     Ok(proved)
 }
 
+/// Ask for the operator's password and prove it, counted as an answer from `peer`.
+///
+/// # Errors
+///
+/// A [`Problem`] where the password answered is not the operator's, or where too many
+/// wrong ones were answered from `peer` and it is held for a while.
+pub(crate) async fn operator_proven(ctx: &Ctx, peer: Option<IpAddr>) -> Result<(), Box<Problem>> {
+    let password = ctx.asking.secret(PASSWORD);
+    match proves_the_operator(ctx, &password, peer, ctx.seams.clock.now()).await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(not_the_password()),
+        Err(left) => Err(Caller::held(left)),
+    }
+}
+
 /// Whether `password` is member `id`'s, counted as an answer from `peer`.
 pub(crate) async fn proves_the_member(
     ctx: &Ctx,

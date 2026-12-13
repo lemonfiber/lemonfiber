@@ -58,15 +58,6 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             previous: Some(current.clone()),
             current: previous.clone().unwrap_or_default(),
         }),
-        Kind::KeyMinted { name, scope } | Kind::KeyCollected { name, scope } => {
-            Some(Kind::KeyRevoked {
-                name: name.clone(),
-                scope: scope.clone(),
-            })
-        }
-        Kind::DeviceKeyRegistered { name, .. } => {
-            Some(Kind::DeviceKeyRevoked { name: name.clone() })
-        }
         Kind::Setting {
             name,
             previous,
@@ -93,6 +84,24 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             current: previous.clone(),
             filed: None,
         }),
+        other => reversed(other),
+    }
+}
+
+/// One change that wrote no value over another, put the other way, where that can be said
+/// at all.
+fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
+    use crate::journal::Kind;
+    match kind {
+        Kind::KeyMinted { name, scope } | Kind::KeyCollected { name, scope } => {
+            Some(Kind::KeyRevoked {
+                name: name.clone(),
+                scope: scope.clone(),
+            })
+        }
+        Kind::DeviceKeyRegistered { name, .. } => {
+            Some(Kind::DeviceKeyRevoked { name: name.clone() })
+        }
         Kind::Moved { from, to } => Some(Kind::Moved {
             from: to.clone(),
             to: from.clone(),
@@ -114,7 +123,11 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             service: service.clone(),
             running: !running,
         }),
-        Kind::Created { .. }
+        Kind::Set { .. }
+        | Kind::Configured { .. }
+        | Kind::Setting { .. }
+        | Kind::Secret { .. }
+        | Kind::Created { .. }
         | Kind::Made { .. }
         | Kind::Copied { .. }
         | Kind::Region { .. }
@@ -129,6 +142,7 @@ fn inverted(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::Overlaid { .. }
         | Kind::Restarted { .. }
         | Kind::Certified { .. }
+        | Kind::Repinned { .. }
         | Kind::MovedInPlace { .. }
         | Kind::QualitySynced { .. }
         | Kind::Unqueued { .. }

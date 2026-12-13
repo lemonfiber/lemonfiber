@@ -601,6 +601,19 @@ fn a_replaced_certificate_is_said_to_be_left_as_it_is() {
 }
 
 #[test]
+fn a_replaced_pinned_certificate_is_said_to_be_left_as_it_is() {
+    let undos = vec![Undo {
+        target: "companion".to_owned(),
+        action: Action::Unrepinned,
+    }];
+    let said = reversed(&putting_back(undos, Vec::new())).text();
+    assert!(
+        said.contains("the certificate paired phones pin left as it is"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_guard_moved_in_place_is_said_to_be_left_on_its_plugin() {
     let undos = vec![Undo {
         target: "decline".to_owned(),

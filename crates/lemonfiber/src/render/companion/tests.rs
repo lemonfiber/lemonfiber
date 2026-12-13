@@ -51,7 +51,7 @@ fn pairing_leads_with_the_code_and_repeats_it_as_a_line_to_type() {
         "2026-10-01T00:10:00 UTC, 10 minutes from now",
         "holds no password",
         "It changes only when somebody replaces it.",
-        "Replacing it is `lemonfiber companion certificate --confirm`.",
+        "`lemonfiber companion certificate` says what replacing it costs.",
     ] {
         assert!(said.contains(part), "{part} in {said}");
     }
@@ -65,43 +65,68 @@ fn a_numbered_address_is_cautioned_beside_it() {
     assert!(said.contains("  That address is a number."), "{said}");
 }
 
-/// Unconfirmed, nothing is replaced and the cost comes first; confirmed, what a phone
-/// pins from now on is named.
+/// A reading of a replacement, of the certificate `kept`.
+fn read(kept: Option<String>) -> Replacement {
+    Replacement {
+        replaced: false,
+        compare: kept.as_deref().map(lemonfiber_core::companion::comparable),
+        fingerprint: kept,
+        consequence: "Every phone refuses it.".to_owned(),
+        browsers: "A browser meets a new one.".to_owned(),
+        device_keys: Some(vec!["pixel".to_owned()]),
+        push_endpoints: Some(Vec::new()),
+        offer: Some("1a2b3c4d".to_owned()),
+        pairing: None,
+        unpaired: None,
+        rehearsed: false,
+    }
+}
+
+/// Read, nothing is replaced and the cost comes first, then what phones pin, what is on
+/// them, and the offer that answers it; answered, what a phone pins from now on and the
+/// material each is paired again with.
 #[test]
 fn replacing_says_its_cost_before_and_its_new_certificate_after() {
     let kept = Some("ab".repeat(32));
-    let asked = certificate(&Replacement {
-        rehearsed: false,
-        replaced: false,
-        fingerprint: kept.clone(),
-        consequence: "Every phone refuses it.".to_owned(),
-    })
-    .text();
+    let asked = certificate(&read(kept.clone())).text();
     assert!(asked.starts_with("Nothing was replaced."), "{asked}");
-    assert!(
-        asked.contains("Replacing it: Every phone refuses it."),
-        "{asked}"
-    );
-    assert!(asked.contains("companion certificate --confirm"), "{asked}");
+    for part in [
+        "Replacing it: Every phone refuses it.",
+        "A browser meets a new one.",
+        "Paired phones pin",
+        "Device keys registered, on phones paired again: pixel.",
+        "`lemonfiber companion certificate --offer 1a2b3c4d`",
+    ] {
+        assert!(asked.contains(part), "{part} in {asked}");
+    }
+    assert!(!asked.contains("Push endpoints"), "{asked}");
 
     let done = certificate(&Replacement {
-        rehearsed: false,
         replaced: true,
-        fingerprint: kept,
-        consequence: "Every phone refuses it.".to_owned(),
+        offer: None,
+        pairing: Some(made(None)),
+        ..read(kept)
     })
     .text();
     assert!(done.starts_with("The certificate was replaced."), "{done}");
     assert!(done.contains("A phone paired from now on pins"), "{done}");
+    assert!(done.contains("Pair each phone again:"), "{done}");
+    assert!(done.contains(&made(None).written), "{done}");
+    assert!(!done.contains("--offer"), "{done}");
 
     let none = certificate(&Replacement {
-        rehearsed: false,
-        replaced: false,
-        fingerprint: None,
-        consequence: "Every phone refuses it.".to_owned(),
+        device_keys: None,
+        unpaired: Some("nothing reaches it".to_owned()),
+        ..read(None)
     })
     .text();
-    assert!(none.contains("None has been made yet"), "{none}");
+    for part in [
+        "No certificate is kept, or the one kept cannot be read.",
+        "Device keys registered could not be read.",
+        "No pairing material could be made: nothing reaches it.",
+    ] {
+        assert!(none.contains(part), "{part} in {none}");
+    }
 }
 
 /// Both answers reach their renderer from the one place every outcome is shaped.
@@ -113,10 +138,8 @@ fn both_answers_are_shaped_by_their_own_renderer() {
         pairing(&report).text()
     );
     let replaced = Replacement {
-        rehearsed: false,
         replaced: true,
-        fingerprint: Some("ab".repeat(32)),
-        consequence: "Every phone refuses it.".to_owned(),
+        ..read(Some("ab".repeat(32)))
     };
     assert_eq!(
         crate::render::shaped(&lemonfiber_core::app::Outcome::Certificate(

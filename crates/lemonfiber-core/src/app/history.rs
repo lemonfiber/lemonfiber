@@ -182,6 +182,7 @@ fn did(kind: &Kind) -> String {
         Kind::Certified { service, .. } => {
             format!("replaced the internal certificate of {service}")
         }
+        Kind::Repinned { .. } => format!("replaced {}", crate::companion::PINNED),
         Kind::Ran {
             service,
             running: true,

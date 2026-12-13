@@ -31,8 +31,8 @@ codes! {
         meaning: "The certificate this machine presents to a phone could not be read, or none \
             has been made; the message says which. A phone pins that certificate, so it is not \
             made again on its own — a new one is one every paired phone refuses.",
-        remedy: "Replace it with lemonfiber companion certificate --confirm, knowing every \
-            paired phone will need pairing again.",
+        remedy: "Read what replacing it costs with lemonfiber companion certificate, then \
+            answer its offer, knowing every paired phone will need pairing again.",
         household: fault,
     }
     /// Raised when this machine has no address a phone could reach it at.
@@ -56,6 +56,17 @@ codes! {
             stack by an identifier it keeps whatever else changes; the message says what went \
             wrong.",
         remedy: "Check that the configuration directory can be written, and try again.",
+        household: fault,
+    }
+    /// Raised when the certificate phones pin changed since its replacement was read.
+    CERTIFICATE_MOVED = "PAIR-6" {
+        severity: Warning,
+        status: 400,
+        since: "0.20.0",
+        meaning: "What was agreed to is not what replacing the certificate phones pin would \
+            replace now: the certificate in force has changed since it was read, so nothing was \
+            replaced.",
+        remedy: "Read the replacement again, and answer the offer it gives now.",
         household: fault,
     }
 }

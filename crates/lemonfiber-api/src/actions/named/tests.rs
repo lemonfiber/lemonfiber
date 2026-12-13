@@ -28,6 +28,7 @@ fn everything(confirm: bool) -> Arguments {
         item_id: Some(7),
         language: Some("nl".to_owned()),
         code: Some(Handed("482913".to_owned())),
+        password: Some(Handed("a password".to_owned())),
         kind: Some("movies".to_owned()),
         unit: None,
         seasons: Vec::new(),

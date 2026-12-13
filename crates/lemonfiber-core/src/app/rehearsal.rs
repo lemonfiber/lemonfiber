@@ -243,8 +243,9 @@ const fn diagnosed(diagnosing: &Diagnosing) -> Asked {
 }
 
 /// What pairing a companion comes to: pairing is refused, and a certificate replacement
-/// unconfirmed already is the rehearsal, what replacing costs with nothing replaced.
-const fn paired(pairing: Pairing) -> Asked {
+/// read without an offer already is the rehearsal, what replacing costs with nothing
+/// replaced.
+const fn paired(pairing: &Pairing) -> Asked {
     match pairing {
         Pairing::Pair => cannot("companion pair", MATERIAL_IS_MATERIAL),
         Pairing::Certificate { .. } => reports("companion certificate", CERTIFICATE),
@@ -290,7 +291,7 @@ const fn described(command: &Command) -> Asked {
         Command::Settled => reads("settled"),
         Command::News => reads("news"),
         Command::Playing { .. } => reads("playing"),
-        Command::Companion(pairing) => paired(*pairing),
+        Command::Companion(pairing) => paired(pairing),
         Command::Explain { .. } => reads("explain"),
         Command::Glossary => reads("glossary"),
         Command::Clients => reads("clients"),

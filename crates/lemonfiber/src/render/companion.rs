@@ -45,7 +45,7 @@ pub(super) fn pairing(report: &Pairing) -> Lines {
         report.replacing
     ));
     lines.put(format!(
-        "Replacing it is `{PRODUCT} companion certificate --confirm`."
+        "`{PRODUCT} companion certificate` says what replacing it costs."
     ));
     lines
 }
@@ -60,24 +60,51 @@ pub(super) fn certificate(report: &Replacement) -> Lines {
         lines.put("Nothing was replaced.".to_owned());
         lines.put(format!("Replacing it: {}", report.consequence));
     }
-    match (&report.fingerprint, report.replaced) {
-        (Some(fingerprint), true) => {
-            lines.spaced("A phone paired from now on pins".to_owned());
+    lines.put(report.browsers.clone());
+    match (&report.fingerprint, &report.compare) {
+        (Some(fingerprint), Some(compare)) => {
+            lines.spaced(if report.replaced {
+                "A phone paired from now on pins".to_owned()
+            } else {
+                "Paired phones pin".to_owned()
+            });
             lines.put(format!("  {fingerprint}"));
+            lines.put(format!("  shown on a phone as {compare}"));
         }
-        (Some(fingerprint), false) => {
-            lines.spaced("Paired phones pin".to_owned());
-            lines.put(format!("  {fingerprint}"));
-            lines.put(format!(
-                "Replace it with `{PRODUCT} companion certificate --confirm`."
-            ));
-        }
-        (None, _) => lines.spaced(format!(
-            "None has been made yet. One is made the first time the web interface is served \
-             with `{PRODUCT} ui --lan --tls --port <port>`."
-        )),
+        _ => lines.spaced("No certificate is kept, or the one kept cannot be read.".to_owned()),
+    }
+    registered(&mut lines, "Device keys", report.device_keys.as_deref());
+    registered(
+        &mut lines,
+        "Push endpoints",
+        report.push_endpoints.as_deref(),
+    );
+    if let Some(offer) = &report.offer {
+        lines.spaced(format!(
+            "Replace it with `{PRODUCT} companion certificate --offer {offer}`, which asks for \
+             the password."
+        ));
+    }
+    if let Some(pairing) = &report.pairing {
+        lines.spaced("Pair each phone again:".to_owned());
+        lines.extend(self::pairing(pairing));
+    }
+    if let Some(unpaired) = &report.unpaired {
+        lines.spaced(format!("No pairing material could be made: {unpaired}."));
     }
     lines
+}
+
+/// The things of one sort registered on phones, which those phones are paired again for.
+fn registered(lines: &mut Lines, sort: &str, names: Option<&[String]>) {
+    match names {
+        None => lines.put(format!("{sort} registered could not be read.")),
+        Some([]) => {}
+        Some(names) => lines.put(format!(
+            "{sort} registered, on phones paired again: {}.",
+            names.join(", ")
+        )),
+    }
 }
 
 /// The name the web surface is served under, and the certificate it presents where it

@@ -211,11 +211,7 @@ impl ServedReport {
             format!("It presents a certificate it keeps beside its configuration, and {why}."),
             crate::error::Remedy::new(
                 "Replace the certificate, knowing every paired phone will need pairing again",
-            )
-            .with_detail(format!(
-                "{} companion certificate --confirm",
-                crate::PRODUCT
-            )),
+            ),
         )
     }
 }

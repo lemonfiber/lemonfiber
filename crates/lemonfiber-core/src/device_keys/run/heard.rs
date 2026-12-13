@@ -180,8 +180,6 @@ fn said(record: &Record, heard: &Heard) -> (String, String, String) {
 }
 
 /// Raise one alert about a device key, filed under `check` for what `happened`.
-///
-/// Recorded as delivered once said, because the narrator cannot fail.
 async fn raised(
     ctx: &Ctx,
     check: &str,
@@ -203,9 +201,5 @@ async fn raised(
         affected: vec![check.to_owned()],
         exit: None,
     };
-    let mut outbox = crate::app::outbox::load(ctx);
-    outbox.owe(vec![alert.clone()]);
-    ctx.narrator.say(&alert.summary).await;
-    outbox.delivered(&|_| 0);
-    crate::app::outbox::save(ctx, &outbox);
+    crate::app::outbox::raised(ctx, alert).await;
 }

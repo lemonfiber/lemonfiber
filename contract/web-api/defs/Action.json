@@ -595,6 +595,19 @@
       ]
     },
     {
+      "description": "Leave the certificate paired phones pin as it is.\n\nWorked out so the record of a replacement has a reversal to name, and never carried\nout: a phone paired against the one it replaced is paired again instead.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "unrepinned"
+        }
+      },
+      "required": [
+        "does"
+      ]
+    },
+    {
       "description": "Leave one of lemonfiber's own guards on its plugin.\n\nWorked out so the record of the move has a reversal to name, and never carried out:\nthe release that moved the guard moves it for good.",
       "type": "object",
       "properties": {

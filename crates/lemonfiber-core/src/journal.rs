@@ -318,6 +318,13 @@ pub enum Kind {
         /// Whether it was given, rather than ended.
         given: bool,
     },
+    /// The certificate the web surface presents to paired phones was replaced, recorded by
+    /// the SHA-256 of the one it replaced. Nothing undoes it: every phone paired against
+    /// that one is paired again with new material.
+    Repinned {
+        /// The SHA-256 of the certificate it replaced, where one was kept and could be read.
+        previous: Option<String>,
+    },
     /// The certificate the media server presents at its internal TLS port was replaced,
     /// recorded by the SHA-256 of each. Nothing undoes it: putting the old one back is a
     /// replacement of its own, handed to every holder of a media server credential first.

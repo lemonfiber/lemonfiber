@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use crate::config::store;
 use crate::error::Problem;
 use crate::journal::{is_sealed, Action, Undo};
-use crate::plugin::Grant;
 use crate::ports::filesystem::{Confined, Lying};
 use crate::repair;
 use crate::settings::undoing;
@@ -27,6 +26,7 @@ mod journal;
 mod refusing;
 mod regrabbing;
 mod reseeding;
+mod settling;
 
 use refusing::Fault;
 
@@ -320,6 +320,7 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             "the internal certificate of {service}"
         ))),
         Action::Unmoved { service } => Ok(Step::BeyondReach(format!("{service} on its plugin"))),
+        Action::Unrepinned => Ok(Step::BeyondReach(crate::companion::PINNED.to_owned())),
         Action::Unsynced { curator } => Ok(Step::BeyondReach(format!(
             "{curator}'s custom formats and scores"
         ))),
@@ -334,7 +335,7 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             value,
             recorded,
             filed,
-        } => settled(
+        } => settling::settled(
             name,
             undoing::resettled(
                 env_file,
@@ -349,13 +350,13 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             plugin,
             grant,
             give,
-        } => regranted(env_file, plugin, grant, *give),
+        } => settling::regranted(env_file, plugin, grant, *give),
         Action::Rehold {
             name,
             earlier,
             kept,
             filed,
-        } => settled(
+        } => settling::settled(
             name,
             undoing::reheld(
                 env_file,
@@ -367,30 +368,6 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
             Step::ToReplace,
         ),
     }
-}
-
-/// Give `plugin` the grant back, or end it, in the register beside `env_file`.
-fn regranted(env_file: &Path, plugin: &str, grant: &Grant, give: bool) -> Result<Step, Fault> {
-    let at = env_file.with_file_name(crate::config::paths::PLUGINS);
-    let mut register: crate::plugin::Register = super::record::kept(Some(&at));
-    if !register.regrant(plugin, grant, give) {
-        return Ok(Step::Done);
-    }
-    store::write(&at, &register.to_json().unwrap_or_default()).map_err(Fault::Store)?;
-    Ok(Step::Done)
-}
-
-/// What undoing the setting or secret `name` came to, as `left` where it was left as it is.
-fn settled(
-    name: &str,
-    undone: Result<undoing::Undone, store::Failure>,
-    left: fn(String) -> Step,
-) -> Result<Step, Fault> {
-    Ok(if undone.map_err(Fault::Store)? == undoing::Undone::Done {
-        Step::Done
-    } else {
-        left(name.to_owned())
-    })
 }
 
 /// Write a file back to what it held, where what lemonfiber wrote over it is still there.
