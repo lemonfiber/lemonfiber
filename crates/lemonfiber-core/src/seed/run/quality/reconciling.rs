@@ -123,19 +123,32 @@ pub(crate) async fn reconciled(
             });
         }
         if restart {
-            if let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await {
-                for one in &mut ours {
-                    if one.applied == Some(SyncApplied::Written) {
-                        one.applied = Some(SyncApplied::Refused {
-                            why: super::masked::said(&detail, &secrets),
-                        });
-                    }
-                }
-            }
+            restarted(ctx, &syncer, &mut ours, &secrets).await;
         }
         found.extend(ours);
     }
     found
+}
+
+/// The sync started again so it takes up what was written to it, and where it did not
+/// start, each of `ours` it was written for refused with why, masked against `secrets`.
+async fn restarted(
+    ctx: &Ctx,
+    syncer: &super::Restarting,
+    ours: &mut [QualitySync],
+    secrets: &[String],
+) {
+    let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await else {
+        return;
+    };
+    for one in ours
+        .iter_mut()
+        .filter(|one| one.applied == Some(SyncApplied::Written))
+    {
+        one.applied = Some(SyncApplied::Refused {
+            why: super::masked::said(&detail, secrets),
+        });
+    }
 }
 
 /// One curator being reconciled through one sync.
