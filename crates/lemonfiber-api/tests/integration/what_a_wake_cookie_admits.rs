@@ -212,28 +212,28 @@ async fn the_cookie_admits_the_two_wake_routes_as_its_session() {
     let by_header = [(TOKEN_HEADER, token.as_str()), ("origin", origin.as_str())];
 
     for (method, path, body) in [("GET", A_WAKE, ""), ("POST", WOKEN, CONFIRMING)] {
-        let woken = sent(&router, method, path, &by_cookie, body).await;
-        let told = sent(&router, method, path, &by_header, body).await;
+        let by_the_cookie = sent(&router, method, path, &by_cookie, body).await;
+        let by_the_header = sent(&router, method, path, &by_header, body).await;
         assert_ne!(
-            woken.answer.status,
+            by_the_cookie.answer.status,
             StatusCode::UNAUTHORIZED,
             "{}",
-            woken.answer.body
+            by_the_cookie.answer.body
         );
         assert!(
-            !code(&woken.answer).starts_with("ADMIT"),
+            !code(&by_the_cookie.answer).starts_with("ADMIT"),
             "{}",
-            woken.answer.body
+            by_the_cookie.answer.body
         );
         assert_eq!(
-            (woken.answer.status, code(&woken.answer)),
-            (told.answer.status, code(&told.answer)),
+            (by_the_cookie.answer.status, code(&by_the_cookie.answer)),
+            (by_the_header.answer.status, code(&by_the_header.answer)),
             "{method} {path}: {}",
-            woken.answer.body
+            by_the_cookie.answer.body
         );
-        assert!(woken.set.is_empty(), "{:?}", woken.set);
+        assert!(by_the_cookie.set.is_empty(), "{:?}", by_the_cookie.set);
     }
-    let read = sent(&router, "GET", A_WAKE, &by_cookie[..1], "").await;
+    let read = sent(&router, "GET", A_WAKE, &[("cookie", cookie.as_str())], "").await;
     assert_eq!(code(&read.answer), "PUSH-7", "{}", read.answer.body);
 }
 
@@ -265,13 +265,14 @@ async fn the_cookie_is_refused_on_every_other_route() {
             continue;
         }
         let method = route.method.as_str();
+        let bare = [("origin", origin.as_str()), (WAKE_HEADER, WAKE_HEADER_SAYS)];
         let carrying = [
             ("cookie", cookie.as_str()),
             ("origin", origin.as_str()),
             (WAKE_HEADER, WAKE_HEADER_SAYS),
         ];
         let with = sent(&router, method, &path, &carrying, "{}").await;
-        let without = sent(&router, method, &path, &carrying[1..], "{}").await;
+        let without = sent(&router, method, &path, &bare, "{}").await;
         assert!(
             !with.answer.status.is_success(),
             "{method} {path}: {}",
