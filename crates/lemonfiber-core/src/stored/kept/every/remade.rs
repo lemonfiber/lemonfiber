@@ -51,6 +51,16 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::bundles,
     },
     Entry {
+        accessor: "exports",
+        what: "the log lines exported from the web surface",
+        why: "An export of the services' log lines asked for from the web surface is written \
+              here, one text file each, so the operator can open it. Every value in one is \
+              replaced by a stand-in before it is written, and nothing sends one anywhere \
+              either.",
+        secret: false,
+        at: Paths::exports,
+    },
+    Entry {
         accessor: "hosted",
         what: "what a command this machine keeps running has said",
         why: "A command handed to this machine's service manager has no terminal to speak in, so \

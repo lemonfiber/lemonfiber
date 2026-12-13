@@ -69,6 +69,7 @@
       "Indexer",
       "LifecycleReport",
       "ListedDeviceKey",
+      "LogsExported",
       "MoveOffered",
       "PluginInstalled",
       "PluginPlaced",
@@ -91,7 +92,8 @@
     "added": [
       "/api/automations",
       "/api/subtitles",
-      "/api/subtitles/languages"
+      "/api/subtitles/languages",
+      "/api/walkthrough/offer"
     ],
     "removed": [],
     "changed": [
@@ -102,6 +104,7 @@
     "added": [
       "companion-certificate",
       "device-approve",
+      "logs-export",
       "quality-sync",
       "subtitle-flag",
       "subtitles-fetch",

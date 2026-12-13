@@ -13,7 +13,7 @@ use crate::error::codes::bundle::{BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN
 use crate::test_support::a_context;
 
 fn asked(text: &str) -> Command {
-    Command::Surface(Surfacing::Export(Exporting {
+    Command::Surface(Surfacing::Export(Exporting::Shown {
         text: text.to_owned(),
         written: 3,
     }))
@@ -131,7 +131,7 @@ fn an_export_that_still_reads_as_a_credential_is_refused_naming_the_line() {
 #[tokio::test]
 async fn nothing_a_caller_sends_reaches_the_path_an_export_is_written_to() {
     let (ctx, files) = remembering();
-    let asked = Command::Surface(Surfacing::Export(Exporting {
+    let asked = Command::Surface(Surfacing::Export(Exporting::Shown {
         text: "../../etc/passwd\n/tmp/elsewhere.txt\nC:\\Windows\\win.ini".to_owned(),
         written: usize::MAX,
     }));
@@ -170,3 +170,5 @@ async fn an_export_is_read_back_from_the_file_it_wrote_and_no_other() {
 
     assert_eq!(refused.map(|problem| problem.code), Some(BUNDLE_UNWRITTEN));
 }
+
+mod selected;

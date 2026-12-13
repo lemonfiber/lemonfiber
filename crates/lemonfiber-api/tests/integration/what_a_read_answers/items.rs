@@ -257,3 +257,15 @@ async fn naming_a_version_asks_this_read_about_that_one() {
         "a named version is asked about rather than dropped"
     );
 }
+
+/// The walk worth offering this stack is read under the kind the command line's offer is
+/// drawn from.
+#[tokio::test]
+async fn the_walk_worth_offering_is_answered_under_its_own_kind() {
+    let seen = asked(world(running(), stack()), "/api/walkthrough/offer").await;
+    assert!(
+        seen.is_some_and(|(status, body)| status == StatusCode::OK
+            && body.starts_with(r#"{"api_version":1,"kind":"walkthrough-offer","data":"#)),
+        "the offer is answered in the walkthrough-offer envelope"
+    );
+}

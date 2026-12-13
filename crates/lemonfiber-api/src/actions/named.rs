@@ -20,18 +20,17 @@
 //! that disturbed something would not be a read.
 
 use lemonfiber_core::app::restore::Kept;
-use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{
-    Command, Diagnosing, Gathering, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring,
-    Waiting, HOSTABLE,
+    Command, Diagnosing, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring, Waiting,
+    HOSTABLE,
 };
-use lemonfiber_core::bundle::run::{Wanted, LINES};
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::{Tier, TIERS};
 use lemonfiber_core::update::run::Asked;
 
 mod choosing;
+mod exporting;
 mod extending;
 mod household;
 mod keyed;
@@ -103,6 +102,7 @@ pub const OFFERED: &[&str] = &[
     "notify-choose",
     "push-woken",
     "support",
+    "logs-export",
     "restore",
     "watch",
     "hosting-install",
@@ -227,6 +227,9 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
     if settling::about_settings(action) {
         return settling::asked_for(action, given);
     }
+    if exporting::about_exporting(action) {
+        return exporting::asked_for(action, given);
+    }
     let Arguments {
         forms,
         services,
@@ -235,10 +238,6 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         archive,
         at,
         repoint,
-        write,
-        logs,
-        filenames,
-        reveal,
         only,
         check,
         disruptive,
@@ -310,15 +309,6 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // and which of its changes need a service to reach stay the core's to decide.
         "undo" => Ok(Command::Undo { run: at }),
         "accept" => accepting(check, disruptive),
-        // The bundle goes where lemonfiber keeps its own files. A browser has no
-        // filesystem in front of it and no path it could name that would mean
-        // anything here, so the destination is settled rather than asked for —
-        // which answers *which path*, the only web-specific question a bundle has.
-        "support" => Ok(Command::Support(Gathering {
-            write,
-            wanted: Wanted::asked(logs.unwrap_or(LINES), filenames, reveal, confirm),
-            dest: Destination::Kept,
-        })),
         // By the name it was written under, never by a path. The server runs as the
         // operator, so a path it accepted would be a path it could read; a name is
         // resolved beneath the backups directory by the core and nowhere else.
