@@ -247,9 +247,9 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
             let audience = caller.as_ref().map_or(Audience::Operator, Audience::of);
             if let Some(caller) = caller {
                 request.extensions_mut().insert(caller);
-            }
-            if let Some(presented) = presented {
-                request.extensions_mut().insert(presented);
+                if let Some(presented) = presented {
+                    request.extensions_mut().insert(presented);
+                }
             }
             for_audience(audience, next.run(request).await)
         }

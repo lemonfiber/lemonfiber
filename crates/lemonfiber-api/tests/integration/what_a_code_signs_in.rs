@@ -3,6 +3,7 @@
 //! session or device that asked alone, and the codes one source may ask for limited.
 
 use lemonfiber_api::admission::coded::CODE;
+use lemonfiber_api::admission::waking::WAKE_COOKIE;
 use lemonfiber_error::codes::admit::{
     CODE_NOT_WAITING, NOT_A_CODE_REQUEST, SIGNS_IN_BY_PASSWORD, TOO_MANY_CODES,
 };
@@ -23,6 +24,17 @@ async fn at_the_door(
     session: Option<&str>,
     body: &str,
 ) -> Answer {
+    let carried = session.map(|session| (TOKEN_HEADER, session));
+    carrying(router, from, carried.as_slice(), body).await
+}
+
+/// A code asked for, or a sign-in finished, at `router` from `from`, carrying `pairs`.
+async fn carrying(
+    router: axum::Router,
+    from: IpAddr,
+    pairs: &[(&str, &str)],
+    body: &str,
+) -> Answer {
     let mut building = Request::builder()
         .method("POST")
         .uri(CODE)
@@ -30,8 +42,8 @@ async fn at_the_door(
     for (name, value) in from_here() {
         building = building.header(name, value);
     }
-    if let Some(session) = session {
-        building = building.header(TOKEN_HEADER, session);
+    for (name, value) in pairs {
+        building = building.header(*name, *value);
     }
     let Ok(mut request) = building.body(Body::from(body.to_owned())) else {
         unreachable!("the request a test writes is one that can be built")
@@ -186,6 +198,41 @@ async fn one_source_flooding_meets_its_own_limit_while_another_is_still_given_co
     assert_eq!(flooded.left.as_deref(), Some("600"));
     assert_eq!(waited(&flooded).as_deref(), Some("600"), "{}", flooded.body);
     assert_eq!(other.status, StatusCode::OK, "{}", other.body);
+}
+
+/// A session header this run holds no session for is no source of its own, whatever wake
+/// cookie rides beside it: asks each carrying a fresh made-up one are counted under the
+/// network they came from, and meet its limit.
+#[tokio::test]
+async fn a_session_nobody_holds_is_counted_under_its_network_beside_a_wake_cookie() {
+    let (router, _, _kept) = signing_in_by_code("code-unheld");
+    let (_, wake) = crate::what_a_wake_cookie_admits::signed_in(&router).await;
+    assert!(!wake.is_empty());
+    let cookie = format!("{WAKE_COOKIE}={wake}");
+    let ask = |n: usize| {
+        let made_up = format!("made-up-session-{n}");
+        let router = router.clone();
+        let cookie = cookie.clone();
+        async move {
+            let pairs = [
+                (TOKEN_HEADER, made_up.as_str()),
+                ("cookie", cookie.as_str()),
+            ];
+            carrying(router, a_device(7), &pairs, "{}").await
+        }
+    };
+    for n in 0..3 {
+        let given = ask(n).await;
+        assert_eq!(given.status, StatusCode::OK, "{}", given.body);
+    }
+    let flooded = ask(3).await;
+    assert_eq!(
+        flooded.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "{}",
+        flooded.body
+    );
+    assert!(flooded.body.contains(TOO_MANY_CODES.as_str()));
 }
 
 #[tokio::test]

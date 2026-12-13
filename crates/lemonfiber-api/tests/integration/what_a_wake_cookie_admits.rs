@@ -124,7 +124,7 @@ async fn signed_in_from(router: &axum::Router, from: IpAddr) -> (String, Option<
 }
 
 /// The operator signed in from this machine.
-async fn signed_in(router: &axum::Router) -> (String, String) {
+pub(crate) async fn signed_in(router: &axum::Router) -> (String, String) {
     let (token, wake) = signed_in_from(router, HERE).await;
     (token, wake.unwrap_or_default())
 }
