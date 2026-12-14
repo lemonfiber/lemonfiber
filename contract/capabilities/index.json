@@ -57,8 +57,8 @@
         1
       ],
       "openapi": "indexer.search/v1/openapi.json",
-      "operations": 9,
-      "sha256": "de8e21db8ad565a26ae136033fb148f66ac5d77b14ab09f4969541215953d8e5"
+      "operations": 10,
+      "sha256": "7b3ffade51ecad48e1d066fa9f413d597dc31da67c1533256c6dbc96b488a399"
     },
     {
       "capability": "indexer.pull",
@@ -227,6 +227,30 @@
       "openapi": "status.watch/v1/openapi.json",
       "operations": 5,
       "sha256": "6eac2bd5182a2adddb3b684fa72dd75c86b5a718add2fec60effc444219b5c70"
+    },
+    {
+      "capability": "torrent.crossseed",
+      "conformance": "torrent.crossseed/v1/conformance.json",
+      "facet": false,
+      "index": "torrent.crossseed/v1/index.json",
+      "majors": [
+        1
+      ],
+      "openapi": "torrent.crossseed/v1/openapi.json",
+      "operations": 8,
+      "sha256": "7b150aed27e8e6344a0af2bcda40c9298eb3979376d4e78c9d6a120a584ccf91"
+    },
+    {
+      "capability": "release.announce",
+      "conformance": "release.announce/v1/conformance.json",
+      "facet": false,
+      "index": "release.announce/v1/index.json",
+      "majors": [
+        1
+      ],
+      "openapi": "release.announce/v1/openapi.json",
+      "operations": 9,
+      "sha256": "0718d41b21c52c7f3333fce1b739cc1cc0559b992ee70f936677b9b4892b4b43"
     },
     {
       "capability": "music.curate",

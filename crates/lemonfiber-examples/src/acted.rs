@@ -35,6 +35,8 @@ enum About {
     Pulling,
     /// The stack, a plugin of it holding a run-and-exit service.
     Scheduled,
+    /// The stack, cross-seeding and announce-driven grabbing running beside it as plugins.
+    Automating,
 }
 
 /// Each action, whom it is about, and what it is sent with.
@@ -48,7 +50,7 @@ fn every_action() -> Vec<(&'static str, About, Value)> {
 
 /// Each action about running the stack, its quality, its migration and its removal.
 fn stack() -> Vec<(&'static str, About, Value)> {
-    use About::{Pulling, Stack};
+    use About::{Automating, Pulling, Stack};
     vec![
         ("up", Stack, json!({ "forms": ["library"] })),
         ("down", Stack, json!({ "forms": ["library"] })),
@@ -70,6 +72,15 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         ("quality-upgrade", Stack, json!({ "confirm": true })),
         ("subtitles-fetch", Stack, json!({})),
         ("subtitles-prove", Stack, json!({})),
+        ("cross-seed-search", Automating, json!({})),
+        ("cross-seed-prove", Automating, json!({})),
+        ("announce-reload", Automating, json!({})),
+        (
+            "announce-replay",
+            Automating,
+            json!({ "line": "New Torrent: Sintel.2010.1080p.BluRay", "tracker": "tracker" }),
+        ),
+        ("announce-prove", Automating, json!({})),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),
         ("migrate-adopt", Stack, json!({ "confirm": true })),
@@ -293,6 +304,7 @@ async fn taken(
         About::Unmounted => world.unmounting(),
         About::Pulling => world.pulling(),
         About::Scheduled => world.scheduling(),
+        About::Automating => crate::automating::running(world),
         About::Served => {
             companion::serving(&world);
             world

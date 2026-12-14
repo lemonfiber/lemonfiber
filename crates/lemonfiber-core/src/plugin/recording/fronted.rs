@@ -10,7 +10,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_contract::adapter::{UPSTREAM_PASSWORD, UPSTREAM_USERNAME};
 use lemonfiber_contract::Contracted;
 use lemonfiber_manifest::container::Secret;
 use lemonfiber_plugin::Health;
@@ -19,7 +18,7 @@ use serde_json::Value;
 use super::addressed::Addressed;
 use super::asked::{answered, kept, Item};
 use super::scrubbed::Scrub;
-use super::served::{answering, healthy, started, LOG_LINES, POLL};
+use super::served::{answering, healthy, started, LOG_LINES};
 use super::{Failed, Recorder};
 use crate::plugin::conforming::ASKED_WITH;
 use crate::plugin::container::LOOPBACK;
@@ -30,6 +29,7 @@ use crate::ports::http::{Http, Method, Request, Response, JSON};
 use crate::ports::serving::Served;
 use filling::Filling;
 use preparing::Prepared;
+use rehearsing::{rehearsal, rehearsed, REHEARSAL};
 use serving::{parties, serves};
 use speaking::{contracts, fixture, named};
 use tapped::Tapped;
@@ -37,7 +37,9 @@ use tapped::Tapped;
 mod claiming;
 mod enveloping;
 mod filling;
+mod first_run;
 mod preparing;
+mod rehearsing;
 mod replaying;
 mod serving;
 mod speaking;
@@ -88,6 +90,9 @@ pub(super) struct Fronting<'a> {
     pub(super) service: &'a lemonfiber_plugin::Service,
     /// How installing it places it.
     pub(super) placed: &'a Placed,
+    /// The sibling it configures as its upstream's rehearsal instance, and how installing
+    /// it places it, where it names one.
+    pub(super) rehearsal: Option<(&'a lemonfiber_plugin::Service, &'a Placed)>,
 }
 
 /// What the upstream answered each of its requests and the adapter each case, scrubbed.
@@ -114,14 +119,19 @@ pub(super) async fn answers(
     let (reaching, answering) = parties(recorder, adapter, upstream, envelope.is_some())
         .await
         .map_err(failing)?;
+    let rehearsal = rehearsal(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
     let served = started(recorder.serving, &serve, None)
         .await
         .map_err(|why| failing(Faulted::new("container", why, Vec::new())))?;
-    let beside = match &apart {
-        None => Ok(served.clone()),
-        Some(apart) => started(recorder.serving, apart, Some(&served)).await,
+    let (sibling, unrehearsed) = rehearsed(recorder, adapter, rehearsal.as_ref(), &served).await;
+    let beside = match (unrehearsed, &apart) {
+        (Some(why), _) => Err((REHEARSAL, why)),
+        (None, None) => Ok(served.clone()),
+        (None, Some(apart)) => started(recorder.serving, apart, Some(&served))
+            .await
+            .map_err(|why| (ADAPTER, why)),
     };
     let outcome = match &beside {
         Ok(fronting) => {
@@ -143,11 +153,7 @@ pub(super) async fn answers(
             .asked(items)
             .await
         }
-        Err(why) => Err(Faulted::new(
-            "adapter's container",
-            why.clone(),
-            prepared.made.clone(),
-        )),
+        Err((step, why)) => Err(Faulted::new(step, why.clone(), prepared.made.clone())),
     };
     let finished = match outcome {
         Ok(answered) => Ok(answered),
@@ -171,10 +177,16 @@ pub(super) async fn answers(
     if let (Ok(fronting), false) = (&beside, alone) {
         recorder.serving.removed(fronting).await;
     }
+    if let Some(sibling) = &sibling {
+        recorder.serving.removed(sibling).await;
+    }
     recorder.serving.removed(&served).await;
     drop(answering);
     finished
 }
+
+/// The step starting the adapter's container.
+const ADAPTER: &str = "adapter's container";
 
 /// A step that failed, why, and every credential the run had made by then.
 struct Faulted {
@@ -474,56 +486,6 @@ impl Asking<'_> {
         }
         Ok((upstream, cases))
     }
-
-    /// The upstream's first run, performed through the adapter as the seed performs it,
-    /// tried again while the upstream is not answering within the recorder's patience; the
-    /// administrator's password it left in the adapter's `upstream.json`, and the last
-    /// answer the adapter gave to each address the first run asked.
-    async fn first_run(
-        &self,
-        reached: &Reached,
-    ) -> Result<(String, BTreeMap<String, Response>), String> {
-        let tapped = Arc::new(Tapped::through(Arc::clone(&reached.adapter)));
-        let source = lemonfiber_contract::capabilities::identity::source::Adapter(
-            self.contracted(Arc::clone(&tapped) as Arc<dyn Http>, &reached.base),
-        );
-        let keep = |password: &str| {
-            filling::handed_over(
-                self.held,
-                &[
-                    (
-                        UPSTREAM_USERNAME.to_owned(),
-                        crate::config::MEDIA_SERVER_ADMIN_USER.to_owned(),
-                    ),
-                    (UPSTREAM_PASSWORD.to_owned(), password.to_owned()),
-                ],
-            )
-        };
-        let until = tokio::time::Instant::now() + self.recorder.patience;
-        loop {
-            match crate::seed::wire_media_server_admin(
-                &source,
-                self.recorder.random,
-                None,
-                false,
-                &keep,
-            )
-            .await
-            {
-                Err(crate::seed::State::Skipped { reason })
-                    if reason == crate::seed::NOT_ANSWERING
-                        && tokio::time::Instant::now() < until =>
-                {
-                    tokio::time::sleep(POLL).await;
-                }
-                left => {
-                    return left
-                        .map(|password| (password, tapped.heard()))
-                        .map_err(unfinished)
-                }
-            }
-        }
-    }
 }
 
 /// The string at each of `secret`'s pointers in `answer`, where it holds one.
@@ -533,15 +495,6 @@ fn issued(secret: &[&str], answer: &Value) -> Vec<String> {
         .filter_map(|pointer| answer.pointer(pointer).and_then(Value::as_str))
         .map(str::to_owned)
         .collect()
-}
-
-/// Why a first run that left the upstream without its administrator did.
-fn unfinished(state: crate::seed::State) -> String {
-    match state {
-        crate::seed::State::Skipped { reason } => reason,
-        crate::seed::State::Failed { detail } => detail,
-        other => format!("{other:?}"),
-    }
 }
 
 #[cfg(test)]

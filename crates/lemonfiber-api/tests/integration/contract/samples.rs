@@ -34,7 +34,7 @@ use installed::what_is_installed;
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
-use watched::{a_subtitle_finder, a_watcher, an_automation};
+use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
 /// One sample of every outcome, so each kind's description can be held against
@@ -45,6 +45,7 @@ pub(crate) fn samples() -> Vec<Outcome> {
     let mut every = running();
     every.extend(diagnosing());
     every.extend(serving());
+    every.extend(watched::automating());
     every.extend(viewing());
     every.extend(keeping());
     every.extend(notifying::samples());
@@ -262,7 +263,6 @@ fn serving() -> Vec<Outcome> {
         Outcome::AskableKinds(the_kinds()),
         Outcome::Asked(an_ask()),
         Outcome::Stuck(StuckReport::default()),
-        Outcome::Automations(an_automation()),
         Outcome::Boot(a_boot()),
         Outcome::Watcher(a_watcher()),
         Outcome::Copying(a_copy()),

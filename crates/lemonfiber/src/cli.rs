@@ -6,6 +6,7 @@
 
 mod allowance;
 mod bandwidth;
+mod beside;
 mod companion;
 mod credentials;
 mod device_keys;
@@ -67,6 +68,7 @@ pub use whom::RawWhom;
 // Re-exported so that `cli::Request` still names it: where the subcommands are
 // written down is this file's business, and moving them would otherwise be a change
 // at every call site that matches on one.
+pub use beside::{AnnounceCommand, Beside, CrossSeedCommand};
 pub use request::Request;
 pub use settings::SettingsCommand;
 pub use shelf::RawShelf;

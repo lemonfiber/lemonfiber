@@ -298,8 +298,9 @@ fn beside(kinds: &mut BTreeMap<String, Schema>) {
 /// work rather than a request, and they are the one refusal a client answers by reading
 /// again rather than by reporting a failure. The rest are each family's refusals of what
 /// a request named or how it asked, which a client branches on by code.
-pub(crate) const CORE_REFUSALS: [&[Code]; 28] = [
+pub(crate) const CORE_REFUSALS: [&[Code]; 29] = [
     &lemonfiber_core::agreement::MOVED,
+    &lemonfiber_core::AUTOMATION_REFUSALS,
     &lemonfiber_core::app::admitting::REFUSALS,
     &lemonfiber_core::wiring::REFUSED,
     &lemonfiber_core::app::REFUSALS,

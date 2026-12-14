@@ -129,6 +129,8 @@ pub mod self_update;
 pub(crate) mod settings;
 pub mod shell;
 pub mod sign_in_codes;
+/// Every refusal a change to a setting answers with before it is weighed.
+pub use automations::REFUSALS as AUTOMATION_REFUSALS;
 /// Files what the environment files hold into the settings and secret stores, before
 /// anything of a run reads them.
 pub use settings::filing::everything as filed;
@@ -141,7 +143,6 @@ pub use settings::legacy::overlaid as stored_over;
 /// The environment file without a line for any name a setting or a secret the core holds
 /// was read into.
 pub use settings::legacy::unstored;
-/// Every refusal a change to a setting answers with before it is weighed.
 pub use settings::REFUSALS as SETTINGS_REFUSALS;
 pub mod space;
 pub mod spoken;

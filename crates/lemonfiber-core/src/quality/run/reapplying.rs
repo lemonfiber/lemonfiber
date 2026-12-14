@@ -3,7 +3,7 @@
 
 use crate::app::Ctx;
 use crate::error::codes::qual::UNREAPPLIED;
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Problem, State};
 use crate::model::StackEdit;
 use crate::quality::Selection;
 
@@ -42,13 +42,10 @@ async fn asked(ctx: &Ctx, selection: &Selection) -> Option<Result<Option<StackEd
 
 /// The refusal of a sync that would not show or put back the preset, with why.
 fn unreapplied(why: &str) -> Box<Problem> {
-    let declared = UNREAPPLIED.declaration();
     Box::new(
-        Problem::new(
+        Problem::declared(
             UNREAPPLIED,
             format!("The quality sync did not put the preset back: {why}"),
-            declared.map_or("", |declared| declared.meaning()),
-            Remedy::new(declared.map_or("", |declared| declared.remedy())),
         )
         .in_state(State::Guided),
     )

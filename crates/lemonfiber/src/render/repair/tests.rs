@@ -701,3 +701,12 @@ fn a_part_started_or_stopped_again_is_said_by_its_service() {
     assert!(said.contains("prowlarr started again"), "{said}");
     assert!(said.contains("prowlarr stopped again"), "{said}");
 }
+
+#[test]
+fn nothing_but_a_repair_or_an_undo_is_said_as_one() {
+    assert!(super::repaired(&lemonfiber_core::app::Outcome::Automations(
+        lemonfiber_core::model::AutomationsReport::default()
+    ))
+    .text()
+    .is_empty());
+}

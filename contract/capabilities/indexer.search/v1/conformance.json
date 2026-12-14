@@ -11,6 +11,7 @@
     {"asked":{},"case":"aggregators-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"aggregators","since":0},
     {"asked":{"aggregator":{"key":"{minted}","name":"conformance","url":"http://conformance-aggregator"}},"case":"add_aggregator-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_aggregator","since":0},
     {"asked":{},"case":"proxies-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"proxies","since":1},
-    {"asked":{"solver":{"name":"conformance","protocol":"flaresolverr","tag":"lemonfiber-solver","url":"http://conformance-solver:58191"}},"case":"add_proxy-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_proxy","since":1}
+    {"asked":{"solver":{"name":"conformance","protocol":"flaresolverr","tag":"lemonfiber-solver","url":"http://conformance-solver:58191"}},"case":"add_proxy-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_proxy","since":1},
+    {"asked":{},"case":"feeds-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"feeds","since":2}
   ]
 }

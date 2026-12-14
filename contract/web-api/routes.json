@@ -5,6 +5,7 @@
     "body": true,
     "kinds": [
       "adoption",
+      "announce",
       "approval",
       "asked",
       "backup",
@@ -13,6 +14,7 @@
       "certificate",
       "config",
       "credentials",
+      "cross-seed",
       "doctor",
       "grant",
       "handoff",
@@ -59,6 +61,14 @@
     "body": false,
     "kinds": [
       "alerts"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/announce",
+    "body": false,
+    "kinds": [
+      "announce"
     ]
   },
   {
@@ -183,6 +193,14 @@
     "body": false,
     "kinds": [
       "credentials"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/cross-seed",
+    "body": false,
+    "kinds": [
+      "cross-seed"
     ]
   },
   {
@@ -347,6 +365,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "announce",
       "approval",
       "asked",
       "backup",
@@ -355,6 +374,7 @@
       "certificate",
       "config",
       "credentials",
+      "cross-seed",
       "doctor",
       "ended",
       "grant",
@@ -402,6 +422,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "announce",
       "approval",
       "asked",
       "backup",
@@ -410,6 +431,7 @@
       "certificate",
       "config",
       "credentials",
+      "cross-seed",
       "doctor",
       "ended",
       "grant",
@@ -457,6 +479,7 @@
     "body": false,
     "kinds": [
       "adoption",
+      "announce",
       "approval",
       "asked",
       "backup",
@@ -465,6 +488,7 @@
       "certificate",
       "config",
       "credentials",
+      "cross-seed",
       "doctor",
       "ended",
       "grant",

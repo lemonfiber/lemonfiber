@@ -84,7 +84,7 @@ pub(crate) fn unit<'a>(
         image: format!("{}@{}", literal(&placed.image), literal(&placed.digest)),
         published: published(placed),
         contract: placed.contract_port(),
-        takes_data: placed.takes_data,
+        library: crate::project::entry::Library::declared(placed.takes_data, fields.data_ro),
         config_path: Some(&placed.config_path),
         config_ro: fields.config_ro,
         mounts: &fields.mount,
@@ -92,6 +92,10 @@ pub(crate) fn unit<'a>(
             .fronts
             .as_deref()
             .zip(fields.shares_config.as_deref()),
+        rehearses: fields
+            .rehearsal
+            .as_ref()
+            .map(|rehearsal| (rehearsal.service.as_str(), rehearsal.at.as_str())),
         tmpfs: &fields.tmpfs,
         env: &fields.env,
         user: user_of(placed),

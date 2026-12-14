@@ -1,11 +1,12 @@
 //! Each automation the stack runs, as `lemonfiber automations` says it.
 
 use lemonfiber_core::app::Outcome;
-use lemonfiber_core::model::{Automation, AutomationKind, AutomationsReport, ProofState};
+use lemonfiber_core::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState};
 
 use crate::render::news::moment;
 use crate::render::Lines;
 
+mod automating;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,8 @@ pub(in crate::render) fn beside(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Watcher(report) => super::watcher(report),
         Outcome::Automations(report) => automations(report),
+        Outcome::CrossSeed(report) => automating::cross_seed(report),
+        Outcome::Announce(report) => automating::announce(report),
         _ => Lines::default(),
     }
 }
@@ -33,11 +36,18 @@ pub(super) fn automations(report: &AutomationsReport) -> Lines {
 
 /// One automation's lines.
 fn automated(lines: &mut Lines, automation: &Automation) {
-    let proof = &automation.proof;
+    proved_by(
+        lines,
+        &format!("{} {}", doing(automation.kind), automation.name),
+        &automation.proof,
+    );
+}
+
+/// What `doing` came to: whether its proof holds, against what, when it last ran and why it
+/// does not hold.
+fn proved_by(lines: &mut Lines, doing: &str, proof: &Proof) {
     lines.put(format!(
-        "{} {}: {}, against {}",
-        doing(automation.kind),
-        automation.name,
+        "{doing}: {}, against {}",
         proved(proof.state),
         proof.against
     ));

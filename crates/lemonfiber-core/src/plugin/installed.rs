@@ -166,9 +166,11 @@ impl Placed {
         Self {
             fields: Fields {
                 publish: service.publish.clone(),
+                data_ro: service.data_ro,
                 config_ro: service.config_ro,
                 mount: service.mount.clone(),
                 shares_config: service.shares_config.clone(),
+                rehearsal: service.rehearsal.clone(),
                 rebuilt: service.rebuilt.clone(),
                 tmpfs: service.tmpfs.clone(),
                 env: service.env.clone(),

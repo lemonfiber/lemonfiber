@@ -30,6 +30,7 @@ pub(crate) fn service(id: &str, bind: Option<Bind>) -> Service {
         mem_limit_mib: None,
         publish: Vec::new(),
         takes_data: false,
+        data_ro: false,
         config_path: None,
         config_ro: false,
         mount: Vec::new(),
@@ -48,6 +49,7 @@ pub(crate) fn service(id: &str, bind: Option<Bind>) -> Service {
         reaches: None,
         listens: None,
         shares_config: None,
+        rehearsal: None,
         rebuilt: Vec::new(),
     }
 }

@@ -102,6 +102,9 @@
     "/lemonfiber/indexer.search/v1/applications": {
       "$ref": "operations/applications.json"
     },
+    "/lemonfiber/indexer.search/v1/feeds": {
+      "$ref": "operations/feeds.json"
+    },
     "/lemonfiber/indexer.search/v1/indexers": {
       "$ref": "operations/indexers.json"
     },

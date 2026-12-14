@@ -1,0 +1,56 @@
+{
+  "api_version": 1,
+  "data": {
+    "channels": [
+      {
+        "last_line": 1800000000,
+        "name": "#ipt.announce",
+        "network": "irc.iptorrents.com",
+        "state": "connected",
+        "tracker": "IPTorrents"
+      }
+    ],
+    "destinations": [
+      {
+        "credential": {
+          "state": "accepted"
+        },
+        "name": "qbittorrent"
+      }
+    ],
+    "filters": [
+      {
+        "cap": {
+          "grabs": 10,
+          "window": 3600
+        },
+        "capped": false,
+        "destination": "qbittorrent",
+        "enabled": true,
+        "grabs": 2,
+        "last_matched": 1800000000,
+        "name": "films",
+        "silent": false
+      }
+    ],
+    "held": [
+      {
+        "because": {
+          "state": "capped"
+        },
+        "filter": "films",
+        "release": "Film.2024.1080p"
+      }
+    ],
+    "proof": {
+      "against": "the line a filter last matched, replayed",
+      "state": "unproven",
+      "why": "its proof has not run"
+    },
+    "rehearsed": false,
+    "state": "unproven",
+    "unparsed": 3,
+    "watcher": "autobrr-adapter"
+  },
+  "kind": "announce"
+}

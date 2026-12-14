@@ -37,6 +37,9 @@ use filing::{
 mod holding;
 use holding::{carries_item_id, carries_media_type, give_item_id, give_media_type};
 
+mod automating;
+use automating::{carries_filter, carries_tracker, give_filter, give_tracker, replays_line};
+
 mod running;
 use running::{carries_at, carries_now, give_at, give_now};
 
@@ -425,6 +428,7 @@ fn give_active(given: &mut Arguments) {
 
 fn carries_line(command: &Command) -> bool {
     shared(command).is_some_and(|asked| asked.line.as_deref() == Some(CARRIES))
+        || replays_line(command)
 }
 
 fn give_line(given: &mut Arguments) {
@@ -632,7 +636,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 71] = [
+pub(super) const SWEEPS: [Sweep; 73] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -687,6 +691,8 @@ pub(super) const SWEEPS: [Sweep; 71] = [
     ("up", give_up, carries_up),
     ("active", give_active, carries_active),
     ("line", give_line, carries_line),
+    ("tracker", give_tracker, carries_tracker),
+    ("filter", give_filter, carries_filter),
     ("cap", give_cap, carries_cap),
     ("exceeded", give_exceeded, carries_exceeded),
     (

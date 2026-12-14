@@ -16,13 +16,15 @@ env         = { TZ = "Europe/Amsterdam", MODE = { setting = "elsewhere:mode", de
 
 /// Every field the one container model declares, which the stack's services and every
 /// plugin's take alike.
-const CONTAINER_FIELDS: [&str; 16] = [
+const CONTAINER_FIELDS: [&str; 18] = [
     "publish",
     "takes_data",
+    "data_ro",
     "config_path",
     "config_ro",
     "mount",
     "shares_config",
+    "rehearsal",
     "rebuilt",
     "tmpfs",
     "env",

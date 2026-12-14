@@ -374,3 +374,59 @@ fn the_device_keys_listed_and_metadata_imported_each_arrived() {
     assert_eq!(shown(settled(&imported)), success());
     assert_eq!(shown(settled(&listed)), success());
 }
+
+#[test]
+fn a_pass_reload_or_replay_left_unasked_or_undecided_fails_and_any_other_arrives() {
+    use crate::render::fixtures::{announcing, crossing};
+    use lemonfiber_core::model::{
+        AnnounceState, AutomationsReport, CrossSeedReport, CrossSeedState, Reloaded, Replayed,
+        Searched,
+    };
+    let why = || "it cannot be asked".to_owned();
+    let searched = |searched| CrossSeedReport {
+        searched: Some(searched),
+        ..crossing(CrossSeedState::Ready)
+    };
+    let failed = [
+        Outcome::CrossSeed(searched(Searched::Unanswered { why: why() })),
+        Outcome::Announce(lemonfiber_core::model::AnnounceReport {
+            reloaded: Some(Reloaded::Unanswered { why: why() }),
+            ..announcing(AnnounceState::Ready)
+        }),
+        Outcome::Announce(lemonfiber_core::model::AnnounceReport {
+            replayed: Some(Replayed::Unanswered { why: why() }),
+            ..announcing(AnnounceState::Ready)
+        }),
+        Outcome::Announce(lemonfiber_core::model::AnnounceReport {
+            replayed: Some(Replayed::Unsupported { why: why() }),
+            ..announcing(AnnounceState::Ready)
+        }),
+    ];
+    let arrived = [
+        Outcome::CrossSeed(searched(Searched::Started)),
+        Outcome::CrossSeed(searched(Searched::Busy)),
+        Outcome::Announce(lemonfiber_core::model::AnnounceReport {
+            reloaded: Some(Reloaded::Loaded { filters: 1 }),
+            replayed: Some(Replayed::Unparsed),
+            ..announcing(AnnounceState::Ready)
+        }),
+        Outcome::Automations(AutomationsReport::default()),
+    ];
+
+    for outcome in &failed {
+        assert_ne!(shown(settled(outcome)), success(), "{outcome:?}");
+    }
+    for outcome in &arrived {
+        assert_eq!(shown(settled(outcome)), success(), "{outcome:?}");
+    }
+}
+
+#[test]
+fn only_a_migration_is_judged_as_one() {
+    assert_eq!(
+        shown(super::migrated(&Outcome::Automations(
+            lemonfiber_core::model::AutomationsReport::default()
+        ))),
+        success()
+    );
+}

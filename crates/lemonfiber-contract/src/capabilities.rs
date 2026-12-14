@@ -17,10 +17,12 @@ pub mod network;
 pub mod owner;
 pub mod proxy;
 pub mod quality;
+pub mod release;
 pub mod request;
 pub mod status;
 pub mod stream;
 pub mod subtitles;
+pub mod torrent;
 
 /// The host the conformance cases name a curator on.
 const CURATOR: &str = "conformance-curator";
@@ -241,7 +243,11 @@ pub const FACETS: [&str; 2] = [indexer::pull::CAPABILITY, owner::claim::CAPABILI
 
 /// Every capability whose contract is published before a bundled part provides it, which the
 /// vocabulary carries only once one does.
-pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 1] = [status::watch::CAPABILITY];
+pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 3] = [
+    status::watch::CAPABILITY,
+    torrent::crossseed::CAPABILITY,
+    release::announce::CAPABILITY,
+];
 
 /// Whether the capability `name` is a facet.
 #[must_use]
@@ -272,6 +278,8 @@ pub fn all() -> Vec<crate::Capability> {
         invite::decline::capability(),
         request::gate::capability(),
         status::watch::capability(),
+        torrent::crossseed::capability(),
+        release::announce::capability(),
         music::curate::capability(),
         books::curate::capability(),
         owner::claim::capability(),

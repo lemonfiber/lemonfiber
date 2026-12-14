@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where cross-seeding stands.",
+  "oneOf": [
+    {
+      "description": "The proof has not held.",
+      "type": "string",
+      "const": "unproven"
+    },
+    {
+      "description": "Proved, with nothing else to say.",
+      "type": "string",
+      "const": "ready"
+    },
+    {
+      "description": "A pass is running.",
+      "type": "string",
+      "const": "searching"
+    },
+    {
+      "description": "The last pass added a match, seeding from the files on disk.",
+      "type": "string",
+      "const": "seeding"
+    },
+    {
+      "description": "An indexer failed the last pass.",
+      "type": "string",
+      "const": "degraded"
+    },
+    {
+      "description": "The last pass ended adding nothing.",
+      "type": "string",
+      "const": "no-match"
+    }
+  ]
+}

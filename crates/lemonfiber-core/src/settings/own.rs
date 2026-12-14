@@ -100,6 +100,14 @@ pub(crate) const SUBTITLE_SETTLE: (&str, &str, std::ops::RangeInclusive<u32>, u3
     60,
 );
 
+/// How many days an enabled announce filter may match nothing before it reads silent.
+pub(crate) const ANNOUNCE_SILENCE: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_ANNOUNCE_SILENCE_DAYS",
+    "how many days an enabled announce filter may match nothing before it reads silent",
+    1..=90,
+    7,
+);
+
 /// What separates the entries of a setting holding a list.
 const LISTED: char = ',';
 
@@ -152,7 +160,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 18] = [
+pub(crate) const CORE: [(&str, Unset); 19] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
@@ -166,6 +174,7 @@ pub(crate) const CORE: [(&str, Unset); 18] = [
     (SUBTITLE_LANGUAGES, Unset::Nothing),
     (SUBTITLE_PROVIDERS, Unset::Nothing),
     (SUBTITLE_SETTLE.0, Unset::Number(SUBTITLE_SETTLE.3)),
+    (ANNOUNCE_SILENCE.0, Unset::Number(ANNOUNCE_SILENCE.3)),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
     (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
@@ -234,11 +243,11 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == SUBTITLE_PROVIDERS {
         return subtitle_providers(value).err();
     }
-    if name == COPY_STALLED.0 {
-        return code_count(&COPY_STALLED, value).err();
-    }
-    if name == SUBTITLE_SETTLE.0 {
-        return code_count(&SUBTITLE_SETTLE, value).err();
+    if let Some(counted) = [COPY_STALLED, SUBTITLE_SETTLE, ANNOUNCE_SILENCE]
+        .iter()
+        .find(|(counted, ..)| *counted == name)
+    {
+        return code_count(counted, value).err();
     }
     if name == DEVICE_KEY_AUTHENTICATORS {
         let (_, wrong) = crate::device_keys::authenticator::read_all(value);

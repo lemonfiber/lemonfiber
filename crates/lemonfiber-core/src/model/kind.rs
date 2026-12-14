@@ -263,6 +263,10 @@ kinds! {
     SUBTITLES = "subtitles",
     /// The household's subtitle languages, by name alone.
     SUBTITLE_LANGUAGES = "subtitle-languages",
+    /// Cross-seeding, and what a cross-seed command did with it.
+    CROSS_SEED = "cross-seed",
+    /// Announce-driven grabbing, and what an announce command did with it.
+    ANNOUNCE = "announce",
     /// Each automation the stack runs, with whether it works.
     AUTOMATIONS = "automations",
     /// Where one item is in the pipeline.

@@ -3,7 +3,8 @@
 //!
 //! The applications it searches for, each named by the media it files; the sources it
 //! searches and how hard they are used; the aggregators a curator that pulls rather than
-//! being pushed to reads from it; and the challenge solvers it fetches through.
+//! being pushed to reads from it; the challenge solvers it fetches through; and each
+//! indexer's torznab feed, which a cross-seed tool is handed.
 //!
 //! `indexer.pull` beside it is a facet, asked of every curator that speaks it: where it
 //! pulls its indexers from, each aggregator named in its native API.
@@ -14,9 +15,9 @@
 use std::time::{Duration, SystemTime};
 
 use lemonfiber_ports::service::{
-    Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind, IndexerUse,
-    Indexers, KnownAggregator, KnownSolver, Protocol, PullsIndexers, RegisteredApplication, Solved,
-    SolverAt, Solvers, Solving,
+    Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind, Feeding,
+    IndexerUse, Indexers, KnownAggregator, KnownSolver, Protocol, PullsIndexers,
+    RegisteredApplication, Solved, SolverAt, Solvers, Solving, TorznabFeed,
 };
 
 use super::{AGGREGATOR, AGGREGATOR_PORT, AGGREGATOR_PROTOCOL, NAMED};
@@ -177,6 +178,10 @@ crate::contract! {
                     tag: SOLVER_TAG.to_owned(),
                 },
             };
+        }
+        impl Feeding {
+            /// Each enabled indexer's torznab feed, on the stack's network.
+            fn feeds() -> Vec<TorznabFeed> where since = 2, asks = Asked {};
         }
     }
 }

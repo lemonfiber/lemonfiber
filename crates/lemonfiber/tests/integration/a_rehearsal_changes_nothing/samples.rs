@@ -8,6 +8,7 @@ use lemonfiber_core::app::{
     QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
     Tracing, Viewing, Waiting,
 };
+use lemonfiber_core::app::{AnnounceAction, Automating, CrossSeedAction};
 use lemonfiber_core::companion;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::doctor::Narrowing;
@@ -250,7 +251,15 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
         ("boot", Command::Boot),
         ("watcher", Command::Watcher),
         ("copying", Command::Copying),
-        ("automations", Command::Automations),
+        ("automations", Command::Automations(Automating::List)),
+        (
+            "cross-seed",
+            Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
+        ),
+        (
+            "announce",
+            Command::Automations(Automating::Announce(AnnounceAction::Reload)),
+        ),
         ("queue", Command::Queue(Queueing::Heal)),
         (
             "front-door",

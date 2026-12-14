@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::{
-    Constant, Fields, Mount, Network, Posture, Publish, SecretOf, Setting, Shape, UrlOf, UserMode,
-    Value,
+    Constant, Fields, Mount, Network, Posture, Publish, Rehearsal, SecretOf, Setting, Shape, UrlOf,
+    UserMode, Value,
 };
 
 use super::super::super::installed::{Installed, Placed};
@@ -142,6 +142,55 @@ fn an_adapter_shares_the_whole_configuration_directory_of_the_service_it_fronts(
     assert_eq!(
         sharing(Some("komga-server"), "/data/upstream"),
         ["./data:/data", "./config/komga:/config"]
+    );
+}
+
+#[test]
+fn an_adapter_configures_its_rehearsal_through_the_siblings_whole_configuration_directory() {
+    let rehearsing = |shares: Option<&str>, at: &str| {
+        let mut placed = with(Fields {
+            shares_config: shares.map(str::to_owned),
+            rehearsal: Some(Rehearsal {
+                service: "komga-rehearsal".to_owned(),
+                at: at.to_owned(),
+            }),
+            ..Fields::default()
+        });
+        placed.fronts = Some("komga-server".to_owned());
+        strings(&entry_of(&document(placed)), "volumes")
+    };
+    assert_eq!(
+        rehearsing(Some("/upstream"), "/rehearsal"),
+        [
+            "./data:/data",
+            "./config/komga:/config",
+            "./config/komga-server:/upstream",
+            "./config/komga-rehearsal:/rehearsal",
+        ]
+    );
+    assert_eq!(
+        rehearsing(None, "/rehearsal"),
+        ["./data:/data", "./config/komga:/config"]
+    );
+    assert_eq!(
+        rehearsing(Some("/upstream"), "/data/rehearsal"),
+        [
+            "./data:/data",
+            "./config/komga:/config",
+            "./config/komga-server:/upstream",
+        ]
+    );
+}
+
+#[test]
+fn the_data_root_is_mounted_read_only_where_a_service_asks() {
+    let entry = entry_of(&document(with(Fields {
+        data_ro: true,
+        ..Fields::default()
+    })));
+    assert_eq!(
+        strings(&entry, "volumes"),
+        ["./data:/data:ro", "./config/komga:/config"]
     );
 }
 

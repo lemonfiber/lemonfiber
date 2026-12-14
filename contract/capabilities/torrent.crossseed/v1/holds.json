@@ -1,0 +1,16 @@
+{
+  "capability": "torrent.crossseed",
+  "holds": [
+    {
+      "carried": false,
+      "kind": "decisions",
+      "said": "Its record of the matches it decided"
+    },
+    {
+      "carried": false,
+      "kind": "exclusions",
+      "said": "The exclusions set by hand"
+    }
+  ],
+  "major": 1
+}

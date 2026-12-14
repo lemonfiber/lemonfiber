@@ -308,6 +308,30 @@ fn an_adapter_sharing_its_upstreams_configuration_is_stated_with_where() {
     );
 }
 
+#[test]
+fn an_adapter_configuring_a_rehearsal_is_stated_with_where_it_writes_both() {
+    let mut adapter = crate::test_support::a_placed("seeding", &["torrent.crossseed"], None);
+    adapter.fronts = Some("seeding-upstream".to_owned());
+    adapter.fields.shares_config = Some("/upstream".to_owned());
+    adapter.fields.rehearsal = Some(lemonfiber_manifest::container::Rehearsal {
+        service: "seeding-rehearsal".to_owned(),
+        at: "/rehearsal".to_owned(),
+    });
+    let installed = crate::test_support::an_installed("seeding", vec![adapter]);
+    let stated = |upstream: &str, at: &str| super::Sharing {
+        adapter: "seeding".to_owned(),
+        upstream: upstream.to_owned(),
+        at: at.to_owned(),
+    };
+    assert_eq!(
+        super::sharing(&installed),
+        vec![
+            stated("seeding-upstream", "/upstream"),
+            stated("seeding-rehearsal", "/rehearsal"),
+        ]
+    );
+}
+
 /// One placeholder naming `secret` in `form`.
 fn placeholder(secret: &str, form: Form) -> Placeholding {
     Placeholding {

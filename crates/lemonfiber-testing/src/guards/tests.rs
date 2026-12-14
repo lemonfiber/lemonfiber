@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::{invite::decline, request::gate};
-use lemonfiber_contract::wire;
 use lemonfiber_core::ports::docker::{Engine, LogQuery};
 use lemonfiber_core::ports::http::{Http, Method, Request};
 use lemonfiber_core::ports::service::{
@@ -14,8 +13,8 @@ use lemonfiber_fixtures::support::Reporting;
 use super::super::adapted::KEY;
 use super::super::context::{a_context, unguarded_embedded, unguarded_stack};
 use super::{
-    both_installed, moved, responded, with_decline, with_gate, Decline, Gate, Serving, BOTH,
-    DECLINE, GATE, PAGE,
+    both_installed, moved, with_decline, with_gate, Decline, Gate, Serving, BOTH, DECLINE, GATE,
+    PAGE,
 };
 
 /// A route to the media server under `path`, admitting `tokens`.
@@ -233,23 +232,6 @@ async fn a_guard_asked_without_its_key_is_refused_unheard() {
         .send(&unkeyed(decline::CAPABILITY, decline::MAJOR, "page"))
         .await;
     assert_eq!(answered.ok().map(|answer| answer.status), Some(401));
-}
-
-#[test]
-fn what_a_guard_served_crosses_the_wire_as_its_contract_says() {
-    let json = responded(Ok(wire::Answer::Json(b"[]".to_vec())));
-    assert_eq!((json.status, json.body.as_str()), (200, "[]"));
-    let reset = responded(Ok(wire::Answer::Reset));
-    assert_eq!((reset.status, reset.body.as_str()), (wire::RESET, ""));
-    let refused = responded(Err(wire::Refusal::new(
-        wire::Kind::Refused,
-        "no".to_owned(),
-    )));
-    assert_eq!(refused.status, wire::Kind::Refused.status());
-    assert_eq!(
-        refused.headers,
-        vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())]
-    );
 }
 
 #[tokio::test]

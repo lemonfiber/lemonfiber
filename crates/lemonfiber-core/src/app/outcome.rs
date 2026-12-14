@@ -141,6 +141,10 @@ outcomes! {
     Quality(QualityReport) => QUALITY [rehearsed],
     /// The subtitle finder, and what a subtitles command did with it.
     Subtitles(crate::model::SubtitlesReport) => SUBTITLES [rehearsed],
+    /// Cross-seeding, and what a cross-seed command did with it.
+    CrossSeed(crate::model::CrossSeedReport) => CROSS_SEED [rehearsed],
+    /// Announce-driven grabbing, and what an announce command did with it.
+    Announce(crate::model::AnnounceReport) => ANNOUNCE [rehearsed],
     /// The household's subtitle languages, by name alone.
     SubtitleLanguages(crate::model::SubtitleLanguagesReport) => SUBTITLE_LANGUAGES,
     /// What the operator is told about, and what changing it came to.

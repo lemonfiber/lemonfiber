@@ -1,0 +1,16 @@
+{
+  "capability": "release.announce",
+  "major": 1,
+  "cases": [
+    {"asked":{},"case":"refuses-without-the-key","expect":{"status":[401]},"keyed":false,"live":true,"operation":"channels","since":0},
+    {"asked":{},"case":"channels-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"channels","since":0},
+    {"asked":{},"case":"filters-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"filters","since":0},
+    {"asked":{},"case":"held-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"held","since":0},
+    {"asked":{},"case":"unparsed-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"unparsed","since":0},
+    {"asked":{},"case":"destinations-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"destinations","since":0},
+    {"asked":{},"case":"reload-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"reload","since":0},
+    {"asked":{"replayed":{"filter":null,"line":"New Torrent Announcement: <Movies> Name:'No.Such.Release.2026.1080p.x264' uploaded by 'nobody'","tracker":"no-such-tracker"}},"case":"replay-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"replay","since":0},
+    {"asked":{},"case":"last_matched-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"last_matched","since":0},
+    {"asked":{"given":{"destinations":[{"credential":{"user-pass":{"password":"{minted}","username":"conformance"}},"host":"conformance-torrent","media_type":null,"name":"conformance","port":8080,"protocol":"qbittorrent"}],"dry_run":true}},"case":"use_destinations-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"use_destinations","since":0}
+  ]
+}

@@ -144,6 +144,18 @@ pub struct Mount {
     pub ro: bool,
 }
 
+/// A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and
+/// where the adapter finds its whole configuration directory.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ServiceRehearsal")]
+pub struct Rehearsal {
+    /// The sibling service, by id.
+    pub service: String,
+    /// The absolute path inside the adapter its configuration directory lands at.
+    pub at: String,
+}
+
 /// How tightly the container is held.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
@@ -229,6 +241,8 @@ pub struct Container<'a> {
     pub publish: &'a [Publish],
     /// Whether it takes the data mount.
     pub takes_data: bool,
+    /// Whether it takes the data mount read-only.
+    pub data_ro: bool,
     /// Where its configuration directory lands.
     pub config_path: Option<&'a str>,
     /// Whether its configuration directory is read-only.
@@ -237,6 +251,8 @@ pub struct Container<'a> {
     pub mounts: &'a [Mount],
     /// Where the configuration directory of the service it fronts is mounted.
     pub shares_config: Option<&'a str>,
+    /// The sibling it configures as its upstream's rehearsal instance, where it names one.
+    pub rehearsal: Option<&'a Rehearsal>,
     /// The paths beneath its configuration directory it rebuilds.
     pub rebuilt: &'a [String],
     /// The service of its own plugin it stands in front of.

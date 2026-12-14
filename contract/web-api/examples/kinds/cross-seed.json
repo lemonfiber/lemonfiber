@@ -1,0 +1,53 @@
+{
+  "api_version": 1,
+  "data": {
+    "client": {
+      "state": "accepted"
+    },
+    "indexers": [
+      {
+        "credential": {
+          "state": "accepted"
+        },
+        "name": "IPTorrents"
+      }
+    ],
+    "items": [
+      {
+        "item": "Film.2024.1080p",
+        "matches": [
+          {
+            "decision": {
+              "kind": "hardlink",
+              "link": "/data/torrents/cross-seed/Film.2024.1080p",
+              "state": "added"
+            },
+            "tracker": "IPTorrents"
+          }
+        ]
+      }
+    ],
+    "pass": {
+      "dry_run": false,
+      "ended": 1800000600,
+      "indexers": [
+        {
+          "answered": {
+            "state": "answered"
+          },
+          "name": "IPTorrents"
+        }
+      ],
+      "started": 1800000000
+    },
+    "proof": {
+      "against": "a matched item searched again",
+      "state": "unproven",
+      "why": "its proof has not run"
+    },
+    "rehearsed": false,
+    "state": "unproven",
+    "tool": "cross-seed-adapter"
+  },
+  "kind": "cross-seed"
+}

@@ -2,12 +2,28 @@ use crate::app::command::{
     Asking, Diagnosing, Keeping, Linking, MigrateAction, Queueing, Settling, Tracing, Whom, Wishing,
 };
 use crate::app::setup::SetupAction;
-use crate::app::{authoring, plugins, Command, Surfacing};
+use crate::app::{authoring, plugins, Automating, Command, Surfacing};
 use crate::model::kind::{self, Kind};
+
+/// Each read of what runs beside the stack, and the kind it answers with.
+fn automating() -> [(Command, Kind); 4] {
+    [
+        (Command::Watcher, kind::WATCHER),
+        (Command::Automations(Automating::List), kind::AUTOMATIONS),
+        (
+            Command::Automations(Automating::CrossSeed(crate::app::CrossSeedAction::Show)),
+            kind::CROSS_SEED,
+        ),
+        (
+            Command::Automations(Automating::Announce(crate::app::AnnounceAction::Show)),
+            kind::ANNOUNCE,
+        ),
+    ]
+}
 
 /// Each command that only reads, and the kind it answers with.
 fn reading() -> Vec<(Command, Kind)> {
-    vec![
+    let mut reads = vec![
         (Command::Version, kind::VERSION),
         (Command::Forms, kind::FORMS),
         (
@@ -52,7 +68,6 @@ fn reading() -> Vec<(Command, Kind)> {
             kind::TRACE,
         ),
         (Command::Stuck, kind::STUCK),
-        (Command::Automations, kind::AUTOMATIONS),
         (
             Command::Subtitles(crate::app::SubtitlesAction::Languages),
             kind::SUBTITLE_LANGUAGES,
@@ -87,7 +102,6 @@ fn reading() -> Vec<(Command, Kind)> {
         (Command::Settings(Settling::Read), kind::SETTINGS),
         (Command::Playing { member: None }, kind::PLAYING),
         (Command::Boot, kind::BOOT),
-        (Command::Watcher, kind::WATCHER),
         (Command::Copying, kind::COPYING),
         (Command::Queue(Queueing::Read), kind::QUEUE),
         (
@@ -105,7 +119,9 @@ fn reading() -> Vec<(Command, Kind)> {
             }),
             kind::ASKABLE_KINDS,
         ),
-    ]
+    ];
+    reads.extend(automating());
+    reads
 }
 
 /// Each read the command line reaches the core with, and the kind it answers with.

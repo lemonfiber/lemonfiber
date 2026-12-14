@@ -1,0 +1,101 @@
+{
+  "post": {
+    "operationId": "last_matched",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "AnnounceLastMatched": {
+                  "additionalProperties": false,
+                  "description": "The most recent real line a filter matched.",
+                  "properties": {
+                    "at": {
+                      "description": "When, in whole Unix seconds.",
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "filter": {
+                      "description": "The filter that matched it.",
+                      "type": "string"
+                    },
+                    "line": {
+                      "description": "The line.",
+                      "type": "string"
+                    },
+                    "tracker": {
+                      "description": "The tracker it was announced on.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "tracker",
+                    "filter",
+                    "at"
+                  ],
+                  "type": "object"
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnnounceLastMatched"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nullable_AnnounceLastMatched"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 0
+  }
+}

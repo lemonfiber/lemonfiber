@@ -1,5 +1,6 @@
-//! An upstream started again to take up what its adapter applied, journalled as a restart
-//! of that service, its adapter asked nothing else until it says the upstream answers.
+//! An upstream started again to take up what its adapter applied, and its rehearsal sibling
+//! with it, each journalled as a restart of that service, its adapter asked nothing else
+//! until it says the upstream answers.
 
 use lemonfiber_contract::Contracted;
 
@@ -11,11 +12,13 @@ use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
 use crate::wiring::{Filler, Fillers};
 
-/// An adapter, and the upstream it fronts: the service started again where what it
-/// applied is in force only once that service restarts.
+/// An adapter, the upstream it fronts and the sibling it configures as that upstream's
+/// rehearsal: the services started again where what it applied is in force only once they
+/// restart.
 pub(super) struct Restarting {
     adapter: Contracted,
     upstream: String,
+    rehearsal: Option<String>,
 }
 
 impl Restarting {
@@ -25,6 +28,7 @@ impl Restarting {
         Self {
             adapter,
             upstream: fillers.fronted_by(asker).unwrap_or(asker).id.clone(),
+            rehearsal: asker.rehearsal.clone(),
         }
     }
 
@@ -41,7 +45,15 @@ impl Restarting {
     /// What a rehearsal of writing `ours` over `yours` says: the write, and that the
     /// upstream may restart to take it up.
     pub(super) fn would(&self, yours: Option<String>, ours: &str) -> State {
-        would(yours, ours, &self.upstream)
+        would(yours, ours, &self.started_again())
+    }
+
+    /// Every service started again, as a report names them.
+    fn started_again(&self) -> String {
+        match &self.rehearsal {
+            Some(rehearsal) => format!("{} and {rehearsal}", self.upstream),
+            None => self.upstream.clone(),
+        }
     }
 
     /// What `applied` comes to: written and in force, or in force once the upstream
@@ -51,7 +63,7 @@ impl Restarting {
             Ok(Applied::Now) => State::Wired,
             Ok(Applied::OnRestart) => match self.restarted(ctx).await {
                 Ok(()) => State::Restarted {
-                    service: self.upstream.clone(),
+                    service: self.started_again(),
                 },
                 Err(why) => State::Failed {
                     detail: format!(
@@ -65,10 +77,13 @@ impl Restarting {
         }
     }
 
-    /// The upstream started again, journalled first, and its adapter waited on until it
-    /// says the upstream answers.
+    /// The upstream and its rehearsal sibling started again, each journalled first, and its
+    /// adapter waited on until it says the upstream answers.
     pub(super) async fn restarted(&self, ctx: &Ctx) -> Result<(), String> {
         restart(ctx, &self.upstream).await?;
+        if let Some(rehearsal) = &self.rehearsal {
+            restart(ctx, rehearsal).await?;
+        }
         answering(&self.adapter).await;
         Ok(())
     }

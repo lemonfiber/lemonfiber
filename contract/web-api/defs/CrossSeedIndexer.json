@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One indexer a pass asked.",
+  "type": "object",
+  "properties": {
+    "answered": {
+      "description": "How it answered.",
+      "$ref": "IndexerAnswered.json"
+    },
+    "name": {
+      "description": "The indexer, as the tool names it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "answered"
+  ]
+}

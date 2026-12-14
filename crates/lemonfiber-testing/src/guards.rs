@@ -10,7 +10,7 @@
 use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::adapted::{Adapted, PORT};
+use super::adapted::{operation, responded, Adapted, PORT};
 use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_contract::wire;
 use lemonfiber_core::app::Ctx;
@@ -124,8 +124,8 @@ impl Serving {
     /// transport beside them otherwise.
     async fn served(&self, request: &Request) -> Result<Response, Unreachable> {
         let body = request.body.as_deref().unwrap_or_default().as_bytes();
-        let gating = Self::operation(request, gate::CAPABILITY, gate::MAJOR);
-        let declining = Self::operation(request, decline::CAPABILITY, decline::MAJOR);
+        let gating = operation(request, gate::CAPABILITY, gate::MAJOR);
+        let declining = operation(request, decline::CAPABILITY, decline::MAJOR);
         match (
             self.gate.as_ref().zip(gating),
             self.decline.as_ref().zip(declining),
@@ -165,34 +165,6 @@ impl Serving {
             });
         }
         Ok(responded(dispatched.await))
-    }
-
-    /// The operation of `capability` `request` asks, where it asks one.
-    fn operation<'r>(request: &'r Request, capability: &str, major: u32) -> Option<&'r str> {
-        let prefix = lemonfiber_contract::path(capability, major, "");
-        let at = request.url.find(&prefix)?;
-        request.url.get(at + prefix.len()..)
-    }
-}
-
-/// What a guard serving a call answers on the wire.
-fn responded(served: Result<wire::Answer, wire::Refusal>) -> Response {
-    match served {
-        Ok(wire::Answer::Json(body)) => Response {
-            status: 200,
-            headers: Vec::new(),
-            body: String::from_utf8(body).unwrap_or_default(),
-        },
-        Ok(wire::Answer::Reset) => Response {
-            status: wire::RESET,
-            headers: Vec::new(),
-            body: String::new(),
-        },
-        Err(refusal) => Response {
-            status: refusal.kind.status(),
-            headers: vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())],
-            body: serde_json::to_string(&refusal).unwrap_or_default(),
-        },
     }
 }
 

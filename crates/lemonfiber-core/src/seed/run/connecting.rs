@@ -14,7 +14,9 @@
 //! A curator speaking `library.curate` is told its download clients, one speaking
 //! `indexer.pull` its aggregator, one speaking `indexer.search` its challenge solver, and
 //! one speaking `indexer.search`, `request.intake`, `subtitles.fetch`, `quality.sync` or
-//! `archive.extract` the curators. An asker speaking
+//! `archive.extract` the curators, one speaking `torrent.crossseed` its torrent client and
+//! every indexer's feed, and one speaking `release.announce` every download client and
+//! curator it delivers to. An asker speaking
 //! none of them — one of the stack's own services, or a plugin's that declares no
 //! contract — is wired by the pass that reads what it needs, and that pass says where it
 //! cannot: the credentials it reads out of another service's in [`super::crossing`], and
@@ -29,8 +31,10 @@ use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_contract::capabilities::indexer::{proxy, pull, search};
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
+use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::capabilities::subtitles::fetch;
+use lemonfiber_contract::capabilities::torrent::crossseed;
 use lemonfiber_manifest::ApiKind;
 
 use crate::ports::media::Kind;
@@ -76,8 +80,10 @@ const ANSWERED: [&str; 5] = [USENET, TORRENT, CURATES, SEARCHES, SOLVES];
 /// Every contract an asker is paired by, each with the capability of the asks it is paired
 /// by it for: a curator is told its download clients over `library.curate`, a curator
 /// pulling its indexers its aggregator over `indexer.pull`, the indexer its challenge
-/// solver over `indexer.search`, and each of the rest the curators over its own.
-const CONTRACTED: [(&str, &str, u32); 9] = [
+/// solver over `indexer.search`, a cross-seed tool its torrent client and its indexers over
+/// `torrent.crossseed`, an announce watcher its destinations over `release.announce`, and each
+/// of the rest the curators over its own.
+const CONTRACTED: [(&str, &str, u32); 14] = [
     (USENET, curate::CAPABILITY, curate::MAJOR),
     (TORRENT, curate::CAPABILITY, curate::MAJOR),
     (SEARCHES, pull::CAPABILITY, pull::MAJOR),
@@ -87,6 +93,11 @@ const CONTRACTED: [(&str, &str, u32); 9] = [
     (CURATES, search::CAPABILITY, search::MAJOR),
     (CURATES, intake::CAPABILITY, intake::MAJOR),
     (CURATES, sync::CAPABILITY, sync::MAJOR),
+    (TORRENT, crossseed::CAPABILITY, crossseed::MAJOR),
+    (SEARCHES, crossseed::CAPABILITY, crossseed::MAJOR),
+    (USENET, announce::CAPABILITY, announce::MAJOR),
+    (TORRENT, announce::CAPABILITY, announce::MAJOR),
+    (CURATES, announce::CAPABILITY, announce::MAJOR),
 ];
 
 /// The contract the asker is paired by for an ask of `capability`: one it speaks for asks
@@ -128,6 +139,15 @@ pub(super) enum Connection {
     /// The filler, told to the indexer as a challenge solver it fetches through, under the
     /// tag that sends an indexer site through it.
     Solver,
+    /// The filler, whose every indexer's feed the asker searches.
+    Feeds,
+    /// The filler, a curator the asker delivers to in its own API, filing this media.
+    Destination {
+        /// The API it answers in.
+        protocol: Protocol,
+        /// The media it files.
+        media: String,
+    },
     /// The filler, whose completed downloads the extractor unpacks and hands back to it.
     Extraction {
         /// The media it files.
@@ -241,10 +261,22 @@ fn connection(
     asker: &Filler,
 ) -> Result<Connection, Unmade> {
     match (contract, capability, filler) {
-        (curate::CAPABILITY, USENET, ApiKind::Sabnzbd | ApiKind::Nzbget)
-        | (curate::CAPABILITY, TORRENT, ApiKind::Qbittorrent | ApiKind::Transmission) => Ok(
-            Connection::DownloadClient(Protocol(filler.name().to_owned())),
-        ),
+        (curate::CAPABILITY | announce::CAPABILITY, USENET, ApiKind::Sabnzbd | ApiKind::Nzbget)
+        | (
+            curate::CAPABILITY | crossseed::CAPABILITY | announce::CAPABILITY,
+            TORRENT,
+            ApiKind::Qbittorrent | ApiKind::Transmission,
+        ) => Ok(Connection::DownloadClient(Protocol(
+            filler.name().to_owned(),
+        ))),
+        (crossseed::CAPABILITY, SEARCHES, _) => Ok(Connection::Feeds),
+        (announce::CAPABILITY, CURATES, ApiKind::Servarr) => media
+            .first()
+            .map(|kind| Connection::Destination {
+                protocol: Protocol(filler.name().to_owned()),
+                media: kind.clone(),
+            })
+            .ok_or(Unmade::Files),
         (search::CAPABILITY, CURATES, ApiKind::Servarr) => {
             super::applications::application_kind(media)
                 .map(Connection::Application)

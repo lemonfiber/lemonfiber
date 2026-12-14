@@ -173,6 +173,26 @@ pub(super) const CHOSEN: &[Entry] = &[
         at: Paths::subtitles_fetch,
     },
     Entry {
+        accessor: "cross_seed",
+        what: "whether the torrent client turned the cross-seed tool's credential away, and \
+               the last proof",
+        why: "Since the proof last saw the torrent client take the cross-seed tool's \
+              credential, whether the client refused it, so additions stay halted until it is \
+              taken again; and what the last proof came to, so a read shows it without proving \
+              again.",
+        secret: false,
+        at: Paths::cross_seed,
+    },
+    Entry {
+        accessor: "announce",
+        what: "when each announce filter was loaded, and the last proof",
+        why: "When each of the announce watcher's filters was loaded, so a filter that has \
+              matched nothing since is told apart from one loaded a moment ago; and what the \
+              last proof came to, so a read shows it without proving again.",
+        secret: false,
+        at: Paths::announce,
+    },
+    Entry {
         accessor: "notifications",
         what: "the notification choice",
         why: "How much you asked to be told about, and the individual events you set apart from \

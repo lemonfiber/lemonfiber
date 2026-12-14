@@ -57,7 +57,7 @@ impl Needed {
     }
 
     /// Whether a service declaring `minor` for its contract reaches it.
-    fn reached_at(&self, minor: Option<u32>) -> bool {
+    pub(crate) fn reached_at(&self, minor: Option<u32>) -> bool {
         matches!((minor, self.since()), (Some(minor), Some(since)) if minor >= since)
     }
 }

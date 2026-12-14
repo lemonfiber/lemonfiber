@@ -2,16 +2,39 @@
 //!
 //! A stack runs quality-profile sync wherever a filler of `quality.sync` is settled,
 //! named by that filler's service id, and its proof is the read-back of the scores it
-//! wrote, held against each curator it reaches.
+//! wrote, held against each curator it reaches. Cross-seeding and announce-driven grabbing
+//! run wherever `torrent.crossseed` and `release.announce` are filled, each proved by its
+//! own proof, kept from when it last ran.
 
 use lemonfiber_contract::capabilities::quality::sync;
+use lemonfiber_contract::capabilities::release::announce;
+use lemonfiber_contract::capabilities::torrent::crossseed;
 
 use crate::app::{Ctx, Outcome};
-use crate::error::Problem;
+use crate::error::codes::{self, automation::NOT_RUN};
+use crate::error::{Code, Problem};
 use crate::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState, QualitySync};
 
+mod announcing;
+mod command;
+mod crossseeding;
+#[cfg(test)]
+mod fixtures;
+mod kept;
 #[cfg(test)]
 mod tests;
+
+pub use command::{AnnounceAction, Automating, CrossSeedAction};
+use kept::{Came, Proved};
+
+/// Every refusal an automation's request can be answered with.
+pub const REFUSALS: [Code; 5] = [
+    NOT_RUN,
+    codes::announce::NO_LINE,
+    codes::announce::NO_SUCH_FILTER,
+    codes::xseed::HALTED,
+    codes::xseed::CROSS_DEVICE,
+];
 
 /// What a quality sync's proof runs against where it holds no curator.
 const NO_CURATOR: &str = "the curators it holds to a preset";
@@ -46,16 +69,60 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             proof,
         });
     }
+    for (capability, kind, proof) in [
+        (
+            crossseed::CAPABILITY,
+            AutomationKind::CrossSeed,
+            crossseeding::proof as fn(&Ctx) -> Proof,
+        ),
+        (
+            announce::CAPABILITY,
+            AutomationKind::Announce,
+            announcing::proof,
+        ),
+    ] {
+        if let Some((filler, _)) = fillers.filling(capability) {
+            automations.push(Automation {
+                kind,
+                name: filler.id.clone(),
+                proof: proof(ctx),
+            });
+        }
+    }
     Ok(AutomationsReport { automations })
 }
 
-/// [`listed`], as the outcome a dispatch answers.
+/// The refusal of a command asking `automation`, which runs on `capability`, where nothing
+/// fills it.
+fn not_run(automation: &str, capability: &str) -> Box<Problem> {
+    refused(
+        NOT_RUN,
+        automation,
+        format!("nothing in this stack fills {capability}"),
+    )
+}
+
+/// The refusal `code` of a command asking `automation`, with why.
+fn refused(code: Code, automation: &str, why: String) -> Box<Problem> {
+    Box::new(
+        Problem::declared(code, format!("lemonfiber did not ask {automation}: {why}"))
+            .with_detail(why),
+    )
+}
+
+/// What `asked` asks of the automations, as the outcome a dispatch answers: [`listed`], or
+/// one automation shown, run or proved.
 ///
 /// # Errors
 ///
-/// Where the stack or the record of what is installed cannot be read.
-pub(crate) async fn answered(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
-    listed(ctx).await.map(Outcome::Automations)
+/// Where the stack or the record of what is installed cannot be read, nothing fills the
+/// automation asked for, or what it was asked is refused.
+pub(crate) async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<Problem>> {
+    match asked {
+        Automating::List => listed(ctx).await.map(Outcome::Automations),
+        Automating::CrossSeed(action) => crossseeding::answered(ctx, action).await,
+        Automating::Announce(action) => announcing::answered(ctx, action).await,
+    }
 }
 
 /// A quality sync's proof, from the read-back against each curator it holds: working

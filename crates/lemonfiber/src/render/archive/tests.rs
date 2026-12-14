@@ -318,3 +318,20 @@ fn a_machine_that_has_kept_nothing_is_told_how_to_keep_something() {
         "nothing to put back is not an invitation to put one back: {said}"
     );
 }
+
+#[test]
+fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
+    use lemonfiber_core::app::Outcome;
+    let listing = || Listing {
+        archives: Vec::new(),
+    };
+    assert_eq!(
+        super::shown(&Outcome::Archives(listing())).text(),
+        kept(&listing()).text()
+    );
+    assert!(super::shown(&Outcome::Automations(
+        lemonfiber_core::model::AutomationsReport::default()
+    ))
+    .text()
+    .is_empty());
+}

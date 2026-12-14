@@ -6,7 +6,8 @@
 use lemonfiber_core::changelog::{Notes, Record};
 use lemonfiber_core::docker::{Criticality, Service, State};
 use lemonfiber_core::model::{
-    FormReport, FormsReport, LifecycleReport, MusicChoice, PresetChoice, SupervisionReport,
+    AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, FormReport,
+    FormsReport, LifecycleReport, MusicChoice, PresetChoice, Proof, ProofState, SupervisionReport,
     TraceReport, VersionReport,
 };
 use lemonfiber_core::seed::{
@@ -307,4 +308,46 @@ pub(crate) fn drawn_under(said: &str, label: &str, text: &str) -> bool {
                     .all(|(n, row)| lines.get(at + 1 + n) == Some(&format!("  {row}").as_str()))
         })
     })
+}
+
+/// A proof that held.
+pub(crate) fn working() -> Proof {
+    Proof {
+        state: ProofState::Working,
+        checked: Some(1_800_000_000),
+        against: "a match searched again".to_owned(),
+        why: None,
+    }
+}
+
+/// Cross-seeding by `cross-seed` standing at `state`, with nothing read and no pass asked.
+pub(crate) fn crossing(state: CrossSeedState) -> CrossSeedReport {
+    CrossSeedReport {
+        state,
+        tool: "cross-seed".to_owned(),
+        proof: working(),
+        pass: None,
+        items: Vec::new(),
+        client: ClientStanding::Accepted,
+        indexers: Vec::new(),
+        searched: None,
+        rehearsed: false,
+    }
+}
+
+/// Announce-driven grabbing by `autobrr` standing at `state`, with nothing read.
+pub(crate) fn announcing(state: AnnounceState) -> AnnounceReport {
+    AnnounceReport {
+        state,
+        watcher: "autobrr".to_owned(),
+        proof: working(),
+        channels: Vec::new(),
+        filters: Vec::new(),
+        held: Vec::new(),
+        unparsed: 0,
+        destinations: Vec::new(),
+        reloaded: None,
+        replayed: None,
+        rehearsed: false,
+    }
 }

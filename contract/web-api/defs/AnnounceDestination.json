@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One download destination's credential.",
+  "type": "object",
+  "properties": {
+    "credential": {
+      "description": "Whether its credential is taken.",
+      "$ref": "CredentialTaken.json"
+    },
+    "name": {
+      "description": "The destination, as the watcher names it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "credential"
+  ]
+}

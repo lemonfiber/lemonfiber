@@ -1,0 +1,231 @@
+//! Cross-seeding and announce-driven grabbing, as `lemonfiber cross-seed` and
+//! `lemonfiber announce` say them.
+
+use lemonfiber_core::model::{
+    AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, Reloaded,
+    Replayed, Searched,
+};
+use lemonfiber_core::ports::service::{
+    AnnounceChannelState, CredentialTaken, HeldBecause, IndexerAnswered, MatchDecision,
+};
+
+use super::proved_by;
+use crate::render::news::moment;
+use crate::render::Lines;
+
+/// What an automation's proof is called where its lines say it.
+const PROOF: &str = "Its proof";
+
+/// Cross-seeding: where it stands, its proof, the last pass and what it decided, and the
+/// credentials.
+pub(super) fn cross_seed(report: &CrossSeedReport) -> Lines {
+    let mut lines = Lines::default();
+    if report.rehearsed {
+        lines.put("Rehearsal: a pass asked adds nothing.");
+    }
+    match &report.searched {
+        Some(Searched::Started) => lines.put("A pass started."),
+        Some(Searched::Busy) => lines.put("A pass is already running, so none started."),
+        Some(Searched::Unanswered { why }) => lines.put(format!("No pass started: {why}")),
+        None => {}
+    }
+    lines.put(format!(
+        "Cross-seeding by {} is {}.",
+        report.tool,
+        crossing(report.state)
+    ));
+    proved_by(&mut lines, PROOF, &report.proof);
+    match &report.client {
+        ClientStanding::Accepted => lines.put("The torrent client takes its credential."),
+        ClientStanding::Halted { why } => lines.put(format!("Additions are halted: {why}")),
+    }
+    for indexer in &report.indexers {
+        if let CredentialTaken::Refused { why } = &indexer.credential {
+            lines.put(format!(
+                "The indexer {} refuses its credential: {why}",
+                indexer.name
+            ));
+        }
+    }
+    if let Some(pass) = &report.pass {
+        let rehearsal = if pass.dry_run { "a dry run, " } else { "" };
+        match pass.ended {
+            Some(ended) => lines.put(format!(
+                "The last pass, {rehearsal}ran from {} to {}.",
+                at(pass.started),
+                at(ended)
+            )),
+            None => lines.put(format!(
+                "A pass, {rehearsal}running since {}.",
+                at(pass.started)
+            )),
+        }
+        for indexer in &pass.indexers {
+            if let IndexerAnswered::Failed { why } = &indexer.answered {
+                lines.put(format!("  {} failed: {why}", indexer.name));
+            }
+        }
+    }
+    for item in &report.items {
+        lines.put(item.item.clone());
+        for one in &item.matches {
+            lines.put(format!("  {}: {}", one.tracker, decided(&one.decision)));
+        }
+    }
+    lines
+}
+
+/// Announce-driven grabbing: where it stands, its proof, each channel, each filter, each
+/// match held and the lines left unparsed.
+pub(super) fn announce(report: &AnnounceReport) -> Lines {
+    let mut lines = Lines::default();
+    match &report.reloaded {
+        Some(Reloaded::Loaded { filters }) => {
+            lines.put(format!("Filters read again: {filters} loaded."));
+        }
+        Some(Reloaded::Unanswered { why }) => {
+            lines.put(format!("The filters were not read again: {why}"));
+        }
+        None => {}
+    }
+    if let Some(replayed) = &report.replayed {
+        lines.put(format!(
+            "The line replayed, nothing grabbed: {}",
+            replay(replayed)
+        ));
+    }
+    lines.put(format!(
+        "Announce grabbing by {} is {}.",
+        report.watcher,
+        announcing(report.state)
+    ));
+    proved_by(&mut lines, PROOF, &report.proof);
+    for channel in &report.channels {
+        let state = match channel.state {
+            AnnounceChannelState::Connected => "connected",
+            AnnounceChannelState::Disconnected => "disconnected",
+        };
+        let last = channel.last_line.map_or_else(
+            || "no line yet".to_owned(),
+            |when| format!("last line {}", at(when)),
+        );
+        lines.put(format!(
+            "{} on {} for {}: {state}, {last}",
+            channel.name, channel.network, channel.tracker
+        ));
+    }
+    for read in &report.filters {
+        let filter = &read.filter;
+        let mut said = vec![if filter.enabled {
+            "enabled"
+        } else {
+            "disabled"
+        }
+        .to_owned()];
+        if let Some(cap) = filter.cap {
+            said.push(format!(
+                "{} of {} grabs in {} s",
+                filter.grabs, cap.grabs, cap.window
+            ));
+        }
+        if filter.capped {
+            said.push("holding at its cap".to_owned());
+        }
+        if read.silent {
+            said.push("silent".to_owned());
+        }
+        lines.put(format!(
+            "Filter {} to {}: {}",
+            filter.name,
+            filter.destination,
+            said.join(", ")
+        ));
+    }
+    for held in &report.held {
+        let because = match &held.because {
+            HeldBecause::Capped => "its filter holds at its cap".to_owned(),
+            HeldBecause::Unanswered { destination, why } => {
+                format!("{destination} did not answer: {why}")
+            }
+        };
+        lines.put(format!(
+            "Held for {}: {}, {because}",
+            held.filter, held.release
+        ));
+    }
+    for destination in &report.destinations {
+        if let CredentialTaken::Refused { why } = &destination.credential {
+            lines.put(format!(
+                "{} refuses its credential: {why}",
+                destination.name
+            ));
+        }
+    }
+    if report.unparsed > 0 {
+        lines.put(format!("{} lines left unparsed.", report.unparsed));
+    }
+    lines
+}
+
+/// An instant in whole Unix seconds, as a moment; the epoch where it is before it.
+fn at(seconds: i64) -> String {
+    moment(u64::try_from(seconds).unwrap_or_default())
+}
+
+/// What one match was decided as, in words.
+fn decided(decision: &MatchDecision) -> String {
+    match decision {
+        MatchDecision::Added { link, .. } => format!("added, linked at {link}"),
+        MatchDecision::WouldAdd => "would add".to_owned(),
+        MatchDecision::NearMiss { difference } => format!("a near miss: {difference}"),
+        MatchDecision::Partial { missing } => format!("partial, missing {}", missing.join(", ")),
+        MatchDecision::Skipped { why } => format!("skipped: {why}"),
+        MatchDecision::Refused { source, link } => {
+            format!("refused: {source} and {link} are not on one filesystem")
+        }
+    }
+}
+
+/// A replayed line's decision, in words.
+fn replay(replayed: &Replayed) -> String {
+    match replayed {
+        Replayed::Caught { filter } => format!("caught by {filter}"),
+        Replayed::Uncaught { filters } => {
+            let each: Vec<String> = filters
+                .iter()
+                .map(|one| format!("{}: {}", one.filter, one.why))
+                .collect();
+            format!("caught by no filter ({})", each.join("; "))
+        }
+        Replayed::Unparsed => "the line could not be read".to_owned(),
+        Replayed::Unsupported { why } => format!("it cannot decide a line without grabbing: {why}"),
+        Replayed::Unanswered { why } => format!("not decided: {why}"),
+    }
+}
+
+/// Where cross-seeding stands, in words.
+const fn crossing(state: CrossSeedState) -> &'static str {
+    match state {
+        CrossSeedState::Unproven => "not proved yet",
+        CrossSeedState::Ready => "ready",
+        CrossSeedState::Searching => "searching",
+        CrossSeedState::Seeding => "seeding",
+        CrossSeedState::Degraded => "degraded",
+        CrossSeedState::NoMatch => "finding no match",
+    }
+}
+
+/// Where announce-driven grabbing stands, in words.
+const fn announcing(state: AnnounceState) -> &'static str {
+    match state {
+        AnnounceState::Unproven => "not proved yet",
+        AnnounceState::Ready => "ready",
+        AnnounceState::Watching => "watching",
+        AnnounceState::Holding => "holding at a cap",
+        AnnounceState::Degraded => "degraded",
+        AnnounceState::Disconnected => "disconnected",
+    }
+}
+
+#[cfg(test)]
+mod tests;

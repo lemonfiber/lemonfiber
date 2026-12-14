@@ -36,16 +36,19 @@ use lemonfiber::cli::{
     AlertCommand, Asked, CompanionCommand, ConfigAction, DeviceKeyCommand, DownloadsCommand,
     HostingCommand, Kept, KeyCommand, MigrateCommand, PushEndpointCommand, QualityCommand,
     QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
-    RawRemoval, RawRemoving, RawRestart, Request, SubtitlesCommand, UpdateCommand, WiringCommand,
+    RawRemoval, RawRemoving, RawRestart, SubtitlesCommand, UpdateCommand, WiringCommand,
 };
 use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
 
+mod beside;
 mod credentials;
 mod extending;
 mod notifying;
 mod people;
 mod settling;
+
+pub(crate) use beside::beside;
 
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
@@ -253,14 +256,6 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
         QualityCommand::Upgrade { confirm } => return Ok(Command::QualityUpgrade { confirm }),
     };
     Ok(Command::Quality(action))
-}
-
-/// What watches the stack from outside, or each automation running beside it.
-pub(crate) const fn beside(request: &Request) -> Command {
-    match request {
-        Request::Automations => Command::Automations,
-        _ => Command::Watcher,
-    }
 }
 
 pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
