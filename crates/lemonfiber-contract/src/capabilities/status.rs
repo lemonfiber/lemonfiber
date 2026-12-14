@@ -17,6 +17,10 @@ const EVERY: u64 = 60;
 /// How many check-ins in a row the conformance cases' heartbeat misses before it alarms.
 const RETRIES: u32 = 1;
 
+/// How long a watcher asked to make or update a monitor may take to answer: one that
+/// reads its monitors from a file it polls answers once it has read the monitor.
+pub const PROVISION_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
+
 /// The tag of the heartbeat the conformance cases provision, check in to and retire.
 fn tag() -> String {
     Covers::Job(NAMED.to_owned()).tag()
@@ -34,7 +38,7 @@ crate::contract! {
             /// Every monitor it holds.
             fn monitors() -> Vec<Monitor> where asks = Asked {};
             /// Make or update the one monitor holding a tag.
-            fn provision(refer provision: &Provision as Provision) -> Provisioned where asks = Asked {
+            fn provision(refer provision: &Provision as Provision) -> Provisioned where deadline = PROVISION_DEADLINE, asks = Asked {
                 provision: Provision {
                     tag: tag(),
                     kind: MonitorKind::Heartbeat,

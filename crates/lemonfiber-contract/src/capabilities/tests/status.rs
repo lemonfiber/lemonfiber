@@ -4,6 +4,7 @@
 use lemonfiber_ports::service::{Covers, Failure, MonitorKind, Monitoring, Provision};
 
 use super::{crosses_alike, watch};
+use crate::capabilities::status;
 
 /// A result as the script writes it down: a failure by its kind and words alone, since the
 /// service it names is the one asked rather than the one that answered.
@@ -54,5 +55,20 @@ async fn a_watcher_answers_and_is_told_through_its_contract_as_it_is_in_process(
             "retire",
             "retire"
         ]
+    );
+}
+
+#[test]
+fn a_provision_waits_for_the_watcher_to_read_the_monitor() {
+    let declared = watch::capability()
+        .operations
+        .iter()
+        .map(|operation| (operation.name, operation.bounds.deadline))
+        .filter(|(_, deadline)| *deadline != crate::client::DEADLINE)
+        .collect::<Vec<_>>();
+    assert_eq!(declared, [("provision", status::PROVISION_DEADLINE)]);
+    assert_eq!(
+        status::PROVISION_DEADLINE,
+        std::time::Duration::from_secs(45)
     );
 }
