@@ -141,6 +141,9 @@ pub struct Project {
     /// Each service taking `render` written without the host's render devices, because the
     /// engine's host answered no group owning them.
     pub unrendered: Vec<String>,
+    /// The way out of the machine each service an egress is written beside is handed, by
+    /// that service's id.
+    pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -235,6 +238,11 @@ pub fn generated(
             (id, written)
         })
         .collect();
+    let routes_out = egressing.routes(&topology, &placed, &|service| {
+        fronting
+            .as_ref()
+            .map_or(&[][..], |fronting| fronting.resolved(service))
+    });
     let taken = units.iter().any(|unit| unit.library.mounted());
     let unrendered = unrendered(&units, reading);
     let document = Document {
@@ -249,6 +257,7 @@ pub fn generated(
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
         unrendered,
+        routes_out,
     }
 }
 

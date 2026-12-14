@@ -429,6 +429,9 @@ fn undone(undo: &Undo) -> String {
         Action::Unmoved { service } => format!("left {service} on its plugin"),
         Action::Unrepinned => "left the certificate paired phones pin as it is".to_owned(),
         Action::Unsynced { curator } => format!("left {curator} as the quality sync left it"),
+        Action::Unrouted { service } => {
+            format!("left {service}'s way out of the machine as the apply handed it")
+        }
         Action::Regrab { kind, title, .. } => format!(
             "grabbed the dropped release of {} title {title} again",
             kind.media_type()

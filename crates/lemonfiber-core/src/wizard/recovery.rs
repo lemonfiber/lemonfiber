@@ -175,6 +175,9 @@ pub fn described(change: &Change) -> String {
         Kind::Repinned { .. } => crate::companion::PINNED.to_owned(),
         Kind::Ran { service, .. } => format!("the stop or start of {service}"),
         Kind::Restarted { service } => format!("the restart of {service}"),
+        Kind::RoutedOut { service, .. } => {
+            format!("the way out of the machine handed to {service}")
+        }
         Kind::MovedInPlace { service, .. } => format!("the move of {service} onto its plugin"),
         Kind::QualitySynced { curator, .. } => format!("the quality sync of {curator}"),
         Kind::Unqueued { .. } => "the drop of a stuck download".to_owned(),

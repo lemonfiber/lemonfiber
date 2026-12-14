@@ -60,6 +60,16 @@ impl Fronting {
         })
     }
 
+    /// The names the project resolves for `service` to the gate: plex.tv's, where it is the
+    /// request service and shares a network with the gate; none otherwise.
+    pub(super) fn resolved(&self, service: &str) -> &'static [&'static str] {
+        if service == self.requests && !self.networks.is_empty() {
+            &HOSTS
+        } else {
+            &[]
+        }
+    }
+
     /// `entry`, `unit`'s, with what the mode writes into it.
     pub(super) fn written(&self, unit: &Unit<'_>, entry: &mut Entry) {
         if unit.id == self.answering {

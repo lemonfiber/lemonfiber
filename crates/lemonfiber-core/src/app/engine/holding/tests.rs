@@ -8,6 +8,7 @@ fn holding_back() -> crate::project::Project {
         unfenced: vec![("solver".to_owned(), crate::fence::Unfenced::Unaddressed)],
         unegressed: vec![("seerr".to_owned(), crate::egress::Unegressed::Unaddressed)],
         unrendered: Vec::new(),
+        routes_out: std::collections::BTreeMap::new(),
     }
 }
 

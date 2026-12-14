@@ -87,3 +87,20 @@ fn a_request_service_on_no_network_shares_none_with_the_gate() {
 
     assert_eq!(fronting.map(|one| one.networks), Some(Vec::new()));
 }
+
+#[test]
+fn plex_tvs_names_resolve_to_the_gate_for_the_request_service_sharing_a_network_with_it() {
+    let sharing = Fronting {
+        answering: "fence".to_owned(),
+        networks: vec!["asking".to_owned()],
+        requests: "seerr".to_owned(),
+    };
+    let apart = Fronting {
+        networks: Vec::new(),
+        ..sharing.clone()
+    };
+
+    assert_eq!(sharing.resolved("seerr"), &super::HOSTS[..]);
+    assert!(sharing.resolved("fence").is_empty());
+    assert!(apart.resolved("seerr").is_empty());
+}

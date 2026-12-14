@@ -183,6 +183,35 @@ impl Topology {
             .then_some(DOOR_ON_MEDIA)
     }
 
+    /// Every other service `id` reaches by name within the stack: each on a network `id` is
+    /// on, and each running inside `id` or inside one of those, by id.
+    #[must_use]
+    pub fn beside(&self, id: &str) -> BTreeSet<String> {
+        let Some(Placed::On(own)) = self.placed.get(id) else {
+            return BTreeSet::new();
+        };
+        let sharing = |other: &str| {
+            other == id
+                || self
+                    .placed
+                    .get(other)
+                    .and_then(Placed::on)
+                    .is_some_and(|on| on.keys().any(|network| own.contains_key(network)))
+        };
+        self.placed
+            .iter()
+            .filter(|(other, placed)| {
+                other.as_str() != id
+                    && match placed {
+                        Placed::On(_) => sharing(other),
+                        Placed::Inside(host) => sharing(host),
+                        Placed::Nowhere => false,
+                    }
+            })
+            .map(|(other, _)| other.clone())
+            .collect()
+    }
+
     /// Where the guard asks the pass service about a pass, where the project runs one.
     #[must_use]
     pub fn pass(&self) -> Option<std::net::SocketAddr> {

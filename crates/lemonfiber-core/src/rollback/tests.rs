@@ -725,6 +725,24 @@ fn a_restart_goes_back_whole() {
 }
 
 #[test]
+fn a_route_out_goes_back_whole() {
+    let routed = Change {
+        at: Instant::from_seconds(1),
+        operation: "seed".to_owned(),
+        target: "seerr".to_owned(),
+        kind: Kind::RoutedOut {
+            service: "seerr".to_owned(),
+            previous: crate::ports::service::RouteOut::default(),
+            current: crate::ports::service::RouteOut::default(),
+        },
+    };
+    assert_eq!(
+        standing(&routed, &[], &holding(&[]), &unread).reversal,
+        Reversal::Whole
+    );
+}
+
+#[test]
 fn an_ask_goes_back_whole_only_where_the_house_held_none_of_it_before() {
     let asked = |whole| Change {
         at: Instant::from_seconds(1),

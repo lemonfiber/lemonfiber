@@ -403,6 +403,17 @@ pub enum Kind {
         /// The service.
         service: String,
     },
+    /// A service declaring egress was handed its way out of the machine, recorded by the
+    /// route it held and the one it was handed. Nothing undoes it: the next apply hands it
+    /// the route the stack comes to again.
+    RoutedOut {
+        /// The service.
+        service: String,
+        /// The route it held.
+        previous: crate::ports::service::RouteOut,
+        /// The route it was handed.
+        current: crate::ports::service::RouteOut,
+    },
     /// A service was started or stopped: a part a choice of filler took out of its form,
     /// or brought back to it.
     Ran {

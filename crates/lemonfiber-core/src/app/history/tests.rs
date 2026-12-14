@@ -151,6 +151,24 @@ fn a_replaced_certificate_reads_as_its_service() {
     );
 }
 
+/// A route out of the machine reads as handed, by the service and the route it was handed.
+#[test]
+fn a_route_out_reads_as_handed_with_the_route() {
+    assert_eq!(
+        did(&crate::journal::Kind::RoutedOut {
+            service: "seerr".to_owned(),
+            previous: crate::ports::service::RouteOut::default(),
+            current: crate::ports::service::RouteOut {
+                proxy: Some("http://seerr-egress:3128".to_owned()),
+                carried: ["api.themoviedb.org".to_owned()].into(),
+                direct: ["seerr-adapter".to_owned()].into(),
+            },
+        }),
+        "handed seerr its way out of the machine: through http://seerr-egress:3128 to \
+         api.themoviedb.org, and directly to seerr-adapter"
+    );
+}
+
 /// A replaced certificate paired phones pin reads as replaced.
 #[test]
 fn a_replaced_pinned_certificate_reads_as_replaced() {

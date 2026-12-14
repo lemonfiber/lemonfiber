@@ -62,6 +62,12 @@ fn a_key_is_left_standing_and_named() {
             "Sonarr's custom formats and scores",
         ),
         (
+            Action::Unrouted {
+                service: "seerr".to_owned(),
+            },
+            "the way out of the machine handed to seerr",
+        ),
+        (
             Action::Regrab {
                 kind: crate::ports::media::TitleKind::Tv,
                 title: 9,

@@ -63,6 +63,7 @@ use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
 mod restarting;
+mod routing_out;
 mod securing;
 mod solvers;
 mod withholding;
@@ -285,6 +286,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // like releases that happen to have none.
     wirings.extend(subtitles::seed_subtitles(ctx, &fillers).await);
     wirings.extend(quality::seed_quality(ctx, &fillers).await);
+    wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
 
     wirings.extend(
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,

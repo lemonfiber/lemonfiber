@@ -460,6 +460,14 @@ fn a_device_key_is_named_as_a_key_is() {
         "the quality sync of Sonarr"
     );
     assert_eq!(
+        described(&change(Kind::RoutedOut {
+            service: "seerr".to_owned(),
+            previous: crate::ports::service::RouteOut::default(),
+            current: crate::ports::service::RouteOut::default(),
+        })),
+        "the way out of the machine handed to seerr"
+    );
+    assert_eq!(
         described(&change(Kind::Ran {
             service: "prowlarr".to_owned(),
             running: false,

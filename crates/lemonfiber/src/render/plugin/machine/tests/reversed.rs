@@ -571,6 +571,12 @@ fn a_device_key_put_back_is_said_by_its_name() {
         "left Sonarr as the quality sync left it"
     );
     assert_eq!(
+        undone(Action::Unrouted {
+            service: "seerr".to_owned()
+        }),
+        "left seerr's way out of the machine as the apply handed it"
+    );
+    assert_eq!(
         undone(Action::Regrab {
             kind: lemonfiber_core::ports::media::TitleKind::Tv,
             title: 9,

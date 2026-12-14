@@ -49,10 +49,23 @@ pub(crate) fn ran() -> Arc<Recording> {
 /// A machine with the guard's plugin recorded and reached on loopback, keyed where
 /// `keyed`, answering as `http` does and running programs as `runner` does.
 pub(crate) fn machine(name: &str, http: Arc<Fake>, runner: Arc<Recording>, keyed: bool) -> Ctx {
+    recorded(name, guard(), GUARD, http, runner, keyed)
+}
+
+/// A machine with `plugin`, bringing `service`, recorded and reached on loopback, keyed
+/// where `keyed`, answering as `http` does and running programs as `runner` does.
+pub(crate) fn recorded(
+    name: &str,
+    plugin: Installed,
+    service: &str,
+    http: Arc<Fake>,
+    runner: Arc<Recording>,
+    keyed: bool,
+) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(name);
     let project = scratch.path().to_path_buf();
     std::mem::forget(scratch);
-    let mut ctx = crate::test_support::contracted_context(&project, GUARD, keyed)
+    let mut ctx = crate::test_support::contracted_context(&project, service, keyed)
         .over(crate::test_support::unguarded_embedded())
         .runner(runner)
         .build()
@@ -61,12 +74,12 @@ pub(crate) fn machine(name: &str, http: Arc<Fake>, runner: Arc<Recording>, keyed
     ctx.settings.env_file = Some(project.join(".env"));
     let directory = crate::app::project::directory(&ctx).unwrap_or_default();
     if keyed {
-        let key = crate::plugin::key_file(&directory, GUARD);
+        let key = crate::plugin::key_file(&directory, service);
         let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
         let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
     }
     let mut register = Register::empty();
-    let _ = register.record(guard());
+    let _ = register.record(plugin);
     let _ = std::fs::write(
         project.join(crate::config::paths::PLUGINS),
         register.to_json().unwrap_or_default(),

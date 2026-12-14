@@ -142,6 +142,7 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::PushEndpointRemoved { .. }
         | Kind::Overlaid { .. }
         | Kind::Restarted { .. }
+        | Kind::RoutedOut { .. }
         | Kind::Certified { .. }
         | Kind::Repinned { .. }
         | Kind::MovedInPlace { .. }

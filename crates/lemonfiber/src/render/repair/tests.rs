@@ -649,6 +649,21 @@ fn a_quality_sync_is_said_to_be_left_as_it_left_the_curator() {
 }
 
 #[test]
+fn a_route_out_is_said_to_be_left_as_the_apply_handed_it() {
+    let undos = vec![Undo {
+        target: "seerr".to_owned(),
+        action: Action::Unrouted {
+            service: "seerr".to_owned(),
+        },
+    }];
+    let said = reversed(&putting_back(undos, Vec::new())).text();
+    assert!(
+        said.contains("seerr's way out of the machine left as the apply handed it"),
+        "{said}"
+    );
+}
+
+#[test]
 fn a_dropped_stuck_download_is_said_to_be_grabbed_again_by_its_title() {
     let undos = vec![Undo {
         target: "sonarr".to_owned(),

@@ -115,6 +115,13 @@ impl Action {
         }
     }
 
+    /// Leave `service`'s way out of the machine as an apply handed it.
+    fn unrouted(service: &str) -> Self {
+        Self::Unrouted {
+            service: service.to_owned(),
+        }
+    }
+
     /// Leave `curator` as a quality sync left it.
     fn unsynced(curator: &str) -> Self {
         Self::Unsynced {
@@ -263,6 +270,7 @@ impl Change {
             Kind::Overlaid { path, .. } => Action::Leave { path: path.clone() },
             Kind::Ran { service, running } => Action::run(service, !running),
             Kind::Restarted { service } => Action::run(service, true),
+            Kind::RoutedOut { service, .. } => Action::unrouted(service),
             Kind::Certified { service, .. } => Action::unreplaced(service),
             Kind::Repinned { .. } => Action::Unrepinned,
             Kind::MovedInPlace { service, .. } => Action::unmoved(service),

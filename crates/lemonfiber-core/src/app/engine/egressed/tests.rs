@@ -10,6 +10,7 @@ fn project() -> Project {
         unfenced: Vec::new(),
         unegressed: vec![("seerr".to_owned(), Unegressed::Unpinned)],
         unrendered: Vec::new(),
+        routes_out: std::collections::BTreeMap::new(),
     }
 }
 

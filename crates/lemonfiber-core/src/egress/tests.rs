@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::{hosts, is_open, of, Unegressed, OPEN};
+use super::{hosts, is_open, of, said, Unegressed, OPEN};
+use crate::ports::service::RouteOut;
 
 fn host(name: &str) -> Host {
     Host {
@@ -112,4 +113,23 @@ fn each_reason_a_service_is_left_without_its_egress_names_it() {
         assert!(why.starts_with("seerr declares egress"), "{why}");
         assert!(why.contains(said), "{why}");
     }
+}
+
+#[test]
+fn a_route_is_said_by_its_proxy_and_the_hosts_reached_through_it_and_without_it() {
+    let route = RouteOut {
+        proxy: Some("http://seerr-egress:3128".to_owned()),
+        carried: ["api.themoviedb.org".to_owned()].into(),
+        direct: ["plex.tv".to_owned(), "seerr-adapter".to_owned()].into(),
+    };
+
+    assert_eq!(
+        said(&route),
+        "through http://seerr-egress:3128 to api.themoviedb.org, and directly to plex.tv, \
+         seerr-adapter"
+    );
+    assert_eq!(
+        said(&RouteOut::default()),
+        "through no proxy to no host, and directly to no host"
+    );
 }

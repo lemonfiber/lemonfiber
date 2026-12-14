@@ -105,20 +105,18 @@ pub(crate) async fn answering(adapter: &Contracted) {
         .await;
 }
 
-/// The restart of `service` written down before it is made.
-fn journalled(ctx: &Ctx, service: &str) -> Result<(), String> {
+/// `kind`, the `what` of `target`, written down before it is made.
+pub(super) fn journalled(ctx: &Ctx, target: &str, kind: Kind, what: &str) -> Result<(), String> {
     let paths = crate::app::targets::layout(ctx)
-        .ok_or_else(|| "there is nowhere to journal the restart".to_owned())?;
+        .ok_or_else(|| format!("there is nowhere to journal the {what}"))?;
     let change = Change {
         at: ctx.stamp(),
         operation: crate::seed::OPERATION.to_owned(),
-        target: service.to_owned(),
-        kind: Kind::Restarted {
-            service: service.to_owned(),
-        },
+        target: target.to_owned(),
+        kind,
     };
     crate::app::recover::journalled(&paths.journal(), &[change])
-        .map_err(|failure| format!("the restart could not be journalled: {failure}"))
+        .map_err(|failure| format!("the {what} could not be journalled: {failure}"))
 }
 
 /// Start the service `id` of the stack written to disk again, journalled first.
@@ -134,7 +132,14 @@ pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
     crate::app::project::unlinked(ctx).map_err(|refused| refused.summary)?;
-    journalled(ctx, id)?;
+    journalled(
+        ctx,
+        id,
+        Kind::Restarted {
+            service: id.to_owned(),
+        },
+        "restart",
+    )?;
     let command = build(
         &Plan::one(id, &profile),
         &ctx.settings,
