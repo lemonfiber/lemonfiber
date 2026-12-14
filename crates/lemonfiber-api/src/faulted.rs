@@ -11,7 +11,7 @@ use axum::extract::{MatchedPath, Request};
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
-use lemonfiber_core::app::{member_faults, Ctx};
+use lemonfiber_core::app::{Ctx, MemberCall};
 use lemonfiber_error::household::Words;
 
 use crate::actions::{ACTION, OFFERED};
@@ -56,10 +56,18 @@ pub(crate) fn heard(ctx: &Ctx, audience: Audience, response: &Response) {
     };
     match response.extensions().get::<Refused>() {
         Some(Refused(problem)) if Words::of(problem.code).fault => {
-            member_faults::observed(ctx, operation, Some(problem.code));
+            MemberCall {
+                operation,
+                met: Some(problem.code),
+            }
+            .observed(ctx);
         }
         None if response.status().is_success() => {
-            member_faults::observed(ctx, operation, None);
+            MemberCall {
+                operation,
+                met: None,
+            }
+            .observed(ctx);
         }
         Some(_) | None => {}
     }

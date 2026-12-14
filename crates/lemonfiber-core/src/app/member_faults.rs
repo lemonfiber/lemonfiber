@@ -23,27 +23,38 @@ pub fn check(operation: &str) -> String {
     format!("{KIND}.{operation}")
 }
 
-/// Put how a household member's call of `operation` went into the conditions: raised
-/// where it met the fault of the stack `met` names by its code, cleared where it
-/// succeeded, and written only where that changed what the store holds.
-pub fn observed(ctx: &Ctx, operation: &str, met: Option<Code>) {
-    if ctx.dry_run {
-        return;
-    }
-    let fault = met.map(|code| {
-        Fault::new(
-            KIND,
-            Severity::Warning,
-            &format!("A household member's {operation} failed with {code}"),
-            MEANING,
-            REMEDY,
-        )
-    });
-    let mut conditions = super::conditions::load(ctx);
-    let found = conditions.clone();
-    conditions.observe(&check(operation), fault.as_ref(), ctx.stamp());
-    if conditions != found {
-        super::conditions::save(ctx, &conditions);
+/// How a household member's call of one operation went.
+pub struct MemberCall<'a> {
+    /// The operation, as the surface routes it.
+    pub operation: &'a str,
+    /// The code of the fault of the stack it met; none where it succeeded.
+    pub met: Option<Code>,
+}
+
+impl MemberCall<'_> {
+    /// Put this call into the conditions: raised where it met a fault of the stack,
+    /// cleared where it succeeded, and written only where that changed what the store
+    /// holds.
+    pub fn observed(&self, ctx: &Ctx) {
+        if ctx.dry_run {
+            return;
+        }
+        let operation = self.operation;
+        let fault = self.met.map(|code| {
+            Fault::new(
+                KIND,
+                Severity::Warning,
+                &format!("A household member's {operation} failed with {code}"),
+                MEANING,
+                REMEDY,
+            )
+        });
+        let mut conditions = super::conditions::load(ctx);
+        let found = conditions.clone();
+        conditions.observe(&check(operation), fault.as_ref(), ctx.stamp());
+        if conditions != found {
+            super::conditions::save(ctx, &conditions);
+        }
     }
 }
 

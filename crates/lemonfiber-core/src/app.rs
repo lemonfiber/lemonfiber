@@ -121,6 +121,7 @@ pub use command::{
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
+pub use member_faults::MemberCall;
 pub use outcome::Outcome;
 pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;

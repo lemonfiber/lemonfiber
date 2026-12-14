@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 
-use super::{check, observed, KIND};
+use super::{check, MemberCall, KIND};
 use crate::alert::{Digest, Outbox};
 use crate::app::conditions::load;
 use crate::app::fixtures::{ctx_at, scratch};
@@ -10,6 +10,11 @@ use crate::error::codes::play::{DOOR_UNREADY, MISNAMED};
 use crate::health::Reach;
 use crate::notify::run::notify;
 use crate::notify::{Channel, Undelivered};
+
+/// A member's call of `operation`, meeting the fault `met` names, put into the conditions.
+fn observed(ctx: &crate::app::Ctx, operation: &str, met: Option<crate::error::Code>) {
+    MemberCall { operation, met }.observed(ctx);
+}
 
 /// The operation the cases are a member's calls of.
 const TITLE: &str = "GET /api/held/{id}";

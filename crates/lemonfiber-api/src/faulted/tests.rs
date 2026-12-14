@@ -1,7 +1,6 @@
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
-use axum::routing::get;
 use axum::Router;
 use lemonfiber_core::app::{conditions, member_faults, Ctx};
 use lemonfiber_core::config::Settings;
@@ -12,6 +11,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{heard, named, operation, Operation};
 use crate::actions::{ACTION, OFFERED};
+use crate::routing::Serves;
 use crate::spoken::{for_audience, refused, Audience};
 
 /// The route a member's cases are called at.
@@ -191,8 +191,9 @@ fn a_member_answered_neither_success_nor_refusal_clears_nothing() {
 
 #[tokio::test]
 async fn a_routed_call_carries_the_operation_it_was_routed_as() {
-    let router = Router::new()
-        .route(TITLE, get(|| async { StatusCode::OK }))
+    let router: Router = Serves::new()
+        .get(TITLE, || async { StatusCode::OK }, &[])
+        .with_state(())
         .route_layer(axum::middleware::from_fn(named));
     let request = axum::http::Request::get(ASKED)
         .body(Body::empty())
