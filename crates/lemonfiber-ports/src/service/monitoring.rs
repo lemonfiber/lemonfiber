@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 
 use super::{Failure, Statuses};
+use crate::instant::Instant;
 
 /// What every tag lemonfiber gives a monitor begins with.
 pub const TAG_PREFIX: &str = "lemonfiber:";
@@ -56,9 +57,8 @@ pub struct Beat {
     pub every_s: u64,
     /// The seconds past its interval it waits before it alarms.
     pub grace_s: u64,
-    /// When it last checked in, in seconds since the Unix epoch, or nothing where it never
-    /// has.
-    pub last_check_in: Option<u64>,
+    /// When it last checked in, or nothing where it never has.
+    pub last_check_in: Option<Instant>,
 }
 
 /// One monitor the watcher holds.
@@ -83,11 +83,10 @@ pub struct Monitor {
     pub heartbeat: Option<Beat>,
     /// What it last found.
     pub state: MonitorState,
-    /// Since when, in seconds since the Unix epoch.
-    pub since: u64,
-    /// When it last took a reading, in seconds since the Unix epoch, or nothing where it
-    /// never has.
-    pub last_reading: Option<u64>,
+    /// Since when.
+    pub since: Instant,
+    /// When it last took a reading, or nothing where it never has.
+    pub last_reading: Option<Instant>,
 }
 
 /// Whether the watcher answers, and why not where it does not.

@@ -11,7 +11,7 @@
     },
     {
       "path": "status.watch/v1/operations/monitors.json",
-      "sha256": "0938d22ebe084daaa62e24485d30733d49ddf4ab3c71c53b6b40f051a588a20c"
+      "sha256": "5db4d7fc90f589756691e6a6caf73e7f918326766f19a670960bb1daab76f248"
     },
     {
       "path": "status.watch/v1/operations/provision.json",

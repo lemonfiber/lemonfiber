@@ -38,13 +38,15 @@
                       "type": "integer"
                     },
                     "last_check_in": {
-                      "description": "When it last checked in, in seconds since the Unix epoch, or nothing where it never\nhas.",
-                      "format": "uint64",
-                      "minimum": 0,
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it last checked in, or nothing where it never has."
                     }
                   },
                   "required": [
@@ -52,6 +54,12 @@
                     "grace_s"
                   ],
                   "type": "object"
+                },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 "Monitor": {
                   "additionalProperties": false,
@@ -81,23 +89,23 @@
                       "description": "How it checks."
                     },
                     "last_reading": {
-                      "description": "When it last took a reading, in seconds since the Unix epoch, or nothing where it\nnever has.",
-                      "format": "uint64",
-                      "minimum": 0,
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it last took a reading, or nothing where it never has."
                     },
                     "name": {
                       "description": "Its own name in the watcher.",
                       "type": "string"
                     },
                     "since": {
-                      "description": "Since when, in seconds since the Unix epoch.",
-                      "format": "uint64",
-                      "minimum": 0,
-                      "type": "integer"
+                      "$ref": "#/$defs/Instant",
+                      "description": "Since when."
                     },
                     "state": {
                       "$ref": "#/$defs/MonitorState",

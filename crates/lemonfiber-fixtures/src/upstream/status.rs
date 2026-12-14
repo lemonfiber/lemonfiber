@@ -5,6 +5,7 @@ use lemonfiber_ports::service::{
     Beat, Covers, Failure, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision,
     Provisioned, Reach,
 };
+use lemonfiber_ports::Instant;
 
 use super::Upstream;
 
@@ -30,10 +31,10 @@ impl Monitoring for Upstream {
                 heartbeat: Some(Beat {
                     every_s: 60,
                     grace_s: 30,
-                    last_check_in: Some(1_799_000_000),
+                    last_check_in: Some(Instant::from_seconds(1_799_000_000)),
                 }),
                 state: MonitorState::Pending,
-                since: 1_799_000_060,
+                since: Instant::from_seconds(1_799_000_060),
                 last_reading: None,
             },
             Monitor {
@@ -45,8 +46,8 @@ impl Monitoring for Upstream {
                 active: false,
                 heartbeat: None,
                 state: MonitorState::Paused,
-                since: 1_799_000_000,
-                last_reading: Some(1_799_000_000),
+                since: Instant::from_seconds(1_799_000_000),
+                last_reading: Some(Instant::from_seconds(1_799_000_000)),
             },
         ])
     }
