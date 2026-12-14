@@ -60,16 +60,6 @@ impl Fronting {
         })
     }
 
-    /// The names the project resolves for `service` to the gate: plex.tv's, where it is the
-    /// request service and shares a network with the gate; none otherwise.
-    pub(super) fn resolved(&self, service: &str) -> &'static [&'static str] {
-        if service == self.requests && !self.networks.is_empty() {
-            &HOSTS
-        } else {
-            &[]
-        }
-    }
-
     /// `entry`, `unit`'s, with what the mode writes into it.
     pub(super) fn written(&self, unit: &Unit<'_>, entry: &mut Entry) {
         if unit.id == self.answering {
@@ -81,6 +71,15 @@ impl Fronting {
             let config = unit.config_path.unwrap_or_default().trim_end_matches('/');
             entry.hold(crate::plex_link::TRUSTED, &format!("{config}/{AUTHORITY}"));
         }
+    }
+}
+
+/// The names the project resolves for `service` to the gate `fronting` writes: plex.tv's,
+/// where it is the request service and shares a network with the gate; none otherwise.
+pub(super) fn resolved(fronting: Option<&Fronting>, service: &str) -> &'static [&'static str] {
+    match fronting {
+        Some(fronting) if service == fronting.requests && !fronting.networks.is_empty() => &HOSTS,
+        _ => &[],
     }
 }
 

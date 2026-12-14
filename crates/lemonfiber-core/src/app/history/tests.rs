@@ -151,9 +151,9 @@ fn a_replaced_certificate_reads_as_its_service() {
     );
 }
 
-/// A route out of the machine reads as handed, by the service and the route it was handed.
+/// A route out of the machine reads as handed, by the service it was handed to.
 #[test]
-fn a_route_out_reads_as_handed_with_the_route() {
+fn a_route_out_reads_as_handed_by_its_service() {
     assert_eq!(
         did(&crate::journal::Kind::RoutedOut {
             service: "seerr".to_owned(),
@@ -164,8 +164,7 @@ fn a_route_out_reads_as_handed_with_the_route() {
                 direct: ["seerr-adapter".to_owned()].into(),
             },
         }),
-        "handed seerr its way out of the machine: through http://seerr-egress:3128 to \
-         api.themoviedb.org, and directly to seerr-adapter"
+        "handed seerr its way out of the machine"
     );
 }
 

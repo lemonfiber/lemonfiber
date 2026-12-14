@@ -115,6 +115,14 @@ impl Action {
         }
     }
 
+    /// Put `previous` back where this run moved it to `current`.
+    fn repin(previous: &str, current: &str) -> Self {
+        Self::Repin {
+            previous: previous.to_owned(),
+            current: current.to_owned(),
+        }
+    }
+
     /// Leave `service`'s way out of the machine as an apply handed it.
     fn unrouted(service: &str) -> Self {
         Self::Unrouted {
@@ -216,10 +224,7 @@ impl Change {
             Kind::Moved { from, to } => Action::move_back(from, to),
             Kind::Pinned {
                 previous, current, ..
-            } => Action::Repin {
-                previous: previous.clone(),
-                current: current.clone(),
-            },
+            } => Action::repin(previous, current),
             Kind::Configured {
                 resource,
                 id,

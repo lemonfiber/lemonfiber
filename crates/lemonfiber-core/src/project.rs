@@ -238,11 +238,7 @@ pub fn generated(
             (id, written)
         })
         .collect();
-    let routes_out = egressing.routes(&topology, &placed, &|service| {
-        fronting
-            .as_ref()
-            .map_or(&[][..], |fronting| fronting.resolved(service))
-    });
+    let resolved = |id: &str| fronting::resolved(fronting.as_ref(), id);
     let taken = units.iter().any(|unit| unit.library.mounted());
     let unrendered = unrendered(&units, reading);
     let document = Document {
@@ -253,11 +249,11 @@ pub fn generated(
     };
     Project {
         text: document::yaml(&document),
+        routes_out: egressing.routes(&topology, &placed, &resolved),
         topology,
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
         unrendered,
-        routes_out,
     }
 }
 
