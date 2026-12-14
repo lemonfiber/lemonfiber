@@ -4,7 +4,7 @@ use ring::agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, ECDH_P256};
 use ring::rand::{self, SystemRandom};
 use ring::{aead, hkdf};
 
-use super::{composed, readable, sealed, Long, Parties};
+use super::{composed, readable, sealed, Long, Parties, LAST_RECORD};
 
 /// Base64url, read for a test.
 fn read(written: &str) -> Vec<u8> {
@@ -55,10 +55,44 @@ fn derived(salt: &[u8], keying: &[u8], info: &[u8], long: usize) -> Vec<u8> {
     out
 }
 
-/// A phone holding the keys reads what was sealed to them, and it says only that there is
-/// something to say.
+/// What a phone holding `phone`, whose public half is `public`, and `secret` reads of
+/// `coded`, where it opens and ends its last record as the coding has it.
+pub(in crate::push) fn opened(
+    phone: EphemeralPrivateKey,
+    public: &[u8],
+    secret: &[u8],
+    coded: &[u8],
+) -> Option<Vec<u8>> {
+    let salt = coded.get(..16)?;
+    let ours = coded.get(21..86)?;
+    let shared = agreement::agree_ephemeral(
+        phone,
+        &UnparsedPublicKey::new(&ECDH_P256, ours),
+        <[u8]>::to_vec,
+    )
+    .ok()?;
+    let info = [b"WebPush: info\0".as_slice(), public, ours].concat();
+    let keying = derived(secret, &shared, &info, 32);
+    let key = derived(salt, &keying, b"Content-Encoding: aes128gcm\0", 16);
+    let nonce: [u8; 12] = derived(salt, &keying, b"Content-Encoding: nonce\0", 12)
+        .try_into()
+        .ok()?;
+    let mut body = coded.get(86..)?.to_vec();
+    let opening = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_128_GCM, &key).ok()?);
+    let opened = opening
+        .open_in_place(
+            aead::Nonce::assume_unique_for_key(nonce),
+            aead::Aad::empty(),
+            &mut body,
+        )
+        .ok()?;
+    let (&last, message) = opened.split_last()?;
+    (last == LAST_RECORD).then(|| message.to_vec())
+}
+
+/// A phone holding the keys reads exactly what was sealed to them.
 #[test]
-fn a_phone_reads_what_was_sealed_to_it_and_it_says_only_to_wake() {
+fn a_phone_reads_exactly_what_was_sealed_to_it() {
     let random = SystemRandom::new();
     let phone = EphemeralPrivateKey::generate(&ECDH_P256, &random);
     let public = phone
@@ -72,35 +106,12 @@ fn a_phone_reads_what_was_sealed_to_it_and_it_says_only_to_wake() {
     let secret = rand::generate::<[u8; 16]>(&random)
         .map(rand::Random::expose)
         .unwrap_or_default();
-    let coded = sealed(public.as_ref(), &secret, "w-1").unwrap_or_default();
+    let message = b"{\"id\":\"w-1\",\"wake\":true}";
+    let coded = sealed(public.as_ref(), &secret, message).unwrap_or_default();
 
-    let salt = coded.get(..16).unwrap_or_default();
-    let ours = coded.get(21..86).unwrap_or_default();
-    let shared =
-        agreement::agree_ephemeral(phone, &UnparsedPublicKey::new(&ECDH_P256, ours), |shared| {
-            shared.to_vec()
-        })
-        .unwrap_or_default();
-    let info = [b"WebPush: info\0".as_slice(), public.as_ref(), ours].concat();
-    let keying = derived(&secret, &shared, &info, 32);
-    let key = derived(salt, &keying, b"Content-Encoding: aes128gcm\0", 16);
-    let nonce: [u8; 12] = derived(salt, &keying, b"Content-Encoding: nonce\0", 12)
-        .try_into()
-        .unwrap_or_default();
-    let mut body = coded.get(86..).unwrap_or_default().to_vec();
-    let opening = aead::UnboundKey::new(&aead::AES_128_GCM, &key).map(aead::LessSafeKey::new);
-    let opened = opening.and_then(|opening| {
-        opening
-            .open_in_place(
-                aead::Nonce::assume_unique_for_key(nonce),
-                aead::Aad::empty(),
-                &mut body,
-            )
-            .map(|opened| opened.to_vec())
-    });
     assert_eq!(
-        opened.ok(),
-        Some([b"{\"id\":\"w-1\",\"wake\":true}".as_slice(), &[2]].concat())
+        opened(phone, public.as_ref(), &secret, &coded),
+        Some(message.to_vec())
     );
 }
 

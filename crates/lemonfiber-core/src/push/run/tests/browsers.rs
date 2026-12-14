@@ -3,14 +3,20 @@
 
 use std::sync::Arc;
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine as _;
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_fixtures::ports::Stopped;
+use ring::agreement::{EphemeralPrivateKey, ECDH_P256};
+use ring::rand::SystemRandom;
 
 use super::{alert, machine, messages, owed, refused, registering, soon};
 use crate::alert::Moment;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::push::{BROWSER_PUSH_OFF, NO_WAKE_TO_READ, PUSH_NOT_HTTPS};
+use crate::model::DeliveryOutcome;
 use crate::push::run::{asked, Asked, Waking, HELD_FOR};
+use crate::push::sealing::tests::opened;
 
 /// Where a browser's vendor wakes it.
 const A_BROWSER: &str = "https://fcm.googleapis.com/fcm/send/a-browser";
@@ -227,5 +233,74 @@ async fn a_members_own_browser_is_told_only_that_something_is_ready_in_the_house
             .err()
             .map(|problem| problem.code),
         Some(NO_WAKE_TO_READ)
+    );
+}
+
+/// A browser the operator registers from the console under a name they typed is sent that
+/// name sealed beside the wake's id, and its worker confirms the wake under it.
+#[tokio::test]
+async fn a_browser_registered_from_the_console_under_a_typed_name_has_its_wake_confirmed() {
+    let (ctx, distributor) = browsing("push-wake-typed", true);
+    let browser = EphemeralPrivateKey::generate(&ECDH_P256, &SystemRandom::new());
+    let public = browser
+        .as_ref()
+        .ok()
+        .and_then(|browser| browser.compute_public_key().ok());
+    let (Ok(browser), Some(public)) = (browser, public) else {
+        unreachable!("a browser's key is made");
+    };
+    let typed = "kitchen-laptop";
+    let registered = asked(
+        &ctx,
+        Asked::Register {
+            name: typed.to_owned(),
+            endpoint: A_BROWSER.to_owned(),
+            p256dh: URL_SAFE_NO_PAD.encode(public.as_ref()),
+            auth: a_phone_secret(),
+            owner: None,
+        },
+    );
+    assert!(registered.is_ok(), "{registered:?}");
+    let ctx = Arc::new(ctx);
+    let waking = Waking::default();
+    waking.owing(&ctx, &[]);
+    waking.owing(&ctx, &[alert("service.sonarr", Moment::Onset)]);
+    assert!(soon(|| messages(&distributor) == 1 && sent(&ctx).len() == 1).await);
+
+    let secret = URL_SAFE_NO_PAD.decode(a_phone_secret()).unwrap_or_default();
+    let wake = distributor
+        .octets()
+        .pop()
+        .and_then(|(_, coded)| opened(browser, public.as_ref(), &secret, &coded))
+        .and_then(|opened| serde_json::from_slice::<serde_json::Value>(&opened).ok());
+    let id = sent(&ctx).pop().unwrap_or_default();
+    assert_eq!(
+        wake,
+        Some(serde_json::json!({ "wake": true, "id": id, "name": typed }))
+    );
+    let name = wake
+        .as_ref()
+        .and_then(|wake| wake.get("name"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+
+    let confirmed = asked(
+        &ctx,
+        Asked::Woken {
+            name: name.to_owned(),
+            id,
+            owner: None,
+        },
+    );
+    assert!(confirmed.is_ok(), "{confirmed:?}");
+    let kept = super::super::at(&ctx).and_then(|path| super::super::read(&path).ok());
+    assert!(
+        kept.is_some_and(|kept| kept.endpoints.iter().any(|one| one.name == typed
+            && one.proven.is_some()
+            && one
+                .last
+                .as_ref()
+                .is_some_and(|last| last.outcome == DeliveryOutcome::Confirmed))),
+        "the endpoint {typed} is proven by its own confirmation"
     );
 }
