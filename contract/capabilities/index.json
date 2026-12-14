@@ -226,7 +226,7 @@
       ],
       "openapi": "status.watch/v1/openapi.json",
       "operations": 5,
-      "sha256": "6eac2bd5182a2adddb3b684fa72dd75c86b5a718add2fec60effc444219b5c70"
+      "sha256": "5ea2160fb57e1590ccc047f21146be62a9d8002e9e7bc35675f55f14547e23d0"
     },
     {
       "capability": "torrent.crossseed",
