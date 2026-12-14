@@ -226,7 +226,7 @@
       ],
       "openapi": "status.watch/v1/openapi.json",
       "operations": 5,
-      "sha256": "072d73f642da9e2c7a64739e06a81317c1c91cd794bc7c020d88546945058055"
+      "sha256": "6eac2bd5182a2adddb3b684fa72dd75c86b5a718add2fec60effc444219b5c70"
     },
     {
       "capability": "music.curate",
