@@ -433,6 +433,7 @@
       "settled": "examples/kinds/settled.json",
       "setup": "examples/kinds/setup.json",
       "sign-in-code": "examples/kinds/sign-in-code.json",
+      "signed-out": "examples/kinds/signed-out.json",
       "space": "examples/kinds/space.json",
       "stack": "examples/kinds/stack.json",
       "standing": "examples/kinds/standing.json",
