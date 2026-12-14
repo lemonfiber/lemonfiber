@@ -149,11 +149,14 @@ fn next_owed(path: &Path, name: &str, browsers: bool) -> Option<(Record, Saying)
     written.ok().and(next)
 }
 
-/// The message that wakes `record` carrying `id`, where its keys can be read.
+/// The message that wakes `record` carrying `id`, where its keys can be read: only that the
+/// stack has something to say, the id the phone confirms it by, and the name the endpoint
+/// was registered under, which the phone confirms it beside.
 fn sealed_for(record: &Record, id: &str) -> Option<Vec<u8>> {
     let public = URL_SAFE_NO_PAD.decode(&record.p256dh).ok()?;
     let secret = URL_SAFE_NO_PAD.decode(&record.auth).ok()?;
-    sealing::sealed(&public, &secret, id)
+    let wake = serde_json::json!({ "wake": true, "id": id, "name": record.name }).to_string();
+    sealing::sealed(&public, &secret, wake.as_bytes())
 }
 
 /// Send `record` one message carrying `id`, and what became of it: taken by its
