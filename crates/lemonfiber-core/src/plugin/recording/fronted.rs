@@ -394,7 +394,7 @@ impl Asking<'_> {
     }
 
     /// `case` posted to the adapter at `url` with its placeholders filled, and what it
-    /// answered.
+    /// answered within its operation's deadline.
     async fn posted(
         &self,
         reached: &Reached,
@@ -421,7 +421,7 @@ impl Asking<'_> {
             .collect(),
             body: Some(filled.value.to_string()),
             pinned: None,
-            deadline: None,
+            deadline: Some(case.operation.bounds.deadline),
         };
         let response = reached
             .adapter

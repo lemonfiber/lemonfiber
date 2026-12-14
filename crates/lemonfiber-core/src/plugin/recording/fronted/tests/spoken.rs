@@ -3,7 +3,7 @@
 
 use lemonfiber_fixtures::http::Answer;
 
-use super::PROVED;
+use super::{answering, engine, posted, recorded, source, FRONTED, PROVED};
 
 /// The path every operation of the contract the adapter speaks is posted beneath.
 const SPOKEN: &str = "/lemonfiber/subtitles.fetch/v1/";
@@ -40,4 +40,32 @@ pub(super) fn written() -> Vec<String> {
                 .map(|case| format!("conformance/subtitles.fetch@1/{case}.json")),
         )
         .collect()
+}
+
+#[tokio::test]
+async fn each_case_is_asked_within_its_operations_deadline() {
+    let at = source("fronted-deadline", FRONTED);
+    let http = answering();
+    recorded(&at, &engine(), &http, Some(7)).await;
+    let asked: Vec<(String, Option<std::time::Duration>)> = posted(&http, "")
+        .into_iter()
+        .filter_map(|request| {
+            let operation = request.url.split(SPOKEN).nth(1)?.to_owned();
+            Some((operation, request.deadline))
+        })
+        .collect();
+    let declared: Vec<(String, Option<std::time::Duration>)> =
+        lemonfiber_contract::conformance::cases(
+            &lemonfiber_contract::capabilities::subtitles::fetch::capability(),
+        )
+        .into_iter()
+        .map(|case| {
+            (
+                case.operation.name.to_owned(),
+                Some(case.operation.bounds.deadline),
+            )
+        })
+        .collect();
+    assert_eq!(asked.len(), cases().len());
+    assert_eq!(asked, declared);
 }
