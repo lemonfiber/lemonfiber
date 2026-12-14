@@ -337,7 +337,9 @@ crate::contract! {
             /// carries it to, and the hosts it reaches without it.
             fn route_out() -> RouteOut where since = 3, asks = Asked {};
             /// Reach hosts outside the machine through this proxy, to the hosts it carries
-            /// it to, and these hosts without it.
+            /// it to, and these hosts without it. With no proxy, every one of its own fetches
+            /// from a host outside the machine is off, and each host reached without one stays
+            /// reached.
             fn set_route_out(refer route: &RouteOut as RouteOut) -> () where since = 3, asks = Asked { route: routed() };
         }
     }
