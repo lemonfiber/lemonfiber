@@ -669,6 +669,24 @@
       ]
     },
     {
+      "description": "Leave a service's way out of the machine as an apply handed it.\n\nWorked out so the record of handing it has a reversal to name, and never carried\nout: the next apply hands it the route the stack comes to.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "unrouted"
+        },
+        "service": {
+          "description": "The service.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "does",
+        "service"
+      ]
+    },
+    {
       "description": "Leave a curator as a quality sync left it.\n\nWorked out so the record of a sync has a reversal to name, and never carried out:\na curator is put back by syncing it again.",
       "type": "object",
       "properties": {
