@@ -6,6 +6,7 @@
       "automations",
       "device-key-metadata",
       "push-key",
+      "signed-out",
       "subtitle-flag",
       "subtitle-languages",
       "subtitles",
@@ -42,6 +43,7 @@
       "ServiceEgress",
       "ServiceEgressHost",
       "ServiceEgressOpens",
+      "SignedOut",
       "Signer",
       "SubtitleFlagReport",
       "SubtitleFlagging",
@@ -128,6 +130,7 @@
   },
   "refusals": {
     "added": [
+      "ADMIT-20",
       "CRED-6",
       "CRED-7",
       "DEVICE-14",

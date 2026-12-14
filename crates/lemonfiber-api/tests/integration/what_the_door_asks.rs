@@ -331,7 +331,8 @@ async fn everything_else_still_needs_a_secret_this_run_admits() {
 /// door a password is exchanged at, the door a key minted as a claim is collected at, and
 /// the door a service tells the core what happened at. The path is read for one thing
 /// besides: whether a request naming `host.docker.internal` is at that last door, the only
-/// one answering that name.
+/// one answering that name. And the path says whether a request is one of the two a wake
+/// cookie may admit, which carry no token and are let through no door.
 ///
 /// Read from the guard's own source rather than by trying every path, because the
 /// failure worth catching is a further exemption written beside these three, and a sweep
@@ -355,6 +356,7 @@ fn only_the_four_doors_are_let_through_without_a_token() {
         [
             &"let at_the_door = DOORS.contains(&request.uri().path());",
             &"&& request.uri().path() == crate::notify_events::EVENTS;",
+            &"&& waking::wakeable(request.method(), request.uri().path())",
         ],
         "the guard reads the path somewhere other than the list of doors and the door a \
          container tells the core what happened at"

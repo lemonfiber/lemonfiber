@@ -39515,6 +39515,16 @@
     "/api/session": {
       "delete": {
         "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/body-session"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {

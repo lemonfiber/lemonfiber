@@ -14,6 +14,7 @@ use tower::ServiceExt as _;
 
 use crate::door::*;
 use crate::what_a_key_admits::{code, HERE, NEXT_DOOR};
+use crate::what_a_push_endpoint_is::housed;
 
 /// Where a wake nobody sent is read.
 const A_WAKE: &str = "/api/wakes/w1";
@@ -30,13 +31,11 @@ struct Sent {
     set: Vec<String>,
 }
 
-/// A surface keeping the password, its randomness turning so no two secrets it draws
-/// are alike.
-fn a_surface(named: &str) -> (axum::Router, Scratch) {
-    let kept = keeping(&format!("wake-{named}"));
-    let ctx = world(Some(kept.to_path_buf()), Chance::turning(1));
-    let (router, _) = surface(ctx, &unhoused());
-    (router, kept)
+/// A machine set up and keeping the password, its randomness turning so no two secrets
+/// it draws are alike.
+fn a_surface(named: &str) -> axum::Router {
+    let (router, _) = housed(&format!("wake-{named}"), Chance::turning(1));
+    router
 }
 
 /// One request from `from` over plain HTTP, carrying `pairs` and `body`.
@@ -151,7 +150,7 @@ fn clears(sent: &Sent) -> bool {
 /// machine sets none and is answered by the header alone.
 #[tokio::test]
 async fn a_sign_in_hands_a_wake_secret_and_never_the_sessions_own() {
-    let (router, _kept) = a_surface("handed");
+    let router = a_surface("handed");
     let opened = sent(&router, "POST", SESSION, &[], &offering(&chosen())).await;
     let token = session(&opened.answer.body);
     assert!(!token.is_empty(), "{}", opened.answer.body);
@@ -199,7 +198,7 @@ async fn a_sign_in_hands_a_wake_secret_and_never_the_sessions_own() {
 /// beside, answered as that session's own header is.
 #[tokio::test]
 async fn the_cookie_admits_the_two_wake_routes_as_its_session() {
-    let (router, _kept) = a_surface("admits");
+    let router = a_surface("admits");
     let (token, wake) = signed_in(&router).await;
     let cookie = cookie(&wake);
     let origin = here();
@@ -214,12 +213,6 @@ async fn the_cookie_admits_the_two_wake_routes_as_its_session() {
     for (method, path, body) in [("GET", A_WAKE, ""), ("POST", WOKEN, CONFIRMING)] {
         let by_the_cookie = sent(&router, method, path, &by_cookie, body).await;
         let by_the_header = sent(&router, method, path, &by_header, body).await;
-        assert_ne!(
-            by_the_cookie.answer.status,
-            StatusCode::UNAUTHORIZED,
-            "{}",
-            by_the_cookie.answer.body
-        );
         assert!(
             !code(&by_the_cookie.answer).starts_with("ADMIT"),
             "{}",
@@ -241,7 +234,7 @@ async fn the_cookie_admits_the_two_wake_routes_as_its_session() {
 /// it is carrying nothing.
 #[tokio::test]
 async fn the_cookie_is_refused_on_every_other_route() {
-    let (router, _kept) = a_surface("refused");
+    let router = a_surface("refused");
     let (_, wake) = signed_in(&router).await;
     let cookie = cookie(&wake);
     let origin = here();
@@ -294,7 +287,7 @@ async fn the_cookie_is_refused_on_every_other_route() {
 /// not undone by a cookie nothing admits.
 #[tokio::test]
 async fn the_token_header_beats_the_cookie() {
-    let (router, _kept) = a_surface("header");
+    let router = a_surface("header");
     let (token, wake) = signed_in(&router).await;
     let good = cookie(&wake);
     let refused = sent(
@@ -306,8 +299,8 @@ async fn the_token_header_beats_the_cookie() {
     )
     .await;
     assert_eq!(
-        refused.answer.status,
-        StatusCode::UNAUTHORIZED,
+        (refused.answer.status, code(&refused.answer)),
+        (StatusCode::FORBIDDEN, "ADMIT-4".to_owned()),
         "{}",
         refused.answer.body
     );
@@ -329,7 +322,7 @@ async fn the_token_header_beats_the_cookie() {
 /// code of its own, which is what a page on another origin could send.
 #[tokio::test]
 async fn confirming_a_wake_by_the_cookie_takes_the_surfaces_header() {
-    let (router, _kept) = a_surface("csrf");
+    let router = a_surface("csrf");
     let (_, wake) = signed_in(&router).await;
     let cookie = cookie(&wake);
     for header in [None, Some("token"), Some("")] {
@@ -352,7 +345,7 @@ async fn confirming_a_wake_by_the_cookie_takes_the_surfaces_header() {
 /// admits nothing.
 #[tokio::test]
 async fn a_cookie_from_another_origin_admits_nothing() {
-    let (router, _kept) = a_surface("origin");
+    let router = a_surface("origin");
     let (_, wake) = signed_in(&router).await;
     let cookie = cookie(&wake);
     let here = here();
@@ -384,7 +377,7 @@ async fn a_cookie_from_another_origin_admits_nothing() {
 /// nothing presented is answered the same way.
 #[tokio::test]
 async fn signing_out_ends_the_session_and_clears_the_cookie() {
-    let (router, _kept) = a_surface("out");
+    let router = a_surface("out");
     let (token, wake) = signed_in(&router).await;
     let ended = sent(
         &router,
@@ -413,7 +406,7 @@ async fn signing_out_ends_the_session_and_clears_the_cookie() {
     .await;
     assert_eq!(
         after.answer.status,
-        StatusCode::UNAUTHORIZED,
+        StatusCode::FORBIDDEN,
         "{}",
         after.answer.body
     );
@@ -421,7 +414,7 @@ async fn signing_out_ends_the_session_and_clears_the_cookie() {
     let stale = sent(&router, "GET", A_WAKE, &[("cookie", cookie.as_str())], "").await;
     assert_eq!(
         stale.answer.status,
-        StatusCode::UNAUTHORIZED,
+        StatusCode::FORBIDDEN,
         "{}",
         stale.answer.body
     );
@@ -438,12 +431,12 @@ async fn signing_out_ends_the_session_and_clears_the_cookie() {
 /// answer clears the cookie.
 #[tokio::test]
 async fn a_wake_secret_never_drawn_is_refused_and_cleared() {
-    let (router, _kept) = a_surface("unknown");
+    let router = a_surface("unknown");
     let cookie = cookie("never-drawn");
     let refused = sent(&router, "GET", A_WAKE, &[("cookie", cookie.as_str())], "").await;
     assert_eq!(
-        refused.answer.status,
-        StatusCode::UNAUTHORIZED,
+        (refused.answer.status, code(&refused.answer)),
+        (StatusCode::FORBIDDEN, "ADMIT-4".to_owned()),
         "{}",
         refused.answer.body
     );
