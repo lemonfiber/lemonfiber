@@ -443,7 +443,7 @@ async fn every_feed_the_indexer_answers_is_handed_to_the_cross_seed_tool_at_once
         (USE_CLIENT, answered(&Handed::Unchanged)),
         (
             crate::test_support::indexer::searching("feeds"),
-            answered(&[feed.clone()]),
+            answered(&[&feed]),
         ),
         (USE_INDEXERS, answered(&Handed::Changed)),
     ]);
@@ -562,5 +562,58 @@ async fn a_watcher_reaching_curators_only_over_another_contract_is_handed_nothin
     .await;
 
     assert!(wirings.is_empty(), "{wirings:?}");
+    assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
+}
+
+#[tokio::test]
+async fn a_tool_reaching_no_torrent_client_is_handed_none() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-clientless");
+    let http = Fake::by_path(vec![(USE_CLIENT, answered(&Handed::Changed))]);
+    let tool = automation(
+        SEEDING,
+        "cross-seed",
+        "torrent.crossseed",
+        &[asking("indexer.search", true)],
+    );
+
+    let wirings = handed(
+        &project,
+        "cross-seed",
+        &beside(&project, (SEEDING, tool), feeding()),
+        (http.clone(), false),
+    )
+    .await;
+
+    assert!(
+        wirings
+            .iter()
+            .all(|one| !one.connection.contains("adding to")),
+        "{wirings:?}"
+    );
+    assert!(sent::<serde_json::Value>(&http, USE_CLIENT).is_empty());
+}
+
+#[tokio::test]
+async fn a_curator_holding_no_minted_key_holds_a_watcher_reaching_only_curators_back() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-curators-unkeyed");
+    let http = Fake::by_path(vec![(USE_DESTINATIONS, answered(&Handed::Changed))]);
+    let ctx = forgetting_minted(contracted_ctx(&project, "autobrr", true, http.clone()));
+    let watcher = automation(
+        ANNOUNCING,
+        "autobrr",
+        "release.announce",
+        &[asking("library.curate", true)],
+    );
+
+    let wirings = super::super::automating::seed_automations(
+        &ctx,
+        &beside(&project, (ANNOUNCING, watcher), None),
+    )
+    .await;
+
+    assert!(
+        matches!(wirings.as_slice(), [one] if matches!(one.state, State::Skipped { .. })),
+        "{wirings:?}"
+    );
     assert!(sent::<serde_json::Value>(&http, USE_DESTINATIONS).is_empty());
 }
