@@ -3,6 +3,7 @@
 
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::instant::Instant;
 use crate::model::{Heartbeat, WatchState, WatchedTarget, WatcherReport};
 use crate::ports::service::{Covers, Monitor, MonitorState};
 
@@ -105,12 +106,12 @@ fn watched(monitor: &Monitor, record: &Kept, stopped: bool, now: u64) -> Watched
         covers,
         name: monitor.name.clone(),
         kind: monitor.kind,
-        since: monitor.since,
-        last_reading: monitor.last_reading,
+        since: monitor.since.seconds(),
+        last_reading: monitor.last_reading.map(Instant::seconds),
         heartbeat: monitor.heartbeat.map(|beat| Heartbeat {
             every_s: beat.every_s,
             grace_s: beat.grace_s,
-            last_check_in: beat.last_check_in,
+            last_check_in: beat.last_check_in.map(Instant::seconds),
         }),
         active: monitor.active,
         path: made.and_then(|made| made.path),
@@ -153,7 +154,7 @@ fn state(
                 every.saturating_add(made.asked.grace_s.unwrap_or(every))
             })
         });
-    let newest = monitor.last_reading.unwrap_or(monitor.since);
+    let newest = monitor.last_reading.unwrap_or(monitor.since).seconds();
     match allowed {
         Some(allowed) if now.saturating_sub(newest) > allowed => WatchState::NotReporting,
         Some(_) | None => said,
