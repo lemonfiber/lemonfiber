@@ -16,6 +16,7 @@ pub mod contract;
 pub mod device_keys;
 pub mod entitled;
 pub mod events;
+mod faulted;
 mod following;
 pub mod frontend;
 pub mod guard;
