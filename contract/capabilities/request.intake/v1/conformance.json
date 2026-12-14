@@ -36,6 +36,8 @@
     {"asked":{"notices":["conformance"]},"case":"set_notices-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"set_notices","since":0},
     {"asked":{"kinds":["movies"],"page":1,"term":"conformance"},"case":"search-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"search","since":0},
     {"asked":{"id":"0","kind":"movies","region":"US"},"case":"detail-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"detail","since":0},
-    {"asked":{"member":"{request.intake@1/member_for-answers#}","wish":{"id":"0","kind":"movies","seasons":[]}},"case":"ask-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"ask","since":0}
+    {"asked":{"member":"{request.intake@1/member_for-answers#}","wish":{"id":"0","kind":"movies","seasons":[]}},"case":"ask-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"ask","since":0},
+    {"asked":{},"case":"route_out-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"route_out","since":3},
+    {"asked":{"route":{"carried":["api.themoviedb.org"],"direct":["conformance-curator"],"proxy":"http://conformance-egress:3128"}},"case":"set_route_out-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"set_route_out","since":3}
   ]
 }

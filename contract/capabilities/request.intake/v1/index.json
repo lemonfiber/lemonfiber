@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "request.intake/v1/openapi.json",
-      "sha256": "526400def3b406a36e5a1a02180d8b32ab8804731288fc3ebc2861e334d50852"
+      "sha256": "f7586e722691bfce52e53d9ae3cd287c1c86987b3b19a1ad441709257d396d35"
     },
     {
       "path": "request.intake/v1/operations/establish.json",
@@ -142,12 +142,20 @@
       "sha256": "af59daefd3243a2cae727d00370f4da0566c63ef392ddab15e61f702c6d35d0d"
     },
     {
+      "path": "request.intake/v1/operations/route_out.json",
+      "sha256": "93379890c89f17f043fdb79ab3dba681ae3f292b84ecc1c22cbda1981856cc77"
+    },
+    {
+      "path": "request.intake/v1/operations/set_route_out.json",
+      "sha256": "4fde7d4e0e6358cd569cfe4ed4e8f30263656fd03421474bcefaad48089d92ec"
+    },
+    {
       "path": "request.intake/v1/holds.json",
       "sha256": "3cab73c20c265c7c8b68bd1fc4929695f6e0e3531530615cb0542c4f6bd3d41b"
     },
     {
       "path": "request.intake/v1/conformance.json",
-      "sha256": "6d87eb42285548cf48b7880aa28c9f55207db28b8a869816b6e37857373f35d9"
+      "sha256": "5d917077a70ab493d65002540221e6696280e57394d4386d55f2b39fb842ede6"
     }
   ],
   "major": 1

@@ -17,7 +17,8 @@ use lemonfiber_ports::service::{
     Address, Addressing, Admitted, Approving, Asked, Asking, Credential, Detail, Endpoint,
     FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
     IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol, QualityProfile, Quota,
-    RegisteredTarget, Requesting, Requests, Searching, Target, TargetFiling, Telling, Wish,
+    RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching, Target, TargetFiling,
+    Telling, Wish,
 };
 
 use super::{
@@ -51,6 +52,12 @@ const SERVER: &str = "5e7e000000000000000000000000005e";
 
 /// The key the identity source the recorder stands in for makes for whoever asks for one.
 const SERVER_KEY: &str = "ce55000000000000000000000000000c";
+
+/// The proxy the conformance cases route a request service through.
+const PROXY: &str = "http://conformance-egress:3128";
+
+/// The host outside the machine the conformance cases' proxy carries a request service to.
+const CARRIED: &str = "api.themoviedb.org";
 
 /// A member, a request and a title no request service holds.
 const NOBODY: &str = "0";
@@ -162,6 +169,16 @@ fn identity() -> IdentitySource {
             password: Placeholder::Minted.written(),
         }),
         members_sign_in: true,
+    }
+}
+
+/// The way out of the machine the conformance cases hand a request service: the proxy,
+/// one host it is carried to, and the curator reached without it.
+fn routed() -> RouteOut {
+    RouteOut {
+        proxy: Some(PROXY.to_owned()),
+        carried: BTreeSet::from([CARRIED.to_owned()]),
+        direct: BTreeSet::from([CURATOR.to_owned()]),
     }
 }
 
@@ -314,6 +331,16 @@ crate::contract! {
                     seasons: Vec::new(),
                 },
             };
+        }
+        impl RoutingOut {
+            /// The proxy it reaches hosts outside the machine through, the hosts that proxy
+            /// carries it to, and the hosts it reaches without it.
+            fn route_out() -> RouteOut where since = 3, asks = Asked {};
+            /// Reach hosts outside the machine through this proxy, to the hosts it carries
+            /// it to, and these hosts without it. With no proxy, every one of its own fetches
+            /// from a host outside the machine is off, and each host reached without one stays
+            /// reached.
+            fn set_route_out(refer route: &RouteOut as RouteOut) -> () where since = 3, asks = Asked { route: routed() };
         }
     }
 }

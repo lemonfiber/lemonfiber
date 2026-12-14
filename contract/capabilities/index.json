@@ -105,8 +105,8 @@
         1
       ],
       "openapi": "request.intake/v1/openapi.json",
-      "operations": 34,
-      "sha256": "07960544914bea9ae0007aed90f2dc798afe685f4277148035464c472c8eb3a4"
+      "operations": 36,
+      "sha256": "28b275171acd0a1a2f9bf2d99b3ccd085a297ca53c233276bd4e5c0f8df376d8"
     },
     {
       "capability": "identity.source",

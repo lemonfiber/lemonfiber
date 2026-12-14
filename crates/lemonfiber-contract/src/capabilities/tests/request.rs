@@ -6,14 +6,14 @@ use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Addressing, Approving, Asking, Credential, FulfilmentTarget, Holding, IdentitySource,
     MediaStatus, Noticing, Occasion, Protocol, QualityProfile, Quota, RegisteredTarget,
-    RequestStatus, Requests, Telling,
+    RequestStatus, Requests, RouteOut, RoutingOut, Telling,
 };
 use lemonfiber_ports::service::{Searching, Wish};
 
 use super::{contracted, crosses_alike, intake, served, Upstream};
 
 /// Every operation of the capability, once, each answer written down.
-async fn script<R: Requests + Approving + Addressing + Noticing + Searching>(
+async fn script<R: Requests + Approving + Addressing + Noticing + Searching + RoutingOut>(
     service: &R,
 ) -> Vec<String> {
     let source = IdentitySource {
@@ -108,7 +108,28 @@ async fn script<R: Requests + Approving + Addressing + Noticing + Searching>(
         format!("{:?}", service.set_notices(&notices).await),
     ];
     written.extend(searched(service).await);
+    written.extend(routed_out(service).await);
     written
+}
+
+/// The way out of the machine it holds, then one it is handed through a proxy and one naming
+/// none, each answer written down.
+async fn routed_out<R: RoutingOut>(service: &R) -> Vec<String> {
+    let route = RouteOut {
+        proxy: Some("http://request-egress:3128".to_owned()),
+        carried: ["api.themoviedb.org".to_owned()].into(),
+        direct: ["series".to_owned()].into(),
+    };
+    let unproxied = RouteOut {
+        proxy: None,
+        carried: route.carried.clone(),
+        direct: route.direct.clone(),
+    };
+    vec![
+        format!("{:?}", service.route_out().await),
+        format!("{:?}", service.set_route_out(&route).await),
+        format!("{:?}", service.set_route_out(&unproxied).await),
+    ]
 }
 
 /// The search, a title's detail, one the service does not know, and an ask, each
@@ -154,7 +175,8 @@ async fn a_request_service_answers_and_is_told_through_its_contract_as_it_is_in_
         intake::Adapter,
         [
             "identity", "link", "approval", "remove", "tell", "add", "move", "test", "relink",
-            "asking", "quota", "quota", "approves", "decide", "release", "notices", "ask", "ask"
+            "asking", "quota", "quota", "approves", "decide", "release", "notices", "ask", "ask",
+            "route", "route"
         ]
     );
 }
