@@ -1,0 +1,7 @@
+{
+  "AUTOMATION-1": {
+    "name": "NOT_RUN",
+    "status": 404,
+    "description": "Raised where an automation the stack does not run was asked about or asked to act."
+  }
+}

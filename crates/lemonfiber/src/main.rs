@@ -326,7 +326,7 @@ async fn main() -> ExitCode {
         Request::Undo { at } => Command::Undo { run: Some(at) },
         Request::Stuck => Command::Stuck,
         Request::Boot => Command::Boot,
-        Request::Watcher | Request::Automations => translate::beside(&request),
+        Request::Beside(asked) => translate::beside(asked),
         Request::Copying => Command::Copying,
         Request::Queue { action } => translate::queue(action),
         Request::FrontDoor => Command::FrontDoor(lemonfiber_core::app::Doorway::default()),

@@ -73,9 +73,11 @@ pub struct Reporting {
     recreated: Option<(usize, String)>,
 }
 
-/// A question an engine can be asked besides what it holds.
+/// A question an engine can be asked, and made to refuse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Question {
+    /// The containers of a project.
+    List,
     /// A command run inside a container.
     Exec,
     /// A sample of what each container uses.

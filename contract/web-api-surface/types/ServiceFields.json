@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "data_ro": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "egress": {
       "type": [
         "anyOf(null,ref:ServiceEgress)"
@@ -69,6 +75,12 @@
     "rebuilt": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "rehearsal": {
+      "type": [
+        "anyOf(null,ref:ServiceRehearsal)"
       ],
       "required": false
     },

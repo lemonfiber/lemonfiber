@@ -28,10 +28,12 @@ use super::network::egress;
 use super::owner::claim;
 use super::proxy::front;
 use super::quality::sync;
+use super::release::announce;
 use super::request::{gate, intake};
 use super::status::watch;
 use super::stream::guard;
 use super::subtitles::fetch;
+use super::torrent::crossseed;
 use crate::{wire, Contracted};
 
 mod archive;
@@ -106,6 +108,8 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
         decline::CAPABILITY => decline::dispatch(upstream, operation, body).await,
         gate::CAPABILITY => gate::dispatch(upstream, operation, body).await,
         watch::CAPABILITY => watch::dispatch(upstream, operation, body).await,
+        crossseed::CAPABILITY => crossseed::dispatch(upstream, operation, body).await,
+        announce::CAPABILITY => announce::dispatch(upstream, operation, body).await,
         music::curate::CAPABILITY => music::curate::dispatch(upstream, operation, body).await,
         books::curate::CAPABILITY => books::curate::dispatch(upstream, operation, body).await,
         claim::CAPABILITY => claim::dispatch(upstream, operation, body).await,
@@ -295,6 +299,8 @@ fn every_operation_has_a_path_of_its_own_and_a_schema_each_way() {
             decline::CAPABILITY,
             gate::CAPABILITY,
             watch::CAPABILITY,
+            crossseed::CAPABILITY,
+            announce::CAPABILITY,
             music::curate::CAPABILITY,
             books::curate::CAPABILITY,
             claim::CAPABILITY,

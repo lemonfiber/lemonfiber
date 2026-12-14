@@ -1,0 +1,21 @@
+{
+  "fields": {
+    "state": {
+      "type": [
+        "const:\"accepted\"",
+        "const:\"halted\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"accepted\"",
+    "\"halted\""
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One filter, as the operator reads it.",
+  "type": "object",
+  "properties": {
+    "cap": {
+      "description": "Its cap, or none.",
+      "anyOf": [
+        {
+          "$ref": "GrabCap.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capped": {
+      "description": "Whether it holds at its cap.",
+      "type": "boolean"
+    },
+    "destination": {
+      "description": "The destination it delivers to, as the watcher names it.",
+      "type": "string"
+    },
+    "enabled": {
+      "description": "Whether it is enabled.",
+      "type": "boolean"
+    },
+    "grabs": {
+      "description": "The grabs inside the window now.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "last_matched": {
+      "description": "When it last matched, in whole Unix seconds, or none.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "name": {
+      "description": "Its name.",
+      "type": "string"
+    },
+    "silent": {
+      "description": "Whether it is enabled and matched nothing over the silence window.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "enabled",
+    "destination",
+    "grabs",
+    "capped",
+    "silent"
+  ]
+}

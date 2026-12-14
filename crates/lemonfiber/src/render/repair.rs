@@ -9,6 +9,15 @@ use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS};
 
 use super::Lines;
 
+/// What a repair mended or a run put back, each as its own lines.
+pub(super) fn repaired(outcome: &lemonfiber_core::app::Outcome) -> Lines {
+    match outcome {
+        lemonfiber_core::app::Outcome::Repair(report) => mended(report),
+        lemonfiber_core::app::Outcome::Undo(report) => reversed(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What was offered and what was done about it.
 ///
 /// For a person only. What a parser reads is the envelope every other answer is

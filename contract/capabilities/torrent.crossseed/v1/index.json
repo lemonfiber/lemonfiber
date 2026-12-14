@@ -1,0 +1,50 @@
+{
+  "capability": "torrent.crossseed",
+  "files": [
+    {
+      "path": "torrent.crossseed/v1/openapi.json",
+      "sha256": "d9fd87d22c7ca30ff3cb986a2b06543449208e22002a052f38c2b440d44e8886"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/paths.json",
+      "sha256": "3d94425efa7e06922ea4390f8df4cb65c0113edd4ef0cb0b6ef46dcfe34cd57a"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/search.json",
+      "sha256": "413016549b487719079b1011ab5abbb8e3ef413ccbf348b4f25ca45ed8b58d8e"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/pass.json",
+      "sha256": "222b97254c4102e43040ffd9adf72cb771539be95c139a35b86b9c9ee99b8fa0"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/matches.json",
+      "sha256": "0d48f99e6ed4e4e89ce86a7d7313491ba7be1d5a9cd5b34e23252be1ea08cdfd"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/credentials.json",
+      "sha256": "3c63f092ef85144bb4138f093f3954ad91bef55e90ade57c7dfa538d560b6486"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/proved.json",
+      "sha256": "bf0b2d2c54c6aaf6d6f737f40ae3a21317e86738b2d844f75440196380ba8a4f"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/use_client.json",
+      "sha256": "6dc199eda2b7f0e2ed3636d4e475326d429ee30a82dd757bebb5a2b6ec8f5c19"
+    },
+    {
+      "path": "torrent.crossseed/v1/operations/use_indexers.json",
+      "sha256": "6a8709c18fcf764e56c14134855df55508e1003e089a40184e30e71bf5beb532"
+    },
+    {
+      "path": "torrent.crossseed/v1/holds.json",
+      "sha256": "a4e9dfa49b3a43341b01dd299d20d129cbf82c0fecd15c11b43b9f1a0fecff3b"
+    },
+    {
+      "path": "torrent.crossseed/v1/conformance.json",
+      "sha256": "49ebb38547fab9ab6fb9eab81d19033deefeb263723ca361f6264c0a6b23fa61"
+    }
+  ],
+  "major": 1
+}

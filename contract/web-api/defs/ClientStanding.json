@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the torrent client takes the cross-seed tool's credential.",
+  "oneOf": [
+    {
+      "description": "It does.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "accepted"
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "It does not, and nothing is added until it does.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "halted"
+        },
+        "why": {
+          "description": "Why, in the tool's words.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

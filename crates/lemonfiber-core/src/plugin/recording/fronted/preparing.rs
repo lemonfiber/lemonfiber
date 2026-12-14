@@ -1,6 +1,6 @@
-//! What both containers of a recording are given before either starts: the throwaway
-//! copies of their starting files, the adapter's key and its upstream's credentials, each
-//! secret one value wherever it is written.
+//! What the containers of a recording are given before any starts: the throwaway copies of
+//! their starting files, the rehearsal sibling's included, the adapter's key and its
+//! upstream's credentials, each secret one value wherever it is written.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,6 +23,9 @@ pub(super) struct Prepared {
     /// The throwaway copy of the adapter's starting files, which holds its key, where it
     /// is not its own upstream and so has a copy apart from [`Self::copy`].
     apart: Option<Throwaway>,
+    /// The throwaway copy of the starting files of the adapter's rehearsal sibling, holding
+    /// what the upstream's copy holds, where the adapter names one apart from its upstream.
+    pub(super) rehearsal: Option<Throwaway>,
     /// The key lemonfiber minted for the adapter.
     pub(super) key: String,
     /// Every credential minted for the run so far, which every answer is scrubbed of.
@@ -116,6 +119,24 @@ impl Prepared {
             })
             .transpose()
             .map_err(refused("adapter's starting files"))?;
+        let rehearsal = adapter
+            .rehearsal
+            .filter(|_| apart.is_some())
+            .map(|(_, sibling)| {
+                Throwaway::alongside(
+                    Starting {
+                        root,
+                        service: &sibling.service,
+                    },
+                    recorder.random,
+                    &copy,
+                )
+                .and_then(|rehearsing| {
+                    super::super::served::mountable(sibling, &rehearsing).map(|()| rehearsing)
+                })
+            })
+            .transpose()
+            .map_err(refused("rehearsal's starting files"))?;
         let held = apart.as_ref().unwrap_or(&copy);
         if let Some(apart) = &apart {
             super::super::served::mountable(adapter.placed, apart)
@@ -129,6 +150,12 @@ impl Prepared {
         let mut made: Vec<String> = std::iter::once(key.clone())
             .chain(copy.made().map(str::to_owned))
             .chain(apart.iter().flat_map(Throwaway::made).map(str::to_owned))
+            .chain(
+                rehearsal
+                    .iter()
+                    .flat_map(Throwaway::made)
+                    .map(str::to_owned),
+            )
             .chain(stand_ins.made.iter().cloned())
             .chain(fingerprint)
             .chain(internal.as_ref().map(|(_, pinned)| pinned.clone()))
@@ -148,6 +175,7 @@ impl Prepared {
             copy,
             data,
             apart,
+            rehearsal,
             key,
             made,
             env,

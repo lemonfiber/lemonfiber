@@ -51,13 +51,31 @@ pub(crate) fn exit_code(problem: &Problem) -> u8 {
 }
 
 /// A restore that only listed what it would put back is waiting on an agreement; one that
-/// put something back succeeded, and a reading of the copy running, or of the automations
-/// running beside the stack, arrived.
+/// put something back succeeded, and a reading of the copy running arrived.
 fn copied(outcome: &Outcome) -> ExitCode {
     match outcome {
         Outcome::Restore(report) if report.done.is_none() => ExitCode::from(VALIDATION),
         _ => ExitCode::SUCCESS,
     }
+}
+
+/// A cross-seed or announce command whose pass, reload or replay went unasked or undecided
+/// failed; any other answer, and a reading of the automations running beside the stack,
+/// arrived.
+fn automated(outcome: &Outcome) -> ExitCode {
+    use lemonfiber_core::model::{Reloaded, Replayed, Searched};
+    let unanswered = match outcome {
+        Outcome::CrossSeed(report) => matches!(report.searched, Some(Searched::Unanswered { .. })),
+        Outcome::Announce(report) => {
+            matches!(report.reloaded, Some(Reloaded::Unanswered { .. }))
+                || matches!(
+                    report.replayed,
+                    Some(Replayed::Unanswered { .. } | Replayed::Unsupported { .. })
+                )
+        }
+        _ => false,
+    };
+    held(!unanswered)
 }
 
 /// What a member's flag of a subtitle, or the household's subtitle languages, come to: each
@@ -158,6 +176,16 @@ fn wired(report: &WiringReport) -> ExitCode {
     }
 }
 
+/// What adopting a stack already here, standing beside it or replacing it comes to.
+fn migrated(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Adoption(report) => adopting(report),
+        Outcome::Beside(report) => standing(report),
+        Outcome::Replacement(report) => replacing(report),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
 /// Most answers are simply produced, so their success is that they arrived. A
 /// diagnosis is different: a script runs it precisely to learn whether the stack
 /// is healthy, so a broken or undetermined result must exit non-zero — reporting
@@ -172,9 +200,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // will not act on until they resolve it, so it earns VALIDATION; work merely
         // left skipped or failed may complete on a re-run, so it stays FAILURE. A
         // script can then tell "fix your config" from "wait and retry".
-        Outcome::Adoption(report) => adopting(report),
-        Outcome::Beside(report) => standing(report),
-        Outcome::Replacement(report) => replacing(report),
+        Outcome::Adoption(_) | Outcome::Beside(_) | Outcome::Replacement(_) => migrated(outcome),
         // An ask nothing fills is a stack that will not wire, and a script asking
         // what this stack wires to what is asking exactly that. It is the operator's
         // own configuration to fix, which is the code that says so.
@@ -237,7 +263,8 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // A restore that overwrote nothing listed what it would overwrite and
         // stopped — like an unconfirmed reset, it is waiting on the operator's
         // say-so, so a script sees a non-zero result rather than a false success.
-        Outcome::Restore(_) | Outcome::Copying(_) | Outcome::Automations(_) => copied(outcome),
+        Outcome::Restore(_) | Outcome::Copying(_) => copied(outcome),
+        Outcome::Automations(_) | Outcome::CrossSeed(_) | Outcome::Announce(_) => automated(outcome),
         Outcome::Update(report) => moving(report),
         Outcome::Lifecycle(report) => lifecycle(report),
         Outcome::Wizard(report) => setting_up(report),

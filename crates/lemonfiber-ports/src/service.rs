@@ -12,6 +12,7 @@ use lemonfiber_error::{Diagnose, Problem, Remedy, State};
 
 mod addressing;
 mod aggregators;
+mod announcing;
 mod applications;
 mod applying;
 mod asking;
@@ -19,6 +20,7 @@ mod carrying;
 mod catalogue;
 mod clients;
 mod collecting;
+mod crossseeding;
 mod declaring;
 mod declining;
 mod encrypting;
@@ -59,8 +61,13 @@ mod upkeep;
 
 pub use addressing::{Address, Addressing};
 pub use aggregators::{Aggregator, AggregatorAt, Aggregators, KnownAggregator, PullsIndexers};
+pub use announcing::{
+    AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
+    AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceTarget,
+    AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch,
+};
 pub use applications::{AppSync, Application, ApplicationKind, RegisteredApplication};
-pub use applying::{may_restart, on_restart, Applied, Restart};
+pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
 pub use asking::{Approving, Asking, Headroom, Holding, Left, Quota};
 pub use carrying::{Carried, Carrying, Record};
 pub use catalogue::{AddPlan, Added, Catalogue, CatalogueEntry};
@@ -73,6 +80,12 @@ pub use clients::{
 pub use collecting::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, CandidateState, Candidates, CuratedUnit,
     MusicAsk, MusicCurating, MusicUnit, Profile,
+};
+pub use crossseeding::{
+    CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
+    CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,
+    CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
+    MatchDecision, MatchedItem, TorznabFeed,
 };
 pub use declaring::{
     joined, spelled_as_a_space, Addressee, Answered, Answers, Bound, BytePath, Declared, Declaring,
@@ -112,7 +125,7 @@ pub use notices::Noticing;
 pub use ownership::{Claim, Owner, Ownership};
 pub use peering::Peering;
 pub use providers::{
-    IndexerUse, Indexers, Limits, Recorded, Standing, UsenetAccount, UsenetAccounts,
+    Feeding, IndexerUse, Indexers, Limits, Recorded, Standing, UsenetAccount, UsenetAccounts,
 };
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};

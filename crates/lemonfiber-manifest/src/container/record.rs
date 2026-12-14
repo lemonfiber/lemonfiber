@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Certificate, Mount, Network, Posture, Publish, UserMode, Value};
+use super::{Certificate, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value};
 
 /// The container fields an install record keeps for a service, beyond those every
 /// record already holds.
@@ -15,6 +15,9 @@ pub struct Fields {
     /// Its further published ports.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub publish: Vec<Publish>,
+    /// Whether its data mount is read-only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub data_ro: bool,
     /// Whether its configuration directory is read-only.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub config_ro: bool,
@@ -24,6 +27,10 @@ pub struct Fields {
     /// Where the whole configuration directory of the service it fronts lands in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shares_config: Option<String>,
+    /// The sibling it configures as its upstream's rehearsal instance, and where that
+    /// sibling's configuration directory lands in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rehearsal: Option<Rehearsal>,
     /// The paths beneath its configuration directory it rebuilds when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,

@@ -7,6 +7,17 @@
     "settings": [
       {
         "choices": null,
+        "default": "7",
+        "environment": null,
+        "name": "LEMONFIBER_ANNOUNCE_SILENCE_DAYS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "off",
         "environment": null,
         "name": "LEMONFIBER_BACKUP_LIMIT",

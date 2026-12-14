@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How one indexer answered a pass.",
+  "oneOf": [
+    {
+      "description": "It answered every search the pass asked of it.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "answered"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ]
+    },
+    {
+      "description": "It failed during the pass, which went on with the others.",
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "const": "failed"
+        },
+        "why": {
+          "description": "Why, in the tool's words.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "why"
+      ]
+    }
+  ]
+}

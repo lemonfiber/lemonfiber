@@ -12,7 +12,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::super::context::a_context;
 use super::super::curators::TELEVISION;
 use super::super::usenet::{ADAPTER, PLUGIN};
-use super::{asked_at, holding_keys, installed_parts, Adapted, KEY, PORT};
+use super::{asked_at, holding_keys, installed_parts, operation, responded, Adapted, KEY, PORT};
+use lemonfiber_contract::wire;
 
 const MOVED: Adapted = Adapted {
     plugin: PLUGIN,
@@ -378,4 +379,31 @@ fn a_kept_manifest_is_the_pinned_copy_beside_the_env_file() {
     assert!(pinned.is_some());
     assert_eq!(kept, pinned);
     assert_eq!(unnamed.settings.env_file, None);
+}
+
+#[test]
+fn what_an_adapter_served_crosses_the_wire_as_its_contract_says() {
+    let json = responded(Ok(wire::Answer::Json(b"[]".to_vec())));
+    assert_eq!((json.status, json.body.as_str()), (200, "[]"));
+    let reset = responded(Ok(wire::Answer::Reset));
+    assert_eq!((reset.status, reset.body.as_str()), (wire::RESET, ""));
+    let refused = responded(Err(wire::Refusal::new(
+        wire::Kind::Refused,
+        "no".to_owned(),
+    )));
+    assert_eq!(refused.status, wire::Kind::Refused.status());
+    assert_eq!(
+        refused.headers,
+        vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())]
+    );
+}
+
+#[test]
+fn an_operation_is_read_off_the_path_of_the_capability_it_asks() {
+    let asked = sent(
+        &lemonfiber_contract::path("release.announce", 1, "replay"),
+        None,
+    );
+    assert_eq!(operation(&asked, "release.announce", 1), Some("replay"));
+    assert_eq!(operation(&asked, "torrent.crossseed", 1), None);
 }

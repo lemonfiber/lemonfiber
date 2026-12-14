@@ -125,6 +125,18 @@
         "why": "Held while lemonfiber fetches subtitles, so a second fetch does not run beside it and a read can say one is running."
       },
       {
+        "at": "/srv/lemonfiber/cross-seed.json",
+        "secret": false,
+        "what": "whether the torrent client turned the cross-seed tool's credential away, and the last proof",
+        "why": "Since the proof last saw the torrent client take the cross-seed tool's credential, whether the client refused it, so additions stay halted until it is taken again; and what the last proof came to, so a read shows it without proving again."
+      },
+      {
+        "at": "/srv/lemonfiber/announce.json",
+        "secret": false,
+        "what": "when each announce filter was loaded, and the last proof",
+        "why": "When each of the announce watcher's filters was loaded, so a filter that has matched nothing since is told apart from one loaded a moment ago; and what the last proof came to, so a read shows it without proving again."
+      },
+      {
         "at": "/srv/lemonfiber/notifications.json",
         "secret": false,
         "what": "the notification choice",

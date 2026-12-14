@@ -59,6 +59,7 @@ fn bundled(id: &str, provides: &[&str]) -> lemonfiber_manifest::Service {
         mem_limit_mib: None,
         publish: Vec::new(),
         takes_data: false,
+        data_ro: false,
         config_path: None,
         config_ro: false,
         mount: Vec::new(),
@@ -76,6 +77,7 @@ fn bundled(id: &str, provides: &[&str]) -> lemonfiber_manifest::Service {
         asks_for: None,
         reaches: None,
         shares_config: None,
+        rehearsal: None,
         rebuilt: Vec::new(),
     }
 }

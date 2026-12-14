@@ -42,6 +42,7 @@ fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
         mem_limit_mib: None,
         publish: Vec::new(),
         takes_data: false,
+        data_ro: false,
         config_path: None,
         config_ro: false,
         mount: Vec::new(),
@@ -60,6 +61,7 @@ fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
         reaches: None,
         listens: None,
         shares_config: None,
+        rehearsal: None,
         rebuilt: Vec::new(),
     }
 }

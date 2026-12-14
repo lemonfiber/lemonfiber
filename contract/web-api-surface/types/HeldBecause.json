@@ -1,0 +1,27 @@
+{
+  "fields": {
+    "destination": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"capped\"",
+        "const:\"unanswered\""
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"capped\"",
+    "\"unanswered\""
+  ]
+}

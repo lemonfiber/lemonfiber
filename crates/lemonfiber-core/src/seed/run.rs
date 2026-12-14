@@ -15,6 +15,7 @@ use crate::error::Problem;
 mod again;
 mod aggregators;
 mod applications;
+mod automating;
 mod baseline;
 mod clients;
 mod curating;
@@ -243,6 +244,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // aggregators and pulls from them, so it is told where one is instead.
     wirings.extend(aggregators::seed_aggregators(ctx, &fillers).await);
     wirings.extend(solvers::seed_solvers(ctx, &fillers).await);
+    wirings.extend(automating::seed_automations(ctx, &fillers).await);
 
     wirings.extend(owning::owned(ctx, &fillers, &installed, &mut baseline).await);
     let kept_off = owning::kept_off(&fillers, &installed, &baseline);

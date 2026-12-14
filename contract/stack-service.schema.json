@@ -415,6 +415,7 @@
           "$ref": "#/$defs/Dashboard",
           "default": {}
         },
+        "data_ro": {"description": "Whether the data mount is read-only, where it takes it.", "type": "boolean", "default": false},
         "describes": {"description": "What it does for the operator.", "type": "string"},
         "digest": {
           "description": "The digest of the image's multi-architecture index, `sha256:` and 64 lower-case\nhex digits.\n\nWhat actually runs. A digest names one index for good, where the tag beside it\ncould be moved to a different one tomorrow, so the stack resolves every image by\nthis and a service without one is refused by validation. Optional here so that\nrefusal can name the service, rather than the file failing to parse.",
@@ -522,6 +523,14 @@
           "type": "array",
           "default": [],
           "items": {"type": "string"}
+        },
+        "rehearsal": {
+          "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceRehearsal"},
+            {"type": "null"}
+          ],
+          "default": null
         },
         "schedule": {
           "description": "When it runs, for a run-and-exit service: run to completion at each time the\nsetting names, never kept running.",
@@ -715,6 +724,16 @@
       },
       "additionalProperties": false,
       "required": ["port"]
+    },
+    "ServiceRehearsal": {
+      "description": "A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and\nwhere the adapter finds its whole configuration directory.",
+      "type": "object",
+      "properties": {
+        "at": {"description": "The absolute path inside the adapter its configuration directory lands at.", "type": "string"},
+        "service": {"description": "The sibling service, by id.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["service", "at"]
     },
     "ServiceSecretOf": {
       "description": "A secret the manifest declares.",

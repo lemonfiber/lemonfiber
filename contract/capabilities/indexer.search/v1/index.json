@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.search/v1/openapi.json",
-      "sha256": "85b8920e72db4932c7f572feb67e9426701c84125ddbd95632128a4ab79635c1"
+      "sha256": "596541c58f242d9a683b8a55099f0c16e17f775ee6eea2000d2f601baf7d4049"
     },
     {
       "path": "indexer.search/v1/operations/register_application.json",
@@ -42,12 +42,16 @@
       "sha256": "3387735a61d59cc190bcd2ab781d7270862bf56f54f075a25f50e8c29f746653"
     },
     {
+      "path": "indexer.search/v1/operations/feeds.json",
+      "sha256": "8286b54979a4fc3278c69d14de999485080848cc540915b47c9187ccc0d042dc"
+    },
+    {
       "path": "indexer.search/v1/holds.json",
       "sha256": "5d7a7a7c771f0feeb9e7bb7ca411ef231b8024e012d4888d17d510419f620788"
     },
     {
       "path": "indexer.search/v1/conformance.json",
-      "sha256": "cb79aaf6e3068affe0f586b2dbb058b15e1588c59d9609b5ba847cf02492ea9f"
+      "sha256": "e2d12cbc7d9a67257e115476009d5792d38d812b56f6bf50542193a5b30abf29"
     }
   ],
   "major": 1

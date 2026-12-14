@@ -1,0 +1,343 @@
+use lemonfiber_core::model::{
+    AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, FilterRead,
+    Reloaded, Replayed, Searched,
+};
+use lemonfiber_core::ports::service::{
+    AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter, AnnounceUncaught,
+    CredentialTaken, CrossSeedIndexer, CrossSeedLink, CrossSeedMatch, CrossSeedPass, GrabCap,
+    HeldBecause, HeldMatch, IndexerAnswered, IndexerCredential, MatchDecision, MatchedItem,
+};
+
+use super::{announce, cross_seed};
+use crate::render::fixtures::{announcing, crossing};
+
+/// A credential refused for `why`.
+fn refused(why: &str) -> CredentialTaken {
+    CredentialTaken::Refused {
+        why: why.to_owned(),
+    }
+}
+
+/// One match on `alpha`, decided as `decision`.
+fn on_alpha(decision: MatchDecision) -> CrossSeedMatch {
+    CrossSeedMatch {
+        tracker: "alpha".to_owned(),
+        decision,
+    }
+}
+
+/// One filter to `destination`, named `name`.
+fn filter(name: &str, destination: &str, enabled: bool, cap: Option<GrabCap>) -> AnnounceFilter {
+    AnnounceFilter {
+        name: name.to_owned(),
+        enabled,
+        destination: destination.to_owned(),
+        cap,
+        grabs: 1,
+        capped: cap.is_some(),
+        last_matched: None,
+    }
+}
+
+#[test]
+fn a_rehearsed_pass_says_each_match_each_failure_and_what_halts_additions() {
+    let report = CrossSeedReport {
+        pass: Some(CrossSeedPass {
+            started: 1_800_000_000,
+            ended: Some(1_800_000_600),
+            dry_run: true,
+            indexers: vec![
+                CrossSeedIndexer {
+                    name: "alpha".to_owned(),
+                    answered: IndexerAnswered::Failed {
+                        why: "timed out".to_owned(),
+                    },
+                },
+                CrossSeedIndexer {
+                    name: "beta".to_owned(),
+                    answered: IndexerAnswered::Answered,
+                },
+            ],
+        }),
+        items: vec![MatchedItem {
+            item: "Sintel".to_owned(),
+            matches: vec![
+                on_alpha(MatchDecision::Added {
+                    link: "/links/Sintel.mkv".to_owned(),
+                    kind: CrossSeedLink::Hardlink,
+                }),
+                on_alpha(MatchDecision::WouldAdd),
+                on_alpha(MatchDecision::NearMiss {
+                    difference: "one file renamed".to_owned(),
+                }),
+                on_alpha(MatchDecision::Partial {
+                    missing: vec!["e01".to_owned(), "e02".to_owned()],
+                }),
+                on_alpha(MatchDecision::Skipped {
+                    why: "excluded".to_owned(),
+                }),
+                on_alpha(MatchDecision::Refused {
+                    source: "/a".to_owned(),
+                    link: "/b".to_owned(),
+                }),
+            ],
+        }],
+        client: ClientStanding::Halted {
+            why: "401 from the client".to_owned(),
+        },
+        indexers: vec![
+            IndexerCredential {
+                name: "alpha".to_owned(),
+                credential: CredentialTaken::Accepted,
+            },
+            IndexerCredential {
+                name: "beta".to_owned(),
+                credential: refused("banned"),
+            },
+        ],
+        searched: Some(Searched::Started),
+        rehearsed: true,
+        ..crossing(CrossSeedState::Seeding)
+    };
+
+    let said = cross_seed(&report).text();
+
+    for expected in [
+        "Rehearsal: a pass asked adds nothing.",
+        "A pass started.",
+        "Cross-seeding by cross-seed is seeding.",
+        "Additions are halted: 401 from the client",
+        "The indexer beta refuses its credential: banned",
+        "The last pass, a dry run, ran from ",
+        "  alpha failed: timed out",
+        "Sintel",
+        "  alpha: added, linked at /links/Sintel.mkv",
+        "  alpha: would add",
+        "  alpha: a near miss: one file renamed",
+        "  alpha: partial, missing e01, e02",
+        "  alpha: skipped: excluded",
+        "  alpha: refused: /a and /b are not on one filesystem",
+    ] {
+        assert!(said.contains(expected), "{expected} in {said}");
+    }
+    assert!(!said.contains("The indexer alpha refuses"), "{said}");
+    assert!(!said.contains("beta failed"), "{said}");
+}
+
+#[test]
+fn a_pass_running_or_refused_is_said_as_it_stands() {
+    let running = CrossSeedReport {
+        pass: Some(CrossSeedPass {
+            started: 1_800_000_000,
+            ended: None,
+            dry_run: false,
+            indexers: Vec::new(),
+        }),
+        searched: Some(Searched::Busy),
+        ..crossing(CrossSeedState::Searching)
+    };
+    let unanswered = CrossSeedReport {
+        searched: Some(Searched::Unanswered {
+            why: "cross-seed cannot be asked".to_owned(),
+        }),
+        ..crossing(CrossSeedState::Unproven)
+    };
+
+    let busy = cross_seed(&running).text();
+    let said = cross_seed(&unanswered).text();
+
+    assert!(busy.contains("A pass is already running, so none started."));
+    assert!(busy.contains("A pass, running since "));
+    assert!(busy.contains("The torrent client takes its credential."));
+    assert!(!busy.contains("Rehearsal"));
+    assert!(said.contains("No pass started: cross-seed cannot be asked"));
+    assert!(!cross_seed(&crossing(CrossSeedState::Ready))
+        .text()
+        .contains("pass"));
+}
+
+#[test]
+fn every_state_cross_seeding_stands_at_is_said_in_words() {
+    for (state, word) in [
+        (CrossSeedState::Unproven, "not proved yet"),
+        (CrossSeedState::Ready, "ready"),
+        (CrossSeedState::Searching, "searching"),
+        (CrossSeedState::Seeding, "seeding"),
+        (CrossSeedState::Degraded, "degraded"),
+        (CrossSeedState::NoMatch, "finding no match"),
+    ] {
+        let said = cross_seed(&crossing(state)).text();
+        assert!(
+            said.contains(&format!("Cross-seeding by cross-seed is {word}.")),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn a_watcher_says_each_channel_filter_hold_and_refused_destination() {
+    let report = AnnounceReport {
+        channels: vec![
+            AnnounceChannel {
+                network: "irc.tracker".to_owned(),
+                name: "#announce".to_owned(),
+                tracker: "tracker".to_owned(),
+                state: AnnounceChannelState::Connected,
+                last_line: Some(1_800_000_000),
+            },
+            AnnounceChannel {
+                network: "irc.other".to_owned(),
+                name: "#other".to_owned(),
+                tracker: "other".to_owned(),
+                state: AnnounceChannelState::Disconnected,
+                last_line: None,
+            },
+        ],
+        filters: vec![
+            FilterRead {
+                filter: filter(
+                    "films",
+                    "qbittorrent",
+                    true,
+                    Some(GrabCap {
+                        grabs: 2,
+                        window: 3_600,
+                    }),
+                ),
+                silent: true,
+            },
+            FilterRead {
+                filter: filter("tv", "sabnzbd", false, None),
+                silent: false,
+            },
+        ],
+        held: vec![
+            HeldMatch {
+                filter: "films".to_owned(),
+                release: "Sintel".to_owned(),
+                because: HeldBecause::Capped,
+            },
+            HeldMatch {
+                filter: "films".to_owned(),
+                release: "Tears".to_owned(),
+                because: HeldBecause::Unanswered {
+                    destination: "qbittorrent".to_owned(),
+                    why: "refused".to_owned(),
+                },
+            },
+        ],
+        unparsed: 3,
+        destinations: vec![
+            AnnounceDestination {
+                name: "qbittorrent".to_owned(),
+                credential: refused("401"),
+            },
+            AnnounceDestination {
+                name: "sabnzbd".to_owned(),
+                credential: CredentialTaken::Accepted,
+            },
+        ],
+        reloaded: Some(Reloaded::Loaded { filters: 2 }),
+        replayed: Some(Replayed::Uncaught {
+            filters: vec![AnnounceUncaught {
+                filter: "films".to_owned(),
+                why: "too small".to_owned(),
+            }],
+        }),
+        ..announcing(AnnounceState::Holding)
+    };
+
+    let said = announce(&report).text();
+
+    for expected in [
+        "Filters read again: 2 loaded.",
+        "The line replayed, nothing grabbed: caught by no filter (films: too small)",
+        "Announce grabbing by autobrr is holding at a cap.",
+        "#announce on irc.tracker for tracker: connected, last line ",
+        "#other on irc.other for other: disconnected, no line yet",
+        "Filter films to qbittorrent: enabled, 1 of 2 grabs in 3600 s, holding at its cap, silent",
+        "Filter tv to sabnzbd: disabled",
+        "Held for films: Sintel, its filter holds at its cap",
+        "Held for films: Tears, qbittorrent did not answer: refused",
+        "qbittorrent refuses its credential: 401",
+        "3 lines left unparsed.",
+    ] {
+        assert!(said.contains(expected), "{expected} in {said}");
+    }
+    assert!(!said.contains("sabnzbd refuses"), "{said}");
+}
+
+#[test]
+fn every_replay_and_a_reload_unanswered_are_said_in_words() {
+    for (replayed, words) in [
+        (
+            Replayed::Caught {
+                filter: "films".to_owned(),
+            },
+            "caught by films",
+        ),
+        (Replayed::Unparsed, "the line could not be read"),
+        (
+            Replayed::Unsupported {
+                why: "a replay grabs".to_owned(),
+            },
+            "it cannot decide a line without grabbing: a replay grabs",
+        ),
+        (
+            Replayed::Unanswered {
+                why: "it timed out".to_owned(),
+            },
+            "not decided: it timed out",
+        ),
+    ] {
+        let report = AnnounceReport {
+            reloaded: Some(Reloaded::Unanswered {
+                why: "autobrr cannot be asked".to_owned(),
+            }),
+            replayed: Some(replayed),
+            ..announcing(AnnounceState::Ready)
+        };
+        let said = announce(&report).text();
+        assert!(
+            said.contains(&format!("The line replayed, nothing grabbed: {words}")),
+            "{said}"
+        );
+        assert!(said.contains("The filters were not read again: autobrr cannot be asked"));
+        assert!(!said.contains("unparsed"), "{said}");
+    }
+}
+
+#[test]
+fn every_state_announce_grabbing_stands_at_is_said_in_words() {
+    for (state, word) in [
+        (AnnounceState::Unproven, "not proved yet"),
+        (AnnounceState::Ready, "ready"),
+        (AnnounceState::Watching, "watching"),
+        (AnnounceState::Holding, "holding at a cap"),
+        (AnnounceState::Degraded, "degraded"),
+        (AnnounceState::Disconnected, "disconnected"),
+    ] {
+        let said = announce(&announcing(state)).text();
+        assert!(
+            said.contains(&format!("Announce grabbing by autobrr is {word}.")),
+            "{said}"
+        );
+        assert!(!said.contains("Filters read again"), "{said}");
+    }
+}
+
+#[test]
+fn a_cross_seed_or_announce_answer_is_said_through_its_own_lines() {
+    use lemonfiber_core::app::Outcome;
+    let crossed = crossing(CrossSeedState::Ready);
+    let announced = announcing(AnnounceState::Watching);
+
+    assert_eq!(
+        super::super::beside(&Outcome::CrossSeed(crossed.clone())).text(),
+        cross_seed(&crossed).text()
+    );
+    assert_eq!(
+        super::super::beside(&Outcome::Announce(announced.clone())).text(),
+        announce(&announced).text()
+    );
+}

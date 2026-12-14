@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The last pass, or the one running.",
+  "type": "object",
+  "properties": {
+    "dry_run": {
+      "description": "Whether it was a dry run.",
+      "type": "boolean"
+    },
+    "ended": {
+      "description": "When it ended, in whole Unix seconds, or none while it runs.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64"
+    },
+    "indexers": {
+      "description": "Each indexer it asked.",
+      "type": "array",
+      "items": {
+        "$ref": "CrossSeedIndexer.json"
+      }
+    },
+    "started": {
+      "description": "When it started, in whole Unix seconds.",
+      "type": "integer",
+      "format": "int64"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "started",
+    "dry_run",
+    "indexers"
+  ]
+}

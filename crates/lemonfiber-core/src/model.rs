@@ -12,11 +12,13 @@
 pub const API_VERSION: u32 = 1;
 
 mod alerts;
+mod announce;
 mod asking;
 mod automations;
 mod booted;
 mod catalogue;
 mod checking;
+mod crossseed;
 mod door;
 mod envelope;
 mod handoff;
@@ -52,11 +54,13 @@ mod wiring;
 mod wishing;
 
 pub use alerts::*;
+pub use announce::*;
 pub use asking::*;
 pub use automations::*;
 pub use booted::*;
 pub use catalogue::*;
 pub use checking::*;
+pub use crossseed::*;
 pub use door::*;
 pub use envelope::*;
 pub use handoff::*;

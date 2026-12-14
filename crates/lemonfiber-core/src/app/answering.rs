@@ -19,6 +19,7 @@ use super::command::{
 use super::setup::SetupAction;
 use super::{authoring, plugins};
 use super::{Command, SubtitlesAction};
+use crate::automations::Automating;
 
 impl Command {
     /// The kinds `command`'s answer is written under.
@@ -53,7 +54,7 @@ const fn read(command: &Command) -> &'static [Kind] {
         Command::News => &[kind::NEWS_ITEMS],
         Command::Trace(_) => &[kind::TRACE],
         Command::Stuck => &[kind::STUCK],
-        Command::Automations => &[kind::AUTOMATIONS],
+        Command::Automations(Automating::List) => &[kind::AUTOMATIONS],
         Command::Subtitles(SubtitlesAction::Languages) => &[kind::SUBTITLE_LANGUAGES],
         Command::Boot => &[kind::BOOT],
         Command::Watcher => &[kind::WATCHER],

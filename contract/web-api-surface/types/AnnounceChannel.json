@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "last_line": {
+      "type": [
+        "integer|null/int64"
+      ],
+      "required": false
+    },
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "network": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:AnnounceChannelState"
+      ],
+      "required": true
+    },
+    "tracker": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

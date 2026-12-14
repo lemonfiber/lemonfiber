@@ -115,8 +115,10 @@ macro_rules! families {
 families! {
     ack => "ACK": "answering a warning",
     admit => "ADMIT": "who the web interface lets in",
+    announce => "ANNOUNCE": "grabbing a release as it is announced",
     ask => "ASK": "putting a request to the web surface",
     asking => "ASKING": "why a member's search or ask was not working",
+    automation => "AUTOMATION": "the automations a stack runs beside its services",
     backup => "BACKUP": "capturing your configuration",
     bind => "BIND": "where the stack is actually listening",
     bundle => "BUNDLE": "the support bundle",
@@ -171,6 +173,7 @@ families! {
     wiring => "WIRING": "drift between services",
     wish => "WISH": "a member searching for a title and asking for it",
     word => "WORD": "the glossary",
+    xseed => "XSEED": "seeding what is already held to other trackers",
 }
 
 /// What a household member's session is told in place of a code's own wording.

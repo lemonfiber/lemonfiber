@@ -1,0 +1,16 @@
+{
+  "capability": "release.announce",
+  "holds": [
+    {
+      "carried": false,
+      "kind": "filters",
+      "said": "Filters and announce channels set by hand"
+    },
+    {
+      "carried": false,
+      "kind": "releases",
+      "said": "Its release log"
+    }
+  ],
+  "major": 1
+}

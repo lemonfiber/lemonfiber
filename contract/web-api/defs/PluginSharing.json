@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "An adapter that writes the files of the service it fronts, through that service's\nwhole configuration directory mounted into it.",
+  "description": "An adapter that writes the files of another service of its plugin, the one it fronts or\nthat one's rehearsal sibling, through that service's whole configuration directory\nmounted into it.",
   "type": "object",
   "properties": {
     "adapter": {

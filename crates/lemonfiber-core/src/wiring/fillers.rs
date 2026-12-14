@@ -101,6 +101,9 @@ pub struct Filler {
     pub majors: Vec<u32>,
     /// The service of the same plugin it stands in front of, where it is an adapter.
     pub fronts: Option<String>,
+    /// The sibling of the same plugin it configures as its upstream's rehearsal instance,
+    /// where it is an adapter naming one.
+    pub rehearsal: Option<String>,
     /// Each part of the credential it hands that service, where it is an adapter, to the
     /// name the secret store holds that part under.
     pub upstream: BTreeMap<String, String>,

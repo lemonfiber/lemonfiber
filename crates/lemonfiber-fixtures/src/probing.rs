@@ -50,6 +50,9 @@ pub struct Probing {
     pub confirmed: Result<Identity, Fault>,
     /// What the volume is.
     pub facts: StorageFacts,
+    /// The point each path beneath a directory is mounted at, in place of the volume's own:
+    /// the deepest directory holding a path answers.
+    pub points: Vec<(PathBuf, PathBuf)>,
     /// What every read answers.
     pub remembered: Option<String>,
     /// Who owns every path.
@@ -105,6 +108,7 @@ impl Probing {
                 available: 0,
                 total: 0,
             },
+            points: Vec::new(),
             remembered: None,
             owner: None,
             recorded: Arc::new(Mutex::new(Vec::new())),
@@ -182,7 +186,16 @@ fn identify(fake: &Probing, path: &Path) -> Result<Identity, Fault> {
 
 #[async_trait]
 impl Storage for Probing {
-    async fn describe(&self, _path: &Path) -> StorageFacts {
-        self.facts.clone()
+    async fn describe(&self, path: &Path) -> StorageFacts {
+        let point = self
+            .points
+            .iter()
+            .filter(|(beneath, _)| path.starts_with(beneath))
+            .max_by_key(|(beneath, _)| beneath.components().count())
+            .map(|(_, point)| point.clone());
+        StorageFacts {
+            point: point.unwrap_or_else(|| self.facts.point.clone()),
+            ..self.facts.clone()
+        }
     }
 }

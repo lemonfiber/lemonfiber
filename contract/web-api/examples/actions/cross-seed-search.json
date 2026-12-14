@@ -1,0 +1,22 @@
+{
+  "arguments": {},
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "cause": null,
+      "code": "XSEED-2",
+      "detail": "/data/torrents/cross-seed is on no mount, so it is on the container's own filesystem",
+      "meaning": "The directory the cross-seed tool links its matches into and a root it searches are on different filesystems. A hardlink cannot cross them, and a copy would double the disk, so no search is asked.",
+      "remedies": [
+        {
+          "action": "Put the link directory on the filesystem the data is on. The message names both paths.",
+          "detail": null
+        }
+      ],
+      "severity": "error",
+      "state": "actionable",
+      "summary": "lemonfiber did not ask cross-seeding: /data/torrents/cross-seed is on no mount, so it is on the container's own filesystem"
+    },
+    "kind": "error"
+  }
+}

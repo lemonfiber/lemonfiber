@@ -38,7 +38,7 @@
       "name": "line",
       "type": {
         "default": null,
-        "description": "What the line carries, as `<down>/<up>`, where the operator knows.",
+        "description": "What the household's line carries, as `<down>/<up>`, where the operator knows; or the\nannounce line a replay decides, as the channel delivered it.",
         "type": [
           "string",
           "null"

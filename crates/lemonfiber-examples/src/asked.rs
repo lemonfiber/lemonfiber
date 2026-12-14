@@ -63,6 +63,9 @@ const STACK: &[&str] = &[
     "/api/logs?service=sonarr&follow=true",
 ];
 
+/// The reads of the automations a stack runs beside its services.
+const AUTOMATIONS: [&str; 2] = ["/api/cross-seed", "/api/announce"];
+
 /// The reads about the household, each as it is asked.
 fn household() -> Vec<String> {
     vec![
@@ -88,6 +91,12 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         seen,
         World::named("stack-reads"),
         STACK.iter().map(ToString::to_string),
+    )
+    .await?;
+    reads(
+        seen,
+        crate::automating::running(World::named("automation-reads")),
+        AUTOMATIONS.iter().map(ToString::to_string),
     )
     .await?;
     reads(

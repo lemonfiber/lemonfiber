@@ -17,7 +17,7 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use crate::error::codes::life::PULL_THROTTLED;
-use crate::error::{Diagnose, Problem, Remedy};
+use crate::error::{Diagnose, Problem};
 use crate::ports::process::{Failure, Output};
 use crate::ports::Narrator;
 
@@ -167,12 +167,9 @@ fn line(output: &Output) -> Option<&str> {
 /// The refusal of a run the registry still refused after every try, naming the engine's
 /// line `said`.
 fn spent(said: &str) -> Problem {
-    let declared = PULL_THROTTLED.declaration();
-    Problem::new(
+    Problem::declared(
         PULL_THROTTLED,
         format!("A registry refused an image for its rate limit {TRIES} times, so nothing more was started"),
-        declared.map_or("", |declared| declared.meaning()),
-        Remedy::new(declared.map_or("", |declared| declared.remedy())),
     )
     .with_detail(said.to_owned())
 }

@@ -1,4 +1,4 @@
-use super::super::Mount;
+use super::super::{Mount, Rehearsal};
 use super::{plain, wrong, NONE};
 
 #[test]
@@ -99,4 +99,52 @@ fn two_mounts_from_one_source_are_each_refused_naming_the_mount() {
             "service jellyfin.mount /again: cache is the source of another of its mounts",
         ]
     );
+}
+
+#[test]
+fn the_data_mount_is_read_only_only_where_it_is_taken() {
+    let none = NONE;
+    let mut reading = plain(&none);
+    reading.data_ro = true;
+    assert_eq!(wrong(&reading), Vec::<String>::new());
+    reading.takes_data = false;
+    assert_eq!(
+        wrong(&reading),
+        ["service jellyfin.data_ro: takes the data mount read-only, and takes no data mount"]
+    );
+}
+
+#[test]
+fn a_rehearsal_lands_beside_the_configuration_an_adapter_shares() {
+    let none = NONE;
+    let rehearsing = |at: &str| Rehearsal {
+        service: "jellyfin-rehearsal".to_owned(),
+        at: at.to_owned(),
+    };
+    let beside = rehearsing("/rehearsal");
+    let mut adapter = plain(&none);
+    adapter.fronts = Some("jellyfin-upstream");
+    adapter.rehearsal = Some(&beside);
+    assert_eq!(
+        wrong(&adapter),
+        [
+            "service jellyfin.rehearsal: configures a rehearsal beside the configuration it \
+             shares, and shares none"
+        ]
+    );
+    adapter.shares_config = Some("/upstream");
+    assert_eq!(wrong(&adapter), Vec::<String>::new());
+    for (to, said) in [
+        ("/upstream", "/upstream is the target of another mount"),
+        ("/config", "/config is the target of another mount"),
+        ("/data/x", "/data/x is inside the data mount"),
+    ] {
+        let landing = rehearsing(to);
+        let mut landed = adapter;
+        landed.rehearsal = Some(&landing);
+        assert_eq!(
+            wrong(&landed),
+            [format!("service jellyfin.rehearsal: {said}")]
+        );
+    }
 }

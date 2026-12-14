@@ -278,8 +278,7 @@ const fn plural_noun(kind: Kind) -> &'static str {
 
 /// A refusal under `code`, said to the household, with the registry's remedy.
 fn refused(code: Code, summary: &str) -> Box<Problem> {
-    let remedy = code.declaration().map_or("", |declared| declared.remedy());
-    refused_with(code, summary, remedy)
+    Box::new(Problem::declared(code, summary).in_state(State::Guided))
 }
 
 /// A refusal under `code`, said to the household, with `remedy`.

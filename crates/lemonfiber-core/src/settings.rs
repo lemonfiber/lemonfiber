@@ -152,12 +152,7 @@ pub(crate) fn subtitle_providers(ctx: &Ctx) -> Vec<String> {
 /// recorded, or its default where none is or what is recorded is not one.
 pub(crate) fn sign_in_codes(ctx: &Ctx) -> crate::sign_in_codes::Limits {
     let recorded = recorded::Recorded::of(ctx);
-    let [waiting, per_period, period] = own::CODE_COUNTS.map(|counted| {
-        recorded
-            .value(counted.0)
-            .and_then(|value| own::code_count(&counted, value).ok())
-            .unwrap_or(counted.3)
-    });
+    let [waiting, per_period, period] = own::CODE_COUNTS.map(|setting| counted(ctx, &setting));
     crate::sign_in_codes::Limits {
         waiting: usize::try_from(waiting).unwrap_or(usize::MAX),
         per_period: usize::try_from(per_period).unwrap_or(usize::MAX),
@@ -181,22 +176,29 @@ pub(crate) fn backup_limit(ctx: &Ctx) -> Option<u64> {
 /// How many seconds a running copy may write nothing before it reads stalled: the minutes
 /// recorded, or the default where none is or what is recorded is not one.
 pub(crate) fn copy_stalled(ctx: &Ctx) -> u64 {
-    let minutes = recorded::Recorded::of(ctx)
-        .value(own::COPY_STALLED.0)
-        .and_then(|value| own::code_count(&own::COPY_STALLED, value).ok())
-        .unwrap_or(own::COPY_STALLED.3);
-    u64::from(minutes) * crate::instant::MINUTE
+    u64::from(counted(ctx, &own::COPY_STALLED)) * crate::instant::MINUTE
 }
 
 /// How many seconds apart the libraries a subtitle finder watches are read, and how long an
 /// item stays missing before its subtitles are removed: the minutes recorded, or the default
 /// where none is or what is recorded is not one.
 pub(crate) fn subtitle_settle(ctx: &Ctx) -> u64 {
-    let minutes = recorded::Recorded::of(ctx)
-        .value(own::SUBTITLE_SETTLE.0)
-        .and_then(|value| own::code_count(&own::SUBTITLE_SETTLE, value).ok())
-        .unwrap_or(own::SUBTITLE_SETTLE.3);
-    u64::from(minutes) * crate::instant::MINUTE
+    u64::from(counted(ctx, &own::SUBTITLE_SETTLE)) * crate::instant::MINUTE
+}
+
+/// How many seconds an enabled announce filter may match nothing before it reads silent:
+/// the days recorded, or the default where none is or what is recorded is not one.
+pub(crate) fn announce_silence(ctx: &Ctx) -> u64 {
+    u64::from(counted(ctx, &own::ANNOUNCE_SILENCE)) * crate::instant::DAY
+}
+
+/// The whole number `setting` records, or its default where none is or what is recorded is
+/// not one.
+fn counted(ctx: &Ctx, setting: &(&str, &str, std::ops::RangeInclusive<u32>, u32)) -> u32 {
+    recorded::Recorded::of(ctx)
+        .value(setting.0)
+        .and_then(|value| own::code_count(setting, value).ok())
+        .unwrap_or(setting.3)
 }
 
 pub(crate) fn recorded_value(ctx: &Ctx, name: &str) -> Option<String> {

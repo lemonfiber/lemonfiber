@@ -5,6 +5,7 @@
     "adoption": "ref:AdoptReport",
     "alert": "ref:Alert",
     "alerts": "ref:AlertReport",
+    "announce": "ref:AnnounceReport",
     "approval": "ref:ApprovalReport",
     "archives": "ref:Listing",
     "askable": "ref:AskableReport",
@@ -25,6 +26,7 @@
     "config": "ref:ConfigReport",
     "copying": "ref:CopyingReport",
     "credentials": "ref:Inventory",
+    "cross-seed": "ref:CrossSeedReport",
     "dashboard": "ref:Snapshot",
     "device-challenge": "ref:DeviceChallenge",
     "device-key": "ref:RegisteredDeviceKey",
@@ -148,6 +150,8 @@
     "ADMIT-7": 403,
     "ADMIT-8": 401,
     "ADMIT-9": 429,
+    "ANNOUNCE-1": 400,
+    "ANNOUNCE-2": 404,
     "ASK-1": 404,
     "ASK-10": 405,
     "ASK-11": 400,
@@ -162,6 +166,7 @@
     "ASK-7": 404,
     "ASK-8": 400,
     "ASK-9": 404,
+    "AUTOMATION-1": 404,
     "BUNDLE-8": 404,
     "CRED-4": 400,
     "CRED-6": 400,
@@ -401,6 +406,8 @@
     "WISH-7": 503,
     "WISH-8": 503,
     "WISH-9": 503,
-    "WORD-1": 404
+    "WORD-1": 404,
+    "XSEED-1": 409,
+    "XSEED-2": 409
   }
 }

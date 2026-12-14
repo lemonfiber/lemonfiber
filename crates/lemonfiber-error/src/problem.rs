@@ -264,6 +264,18 @@ impl Problem {
         }
     }
 
+    /// A problem under `code`, meaning and remedied as the registry declares it.
+    #[must_use]
+    pub fn declared(code: Code, summary: impl Into<String>) -> Self {
+        let declared = code.declaration();
+        Self::new(
+            code,
+            summary,
+            declared.map_or("", Declared::meaning),
+            Remedy::new(declared.map_or("", Declared::remedy)),
+        )
+    }
+
     /// A problem lemonfiber does not know how to fix.
     ///
     /// Constructing this is the honest path when no remedy is known, and it

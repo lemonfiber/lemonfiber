@@ -10,6 +10,7 @@ use super::{Question, Reporting};
 /// How `Reporting` answers `list`.
 pub(super) async fn list(fake: &Reporting, project: &str) -> Result<Vec<Container>, EngineFailure> {
     fake.hang().await;
+    fake.answers(Question::List)?;
     let Some(engine) = &fake.over else {
         return listed(fake, project);
     };

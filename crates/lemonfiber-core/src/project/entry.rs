@@ -20,6 +20,7 @@ mod joined;
 mod mounting;
 mod running_as;
 
+pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 
@@ -124,8 +125,8 @@ pub struct Unit<'a> {
     pub published: Vec<(Tier, u16, u16)>,
     /// An adapter's contract port, published on loopback at a port the engine chooses.
     pub contract: Option<u16>,
-    /// Whether the library is mounted for it.
-    pub takes_data: bool,
+    /// How the library is mounted for it.
+    pub library: Library,
     /// Where inside the container its configuration directory lands, where it is given one:
     /// every service is, and a fence, which reads nothing but its environment, is not.
     pub config_path: Option<&'a str>,
@@ -136,6 +137,9 @@ pub struct Unit<'a> {
     /// The service of its own plugin whose whole configuration directory it shares, and
     /// where that lands inside it.
     pub shares: Option<(&'a str, &'a str)>,
+    /// The sibling of its own plugin it configures as its upstream's rehearsal instance,
+    /// and where that sibling's whole configuration directory lands inside it.
+    pub rehearses: Option<(&'a str, &'a str)>,
     /// Its scratch paths in memory.
     pub tmpfs: &'a [String],
     /// Its environment as the manifest declares it.
@@ -367,7 +371,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             Vec::new()
         },
         volumes: mounting::volumes(unit, values),
-        tmpfs: tmpfs(unit.tmpfs, unit.takes_data)
+        tmpfs: tmpfs(unit.tmpfs, unit.library.mounted())
             .map(|path| literal(path))
             .collect(),
         networks: Joined::on(networks),

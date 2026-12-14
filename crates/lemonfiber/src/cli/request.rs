@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use clap::Subcommand;
 
 use super::{
-    AlertCommand, Asked, ConfigAction, HostingCommand, HouseholdCommand, MigrateCommand,
+    AlertCommand, Asked, Beside, ConfigAction, HostingCommand, HouseholdCommand, MigrateCommand,
     PluginCommand, QualityCommand, QueueCommand, RawAllowance, RawBandwidth, RawCompanion,
     RawCredentials, RawDeviceKey, RawDoctor, RawDown, RawDownloads, RawKey, RawLogs, RawNotify,
     RawPass, RawPushEndpoint, RawRemoving, RawRestart, RawSetup, RawShelf, RawSpace,
@@ -112,6 +112,9 @@ pub enum Request {
     /// Show the subtitle finder or its languages, fetch subtitles now, or prove its wiring.
     #[command(subcommand)]
     Subtitles(SubtitlesCommand),
+    /// What runs beside the stack: the watcher outside it and each automation.
+    #[command(flatten)]
+    Beside(Beside),
     /// Run the checks that prove the stack is doing what it should.
     Doctor(RawDoctor),
     /// Install, update, remove and prove plugins, and read what one may declare.
@@ -250,14 +253,9 @@ pub enum Request {
     /// List the items whose downloads are stuck — the landing point for "N stuck", each
     /// named so `lemonfiber trace` follows it on its own.
     Stuck,
-    /// Say each automation running beside the stack, and whether it is proved to work.
-    Automations,
     /// Say when this machine last started, and whether the stack, its tunnel and its
     /// forwarded port came back after it.
     Boot,
-    /// Say what the outside watcher sees beside what each of its monitors covers, and what
-    /// no active monitor covers.
-    Watcher,
     /// Say the backup or restore running here now, how far it has got and how it is moving.
     Copying,
     /// Say what the download queue holds that is wedged, why, how many strikes each has,

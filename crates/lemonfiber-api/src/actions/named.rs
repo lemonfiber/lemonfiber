@@ -19,6 +19,8 @@
 //! for at the door changes are asked for, whatever their answers look like. A read
 //! that disturbed something would not be a read.
 
+use std::ops::ControlFlow;
+
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::{
     Command, Diagnosing, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring, Waiting,
@@ -29,6 +31,7 @@ use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::uninstall::{Tier, TIERS};
 use lemonfiber_core::update::run::Asked;
 
+mod automating;
 mod choosing;
 mod exporting;
 mod extending;
@@ -65,6 +68,11 @@ pub const OFFERED: &[&str] = &[
     "quality-upgrade",
     "subtitles-fetch",
     "subtitles-prove",
+    "cross-seed-search",
+    "cross-seed-prove",
+    "announce-reload",
+    "announce-replay",
+    "announce-prove",
     "seed",
     "adopt",
     "migrate-adopt",
@@ -221,15 +229,10 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
     if choosing::about_how_media_is_held(action) {
         return choosing::asked_for(action, &given);
     }
-    if extending::about_extending(action) {
-        return extending::asked_for(action, given);
-    }
-    if settling::about_settings(action) {
-        return settling::asked_for(action, given);
-    }
-    if exporting::about_exporting(action) {
-        return exporting::asked_for(action, given);
-    }
+    let given = match elsewhere(action, given) {
+        ControlFlow::Break(asked) => return asked,
+        ControlFlow::Continue(given) => given,
+    };
     let Arguments {
         forms,
         services,
@@ -336,6 +339,24 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         "walkthrough" => Ok(Command::Walkthrough { item: filled(item) }),
         _ => Err(unknown(action)),
     }
+}
+
+/// What `action` asks for where a module of its own answers it — an automation, extending
+/// the stack or a setting — or `given` handed back where none does.
+fn elsewhere(action: &str, given: Arguments) -> ControlFlow<Result<Command, Refused>, Arguments> {
+    if automating::about_automations(action) {
+        return ControlFlow::Break(automating::asked_for(action, given));
+    }
+    if extending::about_extending(action) {
+        return ControlFlow::Break(extending::asked_for(action, given));
+    }
+    if settling::about_settings(action) {
+        return ControlFlow::Break(settling::asked_for(action, given));
+    }
+    if exporting::about_exporting(action) {
+        return ControlFlow::Break(exporting::asked_for(action, given));
+    }
+    ControlFlow::Continue(given)
 }
 
 /// What was written, where anything was: a field sent and left blank names nothing,

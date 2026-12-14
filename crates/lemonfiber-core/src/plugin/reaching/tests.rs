@@ -178,6 +178,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         first_party: false,
         majors: Vec::new(),
         fronts: None,
+        rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         native: None,
         replaces: None,

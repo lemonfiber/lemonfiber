@@ -16,12 +16,23 @@ use std::path::Path;
 use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{Preview, Restoration};
 use lemonfiber_core::app::support::Bundle;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::backup::run::Report as Capture;
 use lemonfiber_core::backup::Scope;
 use lemonfiber_core::copying::Copied;
 use lemonfiber_words::bytes::humanize;
 
 use super::Lines;
+
+/// A backup taken, a support bundle gathered or the archives kept, each as its own lines.
+pub(super) fn shown(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Backup(report) => backup(report),
+        Outcome::Bundle(report) => bundle(report),
+        Outcome::Archives(listing) => kept(listing),
+        _ => Lines::default(),
+    }
+}
 
 /// Where a backup went, and how private it is — or where one would go.
 ///

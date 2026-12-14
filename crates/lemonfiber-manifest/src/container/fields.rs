@@ -14,6 +14,9 @@ macro_rules! container_fields {
             /// Whether it takes the data mount.
             #[serde(default)]
             pub takes_data: bool,
+            /// Whether the data mount is read-only, where it takes it.
+            #[serde(default)]
+            pub data_ro: bool,
             /// Where inside the container its one configuration directory is mounted,
             /// `/config` where absent.
             #[serde(default)]
@@ -28,6 +31,10 @@ macro_rules! container_fields {
             /// fronts is mounted.
             #[serde(default)]
             pub shares_config: ::std::option::Option<::std::string::String>,
+            /// The sibling of its plugin an adapter configures as its upstream's rehearsal
+            /// instance, and where that sibling's whole configuration directory is mounted.
+            #[serde(default)]
+            pub rehearsal: ::std::option::Option<$crate::container::Rehearsal>,
             /// Paths beneath its configuration directory it rebuilds when they are missing,
             /// which every backup leaves out.
             #[serde(default)]

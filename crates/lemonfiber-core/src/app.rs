@@ -111,6 +111,7 @@ pub(crate) mod upgrade;
 pub mod watch;
 pub(crate) mod watcher;
 
+pub use crate::automations::{AnnounceAction, Automating, CrossSeedAction};
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,
     Diagnosing, Doorway, Downloading, Exporting, Fetching, Filling, Gathering, Halting, Hostable,
@@ -464,7 +465,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::News => Ok(Outcome::News(crate::news::run::news(ctx).await)),
         Command::Companion(asked) => crate::companion::asked(ctx, asked).await,
         Command::Stuck => trace::stuck(ctx).await.map(Outcome::Stuck),
-        Command::Automations => crate::automations::answered(ctx).await,
+        Command::Automations(asked) => crate::automations::asked(ctx, asked).await,
         Command::Boot => boot::booted(ctx).await.map(Outcome::Boot),
         Command::Watcher => watcher::watcher(ctx).await.map(Outcome::Watcher),
         Command::Copying => Ok(Outcome::Copying(crate::copying::run::now(ctx))),
