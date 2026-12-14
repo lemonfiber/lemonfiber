@@ -21,6 +21,9 @@ use crate::sign_in_codes::{Asks, Limits};
 /// The operation every approval is journaled under.
 pub(crate) const OPERATION: &str = "device-approve";
 
+/// What a server's words say in place of the code a member typed.
+const CODE_UNSAID: &str = "(the code, not shown)";
+
 /// The most characters a code a device shows has.
 const CODE_LONGEST: usize = 32;
 
@@ -92,7 +95,7 @@ pub(super) async fn approved(
                 "The media server cannot let a device in with a code",
             ))
         }
-        Err(_) => return Err(unanswered()),
+        Err(failure) => return Err(failed_unsaying(&failure, code)),
     }
     journaled(ctx, &member.id, &member.name)?;
     Ok(ApprovalReport {
@@ -136,6 +139,27 @@ fn journaled(ctx: &Ctx, id: &str, name: &str) -> Result<(), Box<Problem>> {
                 &failure,
             ))
         })
+}
+
+/// The refusal for a server whose answer to `code` was `failure`, carrying what it said
+/// for the operator with the code withheld.
+fn failed_unsaying(failure: &Failure, code: &str) -> Box<Problem> {
+    Box::new((*unanswered()).with_detail(unsaid(&failure.to_string(), code)))
+}
+
+/// `words` with every spelling of `code` in any letter case withheld.
+fn unsaid(words: &str, code: &str) -> String {
+    let sought = code.to_ascii_lowercase();
+    let lowered = words.to_ascii_lowercase();
+    let mut kept = String::with_capacity(words.len());
+    let mut from = 0;
+    for (at, _) in lowered.match_indices(&sought) {
+        kept.push_str(words.get(from..at).unwrap_or_default());
+        kept.push_str(CODE_UNSAID);
+        from = at + sought.len();
+    }
+    kept.push_str(words.get(from..).unwrap_or_default());
+    kept
 }
 
 /// The refusal for a code that let no device in, whichever reason it was.

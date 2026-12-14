@@ -16,6 +16,7 @@ pub mod door;
 mod flagging;
 pub mod grants;
 pub mod guarded;
+mod refusing;
 mod signing;
 mod tuned;
 mod tuning;
@@ -28,12 +29,13 @@ use crate::error::codes::play::{
     NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
     TOO_MANY_APPROVALS, UNFLAGGED,
 };
-use crate::error::{Code, Diagnose as _, Problem, State};
+use crate::error::{Code, Diagnose as _, Problem};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
 use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
 
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
+use refusing::{failed, nobody, not_an_item, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
@@ -174,7 +176,7 @@ async fn title(ctx: &Ctx, whose: &Whom, id: &str) -> Result<TitleReport, Box<Pro
         .serve
         .title(member.as_ref().map(|member| member.id.as_str()), id)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .ok_or_else(|| refused(NOT_ON_THEIR_SHELF, "That title is not on this shelf"))?;
     let door = door::standing(ctx, server.serve.as_ref()).await;
     let (member, id) = member.map_or_else(Default::default, |member| (member.name, member.id));
@@ -212,7 +214,7 @@ pub(crate) async fn picture(
         .serve
         .picture(member.as_ref().map(|member| member.id.as_str()), id, which)
         .await
-        .map_err(|_| unanswered())?
+        .map_err(|failure| failed(&failure))?
         .and_then(passed_on)
         .ok_or_else(|| refused(NO_SUCH_PICTURE, "That title has no such picture"))
 }
@@ -317,7 +319,7 @@ async fn watched(
             .serve
             .progressed(&member.id, id, &how_far)
             .await
-            .map_err(|_| unanswered())?;
+            .map_err(|failure| failed(&failure))?;
     }
     Ok(WatchedReport {
         id: id.to_owned(),
@@ -494,7 +496,10 @@ async fn member(server: &dyn Household, named: &str) -> Result<Member, Box<Probl
     if named.trim().is_empty() {
         return Err(nobody());
     }
-    let accounts = server.household().await.map_err(|_| unanswered())?;
+    let accounts = server
+        .household()
+        .await
+        .map_err(|failure| failed(&failure))?;
     crate::app::held::account(&accounts, named)
         .cloned()
         .ok_or_else(|| {
@@ -508,26 +513,6 @@ async fn member(server: &dyn Household, named: &str) -> Result<Member, Box<Probl
 /// Said where what was part-way through could not be read.
 const UNREAD: &str = "The media server would not say what was part-way through, so it is \
                       reported as unread rather than as nothing.";
-
-/// A refusal under `code`, with the registry's meaning and remedy.
-fn refused(code: crate::error::Code, summary: &str) -> Box<Problem> {
-    Box::new(Problem::declared(code, summary).in_state(State::Guided))
-}
-
-/// The refusal for an id that names nothing the server could hold.
-fn not_an_item() -> Box<Problem> {
-    refused(NOT_AN_ITEM, "That is not a title the household could hold")
-}
-
-/// The refusal for nobody named.
-fn nobody() -> Box<Problem> {
-    refused(NOBODY_NAMED, "Nobody was named")
-}
-
-/// The refusal for a server that did not answer.
-fn unanswered() -> Box<Problem> {
-    refused(SERVER_SILENT, "The media server did not answer")
-}
 
 #[cfg(test)]
 mod tests;
