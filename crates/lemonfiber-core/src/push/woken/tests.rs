@@ -146,3 +146,13 @@ fn a_rehearsed_confirmation_keeps_nothing_and_an_unreadable_record_refuses_one()
     let nowhere = crate::test_support::a_context().build();
     assert!(confirmed(&nowhere, "ada-phone", "w1", None).is_err());
 }
+
+/// Every wake id is drawn from sixteen random bytes, so no wake secret enumerates one.
+#[test]
+fn a_wake_id_is_drawn_from_a_hundred_and_twenty_eight_bits() {
+    use base64::Engine as _;
+    let (ctx, _) = machine("push-woken-id");
+    let id = super::fresh(&ctx).unwrap_or_default();
+    let drawn = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(&id);
+    assert_eq!(drawn.map(|bytes| bytes.len()).ok(), Some(16), "{id}");
+}

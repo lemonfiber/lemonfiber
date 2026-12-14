@@ -706,6 +706,14 @@
     ]
   },
   {
+    "method": "DELETE",
+    "path": "/api/session",
+    "body": false,
+    "kinds": [
+      "signed-out"
+    ]
+  },
+  {
     "method": "POST",
     "path": "/api/session",
     "body": true,

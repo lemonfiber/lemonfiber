@@ -53,7 +53,10 @@ impl std::fmt::Debug for Coded {
 
 /// What asking for a code, or finishing with one, comes to.
 pub(super) async fn coded(ctx: &Ctx, coded: Coded) -> Result<Outcome, Box<Problem>> {
-    let asker = Asker::new(coded.session.as_deref(), coded.from);
+    let carried = coded.session.as_deref();
+    let now = ctx.seams.clock.now();
+    let held = ctx.admitting.sessions.opened_for(carried, now).await;
+    let asker = Asker::new(held.and(carried), coded.from);
     match coded.waiting {
         None => asked(ctx, asker)
             .await

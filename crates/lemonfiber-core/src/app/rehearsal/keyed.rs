@@ -16,18 +16,24 @@ const A_KEY_IS_ITS_SECRET: &str = "a key is its secret — a rehearsed one would
 const A_CHALLENGE_IS_SPENT: &str = "a challenge is spent by the signature made over it, \
      and a rehearsed one would be a real challenge a phone could sign";
 
+/// Why signing out cannot be rehearsed.
+pub(super) const A_SESSION_ENDS_ITSELF: &str = "signing out ends the very session that \
+     asks, and a rehearsal would leave it standing while saying it was ended";
+
 const A_REGISTRATION_IS_PROVED: &str = "a device key is registered with the operator's \
      password and the phone's attestation in the same request, and a rehearsal carries neither";
 
-/// A listing reads; a revoke says which key it would refuse and refuses none; a mint
-/// cannot be rehearsed, because a key is its secret.
+/// A sign-in and a sign-out cannot be rehearsed; who a request is reads.
 pub(super) const fn admitting(asked: &Admitting) -> Asked {
     match asked {
         Admitting::Password(_) | Admitting::Code(_) => cannot("sign in", A_PASSWORD_IS_TYPED),
         Admitting::Caller(_) => reads("caller"),
+        Admitting::Ended(_) => cannot("sign out", A_SESSION_ENDS_ITSELF),
     }
 }
 
+/// A listing reads; a revoke says which key it would refuse and refuses none; a mint
+/// cannot be rehearsed, because a key is its secret.
 pub(super) const fn keyed(asked: &Keyed) -> Asked {
     match asked {
         Keyed::List { .. } => reads("key list"),

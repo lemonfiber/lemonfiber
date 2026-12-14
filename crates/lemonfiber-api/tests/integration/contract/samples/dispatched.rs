@@ -1,6 +1,6 @@
 //! What a surface asks the core for itself, as each answer is written.
 
-use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode};
+use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode, SignedOut};
 use lemonfiber_core::app::exporting::Exported;
 use lemonfiber_core::app::password::PasswordReport;
 use lemonfiber_core::app::standing::StackStanding;
@@ -104,7 +104,9 @@ fn described() -> Vec<Outcome> {
             until: Instant::from_seconds(1_791_223_200),
             member: Some("a7f3".to_owned()),
             name: Some("Ana".to_owned()),
+            wake: "w4".repeat(16),
         })),
+        Outcome::Admitting(Answer::SignedOut(SignedOut { ended: true })),
         Outcome::Admitting(Answer::SignInCode(SignInCode {
             code: Some("K7Q2".to_owned()),
             approve_at: Some("https://example.org/link".to_owned()),

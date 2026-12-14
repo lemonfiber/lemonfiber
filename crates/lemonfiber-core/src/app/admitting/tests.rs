@@ -91,6 +91,7 @@ fn what_a_request_carried_and_what_was_offered_are_debugged_without_their_secret
     let carried = super::Carried {
         offered: Some("s3cr3t".to_owned()),
         arrived: None,
+        woken: false,
     };
     let said = format!("{carried:?}");
     assert!(

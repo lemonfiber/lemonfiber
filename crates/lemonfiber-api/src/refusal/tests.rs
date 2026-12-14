@@ -82,6 +82,7 @@ fn the_refusals_of_who_is_asking_share_a_status_and_not_a_code() {
             Refusal::Elsewhere,
             Refusal::KeyInTheClear,
             Refusal::NotForAKey,
+            Refusal::WakeUnasked,
         ]
     );
 }

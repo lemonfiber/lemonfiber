@@ -56,6 +56,7 @@ fn every_route() -> Vec<(&'static str, &'static str, Option<Value>)> {
         ("GET", "/api/push-endpoints", None),
         ("GET", "/api/push-endpoints/key", None),
         ("GET", "/api/device-keys", None),
+        ("DELETE", "/api/session", None),
     ]
 }
 

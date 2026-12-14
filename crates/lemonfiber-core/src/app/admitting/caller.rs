@@ -27,6 +27,13 @@ impl Arrived {
     /// connection, or from this machine itself.
     #[must_use]
     pub fn may_carry_a_key(&self) -> bool {
+        self.private()
+    }
+
+    /// Whether what arrived this way travelled over the encrypted connection, or from
+    /// this machine itself, where nothing between could read it.
+    #[must_use]
+    pub fn private(&self) -> bool {
         self.encrypted || self.from.to_canonical().is_loopback()
     }
 }
@@ -38,6 +45,9 @@ pub struct Carried {
     pub offered: Option<String>,
     /// How the request arrived, where the surface was answered over a socket.
     pub arrived: Option<Arrived>,
+    /// Whether the secret is the wake secret a browser's cookie carries, rather than the
+    /// header's.
+    pub woken: bool,
 }
 
 impl std::fmt::Debug for Carried {
@@ -45,6 +55,7 @@ impl std::fmt::Debug for Carried {
         out.debug_struct("Carried")
             .field("offered", &self.offered.as_ref().map(|_| "withheld"))
             .field("arrived", &self.arrived)
+            .field("woken", &self.woken)
             .finish()
     }
 }
@@ -101,11 +112,20 @@ pub enum Calling {
 /// Who `carried` proves its request to be, at `now`.
 pub(crate) async fn calling(ctx: &Ctx, carried: &Carried, now: SystemTime) -> Calling {
     let offered = carried.offered.as_deref();
+    let admitting = &ctx.admitting;
+    if let Some(wake) = offered.filter(|_| carried.woken) {
+        let opened = admitting.sessions.woken_for(wake, now).await;
+        return session_calling(ctx, opened).await;
+    }
     if let Some(key) = offered.filter(|offered| crate::keys::shaped(offered)) {
         return keyed(ctx, key, carried.arrived, now).await;
     }
-    let admitting = &ctx.admitting;
     let opened = admitting.sessions.opened_for(offered, now).await;
+    session_calling(ctx, opened).await
+}
+
+/// Who the session `opened` is for, where it still stands.
+async fn session_calling(ctx: &Ctx, opened: Option<Opened>) -> Calling {
     let against = match &opened {
         Some(Opened::Operator(_)) => super::credential_now(ctx).await,
         Some(Opened::Member(_)) | None => None,

@@ -12,7 +12,6 @@ use lemonfiber_core::app::Command;
 use serde::Deserialize;
 
 use crate::guard::{Arrived, Presented};
-use crate::read::carried_out;
 use crate::refusal::Refusal;
 use crate::router::Serving;
 
@@ -45,13 +44,19 @@ pub(super) async fn coded(
     let Ok(Json(given)) = given else {
         return Refusal::NotACodeRequest.answered();
     };
+    let arrived = arrived.map(|Extension(arrived)| arrived);
     let from = arrived
-        .map(|Extension(arrived)| arrived.from)
+        .map(|arrived| arrived.from)
         .or_else(|| connected.map(|Extension(ConnectInfo(at))| at.ip()));
     let asked = Coded {
         session: presented.map(|Extension(Presented(carried))| carried),
         from,
         waiting: given.waiting,
     };
-    carried_out(&serving.ctx, Command::Admission(Asked::Code(asked))).await
+    super::admitting(
+        &serving.ctx,
+        Command::Admission(Asked::Code(asked)),
+        arrived,
+    )
+    .await
 }

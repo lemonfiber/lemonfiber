@@ -161,6 +161,7 @@ fn the_reads_every_request_makes_rehearse_as_the_reads_they_are() {
     let caller = Command::Admission(Asked::Caller(Carried {
         offered: None,
         arrived: None,
+        woken: false,
     }));
     for command in [Command::Surface(Surfacing::Standing), caller] {
         assert!(
