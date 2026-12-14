@@ -4,7 +4,7 @@ use super::{adapter, answering, failed_at, recorded, source, FRONTED};
 use crate::ports::program::Unran;
 
 /// The fronted manifest with its adapter sharing its upstream's configuration and
-/// configuring a sibling on its upstream's image as its rehearsal.
+/// configuring a sibling on its upstream's image, held inside the stack, as its rehearsal.
 fn rehearsing() -> String {
     FRONTED
         .replace(
@@ -29,6 +29,7 @@ takes_data  = true
 config_path = "/config"
 listens     = 8096
 user_mode   = "uid"
+network     = { internal = true }
 
 [[proof]]"#,
         )
