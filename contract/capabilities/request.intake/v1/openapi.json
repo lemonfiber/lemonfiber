@@ -171,6 +171,9 @@
     "/lemonfiber/request.intake/v1/requests": {
       "$ref": "operations/requests.json"
     },
+    "/lemonfiber/request.intake/v1/route_out": {
+      "$ref": "operations/route_out.json"
+    },
     "/lemonfiber/request.intake/v1/search": {
       "$ref": "operations/search.json"
     },
@@ -182,6 +185,9 @@
     },
     "/lemonfiber/request.intake/v1/set_quota": {
       "$ref": "operations/set_quota.json"
+    },
+    "/lemonfiber/request.intake/v1/set_route_out": {
+      "$ref": "operations/set_route_out.json"
     },
     "/lemonfiber/request.intake/v1/tell": {
       "$ref": "operations/tell.json"
