@@ -202,9 +202,14 @@ fn dispatched() -> Vec<(Command, Kind)> {
                 crate::app::admitting::Carried {
                     offered: None,
                     arrived: None,
+                    woken: false,
                 },
             )),
             kind::CALLER,
+        ),
+        (
+            Command::Admission(crate::app::admitting::Asked::Ended(None)),
+            kind::SIGNED_OUT,
         ),
     ]
 }

@@ -33,7 +33,7 @@ use axum::extract::{Path, RawQuery, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::Extension;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Doorway};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Doorway, Outcome};
 use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
 use lemonfiber_error::{Code, Problem};
@@ -182,13 +182,23 @@ pub async fn carried_out(ctx: &Ctx, command: Command) -> Response {
 /// Carry out a command, and the status and envelope it is answered with, worded for
 /// `audience`.
 pub(crate) async fn rendered(ctx: &Ctx, command: Command, audience: Audience) -> Reply {
-    match dispatch(command, ctx).await {
+    answered_for(dispatch(command, ctx).await, audience)
+}
+
+/// What a command came to, worded for `audience`.
+fn answered_for(answered: Result<Outcome, Box<Problem>>, audience: Audience) -> Reply {
+    match answered {
         Ok(outcome) => Reply::of(
             StatusCode::OK,
             audience.outcome(outcome).envelope().to_json(),
         ),
         Err(problem) => failed(&audience.problem(&problem)),
     }
+}
+
+/// What a command carried out already came to, as the response the operator is answered with.
+pub(crate) fn rendered_answer(answered: Result<Outcome, Box<Problem>>) -> Response {
+    answered_for(answered, Audience::Operator).response()
 }
 
 /// A command's answer: its status, its envelope, and how many seconds a caller it refused

@@ -16,9 +16,15 @@ use crate::what_a_key_admits::{code, presented, sent, HERE, NEXT_DOOR};
 
 /// A machine keeping its files beneath a directory named for `named`, and its own token.
 pub(crate) fn a_machine(named: &str) -> (axum::Router, String) {
-    let admission = keeping(&format!("push-{named}"));
-    let mut ctx = world(Some(admission.to_path_buf()), Chance::exactly(None));
-    let env = a_directory(&format!("push-env-{named}")).within(".env");
+    housed(&format!("push-{named}"), Chance::exactly(None))
+}
+
+/// A machine set up beneath directories named for `named`, drawing what it draws by
+/// `chance`, and its own token.
+pub(crate) fn housed(named: &str, chance: Chance) -> (axum::Router, String) {
+    let admission = keeping(named);
+    let mut ctx = world(Some(admission.to_path_buf()), chance);
+    let env = a_directory(&format!("{named}-env")).within(".env");
     if let Some(dir) = env.parent() {
         let _ = std::fs::create_dir_all(dir);
     }

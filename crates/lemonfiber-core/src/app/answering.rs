@@ -86,6 +86,7 @@ const fn read(command: &Command) -> &'static [Kind] {
             &[kind::SIGN_IN_CODE, kind::ADMISSION]
         }
         Command::Admission(super::admitting::Asked::Caller(_)) => &[kind::CALLER],
+        Command::Admission(super::admitting::Asked::Ended(_)) => &[kind::SIGNED_OUT],
         Command::DeviceKeys(
             crate::device_keys::run::Asked::Challenge { .. }
             | crate::device_keys::run::Asked::Registering { .. },

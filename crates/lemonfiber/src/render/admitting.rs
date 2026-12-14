@@ -1,18 +1,19 @@
-//! A session opened, a code to sign in by, who a request's secret proves it to be, and a
-//! challenge for a device key, as a terminal reads each.
+//! A session opened, a code to sign in by, who a request's secret proves it to be, a
+//! challenge for a device key, and a session ended, as a terminal reads each.
 
-use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode};
+use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode, SignedOut};
 use lemonfiber_core::device_keys::Challenged;
 
 use super::Lines;
 
-/// What a sign-in, a caller's check or a device key's challenge answered.
+/// What a sign-in, a caller's check, a device key's challenge or signing out answered.
 pub(super) fn answered(answer: &Answer) -> Lines {
     match answer {
         Answer::Admission(session) => admitted(session),
         Answer::SignInCode(code) => coded(code),
         Answer::Caller(caller) => calling(caller),
         Answer::Challenge(issued) => challenged(issued),
+        Answer::SignedOut(out) => signed_out(out),
     }
 }
 
@@ -64,6 +65,17 @@ fn calling(calling: &Calling) -> Lines {
 fn challenged(challenged: &Challenged) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("A challenge stands until {}.", challenged.expires));
+    lines
+}
+
+/// Whether signing out ended a session.
+fn signed_out(out: &SignedOut) -> Lines {
+    let mut lines = Lines::default();
+    lines.put(if out.ended {
+        "Signed out."
+    } else {
+        "No session to end."
+    });
     lines
 }
 

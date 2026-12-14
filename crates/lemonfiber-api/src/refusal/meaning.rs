@@ -15,6 +15,10 @@ impl Refusal {
                  this server is listening on, and nothing was answered."
             }
             Self::NotAPassword | Self::NotACodeRequest => self.knocking(),
+            Self::WakeUnasked => {
+                "A page on another site can make a browser send its cookie, but cannot add \
+                 the header the surface's own worker sends, so nothing was confirmed."
+            }
             Self::KeyInTheClear => {
                 "The key crossed a network unencrypted, so it was not looked at and nothing \
                  was answered. Anything between that machine and this one may have read it."

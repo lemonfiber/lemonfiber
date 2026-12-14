@@ -20,7 +20,7 @@ use lemonfiber_ports::random::Random;
 use lemonfiber_ports::time::Clock;
 
 use crate::actions::again::Answered;
-use crate::admission::Knocking;
+use crate::admission::{waking, Knocking};
 use crate::events::live::Live;
 use crate::events::Streaming;
 use crate::guard::{Arrived, Binding, Presented, Token, TOKEN_HEADER};
@@ -139,7 +139,8 @@ pub fn routes(serving: Serving, streaming: Arc<Streaming>) -> Router {
         // Set after every route is merged, because it reaches only the routes already
         // declared: a path this surface answers, asked with a method it does not, is a
         // refusal like any other and carries its code rather than an empty body.
-        .method_not_allowed_fallback(|| async { Refusal::WrongMethod.answered() });
+        .method_not_allowed_fallback(|| async { Refusal::WrongMethod.answered() })
+        .route_layer(middleware::from_fn(crate::faulted::named));
     endpoints.layer(middleware::from_fn_with_state(serving, guarded))
 }
 
@@ -191,8 +192,20 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     // applies to it below, which is what stops a page the operator happens to be
     // visiting from posting guesses at it.
     let arrived = request.extensions().get::<Arrived>().copied();
-    let knocking =
-        crate::admission::knocking(&serving.ctx, request.headers(), &serving.token, arrived).await;
+    let wake = woken(&request, &serving.bound);
+    if wake.is_some()
+        && request.method() == axum::http::Method::POST
+        && !waking::asked_by_the_surface(request.headers())
+    {
+        return Refusal::WakeUnasked.answered();
+    }
+    let knocking = match wake.clone() {
+        Some(wake) => crate::admission::knocking_by_wake(&serving.ctx, wake, arrived).await,
+        None => {
+            crate::admission::knocking(&serving.ctx, request.headers(), &serving.token, arrived)
+                .await
+        }
+    };
     // Said as what it is, rather than folded into the silence below. The sign-in door
     // stays open to all of them, since none is about the password offered there: a
     // media server coming back is all it takes for somebody it could not vouch for.
@@ -233,14 +246,30 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
                 .and_then(|value| value.to_str().ok())
                 .map(|value| Presented(value.to_owned()));
             let audience = caller.as_ref().map_or(Audience::Operator, Audience::of);
-            if let (Some(caller), Some(presented)) = (caller, presented) {
+            if let Some(caller) = caller {
                 request.extensions_mut().insert(caller);
-                request.extensions_mut().insert(presented);
+                if let Some(presented) = presented {
+                    request.extensions_mut().insert(presented);
+                }
             }
-            for_audience(audience, next.run(request).await)
+            let answered = for_audience(audience, next.run(request).await);
+            crate::faulted::heard(&serving.ctx, audience, &answered);
+            answered
         }
+        Err(refusal) if wake.is_some() => waking::cleared(refusal.answered()),
         Err(refusal) => refusal.answered(),
     }
+}
+
+/// The wake secret a request's cookie carries, where it is one of the two a wake secret
+/// may admit, it carries no credential header, and it says it came from the surface
+/// itself. Every other request reads no cookie.
+fn woken(request: &Request, at: &Binding) -> Option<String> {
+    let headers = request.headers();
+    let asked = headers.get(TOKEN_HEADER).is_none()
+        && waking::wakeable(request.method(), request.uri().path())
+        && waking::from_the_surface(headers, at);
+    asked.then(|| waking::carried(headers)).flatten()
 }
 
 /// The refusal a knock is answered with before anything else is asked, where it is one

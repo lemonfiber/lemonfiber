@@ -31,6 +31,7 @@
 
 mod caller;
 pub mod coded;
+pub mod waking;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -46,8 +47,10 @@ use lemonfiber_core::ports::asking::Asking;
 use lemonfiber_error::Problem;
 use serde::Deserialize;
 
-use crate::guard::{host_is_here, origin_is_here, Arrived, Binding, Token, TOKEN_HEADER};
-use crate::read::carried_out;
+use crate::guard::{
+    host_is_here, origin_is_here, Arrived, Binding, Presented, Token, TOKEN_HEADER,
+};
+use crate::read::{carried_out, rendered_answer};
 use crate::refusal::Refusal;
 use crate::router::Serving;
 use crate::routing::{Serves, Taking};
@@ -82,6 +85,18 @@ pub async fn knocking(
     let carried = Carried {
         offered: offered.map(str::to_owned),
         arrived,
+        woken: false,
+    };
+    knocked(dispatch(Command::Admission(Asked::Caller(carried)), ctx).await)
+}
+
+/// Who the wake secret a browser's cookie carried proves its request to be, as the
+/// session it was drawn beside.
+pub async fn knocking_by_wake(ctx: &Ctx, wake: String, arrived: Option<Arrived>) -> Knocking {
+    let carried = Carried {
+        offered: Some(wake),
+        arrived,
+        woken: true,
     };
     knocked(dispatch(Command::Admission(Asked::Caller(carried)), ctx).await)
 }
@@ -137,7 +152,8 @@ pub(crate) fn body() -> (&'static str, schemars::Schema) {
     (SESSION, schemars::schema_for!(Given))
 }
 
-/// The two routes: a password exchanged for a session, and a code signed in by.
+/// The three routes: a password exchanged for a session, a code signed in by, and a
+/// session ended.
 ///
 /// Merged with the rest and under the same layer, so an endpoint added beside it is
 /// guarded by having been added. What the layer does differently for this one path
@@ -154,8 +170,15 @@ pub fn routes() -> Serves<Serving> {
         from: None,
         waiting: None,
     }));
+    let ending = Command::Admission(Asked::Ended(None));
     Serves::new()
         .post(SESSION, opening, Taking::Body, offered.answered_under())
+        .delete(
+            SESSION,
+            signing_out,
+            Taking::Nothing,
+            ending.answered_under(),
+        )
         .post(CODE, coded::coded, Taking::Body, coded.answered_under())
 }
 
@@ -170,9 +193,11 @@ pub fn here(headers: &HeaderMap, at: &Binding) -> bool {
 /// Exchange a password for a session.
 async fn opening(
     State(serving): State<Serving>,
+    arrived: Option<Extension<Arrived>>,
     connected: Option<Extension<ConnectInfo<SocketAddr>>>,
     given: Result<Json<Given>, JsonRejection>,
 ) -> Response {
+    let arrived = arrived.map(|Extension(arrived)| arrived);
     let Ok(Json(given)) = given else {
         return Refusal::NotAPassword.answered();
     };
@@ -182,7 +207,24 @@ async fn opening(
         peer: peer(connected),
     };
     let ctx = typed(&serving.ctx, given.password);
-    carried_out(&ctx, Command::Admission(Asked::Password(offered))).await
+    admitting(&ctx, Command::Admission(Asked::Password(offered)), arrived).await
+}
+
+/// A sign-in carried out, answered with the wake cookie set where it admitted somebody.
+pub(crate) async fn admitting(ctx: &Ctx, command: Command, arrived: Option<Arrived>) -> Response {
+    let answered = dispatch(command, ctx).await;
+    let wake = waking::drawn(&answered);
+    waking::kept(rendered_answer(answered), wake, arrived)
+}
+
+/// End the session the request presents, answering with the wake cookie cleared.
+async fn signing_out(
+    State(serving): State<Serving>,
+    presented: Option<Extension<Presented>>,
+) -> Response {
+    let presented = presented.map(|Extension(Presented(carried))| carried);
+    let command = Command::Admission(Asked::Ended(presented));
+    waking::cleared(carried_out(&serving.ctx, command).await)
 }
 
 /// The address a request came from, or nothing for a surface answered without a

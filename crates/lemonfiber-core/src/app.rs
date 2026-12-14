@@ -73,6 +73,7 @@ pub(crate) mod import;
 pub(crate) mod invite;
 pub(crate) mod letting;
 pub(crate) mod materialise;
+pub mod member_faults;
 pub mod members;
 pub(crate) mod music;
 pub mod needing;
@@ -121,6 +122,7 @@ pub use command::{
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
+pub use member_faults::MemberCall;
 pub use outcome::Outcome;
 pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;

@@ -281,6 +281,7 @@ fn read_beside() -> Vec<Command> {
             crate::app::admitting::Carried {
                 offered: None,
                 arrived: None,
+                woken: false,
             },
         )),
         Command::Logs(crate::app::ReadingLogs {
@@ -369,7 +370,7 @@ fn read_beside() -> Vec<Command> {
     ]
 }
 
-/// The five that refuse the flag for good, each with its own reason.
+/// Those that refuse the flag for good, each with its own reason.
 ///
 /// Listed with their reasons rather than under one verdict, because here the
 /// reason is the whole of the verdict: they differ in nothing else.
@@ -385,6 +386,10 @@ fn refused_for_good() -> Vec<(Command, Rehearsal)> {
                 },
             )),
             Rehearsal::Cannot(A_PASSWORD_IS_TYPED),
+        ),
+        (
+            Command::Admission(crate::app::admitting::Asked::Ended(None)),
+            Rehearsal::Cannot(super::keyed::A_SESSION_ENDS_ITSELF),
         ),
         (tracing(true), Rehearsal::Cannot(A_SEARCH_IS_THE_ANSWER)),
         (

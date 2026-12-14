@@ -22,7 +22,7 @@ pub use caller::{Arrived, Caller, Calling, Carried};
 pub use coded::{Coded, SignInCode};
 pub use household::{AtHand, Remembered, Stacked, KEPT_FOR};
 pub use refused::{not_the_password, REFUSALS};
-pub use sessions::{Admitted, Opened, Sessions};
+pub use sessions::{Admitted, Opened, Sessions, SignedOut};
 pub(crate) use signing_in::{operator_proven, proves_the_member, proves_the_operator};
 pub use signing_in::{Offered, PASSWORD};
 
@@ -77,6 +77,8 @@ pub enum Asked {
     Code(Coded),
     /// Who the session or key a request carried proves it to be.
     Caller(Carried),
+    /// The session a request presented ended, where it presented one.
+    Ended(Option<String>),
 }
 
 /// The operator's credential as it is kept now, read on a thread made for blocking.
@@ -98,6 +100,14 @@ pub(crate) async fn admitted(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Pro
         Asked::Caller(carried) => Ok(Outcome::Admitting(Answer::Caller(
             caller::calling(ctx, &carried, ctx.seams.clock.now()).await,
         ))),
+        Asked::Ended(presented) => {
+            let sessions = &ctx.admitting.sessions;
+            let ended = match presented {
+                Some(presented) => sessions.ended(&presented).await,
+                None => false,
+            };
+            Ok(Outcome::Admitting(Answer::SignedOut(SignedOut { ended })))
+        }
     }
 }
 

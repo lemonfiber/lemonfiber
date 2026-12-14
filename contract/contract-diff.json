@@ -8,6 +8,7 @@
       "cross-seed",
       "device-key-metadata",
       "push-key",
+      "signed-out",
       "subtitle-flag",
       "subtitle-languages",
       "subtitles",
@@ -70,6 +71,7 @@
       "ServiceEgressHost",
       "ServiceEgressOpens",
       "ServiceRehearsal",
+      "SignedOut",
       "Signer",
       "SubtitleFlagReport",
       "SubtitleFlagging",
@@ -165,6 +167,7 @@
   },
   "refusals": {
     "added": [
+      "ADMIT-20",
       "ANNOUNCE-1",
       "ANNOUNCE-2",
       "AUTOMATION-1",

@@ -228,6 +228,8 @@ kinds! {
     SETUP = "setup",
     /// A code a member signs in by, or the sign-in by a code still waiting.
     SIGN_IN_CODE = "sign-in-code",
+    /// What signing out came to: whether a session this run held was ended.
+    SIGNED_OUT = "signed-out",
     /// Where the disk stands, where the room went, and what could be got back.
     SPACE = "space",
     /// One line said while services are starting: what the container engine wrote, or

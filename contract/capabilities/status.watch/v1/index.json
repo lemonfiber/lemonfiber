@@ -15,7 +15,7 @@
     },
     {
       "path": "status.watch/v1/operations/provision.json",
-      "sha256": "89bc6f8798b9c7d9b3348abb155c627cd75486c52b159cb8c205768262b97bf5"
+      "sha256": "e15cef3865471fa9a3faf19e4d9edc47c6100351b85f36ed86501f7f24469b20"
     },
     {
       "path": "status.watch/v1/operations/check_in.json",
