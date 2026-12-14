@@ -21,8 +21,8 @@ use crate::ports::service::{Locations, Member};
 
 use super::door::{self, PLAY_BYTES};
 use super::{
-    a_device, an_item, grants, member, not_an_item, refused, server, signed_in, signed_in_as,
-    unanswered,
+    a_device, an_item, failed, grants, member, not_an_item, refused, server, signed_in,
+    signed_in_as,
 };
 
 /// Where `id` plays from in `named`'s browser, on a pass made from what `from` names.
@@ -88,7 +88,7 @@ pub(super) async fn played(
                 .serve
                 .title(Some(&member.id), id)
                 .await
-                .map_err(|_| unanswered())?
+                .map_err(|failure| failed(&failure))?
                 .ok_or_else(|| refused(NOT_ON_THEIR_SHELF, "That title is not on this shelf"))?;
             if ctx.dry_run {
                 return Ok(rehearsal());

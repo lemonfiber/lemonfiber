@@ -139,7 +139,8 @@ pub fn routes(serving: Serving, streaming: Arc<Streaming>) -> Router {
         // Set after every route is merged, because it reaches only the routes already
         // declared: a path this surface answers, asked with a method it does not, is a
         // refusal like any other and carries its code rather than an empty body.
-        .method_not_allowed_fallback(|| async { Refusal::WrongMethod.answered() });
+        .method_not_allowed_fallback(|| async { Refusal::WrongMethod.answered() })
+        .route_layer(middleware::from_fn(crate::faulted::named));
     endpoints.layer(middleware::from_fn_with_state(serving, guarded))
 }
 
@@ -251,7 +252,9 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
                     request.extensions_mut().insert(presented);
                 }
             }
-            for_audience(audience, next.run(request).await)
+            let answered = for_audience(audience, next.run(request).await);
+            crate::faulted::heard(&serving.ctx, audience, &answered);
+            answered
         }
         Err(refusal) if wake.is_some() => waking::cleared(refusal.answered()),
         Err(refusal) => refusal.answered(),

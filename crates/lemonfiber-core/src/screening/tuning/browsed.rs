@@ -14,7 +14,7 @@ use crate::ports::service::{joined, Failure, Member};
 use super::super::door;
 use super::super::tuned::{self, Browsed, Open};
 use super::super::{a_device, browser, refused, signed_in, signed_in_as};
-use super::{allowed, no_live_tv, unanswered, unlocated, watching, KEYLESS, UNRENEWED};
+use super::{allowed, failed, no_live_tv, unlocated, watching, KEYLESS, UNRENEWED};
 
 /// Open `channel`'s live stream for `member`'s browser `device`, and answer where its
 /// transcoded playlist is served at the stack's front door, on a pass sealing a session
@@ -46,7 +46,7 @@ pub(super) async fn browsed(
     let opened = match server.serve.tune(&member.id, channel).await {
         Ok(Some(opened)) => opened,
         Ok(None) | Err(Failure::Unsupported { .. }) => return Err(no_live_tv()),
-        Err(_) => return Err(unanswered()),
+        Err(failure) => return Err(failed(&failure)),
     };
     let Some(stream) = transcoding(&ready.watching, &opened.transcoded) else {
         let _ = server.serve.untune(&opened.closes_by).await;

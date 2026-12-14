@@ -51,7 +51,7 @@ argon2 = { version = "0.6", default-features = false, features = ["alloc", "pass
 # The web surface's router. Default features pull in a URL query parser, tracing and
 # websockets, none of which this API has; what is left is routing, HTTP/1 and JSON,
 # which is the whole of what the contract describes.
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "matched-path"] }
 # The Engine API client, over a local socket or named pipe, plain TCP, or the custom
 # transport an ssh:// engine is reached through: the system `ssh` running
 # `docker system dial-stdio` on the remote host, on every platform.
