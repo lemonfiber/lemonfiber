@@ -132,10 +132,7 @@ async fn answering(
         // carried out is what this caller may have — narrowed where they may have
         // part of it, and nothing where it is not theirs at all.
         Ok(command) => match may(caller, Door::Reading, command).granted() {
-            Ok(command) => {
-                caller.spoke(&serving.ctx).await;
-                granted(serving, caller, command).await
-            }
+            Ok(command) => granted(serving, caller, command).await,
             Err(refused) => *refused,
         },
         Err(why) => why.answered(),

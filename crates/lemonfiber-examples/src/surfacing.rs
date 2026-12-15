@@ -1,6 +1,6 @@
-//! What a surface asks of the core on its own behalf: an event a service posted, a
-//! member's grant renewed as their client speaks, the lapsed streams closed, and the
-//! log viewer's export, rehearsed so the example writes nothing.
+//! What a surface asks of the core on its own behalf: an event a service posted, the
+//! lapsed streams closed, and the log viewer's export, rehearsed so the example writes
+//! nothing.
 
 use lemonfiber_core::app::{dispatch, Command, Exporting, Surfacing};
 use lemonfiber_core::config::paths::NOTIFY_EVENTS;
@@ -16,11 +16,8 @@ const SERVICE: &str = "sonarr";
 /// The key that service was handed, as the example presents it.
 const PRESENTED: &str = "example-events-key";
 
-/// The member whose client speaks.
-const MEMBER: &str = "ada";
-
-/// The three commands, each answered as the surface reads it.
-fn every_command() -> [Command; 3] {
+/// The two commands, each answered as the surface reads it.
+fn every_command() -> [Command; 2] {
     [
         Command::Surface(Surfacing::Told(Telling {
             presented: PRESENTED.to_owned(),
@@ -33,9 +30,6 @@ fn every_command() -> [Command; 3] {
             },
             from: None,
         })),
-        Command::Surface(Surfacing::Spoke {
-            member: MEMBER.to_owned(),
-        }),
         Command::Surface(Surfacing::Untune),
     ]
 }

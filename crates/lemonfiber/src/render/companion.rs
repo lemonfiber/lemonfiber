@@ -8,7 +8,7 @@ use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_core::companion::{Pairing, Replacement, LASTS};
 use lemonfiber_core::notify::events::Heard;
-use lemonfiber_core::screening::{Renewed, Untuned};
+use lemonfiber_core::screening::Untuned;
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
 
@@ -168,7 +168,6 @@ pub(super) fn surfaced(answer: &Answer) -> Lines {
     match answer {
         Answer::Standing(report) => standing(report),
         Answer::Heard(report) => heard(report),
-        Answer::Renewed(report) => renewed(report),
         Answer::Untuned(report) => untuned(*report),
         Answer::Exported(report) => super::logs::exported(report),
         Answer::Dashboard(snapshot) => crate::dashboard::listed(snapshot),
@@ -203,21 +202,6 @@ fn standing(report: &StackStanding) -> Lines {
 fn heard(report: &Heard) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("An event from {} was handed on.", report.service));
-    lines
-}
-
-/// Until when a member's grant to play holds.
-fn renewed(report: &Renewed) -> Lines {
-    let mut lines = Lines::default();
-    let holds = format!(
-        "{}'s grant to play holds until {}.",
-        report.member, report.lasts_until
-    );
-    lines.put(if report.rehearsed {
-        format!("A rehearsal renews nothing: {holds}")
-    } else {
-        holds
-    });
     lines
 }
 

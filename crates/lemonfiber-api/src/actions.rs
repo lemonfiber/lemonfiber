@@ -218,7 +218,6 @@ async fn taken(
         Ok(command) => command,
         Err(refused) => return *refused,
     };
-    caller.spoke(&serving.ctx).await;
     let job = match answering(&command) {
         Answering::Now => None,
         Answering::Later => match Job::mint(serving.own.random.as_ref()) {

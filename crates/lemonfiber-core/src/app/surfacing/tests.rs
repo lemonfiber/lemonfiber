@@ -3,7 +3,7 @@ use crate::app::exporting::Exported;
 use crate::app::standing::StackStanding;
 use crate::model::{kind, Octets};
 use crate::notify::events::Heard;
-use crate::screening::{Renewed, Untuned};
+use crate::screening::Untuned;
 
 #[test]
 fn each_answer_is_written_and_described_under_its_own_kind() {
@@ -14,14 +14,6 @@ fn each_answer_is_written_and_described_under_its_own_kind() {
                 service: "sonarr".to_owned(),
             }),
             kind::NOTIFY_HEARD,
-        ),
-        (
-            Answer::Renewed(Renewed {
-                member: "a7f3".to_owned(),
-                lasts_until: "2026-12-25".to_owned(),
-                rehearsed: false,
-            }),
-            kind::RENEWED,
         ),
         (Answer::Untuned(Untuned { closed: 1 }), kind::UNTUNED),
         (

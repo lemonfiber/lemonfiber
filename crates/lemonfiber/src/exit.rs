@@ -221,7 +221,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
         Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => waking(outcome),
-        Outcome::Play(_) | Outcome::Approved(_) => on_a_device(outcome),
+        Outcome::Play(_) | Outcome::Approved(_) | Outcome::Renewed(_) => on_a_device(outcome),
         Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => device_keyed(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —

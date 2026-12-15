@@ -301,9 +301,6 @@ fn read_beside() -> Vec<Command> {
             },
             from: None,
         })),
-        Command::Surface(Surfacing::Spoke {
-            member: "a7f3".to_owned(),
-        }),
         Command::Surface(Surfacing::Untune),
         Command::InFlight {
             forms: Vec::new(),
@@ -559,6 +556,9 @@ fn taught_to_report() -> Vec<Command> {
         Command::Viewing(Viewing::ApproveDevice {
             member: "ana".to_owned(),
             code: crate::app::Shown("482913".to_owned()),
+        }),
+        Command::Viewing(Viewing::Spoke {
+            member: "ana".to_owned(),
         }),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },
