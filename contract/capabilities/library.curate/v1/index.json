@@ -115,11 +115,11 @@
     },
     {
       "path": "library.curate/v1/operations/library.json",
-      "sha256": "28533aa966c78154f72c0f088117a9b6b4bf9e39b980c10fa3cde20d08bf9204"
+      "sha256": "3aa198442a0ccf4306ab30fd5f3731a1340d8affd40fa8c764cab7dce09196fb"
     },
     {
       "path": "library.curate/v1/operations/find_items.json",
-      "sha256": "e33a82400a420f84a18a53bee3d9fdc63177c02ad6e70d46815cec5aaa3c2111"
+      "sha256": "a593651ffc6bb725106e30b45d1e0ef6144ec0f894616a0d819b876220ef81fa"
     },
     {
       "path": "library.curate/v1/operations/item_history.json",
@@ -135,7 +135,7 @@
     },
     {
       "path": "library.curate/v1/operations/stuck_items.json",
-      "sha256": "98a9e869694a4df8264894bf7d90ba8cffb1f21a9d963faef54d166a315f8972"
+      "sha256": "fc43b83c761dec99424d22f11807323d2cd12412afcb7baf190335eb40bc9171"
     },
     {
       "path": "library.curate/v1/operations/catalogued.json",
@@ -163,7 +163,7 @@
     },
     {
       "path": "library.curate/v1/operations/downloading.json",
-      "sha256": "c71d673d903551c75552ea4cf0c3cfa6a9e53965b2e9387781e1d99aa49ae567"
+      "sha256": "c3682e05f4a0737fb45c88fb45b364458a1e783feb6b0e5601430b68f4da15b4"
     },
     {
       "path": "library.curate/v1/operations/unqueue.json",

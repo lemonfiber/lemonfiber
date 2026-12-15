@@ -24,6 +24,7 @@ fn vouched_for_ada(ctx: &Ctx) -> Option<String> {
         year: None,
         cover: None,
         stands: Stands::Askable,
+        approximate: false,
         found: None,
     }];
     crate::wishing::found::vouched(ctx, "a7f3", &mut titles);

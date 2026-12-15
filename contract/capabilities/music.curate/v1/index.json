@@ -7,15 +7,15 @@
     },
     {
       "path": "music.curate/v1/operations/lookup.json",
-      "sha256": "929cc332bf8f80a0c2ac441450e58dbde489ead4803db85f68d991bb1905f61a"
+      "sha256": "c2502c2e846307bede187943833f2e545172c60f158564fc6407b1c33192ba05"
     },
     {
       "path": "music.curate/v1/operations/candidate.json",
-      "sha256": "20a11f4a79bf01b7ad63bd1bbbb78067c7bb92da6aed75cbf22cd546175a2154"
+      "sha256": "3a892fbf6af5cf1d5526efd3c176a7a4c366e02bb26998f70ea3668e8d8fc501"
     },
     {
       "path": "music.curate/v1/operations/request.json",
-      "sha256": "14c02a43205e68b4bbb6a89b2d7db0033c8b62d29ea15387445167d0c269985a"
+      "sha256": "4a120843a0ccc5d9262597e803639dee65c3c3652e1105067e56acaff243ed2c"
     },
     {
       "path": "music.curate/v1/operations/profiles.json",

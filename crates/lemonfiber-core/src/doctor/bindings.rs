@@ -220,11 +220,14 @@ fn bypassed(reached: &[String]) -> Finding {
          ports is not what decides whether it answers, so a port you believe is shut may not \
          be. This is how publishing is meant to work and nothing is broken; it is worth \
          knowing because the thing you would reach for does not reach it.",
-        Remedy::new("Narrow what the household tier is published on, which is what does decide")
-            .with_detail(
-                "LAN_BIND in your settings — set it to this machine's own address on \
-                          your network rather than leaving it at every interface",
-            ),
+        Remedy::new(
+            "Publish the household tier on this machine's own address on your network rather \
+             than every interface, which is what does decide",
+        )
+        .with_detail(format!(
+            "lemonfiber config set {} <address>",
+            crate::config::LAN_BIND_KEY
+        )),
     )
     .or_try(Remedy::new(
         "Or leave it, if every device on this network is one you would let in anyway",

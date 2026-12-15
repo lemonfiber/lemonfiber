@@ -93,6 +93,7 @@
     "removed": [],
     "changed": [
       "Action",
+      "Askable",
       "CertificateReport",
       "DeviceKeyAttestation",
       "DeviceKeyBacking",

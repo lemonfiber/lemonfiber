@@ -70,16 +70,79 @@ async fn nobody_is_named_where_no_media_server_says_who_is_here() {
     let Ok(access) = crate::household::run::reaching(&household, &served).await else {
         unreachable!("the household's request service was not reached");
     };
-    let wanted = holding(true, None);
+    let before = holding(true, None);
+    let wanted = holding(false, Some(FIVE_A_WEEK));
 
     assert_eq!(
-        kept_as_they_were(&household, &access, &served, &wanted).await,
+        kept_as_they_were(&household, &access, &served, &before, &wanted).await,
         vec![kept_line("Alex")]
     );
     assert_eq!(
-        kept_as_they_were(&bare, &access, &unserved, &wanted).await,
+        kept_as_they_were(&bare, &access, &unserved, &before, &wanted).await,
         Vec::<String>::new()
     );
+}
+
+/// A member under the household's setting as it was follows the choice and is not named.
+#[tokio::test]
+async fn a_member_under_the_household_follows_the_choice_and_is_not_named() {
+    let following = answering(
+        "following",
+        vec![(
+            request_service::intake("asking"),
+            request_service::answered(&holding(true, Some(FIVE_A_WEEK))),
+        )],
+    );
+
+    let report = allowing(
+        &following,
+        &Chosen {
+            member: None,
+            policy: Some(Policy::Trusted),
+            quota: None,
+        },
+    )
+    .await
+    .unwrap_or_default();
+
+    assert!(!report.noted.is_empty(), "{:?}", report.noted);
+    assert!(
+        !report.noted.contains(&kept_line("Alex")),
+        "{:?}",
+        report.noted
+    );
+}
+
+/// A member keeps their own only where they are under neither the household's setting as
+/// it was nor the one chosen, for films and for series alike.
+#[test]
+fn a_member_keeps_their_own_only_where_under_neither_the_old_setting_nor_the_new() {
+    let counted = |limit, days| crate::ports::service::Left {
+        limit,
+        used: 0,
+        days,
+    };
+    let held =
+        |films: (Option<u32>, Option<u32>), television: (Option<u32>, Option<u32>)| Headroom {
+            films: counted(films.0, films.1),
+            television: counted(television.0, television.1),
+        };
+    let old = holding(true, None);
+    let new = holding(false, Some(FIVE_A_WEEK));
+    let five = (Some(5), Some(7));
+    let none = (None, Some(7));
+
+    assert!(!keeps_their_own(true, &held(none, none), &old, &new));
+    assert!(!keeps_their_own(false, &held(five, five), &old, &new));
+    assert!(keeps_their_own(false, &held(five, none), &old, &new));
+    assert!(keeps_their_own(false, &held(none, five), &old, &new));
+    assert!(keeps_their_own(true, &held(five, five), &old, &new));
+    assert!(keeps_their_own(
+        false,
+        &held((Some(2), Some(1)), (Some(2), Some(1))),
+        &old,
+        &new
+    ));
 }
 
 /// A household or a member's arrangement that will not read names nobody, and the choice

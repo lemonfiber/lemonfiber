@@ -1,4 +1,4 @@
-use super::{declared, declared_minor, speaks, Declared};
+use super::{declared, declared_minor, speaks, spoken_at, Declared};
 
 #[test]
 fn a_contract_named_bare_declares_minor_zero_and_one_naming_a_minor_declares_it() {
@@ -57,4 +57,53 @@ fn the_highest_minor_of_a_major_is_its_newest_operation_or_case() {
         .into_iter()
         .find(|capability| capability.name == "media.serve");
     assert_eq!(media.map(|capability| capability.highest_minor()), Some(9));
+}
+
+#[test]
+fn the_highest_minor_of_a_major_counts_the_fields_its_operations_gained() {
+    let highest = |name: &str| {
+        super::capabilities::all()
+            .into_iter()
+            .find(|capability| capability.name == name)
+            .map(|capability| capability.highest_minor())
+    };
+    assert_eq!(highest("books.curate"), Some(2));
+    assert_eq!(highest("music.curate"), Some(2));
+    assert_eq!(highest("subtitles.fetch"), Some(2));
+    assert_eq!(highest("library.curate"), Some(8));
+    assert_eq!(highest("download.torrent"), Some(2));
+    assert_eq!(highest("download.usenet"), Some(2));
+}
+
+#[test]
+fn a_field_carries_the_minor_it_was_added_at_on_its_own_schema() {
+    let lookup = super::capabilities::all()
+        .into_iter()
+        .find(|capability| capability.name == "books.curate")
+        .and_then(|capability| {
+            capability
+                .operations
+                .into_iter()
+                .find(|operation| operation.name == "lookup")
+        });
+    let since = |field: &str| {
+        lookup.as_ref().and_then(|operation| {
+            operation
+                .answered
+                .as_value()
+                .pointer(&format!(
+                    "/$defs/Candidate/properties/{field}/x-lemonfiber-since"
+                ))
+                .and_then(serde_json::Value::as_u64)
+        })
+    };
+    assert_eq!(since("approximate"), Some(2));
+    assert_eq!(since("name"), None);
+}
+
+#[test]
+fn a_contract_named_up_to_a_minor_is_read_back_at_that_minor() {
+    let named = spoken_at("books.curate", 1, 2);
+    assert_eq!(named, "books.curate@1.2");
+    assert_eq!(declared(&named).map(|one| one.minor), Some(2));
 }

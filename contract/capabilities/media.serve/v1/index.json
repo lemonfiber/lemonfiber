@@ -11,11 +11,11 @@
     },
     {
       "path": "media.serve/v1/operations/title.json",
-      "sha256": "11a2d06722d3cd32c92be434effaac742216491f30a806ccbf57a6d8cc5db97c"
+      "sha256": "bffa07fceff327b975fdbfd20a20578073599c0681349921630c0019b31aaefa"
     },
     {
       "path": "media.serve/v1/operations/part_way.json",
-      "sha256": "bb90c9aaf33307bcb133847273f20e3e64ebede0944cf9b2cafe76c5709e00a4"
+      "sha256": "ad8839cacb44d6d208f8f018a130b891f0fc6e8eda0b2f94694099642adc8c53"
     },
     {
       "path": "media.serve/v1/operations/progressed.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "media.serve/v1/operations/holdings.json",
-      "sha256": "3a56dc8369dc2569d36e294c4c59b991b256d49f96c8d1a78505a8f8a4fbca94"
+      "sha256": "b7720e08ecc3a7ee932ffca2ea8649251bcaebd85192794977c9edf2dd2be3db"
     },
     {
       "path": "media.serve/v1/operations/playing.json",
@@ -135,7 +135,7 @@
     },
     {
       "path": "media.serve/v1/operations/guide.json",
-      "sha256": "a149770cc337569cce61dca15d80c57523f632c870b8c520eea6019757fbff90"
+      "sha256": "b01cb91845d51b7662d12407809dc800e78326c554915dd9a392a58d7cf45bdd"
     },
     {
       "path": "media.serve/v1/operations/tune.json",

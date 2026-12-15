@@ -12,16 +12,20 @@ use lemonfiber_manifest::container::{Mount, Posture, Shape, UrlOf, UserMode, Val
 use serde::Serialize;
 
 use crate::config::storage::Export;
-use crate::config::{DEFAULT_ZONE, LAN_BIND_KEY, ZONE_KEY};
+use crate::config::{DEFAULT_ZONE, ZONE_KEY};
 use crate::topology::Placed;
 use joined::Joined;
 
 mod joined;
 mod mounting;
+mod publishing;
 mod running_as;
 
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
+pub(crate) use publishing::ports;
+pub(super) use publishing::stack_published;
+pub use publishing::Tier;
 pub(crate) use running_as::{operated_ids, OperatedIds};
 
 /// What a service's `network_mode` starts with where it runs inside another's network.
@@ -57,7 +61,8 @@ const NOT_KEPT: u8 = 0;
 /// narrows it to none.
 pub(crate) const HOUSEHOLD: &str = "0.0.0.0";
 
-/// The interface an operator surface or an adapter's contracts are published on.
+/// The interface an operator surface, an adapter's contracts and, beside the one address
+/// the household tier is narrowed to, each household port are published on.
 pub(crate) const LOOPBACK: &str = "127.0.0.1";
 
 /// What the container may not do once it has started: gain a privilege.
@@ -93,25 +98,6 @@ pub(crate) const CONFIGURATION_TREE: &str = "config";
 /// Where each service's own mount tree is kept, beneath the project and apart from its
 /// configuration directory.
 pub(crate) const MOUNT_TREE: &str = "mounts";
-
-/// Which interface a published port is on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tier {
-    /// The host's own loopback interface.
-    Loopback,
-    /// The household's network.
-    Household,
-}
-
-impl Tier {
-    /// The interface written in front of the port, where the household's is `household`.
-    pub(crate) const fn interface(self, household: &str) -> &str {
-        match self {
-            Self::Loopback => LOOPBACK,
-            Self::Household => household,
-        }
-    }
-}
 
 /// One service, as its entry needs it, whichever manifest declared it.
 pub struct Unit<'a> {
@@ -506,41 +492,6 @@ fn valued(unit: &Unit<'_>, value: &Value, values: &Values<'_>) -> Option<String>
         Value::Url(url) => (values.address)(unit.id, url),
         Value::Secret(_) => None,
     }
-}
-
-/// Every port a stack service publishes, each on its tier, as the host's port and the one
-/// it answers on inside its container: none for one declaring egress, which nothing of is
-/// published on the host.
-pub(super) fn stack_published(service: &lemonfiber_manifest::Service) -> Vec<(Tier, u16, u16)> {
-    let tier = match service.bind {
-        Some(lemonfiber_manifest::Bind::Lan) => Tier::Household,
-        Some(lemonfiber_manifest::Bind::Loopback) | None => Tier::Loopback,
-    };
-    service
-        .port
-        .map(|port| (tier, port, service.listens.unwrap_or(port)))
-        .into_iter()
-        .chain(
-            service
-                .publish
-                .iter()
-                .map(|further| (tier, further.port, further.listens.unwrap_or(further.port))),
-        )
-        .filter(|_| service.egress.is_none())
-        .collect()
-}
-
-/// Every port it publishes on its interface, then an adapter's contract port.
-pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
-    let household = operated(values, LAN_BIND_KEY, HOUSEHOLD);
-    unit.published
-        .iter()
-        .map(|(tier, host, inside)| format!("{}:{host}:{inside}", tier.interface(&household)))
-        .chain(
-            unit.contract
-                .map(|listens| format!("{LOOPBACK}::{listens}")),
-        )
-        .collect()
 }
 
 /// A value Compose reads back as exactly itself.
