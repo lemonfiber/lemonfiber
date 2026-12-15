@@ -302,7 +302,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::SelfUpdate(report) => self_update::standing(report),
         Outcome::Space(report) => space::reckoning(report),
         Outcome::StopSeeding(offer) => space::letting(offer),
-        Outcome::Bandwidth(report) => bandwidth::sharing(report),
+        Outcome::Bandwidth(_) | Outcome::Upkeep(_) => bandwidth::shown(outcome),
         Outcome::Pausing(report) => bandwidth::pausing(report),
         Outcome::Lifecycle(report) => stack::lifecycle(report),
         Outcome::Status(report) => stack::status(report),
@@ -316,7 +316,6 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Backup(_) | Outcome::Bundle(_) | Outcome::Archives(_) => archive::shown(outcome),
         Outcome::Restore(_) | Outcome::Copying(_) => copying::copied(outcome),
         Outcome::Watch(report) => stack::watch(report),
-        Outcome::Upkeep(report) => upkeep::upkept(report),
         Outcome::Walkthrough(report) => walkthrough::ending(report),
     }
 }

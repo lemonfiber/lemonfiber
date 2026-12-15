@@ -313,9 +313,7 @@ async fn main() -> ExitCode {
         // something.
         Request::Walkthrough { item } => {
             ctx = ctx.with_steps(walking(cli.json));
-            Command::Walkthrough {
-                item: translate::named(&item),
-            }
+            translate::walked(&item)
         }
         // Naming a word says what it means and naming none lists them, and both are
         // answered from a table compiled into the binary rather than from a stack.

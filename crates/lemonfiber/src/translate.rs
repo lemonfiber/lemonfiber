@@ -411,15 +411,17 @@ fn narrowed(only: Option<&str>) -> Result<Narrowing, u8> {
     }
 }
 
-/// The one thing a walk was asked for, or nothing at all.
+/// A walk asked for the one thing named, or for nothing at all.
 ///
 /// Taken as words so it can be typed unquoted, and joined back into the title as
 /// said. Nothing named is a request in its own right rather than an omission: a
 /// walk asked for nothing in particular suggests something likely to work, which
 /// is what an operator with an empty library needs.
-pub(crate) fn named(words: &[String]) -> Option<String> {
+pub(crate) fn walked(words: &[String]) -> Command {
     let said = words.join(" ");
-    (!said.trim().is_empty()).then_some(said)
+    Command::Walkthrough {
+        item: (!said.trim().is_empty()).then_some(said),
+    }
 }
 
 /// Which of the two things that can be moved forward was named, as the core carries it.
