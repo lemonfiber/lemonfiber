@@ -14,6 +14,7 @@ use lemonfiber_core::ports::FileSystem;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::program::Program;
+use lemonfiber_fixtures::remembering::Remembering;
 
 /// A moment far enough from the epoch that a day can be subtracted from it.
 const NOW: u64 = 1_700_000_000;
@@ -27,10 +28,10 @@ fn record() -> PathBuf {
 }
 
 /// A machine whose release list names one newer version.
-fn ctx(files: &Arc<Program>, http: &Arc<Fake>) -> Ctx {
+fn ctx(files: Arc<dyn FileSystem>, http: &Arc<Fake>) -> Ctx {
     lemonfiber_testing::a_live_context()
         .clock(Stopped::at(NOW))
-        .filesystem(Arc::clone(files) as Arc<dyn FileSystem>)
+        .filesystem(files)
         .over(lemonfiber_testing::nowhere())
         .settings(Settings {
             program: Some(PathBuf::from("/opt/lemonfiber/lemonfiber")),
@@ -55,7 +56,11 @@ async fn a_rehearsed_wake_looks_once_and_keeps_nothing() {
     let files = Program::ordinary().shared();
     let http = released();
 
-    let answered = dispatch(Command::Upkeep, &ctx(&files, &http).rehearsing()).await;
+    let answered = dispatch(
+        Command::Upkeep,
+        &ctx(Arc::clone(&files) as Arc<dyn FileSystem>, &http).rehearsing(),
+    )
+    .await;
 
     let UpkeepReport {
         line,
@@ -74,9 +79,9 @@ async fn a_rehearsed_wake_looks_once_and_keeps_nothing() {
 
 #[tokio::test(start_paused = true)]
 async fn a_wake_keeps_what_it_read_and_nothing_ends_the_run() {
-    let files = Program::ordinary().shared();
+    let files = Arc::new(Remembering::default());
     let http = released();
-    let ctx = ctx(&files, &http);
+    let ctx = ctx(Arc::clone(&files) as Arc<dyn FileSystem>, &http);
 
     let ran = tokio::time::timeout(AN_HOUR_AND_A_HALF, dispatch(Command::Upkeep, &ctx)).await;
 
@@ -87,9 +92,5 @@ async fn a_wake_keeps_what_it_read_and_nothing_ends_the_run() {
         .filter(|asked| asked.url.starts_with(RELEASE_LIST))
         .count();
     assert_eq!(checked, 1, "the check is not due again today");
-    assert!(
-        files.written().iter().any(|(at, _)| at == &record()),
-        "{:?}",
-        files.written()
-    );
+    assert!(files.at(&record()).is_some(), "the wake kept what it read");
 }
