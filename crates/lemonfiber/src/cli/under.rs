@@ -393,6 +393,8 @@ pub enum Kept {
     Watch,
     /// The clock that closes requests nobody has ruled on.
     Expiring,
+    /// The hourly wake that learns the line and looks for a newer lemonfiber.
+    Upkeep,
     /// The start that brings the stack back after this machine restarts.
     Boot,
 }
@@ -411,8 +413,8 @@ pub enum HostingCommand {
     /// it, and says so, along with where a command with no terminal writes what it
     /// would have said in one.
     Install {
-        /// Which one: the guard on the data location, the clock on requests, or the
-        /// start that brings the stack back after a restart.
+        /// Which one: the guard on the data location, the clock on requests, the
+        /// hourly upkeep, or the start that brings the stack back after a restart.
         what: Kept,
         /// The forms the guard stops if the data location is lost. The guard alone
         /// takes them, and it will not be installed without them.

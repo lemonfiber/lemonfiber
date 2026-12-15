@@ -147,6 +147,7 @@ fn household() -> Vec<(&'static str, About, Value)> {
             json!({ "id": HELD, "language": "en" }),
         ),
         ("device-approve", Member, json!({ "code": "482913" })),
+        ("spoke", Member, json!({})),
         (
             "watched",
             Household,

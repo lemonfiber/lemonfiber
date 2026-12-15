@@ -27,7 +27,7 @@ use crate::guard::{Arrived, Binding, Presented, Token, TOKEN_HEADER};
 use crate::jobs::Jobs;
 use crate::read::kept::Kept;
 use crate::refusal::Refusal;
-use crate::routing::{Route, Serves};
+use crate::routing::{Rehearsable, Route, Serves};
 use crate::serve::admitted;
 use crate::spoken::{for_audience, Audience};
 
@@ -97,6 +97,15 @@ impl Serving {
             kept: Arc::default(),
             answered: Arc::default(),
             own,
+        }
+    }
+}
+
+impl Rehearsable for Serving {
+    fn rehearsed(&self) -> Self {
+        Self {
+            ctx: crate::actions::asked_of(&self.ctx, true),
+            ..self.clone()
         }
     }
 }

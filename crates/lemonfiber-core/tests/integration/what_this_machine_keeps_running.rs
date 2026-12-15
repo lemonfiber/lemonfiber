@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Hostable, Keeping, Outcome};
+use lemonfiber_core::app::{dispatch, Command, Ctx, Hostable, Keeping, Outcome, HOSTABLE};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{Hosting, HostingReport};
 use lemonfiber_core::ports::hosting::{Manager, Standing};
@@ -68,9 +68,10 @@ async fn every_long_running_command_is_on_the_reading_and_none_starts_hosted() {
         .unwrap_or_default();
 
     assert!(scheduled > 0, "the stack runs one of its own at its times");
-    assert_eq!(report.commands.len(), 3 + scheduled);
+    assert_eq!(report.commands.len(), HOSTABLE.len() + scheduled);
     assert_eq!(standing(&report, "watch"), Some(Hosting::NotHosted));
     assert_eq!(standing(&report, "expiring"), Some(Hosting::NotHosted));
+    assert_eq!(standing(&report, "upkeep"), Some(Hosting::NotHosted));
     assert_eq!(
         standing(&report, "boot"),
         Some(Hosting::NotHosted),

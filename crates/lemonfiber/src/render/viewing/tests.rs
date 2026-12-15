@@ -480,3 +480,25 @@ fn a_device_let_in_is_printed_by_its_kind_and_nothing_else_is() {
         ""
     );
 }
+
+#[test]
+fn a_renewed_grant_says_until_when_it_holds_and_a_rehearsal_renews_nothing() {
+    let renewal = |rehearsed| {
+        lemonfiber_core::app::Outcome::Renewed(lemonfiber_core::screening::Renewed {
+            member: "ada".to_owned(),
+            lasts_until: "2026-12-25".to_owned(),
+            rehearsed,
+        })
+    };
+    let holds = played(&renewal(false)).text();
+    assert!(
+        holds.contains("ada's grant to play holds until 2026-12-25"),
+        "{holds}"
+    );
+    assert!(!holds.contains("rehearsal"), "{holds}");
+    let rehearsed = played(&renewal(true)).text();
+    assert!(
+        rehearsed.contains("A rehearsal renews nothing"),
+        "{rehearsed}"
+    );
+}

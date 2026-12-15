@@ -106,6 +106,7 @@ pub const OFFERED: &[&str] = &[
     "play",
     "subtitle-flag",
     "device-approve",
+    "spoke",
     "ask",
     "notify-choose",
     "push-woken",

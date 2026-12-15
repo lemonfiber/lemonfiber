@@ -12,7 +12,7 @@ use crate::error::Problem;
 use crate::model::kind::{self, Kind};
 use crate::model::{Envelope, Octets};
 use crate::notify::events::Heard;
-use crate::screening::{Renewed, Untuned};
+use crate::screening::Untuned;
 
 /// What a surface asked of the core for itself answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,8 +21,6 @@ pub enum Answer {
     Standing(StackStanding),
     /// Which service told of an event it posted.
     Heard(Heard),
-    /// The grant to play of a member whose client spoke.
-    Renewed(Renewed),
     /// How many live streams whose passes lapsed were closed.
     Untuned(Untuned),
     /// Where what the log viewer showed was written.
@@ -40,7 +38,6 @@ impl Answer {
         match self {
             Self::Standing(_) => kind::STANDING,
             Self::Heard(_) => kind::NOTIFY_HEARD,
-            Self::Renewed(_) => kind::RENEWED,
             Self::Untuned(_) => kind::UNTUNED,
             Self::Exported(_) => kind::LOGS_EXPORTED,
             Self::Dashboard(_) => kind::DASHBOARD,
@@ -55,7 +52,6 @@ impl Answer {
             schemars::schema_for!(Envelope<StackStanding>),
         );
         each(kind::NOTIFY_HEARD, schemars::schema_for!(Envelope<Heard>));
-        each(kind::RENEWED, schemars::schema_for!(Envelope<Renewed>));
         each(kind::UNTUNED, schemars::schema_for!(Envelope<Untuned>));
         each(
             kind::LOGS_EXPORTED,
@@ -71,7 +67,6 @@ impl Serialize for Answer {
         match self {
             Self::Standing(standing) => standing.serialize(serializer),
             Self::Heard(heard) => heard.serialize(serializer),
-            Self::Renewed(renewed) => renewed.serialize(serializer),
             Self::Untuned(untuned) => untuned.serialize(serializer),
             Self::Exported(exported) => exported.serialize(serializer),
             Self::Dashboard(snapshot) => snapshot.serialize(serializer),
@@ -101,7 +96,6 @@ pub(super) async fn surfaced(ctx: &Ctx, asked: Surfacing) -> Result<Outcome, Box
         Surfacing::Told(telling) => {
             Answer::Heard(crate::notify::events::heard_of(ctx, telling).await?)
         }
-        Surfacing::Spoke { member } => Answer::Renewed(crate::screening::spoke(ctx, &member)),
         Surfacing::Untune => Answer::Untuned(crate::screening::untuned(ctx).await),
     };
     Ok(Outcome::Surfaced(answer))

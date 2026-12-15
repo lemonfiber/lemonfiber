@@ -135,6 +135,12 @@ fn running() -> Vec<Outcome> {
             stopped: true,
             would: None,
         }),
+        Outcome::Upkeep(lemonfiber_core::app::upkeep::UpkeepReport {
+            line: Some(a_shared_line()),
+            unread: Some("the download client would not answer".to_owned()),
+            update: where_this_copy_stands(),
+            rehearsed: true,
+        }),
         Outcome::Walkthrough(a_walk()),
         // Every optional half filled, so the shape is compared whole: a version to
         // move to, one asked for, a command, a probe that answered, and the
