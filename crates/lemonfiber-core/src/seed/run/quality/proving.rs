@@ -12,6 +12,7 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::{holding, keyed, syncer, Ctx, Holding};
+use crate::instant::Instant;
 use crate::model::{Proof, ProofState, QualitySync, SyncDiff, SyncState};
 use crate::ports::service::{Catalogued, CustomFormats, Failure, Intended, Scored, Syncing};
 use crate::quality::sync::{diff, differences, state, Kept};
@@ -177,7 +178,7 @@ pub(super) fn held_to(
 ) -> QualitySync {
     let checked = ctx.seconds();
     let found = differences(held, intended);
-    let ran = intended.ran.and_then(|ran| u64::try_from(ran).ok());
+    let ran = intended.ran.map(Instant::seconds);
     let standing = state(!found.is_empty(), mine, ran);
     QualitySync {
         curator: curator.name.clone(),

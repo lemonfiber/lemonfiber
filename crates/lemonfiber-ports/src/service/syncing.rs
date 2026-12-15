@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 
 use super::{Applied, Failure, FormatScore};
+use crate::instant::Instant;
 use crate::media::preset::Preset;
 use crate::media::Kind;
 
@@ -88,9 +89,8 @@ pub struct Intended {
     pub formats: Vec<String>,
     /// Each quality profile.
     pub profiles: Vec<IntendedProfile>,
-    /// When the sync last ran against the curator, in whole Unix seconds, or none where it
-    /// never has.
-    pub ran: Option<i64>,
+    /// When the sync last ran against the curator, or none where it never has.
+    pub ran: Option<Instant>,
 }
 
 /// What a quality sync read of the catalogue for one curator.

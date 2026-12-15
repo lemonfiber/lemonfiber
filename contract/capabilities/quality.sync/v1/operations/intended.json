@@ -129,6 +129,12 @@
                   ],
                   "type": "object"
                 },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "Intended": {
                   "additionalProperties": false,
                   "description": "What the catalogue, as the sync holds it, gives one curator's preset.",
@@ -148,12 +154,15 @@
                       "type": "array"
                     },
                     "ran": {
-                      "description": "When the sync last ran against the curator, in whole Unix seconds, or none where it\nnever has.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When the sync last ran against the curator, or none where it never has."
                     }
                   },
                   "required": [

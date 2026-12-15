@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::super::Ctx;
 use super::handing::{self, Skipped};
 use super::Watching;
+use crate::instant::Instant;
 use crate::model::ItemFetched;
 use crate::ports::media::Kind;
 use crate::ports::service::{
@@ -87,7 +88,7 @@ pub(super) async fn rehanded(
     let tried = handing::chosen(&offered, opted, &trial);
     finder.use_providers(&tried).await?;
     let answered = finder.providers().await?;
-    let now = i64::try_from(ctx.seconds()).unwrap_or(i64::MAX);
+    let now = Instant::from_seconds(ctx.seconds());
     let chosen = handing::chosen(
         &answered,
         opted,

@@ -60,6 +60,7 @@ mod stores;
 mod trace;
 mod uninstall;
 pub(crate) mod update;
+mod upkeep;
 mod viewing;
 mod waiting;
 pub(crate) mod walkthrough;
@@ -242,7 +243,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Channels(report) => viewing::channels(report),
         Outcome::Guide(report) => viewing::guide(report),
         Outcome::Tuned(report) => viewing::tuned(report),
-        Outcome::Play(_) | Outcome::Approved(_) => viewing::played(outcome),
+        Outcome::Play(_) | Outcome::Approved(_) | Outcome::Renewed(_) => viewing::played(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => viewing::subtitled(outcome),
         Outcome::Askable(report) => wishing::askable(report),
         Outcome::AskableKinds(report) => wishing::kinds(report),
@@ -301,7 +302,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::SelfUpdate(report) => self_update::standing(report),
         Outcome::Space(report) => space::reckoning(report),
         Outcome::StopSeeding(offer) => space::letting(offer),
-        Outcome::Bandwidth(report) => bandwidth::sharing(report),
+        Outcome::Bandwidth(_) | Outcome::Upkeep(_) => bandwidth::shown(outcome),
         Outcome::Pausing(report) => bandwidth::pausing(report),
         Outcome::Lifecycle(report) => stack::lifecycle(report),
         Outcome::Status(report) => stack::status(report),

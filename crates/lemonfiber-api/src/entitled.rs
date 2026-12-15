@@ -120,6 +120,11 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
         {
             Permitted::Nothing
         }
+        _ if caller.member().is_none()
+            && matches!(command, Command::Viewing(Viewing::Spoke { .. })) =>
+        {
+            Permitted::Nothing
+        }
         // The whole surface, unchanged. Somebody at this machine's terminal and
         // somebody holding this machine's password are the two people this product
         // already answered everything for, and nothing here narrows that.
@@ -267,6 +272,9 @@ pub(crate) fn their_viewing(id: &str, viewing: &Viewing) -> Viewing {
         Viewing::ApproveDevice { code, .. } => Viewing::ApproveDevice {
             member: id.to_owned(),
             code,
+        },
+        Viewing::Spoke { .. } => Viewing::Spoke {
+            member: id.to_owned(),
         },
     }
 }

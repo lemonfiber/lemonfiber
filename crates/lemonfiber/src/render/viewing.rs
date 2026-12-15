@@ -9,6 +9,7 @@ use lemonfiber_core::model::{
     SubtitleFlagReport, SubtitleFlagging, SubtitleLanguagesReport, TitleReport, TunedReport,
     WatchedReport,
 };
+use lemonfiber_core::screening::Renewed;
 
 use super::held::titled;
 use super::news::moment;
@@ -119,8 +120,24 @@ pub(super) fn played(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Play(report) => play(report),
         Outcome::Approved(report) => approved(*report),
+        Outcome::Renewed(report) => renewed(report),
         _ => Lines::default(),
     }
+}
+
+/// Until when a member's grant to play holds.
+fn renewed(report: &Renewed) -> Lines {
+    let mut lines = Lines::default();
+    let holds = format!(
+        "{}'s grant to play holds until {}.",
+        report.member, report.lasts_until
+    );
+    lines.put(if report.rehearsed {
+        format!("A rehearsal renews nothing: {holds}")
+    } else {
+        holds
+    });
+    lines
 }
 
 /// Whether a device was let in by the code it showed.

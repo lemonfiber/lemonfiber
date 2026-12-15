@@ -4,7 +4,7 @@
 //! of it is that it holds every command that outlives the request that started it
 //! — and a list kept beside one surface is a list the next surface copies.
 //!
-//! Two of the three outlive a terminal by running for weeks. The third outlives one
+//! Three of the four outlive a terminal by running for weeks. The fourth outlives one
 //! by being started again at every login, which is the same promise arrived at from
 //! the other direction, and is why it belongs on this list rather than on one of its
 //! own: what an operator wants to know is what this machine keeps doing for them,
@@ -18,6 +18,8 @@ pub enum Hostable {
     Watch,
     /// The clock that closes requests nobody ruled on.
     Expiring,
+    /// The hourly wake that learns what the line carries and looks for a newer lemonfiber.
+    Upkeep,
     /// The start that brings the stack back after this machine restarts.
     Boot,
     /// The recorder of what the media server plays.
@@ -25,9 +27,10 @@ pub enum Hostable {
 }
 
 /// Every one of them.
-pub const HOSTABLE: [Hostable; 4] = [
+pub const HOSTABLE: [Hostable; 5] = [
     Hostable::Watch,
     Hostable::Expiring,
+    Hostable::Upkeep,
     Hostable::Boot,
     Hostable::Playback,
 ];
@@ -39,6 +42,7 @@ impl Hostable {
         match self {
             Self::Watch => "watch",
             Self::Expiring => "expiring",
+            Self::Upkeep => "upkeep",
             Self::Boot => "boot",
             Self::Playback => "playback",
         }
@@ -56,6 +60,9 @@ impl Hostable {
         match self {
             Self::Watch => "stops the stack if the data location disappears",
             Self::Expiring => "closes requests nobody has ruled on, and tells whoever asked why",
+            Self::Upkeep => {
+                "learns what the line carries and looks for a newer lemonfiber, every hour"
+            }
             Self::Boot => {
                 "brings the stack back after this machine restarts, and says so if it \
                            could not"
@@ -64,7 +71,7 @@ impl Hostable {
         }
     }
 
-    /// Whether it is started against forms, which one of them is and two are not.
+    /// Whether it is started against forms, which one of them is and three are not.
     ///
     /// The boot start is the interesting no. It very much runs against forms — but
     /// which ones is the answer a record gives at the moment it runs, because the
@@ -84,6 +91,7 @@ impl Hostable {
                 .chain(forms.iter().cloned())
                 .collect(),
             Self::Expiring => vec!["household".to_owned(), "expiring".to_owned()],
+            Self::Upkeep => vec!["upkeep".to_owned()],
             Self::Boot => vec!["up".to_owned(), "--at-boot".to_owned()],
             Self::Playback => vec!["playback-stats".to_owned(), "record".to_owned()],
         }

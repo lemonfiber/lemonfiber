@@ -122,6 +122,7 @@
     "untuned": "ref:Untuned",
     "update": "ref:StackUpdateReport",
     "upgrade": "ref:UpgradeReport",
+    "upkeep": "ref:UpkeepReport",
     "version": "ref:VersionReport",
     "viewing-history": "ref:ViewingHistoryReport",
     "wake": "ref:WakeReport",

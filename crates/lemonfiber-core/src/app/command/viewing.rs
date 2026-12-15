@@ -7,7 +7,8 @@ use crate::ports::service::HowFar;
 /// What a member asks of the media server through the core: one title, what they were
 /// part-way through, a grant for a device to play on, how far they got, the live TV
 /// channels they may watch and their guide, a channel to watch, a title to play in a
-/// browser, a subtitle flagged as wrong and the code another device shows approved.
+/// browser, a subtitle flagged as wrong, the code another device shows approved and the
+/// member's client saying it is in use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Viewing {
     /// What one title is, as the member may see it.
@@ -85,6 +86,11 @@ pub enum Viewing {
         member: String,
         /// The code the device shows.
         code: Shown,
+    },
+    /// Renew the member's grant to play, because their client says it is in use.
+    Spoke {
+        /// The member, by name or id.
+        member: String,
     },
 }
 

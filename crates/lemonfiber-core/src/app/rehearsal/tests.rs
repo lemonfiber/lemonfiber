@@ -301,9 +301,6 @@ fn read_beside() -> Vec<Command> {
             },
             from: None,
         })),
-        Command::Surface(Surfacing::Spoke {
-            member: "a7f3".to_owned(),
-        }),
         Command::Surface(Surfacing::Untune),
         Command::InFlight {
             forms: Vec::new(),
@@ -560,6 +557,9 @@ fn taught_to_report() -> Vec<Command> {
             member: "ana".to_owned(),
             code: crate::app::Shown("482913".to_owned()),
         }),
+        Command::Viewing(Viewing::Spoke {
+            member: "ana".to_owned(),
+        }),
         Command::Automations(crate::automations::Automating::Watched(
             crate::automations::WatchedAction::Hide {
                 member: "ana".to_owned(),
@@ -769,6 +769,36 @@ fn an_outcome_is_said_as_a_rehearsal_only_where_one_can_be() {
 
     let read = crate::app::Outcome::Glossary(crate::glossary::vocabulary());
     assert_eq!(read.clone().said_as_a_rehearsal(), read);
+}
+
+/// A reading says it is no rehearsal's report, and an outcome without the field is left as
+/// it was.
+#[test]
+fn a_reading_says_it_is_no_rehearsals_report() {
+    let reset =
+        crate::app::Outcome::Reset(crate::model::ResetReport::default()).said_as_a_rehearsal();
+    let read = reset.said_as_a_reading();
+    assert!(matches!(read, crate::app::Outcome::Reset(ref report) if !report.rehearsed));
+
+    for rehearsed in [
+        crate::app::Outcome::Renewed(crate::screening::Renewed {
+            member: "a7f3".to_owned(),
+            lasts_until: "2026-12-25".to_owned(),
+            rehearsed: true,
+        }),
+        crate::app::Outcome::Upkeep(crate::app::upkeep::UpkeepReport {
+            line: None,
+            unread: None,
+            update: crate::model::UpdateReport::default(),
+            rehearsed: true,
+        }),
+    ] {
+        let read = rehearsed.clone().said_as_a_reading();
+        assert_ne!(read, rehearsed);
+        assert_eq!(read.said_as_a_rehearsal(), rehearsed);
+    }
+    let glossary = crate::app::Outcome::Glossary(crate::glossary::vocabulary());
+    assert_eq!(glossary.clone().said_as_a_reading(), glossary);
 }
 
 mod carrying;

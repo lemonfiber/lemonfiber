@@ -212,6 +212,7 @@ fn a_job_is_watched_by_a_heartbeat_that_alarms_once_its_grace_is_spent() {
         [
             Covers::Job("guard".to_owned()),
             Covers::Job("expiring".to_owned()),
+            Covers::Job("upkeep".to_owned()),
             Covers::Job("playback".to_owned())
         ]
     );

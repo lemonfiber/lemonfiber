@@ -35,6 +35,16 @@
           "standing": "not-hosted"
         },
         {
+          "command": "lemonfiber upkeep",
+          "definition": null,
+          "guarantees": "learns what the line carries and looks for a newer lemonfiber, every hour",
+          "missing": null,
+          "name": "upkeep",
+          "output": null,
+          "runs": null,
+          "standing": "not-hosted"
+        },
+        {
           "command": "lemonfiber up --at-boot",
           "definition": null,
           "guarantees": "brings the stack back after this machine restarts, and says so if it could not",

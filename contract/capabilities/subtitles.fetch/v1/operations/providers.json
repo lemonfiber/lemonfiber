@@ -21,6 +21,12 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
+                },
                 "SubtitleProvider": {
                   "additionalProperties": false,
                   "description": "One provider a subtitle finder offers.",
@@ -66,9 +72,8 @@
                           "additionalProperties": false,
                           "properties": {
                             "until": {
-                              "description": "When it may be asked again, in whole Unix seconds.",
-                              "format": "int64",
-                              "type": "integer"
+                              "$ref": "#/$defs/Instant",
+                              "description": "When it may be asked again."
                             }
                           },
                           "required": [

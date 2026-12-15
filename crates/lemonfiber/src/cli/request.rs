@@ -138,12 +138,13 @@ pub enum Request {
         #[arg(required = true)]
         forms: Vec<String>,
     },
+    /// Learn what the line carries and look for a newer lemonfiber, every hour.
+    Upkeep,
     /// Say what this machine keeps running when no terminal is open.
     ///
-    /// Two of this program's commands have to keep running to be worth anything — the
-    /// guard on the data location, and the clock that closes requests nobody rules on —
-    /// and both stop when the window they were started in closes. This is what hands
-    /// them to the machine instead.
+    /// The guard on the data location, the clock that closes requests nobody rules on
+    /// and the hourly upkeep each stop when their window closes, and this hands them,
+    /// with the start at every login, to the machine instead.
     ///
     /// Asked nothing it reports what stands between each of them and this machine:
     /// whether one is installed, whether the system is actually running it, where its

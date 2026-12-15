@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 
 use super::{Credential, CredentialTaken, Failure, Handed, Protocol};
+use crate::instant::Instant;
 
 /// A download client or a curator an announce watcher delivers a match to.
 #[derive(
@@ -64,8 +65,8 @@ pub struct AnnounceChannel {
     pub tracker: String,
     /// Whether it is connected.
     pub state: AnnounceChannelState,
-    /// When it last delivered a line, in whole Unix seconds, or none.
-    pub last_line: Option<i64>,
+    /// When it last delivered a line, or none.
+    pub last_line: Option<Instant>,
 }
 
 /// A filter's cap: so many grabs inside a window.
@@ -98,8 +99,8 @@ pub struct AnnounceFilter {
     pub grabs: u32,
     /// Whether it holds at its cap.
     pub capped: bool,
-    /// When it last matched, in whole Unix seconds, or none.
-    pub last_matched: Option<i64>,
+    /// When it last matched, or none.
+    pub last_matched: Option<Instant>,
 }
 
 /// Why a match is held.
@@ -221,8 +222,8 @@ pub struct AnnounceLastMatched {
     pub tracker: String,
     /// The filter that matched it.
     pub filter: String,
-    /// When, in whole Unix seconds.
-    pub at: i64,
+    /// When.
+    pub at: Instant,
 }
 
 /// An announce watcher, asked over `release.announce`.

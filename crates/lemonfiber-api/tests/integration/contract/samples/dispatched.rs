@@ -89,11 +89,11 @@ fn described() -> Vec<Outcome> {
         Outcome::Surfaced(Surfaced::Heard(Heard {
             service: "sonarr".to_owned(),
         })),
-        Outcome::Surfaced(Surfaced::Renewed(Renewed {
+        Outcome::Renewed(Renewed {
             member: "a7f3".to_owned(),
             lasts_until: "2026-12-25".to_owned(),
             rehearsed: false,
-        })),
+        }),
         Outcome::Surfaced(Surfaced::Untuned(Untuned { closed: 2 })),
         Outcome::Surfaced(Surfaced::Exported(Exported {
             path: "lemonfiber-logs-1791223200-1.txt".to_owned(),

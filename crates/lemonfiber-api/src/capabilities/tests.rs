@@ -116,7 +116,8 @@ fn every_request_the_surface_serves_is_a_capability_of_its_own() {
 }
 
 /// The operator may have everything the stack offers but letting a device in by its code,
-/// and a member's viewing history and hiding it, which are a member's own session's alone.
+/// renewing a grant to play, and a member's viewing history and hiding it, which are a
+/// member's own alone.
 #[test]
 fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
     let declared = declared(&reaching(None), &Caller::Operator);
@@ -130,6 +131,7 @@ fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
         unpermitted,
         [
             "/api/actions/device-approve",
+            "/api/actions/spoke",
             "/api/actions/watched-hide",
             "/api/watched"
         ]
@@ -203,6 +205,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/actions/notify-choose",
             "/api/actions/play",
             "/api/actions/push-woken",
+            "/api/actions/spoke",
             "/api/actions/subtitle-flag",
             "/api/actions/tune",
             "/api/actions/watched",

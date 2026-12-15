@@ -1192,12 +1192,15 @@
         "description": "One announce channel.",
         "properties": {
           "last_line": {
-            "description": "When it last delivered a line, in whole Unix seconds, or none.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last delivered a line, or none."
           },
           "name": {
             "description": "Its name.",
@@ -4656,12 +4659,15 @@
             "type": "boolean"
           },
           "ended": {
-            "description": "When it ended, in whole Unix seconds, or none while it runs.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, or none while it runs."
           },
           "indexers": {
             "description": "Each indexer it asked.",
@@ -4671,9 +4677,8 @@
             "type": "array"
           },
           "started": {
-            "description": "When it started, in whole Unix seconds.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it started."
           }
         },
         "required": [
@@ -6501,12 +6506,15 @@
             "type": "integer"
           },
           "last_matched": {
-            "description": "When it last matched, in whole Unix seconds, or none.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last matched, or none."
           },
           "name": {
             "description": "Its name.",
@@ -23311,9 +23319,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "until": {
-                    "description": "When it may be asked again, in whole Unix seconds.",
-                    "format": "int64",
-                    "type": "integer"
+                    "$ref": "#/components/schemas/Instant",
+                    "description": "When it may be asked again."
                   }
                 },
                 "required": [
@@ -23543,7 +23550,7 @@
                 "type": "null"
               }
             ],
-            "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard is the one command with no ending of its own, so a rehearsal of it\ncannot be the command with its last step left out — it would hold until the\ndrive was pulled. What it answers with is this instead, and the fields above\nthen describe a watch that never began: nothing ended, and nothing was\nstopped. Absent on every watch that actually ran."
+            "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard has no ending of its own, so a rehearsal of it cannot be the command with\nits last step left out — it would hold until the drive was pulled. What it answers\nwith is this instead, and the fields above then describe a watch that never began:\nnothing ended, and nothing was stopped. Absent on every watch that actually ran."
           }
         },
         "required": [
@@ -25773,6 +25780,42 @@
         "required": [
           "confirmed",
           "media",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "UpkeepReport": {
+        "description": "What one wake came to.",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sharing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the line carried and how it is shared, where it could be read."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
+            "type": "boolean"
+          },
+          "unread": {
+            "description": "Why the line could not be read, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "$ref": "#/components/schemas/UpdateReport",
+            "description": "Where this copy of lemonfiber stands against the newest one known."
+          }
+        },
+        "required": [
+          "update",
           "rehearsed"
         ],
         "type": "object"
@@ -28466,6 +28509,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-upgrade"
+          },
+          {
+            "$ref": "#/components/schemas/kind-upkeep"
           },
           {
             "$ref": "#/components/schemas/kind-version"
@@ -33342,6 +33388,46 @@
         "title": "Envelope",
         "type": "object"
       },
+      "kind-upkeep": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UpkeepReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "kind-version": {
         "description": "The wrapper every machine-readable payload arrives in.",
         "properties": {
@@ -37586,6 +37672,52 @@
         }
       }
     },
+    "/api/actions/spoke": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/stop-seeding": {
       "post": {
         "requestBody": {
@@ -40217,6 +40349,9 @@
                       "$ref": "#/components/schemas/kind-removal"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-renewed"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-repair"
                     },
                     {
@@ -40416,6 +40551,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-removal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-renewed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-repair"
@@ -40619,6 +40757,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-removal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-renewed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-repair"

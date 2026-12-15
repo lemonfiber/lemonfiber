@@ -11,9 +11,10 @@ fn every_one_of_them_is_named_and_answers_to_its_name() {
 }
 
 #[test]
-fn the_guard_is_started_against_forms_and_the_other_two_are_not() {
+fn the_guard_is_started_against_forms_and_the_others_are_not() {
     assert!(Hostable::Watch.takes_forms());
     assert!(!Hostable::Expiring.takes_forms());
+    assert!(!Hostable::Upkeep.takes_forms());
     assert!(
         !Hostable::Boot.takes_forms(),
         "which forms come back is the record's answer at the moment it runs, and \
@@ -31,6 +32,10 @@ fn the_guard_is_started_against_forms_and_the_other_two_are_not() {
     assert_eq!(
         Hostable::Expiring.arguments(&["tv".to_owned()]),
         vec!["household".to_owned(), "expiring".to_owned()]
+    );
+    assert_eq!(
+        Hostable::Upkeep.arguments(&["tv".to_owned()]),
+        vec!["upkeep".to_owned()]
     );
 }
 

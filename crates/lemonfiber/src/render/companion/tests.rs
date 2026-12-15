@@ -2,7 +2,7 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::companion::{Material, Pairing, Replacement};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::notify::events::Heard;
-use lemonfiber_core::screening::{Renewed, Untuned};
+use lemonfiber_core::screening::Untuned;
 
 use super::{certificate, paired, pairing};
 use crate::render::fixtures::drawn_under;
@@ -160,26 +160,6 @@ fn what_the_surface_answers_itself_is_said_in_a_line() {
         lemonfiber_core::app::surfacing::Answer::Heard(heard)
     ))
     .contains("from sonarr"));
-    let renewed = |rehearsed| Renewed {
-        member: "ada".to_owned(),
-        lasts_until: "2026-12-25".to_owned(),
-        rehearsed,
-    };
-    let holds = said(&Outcome::Surfaced(
-        lemonfiber_core::app::surfacing::Answer::Renewed(renewed(false)),
-    ));
-    assert!(
-        holds.contains("ada's grant to play holds until 2026-12-25"),
-        "{holds}"
-    );
-    assert!(!holds.contains("rehearsal"), "{holds}");
-    let rehearsed = said(&Outcome::Surfaced(
-        lemonfiber_core::app::surfacing::Answer::Renewed(renewed(true)),
-    ));
-    assert!(
-        rehearsed.contains("A rehearsal renews nothing"),
-        "{rehearsed}"
-    );
     let closed = |closed| {
         said(&Outcome::Surfaced(
             lemonfiber_core::app::surfacing::Answer::Untuned(Untuned { closed }),

@@ -283,6 +283,8 @@ kinds! {
     UPDATE = "update",
     /// What upgrading existing content did, or would do.
     UPGRADE = "upgrade",
+    /// What one hourly wake learned of the line and of the newest lemonfiber.
+    UPKEEP = "upkeep",
     /// The versions in play: the binary, and the stack it operates.
     VERSION = "version",
     /// A walkthrough's outcome.

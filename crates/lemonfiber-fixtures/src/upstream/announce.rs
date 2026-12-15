@@ -6,6 +6,7 @@ use lemonfiber_ports::service::{
     AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceUnparsed,
     Announcing, CredentialTaken, Failure, GrabCap, Handed, HeldBecause, HeldMatch,
 };
+use lemonfiber_ports::Instant;
 
 use super::Upstream;
 
@@ -21,7 +22,7 @@ fn films() -> AnnounceFilter {
         }),
         grabs: 2,
         capped: false,
-        last_matched: Some(1_800_000_000),
+        last_matched: Some(Instant::from_seconds(1_800_000_000)),
     }
 }
 
@@ -34,7 +35,7 @@ impl Announcing for Upstream {
             name: "#ipt.announce".to_owned(),
             tracker: "IPTorrents".to_owned(),
             state: AnnounceChannelState::Connected,
-            last_line: Some(1_800_000_000),
+            last_line: Some(Instant::from_seconds(1_800_000_000)),
         }])
     }
     async fn filters(&self) -> Result<Vec<AnnounceFilter>, Failure> {
@@ -76,7 +77,7 @@ impl Announcing for Upstream {
             line: "New Torrent: Film.2024.1080p - Category: Movies/HD".to_owned(),
             tracker: "IPTorrents".to_owned(),
             filter: "films".to_owned(),
-            at: 1_800_000_000,
+            at: Instant::from_seconds(1_800_000_000),
         }))
     }
     async fn use_destinations(&self, given: &AnnounceDestinations) -> Result<Handed, Failure> {

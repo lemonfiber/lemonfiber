@@ -1,4 +1,5 @@
 use super::{diff, differences, state, Kept};
+use crate::instant::Instant;
 use crate::model::{ScoreChange, SyncDiff, SyncState};
 use crate::ports::service::{
     CustomFormat, FormatScore, Intended, IntendedProfile, Scored, ScoredProfile,
@@ -22,7 +23,7 @@ fn intended() -> Intended {
             cutoff: 10_000,
             scores: vec![scored("WEB Tier 01", 1_700), scored("BR-DISK", -10_000)],
         }],
-        ran: Some(100),
+        ran: Some(Instant::from_seconds(100)),
     }
 }
 

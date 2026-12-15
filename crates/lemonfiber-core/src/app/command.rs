@@ -460,15 +460,14 @@ pub enum Command {
     /// What was asked of the back-ends alerts are delivered to.
     Notify(crate::notify::configuring::Asked),
     /// Guard the data location while the given forms run, stopping them the moment
-    /// it disappears.
-    ///
-    /// The one command with no ending of its own: everything else here answers and
-    /// is done, and this holds until the location is lost or whoever asked for it
-    /// stops asking. A surface that cannot be interrupted has to be able to say so.
+    /// it disappears: it holds until the location is lost or nobody asks any more.
     Watch {
         /// The forms to stop if the data location is lost.
         forms: Vec<String>,
     },
+    /// Learn what the line carries and look for a newer lemonfiber, every hour, for
+    /// as long as it is left running.
+    Upkeep,
     /// Say what this machine keeps running for lemonfiber, or change it.
     Hosting(Keeping),
     /// Add one thing end to end, saying each step as it happens.

@@ -62,7 +62,6 @@ async fn found(
         Ok(asked) => asked,
         Err(refused) => return *refused,
     };
-    caller.spoke(&serving.ctx).await;
     let kind = given.kind.unwrap_or_default();
     let asked = match Unit::chosen(Some(&kind), given.unit.as_deref()) {
         Ok(Some(unit)) => Fetching::Cover { member, unit, id },
@@ -84,7 +83,6 @@ async fn kept(
         Ok((member, _)) => member,
         Err(refused) => return *refused,
     };
-    caller.spoke(&serving.ctx).await;
     answered(&serving.ctx, Fetching::Kept { member, reference }).await
 }
 
@@ -132,7 +130,6 @@ async fn pictured(
         Ok(asked) => asked,
         Err(refused) => return *refused,
     };
-    caller.spoke(&serving.ctx).await;
     answered(&serving.ctx, Fetching::Title { member, id, which }).await
 }
 

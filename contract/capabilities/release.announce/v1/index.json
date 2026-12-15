@@ -7,11 +7,11 @@
     },
     {
       "path": "release.announce/v1/operations/channels.json",
-      "sha256": "4371b0429694e83c09b4f9f6a2596e173066a29382382099ddb8508aaa6fbbc2"
+      "sha256": "c936845b8879c5a69371cd8ca48281bb03635956b4cb300c805d8d8a30c1a7ea"
     },
     {
       "path": "release.announce/v1/operations/filters.json",
-      "sha256": "5ca26e6383e4bd88a948cab6741e12752873f871a8dfaffeaaa8015fd93f0c8c"
+      "sha256": "c160e19556376f65d7579dc92dcc6a6ab05f1c1085b10c18a2ca7db0b318c50c"
     },
     {
       "path": "release.announce/v1/operations/held.json",
@@ -27,7 +27,7 @@
     },
     {
       "path": "release.announce/v1/operations/reload.json",
-      "sha256": "422c491b0ef3480cb7059550681d22adaf61db2210727a7b3e2f1803dab13b23"
+      "sha256": "77dc6a5b871424e8fcad3471298b9ef3a6a277d27126387459f21e8d2663e57d"
     },
     {
       "path": "release.announce/v1/operations/replay.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "release.announce/v1/operations/last_matched.json",
-      "sha256": "82ff4748d85efe0840b344b5b01812d67536b61e3700efd192254a79a7ef07d4"
+      "sha256": "1cb38d3ef7ef20b161667e89e35b97ae979f405930b7b26ce04ac27e7f8eb2c8"
     },
     {
       "path": "release.announce/v1/operations/use_destinations.json",

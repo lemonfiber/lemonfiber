@@ -10,6 +10,7 @@ use super::{kept, Proved};
 use crate::app::{AnnounceAction, Ctx, Outcome};
 use crate::error::codes::announce::{NO_LINE, NO_SUCH_FILTER};
 use crate::error::Problem;
+use crate::instant::Instant;
 use crate::model::{
     AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded, Replayed,
 };
@@ -259,10 +260,7 @@ fn silences(ctx: &Ctx, filters: Vec<AnnounceFilter>) -> Vec<FilterRead> {
     filters
         .into_iter()
         .map(|filter| {
-            let matched = filter
-                .last_matched
-                .and_then(|at| u64::try_from(at).ok())
-                .unwrap_or(0);
+            let matched = filter.last_matched.map_or(0, Instant::seconds);
             let since = kept
                 .loaded
                 .get(&filter.name)
@@ -302,8 +300,7 @@ fn state(
     } else if channels.iter().any(|channel| {
         channel
             .last_line
-            .and_then(|at| u64::try_from(at).ok())
-            .is_some_and(|at| ctx.seconds().saturating_sub(at) < WATCHING_WITHIN)
+            .is_some_and(|at| ctx.seconds().saturating_sub(at.seconds()) < WATCHING_WITHIN)
     }) {
         AnnounceState::Watching
     } else {
