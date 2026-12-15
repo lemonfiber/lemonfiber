@@ -399,16 +399,15 @@ fn worded(word: Option<&str>) -> Result<Outcome, Box<Problem>> {
         .ok_or_else(|| Box::new(crate::glossary::unrecognised(word)))
 }
 
-/// Held open until the location is lost, which is what a guard is.
-///
-/// Beside the table rather than in it because this is the one command whose arm reached
-/// into the context for something the caller never named. The interval and the volume
-/// are this command's own: a surface that could choose either could choose one that
-/// misses the moment the command exists for.
-async fn watching(ctx: &Ctx, forms: &[String]) -> Result<Outcome, Box<Problem>> {
-    watch::supervise(ctx, ctx.seams.volume.as_ref(), forms, WATCH)
-        .await
-        .map(Outcome::Watch)
+/// Held open for as long as it runs: a guard until the location is lost, the upkeep until
+/// it is stopped, each at an interval of its own that no surface may choose.
+async fn held_open(ctx: &Ctx, command: Command) -> Result<Outcome, Box<Problem>> {
+    match command {
+        Command::Watch { forms } => watch::supervise(ctx, ctx.seams.volume.as_ref(), &forms, WATCH)
+            .await
+            .map(Outcome::Watch),
+        _ => Ok(Outcome::Upkeep(upkeep::upkeep(ctx, upkeep::WAKING).await)),
+    }
 }
 
 /// The table itself: every command, and where it goes.
@@ -518,8 +517,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::DeviceKeys(asked) => crate::device_keys::run::asked(ctx, asked).await,
         Command::PushEndpoints(asked) => crate::push::run::asked(ctx, asked),
         Command::Notify(asked) => crate::notify::configuring::asked(ctx, asked).await,
-        Command::Watch { forms } => watching(ctx, &forms).await,
-        Command::Upkeep => Ok(Outcome::Upkeep(upkeep::upkeep(ctx, upkeep::WAKING).await)),
+        Command::Watch { .. } | Command::Upkeep => held_open(ctx, command).await,
         // Said onto whatever the surface is listening with, which is how a walk is
         // watched rather than read afterwards.
         Command::Walkthrough { item } => walked(ctx, item).await,
