@@ -99,7 +99,8 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Where an episode falls in its series, from minor 8; none for anything else and where\nthe server does not say."
+                      "description": "Where an episode falls in its series, from minor 8; none for anything else and where\nthe server does not say.",
+                      "x-lemonfiber-since": 8
                     },
                     "holds": {
                       "$ref": "#/$defs/Holds",
@@ -119,7 +120,8 @@
                       "type": [
                         "integer",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 8
                     },
                     "title": {
                       "description": "What it is called, in the words the server holds it under.",

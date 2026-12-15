@@ -114,7 +114,7 @@ pub struct Askable {
     /// Whether its curator put it together from what the search found rather than holding
     /// it as itself, so what it is called and where it stands are only as complete as the
     /// search; left out where not.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub approximate: bool,
     /// The token vouching that this member's search offered it, for their ask to hand
     /// back, where the core could sign one.

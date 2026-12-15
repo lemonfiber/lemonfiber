@@ -32,14 +32,16 @@
                       "type": [
                         "integer",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     },
                     "category": {
                       "description": "The category it is filed under, from minor 2: a curator's own, or the operator's.",
                       "type": [
                         "string",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     },
                     "eta": {
                       "anyOf": [
@@ -57,7 +59,8 @@
                       "type": [
                         "string",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     },
                     "name": {
                       "description": "What is being downloaded.",
@@ -97,7 +100,8 @@
                           "type": "null"
                         }
                       ],
-                      "description": "What the client says it is doing, from minor 2."
+                      "description": "What the client says it is doing, from minor 2.",
+                      "x-lemonfiber-since": 2
                     }
                   },
                   "required": [

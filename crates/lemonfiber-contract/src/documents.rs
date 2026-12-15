@@ -5,6 +5,7 @@
 //! the committed `contract/capabilities/` by a test, so a type that moves and a document
 //! that did not is a failed build.
 
+use lemonfiber_ports::service::SINCE;
 use serde_json::{json, Value};
 
 use crate::{wire, Capability};
@@ -179,7 +180,7 @@ pub fn path_item(operation: &crate::Operation) -> Value {
     let mut item = json!({
         "post": {
             "operationId": operation.name,
-            "x-lemonfiber-since": operation.since,
+            SINCE: operation.since,
             "x-lemonfiber-largest": operation.bounds.largest,
             "x-lemonfiber-deadline": operation.bounds.deadline.as_secs(),
             "security": [{ KEY: [] }],

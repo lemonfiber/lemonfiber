@@ -125,6 +125,7 @@ pub struct Downloading {
     pub download_id: Option<String>,
     /// The curator's id for its queue entry, the id `unqueue` takes, from minor 3.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<3>)]
     pub queued: Option<i64>,
     /// The episode it is for, where it is for one.
     pub episode: Option<DownloadedEpisode>,

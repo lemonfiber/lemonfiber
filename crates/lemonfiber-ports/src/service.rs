@@ -36,6 +36,7 @@ mod guarding;
 mod household;
 mod languages;
 mod metering;
+mod minor;
 mod monitoring;
 mod notices;
 mod ownership;
@@ -118,6 +119,7 @@ pub use household::{
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
+pub use minor::{since, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
     Reach, TAG_PREFIX,

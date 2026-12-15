@@ -94,7 +94,8 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The one episode of it meant, from minor 2; none for the whole title."
+                      "description": "The one episode of it meant, from minor 2; none for the whole title.",
+                      "x-lemonfiber-since": 2
                     },
                     "id": {
                       "description": "The curator's own id for it.",

@@ -118,6 +118,11 @@
               "additionalProperties": false,
               "description": "One album, artist, book, author or series a curator's catalogue found.",
               "properties": {
+                "approximate": {
+                  "description": "Whether the curator's adapter derived it from what a lookup found of another unit,\nrather than the curator holding it as itself, from minor 2; left out where not.",
+                  "type": "boolean",
+                  "x-lemonfiber-since": 2
+                },
                 "by": {
                   "description": "Its artist or author, where it is an album or a book.",
                   "type": [

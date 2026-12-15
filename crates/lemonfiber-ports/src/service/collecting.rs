@@ -112,6 +112,7 @@ pub struct Candidate {
     /// Whether the curator's adapter derived it from what a lookup found of another unit,
     /// rather than the curator holding it as itself, from minor 2; left out where not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub approximate: bool,
 }
 
