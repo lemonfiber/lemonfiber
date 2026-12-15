@@ -12,8 +12,7 @@
         {
           "type": "null"
         }
-      ],
-      "x-lemonfiber-since": 2
+      ]
     },
     "id": {
       "description": "The curator's own id for it.",

@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_ports::service::SINCE;
 use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
@@ -151,6 +152,7 @@ impl Contract {
                 }
             }
             pointed(&mut listed, "../defs/", &path, held.faults);
+            unmarked(&mut listed);
             put(&mut files, &path, &listed);
             actions.insert(action.action.to_owned(), path);
         }
@@ -158,6 +160,7 @@ impl Contract {
         for (name, mut shape) in defs {
             let path = format!("{DEFS}/{name}.json");
             pointed(&mut shape, "", &path, &mut faults);
+            unmarked(&mut shape);
             // A definition is an object or a boolean, as `schemars` writes every one, so
             // it is always a schema; the empty one on the impossible branch keeps this
             // free of a line no test can reach.
@@ -292,6 +295,7 @@ impl Held<'_> {
             .flat_map(|object| object.values_mut())
         {
             pointed(value, "../defs/", path, self.faults);
+            unmarked(value);
         }
         put(files, path, &envelope);
     }
@@ -328,6 +332,19 @@ fn dialect(mut schema: Schema, written_in: Option<&Value>) -> Schema {
         schema.insert("$schema".to_owned(), dialect.clone());
     }
     schema
+}
+
+/// `node` without the minor a capability contract's field was added at, which the surface,
+/// versioned whole by its wire version, does not carry.
+fn unmarked(node: &mut Value) {
+    match node {
+        Value::Object(fields) => {
+            fields.remove(SINCE);
+            fields.values_mut().for_each(unmarked);
+        }
+        Value::Array(items) => items.iter_mut().for_each(unmarked),
+        _ => {}
+    }
 }
 
 /// Every reference under `node` rewritten from the definition beside it to the
