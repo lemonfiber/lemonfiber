@@ -5,7 +5,15 @@
 
 use super::{finding, pair, Finding, Ownership, Problem, Remedy, State, StorageFacts, Verdict};
 use crate::error::codes::storage::{COPYING_SINCE_DEGRADED, COPY_ONLY, DEGRADED, SERVICE_DENIED};
+use crate::ports::filesystem::FsKind;
 use crate::storage;
+
+/// What a location that cannot hardlink is answered with.
+const CHOOSE_ANOTHER: &str = "Choose a location that hardlinks, or continue in copy mode";
+
+/// What a location across the WSL2 boundary is answered with.
+const INSIDE_WSL: &str =
+    "Move the data location inside the WSL2 filesystem, or continue in copy mode";
 
 /// The findings when the link was made and confirmed: a pass naming how many
 /// names point at the one file, and the mode a working link puts the stack in.
@@ -50,8 +58,12 @@ pub(super) fn copying(facts: &StorageFacts, regressed: bool) -> Vec<Finding> {
         COPY_ONLY,
         summary,
         storage::COPY_CONSEQUENCE,
-        Remedy::new("Choose a location that hardlinks, or continue in copy mode")
-            .with_detail("The services are configured to copy so imports still work"),
+        Remedy::new(if facts.kind == FsKind::Wsl {
+            INSIDE_WSL
+        } else {
+            CHOOSE_ANOTHER
+        })
+        .with_detail("The services are configured to copy so imports still work"),
     )
     .in_state(State::Guided);
 

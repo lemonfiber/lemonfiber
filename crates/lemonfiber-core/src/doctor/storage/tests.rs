@@ -145,6 +145,31 @@ async fn a_working_link_on_removable_media_is_the_external_mode() {
 }
 
 #[tokio::test]
+async fn a_windows_location_outside_wsl2_is_named_for_the_boundary_however_it_links_here() {
+    let bench = Probing::healthy();
+    let recorded = bench.recorded.clone();
+    let findings = StorageCheck::new(
+        Arc::new(bench),
+        Some(PathBuf::from(r"C:\Media")),
+        Some(PathBuf::from("/state/storage-state.json")),
+        Environment::Windows,
+        None,
+        None,
+        Vec::new(),
+    )
+    .run()
+    .await;
+    assert!(matches!(
+        verdict(&findings, "storage.hardlinks"),
+        Some(Verdict::Warn(problem))
+            if problem.code == COPY_ONLY
+                && problem.summary.contains("WSL2")
+                && problem.remedies.iter().any(|remedy| remedy.action.contains("WSL2 filesystem"))
+    ));
+    assert!(recorded.lock().is_ok_and(|log| log.is_empty()));
+}
+
+#[tokio::test]
 async fn exfat_is_named_specifically_as_the_reason_it_cannot_link() {
     let bench = Probing {
         links: Err(Fault::new("operation not permitted")),

@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 
 use crate::error::Problem;
 use crate::model::StorageFinding;
-use crate::ports::filesystem::FileSystem;
+use crate::platform::Environment;
+use crate::ports::filesystem::{FileSystem, FsKind};
 use crate::storage::{self, Linked};
 use crate::validate::{pasted, refused, Credential, Validation, Validator};
 use crate::wizard::{Answer, Indexer, Provider};
@@ -38,6 +39,7 @@ pub(super) struct Proof {
 ///
 /// The refusal of a credential its service refused or that nothing answered for.
 pub(super) async fn proven(
+    environment: Environment,
     validator: &dyn Validator,
     filesystem: &dyn FileSystem,
     answer: Answer,
@@ -89,7 +91,7 @@ pub(super) async fn proven(
             ))
         }
         Answer::DataLocation(chosen) => {
-            let found = assessed(filesystem, &chosen).await;
+            let found = assessed(environment, filesystem, &chosen).await;
             Ok((
                 Answer::DataLocation(chosen),
                 Proof {
@@ -120,12 +122,21 @@ fn accepted(credential: &Credential, came_to: Validation) -> Result<Validation, 
 /// drive mounted there later could differ — so a result read off a parent is
 /// carried back as such rather than dressed up as the chosen path's own. A place
 /// with no reachable parent cannot be tested at all, and says so.
-pub(super) async fn assessed(filesystem: &dyn FileSystem, chosen: &Path) -> StorageFinding {
+pub(super) async fn assessed(
+    environment: Environment,
+    filesystem: &dyn FileSystem,
+    chosen: &Path,
+) -> StorageFinding {
     let Some((base, exact)) = nearest_existing(filesystem, chosen).await else {
         return StorageFinding::Untested {
             reason: "it could not be reached, and neither could any parent of it".to_owned(),
         };
     };
+    if environment.crosses_into_windows(&base) {
+        return StorageFinding::CopyOnly {
+            limitation: FsKind::Wsl.limitation().map(str::to_owned),
+        };
+    }
     let inferred_from = (!exact).then(|| base.clone());
 
     match storage::test_link(filesystem, &base).await {
