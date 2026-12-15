@@ -2,8 +2,10 @@
 //! Torznab API it serves as they search every other indexer.
 //!
 //! Each filler of `indexer.source` is asked its Torznab API, and handed to the filler of
-//! `indexer.search` through `add_indexer` under a name and a tag the core owns, never the
-//! name the source gives itself, so a source cannot take over an indexer the search holds.
+//! `indexer.search` through `add_indexer` under a tag the core owns and a name built from
+//! the bringing plugin's id and the service's id, never a name the source or its plugin
+//! chooses, so a source cannot take over an indexer the search holds; two sources resolving
+//! to one name are neither registered, so no source's pass changes another's indexer.
 //! Only an API at the source service's own host and port on the stack's network is handed
 //! on, so a source cannot point the indexer search, and the key, at another service.
 //! An indexer search declaring no minor that answers `add_indexer`, answering it
@@ -29,32 +31,78 @@ const ADDING: Needed = Needed {
     operation: "add_indexer",
 };
 
+/// One indexer source: the service serving its API, the filler it is asked through, and
+/// the name the core registers it under.
+struct Source<'a> {
+    serving: &'a Filler,
+    speaking: &'a Filler,
+    registered_as: String,
+}
+
 /// Hand every indexer source to the indexer search, each reported on its own.
 pub(super) async fn seed_sources(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
     let Some((indexer, _)) = fillers.filling(search::CAPABILITY) else {
         return Vec::new();
     };
-    let mut wirings = Vec::new();
-    for speaking in fillers
+    let sources: Vec<Source<'_>> = fillers
         .services()
         .filter(|one| one.contracted(source::CAPABILITY, source::MAJOR))
-    {
-        let serving = fillers.fronted_by(speaking).unwrap_or(speaking);
+        .map(|speaking| {
+            let serving = fillers.fronted_by(speaking).unwrap_or(speaking);
+            Source {
+                serving,
+                speaking,
+                registered_as: registered_as(serving),
+            }
+        })
+        .collect();
+    let mut wirings = Vec::new();
+    for (at, one) in sources.iter().enumerate() {
+        let alike: Vec<&str> = sources
+            .iter()
+            .enumerate()
+            .filter(|(other, them)| {
+                *other != at && them.registered_as.eq_ignore_ascii_case(&one.registered_as)
+            })
+            .map(|(_, them)| them.serving.id.as_str())
+            .collect();
+        let state = if alike.is_empty() {
+            registered(ctx, fillers, one, indexer).await
+        } else {
+            State::Unmatched {
+                reason: format!(
+                    "{} and {} would both be registered with {} as {:?}, so neither is",
+                    one.serving.id,
+                    alike.join(" and "),
+                    indexer.name,
+                    one.registered_as
+                ),
+            }
+        };
         wirings.push(Wiring::settled(
-            format!("{} into {}", serving.name, indexer.name),
-            registered(ctx, fillers, (serving, speaking), indexer).await,
+            format!("{} into {}", one.serving.name, indexer.name),
+            state,
         ));
     }
     wirings
 }
 
-/// What handing the source `serving`, asked through `speaking`, to `indexer` came to.
-async fn registered(
-    ctx: &Ctx,
-    fillers: &Fillers,
-    (serving, speaking): (&Filler, &Filler),
-    indexer: &Filler,
-) -> State {
+/// The name the core registers the source `serving` under: the bringing plugin's id and
+/// the service's id, or the service's id alone for a service the stack ships.
+fn registered_as(serving: &Filler) -> String {
+    match serving.brought_by() {
+        Some(plugin) => format!("lemonfiber: {plugin}/{}", serving.id),
+        None => format!("lemonfiber: {}", serving.id),
+    }
+}
+
+/// What handing the source `one` to `indexer` came to.
+async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Filler) -> State {
+    let Source {
+        serving,
+        speaking,
+        registered_as,
+    } = one;
     let named = &serving.name;
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
     if !ADDING.reached_at(searching.declares(ADDING.capability, ADDING.major)) {
@@ -82,7 +130,7 @@ async fn registered(
     };
     let given = TorznabIndexer {
         dry_run: ctx.dry_run,
-        name: format!("lemonfiber: {named}"),
+        name: registered_as.clone(),
         url: api.url,
         api_key: api.api_key,
         categories: api.categories,

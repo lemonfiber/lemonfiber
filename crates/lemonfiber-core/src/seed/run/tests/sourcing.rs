@@ -44,20 +44,31 @@ fn served_at(url: &str) -> TorznabApi {
 
 /// Both plugins first-party, the search declaring `minor` of `indexer.search@1`.
 fn beside(project: &std::path::Path, minor: u32) -> crate::wiring::Fillers {
+    beside_sources(project, minor, &[(SOURCING, SOURCE)])
+}
+
+/// Each source plugin of `sources`, by its id and its service's id, and the search, all
+/// first-party, the search declaring `minor` of `indexer.search@1`.
+fn beside_sources(
+    project: &std::path::Path,
+    minor: u32,
+    sources: &[(&'static str, &str)],
+) -> crate::wiring::Fillers {
     let mut search = contracted(SEARCHING, SEARCH, "indexer.search");
     for placed in &mut search.services {
         placed.speaks = vec![format!("indexer.search@1.{minor}")];
     }
-    let trusted: Vec<crate::plugin::first_party::FirstParty> = first_party(SOURCING)
-        .into_iter()
+    let mut installed: Vec<crate::plugin::Installed> = sources
+        .iter()
+        .map(|(plugin, service)| contracted(plugin, service, "indexer.source"))
+        .collect();
+    installed.push(search);
+    let trusted: Vec<crate::plugin::first_party::FirstParty> = sources
+        .iter()
+        .flat_map(|(plugin, _)| first_party(plugin))
         .chain(first_party(SEARCHING))
         .collect();
-    fillers_trusting(
-        Vec::new(),
-        &[contracted(SOURCING, SOURCE, "indexer.source"), search],
-        project,
-        &trusted,
-    )
+    fillers_trusting(Vec::new(), &installed, project, &trusted)
 }
 
 /// What the pass came to over `http`, the search declaring `minor`, rehearsing where
@@ -67,13 +78,22 @@ async fn registered(
     minor: u32,
     (http, rehearsing): (Arc<Fake>, bool),
 ) -> Vec<Wiring> {
+    registered_beside(project, &beside(project, minor), (http, rehearsing)).await
+}
+
+/// What the pass came to over `http` among `fillers`, rehearsing where `rehearsing`.
+async fn registered_beside(
+    project: &std::path::Path,
+    fillers: &crate::wiring::Fillers,
+    (http, rehearsing): (Arc<Fake>, bool),
+) -> Vec<Wiring> {
     let mut ctx = contracted_ctx(project, SOURCE, true, http);
     let at = crate::plugin::key_file(project, SEARCH);
     let _ = std::fs::create_dir_all(at.parent().unwrap_or(&at));
     let _ = std::fs::write(&at, crate::test_support::CONTRACTED_KEY);
     ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(&[SOURCE, SEARCH]));
     ctx.dry_run = rehearsing;
-    super::super::sourcing::seed_sources(&ctx, &beside(project, minor)).await
+    super::super::sourcing::seed_sources(&ctx, fillers).await
 }
 
 /// The source answering a name of an indexer the search may hold and its API, and the
@@ -97,13 +117,9 @@ fn answering_at(api: &TorznabApi, added: Answer) -> Arc<Fake> {
     ])
 }
 
-/// What the core names the source's indexer: after the name the operator knows the
-/// source's service by.
-fn named_by_the_core(project: &std::path::Path) -> String {
-    let fillers = beside(project, 3);
-    let serving = fillers.service(SOURCE).map(|one| one.name.clone());
-    format!("lemonfiber: {}", serving.unwrap_or_default())
-}
+/// What the core names the source's indexer: after the bringing plugin's id and the
+/// service's id.
+const NAMED_BY_THE_CORE: &str = "lemonfiber: sourcing/trackarr";
 
 /// Every Torznab indexer the search was handed.
 fn handed(http: &Fake) -> Vec<TorznabIndexer> {
@@ -129,7 +145,7 @@ async fn a_source_is_handed_to_the_indexer_search_under_the_name_and_tag_the_cor
         handed(&http),
         [TorznabIndexer {
             dry_run: false,
-            name: named_by_the_core(&project),
+            name: NAMED_BY_THE_CORE.to_owned(),
             url: api.url,
             api_key: api.api_key,
             categories: api.categories,
@@ -298,4 +314,24 @@ async fn a_source_that_does_not_answer_leaves_the_search_as_it_is() {
         "{wirings:?}"
     );
     assert!(handed(&http).is_empty());
+}
+
+#[tokio::test]
+async fn two_sources_resolving_to_one_name_are_neither_registered_and_the_pass_names_both() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-alike");
+    let http = answering(answered(&IndexerAdded::Added));
+    let fillers = beside_sources(&project, 3, &[(SOURCING, SOURCE), ("SOURCING", "TRACKARR")]);
+
+    let wirings = registered_beside(&project, &fillers, (http.clone(), false)).await;
+
+    assert_eq!(wirings.len(), 2, "{wirings:?}");
+    assert!(
+        wirings
+            .iter()
+            .all(|one| matches!(&one.state, State::Unmatched { reason }
+            if reason.contains(SOURCE) && reason.contains("TRACKARR")
+                && reason.contains("neither"))),
+        "{wirings:?}"
+    );
+    assert!(handed(&http).is_empty(), "{:?}", handed(&http));
 }
