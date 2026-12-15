@@ -206,7 +206,7 @@ jobs:
 
   pull-request:
     needs: committed
-    uses: lemonfiber/spec/.github/workflows/rolling-pull-request.yml@3052c790255f741efe2c1fecef1ba4cb11590eb2 # v1.0.204
+    uses: lemonfiber/spec/.github/workflows/rolling-pull-request.yml@82b04d4abb8b2b8d7a2141c30d657f90e4e11f69 # v1.0.205
     with:
       branch: release/record
       head: ${{ needs.committed.outputs.head }}
