@@ -1,10 +1,12 @@
 //! The substitutes each named capability is proved by, as `substitutes.toml` pins them.
 //!
 //! Run as it is, it holds the file to its shape: every arm names one of those capabilities,
-//! a substitute other than the plugin the bundle fills that capability with, and a
-//! pin a checkout can be made at. Run by the substitutes job with `SUBSTITUTE_ARM` naming
-//! one arm and `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that
-//! checkout to what the arm says the substitute is.
+//! a substitute other than the plugin the bundle fills that capability with, or than one
+//! the bundle carries none of for a capability only the core asks, and a pin a checkout
+//! can be made at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm,
+//! `SUBSTITUTE_TREE` a checkout of its origin at its revision and, where the bundle
+//! carries no plugin the arm stands in for, `SUBSTITUTE_OUTSIDE_TREE` a checkout of that
+//! one, it holds each checkout to what the arm says it is.
 
 mod live;
 mod withheld;
@@ -18,6 +20,10 @@ const ARM: &str = "SUBSTITUTE_ARM";
 /// Where the job checked the arm's substitute out.
 const TREE: &str = "SUBSTITUTE_TREE";
 
+/// Where the job checked out the plugin the arm stands in for, where the bundle carries
+/// none.
+const OUTSIDE_TREE: &str = "SUBSTITUTE_OUTSIDE_TREE";
+
 /// The capabilities a substitute proves.
 const NAMED: [&str; 4] = [SERVES, SEARCHES, CURATES, live::IDENTIFIES];
 
@@ -26,7 +32,7 @@ const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPAB
 
 /// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
 /// whose fillers files media, so an arm proving one names no media type.
-const FURTHER: [&str; 4] = [SOLVES, FRONTS, SHOWS, SYNCS];
+const FURTHER: [&str; 5] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES];
 
 /// The capability a proxy fills.
 const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
@@ -37,11 +43,15 @@ const SHOWS: &str = lemonfiber_contract::capabilities::dashboard::show::CAPABILI
 /// The capability a quality sync fills.
 const SYNCS: &str = lemonfiber_contract::capabilities::quality::sync::CAPABILITY;
 
+/// The capability the outside watcher fills.
+const WATCHES: &str = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
+
 /// The part each capability the core applies a table to is proved through.
-const APPLIED: [(&str, &live::applied::Part); 3] = [
+const APPLIED: [(&str, &live::applied::Part); 4] = [
     (FRONTS, &live::applied::FRONTED),
     (SHOWS, &live::applied::SHOWN),
     (SYNCS, &live::applied::SYNCED),
+    (WATCHES, &live::applied::WATCHED),
 ];
 
 /// The capability a challenge solver fills.
@@ -85,6 +95,15 @@ struct Substitute {
     #[serde(default)]
     settings: BTreeMap<String, String>,
     with: Option<String>,
+    outside: Option<Outside>,
+}
+
+/// Where the plugin an arm stands in for is pinned, where the bundle carries none.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Outside {
+    origin: String,
+    revision: String,
 }
 
 /// One curator the bundle pins, run live through its own request flow.
@@ -135,8 +154,19 @@ impl Substitute {
                 .iter()
                 .map(|(setting, value)| (setting.clone(), value.clone()))
                 .collect(),
+            outside: self.outside.as_ref().map(|_| live::Outside {
+                substitute: checkout(TREE),
+                stands_in_for: checkout(OUTSIDE_TREE),
+            }),
         }
     }
+}
+
+/// The checkout the job names in `variable`, or none where it names none.
+fn checkout(variable: &str) -> PathBuf {
+    std::env::var(variable)
+        .map(PathBuf::from)
+        .unwrap_or_default()
 }
 
 /// Each test that runs an arm, by what the arm stands in for.
@@ -367,10 +397,32 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             "{one:?}: an arm names a media type where its capability's filler files media"
         );
         assert_ne!(one.plugin, one.stands_in_for, "{one:?}");
-        assert!(
-            fills(&bundle, &one.stands_in_for).contains(&one.capability.as_str()),
-            "{one:?}"
-        );
+        match &one.outside {
+            None => assert!(
+                fills(&bundle, &one.stands_in_for).contains(&one.capability.as_str()),
+                "{one:?}"
+            ),
+            Some(outside) => {
+                assert!(
+                    bundled_at(&bundle, &one.stands_in_for).is_none()
+                        && pinned_in(&bundle, "offered", &one.stands_in_for).is_none(),
+                    "{one:?}: the bundle carries {}",
+                    one.stands_in_for
+                );
+                assert!(
+                    lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE
+                        .contains(&one.capability.as_str()),
+                    "{one:?}: only what the core alone asks is filled outside the bundle"
+                );
+                assert_eq!(
+                    outside.origin,
+                    format!("{ORIGINS}{}", one.stands_in_for),
+                    "{one:?}"
+                );
+                assert!(full_commit(&outside.revision), "{one:?}");
+                assert!(one.with.is_none(), "{one:?}");
+            }
+        }
         assert_eq!(one.origin, format!("{ORIGINS}{}", one.plugin), "{one:?}");
         assert!(full_commit(&one.revision), "{one:?}");
         assert!(
@@ -546,6 +598,46 @@ fn the_arm_the_job_runs_is_the_substitute_its_checkout_holds() {
             None => files.is_empty(),
         }),
         "{arm}: {plugin} files {files:?}, not {media_type:?}"
+    );
+    if let Some(one) = pinned
+        .substitute
+        .iter()
+        .find(|one| one.arm == arm && one.outside.is_some())
+    {
+        stood_in_for(&arm, one);
+    }
+}
+
+/// The checkout of the plugin `one` stands in for, where the bundle carries none, held to
+/// being that plugin and providing the capability `one` proves.
+///
+/// # Panics
+///
+/// Where the checkout holds no manifest, or one of another plugin or not providing it.
+fn stood_in_for(arm: &str, one: &Substitute) {
+    let outside = read::<toml::Value>(&checkout(OUTSIDE_TREE).join("plugin.toml"));
+    assert!(outside.is_ok(), "{arm}: {outside:?}");
+    let Ok(outside) = outside else {
+        return;
+    };
+    assert_eq!(
+        outside
+            .get("plugin")
+            .and_then(|plugin| plugin.get("id"))
+            .and_then(toml::Value::as_str),
+        Some(one.stands_in_for.as_str()),
+        "{arm}"
+    );
+    assert!(
+        outside
+            .get("service")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .any(|service| strings(service, "provides").contains(&one.capability.as_str())),
+        "{arm}: no service of {} provides {}",
+        one.stands_in_for,
+        one.capability
     );
 }
 

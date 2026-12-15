@@ -1,9 +1,9 @@
 //! What the core asks over a contract that nothing the stack carries asks: a slot each
 //! claimant can be chosen for, and no ask where nothing claims it.
 
-use super::{service, substituting, written, Chosen};
+use super::{plugin_filling, service, substituting, written, Chosen};
 use crate::origin::Origin;
-use crate::wiring::{replaced, settle, Fillers, Reaches, Settled, Whose};
+use crate::wiring::{replaced, settle, substitute, Fillers, Reaches, Settled, Whose};
 
 /// A stack of two quality syncs and nothing asking for either.
 fn two_syncs() -> Option<lemonfiber_manifest::Manifest> {
@@ -133,5 +133,33 @@ fn choosing_another_filler_of_what_only_the_core_asks_stops_the_one_it_replaces(
         .filling("quality.sync")
         .map(|(filler, asker)| (filler.id.clone(), asker.map(|one| one.id.clone())))),
         Some(("configurer".to_owned(), None))
+    );
+}
+
+#[test]
+fn a_watcher_a_plugin_brings_stands_in_for_another_with_nothing_in_the_stack_asking() {
+    let manifest = written(&service("index", "\"indexer.search\""));
+    let installed = [
+        plugin_filling("kuma", "kuma", "status.watch"),
+        plugin_filling("gatus", "gatus", "status.watch"),
+    ];
+    let made = manifest.as_ref().map(|manifest| {
+        substitute(
+            manifest,
+            &installed,
+            &Chosen::read(Some("status.watch=kuma")),
+            "status.watch",
+            "gatus",
+        )
+        .map(|made| (made.was, made.now, made.asked_by))
+    });
+
+    assert_eq!(
+        made,
+        Some(Ok((
+            Some("kuma".to_owned()),
+            "gatus".to_owned(),
+            vec![crate::PRODUCT.to_owned()]
+        )))
     );
 }
