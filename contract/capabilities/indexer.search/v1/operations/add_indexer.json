@@ -1,0 +1,129 @@
+{
+  "post": {
+    "operationId": "add_indexer",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "TorznabIndexer": {
+                "additionalProperties": false,
+                "description": "A Torznab indexer handed to the indexer search, added or brought to what it is given.",
+                "properties": {
+                  "api_key": {
+                    "description": "The key the API takes.",
+                    "type": "string"
+                  },
+                  "categories": {
+                    "description": "Each Torznab category it serves, by number.",
+                    "items": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "type": "array"
+                  },
+                  "dry_run": {
+                    "description": "Whether it changes nothing, answering what it would change.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "description": "The indexer, named as its source names itself.",
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "The whole Torznab API, on the stack's network.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dry_run",
+                  "name",
+                  "url",
+                  "api_key",
+                  "categories"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "indexer": {
+                "$ref": "#/$defs/TorznabIndexer",
+                "description": "The port's `indexer`."
+              }
+            },
+            "required": [
+              "indexer"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What handing the indexer search a Torznab indexer came to.",
+              "oneOf": [
+                {
+                  "const": "added",
+                  "description": "It held none by that name, and holds it now.",
+                  "type": "string"
+                },
+                {
+                  "const": "changed",
+                  "description": "It held one by that name, brought to what it was given.",
+                  "type": "string"
+                },
+                {
+                  "const": "unchanged",
+                  "description": "It held one by that name as it was given.",
+                  "type": "string"
+                }
+              ],
+              "title": "IndexerAdded"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 3
+  }
+}

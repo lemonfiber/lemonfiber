@@ -19,7 +19,7 @@ use super::books;
 use super::dashboard::show;
 use super::download::{torrent, usenet};
 use super::identity::source;
-use super::indexer::{proxy as solver, pull, search};
+use super::indexer::{proxy as solver, pull, search, source as sourcing};
 use super::invite::decline;
 use super::library::curate;
 use super::media::serve;
@@ -96,6 +96,7 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
         search::CAPABILITY => search::dispatch(upstream, operation, body).await,
         pull::CAPABILITY => pull::dispatch(upstream, operation, body).await,
         solver::CAPABILITY => solver::dispatch(upstream, operation, body).await,
+        sourcing::CAPABILITY => sourcing::dispatch(upstream, operation, body).await,
         fetch::CAPABILITY => fetch::dispatch(upstream, operation, body).await,
         intake::CAPABILITY => intake::dispatch(upstream, operation, body).await,
         source::CAPABILITY => source::dispatch(upstream, operation, body).await,
@@ -287,6 +288,7 @@ fn every_operation_has_a_path_of_its_own_and_a_schema_each_way() {
             search::CAPABILITY,
             pull::CAPABILITY,
             solver::CAPABILITY,
+            sourcing::CAPABILITY,
             fetch::CAPABILITY,
             intake::CAPABILITY,
             source::CAPABILITY,

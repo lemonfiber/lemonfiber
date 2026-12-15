@@ -353,6 +353,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("indexer.search@1".to_owned(), "proxies"),
             ("indexer.search@1".to_owned(), "add_proxy"),
             ("indexer.search@1".to_owned(), "feeds"),
+            ("indexer.search@1".to_owned(), "add_indexer"),
             ("indexer.pull@1".to_owned(), "pull"),
             ("subtitles.fetch@1".to_owned(), "languages"),
             ("subtitles.fetch@1".to_owned(), "held_languages"),

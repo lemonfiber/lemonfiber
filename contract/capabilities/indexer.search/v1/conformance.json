@@ -12,6 +12,7 @@
     {"asked":{"aggregator":{"key":"{minted}","name":"conformance","url":"http://conformance-aggregator"}},"case":"add_aggregator-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_aggregator","since":0},
     {"asked":{},"case":"proxies-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"proxies","since":1},
     {"asked":{"solver":{"name":"conformance","protocol":"flaresolverr","tag":"lemonfiber-solver","url":"http://conformance-solver:58191"}},"case":"add_proxy-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_proxy","since":1},
-    {"asked":{},"case":"feeds-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"feeds","since":2}
+    {"asked":{},"case":"feeds-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"feeds","since":2},
+    {"asked":{"indexer":{"api_key":"{minted}","categories":[2000],"dry_run":true,"name":"conformance","url":"http://conformance-source:3000/api/torznab"}},"case":"add_indexer-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"add_indexer","since":3}
   ]
 }

@@ -1,18 +1,21 @@
-//! `indexer.search`, `indexer.pull` and `indexer.proxy` across their contracts: one script
+//! `indexer.search`, `indexer.pull`, `indexer.proxy` and `indexer.source` across their contracts: one script
 //! run against each in process and through the contract, which must answer alike and be
 //! told alike.
 
 use std::time::{Duration, SystemTime};
 
 use lemonfiber_ports::service::{
-    Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind, Indexers,
-    Protocol, PullsIndexers, RegisteredApplication, SolverAt, Solvers, Solving,
+    AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind,
+    Indexers, Protocol, PullsIndexers, RegisteredApplication, SolverAt, Solvers, Solving, Sourcing,
+    TorznabIndexer,
 };
 
-use super::{crosses_alike, pull, search, solver};
+use super::{crosses_alike, pull, search, solver, sourcing};
 
 /// Every operation of the capability, once, each answer written down.
-async fn script<I: AppSync + Indexers + Aggregators + Solvers>(indexer: &I) -> Vec<String> {
+async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
+    indexer: &I,
+) -> Vec<String> {
     let application = Application {
         name: "films".to_owned(),
         kind: ApplicationKind::Movies,
@@ -35,6 +38,13 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers>(indexer: &I) -> V
         protocol: Protocol("flaresolverr".to_owned()),
         tag: "lemonfiber-solver".to_owned(),
     };
+    let source = TorznabIndexer {
+        dry_run: false,
+        name: "trackarr".to_owned(),
+        url: "http://source:3000/api/torznab".to_owned(),
+        api_key: "source-key".to_owned(),
+        categories: vec![2000],
+    };
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_500_000);
     vec![
         format!("{:?}", indexer.register_application(&application).await),
@@ -46,6 +56,7 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers>(indexer: &I) -> V
         format!("{:?}", indexer.add_aggregator(&aggregator).await),
         format!("{:?}", indexer.proxies().await),
         format!("{:?}", indexer.add_proxy(&solver).await),
+        format!("{:?}", indexer.add_indexer(&source).await),
     ]
 }
 
@@ -54,7 +65,14 @@ async fn an_indexer_answers_and_is_told_through_its_contract_as_it_is_in_process
     crosses_alike!(
         script,
         search::Adapter,
-        ["register", "test", "rekey", "aggregator", "solver"]
+        [
+            "register",
+            "test",
+            "rekey",
+            "aggregator",
+            "solver",
+            "indexer"
+        ]
     );
 }
 
@@ -92,4 +110,17 @@ async fn solved<S: Solving>(solver: &S) -> Vec<String> {
 #[tokio::test]
 async fn a_challenge_solver_answers_and_is_told_through_its_contract_as_it_is_in_process() {
     crosses_alike!(solved, solver::Adapter, ["solve", "answers"]);
+}
+
+/// Every operation of `indexer.source`, once, each answer written down.
+async fn sourced<S: Sourcing>(source: &S) -> Vec<String> {
+    vec![
+        format!("{:?}", source.identity().await),
+        format!("{:?}", source.torznab().await),
+    ]
+}
+
+#[tokio::test]
+async fn a_source_of_indexes_answers_and_is_told_through_its_contract_as_it_is_in_process() {
+    crosses_alike!(sourced, sourcing::Adapter, ["torznab"]);
 }

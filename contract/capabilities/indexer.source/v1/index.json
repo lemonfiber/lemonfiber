@@ -1,0 +1,26 @@
+{
+  "capability": "indexer.source",
+  "files": [
+    {
+      "path": "indexer.source/v1/openapi.json",
+      "sha256": "47ad03137a7d5b0a7adbf593e4676ec4d5dbb9ffb2fac510cd75c638a464e92b"
+    },
+    {
+      "path": "indexer.source/v1/operations/identity.json",
+      "sha256": "a13653cf1a28b2b740d14a7fb31e57e8c5172e035d0c8457d4f6948111e54553"
+    },
+    {
+      "path": "indexer.source/v1/operations/torznab.json",
+      "sha256": "08c50ba2f27de95ff2512ba86cc0bb318eba1c84b48a30d5ea638ab56677f968"
+    },
+    {
+      "path": "indexer.source/v1/holds.json",
+      "sha256": "36cb214e282103ef78538d361ee75f15441f821c06f4bd707c7ad2f62094abb4"
+    },
+    {
+      "path": "indexer.source/v1/conformance.json",
+      "sha256": "5429c0d5a7f3502a9b01a67f93202b16f2a3b6449a13a8a67d32ae2216ba910b"
+    }
+  ],
+  "major": 1
+}

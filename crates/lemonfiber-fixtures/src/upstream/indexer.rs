@@ -1,12 +1,14 @@
-//! The upstream as an indexer, a curator that pulls indexers, and a challenge solver.
+//! The upstream as an indexer, a curator that pulls indexers, a challenge solver, and a
+//! source of indexes.
 
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Aggregator, AggregatorAt, Aggregators, AppSync, Application, Cookie, Failure, Feeding,
-    IndexerUse, Indexers, KnownAggregator, KnownSolver, Limits, Protocol, PullsIndexers,
-    RegisteredApplication, Solved, SolverAt, Solvers, Solving, TorznabFeed,
+    AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, Cookie, Failure,
+    Feeding, Identity, IndexerAdded, IndexerUse, Indexers, KnownAggregator, KnownSolver, Limits,
+    Protocol, PullsIndexers, RegisteredApplication, Solved, SolverAt, Solvers, Solving, Sourcing,
+    TorznabApi, TorznabFeed, TorznabIndexer,
 };
 
 use super::{Upstream, SERVICE};
@@ -144,5 +146,31 @@ impl Solving for Upstream {
     async fn answers(&self) -> Result<bool, Failure> {
         self.tell("answers".to_owned());
         Ok(true)
+    }
+}
+
+#[async_trait]
+impl AddsIndexers for Upstream {
+    async fn add_indexer(&self, indexer: &TorznabIndexer) -> Result<IndexerAdded, Failure> {
+        self.tell(format!("indexer {indexer:?}"));
+        Ok(IndexerAdded::Added)
+    }
+}
+
+#[async_trait]
+impl Sourcing for Upstream {
+    async fn identity(&self) -> Result<Identity, Failure> {
+        Ok(Identity {
+            name: "trackarr".to_owned(),
+            version: "1".to_owned(),
+        })
+    }
+    async fn torznab(&self) -> Result<TorznabApi, Failure> {
+        self.tell("torznab".to_owned());
+        Ok(TorznabApi {
+            url: "http://source:3000/api/torznab".to_owned(),
+            api_key: "a source key".to_owned(),
+            categories: vec![2000, 5000],
+        })
     }
 }
