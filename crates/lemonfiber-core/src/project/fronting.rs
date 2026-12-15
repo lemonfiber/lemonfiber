@@ -76,12 +76,14 @@ impl Fronting {
 
 /// The names the project resolves for a service to the gate `fronting` writes: plex.tv's,
 /// for the request service where it shares a network with the gate; none otherwise.
-pub(super) fn resolving(
-    fronting: Option<&Fronting>,
-) -> impl Fn(&str) -> &'static [&'static str] + '_ {
-    move |service| match fronting {
-        Some(fronting) if service == fronting.requests && !fronting.networks.is_empty() => &HOSTS,
-        _ => &[],
+pub(super) fn resolving(fronting: Option<Fronting>) -> impl Fn(&str) -> &'static [&'static str] {
+    move |service: &str| -> &'static [&'static str] {
+        match &fronting {
+            Some(fronting) if service == fronting.requests && !fronting.networks.is_empty() => {
+                &HOSTS
+            }
+            _ => &[],
+        }
     }
 }
 

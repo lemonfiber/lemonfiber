@@ -100,8 +100,9 @@ fn plex_tvs_names_resolve_to_the_gate_for_the_request_service_sharing_a_network_
         ..sharing.clone()
     };
 
-    assert_eq!(resolving(Some(&sharing))("seerr"), &super::HOSTS[..]);
-    assert!(resolving(Some(&sharing))("fence").is_empty());
-    assert!(resolving(Some(&apart))("seerr").is_empty());
+    assert!(resolving(Some(apart))("seerr").is_empty());
+    let sharing = resolving(Some(sharing));
+    assert_eq!(sharing("seerr"), &super::HOSTS[..]);
+    assert!(sharing("fence").is_empty());
     assert!(resolving(None)("seerr").is_empty());
 }

@@ -247,7 +247,7 @@ pub fn generated(
     };
     Project {
         text: document::yaml(&document),
-        routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting.as_ref())),
+        routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
