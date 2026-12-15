@@ -13,7 +13,8 @@
 #   revision       the full 40-hex commit it is proved at, on the origin's default
 #                  branch. The train moves it on its rolling pin pull request.
 #   stands_in_for  the plugin the bundle fills the capability with, which it replaces, or,
-#                  for a capability only the core asks, one the bundle carries none of.
+#                  for a capability only the core asks, one the bundle offers, installed
+#                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
 #                  quality sync and an outside watcher file none and name none.
@@ -26,9 +27,6 @@
 #   with           the arm of a download client standing in that this arm puts in place
 #                  beside its own substitute, for a capability of its own. None where it
 #                  puts its substitute in place alone.
-#   outside        where the bundle carries no `stands_in_for`: its repository, as an https
-#                  URL, and the full 40-hex commit it is installed at, before its
-#                  substitute, from a checkout made there. None where the bundle carries it.
 #
 # A substitute the bundle offers is pinned at the revision the bundle offers it at. One
 # standing in for a curator is run live as a curator arm is, put in the curator's place
@@ -68,7 +66,7 @@
 #
 # A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
 # stack started with the forms its part runs in, put in the place of the bundle's, or of the
-# watcher installed beside the stack from its own checkout, once the stack is first seeded:
+# watcher the bundle offers, installed first, once the stack is first seeded:
 # every service of the part it replaced is read back stopped, a seed run again reads back
 # the table the core applies to it (the proxy's routes, the dashboard's panels, each
 # curator's quality profiles, the watcher's monitors) as held, the request service's status
@@ -238,10 +236,9 @@ arm           = "status-watch"
 capability    = "status.watch"
 plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
-revision      = "0a7c3e26d2444d3177bdcc5bd31ba935b7280dce"
+revision      = "8c28e7ee667297cb70fd8cc1a5f60340f5598748"
 stands_in_for = "uptime-kuma"
 claimed       = true
-outside       = { origin = "https://github.com/lemonfiber-plugins/uptime-kuma", revision = "1494ef46a488976e184ce1ca007e5bcc48e22ff1" }
 
 [[curator]]
 arm        = "curator-radarr"

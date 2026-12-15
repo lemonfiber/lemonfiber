@@ -18,7 +18,7 @@ mod site;
 pub mod solving;
 mod substitute;
 
-pub use self::substitute::{Outside, Substitution};
+pub use self::substitute::Substitution;
 
 use std::time::{Duration, Instant};
 
@@ -258,14 +258,10 @@ fn waited_every(within: Duration, every: Duration, mut done: impl FnMut() -> boo
 
 /// Every service the bundle's copy of `plugin` declares.
 fn services_of(plugin: &str) -> Vec<toml::Value> {
-    services_in(&super::root().join(format!(
+    let at = super::root().join(format!(
         "assets/plugins/bundle/plugins/{plugin}/plugin.toml"
-    )))
-}
-
-/// Every service the manifest `at` declares.
-fn services_in(at: &std::path::Path) -> Vec<toml::Value> {
-    super::read::<toml::Value>(at)
+    ));
+    super::read::<toml::Value>(&at)
         .ok()
         .and_then(|manifest| manifest.get("service")?.as_array().cloned())
         .unwrap_or_default()
@@ -294,12 +290,7 @@ fn published(plugin: &str, service: &str) -> Option<u16> {
 
 /// The service of the bundle's copy of `plugin` that provides `capability`.
 fn providing(plugin: &str, capability: &str) -> Option<String> {
-    providing_in(&services_of(plugin), capability)
-}
-
-/// The one of `services` that provides `capability`.
-fn providing_in(services: &[toml::Value], capability: &str) -> Option<String> {
-    services
+    services_of(plugin)
         .iter()
         .find(|one| super::strings(one, "provides").contains(&capability))?
         .get("id")?

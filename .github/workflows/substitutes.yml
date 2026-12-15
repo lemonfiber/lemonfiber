@@ -130,15 +130,6 @@ jobs:
               sys.exit(f"{one['arm']}: {one['revision']} is not a full commit")
           print(f"repository={repository}")
           print(f"revision={one['revision']}")
-          outside = one.get("outside")
-          if outside:
-              beside = outside["origin"].removeprefix("https://github.com/")
-              if not re.fullmatch(r"lemonfiber-plugins/[a-z0-9]+(-[a-z0-9]+)*", beside):
-                  sys.exit(f"{one['arm']}: {outside['origin']} is not a first-party plugin's repository")
-              if not re.fullmatch(r"[0-9a-f]{40}", outside["revision"]):
-                  sys.exit(f"{one['arm']}: {outside['revision']} is not a full commit")
-              print(f"outside_repository={beside}")
-              print(f"outside_revision={outside['revision']}")
           PY
       - name: The substitute, at its pin
         if: env.RUNS == 'true'
@@ -147,14 +138,6 @@ jobs:
           repository: ${{ steps.pinned.outputs.repository }}
           ref: ${{ steps.pinned.outputs.revision }}
           path: .substitute
-          persist-credentials: false
-      - name: The plugin it stands in for, at its pin, where the bundle carries none
-        if: env.RUNS == 'true' && steps.pinned.outputs.outside_repository != ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ steps.pinned.outputs.outside_repository }}
-          ref: ${{ steps.pinned.outputs.outside_revision }}
-          path: .outside
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         if: env.RUNS == 'true'
@@ -165,7 +148,6 @@ jobs:
         env:
           SUBSTITUTE_ARM: ${{ matrix.arm }}
           SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
-          SUBSTITUTE_OUTSIDE_TREE: ${{ github.workspace }}/.outside
           SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
       - name: What every container said, where the arm failed, anything token-like withheld
