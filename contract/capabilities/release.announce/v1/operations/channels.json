@@ -26,12 +26,15 @@
                   "description": "One announce channel.",
                   "properties": {
                     "last_line": {
-                      "description": "When it last delivered a line, in whole Unix seconds, or none.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it last delivered a line, or none."
                     },
                     "name": {
                       "description": "Its name.",
@@ -72,6 +75,12 @@
                       "type": "string"
                     }
                   ]
+                },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",

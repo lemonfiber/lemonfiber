@@ -6,6 +6,7 @@ use lemonfiber_contract::capabilities::subtitles::fetch;
 use serde::{Deserialize, Serialize};
 
 use super::super::Ctx;
+use crate::instant::Instant;
 use crate::ports::service::{
     ChosenProviders, Failure, SubtitleLanguages, SubtitleProvider, SubtitleProviderState,
 };
@@ -22,8 +23,8 @@ pub(crate) enum Skipped {
     },
     /// It turned the finder away for asking too often.
     RateLimited {
-        /// When it may be asked again, in whole Unix seconds.
-        until: i64,
+        /// When it may be asked again.
+        until: Instant,
     },
 }
 
@@ -99,7 +100,7 @@ pub(super) async fn choose_providers(
         Err(Failure::Unsupported { .. }) => return None,
         Err(failure) => return Some(super::unreached(&failure)),
     };
-    let now = i64::try_from(ctx.seconds()).unwrap_or(i64::MAX);
+    let now = Instant::from_seconds(ctx.seconds());
     let skipped = remembered(read_kept(ctx).skipped, &offered, now);
     let chosen = chosen(&offered, opted, &skipped);
     let read = offered.clone();
@@ -153,7 +154,7 @@ pub(crate) fn chosen(
 pub(crate) fn remembered(
     mut skipped: BTreeMap<String, Skipped>,
     offered: &[SubtitleProvider],
-    now: i64,
+    now: Instant,
 ) -> BTreeMap<String, Skipped> {
     for provider in offered {
         match &provider.state {

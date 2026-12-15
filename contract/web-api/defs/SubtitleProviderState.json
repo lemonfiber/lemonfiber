@@ -15,9 +15,8 @@
           "type": "object",
           "properties": {
             "until": {
-              "description": "When it may be asked again, in whole Unix seconds.",
-              "type": "integer",
-              "format": "int64"
+              "description": "When it may be asked again.",
+              "$ref": "Instant.json"
             }
           },
           "additionalProperties": false,

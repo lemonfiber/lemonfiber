@@ -7,6 +7,7 @@ use lemonfiber_ports::service::{
     Applied, Catalogued, Edited, Failure, FormatScore, Intended, IntendedProfile, Profiled,
     Reapplied, Syncing,
 };
+use lemonfiber_ports::Instant;
 
 use super::Upstream;
 
@@ -45,7 +46,7 @@ impl Syncing for Upstream {
                         score: 1_750,
                     }],
                 }],
-                ran: Some(1_795_563_600),
+                ran: Some(Instant::from_seconds(1_795_563_600)),
             },
         })
     }

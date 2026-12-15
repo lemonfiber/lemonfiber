@@ -32,7 +32,7 @@
     },
     "last_matched": {
       "type": [
-        "integer|null/int64"
+        "anyOf(null,ref:Instant)"
       ],
       "required": false
     },

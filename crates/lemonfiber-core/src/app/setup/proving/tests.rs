@@ -6,6 +6,7 @@ use async_trait::async_trait;
 
 use super::{assessed, proven};
 use crate::model::StorageFinding;
+use crate::platform::Environment;
 use crate::ports::filesystem::{Fault, FsKind, Identity, StorageFacts};
 use crate::validate::{Credential, Validation, Validator};
 use crate::wizard::{Answer, Indexer, Provider};
@@ -42,7 +43,7 @@ impl Validator for Keeping {
 
 #[tokio::test]
 async fn a_location_that_links_is_found_to_link_on_itself() {
-    let found = assessed(&Probing::linking(), Path::new("/media")).await;
+    let found = assessed(Environment::MacOs, &Probing::linking(), Path::new("/media")).await;
 
     assert_eq!(
         found,
@@ -59,7 +60,7 @@ async fn a_location_not_there_yet_is_tested_on_its_parent_and_says_so() {
         ..Probing::linking()
     };
 
-    let found = assessed(&filesystem, Path::new("/srv/media")).await;
+    let found = assessed(Environment::MacOs, &filesystem, Path::new("/srv/media")).await;
 
     assert_eq!(
         found,
@@ -71,7 +72,12 @@ async fn a_location_not_there_yet_is_tested_on_its_parent_and_says_so() {
 
 #[tokio::test]
 async fn a_location_that_cannot_link_names_its_filesystem_reason() {
-    let found = assessed(&cannot_link(FsKind::ExFat), Path::new("/media")).await;
+    let found = assessed(
+        Environment::MacOs,
+        &cannot_link(FsKind::ExFat),
+        Path::new("/media"),
+    )
+    .await;
 
     assert!(matches!(
         found,
@@ -82,6 +88,7 @@ async fn a_location_that_cannot_link_names_its_filesystem_reason() {
 #[tokio::test]
 async fn a_copy_only_location_names_no_reason_where_its_type_explains_nothing() {
     let found = assessed(
+        Environment::MacOs,
         &cannot_link(FsKind::Linking("ext4".to_owned())),
         Path::new("/media"),
     )
@@ -97,7 +104,7 @@ async fn a_location_nothing_of_which_can_be_reached_is_untested() {
         ..Probing::linking()
     };
 
-    let found = assessed(&filesystem, Path::new("/nowhere/media")).await;
+    let found = assessed(Environment::MacOs, &filesystem, Path::new("/nowhere/media")).await;
 
     assert!(matches!(found, StorageFinding::Untested { .. }));
 }
@@ -109,7 +116,7 @@ async fn a_location_that_cannot_be_written_is_untested_in_the_platforms_words() 
         ..Probing::linking()
     };
 
-    let found = assessed(&filesystem, Path::new("/media")).await;
+    let found = assessed(Environment::MacOs, &filesystem, Path::new("/media")).await;
 
     assert!(matches!(
         found,
@@ -124,7 +131,7 @@ async fn a_link_that_cannot_be_confirmed_is_untested() {
         ..Probing::linking()
     };
 
-    let found = assessed(&filesystem, Path::new("/media")).await;
+    let found = assessed(Environment::MacOs, &filesystem, Path::new("/media")).await;
 
     assert!(matches!(found, StorageFinding::Untested { .. }));
 }
@@ -132,6 +139,7 @@ async fn a_link_that_cannot_be_confirmed_is_untested() {
 #[tokio::test]
 async fn a_data_location_answer_comes_back_with_what_its_test_found() {
     let Ok((answer, proof)) = proven(
+        Environment::MacOs,
         &Keeping::default(),
         &Probing::linking(),
         Answer::DataLocation(PathBuf::from("/media")),
@@ -151,6 +159,7 @@ async fn a_pasted_indexer_is_trimmed_before_it_is_tested_and_kept() {
     let validator = Keeping::default();
 
     let Ok((answer, proof)) = proven(
+        Environment::MacOs,
         &validator,
         &Probing::linking(),
         Answer::Credentials(Some(Indexer {
@@ -182,6 +191,7 @@ async fn a_pasted_indexer_is_trimmed_before_it_is_tested_and_kept() {
 #[tokio::test]
 async fn a_pasted_provider_is_trimmed_before_it_is_tested_and_kept() {
     let Ok((answer, proof)) = proven(
+        Environment::MacOs,
         &Keeping::default(),
         &Probing::linking(),
         Answer::Provider(Some(Provider {
@@ -210,8 +220,13 @@ async fn a_pasted_provider_is_trimmed_before_it_is_tested_and_kept() {
 async fn an_answer_that_asks_no_service_is_kept_as_given_with_nothing_proven() {
     let validator = Keeping::default();
 
-    let Ok((answer, proof)) =
-        proven(&validator, &Probing::linking(), Answer::Household(true)).await
+    let Ok((answer, proof)) = proven(
+        Environment::MacOs,
+        &validator,
+        &Probing::linking(),
+        Answer::Household(true),
+    )
+    .await
     else {
         unreachable!("a proven answer is kept")
     };
@@ -219,4 +234,33 @@ async fn an_answer_that_asks_no_service_is_kept_as_given_with_nothing_proven() {
     assert_eq!(answer, Answer::Household(true));
     assert!(proof.credential.is_none() && proof.storage.is_none());
     assert!(validator.0.lock().is_ok_and(|seen| seen.is_empty()));
+}
+
+#[tokio::test]
+async fn a_windows_location_outside_wsl2_is_copy_only_for_the_boundary_however_it_links_here() {
+    let found = assessed(
+        Environment::Windows,
+        &Probing::linking(),
+        Path::new(r"C:\Media"),
+    )
+    .await;
+
+    assert_eq!(
+        found,
+        StorageFinding::CopyOnly {
+            limitation: FsKind::Wsl.limitation().map(str::to_owned),
+        }
+    );
+}
+
+#[tokio::test]
+async fn a_windows_location_inside_wsl2_is_tested_for_hardlinks() {
+    let found = assessed(
+        Environment::Windows,
+        &Probing::linking(),
+        Path::new(r"\\wsl.localhost\Ubuntu\srv\media"),
+    )
+    .await;
+
+    assert!(matches!(found, StorageFinding::Links { .. }), "{found:?}");
 }

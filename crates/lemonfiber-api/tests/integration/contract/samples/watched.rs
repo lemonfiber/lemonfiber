@@ -2,6 +2,7 @@
 //! it runs.
 
 use lemonfiber_core::app::Outcome;
+use lemonfiber_core::instant::Instant;
 
 /// What the automations the stack runs beside its services answer with.
 pub(super) fn automating() -> Vec<Outcome> {
@@ -126,7 +127,7 @@ pub(super) fn a_subtitle_finder() -> lemonfiber_core::model::SubtitlesReport {
                 paid: false,
                 account: true,
                 state: SubtitleProviderState::RateLimited {
-                    until: 1_762_503_900,
+                    until: Instant::from_seconds(1_762_503_900),
                 },
                 in_use: false,
             },
@@ -176,8 +177,8 @@ fn a_cross_seed() -> lemonfiber_core::model::CrossSeedReport {
             why: None,
         },
         pass: Some(CrossSeedPass {
-            started: 1_762_499_000,
-            ended: Some(1_762_499_600),
+            started: Instant::from_seconds(1_762_499_000),
+            ended: Some(Instant::from_seconds(1_762_499_600)),
             dry_run: false,
             indexers: vec![
                 CrossSeedIndexer {
@@ -244,7 +245,7 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
             name: "#ipt.announce".to_owned(),
             tracker: "IPTorrents".to_owned(),
             state: AnnounceChannelState::Connected,
-            last_line: Some(1_762_500_200),
+            last_line: Some(Instant::from_seconds(1_762_500_200)),
         }],
         filters: vec![FilterRead {
             filter: AnnounceFilter {
@@ -257,7 +258,7 @@ fn an_announce() -> lemonfiber_core::model::AnnounceReport {
                 }),
                 grabs: 2,
                 capped: true,
-                last_matched: Some(1_762_500_100),
+                last_matched: Some(Instant::from_seconds(1_762_500_100)),
             },
             silent: false,
         }],

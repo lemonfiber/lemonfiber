@@ -4,6 +4,7 @@
 use async_trait::async_trait;
 
 use super::{Credential, Failure, Handed, Protocol};
+use crate::instant::Instant;
 
 /// Where a cross-seed tool links its matches and the roots it searches the data of, as
 /// the upstream sees them.
@@ -133,10 +134,10 @@ pub struct CrossSeedIndexer {
 )]
 #[serde(deny_unknown_fields)]
 pub struct CrossSeedPass {
-    /// When it started, in whole Unix seconds.
-    pub started: i64,
-    /// When it ended, in whole Unix seconds, or none while it runs.
-    pub ended: Option<i64>,
+    /// When it started.
+    pub started: Instant,
+    /// When it ended, or none while it runs.
+    pub ended: Option<Instant>,
     /// Whether it was a dry run.
     pub dry_run: bool,
     /// Each indexer it asked.

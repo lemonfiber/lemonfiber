@@ -7,6 +7,7 @@ use lemonfiber_ports::service::{
     CrossSeedProved, CrossSeedStarted, CrossSeeding, Failure, Handed, IndexerAnswered,
     IndexerCredential, Inoded, MatchDecision, MatchedItem,
 };
+use lemonfiber_ports::Instant;
 
 use super::Upstream;
 
@@ -26,8 +27,8 @@ impl CrossSeeding for Upstream {
     async fn pass(&self) -> Result<Option<CrossSeedPass>, Failure> {
         self.tell("pass".to_owned());
         Ok(Some(CrossSeedPass {
-            started: 1_800_000_000,
-            ended: Some(1_800_000_600),
+            started: Instant::from_seconds(1_800_000_000),
+            ended: Some(Instant::from_seconds(1_800_000_600)),
             dry_run: false,
             indexers: vec![CrossSeedIndexer {
                 name: "IPTorrents".to_owned(),

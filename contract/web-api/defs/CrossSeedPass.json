@@ -8,12 +8,15 @@
       "type": "boolean"
     },
     "ended": {
-      "description": "When it ended, in whole Unix seconds, or none while it runs.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "format": "int64"
+      "description": "When it ended, or none while it runs.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "indexers": {
       "description": "Each indexer it asked.",
@@ -23,9 +26,8 @@
       }
     },
     "started": {
-      "description": "When it started, in whole Unix seconds.",
-      "type": "integer",
-      "format": "int64"
+      "description": "When it started.",
+      "$ref": "Instant.json"
     }
   },
   "additionalProperties": false,

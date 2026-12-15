@@ -26,9 +26,8 @@
                   "description": "The most recent real line a filter matched.",
                   "properties": {
                     "at": {
-                      "description": "When, in whole Unix seconds.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/Instant",
+                      "description": "When."
                     },
                     "filter": {
                       "description": "The filter that matched it.",
@@ -50,6 +49,12 @@
                     "at"
                   ],
                   "type": "object"
+                },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",

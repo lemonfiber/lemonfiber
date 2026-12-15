@@ -164,3 +164,44 @@ fn only_windows_engines_listen_on_a_named_pipe() {
         assert!(!host.engine_listens_on_a_pipe(), "{host:?}");
     }
 }
+
+/// On Windows a data root is inside the WSL2 filesystem only on a distribution's share,
+/// however Windows writes it, and nowhere else is a data root held to that.
+#[test]
+fn only_a_windows_data_root_outside_a_wsl2_share_crosses_into_windows() {
+    use std::path::Path;
+
+    for inside in [
+        r"\\wsl$\Ubuntu\srv\media",
+        r"\\wsl.localhost\Ubuntu\srv\media",
+        r"\\WSL.LOCALHOST\Debian",
+        "//wsl.localhost/Ubuntu/srv/media",
+        r"\\?\UNC\wsl.localhost\Ubuntu\srv\media",
+    ] {
+        assert!(
+            !Environment::Windows.crosses_into_windows(Path::new(inside)),
+            "{inside}"
+        );
+    }
+    for outside in [
+        r"C:\Media",
+        r"D:\",
+        r"\\nas\media",
+        r"\\wsl.localhost\",
+        r"\\wsl$",
+        r"\\?\C:\Media",
+    ] {
+        assert!(
+            Environment::Windows.crosses_into_windows(Path::new(outside)),
+            "{outside}"
+        );
+    }
+    for elsewhere in [
+        Environment::MacOs,
+        Environment::LinuxNative,
+        Environment::LinuxDesktop,
+        Environment::Unsupported,
+    ] {
+        assert!(!elsewhere.crosses_into_windows(Path::new("/mnt/c/Media")));
+    }
+}

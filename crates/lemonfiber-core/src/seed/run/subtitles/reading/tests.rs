@@ -7,6 +7,7 @@ use super::{
     answered, answered_with, NO_PROFILE, NO_PROVIDER, NO_PROVIDER_SAID, PROFILE_CHANGED, UNREACHED,
 };
 use crate::app::{Ctx, Outcome, SubtitlesAction};
+use crate::instant::Instant;
 use crate::model::{FetchOutcome, ProofState, SubtitlesReport, SubtitlesState};
 use crate::ports::media::Kind;
 use crate::ports::service::{
@@ -191,7 +192,12 @@ async fn a_rate_limited_provider_in_use_degrades_the_finder() {
     let finder = Finder {
         providers: answer(&vec![
             provider("podnapisi", SubtitleProviderState::Working),
-            provider("gestdown", SubtitleProviderState::RateLimited { until: 99 }),
+            provider(
+                "gestdown",
+                SubtitleProviderState::RateLimited {
+                    until: Instant::from_seconds(99),
+                },
+            ),
         ]),
         ..Finder::proving(&ctx)
     };

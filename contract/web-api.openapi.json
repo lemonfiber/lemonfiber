@@ -1192,12 +1192,15 @@
         "description": "One announce channel.",
         "properties": {
           "last_line": {
-            "description": "When it last delivered a line, in whole Unix seconds, or none.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last delivered a line, or none."
           },
           "name": {
             "description": "Its name.",
@@ -4604,12 +4607,15 @@
             "type": "boolean"
           },
           "ended": {
-            "description": "When it ended, in whole Unix seconds, or none while it runs.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it ended, or none while it runs."
           },
           "indexers": {
             "description": "Each indexer it asked.",
@@ -4619,9 +4625,8 @@
             "type": "array"
           },
           "started": {
-            "description": "When it started, in whole Unix seconds.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it started."
           }
         },
         "required": [
@@ -6449,12 +6454,15 @@
             "type": "integer"
           },
           "last_matched": {
-            "description": "When it last matched, in whole Unix seconds, or none.",
-            "format": "int64",
-            "type": [
-              "integer",
-              "null"
-            ]
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last matched, or none."
           },
           "name": {
             "description": "Its name.",
@@ -23048,9 +23056,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "until": {
-                    "description": "When it may be asked again, in whole Unix seconds.",
-                    "format": "int64",
-                    "type": "integer"
+                    "$ref": "#/components/schemas/Instant",
+                    "description": "When it may be asked again."
                   }
                 },
                 "required": [

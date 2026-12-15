@@ -95,6 +95,7 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
                 super::checking(guard.as_ref(), given)?;
             }
             let (answer, proven) = super::proving::proven(
+                ctx.environment,
                 ctx.validator.as_ref(),
                 ctx.seams.filesystem.as_ref(),
                 answer,
