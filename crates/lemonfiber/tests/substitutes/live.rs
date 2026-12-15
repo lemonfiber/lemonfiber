@@ -506,7 +506,8 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over, its household tier published on the address the household reaches it
-/// at alone so no address the machine already listens on is asked for, seeded, and each of
+/// at and on loopback rather than on every interface, which the runner's own listeners
+/// share, seeded, and each of
 /// `substitutions` put in place once it is first seeded, seeded again and each one's
 /// adapters proved. Nothing where the household has no address to reach it at.
 ///

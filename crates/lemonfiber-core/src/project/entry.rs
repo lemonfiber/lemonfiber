@@ -57,7 +57,8 @@ const NOT_KEPT: u8 = 0;
 /// narrows it to none.
 pub(crate) const HOUSEHOLD: &str = "0.0.0.0";
 
-/// The interface an operator surface or an adapter's contracts are published on.
+/// The interface an operator surface, an adapter's contracts and, beside the one address
+/// the household tier is narrowed to, each household port are published on.
 pub(crate) const LOOPBACK: &str = "127.0.0.1";
 
 /// What the container may not do once it has started: gain a privilege.
@@ -530,17 +531,33 @@ pub(super) fn stack_published(service: &lemonfiber_manifest::Service) -> Vec<(Ti
         .collect()
 }
 
-/// Every port it publishes on its interface, then an adapter's contract port.
+/// Every port it publishes on its interface, a household port on loopback beside the one
+/// address the household tier is narrowed to, then an adapter's contract port.
 pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let household = operated(values, LAN_BIND_KEY, HOUSEHOLD);
+    let beside = narrowed(&household).then_some(LOOPBACK);
     unit.published
         .iter()
-        .map(|(tier, host, inside)| format!("{}:{host}:{inside}", tier.interface(&household)))
+        .flat_map(|&(tier, host, inside)| {
+            std::iter::once(tier.interface(&household))
+                .chain(beside.filter(|_| tier == Tier::Household))
+                .map(move |interface| format!("{interface}:{host}:{inside}"))
+        })
         .chain(
             unit.contract
                 .map(|listens| format!("{LOOPBACK}::{listens}")),
         )
         .collect()
+}
+
+/// Whether `household` narrows the household tier to one address this machine does not
+/// reach its services at, which every interface and loopback itself are not.
+fn narrowed(household: &str) -> bool {
+    household != LOOPBACK
+        && household
+            .parse::<std::net::IpAddr>()
+            .ok()
+            .is_none_or(|address| !address.is_unspecified())
 }
 
 /// A value Compose reads back as exactly itself.
