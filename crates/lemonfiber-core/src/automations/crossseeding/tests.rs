@@ -168,7 +168,9 @@ async fn a_tool_never_proved_reads_unproven_however_well_its_pass_went() {
     assert_eq!(report.tool, TOOL);
     assert_eq!(report.client, ClientStanding::Accepted);
     assert_eq!(report.items.len(), 1);
-    assert!(report.pass.is_some_and(|pass| pass.ended == Some(2_000)));
+    assert!(report
+        .pass
+        .is_some_and(|pass| pass.ended == Some(Instant::from_seconds(2_000))));
 }
 
 #[tokio::test]
