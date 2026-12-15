@@ -2,6 +2,8 @@
 //! a page of the server's playback reporting taken where the backfill has not reached the
 //! newest play, and whatever is older than the days kept let go.
 
+use std::collections::btree_map::Entry;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use lemonfiber_contract::capabilities::media::serve;
@@ -206,17 +208,16 @@ pub(super) async fn paged(ctx: &Ctx, server: &dyn serve::Fills) -> Result<bool, 
 
 /// File each play the server reported under the day it started on, once.
 fn backfilled(ctx: &Ctx, plays: &[&Played], named: bool) -> Result<(), Box<Problem>> {
-    let mut days: Vec<(Date, Day)> = Vec::new();
+    let mut days: BTreeMap<Date, Day> = BTreeMap::new();
     for played in plays {
         let Some(on) = played.started.day() else {
             continue;
         };
-        if days.last().is_none_or(|(last, _)| *last != on) {
-            days.push((on, record::day(ctx, on)?));
-        }
-        if let Some((_, day)) = days.last_mut() {
-            reported(day, played, named);
-        }
+        let day = match days.entry(on) {
+            Entry::Occupied(held) => held.into_mut(),
+            Entry::Vacant(unread) => unread.insert(record::day(ctx, on)?),
+        };
+        reported(day, played, named);
     }
     for (on, day) in &days {
         record::keep_day(ctx, *on, day)?;

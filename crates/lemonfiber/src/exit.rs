@@ -182,6 +182,26 @@ fn wired(report: &WiringReport) -> ExitCode {
     }
 }
 
+/// What checking a plugin's claims or conformance comes to: one that cannot be installed or
+/// does not conform failed, and any other arrived.
+fn plugin_checked(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::PluginClaims(read) => held(read.installable),
+        Outcome::PluginConformance(read) => held(read.conforms),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
+/// What proving a plugin's provenance or recording comes to: one that cannot be installed
+/// or whose recording does not hold failed, and any other arrived.
+fn plugin_proved(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::PluginProvenance(read) => held(read.installable),
+        Outcome::PluginRecording(read) => held(read.holds),
+        _ => ExitCode::SUCCESS,
+    }
+}
+
 /// What adopting a stack already here, standing beside it or replacing it comes to.
 fn migrated(outcome: &Outcome) -> ExitCode {
     match outcome {
@@ -211,10 +231,8 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // what this stack wires to what is asking exactly that. It is the operator's
         // own configuration to fix, which is the code that says so.
         Outcome::Plugins(report) => installing(report),
-        Outcome::PluginClaims(read) => held(read.installable),
-        Outcome::PluginConformance(read) => held(read.conforms),
-        Outcome::PluginProvenance(read) => held(read.installable),
-        Outcome::PluginRecording(read) => held(read.holds),
+        Outcome::PluginClaims(_) | Outcome::PluginConformance(_) => plugin_checked(outcome),
+        Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => restarted(report),
         Outcome::Substitution(report) => held(report.unran.is_empty()),

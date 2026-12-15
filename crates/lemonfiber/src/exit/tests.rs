@@ -428,6 +428,13 @@ fn a_pass_reload_or_replay_left_unasked_or_undecided_fails_and_any_other_arrives
 }
 
 #[test]
+fn only_a_plugin_read_is_judged_as_one() {
+    let unrelated = || Outcome::Automations(lemonfiber_core::model::AutomationsReport::default());
+    assert_eq!(shown(super::plugin_checked(&unrelated())), success());
+    assert_eq!(shown(super::plugin_proved(&unrelated())), success());
+}
+
+#[test]
 fn only_a_migration_is_judged_as_one() {
     assert_eq!(
         shown(super::migrated(&Outcome::Automations(

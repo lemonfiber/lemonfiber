@@ -458,3 +458,62 @@ async fn a_wake_forgets_every_day_older_than_the_days_kept_and_continues_yesterd
         Some(ctx.stamp())
     );
 }
+
+#[tokio::test]
+async fn a_rehearsal_keeps_nothing_an_action_would_and_a_backfill_is_asked_for() {
+    let (_project, mut ctx) = reporting("playback-rehearsed", playing());
+    ctx.dry_run = true;
+    for action in [
+        PlaybackStatsAction::Backfill,
+        PlaybackStatsAction::Prove,
+        PlaybackStatsAction::Record,
+    ] {
+        let report = asked(&ctx, action).await.unwrap_or_else(|| unreachable!());
+        assert!(report.rehearsed);
+        assert!(!report.backfill.asked);
+    }
+    assert!(record::proved(&ctx).is_none());
+    ctx.dry_run = false;
+    let backfill = asked(&ctx, PlaybackStatsAction::Backfill).await;
+    assert_eq!(backfill.map(|report| report.backfill.asked), Some(true));
+}
+
+#[tokio::test]
+async fn the_proof_is_unknown_where_the_server_does_not_say_what_plays() {
+    let (_project, ctx) = reporting(
+        "playback-proof-unanswered",
+        Fake::by_path(vec![
+            ready(),
+            (media::serve("sessions"), Answer::reply(500, "")),
+        ]),
+    );
+    let server = served(&ctx).await;
+    assert!(record::recorder(&ctx).is_ok());
+    assert!(matches!(
+        proving::proved(&ctx, Some(server.as_ref())).await,
+        Came::Unknown { .. }
+    ));
+}
+
+#[tokio::test]
+async fn a_wake_with_members_history_off_lets_go_of_who_played_on_every_day() {
+    let (_project, ctx) = super::recorded("playback-wake-unnamed");
+    let plain = lemonfiber_fixtures::ports::moment(0)
+        .earlier(DAY)
+        .day()
+        .unwrap_or_else(|| unreachable!());
+    assert!(record::keep_day(&ctx, plain, &record::Day::default()).is_ok());
+    members_history_off(&ctx);
+
+    woke(&ctx, &Upstream::default())
+        .await
+        .unwrap_or_else(|_| unreachable!());
+
+    let plays: Vec<_> = record::days(&ctx)
+        .into_iter()
+        .filter_map(|on| record::day(&ctx, on).ok())
+        .flat_map(|day| day.plays.into_values())
+        .collect();
+    assert!(!plays.is_empty());
+    assert!(plays.iter().all(|play| !play.is_members()));
+}

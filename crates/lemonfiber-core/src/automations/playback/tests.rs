@@ -264,6 +264,43 @@ fn hidden_history_is_answered_to_nobody_and_still_kept_until_shown_again() {
 }
 
 #[test]
+fn a_history_lists_the_newest_play_first() {
+    let (_project, ctx) = recorded("playback-newest-first");
+    let on = at(0).day().unwrap_or_else(|| ctx.today());
+    let mut day = record::day(&ctx, on).unwrap_or_default();
+    let mut later = session(0, false);
+    later.session = "ps2".to_owned();
+    later.item.title = "Spring".to_owned();
+    folded(&mut day, &later, at(60), true);
+    assert!(record::keep_day(&ctx, on, &day).is_ok());
+    let titles: Vec<String> = watched(&ctx, ACCOUNT)
+        .unwrap_or_else(|_| unreachable!())
+        .plays
+        .into_iter()
+        .map(|play| play.title)
+        .collect();
+    assert_eq!(titles, ["Spring", "Sintel"]);
+}
+
+#[test]
+fn hiding_a_hidden_history_again_changes_nothing_and_a_rehearsal_hides_nothing() {
+    let (_project, mut ctx) = recorded("playback-hidden-again");
+    ctx.dry_run = true;
+    let rehearsed = hidden(&ctx, ACCOUNT, true).unwrap_or_else(|_| unreachable!());
+    assert_eq!(rehearsed.state, HistoryState::Kept);
+    assert!(rehearsed.rehearsed);
+    ctx.dry_run = false;
+    for _ in 0..2 {
+        assert_eq!(
+            hidden(&ctx, ACCOUNT, true)
+                .map(|history| history.state)
+                .ok(),
+            Some(HistoryState::Hidden)
+        );
+    }
+}
+
+#[test]
 fn turning_history_off_lets_go_of_every_member_s_play_keeping_the_totals() {
     let (_project, ctx) = recorded("playback-off");
     unnamed(&ctx).unwrap_or_else(|_| unreachable!());
