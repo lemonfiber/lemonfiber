@@ -49,12 +49,15 @@
                       "type": "boolean"
                     },
                     "ended": {
-                      "description": "When it ended, in whole Unix seconds, or none while it runs.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it ended, or none while it runs."
                     },
                     "indexers": {
                       "description": "Each indexer it asked.",
@@ -64,9 +67,8 @@
                       "type": "array"
                     },
                     "started": {
-                      "description": "When it started, in whole Unix seconds.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/Instant",
+                      "description": "When it started."
                     }
                   },
                   "required": [
@@ -113,6 +115,12 @@
                       "type": "object"
                     }
                   ]
+                },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",

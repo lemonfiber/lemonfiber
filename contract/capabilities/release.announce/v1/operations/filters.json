@@ -55,12 +55,15 @@
                       "type": "integer"
                     },
                     "last_matched": {
-                      "description": "When it last matched, in whole Unix seconds, or none.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/Instant"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "When it last matched, or none."
                     },
                     "name": {
                       "description": "Its name.",
@@ -98,6 +101,12 @@
                     "window"
                   ],
                   "type": "object"
+                },
+                "Instant": {
+                  "description": "A moment, as a whole number of seconds since the Unix epoch.",
+                  "format": "uint64",
+                  "minimum": 0,
+                  "type": "integer"
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",

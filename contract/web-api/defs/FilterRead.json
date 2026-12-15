@@ -33,12 +33,15 @@
       "minimum": 0
     },
     "last_matched": {
-      "description": "When it last matched, in whole Unix seconds, or none.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "format": "int64"
+      "description": "When it last matched, or none.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "name": {
       "description": "Its name.",

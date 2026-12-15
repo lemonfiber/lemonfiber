@@ -23,7 +23,7 @@
     },
     {
       "path": "subtitles.fetch/v1/operations/providers.json",
-      "sha256": "769665c6fca73a9325449f42f87186fbcd61dd8b36d4f85db6e5ae7d9d046caf"
+      "sha256": "5be96d6361fd8b35e8f5602ef8011b6e509b93dd6e945ccdfd8f3271db77fe84"
     },
     {
       "path": "subtitles.fetch/v1/operations/use_providers.json",

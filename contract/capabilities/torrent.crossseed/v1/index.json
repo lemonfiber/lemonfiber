@@ -15,7 +15,7 @@
     },
     {
       "path": "torrent.crossseed/v1/operations/pass.json",
-      "sha256": "222b97254c4102e43040ffd9adf72cb771539be95c139a35b86b9c9ee99b8fa0"
+      "sha256": "ac15d53f153c9ee7d32988ad3ef3a72141ca859231881451e4972567bd826b8a"
     },
     {
       "path": "torrent.crossseed/v1/operations/matches.json",
