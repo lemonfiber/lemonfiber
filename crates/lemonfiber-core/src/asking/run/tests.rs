@@ -3,8 +3,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{
-    allowing, deciding, found, kept_as_they_were, kept_line, now_reads, one_named, settled, theirs,
-    Ctx,
+    allowing, deciding, found, keeps_their_own, kept_as_they_were, kept_line, now_reads, one_named,
+    settled, theirs, Ctx,
 };
 use crate::app::command::{Answer as Ruling, Chosen, Decision};
 use crate::asking::Policy;
@@ -128,7 +128,7 @@ fn answering(tag: &str, broken: Vec<(&'static str, Answer)>) -> Ctx {
                     days: Some(7),
                 },
                 television: Left {
-                    limit: None,
+                    limit: Some(5),
                     used: 0,
                     days: Some(7),
                 },
