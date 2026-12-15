@@ -204,6 +204,16 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::invitations,
     },
     Entry {
+        accessor: "playback",
+        what: "the household's viewing history",
+        why: "What was played on the media server, a file a day: each play under the member \
+              whose account it played under, unless members' history is off, and each day's \
+              totals, which name nobody. It goes once it is older than the days playback \
+              statistics are kept, and the recorder hands none of it to any service.",
+        secret: false,
+        at: Paths::playback,
+    },
+    Entry {
         accessor: "expiring",
         what: "how long a request may wait for a decision",
         why: "What the household agreed about requests nobody rules on: how long one waits \

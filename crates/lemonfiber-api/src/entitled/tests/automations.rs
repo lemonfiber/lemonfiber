@@ -1,4 +1,6 @@
-use lemonfiber_core::app::{AnnounceAction, Automating, Command, CrossSeedAction};
+use lemonfiber_core::app::{
+    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+};
 use lemonfiber_core::keys::Scope;
 
 use super::super::{callable_by_a_key, may, Door, Permitted};
@@ -13,6 +15,7 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
     let reads = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Show)),
         Command::Automations(Automating::Announce(AnnounceAction::Show)),
+        Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Show)),
     ];
     let acts = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
@@ -24,6 +27,9 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
             filter: None,
         })),
         Command::Automations(Automating::Announce(AnnounceAction::Prove)),
+        Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
+        Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Prove)),
+        Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record)),
     ];
     for read in &reads {
         for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {
@@ -52,5 +58,59 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
                 assert_eq!(may(&caller, door, command.clone()), Permitted::Nothing);
             }
         }
+    }
+}
+
+/// Whatever member a viewing-history command named.
+fn named(member: &str) -> [Command; 2] {
+    [
+        Command::Watched(WatchedAction::Show {
+            member: member.to_owned(),
+        }),
+        Command::Watched(WatchedAction::Hide {
+            member: member.to_owned(),
+            hidden: true,
+        }),
+    ]
+}
+
+/// A member's viewing history is answered to them alone, as theirs whoever the request
+/// named, at a session of their own or a key scoped to them; hiding it is their session's
+/// alone; and the operator and a key reaching reads or acts are refused both.
+#[test]
+fn a_viewing_history_is_its_members_alone() {
+    let [show, hide] = named("someone-else");
+    let [their_show, their_hide] = named(ASKING);
+    assert_eq!(
+        may(&member(), Door::Reading, show.clone()),
+        Permitted::This(their_show.clone())
+    );
+    assert_eq!(
+        may(&member(), Door::Acting, hide.clone()),
+        Permitted::This(their_hide)
+    );
+    let theirs = key(Scope::Member {
+        id: ASKING.to_owned(),
+        name: "ana".to_owned(),
+    });
+    assert_eq!(
+        may(&theirs, Door::Reading, show.clone()),
+        Permitted::This(their_show)
+    );
+    assert_eq!(may(&theirs, Door::Acting, hide.clone()), Permitted::Nothing);
+    for caller in [Caller::Machine, Caller::Operator] {
+        for (door, command) in [(Door::Reading, &show), (Door::Acting, &hide)] {
+            assert_eq!(may(&caller, door, command.clone()), Permitted::Nothing);
+        }
+    }
+    for scope in [Scope::Read, Scope::Act] {
+        assert_eq!(
+            may(&key(scope.clone()), Door::Reading, show.clone()),
+            Permitted::Nothing
+        );
+        assert!(!matches!(
+            may(&key(scope), Door::Acting, hide.clone()),
+            Permitted::This(_)
+        ));
     }
 }

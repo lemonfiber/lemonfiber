@@ -192,6 +192,21 @@ pub(crate) fn announce_silence(ctx: &Ctx) -> u64 {
     u64::from(counted(ctx, &own::ANNOUNCE_SILENCE)) * crate::instant::DAY
 }
 
+/// How many days playback statistics are kept: the days recorded, or the default where none
+/// is or what is recorded is not one.
+pub(crate) fn playback_keep_days(ctx: &Ctx) -> u32 {
+    counted(ctx, &own::PLAYBACK_KEEP)
+}
+
+/// Whether each member's viewing history is kept: what is recorded, or on where nothing is
+/// or what is recorded is neither on nor off.
+pub(crate) fn member_history(ctx: &Ctx) -> bool {
+    recorded::Recorded::of(ctx)
+        .value(own::MEMBER_HISTORY)
+        .and_then(|value| own::switched(own::MEMBER_HISTORY, value).ok())
+        .unwrap_or(own::DEFAULT_MEMBER_HISTORY)
+}
+
 /// The whole number `setting` records, or its default where none is or what is recorded is
 /// not one.
 fn counted(ctx: &Ctx, setting: &(&str, &str, std::ops::RangeInclusive<u32>, u32)) -> u32 {

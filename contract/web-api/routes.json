@@ -28,6 +28,7 @@
       "notify-mine",
       "pausing",
       "play",
+      "playback-stats",
       "plugins",
       "push-endpoints",
       "quality",
@@ -51,6 +52,7 @@
       "uninstall",
       "update",
       "upgrade",
+      "viewing-history",
       "watch",
       "watched"
     ]
@@ -389,6 +391,7 @@
       "notify-mine",
       "pausing",
       "play",
+      "playback-stats",
       "plugins",
       "push-endpoints",
       "quality",
@@ -412,6 +415,7 @@
       "uninstall",
       "update",
       "upgrade",
+      "viewing-history",
       "watch",
       "watched"
     ]
@@ -446,6 +450,7 @@
       "notify-mine",
       "pausing",
       "play",
+      "playback-stats",
       "plugins",
       "push-endpoints",
       "quality",
@@ -469,6 +474,7 @@
       "uninstall",
       "update",
       "upgrade",
+      "viewing-history",
       "watch",
       "watched"
     ]
@@ -503,6 +509,7 @@
       "notify-mine",
       "pausing",
       "play",
+      "playback-stats",
       "plugins",
       "push-endpoints",
       "quality",
@@ -526,6 +533,7 @@
       "uninstall",
       "update",
       "upgrade",
+      "viewing-history",
       "watch",
       "watched"
     ]
@@ -617,6 +625,14 @@
     "body": false,
     "kinds": [
       "outbound"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/playback-stats",
+    "body": false,
+    "kinds": [
+      "playback-stats"
     ]
   },
   {
@@ -929,6 +945,14 @@
     "body": false,
     "kinds": [
       "walkthrough-offer"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/watched",
+    "body": false,
+    "kinds": [
+      "viewing-history"
     ]
   },
   {

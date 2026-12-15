@@ -1,0 +1,11 @@
+{
+  "fields": {},
+  "variants": [
+    "\"backfilled\"",
+    "\"degraded\"",
+    "\"forward-only\"",
+    "\"ingesting\"",
+    "\"unconfigured\"",
+    "\"verifying\""
+  ]
+}

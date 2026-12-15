@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "asked": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "done": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "horizon": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "reached": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "reporting": {
+      "type": [
+        "ref:PlaybackReporting"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

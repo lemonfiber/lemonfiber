@@ -11,12 +11,13 @@
 //! channels one member may watch, each one's guide, and a channel's live stream opened on
 //! their account.
 
+use lemonfiber_ports::instant::Instant;
 use lemonfiber_ports::media::{TitleKind, MEDIA};
 use lemonfiber_ports::service::{
     Allowing, AppKeys, Applied, Astray, Channel, Dated, Declared, Declaring, Encrypting, FiledAt,
     Fronted, Furnished, Furnishing, Heard, HowFar, Image, Item, ItemDetail, ItemProgress, Library,
-    Listing, OutsideAccount, OutsideServer, Picture, Playback, Recounting, Screening, SeriesHeld,
-    Tuned, Tuning, Upkeep, PICTURE_MOST, SERIES_MOST,
+    Listing, OutsideAccount, OutsideServer, Picture, Playback, Played, Recounting, Reporting,
+    Screening, SeriesHeld, Streaming, Tuned, Tuning, Upkeep, PICTURE_MOST, SERIES_MOST,
 };
 use serde_json::Value;
 
@@ -203,6 +204,15 @@ crate::contract! {
             /// there, with the key the core minted for it, polling every so many seconds where
             /// it polls; answers how it hears, or nothing where it stopped.
             fn events(opt_str address: Option<&str>, opt_str pin: Option<&str>, opt_str key: Option<&str>, value every: Option<u32>) -> Option<Heard> where since = 3, asks = Asked { address: Some(TOLD_AT.to_owned()), pin: Some(TOLD_PINNED.to_owned()), key: Some(TOLD_WITH.to_owned()), every: Some(TOLD_EVERY) };
+        }
+        impl Reporting {
+            /// Each session playing now, for every account.
+            fn sessions() -> Vec<Streaming> where since = 10, asks = Asked {};
+            /// The plays the server's playback reporting holds from an instant on, oldest first, or nothing where it keeps none.
+            fn played(value since: Instant, value most: u32) -> Option<Vec<Played>> where since = 10, asks = Asked {
+                since: Instant::EPOCH,
+                most: MOST,
+            };
         }
         impl Tuning {
             /// The live TV channels one member's own account may watch, each with what is on it now.

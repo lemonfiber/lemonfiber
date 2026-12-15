@@ -8,7 +8,7 @@ use lemonfiber_core::app::{
     QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
     Tracing, Viewing, Waiting,
 };
-use lemonfiber_core::app::{AnnounceAction, Automating, CrossSeedAction};
+use lemonfiber_core::app::{AnnounceAction, Automating, CrossSeedAction, PlaybackStatsAction};
 use lemonfiber_core::companion;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::doctor::Narrowing;
@@ -45,7 +45,28 @@ pub(super) fn samples() -> Vec<(&'static str, Command)> {
     all.extend(over_what_this_machine_keeps());
     all.extend(over_where_alerts_go());
     all.extend(over_the_keys());
+    all.extend(beside_the_stack());
     all
+}
+
+/// What runs beside the stack: the watcher outside it and each automation.
+fn beside_the_stack() -> Vec<(&'static str, Command)> {
+    vec![
+        ("watcher", Command::Watcher),
+        ("automations", Command::Automations(Automating::List)),
+        (
+            "cross-seed",
+            Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
+        ),
+        (
+            "announce",
+            Command::Automations(Automating::Announce(AnnounceAction::Reload)),
+        ),
+        (
+            "playback-stats",
+            Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
+        ),
+    ]
 }
 
 /// The keys programs hold, and the authenticator metadata a browser's device key is read
@@ -249,17 +270,7 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
         ("undo", Command::Undo { run: None }),
         ("stuck", Command::Stuck),
         ("boot", Command::Boot),
-        ("watcher", Command::Watcher),
         ("copying", Command::Copying),
-        ("automations", Command::Automations(Automating::List)),
-        (
-            "cross-seed",
-            Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
-        ),
-        (
-            "announce",
-            Command::Automations(Automating::Announce(AnnounceAction::Reload)),
-        ),
         ("queue", Command::Queue(Queueing::Heal)),
         (
             "front-door",

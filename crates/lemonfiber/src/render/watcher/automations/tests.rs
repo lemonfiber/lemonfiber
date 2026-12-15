@@ -97,3 +97,59 @@ fn what_runs_beside_the_stack_is_said_and_nothing_else_is() {
         .text()
         .is_empty());
 }
+
+/// Playback statistics run here, the recorder unhosted, the media server silent.
+fn playback(state: lemonfiber_core::model::PlaybackState) -> Outcome {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{
+        PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackStatsReport,
+    };
+    Outcome::PlaybackStats(PlaybackStatsReport {
+        state,
+        proof: one(
+            AutomationKind::PlaybackStats,
+            "jellyfin",
+            ProofState::Working,
+            Some(1),
+        )
+        .proof,
+        hosted: false,
+        last_heard: None,
+        backfill: PlaybackBackfill {
+            reporting: PlaybackReporting::NotKept,
+            horizon: Some(Instant::from_seconds(0)),
+            reached: None,
+            done: true,
+            asked: false,
+        },
+        keep_days: 365,
+        days: vec![PlaybackDay {
+            day: "2026-12-15".to_owned(),
+            plays: 2,
+            seconds: 5_400,
+        }],
+        stale: true,
+        rehearsed: false,
+    })
+}
+
+#[test]
+fn playback_statistics_say_what_keeps_them_from_being_whole_and_each_day_naming_nobody() {
+    use lemonfiber_core::model::PlaybackState;
+    let said = beside(&playback(PlaybackState::Degraded)).text();
+    for line in [
+        "Playback statistics are degraded.",
+        "The recorder is not hosted",
+        "these figures are the last known",
+        "keeps no playback reporting",
+        "Days kept: 365.",
+        "2026-12-15: 2 plays, 1h 30m",
+    ] {
+        assert!(said.contains(line), "{said}");
+    }
+    assert_eq!(
+        beside(&playback(PlaybackState::Unconfigured)).text(),
+        "Playback statistics are not run: no media server in this stack declares playback \
+         reporting."
+    );
+}

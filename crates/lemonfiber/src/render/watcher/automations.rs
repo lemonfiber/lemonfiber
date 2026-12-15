@@ -7,6 +7,7 @@ use crate::render::news::moment;
 use crate::render::Lines;
 
 mod automating;
+mod playback;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ pub(in crate::render) fn beside(outcome: &Outcome) -> Lines {
         Outcome::Automations(report) => automations(report),
         Outcome::CrossSeed(report) => automating::cross_seed(report),
         Outcome::Announce(report) => automating::announce(report),
+        Outcome::PlaybackStats(report) => playback::playback_stats(report),
         _ => Lines::default(),
     }
 }

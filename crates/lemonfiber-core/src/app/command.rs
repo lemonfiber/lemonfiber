@@ -274,6 +274,8 @@ pub enum Command {
     Stuck,
     /// List the automations this stack runs, or show, run or prove one of them.
     Automations(crate::automations::Automating),
+    /// A member's own viewing history, read or hidden.
+    Watched(crate::automations::WatchedAction),
     /// Say when this machine last started, what the post-boot verification after it came
     /// to, and since when the stack has failed to come back.
     Boot,

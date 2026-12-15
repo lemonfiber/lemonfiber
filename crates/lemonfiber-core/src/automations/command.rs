@@ -10,6 +10,25 @@ pub enum Automating {
     /// Show announce-driven grabbing, reload its filters, replay a line, or prove its
     /// wiring.
     Announce(AnnounceAction),
+    /// Show whether the record of viewing works, ask for a backfill, prove it, or record.
+    PlaybackStats(super::PlaybackStatsAction),
+}
+
+/// What a member asks of their own viewing history.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WatchedAction {
+    /// Their viewing history.
+    Show {
+        /// The member, by the account the media server files them under.
+        member: String,
+    },
+    /// Hide it, or show it again.
+    Hide {
+        /// The member, by the account the media server files them under.
+        member: String,
+        /// Whether it is to be hidden.
+        hidden: bool,
+    },
 }
 
 /// What a cross-seed command asks for.

@@ -1,7 +1,10 @@
 //! The reads of the automations a stack runs beside its services: each one with its
-//! proof, and cross-seeding and announce-driven grabbing each read whole.
+//! proof, cross-seeding, announce-driven grabbing and playback statistics each read whole,
+//! and a member's own viewing history.
 
-use lemonfiber_core::app::{AnnounceAction, Automating, Command, CrossSeedAction};
+use lemonfiber_core::app::{
+    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+};
 
 /// Each automation the stack runs beside its services, with whether it works.
 pub const AUTOMATIONS: &str = "/api/automations";
@@ -14,11 +17,24 @@ pub const CROSS_SEED: &str = "/api/cross-seed";
 /// the lines left unparsed, and the proof of its wiring.
 pub const ANNOUNCE: &str = "/api/announce";
 
-/// What `read`, one of this module's reads, asks for.
-pub(super) fn asked(read: &str) -> Command {
+/// Playback statistics: whether the record of viewing works, the backfill, the days kept and
+/// each day's totals, naming nobody and no title.
+pub const PLAYBACK_STATS: &str = "/api/playback-stats";
+
+/// A member's own viewing history: each title, when they watched it and how far through.
+pub const WATCHED: &str = "/api/watched";
+
+/// What `read`, one of this module's reads, asks for, as `member` where it is theirs.
+pub(super) fn asked(read: &str, member: Option<String>) -> Command {
     Command::Automations(match read {
         CROSS_SEED => Automating::CrossSeed(CrossSeedAction::Show),
         ANNOUNCE => Automating::Announce(AnnounceAction::Show),
+        PLAYBACK_STATS => Automating::PlaybackStats(PlaybackStatsAction::Show),
+        WATCHED => {
+            return Command::Watched(WatchedAction::Show {
+                member: member.unwrap_or_default(),
+            })
+        }
         _ => Automating::List,
     })
 }

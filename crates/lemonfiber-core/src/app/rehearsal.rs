@@ -283,6 +283,7 @@ const fn described(command: &Command) -> Asked {
         Command::Status { .. } => reads("ps"),
         Command::Stuck => reads("stuck"),
         Command::Automations(asked) => automated(asked),
+        Command::Watched(_) => reports("viewing-history", &[kind::VIEWING_HISTORY]),
         Command::Boot => reads("boot"),
         Command::Watcher => reads("watcher"),
         Command::Copying => reads("copying"),
@@ -443,6 +444,7 @@ const fn automated(asked: &Automating) -> Asked {
         Automating::List => reads("automations"),
         Automating::CrossSeed(_) => reports("cross-seed", &[kind::CROSS_SEED]),
         Automating::Announce(_) => reports("announce", &[kind::ANNOUNCE]),
+        Automating::PlaybackStats(_) => reports("playback-stats", &[kind::PLAYBACK_STATS]),
     }
 }
 

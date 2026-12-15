@@ -145,6 +145,10 @@ outcomes! {
     CrossSeed(crate::model::CrossSeedReport) => CROSS_SEED [rehearsed],
     /// Announce-driven grabbing, and what an announce command did with it.
     Announce(crate::model::AnnounceReport) => ANNOUNCE [rehearsed],
+    /// Whether the record of viewing works, and what a playback-stats command did with it.
+    PlaybackStats(crate::model::PlaybackStatsReport) => PLAYBACK_STATS [rehearsed],
+    /// A member's own viewing history, and what hiding or showing it did.
+    ViewingHistory(crate::model::ViewingHistoryReport) => VIEWING_HISTORY [rehearsed],
     /// The household's subtitle languages, by name alone.
     SubtitleLanguages(crate::model::SubtitleLanguagesReport) => SUBTITLE_LANGUAGES,
     /// What the operator is told about, and what changing it came to.

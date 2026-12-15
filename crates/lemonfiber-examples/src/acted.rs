@@ -81,6 +81,8 @@ fn stack() -> Vec<(&'static str, About, Value)> {
             json!({ "line": "New Torrent: Sintel.2010.1080p.BluRay", "tracker": "tracker" }),
         ),
         ("announce-prove", Automating, json!({})),
+        ("playback-stats-backfill", Automating, json!({})),
+        ("playback-stats-prove", Automating, json!({})),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),
         ("migrate-adopt", Stack, json!({ "confirm": true })),
@@ -147,6 +149,7 @@ fn household() -> Vec<(&'static str, About, Value)> {
             json!({ "id": HELD, "language": "en" }),
         ),
         ("device-approve", Member, json!({ "code": "482913" })),
+        ("watched-hide", Member, json!({ "hidden": false })),
         (
             "watched",
             Household,

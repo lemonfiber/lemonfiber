@@ -18,12 +18,12 @@ pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
     TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS,
-    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE,
-    TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
-    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
-    TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_HIDDEN, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE,
+    TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
+    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
+    TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER,
+    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -244,6 +244,8 @@ pub struct Arguments {
     pub stream: Option<String>,
     /// Whether to close the live stream named rather than renew its passes.
     pub stop: Option<bool>,
+    /// Whether a member's own viewing history is to be hidden, or shown again.
+    pub hidden: Option<bool>,
     /// The pass a browser holds, handed back for a new one around the same session.
     #[schemars(with = "Option<String>", extend("default" = null))]
     pub pass: Option<Handed>,
@@ -342,6 +344,7 @@ impl Arguments {
             line: Some("100MiB/10MiB".to_owned()),
             tracker: Some("tracker".to_owned()),
             filter: Some("filter".to_owned()),
+            hidden: Some(true),
             cap: Some("1TiB".to_owned()),
             exceeded: Some("pause".to_owned()),
             unrestricted_for: Some(1),

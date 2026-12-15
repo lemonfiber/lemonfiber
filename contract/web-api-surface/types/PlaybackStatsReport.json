@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "backfill": {
+      "type": [
+        "ref:PlaybackBackfill"
+      ],
+      "required": true
+    },
+    "days": {
+      "type": [
+        "array[ref:PlaybackDay]"
+      ],
+      "required": true
+    },
+    "hosted": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "keep_days": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "last_heard": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "stale": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:PlaybackState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

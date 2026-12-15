@@ -1,0 +1,25 @@
+{
+  "arguments": {},
+  "answered": {
+    "api_version": 1,
+    "data": {
+      "backfill": {
+        "asked": true,
+        "done": false,
+        "reporting": "unasked"
+      },
+      "days": [],
+      "hosted": false,
+      "keep_days": 365,
+      "proof": {
+        "against": "the play recorded last",
+        "state": "unproven",
+        "why": "its proof has not run"
+      },
+      "rehearsed": false,
+      "stale": false,
+      "state": "unconfigured"
+    },
+    "kind": "playback-stats"
+  }
+}

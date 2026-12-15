@@ -20,10 +20,17 @@ pub enum Hostable {
     Expiring,
     /// The start that brings the stack back after this machine restarts.
     Boot,
+    /// The recorder of what the media server plays.
+    Playback,
 }
 
 /// Every one of them.
-pub const HOSTABLE: [Hostable; 3] = [Hostable::Watch, Hostable::Expiring, Hostable::Boot];
+pub const HOSTABLE: [Hostable; 4] = [
+    Hostable::Watch,
+    Hostable::Expiring,
+    Hostable::Boot,
+    Hostable::Playback,
+];
 
 impl Hostable {
     /// lemonfiber's own name for it, which is the word an operator types.
@@ -33,6 +40,7 @@ impl Hostable {
             Self::Watch => "watch",
             Self::Expiring => "expiring",
             Self::Boot => "boot",
+            Self::Playback => "playback",
         }
     }
 
@@ -52,6 +60,7 @@ impl Hostable {
                 "brings the stack back after this machine restarts, and says so if it \
                            could not"
             }
+            Self::Playback => "records what the media server plays, for playback statistics",
         }
     }
 
@@ -76,6 +85,7 @@ impl Hostable {
                 .collect(),
             Self::Expiring => vec!["household".to_owned(), "expiring".to_owned()],
             Self::Boot => vec!["up".to_owned(), "--at-boot".to_owned()],
+            Self::Playback => vec!["playback-stats".to_owned(), "record".to_owned()],
         }
     }
 }

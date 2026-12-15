@@ -5,6 +5,7 @@
 
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::app::surfacing::Answer;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_core::companion::{Pairing, Replacement, LASTS};
 use lemonfiber_core::notify::events::Heard;
@@ -14,8 +15,17 @@ use lemonfiber_error::plural::s;
 
 use super::{qr, Lines};
 
+/// What an operator is shown to pair a phone, or the certificate a phone pins.
+pub(super) fn paired(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Pairing(report) => pairing(report),
+        Outcome::Certificate(report) => certificate(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What an operator is shown to pair a phone.
-pub(super) fn pairing(report: &Pairing) -> Lines {
+fn pairing(report: &Pairing) -> Lines {
     let mut lines = Lines::default();
     lines.put(
         "Point the phone's camera at this, or type the line under it where it has none:".to_owned(),
@@ -51,7 +61,7 @@ pub(super) fn pairing(report: &Pairing) -> Lines {
 }
 
 /// What replacing the certificate came to, or what it would cost.
-pub(super) fn certificate(report: &Replacement) -> Lines {
+fn certificate(report: &Replacement) -> Lines {
     let mut lines = Lines::default();
     if report.replaced {
         lines.put("The certificate was replaced.".to_owned());

@@ -1,17 +1,24 @@
 //! The acts on the automations a stack runs beside its services: a cross-seed pass and its
-//! proof, and an announce watcher's filters read again, a line replayed and its proof.
+//! proof, an announce watcher's filters read again, a line replayed and its proof, a
+//! backfill of playback statistics asked and their proof, and a member's own viewing history
+//! hidden or shown again.
 
-use lemonfiber_core::app::{AnnounceAction, Automating, Command, CrossSeedAction};
+use lemonfiber_core::app::{
+    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+};
 
 use super::{Arguments, Refused};
 
 /// Every act on an automation.
-const ABOUT: [&str; 5] = [
+const ABOUT: [&str; 8] = [
     "cross-seed-search",
     "cross-seed-prove",
     "announce-reload",
     "announce-replay",
     "announce-prove",
+    "playback-stats-backfill",
+    "playback-stats-prove",
+    "watched-hide",
 ];
 
 /// Whether this action acts on an automation.
@@ -23,18 +30,27 @@ pub(super) fn about_automations(action: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Where a replay names no tracker.
+/// Where a replay names no tracker, or hiding a viewing history says not whether to hide it.
 pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refused> {
+    let missing = |argument: &str| Refused::Missing {
+        action: action.to_owned(),
+        argument: argument.to_owned(),
+    };
     Ok(Command::Automations(match action {
+        "playback-stats-backfill" => Automating::PlaybackStats(PlaybackStatsAction::Backfill),
+        "playback-stats-prove" => Automating::PlaybackStats(PlaybackStatsAction::Prove),
+        "watched-hide" => {
+            return Ok(Command::Watched(WatchedAction::Hide {
+                member: String::new(),
+                hidden: given.hidden.ok_or_else(|| missing("hidden"))?,
+            }))
+        }
         "cross-seed-search" => Automating::CrossSeed(CrossSeedAction::Search),
         "cross-seed-prove" => Automating::CrossSeed(CrossSeedAction::Prove),
         "announce-reload" => Automating::Announce(AnnounceAction::Reload),
         "announce-replay" => Automating::Announce(AnnounceAction::Replay {
             line: given.line.unwrap_or_default(),
-            tracker: given.tracker.ok_or_else(|| Refused::Missing {
-                action: action.to_owned(),
-                argument: "tracker".to_owned(),
-            })?,
+            tracker: given.tracker.ok_or_else(|| missing("tracker"))?,
             filter: given.filter,
         }),
         _ => Automating::Announce(AnnounceAction::Prove),

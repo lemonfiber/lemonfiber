@@ -18,6 +18,26 @@ pub enum Beside {
     /// wiring.
     #[command(subcommand)]
     Announce(AnnounceCommand),
+    /// Show whether the record of viewing works, ask for a backfill, prove it, or record.
+    #[command(subcommand, name = "playback-stats")]
+    PlaybackStats(PlaybackStatsCommand),
+}
+
+/// What to do with playback statistics.
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum PlaybackStatsCommand {
+    /// Show where playback statistics stand, whether the recorder is hosted, the backfill,
+    /// the days kept and each day's totals, naming nobody and no title.
+    Show,
+    /// Ask the recorder to backfill from the media server's playback reporting at its next
+    /// wake, answering at once.
+    Backfill,
+    /// Prove the record: the play recorded last read back and held against what the media
+    /// server said of it.
+    Prove,
+    /// Record what the media server plays, waking every 30 seconds for as long as it runs;
+    /// what `hosting install playback` keeps running.
+    Record,
 }
 
 /// What to do with cross-seeding.

@@ -480,3 +480,41 @@ fn a_device_let_in_is_printed_by_its_kind_and_nothing_else_is() {
         ""
     );
 }
+
+#[test]
+fn a_viewing_history_says_what_was_watched_when_and_how_far_or_why_none_is_said() {
+    use lemonfiber_core::app::Outcome;
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{Completion, HistoryState, ViewingHistoryReport, WatchedPlay};
+    let history = |state, plays| {
+        super::watching(&Outcome::ViewingHistory(ViewingHistoryReport {
+            state,
+            begins: None,
+            plays,
+            rehearsed: false,
+        }))
+        .text()
+    };
+    let film = WatchedPlay {
+        title: "Heat".to_owned(),
+        series: None,
+        episode: None,
+        medium: Medium::Film,
+        watched: Instant::from_seconds(0),
+        completion: Completion::Unknown,
+    };
+    assert!(history(HistoryState::Kept, vec![film.clone()]).contains("Heat, "));
+    assert!(history(HistoryState::Kept, vec![film.clone()]).contains("how far is not known"));
+    assert_eq!(
+        history(HistoryState::Kept, Vec::new()),
+        "Nothing watched yet."
+    );
+    assert_eq!(
+        history(HistoryState::Off, vec![film]),
+        "Viewing history is off, so none is kept."
+    );
+    assert_eq!(
+        history(HistoryState::Hidden, Vec::new()),
+        "Viewing history is hidden."
+    );
+}

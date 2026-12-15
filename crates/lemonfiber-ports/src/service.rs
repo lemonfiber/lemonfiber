@@ -44,6 +44,7 @@ mod providers;
 mod proxying;
 mod quality;
 mod recounting;
+mod reporting;
 mod requests;
 mod routing_out;
 mod scoring;
@@ -131,6 +132,7 @@ pub use providers::{
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
+pub use reporting::{Played, PlayedItem, Reporting, Streaming};
 pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,

@@ -46,6 +46,8 @@
     {"asked":{"filed":[{"folder":"/data/conformance","media_type":"podcasts"}]},"case":"furnish-answers-podcasts","expect":{"conforms":true},"keyed":true,"live":false,"media_type":"podcasts","operation":"furnish","since":0},
     {"asked":{"path":"{certificate}","pin":"{certificate:sha256}"},"case":"serve_tls-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"serve_tls","since":0},
     {"asked":{"address":"https://core.conformance.invalid/api/notify/events","every":60,"key":"00000000000000000000000000000000","pin":"0000000000000000000000000000000000000000000000000000000000000000"},"case":"events-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"events","since":3},
+    {"asked":{},"case":"sessions-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"sessions","since":10},
+    {"asked":{"most":10,"since":0},"case":"played-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"played","since":10},
     {"asked":{"member":"{identity.source@1/household-answers#/0/id}"},"case":"channels-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"channels","since":4},
     {"asked":{"hours":12,"member":"{identity.source@1/household-answers#/0/id}"},"case":"guide-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"guide","since":5},
     {"asked":{"channel":"00000000000000000000000000000000","member":"{identity.source@1/household-answers#/0/id}"},"case":"tune-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"tune","since":4},

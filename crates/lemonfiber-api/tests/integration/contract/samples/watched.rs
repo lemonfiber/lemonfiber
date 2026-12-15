@@ -9,7 +9,77 @@ pub(super) fn automating() -> Vec<Outcome> {
         Outcome::Automations(an_automation()),
         Outcome::CrossSeed(a_cross_seed()),
         Outcome::Announce(an_announce()),
+        Outcome::PlaybackStats(playback_stats()),
+        Outcome::ViewingHistory(a_viewing_history()),
     ]
+}
+
+/// Playback statistics backfilled and proved, holding one day.
+fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{
+        PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackState, PlaybackStatsReport,
+        Proof, ProofState,
+    };
+    PlaybackStatsReport {
+        state: PlaybackState::Backfilled,
+        proof: Proof {
+            state: ProofState::Working,
+            checked: Some(1_762_500_300),
+            against: "the play recorded last".to_owned(),
+            why: None,
+        },
+        hosted: true,
+        last_heard: Some(Instant::from_seconds(1_762_500_300)),
+        backfill: PlaybackBackfill {
+            reporting: PlaybackReporting::Kept,
+            horizon: Some(Instant::from_seconds(1_760_000_000)),
+            reached: Some(Instant::from_seconds(1_762_400_000)),
+            done: true,
+            asked: false,
+        },
+        keep_days: 365,
+        days: vec![PlaybackDay {
+            day: "2025-11-07".to_owned(),
+            plays: 3,
+            seconds: 7_260,
+        }],
+        stale: false,
+        rehearsed: false,
+    }
+}
+
+/// A member's own viewing history: an episode finished and a film part-way through.
+fn a_viewing_history() -> lemonfiber_core::model::ViewingHistoryReport {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{Completion, HistoryState, ViewingHistoryReport, WatchedPlay};
+    use lemonfiber_core::ports::service::{EpisodeNumbers, Medium};
+    ViewingHistoryReport {
+        state: HistoryState::Kept,
+        begins: Some(Instant::from_seconds(1_760_000_000)),
+        plays: vec![
+            WatchedPlay {
+                title: "Pilot".to_owned(),
+                series: Some("Night Shift".to_owned()),
+                episode: Some(EpisodeNumbers {
+                    season: 1,
+                    number: 1,
+                }),
+                medium: Medium::Episode,
+                watched: Instant::from_seconds(1_762_500_000),
+                completion: Completion::Finished,
+            },
+            WatchedPlay {
+                title: "Sintel".to_owned(),
+                series: None,
+                episode: None,
+                medium: Medium::Film,
+                watched: Instant::from_seconds(1_762_400_000),
+                completion: Completion::Partly { percent: 40 },
+            },
+        ],
+        rehearsed: false,
+    }
 }
 
 /// A watcher whose entry point's monitor watches the stack's own network, beside a

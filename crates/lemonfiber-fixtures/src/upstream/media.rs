@@ -9,8 +9,8 @@ use lemonfiber_ports::service::{
     Declared, Declaring, Encrypting, EpisodeDetail, Failure, FiledAt, Fronted, Furnished,
     Furnishing, Heard, Hearing, Held, Holds, HowFar, Image, Item, ItemDetail, ItemProgress,
     Library, Listing, LivePath, Locations, Medium, Naming, OutsideAccount, OutsideServer, Picture,
-    Playback, Ports, Presentation, Programme, Question, Recounting, Screening, SeasonDetail,
-    SeriesHeld, Statuses, Token, Tuned, Tuning, Upkeep,
+    Playback, Played, PlayedItem, Ports, Presentation, Programme, Question, Recounting, Reporting,
+    Screening, SeasonDetail, SeriesHeld, Statuses, Streaming, Token, Tuned, Tuning, Upkeep,
 };
 
 use super::Upstream;
@@ -308,6 +308,50 @@ impl Recounting for Upstream {
             hearing: Hearing::Poll,
             every,
         }))
+    }
+}
+
+/// What the upstream reports was played: Sintel, on the household's first account.
+fn played_item() -> PlayedItem {
+    PlayedItem {
+        id: "sintel".to_owned(),
+        title: "Sintel".to_owned(),
+        series: None,
+        episode: None,
+        medium: Medium::Film,
+    }
+}
+
+#[async_trait]
+impl Reporting for Upstream {
+    async fn sessions(&self) -> Result<Vec<Streaming>, Failure> {
+        Ok(vec![Streaming {
+            session: "ps1".to_owned(),
+            account: "a7f3".to_owned(),
+            item: played_item(),
+            position: Some(300),
+            runtime: Some(888),
+            paused: false,
+            device: "Phone".to_owned(),
+            client: "Jellyfin Android".to_owned(),
+        }])
+    }
+
+    async fn played(&self, since: Instant, most: u32) -> Result<Option<Vec<Played>>, Failure> {
+        let started = Instant::from_seconds(1_794_594_600);
+        Ok(Some(
+            (started >= since && most > 0)
+                .then(|| Played {
+                    account: "a7f3".to_owned(),
+                    item: played_item(),
+                    started,
+                    position: Some(888),
+                    runtime: Some(888),
+                    device: "Phone".to_owned(),
+                })
+                .into_iter()
+                .collect(),
+        ))
     }
 }
 

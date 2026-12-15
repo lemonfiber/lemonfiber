@@ -3558,6 +3558,58 @@
         ],
         "type": "object"
       },
+      "Completion": {
+        "description": "How far through a play got.",
+        "oneOf": [
+          {
+            "description": "Watched to the end, or near enough.",
+            "properties": {
+              "state": {
+                "const": "finished",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Part of the way.",
+            "properties": {
+              "percent": {
+                "description": "How far, in whole percent.",
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "state": {
+                "const": "partly",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "percent"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The device reported no position, so how far is not known.",
+            "properties": {
+              "state": {
+                "const": "unknown",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Condition": {
         "description": "What a whole set of services amounts to.",
         "oneOf": [
@@ -7993,6 +8045,26 @@
           "horizon"
         ],
         "type": "object"
+      },
+      "HistoryState": {
+        "description": "Whether a member's viewing history is answered.",
+        "oneOf": [
+          {
+            "const": "kept",
+            "description": "It is kept and answered.",
+            "type": "string"
+          },
+          {
+            "const": "off",
+            "description": "The operator turned members' history off, so none is kept or answered.",
+            "type": "string"
+          },
+          {
+            "const": "hidden",
+            "description": "The member hid it, so it is answered to nobody until they show it again.",
+            "type": "string"
+          }
+        ]
       },
       "Holding": {
         "description": "One download client, and what became of the limits it was given.",
@@ -13355,6 +13427,197 @@
           "medium",
           "paused",
           "device"
+        ],
+        "type": "object"
+      },
+      "PlaybackBackfill": {
+        "description": "How far the backfill has come.",
+        "properties": {
+          "asked": {
+            "description": "Whether the recorder is asked to look again at its next wake.",
+            "type": "boolean"
+          },
+          "done": {
+            "description": "Whether it has reached the newest play the server reports.",
+            "type": "boolean"
+          },
+          "horizon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the history kept begins: the oldest play held, or the instant the recorder\nbegan listening where nothing older was backfilled."
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of the newest play the backfill has taken; absent before its first page."
+          },
+          "reporting": {
+            "$ref": "#/components/schemas/PlaybackReporting",
+            "description": "Whether the server keeps playback reporting to backfill from."
+          }
+        },
+        "required": [
+          "reporting",
+          "done",
+          "asked"
+        ],
+        "type": "object"
+      },
+      "PlaybackDay": {
+        "description": "One day's totals, naming no member and no title.",
+        "properties": {
+          "day": {
+            "description": "The day, in UTC, as `YYYY-MM-DD`.",
+            "type": "string"
+          },
+          "plays": {
+            "description": "How many plays started on it.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seconds": {
+            "description": "How many seconds were watched on it.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "plays",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "PlaybackReporting": {
+        "description": "Whether the media server keeps playback reporting.",
+        "oneOf": [
+          {
+            "const": "kept",
+            "description": "It does.",
+            "type": "string"
+          },
+          {
+            "const": "not-kept",
+            "description": "It does not, so nothing older than the recorder's first wake is held.",
+            "type": "string"
+          },
+          {
+            "const": "unasked",
+            "description": "It has not been asked yet.",
+            "type": "string"
+          }
+        ]
+      },
+      "PlaybackState": {
+        "description": "Where playback statistics stand.",
+        "oneOf": [
+          {
+            "const": "unconfigured",
+            "description": "No media server answers what is played on it.",
+            "type": "string"
+          },
+          {
+            "const": "verifying",
+            "description": "The proof has not held.",
+            "type": "string"
+          },
+          {
+            "const": "ingesting",
+            "description": "Sessions are recorded and read back.",
+            "type": "string"
+          },
+          {
+            "const": "backfilled",
+            "description": "The backfill has reached the newest play the server reports.",
+            "type": "string"
+          },
+          {
+            "const": "forward-only",
+            "description": "The server keeps no playback reporting, so only what was heard is held.",
+            "type": "string"
+          },
+          {
+            "const": "degraded",
+            "description": "The media server does not answer; the figures are the last known.",
+            "type": "string"
+          }
+        ]
+      },
+      "PlaybackStatsReport": {
+        "description": "Whether the record of viewing works, and what a playback-stats command did with it.",
+        "properties": {
+          "backfill": {
+            "$ref": "#/components/schemas/PlaybackBackfill",
+            "description": "How far the backfill from the server's playback reporting has come."
+          },
+          "days": {
+            "description": "Each day kept, oldest first, with its totals, naming no member and no title.",
+            "items": {
+              "$ref": "#/components/schemas/PlaybackDay"
+            },
+            "type": "array"
+          },
+          "hosted": {
+            "description": "Whether this machine runs the recorder.",
+            "type": "boolean"
+          },
+          "keep_days": {
+            "description": "How many days are kept.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_heard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a session was last heard; absent where none has been."
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the record is proved against the media server."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: a backfill asked for asks nothing.",
+            "type": "boolean"
+          },
+          "stale": {
+            "description": "Whether the figures are the last known while the media server does not answer.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PlaybackState",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "state",
+          "proof",
+          "hosted",
+          "backfill",
+          "keep_days",
+          "days",
+          "stale",
+          "rehearsed"
         ],
         "type": "object"
       },
@@ -25901,6 +26164,43 @@
           }
         ]
       },
+      "ViewingHistoryReport": {
+        "description": "A member's own viewing history, as that member reads it.",
+        "properties": {
+          "begins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the record's history begins; absent where nothing has been recorded."
+          },
+          "plays": {
+            "description": "What they watched, newest first; none while it is off or hidden.",
+            "items": {
+              "$ref": "#/components/schemas/WatchedPlay"
+            },
+            "type": "array"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: hiding or showing it changed nothing.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/HistoryState",
+            "description": "Whether it is kept and answered."
+          }
+        },
+        "required": [
+          "state",
+          "plays",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
       "Vigil": {
         "description": "The watch a run would keep, and what it would do at the end of it.",
         "properties": {
@@ -26525,6 +26825,52 @@
             "type": "string"
           }
         ]
+      },
+      "WatchedPlay": {
+        "description": "One thing a member watched.",
+        "properties": {
+          "completion": {
+            "$ref": "#/components/schemas/Completion",
+            "description": "How far through they got."
+          },
+          "episode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EpisodeNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where an episode falls in its series, where the server says."
+          },
+          "medium": {
+            "$ref": "#/components/schemas/Medium",
+            "description": "Which kind of thing it is."
+          },
+          "series": {
+            "description": "The series an episode belongs to, where it is one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "What it is called: an episode's own name where it is one.",
+            "type": "string"
+          },
+          "watched": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When they started it."
+          }
+        },
+        "required": [
+          "title",
+          "medium",
+          "watched",
+          "completion"
+        ],
+        "type": "object"
       },
       "WatchedReport": {
         "description": "A player's report of how far a member got, as the media server now holds it.",
@@ -27963,6 +28309,9 @@
             "$ref": "#/components/schemas/kind-play"
           },
           {
+            "$ref": "#/components/schemas/kind-playback-stats"
+          },
+          {
             "$ref": "#/components/schemas/kind-playing"
           },
           {
@@ -28120,6 +28469,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-version"
+          },
+          {
+            "$ref": "#/components/schemas/kind-viewing-history"
           },
           {
             "$ref": "#/components/schemas/kind-wake"
@@ -30870,6 +31222,46 @@
         "title": "Envelope",
         "type": "object"
       },
+      "kind-playback-stats": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlaybackStatsReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
       "kind-playing": {
         "description": "The wrapper every machine-readable payload arrives in.",
         "properties": {
@@ -32961,6 +33353,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/VersionReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-viewing-history": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ViewingHistoryReport",
             "description": "The payload."
           },
           "host": {
@@ -35584,6 +36016,98 @@
         }
       }
     },
+    "/api/actions/playback-stats-backfill": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/playback-stats-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/plugin-install": {
       "post": {
         "requestBody": {
@@ -38019,6 +38543,61 @@
         }
       }
     },
+    "/api/actions/watched-hide": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "hidden": {
+                    "default": null,
+                    "description": "Whether a member's own viewing history is to be hidden, or shown again.",
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/wiring-fill": {
       "post": {
         "requestBody": {
@@ -39620,6 +40199,9 @@
                       "$ref": "#/components/schemas/kind-play"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-playback-stats"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-plugins"
                     },
                     {
@@ -39687,6 +40269,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-upgrade"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-viewing-history"
                     },
                     {
                       "$ref": "#/components/schemas/kind-watch"
@@ -39815,6 +40400,9 @@
                       "$ref": "#/components/schemas/kind-play"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-playback-stats"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-plugins"
                     },
                     {
@@ -39882,6 +40470,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-upgrade"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-viewing-history"
                     },
                     {
                       "$ref": "#/components/schemas/kind-watch"
@@ -40012,6 +40603,9 @@
                       "$ref": "#/components/schemas/kind-play"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-playback-stats"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-plugins"
                     },
                     {
@@ -40079,6 +40673,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-upgrade"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-viewing-history"
                     },
                     {
                       "$ref": "#/components/schemas/kind-watch"
@@ -40501,6 +41098,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-outbound"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/playback-stats": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-playback-stats"
                 }
               }
             },
@@ -41766,6 +42390,41 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-walkthrough-offer"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/watched": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "member",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-viewing-history"
                 }
               }
             },

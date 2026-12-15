@@ -42,7 +42,8 @@ use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::restore::Consent as RestoreConsent;
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, Ctx, Restoring, Setting, Waiting,
+    AnnounceAction, Automating, Command, CrossSeedAction, Ctx, PlaybackStatsAction, Restoring,
+    Setting, Waiting,
 };
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::model::kind::{Kind, JOB};
@@ -66,9 +67,9 @@ pub use asked::{
     Arguments, Disturbing, Handed, Only, Running, Timing, TAKES_AGREED, TAKES_AGREEMENT,
     TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS,
     TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL,
-    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_ITEM,
-    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME,
-    TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
+    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN,
+    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE,
+    TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
     TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
     TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
     TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
@@ -129,6 +130,7 @@ pub const fn answering(command: &Command) -> Answering {
         // A member's ask is a few questions to the request service, answered to the
         // member, who could not redeem a job's name.
         | Command::Wish(_)
+        | Command::Watched(_)
         | Command::Notify(Notifying::Choose { .. })
         | Command::PushEndpoints(Pushing::Woken { .. })
         | Command::Companion(Paired::Certificate { .. })
@@ -138,7 +140,8 @@ pub const fn answering(command: &Command) -> Answering {
         })
         | Command::Automations(
             Automating::CrossSeed(CrossSeedAction::Search)
-            | Automating::Announce(AnnounceAction::Reload | AnnounceAction::Replay { .. }),
+            | Automating::Announce(AnnounceAction::Reload | AnnounceAction::Replay { .. })
+            | Automating::PlaybackStats(PlaybackStatsAction::Backfill),
         ) => {
             Answering::Now
         }

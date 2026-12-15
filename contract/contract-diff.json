@@ -7,11 +7,13 @@
       "automations",
       "cross-seed",
       "device-key-metadata",
+      "playback-stats",
       "push-key",
       "signed-out",
       "subtitle-flag",
       "subtitle-languages",
       "subtitles",
+      "viewing-history",
       "wake"
     ],
     "removed": [],
@@ -30,6 +32,7 @@
       "AutomationKind",
       "AutomationsReport",
       "ClientStanding",
+      "Completion",
       "CredentialTaken",
       "CrossSeedIndexer",
       "CrossSeedLink",
@@ -47,6 +50,7 @@
       "GrabCap",
       "HeldBecause",
       "HeldMatch",
+      "HistoryState",
       "IndexerAnswered",
       "IndexerCredential",
       "ItemFetched",
@@ -55,6 +59,11 @@
       "MatchedItem",
       "MediaKind",
       "MissingSubtitles",
+      "PlaybackBackfill",
+      "PlaybackDay",
+      "PlaybackReporting",
+      "PlaybackState",
+      "PlaybackStatsReport",
       "ProfileLimit",
       "Proof",
       "ProofState",
@@ -86,7 +95,9 @@
       "SyncDiff",
       "SyncState",
       "UnfoundSubtitle",
-      "WakeReport"
+      "ViewingHistoryReport",
+      "WakeReport",
+      "WatchedPlay"
     ],
     "removed": [],
     "changed": [
@@ -124,9 +135,11 @@
       "/api/announce",
       "/api/automations",
       "/api/cross-seed",
+      "/api/playback-stats",
       "/api/subtitles",
       "/api/subtitles/languages",
-      "/api/walkthrough/offer"
+      "/api/walkthrough/offer",
+      "/api/watched"
     ],
     "removed": [],
     "changed": [
@@ -143,10 +156,13 @@
       "cross-seed-search",
       "device-approve",
       "logs-export",
+      "playback-stats-backfill",
+      "playback-stats-prove",
       "quality-sync",
       "subtitle-flag",
       "subtitles-fetch",
-      "subtitles-prove"
+      "subtitles-prove",
+      "watched-hide"
     ],
     "removed": [],
     "changed": [

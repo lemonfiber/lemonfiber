@@ -1,0 +1,227 @@
+//! Playback statistics: the core's own record of what is played on the media server, kept by
+//! a hosted recorder from `media.serve`'s `sessions` and `played`, proved by querying the
+//! play recorded last back from the record, and read by the operator as whether it works and
+//! never as what anybody watched.
+
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::media::serve;
+
+use super::kept;
+use crate::app::needing::Needed;
+use crate::app::{Ctx, Hostable, Outcome};
+use crate::error::Problem;
+use crate::instant::Instant;
+use crate::model::{
+    PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackState, PlaybackStatsReport, Proof,
+    ProofState,
+};
+
+mod proving;
+mod record;
+mod recording;
+#[cfg(test)]
+mod tests;
+mod watched;
+
+pub(crate) use watched::{hidden, watched};
+
+/// What the proof runs against.
+const AGAINST: &str = "the play recorded last";
+
+/// The operation a media server answers what is played on it from.
+const SESSIONS: Needed = Needed {
+    capability: serve::CAPABILITY,
+    major: serve::MAJOR,
+    operation: "sessions",
+};
+
+/// What a playback-stats command asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackStatsAction {
+    /// Show whether the record of viewing works.
+    Show,
+    /// Ask the recorder to backfill from the server's playback reporting at its next wake.
+    Backfill,
+    /// Prove the record: the play recorded last read back and held against the server.
+    Prove,
+    /// Record what is played, waking every 30 seconds for as long as it runs; on a
+    /// rehearsal, nothing.
+    Record,
+}
+
+/// Whether this stack runs playback statistics: a filler of `media.serve` declares the minor
+/// `sessions` came at.
+pub(crate) fn runs(fillers: &crate::wiring::Fillers) -> bool {
+    SESSIONS.reached_at(crate::app::targets::declared(
+        fillers,
+        serve::CAPABILITY,
+        serve::MAJOR,
+    ))
+}
+
+/// Whether this stack runs playback statistics, and the media server asked over
+/// `media.serve` where it does and can be asked.
+async fn reached(ctx: &Ctx) -> (bool, Option<Arc<dyn serve::Fills>>) {
+    let Some((_, _, fillers)) = crate::seed::run::read_managed(ctx).ok() else {
+        return (false, None);
+    };
+    if !runs(&fillers) {
+        return (false, None);
+    }
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        return (true, None);
+    };
+    (true, crate::app::targets::serving(ctx, &manifest).await)
+}
+
+/// Answer a playback-stats command.
+///
+/// # Errors
+///
+/// Where the record cannot be read or written.
+pub(crate) async fn answered(
+    ctx: &Ctx,
+    action: PlaybackStatsAction,
+) -> Result<Outcome, Box<Problem>> {
+    match action {
+        PlaybackStatsAction::Show => {}
+        PlaybackStatsAction::Backfill => {
+            if !ctx.dry_run {
+                record::keep_asked(ctx, true)?;
+            }
+        }
+        PlaybackStatsAction::Prove => {
+            let (_, server) = reached(ctx).await;
+            let came_to = proving::proved(ctx, server.as_deref()).await;
+            if !ctx.dry_run {
+                proving::kept(ctx, came_to)?;
+            }
+        }
+        PlaybackStatsAction::Record => {
+            if !ctx.dry_run {
+                recorded(ctx).await?;
+            }
+        }
+    }
+    let (runs, _) = reached(ctx).await;
+    report(ctx, runs).await.map(Outcome::PlaybackStats)
+}
+
+/// Record for as long as the command runs: a wake every [`recording::WAKE`], the media
+/// server asked again at each, and between wakes a page of the backfill every
+/// [`recording::PAGE_PAUSE`] while one is wanted.
+///
+/// # Errors
+///
+/// Where the record cannot be read or written.
+async fn recorded(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    loop {
+        let began = tokio::time::Instant::now();
+        match reached(ctx).await {
+            (_, Some(server)) => {
+                recording::woke(ctx, server.as_ref()).await?;
+                while began.elapsed() + recording::PAGE_PAUSE < recording::WAKE
+                    && recording::paged(ctx, server.as_ref()).await?
+                {
+                    tokio::time::sleep(recording::PAGE_PAUSE).await;
+                }
+            }
+            (true, None) => recording::unheard(ctx)?,
+            (false, None) => {}
+        }
+        crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::PLAYBACK)
+            .await;
+        tokio::time::sleep(recording::WAKE.saturating_sub(began.elapsed())).await;
+    }
+}
+
+/// Playback statistics as they stand.
+///
+/// # Errors
+///
+/// Where the record cannot be read.
+async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Problem>> {
+    let recorder = record::recorder(ctx)?;
+    let asked = record::asked(ctx);
+    let mut days = Vec::new();
+    for on in record::days(ctx) {
+        let totals = record::day(ctx, on)?.totals;
+        days.push(PlaybackDay {
+            day: on.to_string(),
+            plays: totals.plays,
+            seconds: totals.seconds,
+        });
+    }
+    let proof = proof(ctx);
+    let state = state(runs, &recorder, proof.state);
+    Ok(PlaybackStatsReport {
+        state,
+        proof,
+        hosted: crate::app::hosting::keeping(ctx, Hostable::Playback).await,
+        last_heard: recorder.last_heard,
+        backfill: PlaybackBackfill {
+            reporting: recorder.reporting,
+            horizon: horizon(ctx)?,
+            reached: recorder.reached,
+            done: recorder.done && !asked,
+            asked,
+        },
+        keep_days: crate::settings::playback_keep_days(ctx),
+        days,
+        stale: runs && recorder.unanswered,
+        rehearsed: ctx.dry_run,
+    })
+}
+
+/// Where the statistics stand, from whether the stack runs them, what the recorder keeps of
+/// itself and the proof.
+fn state(runs: bool, recorder: &record::Recorder, proof: ProofState) -> PlaybackState {
+    if !runs {
+        PlaybackState::Unconfigured
+    } else if recorder.unanswered {
+        PlaybackState::Degraded
+    } else if proof != ProofState::Working {
+        PlaybackState::Verifying
+    } else if recorder.reporting == PlaybackReporting::NotKept {
+        PlaybackState::ForwardOnly
+    } else if recorder.done && recorder.reporting == PlaybackReporting::Kept {
+        PlaybackState::Backfilled
+    } else {
+        PlaybackState::Ingesting
+    }
+}
+
+/// Where the history kept begins: the start of the oldest play held, or the instant the
+/// recorder began listening where it is older; nothing where nothing is held or heard.
+///
+/// # Errors
+///
+/// Where the record cannot be read.
+fn horizon(ctx: &Ctx) -> Result<Option<Instant>, Box<Problem>> {
+    let listening = record::recorder(ctx)?.listening_since;
+    let oldest = match record::days(ctx).first() {
+        Some(on) => record::day(ctx, *on)?
+            .plays
+            .values()
+            .map(|play| play.started)
+            .min(),
+        None => None,
+    };
+    Ok([listening, oldest].into_iter().flatten().min())
+}
+
+/// The proof of playback statistics, as the last proof left it.
+pub(crate) fn proof(ctx: &Ctx) -> Proof {
+    kept::proof(record::proved(ctx).as_ref(), AGAINST)
+}
+
+/// Let go of every play kept under a member, keeping each day's totals: members' history
+/// was turned off.
+///
+/// # Errors
+///
+/// Where a day cannot be read or written.
+pub(crate) fn turned_off(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    recording::unnamed(ctx)
+}

@@ -1,0 +1,18 @@
+{
+  "action": "watched-hide",
+  "arguments": [
+    {
+      "name": "hidden",
+      "type": {
+        "default": null,
+        "description": "Whether a member's own viewing history is to be hidden, or shown again.",
+        "type": [
+          "boolean",
+          "null"
+        ]
+      }
+    }
+  ],
+  "consent": [],
+  "rehearsal": true
+}

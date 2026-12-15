@@ -499,3 +499,23 @@ fn each_cross_seed_and_announce_command_reaches_the_core_as_its_action() {
         );
     }
 }
+
+#[test]
+fn each_playback_stats_command_reaches_the_core_as_its_action() {
+    use lemonfiber::cli::{Beside, PlaybackStatsCommand};
+    use lemonfiber_core::app::PlaybackStatsAction;
+    for (asked, action) in [
+        (PlaybackStatsCommand::Show, PlaybackStatsAction::Show),
+        (
+            PlaybackStatsCommand::Backfill,
+            PlaybackStatsAction::Backfill,
+        ),
+        (PlaybackStatsCommand::Prove, PlaybackStatsAction::Prove),
+        (PlaybackStatsCommand::Record, PlaybackStatsAction::Record),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::PlaybackStats(asked)),
+            Command::Automations(Automating::PlaybackStats(action))
+        );
+    }
+}

@@ -84,6 +84,12 @@ const fn for_a_member(_: &Outcome) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// What playback statistics or a member's viewing history come to: each arrived, and a
+/// record of viewing that could not be read or written already came back as a problem.
+const fn recorded(_: &Outcome) -> ExitCode {
+    ExitCode::SUCCESS
+}
+
 /// What a browser's playlist or a device let in by its code comes to: a device left out
 /// of anything but a rehearsal failed, and anything else arrived.
 fn on_a_device(outcome: &Outcome) -> ExitCode {
@@ -265,6 +271,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // say-so, so a script sees a non-zero result rather than a false success.
         Outcome::Restore(_) | Outcome::Copying(_) => copied(outcome),
         Outcome::Automations(_) | Outcome::CrossSeed(_) | Outcome::Announce(_) => automated(outcome),
+        Outcome::PlaybackStats(_) | Outcome::ViewingHistory(_) => recorded(outcome),
         Outcome::Update(report) => moving(report),
         Outcome::Lifecycle(report) => lifecycle(report),
         Outcome::Wizard(report) => setting_up(report),

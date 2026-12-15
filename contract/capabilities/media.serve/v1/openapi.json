@@ -153,6 +153,9 @@
     "/lemonfiber/media.serve/v1/picture": {
       "$ref": "operations/picture.json"
     },
+    "/lemonfiber/media.serve/v1/played": {
+      "$ref": "operations/played.json"
+    },
     "/lemonfiber/media.serve/v1/playing": {
       "$ref": "operations/playing.json"
     },
@@ -176,6 +179,9 @@
     },
     "/lemonfiber/media.serve/v1/serve_tls": {
       "$ref": "operations/serve_tls.json"
+    },
+    "/lemonfiber/media.serve/v1/sessions": {
+      "$ref": "operations/sessions.json"
     },
     "/lemonfiber/media.serve/v1/sign_out": {
       "$ref": "operations/sign_out.json"

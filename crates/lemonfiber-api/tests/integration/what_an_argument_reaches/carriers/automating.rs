@@ -1,9 +1,9 @@
-//! Where each argument replaying an announce line takes is carried in the command it
-//! reaches.
+//! Where each argument replaying an announce line, or hiding a viewing history, takes is
+//! carried in the command it reaches.
 
 use super::super::acting::{CARRIES, FILTER, TRACKER};
 use lemonfiber_api::actions::Arguments;
-use lemonfiber_core::app::{AnnounceAction, Automating, Command};
+use lemonfiber_core::app::{AnnounceAction, Automating, Command, WatchedAction};
 
 fn replayed(command: &Command) -> Option<(&str, &str, Option<&str>)> {
     match command {
@@ -37,4 +37,17 @@ pub(super) fn carries_filter(command: &Command) -> bool {
 
 pub(super) fn give_filter(given: &mut Arguments) {
     given.filter = Some(FILTER.to_owned());
+}
+
+/// Whether the command hides a viewing history as it was told, the other way from what
+/// the action is handed without it.
+pub(super) fn carries_hidden(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Watched(WatchedAction::Hide { hidden: false, .. })
+    )
+}
+
+pub(super) fn give_hidden(given: &mut Arguments) {
+    given.hidden = Some(false);
 }
