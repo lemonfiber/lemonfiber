@@ -43,9 +43,24 @@ async fn spoke_renews_the_grant_of_the_member_who_sent_it() {
 
     assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
     let said: serde_json::Value = serde_json::from_str(&answer.body).unwrap_or_default();
-    assert_eq!(said["kind"], "renewed", "{}", answer.body);
-    assert_eq!(said["data"]["member"], MEMBER, "{}", answer.body);
-    assert_eq!(said["data"]["rehearsed"], false, "{}", answer.body);
+    assert_eq!(
+        said.pointer("/kind"),
+        Some(&serde_json::json!("renewed")),
+        "{}",
+        answer.body
+    );
+    assert_eq!(
+        said.pointer("/data/member"),
+        Some(&serde_json::json!(MEMBER)),
+        "{}",
+        answer.body
+    );
+    assert_eq!(
+        said.pointer("/data/rehearsed"),
+        Some(&serde_json::json!(false)),
+        "{}",
+        answer.body
+    );
     assert!(
         held().contains(MEMBER) && !held().contains(LONG_AGO),
         "spoke left the grant unrenewed: {}",
@@ -69,7 +84,12 @@ async fn a_rehearsed_spoke_renews_nothing() {
 
     assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
     let said: serde_json::Value = serde_json::from_str(&answer.body).unwrap_or_default();
-    assert_eq!(said["data"]["rehearsed"], true, "{}", answer.body);
+    assert_eq!(
+        said.pointer("/data/rehearsed"),
+        Some(&serde_json::json!(true)),
+        "{}",
+        answer.body
+    );
     assert_eq!(held(), before, "a rehearsal renewed the grant");
 }
 
