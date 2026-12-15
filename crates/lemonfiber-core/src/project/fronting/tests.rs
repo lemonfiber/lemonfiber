@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::Manifest;
 
-use super::{resolved, Fronting};
+use super::{resolving, Fronting};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 
@@ -100,8 +100,8 @@ fn plex_tvs_names_resolve_to_the_gate_for_the_request_service_sharing_a_network_
         ..sharing.clone()
     };
 
-    assert_eq!(resolved(Some(&sharing), "seerr"), &super::HOSTS[..]);
-    assert!(resolved(Some(&sharing), "fence").is_empty());
-    assert!(resolved(Some(&apart), "seerr").is_empty());
-    assert!(resolved(None, "seerr").is_empty());
+    assert_eq!(resolving(Some(&sharing))("seerr"), &super::HOSTS[..]);
+    assert!(resolving(Some(&sharing))("fence").is_empty());
+    assert!(resolving(Some(&apart))("seerr").is_empty());
+    assert!(resolving(None)("seerr").is_empty());
 }

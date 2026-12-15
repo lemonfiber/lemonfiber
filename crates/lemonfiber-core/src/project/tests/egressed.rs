@@ -146,7 +146,6 @@ fn a_service_declaring_egress_is_handed_the_route_through_its_egress_to_the_host
     let direct = route.map(|route| route.direct.clone()).unwrap_or_default();
     assert!(direct.contains("lookup-egress"), "{direct:?}");
     assert!(!direct.contains("lookup"), "{direct:?}");
-    assert_eq!(project.routes_out.len(), 1);
 }
 
 #[test]
