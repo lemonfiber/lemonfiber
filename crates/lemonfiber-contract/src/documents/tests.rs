@@ -376,6 +376,8 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("media.serve@1".to_owned(), "listed_as"),
             ("media.serve@1".to_owned(), "allow_origins"),
             ("media.serve@1".to_owned(), "events"),
+            ("media.serve@1".to_owned(), "sessions"),
+            ("media.serve@1".to_owned(), "played"),
             ("media.serve@1".to_owned(), "channels"),
             ("media.serve@1".to_owned(), "guide"),
             ("media.serve@1".to_owned(), "tune"),

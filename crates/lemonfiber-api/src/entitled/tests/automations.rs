@@ -64,13 +64,13 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
 /// Whatever member a viewing-history command named.
 fn named(member: &str) -> [Command; 2] {
     [
-        Command::Watched(WatchedAction::Show {
+        Command::Automations(Automating::Watched(WatchedAction::Show {
             member: member.to_owned(),
-        }),
-        Command::Watched(WatchedAction::Hide {
+        })),
+        Command::Automations(Automating::Watched(WatchedAction::Hide {
             member: member.to_owned(),
             hidden: true,
-        }),
+        })),
     ]
 }
 

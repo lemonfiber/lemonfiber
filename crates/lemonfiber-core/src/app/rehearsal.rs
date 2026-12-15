@@ -43,7 +43,6 @@ use super::engine::Waiting;
 use super::setup::SetupAction;
 use super::{authoring, plugins};
 use super::{Command, Ctx, Wishing};
-use crate::automations::Automating;
 
 /// Why a search cannot be rehearsed.
 ///
@@ -282,8 +281,7 @@ const fn described(command: &Command) -> Asked {
         Command::History => reads("history"),
         Command::Status { .. } => reads("ps"),
         Command::Stuck => reads("stuck"),
-        Command::Automations(asked) => automated(asked),
-        Command::Watched(_) => reports("viewing-history", &[kind::VIEWING_HISTORY]),
+        Command::Automations(asked) => automating::described(asked),
         Command::Boot => reads("boot"),
         Command::Watcher => reads("watcher"),
         Command::Copying => reads("copying"),
@@ -437,17 +435,6 @@ const fn described(command: &Command) -> Asked {
     }
 }
 
-/// What a rehearsal of an automation's command answers: its read, or the report of what it
-/// would have asked.
-const fn automated(asked: &Automating) -> Asked {
-    match asked {
-        Automating::List => reads("automations"),
-        Automating::CrossSeed(_) => reports("cross-seed", &[kind::CROSS_SEED]),
-        Automating::Announce(_) => reports("announce", &[kind::ANNOUNCE]),
-        Automating::PlaybackStats(_) => reports("playback-stats", &[kind::PLAYBACK_STATS]),
-    }
-}
-
 /// Whether this run may go ahead, or the refusal to give instead of running it.
 ///
 /// Consulted by [`super::dispatch`] before the handler is reached, which is the whole
@@ -466,6 +453,7 @@ pub fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     verdict(&command.asked())
 }
 
+mod automating;
 mod choosing;
 mod kept;
 mod keyed;

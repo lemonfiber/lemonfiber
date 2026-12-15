@@ -44,7 +44,10 @@ pub(super) fn give_filter(given: &mut Arguments) {
 pub(super) fn carries_hidden(command: &Command) -> bool {
     matches!(
         command,
-        Command::Watched(WatchedAction::Hide { hidden: false, .. })
+        Command::Automations(Automating::Watched(WatchedAction::Hide {
+            hidden: false,
+            ..
+        }))
     )
 }
 

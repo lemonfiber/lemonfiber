@@ -56,5 +56,5 @@ fn the_highest_minor_of_a_major_is_its_newest_operation_or_case() {
     let media = super::capabilities::all()
         .into_iter()
         .find(|capability| capability.name == "media.serve");
-    assert_eq!(media.map(|capability| capability.highest_minor()), Some(9));
+    assert_eq!(media.map(|capability| capability.highest_minor()), Some(10));
 }

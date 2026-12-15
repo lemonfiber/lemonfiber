@@ -130,7 +130,6 @@ pub const fn answering(command: &Command) -> Answering {
         // A member's ask is a few questions to the request service, answered to the
         // member, who could not redeem a job's name.
         | Command::Wish(_)
-        | Command::Watched(_)
         | Command::Notify(Notifying::Choose { .. })
         | Command::PushEndpoints(Pushing::Woken { .. })
         | Command::Companion(Paired::Certificate { .. })
@@ -141,7 +140,8 @@ pub const fn answering(command: &Command) -> Answering {
         | Command::Automations(
             Automating::CrossSeed(CrossSeedAction::Search)
             | Automating::Announce(AnnounceAction::Reload | AnnounceAction::Replay { .. })
-            | Automating::PlaybackStats(PlaybackStatsAction::Backfill),
+            | Automating::PlaybackStats(PlaybackStatsAction::Backfill)
+            | Automating::Watched(_),
         ) => {
             Answering::Now
         }

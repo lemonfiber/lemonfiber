@@ -133,6 +133,27 @@ async fn a_member_reaches_the_one_read_that_is_theirs() {
     );
 }
 
+/// Their own viewing history is answered to them, as theirs, whoever the request named.
+#[tokio::test]
+async fn a_member_reads_their_own_viewing_history() {
+    let (router, carried, _kept) = as_a_member("member-own-history").await;
+    let answer = asked(
+        router,
+        "GET",
+        "/api/watched?member=somebody-else",
+        &carried,
+        "",
+    )
+    .await;
+
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert!(
+        answer.body.contains(r#""kind":"viewing-history""#),
+        "{}",
+        answer.body
+    );
+}
+
 /// The household's subtitle languages are theirs to read, by name alone, so a flag of a
 /// wrong subtitle can offer them.
 #[tokio::test]
@@ -558,7 +579,9 @@ async fn the_stream_tells_a_member_only_what_is_theirs() {
 #[tokio::test]
 async fn a_member_is_refused_every_route_that_is_not_theirs() {
     use lemonfiber_api::jobs::{A_JOB, FORGET};
-    use lemonfiber_api::read::table::{BUNDLE, HELD, LOGS, OFFERED, REQUESTS, SUBTITLE_LANGUAGES};
+    use lemonfiber_api::read::table::{
+        BUNDLE, HELD, LOGS, OFFERED, REQUESTS, SUBTITLE_LANGUAGES, WATCHED,
+    };
 
     let named = "member-every-route";
     let (router, carried, _kept) = as_a_member(named).await;
@@ -591,7 +614,7 @@ async fn a_member_is_refused_every_route_that_is_not_theirs() {
 
     let mut walked: Vec<(&str, String)> = OFFERED
         .iter()
-        .filter(|read| ![REQUESTS, HELD, SUBTITLE_LANGUAGES].contains(read))
+        .filter(|read| ![REQUESTS, HELD, SUBTITLE_LANGUAGES, WATCHED].contains(read))
         .map(|read| ("GET", (*read).to_owned()))
         .collect();
     walked.extend(

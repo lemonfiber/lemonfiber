@@ -10,7 +10,6 @@
 //! path, so there is no parallel implementation to fall out of step.
 
 use crate::asking::run as asking;
-use crate::automations;
 use crate::autostart::run as autostart;
 use crate::backup::run as backup;
 use crate::bandwidth::run as bandwidth;
@@ -468,7 +467,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::News => Ok(Outcome::News(crate::news::run::news(ctx).await)),
         Command::Companion(asked) => crate::companion::asked(ctx, asked).await,
         Command::Stuck => trace::stuck(ctx).await.map(Outcome::Stuck),
-        Command::Automations(_) | Command::Watched(_) => automations::routed(ctx, command).await,
+        Command::Automations(asked) => crate::automations::asked(ctx, asked).await,
         Command::Boot => boot::booted(ctx).await.map(Outcome::Boot),
         Command::Watcher => watcher::watcher(ctx).await.map(Outcome::Watcher),
         Command::Copying => Ok(Outcome::Copying(crate::copying::run::now(ctx))),

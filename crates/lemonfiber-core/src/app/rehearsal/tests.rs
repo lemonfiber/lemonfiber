@@ -560,6 +560,12 @@ fn taught_to_report() -> Vec<Command> {
             member: "ana".to_owned(),
             code: crate::app::Shown("482913".to_owned()),
         }),
+        Command::Automations(crate::automations::Automating::Watched(
+            crate::automations::WatchedAction::Hide {
+                member: "ana".to_owned(),
+                hidden: true,
+            },
+        )),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },
         Command::Undo { run: None },

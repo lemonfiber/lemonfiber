@@ -272,10 +272,8 @@ pub enum Command {
     /// List the items whose downloads are stuck, each named so it links to its own
     /// trace — the landing point for "N items stuck".
     Stuck,
-    /// List the automations this stack runs, or show, run or prove one of them.
+    /// List the automations this stack runs, show, run or prove one, or a member's own history.
     Automations(crate::automations::Automating),
-    /// A member's own viewing history, read or hidden.
-    Watched(crate::automations::WatchedAction),
     /// Say when this machine last started, what the post-boot verification after it came
     /// to, and since when the stack has failed to come back.
     Boot,

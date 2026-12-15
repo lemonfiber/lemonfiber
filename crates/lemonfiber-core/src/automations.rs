@@ -10,7 +10,7 @@ use lemonfiber_contract::capabilities::quality::sync;
 use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::torrent::crossseed;
 
-use crate::app::{Command, Ctx, Outcome};
+use crate::app::{Ctx, Outcome};
 use crate::error::codes::{self, automation::NOT_RUN};
 use crate::error::{Code, Problem};
 use crate::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState, QualitySync};
@@ -124,33 +124,21 @@ fn refused(code: Code, automation: &str, why: String) -> Box<Problem> {
     )
 }
 
-/// What `asked` asks of the automations, as the outcome a dispatch answers: [`listed`], or
-/// one automation shown, run or proved.
+/// What `asked` asks of the automations, as the outcome a dispatch answers: [`listed`], one
+/// automation shown, run or proved, or a member's own viewing history.
 ///
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read, nothing fills the
-/// automation asked for, or what it was asked is refused.
-async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<Problem>> {
+/// automation asked for, what it was asked is refused, or the record of viewing cannot be
+/// read or written.
+pub(crate) async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<Problem>> {
     match asked {
         Automating::List => listed(ctx).await.map(Outcome::Automations),
         Automating::CrossSeed(action) => crossseeding::answered(ctx, action).await,
         Automating::Announce(action) => announcing::answered(ctx, action).await,
         Automating::PlaybackStats(action) => playback::answered(ctx, action).await,
-    }
-}
-
-/// What `command`, asking the automations or a member's own viewing history, comes to as
-/// the outcome a dispatch answers; anything else asked here is read as [`listed`].
-///
-/// # Errors
-///
-/// Where [`asked`] is refused, or the record of viewing cannot be read or written.
-pub(crate) async fn routed(ctx: &Ctx, command: Command) -> Result<Outcome, Box<Problem>> {
-    match command {
-        Command::Watched(watching) => watched(ctx, watching),
-        Command::Automations(automating) => asked(ctx, automating).await,
-        _ => listed(ctx).await.map(Outcome::Automations),
+        Automating::Watched(action) => watched(ctx, action),
     }
 }
 

@@ -20,8 +20,8 @@
 //! another's requests asks for.
 
 use lemonfiber_core::app::{
-    Command, Diagnosing, Doorway, MigrateAction, Shelf, SubtitlesAction, Viewing, WatchedAction,
-    Whom, Wishing,
+    Automating, Command, Diagnosing, Doorway, MigrateAction, Shelf, SubtitlesAction, Viewing,
+    WatchedAction, Whom, Wishing,
 };
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -99,10 +99,17 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
         Caller::Key(_) if matches!(command, Command::Notify(_) | Command::PushEndpoints(_)) => {
             Permitted::Nothing
         }
-        Caller::Machine | Caller::Operator if matches!(command, Command::Watched(_)) => {
+        Caller::Machine | Caller::Operator
+            if matches!(command, Command::Automations(Automating::Watched(_))) =>
+        {
             Permitted::Nothing
         }
-        Caller::Key(_) if matches!(command, Command::Watched(WatchedAction::Hide { .. })) => {
+        Caller::Key(_)
+            if matches!(
+                command,
+                Command::Automations(Automating::Watched(WatchedAction::Hide { .. }))
+            ) =>
+        {
             Permitted::Nothing
         }
         // A member's own session alone lets a device in on their account: the operator
@@ -132,7 +139,7 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
                 if matches!(
                     command,
                     Command::Settings(_)
-                        | Command::Watched(_)
+                        | Command::Automations(Automating::Watched(_))
                         | Command::PluginCatalogue
                         | Command::Stack
                         | Command::Settled
@@ -345,7 +352,9 @@ fn members(id: &str, command: &Command) -> Permitted {
         Command::Subtitles(SubtitlesAction::Languages) => {
             Permitted::This(Command::Subtitles(SubtitlesAction::Languages))
         }
-        Command::Watched(asked) => Permitted::This(Command::Watched(their_watched(id, asked))),
+        Command::Automations(Automating::Watched(asked)) => Permitted::This(Command::Automations(
+            Automating::Watched(their_watched(id, asked)),
+        )),
         Command::PushEndpoints(Pushing::Woken { name, id: wake, .. }) => {
             Permitted::This(Command::PushEndpoints(Pushing::Woken {
                 name: name.clone(),

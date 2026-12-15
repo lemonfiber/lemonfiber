@@ -30,11 +30,9 @@ pub(super) fn asked(read: &str, member: Option<String>) -> Command {
         CROSS_SEED => Automating::CrossSeed(CrossSeedAction::Show),
         ANNOUNCE => Automating::Announce(AnnounceAction::Show),
         PLAYBACK_STATS => Automating::PlaybackStats(PlaybackStatsAction::Show),
-        WATCHED => {
-            return Command::Watched(WatchedAction::Show {
-                member: member.unwrap_or_default(),
-            })
-        }
+        WATCHED => Automating::Watched(WatchedAction::Show {
+            member: member.unwrap_or_default(),
+        }),
         _ => Automating::List,
     })
 }

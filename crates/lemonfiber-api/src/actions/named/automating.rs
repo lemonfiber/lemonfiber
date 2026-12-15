@@ -39,12 +39,10 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     Ok(Command::Automations(match action {
         "playback-stats-backfill" => Automating::PlaybackStats(PlaybackStatsAction::Backfill),
         "playback-stats-prove" => Automating::PlaybackStats(PlaybackStatsAction::Prove),
-        "watched-hide" => {
-            return Ok(Command::Watched(WatchedAction::Hide {
-                member: String::new(),
-                hidden: given.hidden.ok_or_else(|| missing("hidden"))?,
-            }))
-        }
+        "watched-hide" => Automating::Watched(WatchedAction::Hide {
+            member: String::new(),
+            hidden: given.hidden.ok_or_else(|| missing("hidden"))?,
+        }),
         "cross-seed-search" => Automating::CrossSeed(CrossSeedAction::Search),
         "cross-seed-prove" => Automating::CrossSeed(CrossSeedAction::Prove),
         "announce-reload" => Automating::Announce(AnnounceAction::Reload),
