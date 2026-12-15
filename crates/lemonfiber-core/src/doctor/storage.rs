@@ -28,7 +28,7 @@ use super::{Category, Check, Finding, Verdict};
 use crate::config::storage::Export;
 use crate::error::{Problem, Remedy, State};
 use crate::platform::Environment;
-use crate::ports::filesystem::{FileSystem, Ownership, StorageFacts};
+use crate::ports::filesystem::{FileSystem, FsKind, Ownership, StorageFacts};
 use crate::project::overlay::Crowded;
 use crate::storage::{self, Linked};
 
@@ -146,17 +146,24 @@ impl StorageCheck {
         // one place both this check and setup ask it, so the two can never disagree
         // about what "can hardlink" means. What is left here is turning that one
         // answer into the findings a diagnosis reports.
-        let (mut findings, current) = match storage::test_link(self.filesystem.as_ref(), real).await
-        {
-            Linked::Unwritable { message } => (unwritable(&message), None),
-            // A location that used to link and now cannot is a regression, told from
-            // one that never could by what the last run recorded.
-            Linked::No => (
-                copying(&facts, self.remembered().await == Some(true)),
-                Some(false),
-            ),
-            Linked::Yes { links } => (linked(&facts, links), Some(true)),
-            Linked::Unconfirmed => (unconfirmed(), None),
+        let (mut findings, current) = if self.environment.crosses_into_windows(real) {
+            let facts = StorageFacts {
+                kind: FsKind::Wsl,
+                ..facts
+            };
+            (copying(&facts, false), None)
+        } else {
+            match storage::test_link(self.filesystem.as_ref(), real).await {
+                Linked::Unwritable { message } => (unwritable(&message), None),
+                // A location that used to link and now cannot is a regression, told from
+                // one that never could by what the last run recorded.
+                Linked::No => (
+                    copying(&facts, self.remembered().await == Some(true)),
+                    Some(false),
+                ),
+                Linked::Yes { links } => (linked(&facts, links), Some(true)),
+                Linked::Unconfirmed => (unconfirmed(), None),
+            }
         };
 
         // Only a working link is written down (inside `remember`), so a lost

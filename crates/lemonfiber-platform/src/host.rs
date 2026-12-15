@@ -11,6 +11,8 @@
 //! environments are reachable from one laptop because [`Environment::resolve`]
 //! is a pure function over inputs a test can supply.
 
+use std::path::Path;
+
 /// The name Docker Desktop gives the context it installs on Linux.
 const DESKTOP_CONTEXT: &str = "desktop-linux";
 
@@ -22,6 +24,13 @@ const ORBSTACK_CONTEXT: &str = "orbstack";
 
 /// Where under a home directory `OrbStack`'s own socket lives.
 const ORBSTACK_SOCKET: &str = "/.orbstack/";
+
+/// The shares Windows reaches a WSL2 distribution's own filesystem through, each followed by
+/// the distribution's name.
+const WSL_SHARES: [&str; 2] = [r"\\wsl$\", r"\\wsl.localhost\"];
+
+/// How Windows begins a share's path once it has resolved it, as this module compares it.
+const RESOLVED_SHARE: &str = r"\\?\unc\";
 
 /// The operating system this build targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -161,6 +170,31 @@ impl Environment {
     pub const fn resolves_host_gateway(self) -> bool {
         !matches!(self, Self::LinuxNative | Self::Unsupported)
     }
+
+    /// Whether a data root at `root` lies outside the WSL2 filesystem the engine runs in,
+    /// which on Windows is every path but one inside a WSL2 distribution's share.
+    #[must_use]
+    pub fn crosses_into_windows(self, root: &Path) -> bool {
+        self == Self::Windows && !inside_wsl(root)
+    }
+}
+
+/// Whether `root` is a WSL2 distribution's share, or a path beneath one.
+fn inside_wsl(root: &Path) -> bool {
+    let written = root
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
+    let resolved = written
+        .strip_prefix(RESOLVED_SHARE)
+        .map(|share| format!(r"\\{share}"));
+    let shared = resolved.unwrap_or(written);
+    WSL_SHARES.iter().any(|share| {
+        shared
+            .strip_prefix(share)
+            .and_then(|rest| rest.split('\\').next())
+            .is_some_and(|distribution| !distribution.is_empty())
+    })
 }
 
 #[cfg(test)]

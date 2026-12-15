@@ -159,7 +159,9 @@ impl StorageFacts {
 /// The filesystem types whose hardlink behaviour lemonfiber can speak to by name.
 ///
 /// Recognised from the type name the platform reports. The name explains a
-/// failure the probe found; it never stands in for the probe.
+/// failure the probe found; it never stands in for the probe, but on Windows a
+/// location outside the WSL2 filesystem is `Wsl` without one, because a probe there
+/// runs on the side of the boundary the services do not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FsKind {
     /// A local filesystem that links normally, carrying its name for display.
