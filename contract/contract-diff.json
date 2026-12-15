@@ -13,6 +13,7 @@
       "subtitle-flag",
       "subtitle-languages",
       "subtitles",
+      "upkeep",
       "viewing-history",
       "wake"
     ],
@@ -95,6 +96,7 @@
       "SyncDiff",
       "SyncState",
       "UnfoundSubtitle",
+      "UpkeepReport",
       "ViewingHistoryReport",
       "WakeReport",
       "WatchedPlay"
@@ -125,6 +127,7 @@
       "StackStanding",
       "StackUpdateReport",
       "SubstitutionReport",
+      "SupervisionReport",
       "UpInstallOffered",
       "Wired",
       "WizardReport"
@@ -159,6 +162,7 @@
       "playback-stats-backfill",
       "playback-stats-prove",
       "quality-sync",
+      "spoke",
       "subtitle-flag",
       "subtitles-fetch",
       "subtitles-prove",

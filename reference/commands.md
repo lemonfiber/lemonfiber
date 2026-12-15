@@ -34,6 +34,7 @@ Commands:
   doctor          Run the checks that prove the stack is doing what it should
   plugin          Install, update, remove and prove plugins, and read what one may declare
   watch           Guard the data location while forms run, stopping them if it disappears
+  upkeep          Learn what the line carries and look for a newer lemonfiber, every hour
   hosting         Say what this machine keeps running when no terminal is open
   trace           Follow one show or film across the services — "where is my show?"
   household       Show who is in the household, what each may watch and ask for, and what each asked for
@@ -139,6 +140,7 @@ Options:
 - [`lemonfiber doctor`](commands/doctor.md)
 - [`lemonfiber plugin`](commands/plugin.md)
 - [`lemonfiber watch`](commands/watch.md)
+- [`lemonfiber upkeep`](commands/upkeep.md)
 - [`lemonfiber hosting`](commands/hosting.md)
 - [`lemonfiber trace`](commands/trace.md)
 - [`lemonfiber household`](commands/household.md)

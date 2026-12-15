@@ -14,7 +14,7 @@
       "state": "unproven",
       "why": "its proof has not run"
     },
-    "rehearsed": false,
+    "rehearsed": true,
     "stale": false,
     "state": "unconfigured"
   },
