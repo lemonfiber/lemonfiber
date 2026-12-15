@@ -23280,7 +23280,7 @@
                 "type": "null"
               }
             ],
-            "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard is the one command with no ending of its own, so a rehearsal of it\ncannot be the command with its last step left out — it would hold until the\ndrive was pulled. What it answers with is this instead, and the fields above\nthen describe a watch that never began: nothing ended, and nothing was\nstopped. Absent on every watch that actually ran."
+            "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard has no ending of its own, so a rehearsal of it cannot be the command with\nits last step left out — it would hold until the drive was pulled. What it answers\nwith is this instead, and the fields above then describe a watch that never began:\nnothing ended, and nothing was stopped. Absent on every watch that actually ran."
           }
         },
         "required": [
@@ -25510,6 +25510,42 @@
         "required": [
           "confirmed",
           "media",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "UpkeepReport": {
+        "description": "What one wake came to.",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sharing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the line carried and how it is shared, where it could be read."
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
+            "type": "boolean"
+          },
+          "unread": {
+            "description": "Why the line could not be read, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "update": {
+            "$ref": "#/components/schemas/UpdateReport",
+            "description": "Where this copy of lemonfiber stands against the newest one known."
+          }
+        },
+        "required": [
+          "update",
           "rehearsed"
         ],
         "type": "object"
@@ -28117,6 +28153,9 @@
           },
           {
             "$ref": "#/components/schemas/kind-upgrade"
+          },
+          {
+            "$ref": "#/components/schemas/kind-upkeep"
           },
           {
             "$ref": "#/components/schemas/kind-version"
@@ -32921,6 +32960,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/UpgradeReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-upkeep": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/UpkeepReport",
             "description": "The payload."
           },
           "host": {

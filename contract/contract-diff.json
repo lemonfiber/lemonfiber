@@ -12,6 +12,7 @@
       "subtitle-flag",
       "subtitle-languages",
       "subtitles",
+      "upkeep",
       "wake"
     ],
     "removed": [],
@@ -86,6 +87,7 @@
       "SyncDiff",
       "SyncState",
       "UnfoundSubtitle",
+      "UpkeepReport",
       "WakeReport"
     ],
     "removed": [],
@@ -114,6 +116,7 @@
       "StackStanding",
       "StackUpdateReport",
       "SubstitutionReport",
+      "SupervisionReport",
       "UpInstallOffered",
       "Wired",
       "WizardReport"
