@@ -196,7 +196,7 @@ pub fn routes(app: Option<Source>, ctx: Arc<Ctx>) -> Router {
                 page_playing(app, asked, front_door.as_ref())
             },
         ))
-        .with_state((app, ctx))
+        .with_state((app, crate::actions::asked_of(&ctx, true)))
 }
 
 /// A response carrying words this surface wrote.

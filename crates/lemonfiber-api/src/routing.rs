@@ -152,6 +152,7 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
     pub fn with_state<S2>(self, state: S) -> Router<S2>
     where
         S: Rehearsable,
+        S2: Clone + Send + Sync + 'static,
     {
         let rehearsed = state.rehearsed();
         self.router

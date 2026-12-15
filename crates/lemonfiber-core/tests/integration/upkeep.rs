@@ -68,7 +68,7 @@ async fn a_rehearsed_wake_looks_once_and_keeps_nothing() {
     };
     assert!(rehearsed);
     assert_eq!(update.offered.as_deref(), Some("0.99.0"));
-    assert!(line.is_some() != unread.is_some());
+    assert_ne!(line.is_some(), unread.is_some());
     assert!(files.written().is_empty(), "{:?}", files.written());
 }
 
