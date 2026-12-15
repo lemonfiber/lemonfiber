@@ -505,9 +505,10 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 }
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over, seeded, and each of `substitutions` put in place once it is first
-/// seeded, seeded again and each one's adapters proved. Nothing where the household has no
-/// address to reach it at.
+/// it fetches over, its household tier published on this machine's loopback alone so no
+/// address the machine already listens on is asked for, seeded, and each of
+/// `substitutions` put in place once it is first seeded, seeded again and each one's
+/// adapters proved. Nothing where the household has no address to reach it at.
 ///
 /// # Panics
 ///
@@ -563,11 +564,15 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let addressed: Vec<String> =
-        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
-            .chain(settings.iter().copied())
-            .map(|(setting, value)| format!("{setting}={value}"))
-            .collect();
+    let loopback = std::net::Ipv4Addr::LOCALHOST.to_string();
+    let addressed: Vec<String> = [
+        (lemonfiber_manifest::container::LAN_HOST, household.as_str()),
+        (lemonfiber_core::config::LAN_BIND_KEY, loopback.as_str()),
+    ]
+    .into_iter()
+    .chain(settings.iter().copied())
+    .map(|(setting, value)| format!("{setting}={value}"))
+    .collect();
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
