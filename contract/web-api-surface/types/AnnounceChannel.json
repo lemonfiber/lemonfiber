@@ -2,7 +2,7 @@
   "fields": {
     "last_line": {
       "type": [
-        "integer|null/int64"
+        "anyOf(null,ref:Instant)"
       ],
       "required": false
     },
