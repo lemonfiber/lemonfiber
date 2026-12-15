@@ -11,6 +11,7 @@ use super::placing::on_host;
 use super::{answered as cross_seeded, state};
 use crate::app::{CrossSeedAction, Ctx, Outcome};
 use crate::error::codes::{automation, xseed};
+use crate::instant::Instant;
 use crate::model::{ClientStanding, CrossSeedReport, CrossSeedState, ProofState, Searched};
 use crate::ports::docker::Mounted;
 use crate::ports::service::{
@@ -167,7 +168,9 @@ async fn a_tool_never_proved_reads_unproven_however_well_its_pass_went() {
     assert_eq!(report.tool, TOOL);
     assert_eq!(report.client, ClientStanding::Accepted);
     assert_eq!(report.items.len(), 1);
-    assert!(report.pass.is_some_and(|pass| pass.ended == Some(2_000)));
+    assert!(report
+        .pass
+        .is_some_and(|pass| pass.ended == Some(Instant::from_seconds(2_000))));
 }
 
 #[tokio::test]
@@ -504,8 +507,8 @@ async fn every_way_the_proof_falls_short_is_kept_with_why() {
 
 #[test]
 fn a_proved_tool_reads_its_pass_and_its_credentials() {
-    let pass = |ended: Option<i64>, answered: IndexerAnswered| CrossSeedPass {
-        started: 1,
+    let pass = |ended: Option<Instant>, answered: IndexerAnswered| CrossSeedPass {
+        started: Instant::from_seconds(1),
         ended,
         dry_run: false,
         indexers: vec![CrossSeedIndexer {
@@ -533,7 +536,13 @@ fn a_proved_tool_reads_its_pass_and_its_credentials() {
         why: "timed out".to_owned(),
     };
     assert_eq!(
-        state(working, Some(&pass(Some(2), failed)), &[], &taken, &[]),
+        state(
+            working,
+            Some(&pass(Some(Instant::from_seconds(2)), failed)),
+            &[],
+            &taken,
+            &[]
+        ),
         CrossSeedState::Degraded
     );
     let refusing = [IndexerCredential {
@@ -549,7 +558,10 @@ fn a_proved_tool_reads_its_pass_and_its_credentials() {
     assert_eq!(
         state(
             working,
-            Some(&pass(Some(2), IndexerAnswered::Answered)),
+            Some(&pass(
+                Some(Instant::from_seconds(2)),
+                IndexerAnswered::Answered
+            )),
             &[],
             &taken,
             &[]

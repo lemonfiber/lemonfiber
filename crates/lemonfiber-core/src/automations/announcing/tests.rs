@@ -8,6 +8,7 @@ use super::super::fixtures::{answered, bare, down, installed, ready, unkeyed};
 use super::{answered as announced, kept, state, Kept, LONGEST_LINE};
 use crate::app::{AnnounceAction, Ctx, Outcome};
 use crate::error::codes::{announce, automation};
+use crate::instant::Instant;
 use crate::model::{AnnounceReport, AnnounceState, FilterRead, ProofState, Reloaded, Replayed};
 use crate::ports::service::{
     AnnounceChannel, AnnounceChannelState, AnnounceDestination, AnnounceFilter, CredentialTaken,
@@ -277,8 +278,8 @@ async fn a_filter_reads_silent_only_once_a_window_has_passed_since_it_loaded_or_
 async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
     let project = Scratch::new("announce-state");
     let ctx = machine(&project, Fake::by_path(Vec::new()));
-    let now = i64::try_from(ctx.seconds()).unwrap_or_default();
-    let channel = |state: AnnounceChannelState, last_line: Option<i64>| AnnounceChannel {
+    let now = Instant::from_seconds(ctx.seconds());
+    let channel = |state: AnnounceChannelState, last_line: Option<Instant>| AnnounceChannel {
         network: "irc".to_owned(),
         name: "#announce".to_owned(),
         tracker: "tracker".to_owned(),
@@ -337,7 +338,7 @@ async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
         state(
             &ctx,
             working,
-            &[channel(up, Some(now - 60))],
+            &[channel(up, Some(now.earlier(60)))],
             &[filter(false)],
             &[]
         ),
@@ -347,7 +348,7 @@ async fn a_proved_watcher_reads_its_channels_its_destinations_and_its_caps() {
         state(
             &ctx,
             working,
-            &[channel(up, Some(now - 7_200))],
+            &[channel(up, Some(now.earlier(7_200)))],
             &[filter(false)],
             &[]
         ),

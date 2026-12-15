@@ -4,12 +4,15 @@
   "type": "object",
   "properties": {
     "last_line": {
-      "description": "When it last delivered a line, in whole Unix seconds, or none.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "format": "int64"
+      "description": "When it last delivered a line, or none.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "name": {
       "description": "Its name.",

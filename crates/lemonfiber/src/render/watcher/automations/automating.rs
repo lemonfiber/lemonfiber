@@ -1,6 +1,7 @@
 //! Cross-seeding and announce-driven grabbing, as `lemonfiber cross-seed` and
 //! `lemonfiber announce` say them.
 
+use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, Reloaded,
     Replayed, Searched,
@@ -167,9 +168,9 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
     lines
 }
 
-/// An instant in whole Unix seconds, as a moment; the epoch where it is before it.
-fn at(seconds: i64) -> String {
-    moment(u64::try_from(seconds).unwrap_or_default())
+/// An instant, as a moment.
+fn at(when: Instant) -> String {
+    moment(when.seconds())
 }
 
 /// What one match was decided as, in words.

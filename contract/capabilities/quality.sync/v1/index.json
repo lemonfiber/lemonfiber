@@ -23,7 +23,7 @@
     },
     {
       "path": "quality.sync/v1/operations/intended.json",
-      "sha256": "c09ccf117f217f07b7a3859afc9a7004bb45f71bf642e567903e1d075c7e1bbf"
+      "sha256": "c57a4b150d418378aa5960a9285946d6364493ad7c8d45ca703ee0f78a1b681a"
     },
     {
       "path": "quality.sync/v1/holds.json",

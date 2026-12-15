@@ -20,7 +20,7 @@
     },
     "until": {
       "type": [
-        "integer/int64"
+        "ref:Instant"
       ],
       "required": true
     },

@@ -7,6 +7,7 @@ use lemonfiber_ports::service::{
     SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem,
     Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
 };
+use lemonfiber_ports::Instant;
 
 use super::Upstream;
 
@@ -138,7 +139,7 @@ pub fn providers() -> Vec<SubtitleProvider> {
         free(
             "yifysubtitles",
             SubtitleProviderState::RateLimited {
-                until: 1_796_300_000,
+                until: Instant::from_seconds(1_796_300_000),
             },
         ),
     ]

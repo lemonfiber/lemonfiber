@@ -1,3 +1,4 @@
+use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     FetchOutcome, ItemFetched, Proof, ProofState, SubtitleProviderRead, SubtitlesReport,
     SubtitlesState,
@@ -104,7 +105,7 @@ fn a_finder_is_said_with_its_providers_what_is_missing_and_what_each_fetch_came_
                 false,
                 false,
                 SubtitleProviderState::RateLimited {
-                    until: 1_795_563_600,
+                    until: Instant::from_seconds(1_795_563_600),
                 },
             ),
             provider(

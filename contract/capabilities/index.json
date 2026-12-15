@@ -94,7 +94,7 @@
       ],
       "openapi": "subtitles.fetch/v1/openapi.json",
       "operations": 11,
-      "sha256": "174913e61b3cb05618468c715d0ded99812bea3595c3ff729c928929e3f0681a"
+      "sha256": "906607edf76b386ab1cf0f96ff0f2b2f5c6801160f4eed3664a9d6f697eecce8"
     },
     {
       "capability": "request.intake",
@@ -154,7 +154,7 @@
       ],
       "openapi": "quality.sync/v1/openapi.json",
       "operations": 5,
-      "sha256": "7a6ee9f8d09e9e1fcc5aaae509fb2628fd3c50f87282c3914387455970d9bcf3"
+      "sha256": "2255a809bbbfcb4e928766b8d8aa08809320f5ffe346e423aa2f1ee6adfe8bfc"
     },
     {
       "capability": "dashboard.show",
@@ -238,7 +238,7 @@
       ],
       "openapi": "torrent.crossseed/v1/openapi.json",
       "operations": 8,
-      "sha256": "7b150aed27e8e6344a0af2bcda40c9298eb3979376d4e78c9d6a120a584ccf91"
+      "sha256": "35dfbba7922e3e89e55b5b2af0b7590ab1fa9d337675dc50610153743930a9c9"
     },
     {
       "capability": "release.announce",
@@ -250,7 +250,7 @@
       ],
       "openapi": "release.announce/v1/openapi.json",
       "operations": 9,
-      "sha256": "0718d41b21c52c7f3333fce1b739cc1cc0559b992ee70f936677b9b4892b4b43"
+      "sha256": "a2f7fdb519a8f558c763ff97029e4010d90cf858092395891ef4f05de8929344"
     },
     {
       "capability": "music.curate",

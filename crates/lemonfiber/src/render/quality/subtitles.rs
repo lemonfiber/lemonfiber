@@ -99,8 +99,7 @@ fn provider_state(state: &SubtitleProviderState) -> String {
     match state {
         SubtitleProviderState::Working => "working".to_owned(),
         SubtitleProviderState::RateLimited { until } => {
-            let at = u64::try_from(*until).unwrap_or_default();
-            format!("rate-limited until {}", moment(at))
+            format!("rate-limited until {}", moment(until.seconds()))
         }
         SubtitleProviderState::Unavailable { why } => format!("unavailable: {why}"),
         SubtitleProviderState::Refused { why } => format!("refused: {why}"),
