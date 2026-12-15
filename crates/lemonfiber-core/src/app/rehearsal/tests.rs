@@ -774,6 +774,23 @@ fn a_reading_says_it_is_no_rehearsals_report() {
     let read = reset.said_as_a_reading();
     assert!(matches!(read, crate::app::Outcome::Reset(ref report) if !report.rehearsed));
 
+    for rehearsed in [
+        crate::app::Outcome::Renewed(crate::screening::Renewed {
+            member: "a7f3".to_owned(),
+            lasts_until: "2026-12-25".to_owned(),
+            rehearsed: true,
+        }),
+        crate::app::Outcome::Upkeep(crate::app::upkeep::UpkeepReport {
+            line: None,
+            unread: None,
+            update: crate::model::UpdateReport::default(),
+            rehearsed: true,
+        }),
+    ] {
+        let read = rehearsed.clone().said_as_a_reading();
+        assert_ne!(read, rehearsed);
+        assert_eq!(read.said_as_a_rehearsal(), rehearsed);
+    }
     let glossary = crate::app::Outcome::Glossary(crate::glossary::vocabulary());
     assert_eq!(glossary.clone().said_as_a_reading(), glossary);
 }
