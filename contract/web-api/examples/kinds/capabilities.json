@@ -60,6 +60,7 @@
       "/api/actions/settings-clear": "available",
       "/api/actions/settings-set": "available",
       "/api/actions/space": "available",
+      "/api/actions/spoke": "unpermitted",
       "/api/actions/stop-seeding": "available",
       "/api/actions/subtitle-flag": "available",
       "/api/actions/subtitles-fetch": "available",

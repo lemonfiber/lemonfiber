@@ -9,7 +9,7 @@
       "why": "no subtitle finder watches a curator"
     },
     "providers": [],
-    "rehearsed": false,
+    "rehearsed": true,
     "state": "unconfigured"
   },
   "kind": "subtitles"

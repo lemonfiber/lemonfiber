@@ -206,6 +206,7 @@ fn over_the_stack() -> Vec<(&'static str, Command)> {
             }),
         ),
         ("watch", Command::Watch { forms: Vec::new() }),
+        ("upkeep", Command::Upkeep),
         ("stack", Command::Stack),
         ("settled", Command::Settled),
         (

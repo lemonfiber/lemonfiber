@@ -124,6 +124,20 @@ fn every_outcome_renders_and_every_outcome_renders_as_json() {
 }
 
 #[test]
+fn every_outcome_said_as_a_reading_says_it_is_no_rehearsal() {
+    for outcome in every_outcome() {
+        let read = outcome.said_as_a_rehearsal().said_as_a_reading();
+        let json = answer(&read, true).text();
+        let said: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+        assert_ne!(
+            said.pointer("/data/rehearsed"),
+            Some(&serde_json::Value::Bool(true)),
+            "{json}"
+        );
+    }
+}
+
+#[test]
 fn the_json_fallback_is_a_value_rather_than_an_unreachable_branch() {
     // Nothing can actually fail to serialise; the fallback exists so the line is
     // one a test can reach, and this is that test.

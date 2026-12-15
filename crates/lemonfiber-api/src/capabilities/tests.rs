@@ -115,8 +115,8 @@ fn every_request_the_surface_serves_is_a_capability_of_its_own() {
     assert!(declared.capabilities.contains_key("/api/actions/update"));
 }
 
-/// The operator may have everything the stack offers but letting a device in by its code,
-/// which is a member's own session's alone.
+/// The operator may have everything the stack offers but letting a device in by its code
+/// and renewing a grant to play, which are a member's own alone.
 #[test]
 fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
     let declared = declared(&reaching(None), &Caller::Operator);
@@ -126,7 +126,10 @@ fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
         .filter(|(_, standing)| **standing != Standing::Available)
         .map(|(path, _)| path.as_str())
         .collect();
-    assert_eq!(unpermitted, ["/api/actions/device-approve"]);
+    assert_eq!(
+        unpermitted,
+        ["/api/actions/device-approve", "/api/actions/spoke"]
+    );
     assert_eq!(
         declared.capabilities.get("/api/actions/device-approve"),
         Some(&Standing::Unpermitted)
@@ -196,6 +199,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/actions/notify-choose",
             "/api/actions/play",
             "/api/actions/push-woken",
+            "/api/actions/spoke",
             "/api/actions/subtitle-flag",
             "/api/actions/tune",
             "/api/actions/watched",

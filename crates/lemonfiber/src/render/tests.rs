@@ -84,6 +84,19 @@ fn every_outcome() -> Vec<Outcome> {
         note: None,
         rehearsed: false,
     }));
+    every.push(Outcome::Renewed(lemonfiber_core::screening::Renewed {
+        member: "ada".to_owned(),
+        lasts_until: "2026-12-25".to_owned(),
+        rehearsed: false,
+    }));
+    every.push(Outcome::Upkeep(
+        lemonfiber_core::app::upkeep::UpkeepReport {
+            line: None,
+            unread: Some("no stack is set up here".to_owned()),
+            update: lemonfiber_core::model::UpdateReport::default(),
+            rehearsed: false,
+        },
+    ));
     every.push(Outcome::PushKey(lemonfiber_core::push::PushKey {
         public_key: "BEl62iUY".to_owned(),
     }));

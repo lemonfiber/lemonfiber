@@ -169,12 +169,6 @@ fn dispatched() -> Vec<(Command, Kind)> {
             })),
             kind::NOTIFY_HEARD,
         ),
-        (
-            Command::Surface(Surfacing::Spoke {
-                member: "a7f3".to_owned(),
-            }),
-            kind::RENEWED,
-        ),
         (Command::Surface(Surfacing::Untune), kind::UNTUNED),
         (
             Command::Surface(Surfacing::Gather { now: false }),

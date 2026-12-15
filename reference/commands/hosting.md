@@ -8,7 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Say what this machine keeps running when no terminal is open.
 
-Two of this program's commands have to keep running to be worth anything — the guard on the data location, and the clock that closes requests nobody rules on — and both stop when the window they were started in closes. This is what hands them to the machine instead.
+The guard on the data location, the clock that closes requests nobody rules on and the hourly upkeep each stop when their window closes, and this hands them, with the start at every login, to the machine instead.
 
 Asked nothing it reports what stands between each of them and this machine: whether one is installed, whether the system is actually running it, where its words are written, and — on a platform this program cannot configure — what to do instead of it. Installed is not running, and the two are never reported as one thing.
 
@@ -55,11 +55,12 @@ Usage: lemonfiber hosting install [OPTIONS] <WHAT> [FORMS]...
 
 Arguments:
   <WHAT>
-          Which one: the guard on the data location, the clock on requests, or the start that brings the stack back after a restart
+          Which one: the guard on the data location, the clock on requests, the hourly upkeep, or the start that brings the stack back after a restart
 
           Possible values:
           - watch:    The guard on the data location
           - expiring: The clock that closes requests nobody has ruled on
+          - upkeep:   The hourly wake that learns the line and looks for a newer lemonfiber
           - boot:     The start that brings the stack back after this machine restarts
 
   [FORMS]...
@@ -104,6 +105,7 @@ Arguments:
           Possible values:
           - watch:    The guard on the data location
           - expiring: The clock that closes requests nobody has ruled on
+          - upkeep:   The hourly wake that learns the line and looks for a newer lemonfiber
           - boot:     The start that brings the stack back after this machine restarts
 
 Options:

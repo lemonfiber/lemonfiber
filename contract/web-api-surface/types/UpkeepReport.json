@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "line": {
+      "type": [
+        "anyOf(null,ref:Sharing)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "update": {
+      "type": [
+        "ref:UpdateReport"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

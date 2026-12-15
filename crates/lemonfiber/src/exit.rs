@@ -221,7 +221,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => for_a_member(outcome),
         Outcome::PushEndpoints(_) | Outcome::PushKey(_) | Outcome::Wake(_) => waking(outcome),
-        Outcome::Play(_) | Outcome::Approved(_) => on_a_device(outcome),
+        Outcome::Play(_) | Outcome::Approved(_) | Outcome::Renewed(_) => on_a_device(outcome),
         Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => device_keyed(outcome),
         Outcome::Upgrade(report) => upgrade_exit(report),
         // A reset run without an offer that found edits to revert only previewed them —
@@ -342,6 +342,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // failure: an availability check a script read as a non-zero result would be
         // this product making its own currency a precondition of running.
         | Outcome::SelfUpdate(_)
+        | Outcome::Upkeep(_)
         // An invitation was made or it was not; a refusal already comes back as a
         // problem, so there is nothing for a code to tell apart here.
         | Outcome::Invitation(_)
