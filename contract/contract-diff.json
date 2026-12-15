@@ -147,6 +147,7 @@
       "device-approve",
       "logs-export",
       "quality-sync",
+      "spoke",
       "subtitle-flag",
       "subtitles-fetch",
       "subtitles-prove"

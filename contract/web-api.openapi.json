@@ -37148,6 +37148,52 @@
         }
       }
     },
+    "/api/actions/spoke": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/stop-seeding": {
       "post": {
         "requestBody": {
@@ -39721,6 +39767,9 @@
                       "$ref": "#/components/schemas/kind-removal"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-renewed"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-repair"
                     },
                     {
@@ -39914,6 +39963,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-removal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-renewed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-repair"
@@ -40111,6 +40163,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-removal"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-renewed"
                     },
                     {
                       "$ref": "#/components/schemas/kind-repair"
