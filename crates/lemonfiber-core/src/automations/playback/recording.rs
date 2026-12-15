@@ -21,7 +21,7 @@ pub(super) const WAKE: Duration = Duration::from_secs(30);
 pub(super) const PAGE_PAUSE: Duration = Duration::from_secs(5);
 
 /// How many plays one page of a backfill asks for.
-const PAGE: u32 = 200;
+pub(super) const PAGE: u32 = 200;
 
 /// How many seconds of a pause count as watched.
 const PAUSE_COUNTED: u64 = 600;

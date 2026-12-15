@@ -23,7 +23,7 @@ const DAYS: &str = "days";
 const DAY_FILE: &str = "json";
 
 /// What the recorder keeps of itself.
-const RECORDER: &str = "recorder.json";
+pub(super) const RECORDER: &str = "recorder.json";
 
 /// The last proof.
 const PROVED: &str = "proved.json";

@@ -495,6 +495,14 @@ fn a_viewing_history_says_what_was_watched_when_and_how_far_or_why_none_is_said(
         }))
         .text()
     };
+    let begun = super::watching(&Outcome::ViewingHistory(ViewingHistoryReport {
+        state: HistoryState::Kept,
+        begins: Some(Instant::from_seconds(0)),
+        plays: Vec::new(),
+        rehearsed: false,
+    }))
+    .text();
+    assert!(begun.starts_with("The history begins "), "{begun}");
     let film = WatchedPlay {
         title: "Heat".to_owned(),
         series: None,
@@ -505,6 +513,32 @@ fn a_viewing_history_says_what_was_watched_when_and_how_far_or_why_none_is_said(
     };
     assert!(history(HistoryState::Kept, vec![film.clone()]).contains("Heat, "));
     assert!(history(HistoryState::Kept, vec![film.clone()]).contains("how far is not known"));
+    let episode = WatchedPlay {
+        title: "Pilot".to_owned(),
+        series: Some("Spring Tide".to_owned()),
+        episode: Some(lemonfiber_core::ports::service::EpisodeNumbers {
+            season: 2,
+            number: 5,
+        }),
+        medium: Medium::Episode,
+        completion: Completion::Finished,
+        ..film.clone()
+    };
+    let unnumbered = WatchedPlay {
+        episode: None,
+        completion: Completion::Partly { percent: 40 },
+        ..episode.clone()
+    };
+    let said = history(HistoryState::Kept, vec![episode, unnumbered]);
+    assert!(said.contains("Spring Tide S02E05 Pilot, "), "{said}");
+    assert!(said.contains(", finished"), "{said}");
+    assert!(said.contains("Spring Tide: Pilot, "), "{said}");
+    assert!(said.contains(", 40% through"), "{said}");
+    assert!(super::watching(&Outcome::Playing(
+        lemonfiber_core::model::PlayingReport::default()
+    ))
+    .text()
+    .is_empty());
     assert_eq!(
         history(HistoryState::Kept, Vec::new()),
         "Nothing watched yet."

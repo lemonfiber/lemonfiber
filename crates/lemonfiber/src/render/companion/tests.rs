@@ -4,7 +4,7 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_core::notify::events::Heard;
 use lemonfiber_core::screening::{Renewed, Untuned};
 
-use super::{certificate, pairing};
+use super::{certificate, paired, pairing};
 use crate::render::fixtures::drawn_under;
 
 /// When the material in these tests stops being good.
@@ -187,4 +187,17 @@ fn what_the_surface_answers_itself_is_said_in_a_line() {
     };
     assert!(closed(1).contains("1 live stream closed"));
     assert!(closed(2).contains("2 live streams closed"));
+}
+
+#[test]
+fn pairing_or_a_certificate_is_drawn_and_nothing_else() {
+    assert_eq!(
+        paired(&Outcome::Pairing(made(None))).text(),
+        pairing(&made(None)).text()
+    );
+    assert!(paired(&Outcome::Playing(
+        lemonfiber_core::model::PlayingReport::default()
+    ))
+    .text()
+    .is_empty());
 }

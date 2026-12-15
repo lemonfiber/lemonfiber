@@ -754,3 +754,20 @@ async fn a_moved_setting_names_the_default_it_falls_back_to() {
         .collect();
     assert_eq!(kept, vec![Some(declared.clone()), Some(declared)]);
 }
+
+#[tokio::test]
+async fn turning_members_history_off_is_recorded_and_lets_go_of_what_was_kept_under_them() {
+    let machine = machine("member-history", running(&[]));
+    let off = agreed(
+        &machine.ctx,
+        crate::settings::own::MEMBER_HISTORY,
+        Some("off"),
+    )
+    .await;
+
+    assert!(off.is_ok(), "{off:?}");
+    assert_eq!(
+        recorded(&machine, crate::settings::own::MEMBER_HISTORY).as_deref(),
+        Some("off")
+    );
+}

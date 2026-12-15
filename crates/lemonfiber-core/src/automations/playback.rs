@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use futures_util::future::OptionFuture;
 use lemonfiber_contract::capabilities::media::serve;
 
 use super::kept;
@@ -63,16 +64,14 @@ pub(crate) fn runs(fillers: &crate::wiring::Fillers) -> bool {
 /// Whether this stack runs playback statistics, and the media server asked over
 /// `media.serve` where it does and can be asked.
 async fn reached(ctx: &Ctx) -> (bool, Option<Arc<dyn serve::Fills>>) {
-    let Some((_, _, fillers)) = crate::seed::run::read_managed(ctx).ok() else {
-        return (false, None);
-    };
-    if !runs(&fillers) {
+    if !crate::seed::run::settled_fillers(ctx).is_some_and(|fillers| runs(&fillers)) {
         return (false, None);
     }
-    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-        return (true, None);
-    };
-    (true, crate::app::targets::serving(ctx, &manifest).await)
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let serving = manifest
+        .as_ref()
+        .map(|manifest| crate::app::targets::serving(ctx, manifest));
+    (true, OptionFuture::from(serving).await.flatten())
 }
 
 /// Answer a playback-stats command.
@@ -108,32 +107,50 @@ pub(crate) async fn answered(
     report(ctx, runs).await.map(Outcome::PlaybackStats)
 }
 
-/// Record for as long as the command runs: a wake every [`recording::WAKE`], the media
-/// server asked again at each, and between wakes a page of the backfill every
-/// [`recording::PAGE_PAUSE`] while one is wanted.
+/// Record for as long as the command runs: a wake every [`recording::WAKE`].
 ///
 /// # Errors
 ///
 /// Where the record cannot be read or written.
 async fn recorded(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let mut last = None;
     loop {
+        rested(last).await;
         let began = tokio::time::Instant::now();
-        match reached(ctx).await {
-            (_, Some(server)) => {
-                recording::woke(ctx, server.as_ref()).await?;
-                while began.elapsed() + recording::PAGE_PAUSE < recording::WAKE
-                    && recording::paged(ctx, server.as_ref()).await?
-                {
-                    tokio::time::sleep(recording::PAGE_PAUSE).await;
-                }
-            }
-            (true, None) => recording::unheard(ctx)?,
-            (false, None) => {}
-        }
-        crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::PLAYBACK)
-            .await;
+        last = Some(began);
+        woken(ctx, began).await?;
+    }
+}
+
+/// Wait out what is left of a [`recording::WAKE`] since the wake that began at `last`; not at
+/// all before the first.
+async fn rested(last: Option<tokio::time::Instant>) {
+    if let Some(began) = last {
         tokio::time::sleep(recording::WAKE.saturating_sub(began.elapsed())).await;
     }
+}
+
+/// One wake that began at `began`: the media server asked again, and a page of the backfill
+/// every [`recording::PAGE_PAUSE`] while one is wanted and the wake has time left.
+///
+/// # Errors
+///
+/// Where the record cannot be read or written.
+async fn woken(ctx: &Ctx, began: tokio::time::Instant) -> Result<(), Box<Problem>> {
+    match reached(ctx).await {
+        (_, Some(server)) => {
+            recording::woke(ctx, server.as_ref()).await?;
+            while began.elapsed() + recording::PAGE_PAUSE < recording::WAKE
+                && recording::paged(ctx, server.as_ref()).await?
+            {
+                tokio::time::sleep(recording::PAGE_PAUSE).await;
+            }
+        }
+        (true, None) => recording::unheard(ctx)?,
+        (false, None) => {}
+    }
+    crate::app::watcher::checking::checked_in(ctx, crate::app::watcher::covering::PLAYBACK).await;
+    Ok(())
 }
 
 /// Playback statistics as they stand.

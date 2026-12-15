@@ -320,3 +320,5 @@ async fn a_backfill_files_what_the_server_reported_before_the_recorder_listened_
     let day = record::day(&ctx, reported.day().unwrap_or_else(|| ctx.today())).unwrap_or_default();
     assert_eq!(day.totals.plays, 1);
 }
+
+mod reaching;
