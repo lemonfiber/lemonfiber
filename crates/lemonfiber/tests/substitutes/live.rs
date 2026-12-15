@@ -564,18 +564,24 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
-    let loopback = std::net::Ipv4Addr::LOCALHOST.to_string();
-    let addressed: Vec<String> = [
-        (lemonfiber_manifest::container::LAN_HOST, household.as_str()),
-        (lemonfiber_core::config::LAN_BIND_KEY, loopback.as_str()),
-    ]
-    .into_iter()
-    .chain(settings.iter().copied())
-    .map(|(setting, value)| format!("{setting}={value}"))
-    .collect();
+    let addressed: Vec<String> =
+        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
+            .chain(settings.iter().copied())
+            .map(|(setting, value)| format!("{setting}={value}"))
+            .collect();
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
+    let loopback = std::net::Ipv4Addr::LOCALHOST.to_string();
+    step(
+        &core.agreed(&[
+            "config",
+            "set",
+            lemonfiber_core::config::LAN_BIND_KEY,
+            &loopback,
+        ]),
+        "the household tier on loopback",
+    );
     let mut up = vec!["up"];
     up.extend(forms);
     let started = core.approved_installs(&up);

@@ -12,26 +12,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        runner: [1, 2]
     steps:
-      - name: What holds 443
+      - name: Something of the runner's listens on 127.0.0.2:443
         run: |
-          held="$(sudo ss -ltnpH 'sport = :443')"
-          if [ -n "${held}" ]; then
-            echo "::notice title=443 held::${held}"
+          sudo nohup python3 -c "import socket, time; s = socket.socket(); s.bind(('127.0.0.2', 443)); s.listen(); time.sleep(600)" >/dev/null 2>&1 &
+          for _ in $(seq 1 20); do
+            held="$(sudo ss -ltnpH 'src 127.0.0.2:443')"
+            if [ -n "${held}" ]; then
+              echo "${held}"
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
+      - name: The household tier on every address cannot bind beside it
+        run: |
+          if docker run -d --name everywhere -p 0.0.0.0:443:80 nginx:alpine; then
+            echo "::error title=0.0.0.0:443 published beside 127.0.0.2:443::"
+            exit 1
           fi
-      - name: The household tier on loopback publishes 443 beside it
+          docker rm -fv everywhere || true
+      - name: The household tier on loopback binds beside it and answers
         run: |
           docker run -d --name loopback -p 127.0.0.1:443:80 nginx:alpine
           curl --fail --silent --show-error --max-time 30 --retry 15 --retry-delay 1 --retry-all-errors --output /dev/null http://127.0.0.1:443/
+          sudo ss -ltnpH 'sport = :443'
           docker rm -fv loopback
-      - name: The household tier on every address, as it was
-        run: |
-          if docker run -d --name everywhere -p 0.0.0.0:443:80 nginx:alpine; then
-            echo "::notice title=0.0.0.0:443 published::"
-          else
-            echo "::notice title=0.0.0.0:443 refused::"
-          fi
-          docker rm -fv everywhere || true
-          sudo ss -ltnpH 'sport = :443' || true
-          curl --fail --silent --show-error --max-time 30 --output /dev/null https://api.github.com/zen
