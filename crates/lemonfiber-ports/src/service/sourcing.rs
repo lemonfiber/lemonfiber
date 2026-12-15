@@ -45,13 +45,14 @@ pub trait Sourcing: Send + Sync {
     async fn torznab(&self) -> Result<TorznabApi, Failure>;
 }
 
-/// A Torznab indexer handed to the indexer search, added or brought to what it is given.
+/// A Torznab indexer handed to the indexer search, added under its tag or brought to what it
+/// is given where the one held by its name carries that tag.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TorznabIndexer {
     /// Whether it changes nothing, answering what it would change.
     pub dry_run: bool,
-    /// The indexer, named as its source names itself.
+    /// The indexer, named by the core.
     pub name: String,
     /// The whole Torznab API, on the stack's network.
     pub url: String,
@@ -59,6 +60,8 @@ pub struct TorznabIndexer {
     pub api_key: String,
     /// Each Torznab category it serves, by number.
     pub categories: Vec<u32>,
+    /// The tag the core owns, which it adds the indexer under and knows its own by.
+    pub tag: String,
 }
 
 impl std::fmt::Debug for TorznabIndexer {
@@ -69,6 +72,7 @@ impl std::fmt::Debug for TorznabIndexer {
             .field("name", &self.name)
             .field("url", &self.url)
             .field("categories", &self.categories)
+            .field("tag", &self.tag)
             .finish_non_exhaustive()
     }
 }
@@ -81,16 +85,20 @@ impl std::fmt::Debug for TorznabIndexer {
 pub enum IndexerAdded {
     /// It held none by that name, and holds it now.
     Added,
-    /// It held one by that name, brought to what it was given.
+    /// It held one by that name under the tag, brought to what it was given.
     Changed,
-    /// It held one by that name as it was given.
+    /// It held one by that name under the tag, as it was given.
     Unchanged,
+    /// It holds one by that name without the tag, which the core did not add and which is
+    /// left as it is.
+    Untagged,
 }
 
 /// The Torznab indexers an indexer search is handed.
 #[async_trait]
 pub trait AddsIndexers: Send + Sync {
-    /// Add `indexer`, or bring the Torznab indexer it holds by that name to it, changing
+    /// Add `indexer` under its tag, or bring the Torznab indexer it holds by that name to it
+    /// where that one carries the tag, leaving one without the tag as it is, and changing
     /// nothing where `indexer.dry_run` says so.
     ///
     /// # Errors

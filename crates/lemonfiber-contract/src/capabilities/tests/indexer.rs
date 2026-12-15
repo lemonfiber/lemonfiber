@@ -40,10 +40,11 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
     };
     let source = TorznabIndexer {
         dry_run: false,
-        name: "trackarr".to_owned(),
+        name: "lemonfiber: Trackarr".to_owned(),
         url: "http://source:3000/api/torznab".to_owned(),
         api_key: "source-key".to_owned(),
         categories: vec![2000],
+        tag: "lemonfiber-source".to_owned(),
     };
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_500_000);
     vec![

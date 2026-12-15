@@ -23,6 +23,7 @@ fn an_indexer_written_for_a_reader_withholds_its_key() {
         url: "http://trackarr:3000/api/torznab".to_owned(),
         api_key: "the-sources-own-key".to_owned(),
         categories: vec![5000],
+        tag: "lemonfiber-source".to_owned(),
     };
     let written = format!("{indexer:?}");
     assert!(!written.contains("the-sources-own-key"), "{written}");
@@ -35,9 +36,13 @@ fn what_adding_came_to_is_written_as_the_contract_names_it() {
         IndexerAdded::Added,
         IndexerAdded::Changed,
         IndexerAdded::Unchanged,
+        IndexerAdded::Untagged,
     ]
     .iter()
     .map(|added| serde_json::to_string(added).unwrap_or_default())
     .collect();
-    assert_eq!(written, ["\"added\"", "\"changed\"", "\"unchanged\""]);
+    assert_eq!(
+        written,
+        ["\"added\"", "\"changed\"", "\"unchanged\"", "\"untagged\""]
+    );
 }

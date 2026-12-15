@@ -8,7 +8,7 @@
             "$defs": {
               "TorznabIndexer": {
                 "additionalProperties": false,
-                "description": "A Torznab indexer handed to the indexer search, added or brought to what it is given.",
+                "description": "A Torznab indexer handed to the indexer search, added under its tag or brought to what it\nis given where the one held by its name carries that tag.",
                 "properties": {
                   "api_key": {
                     "description": "The key the API takes.",
@@ -28,7 +28,11 @@
                     "type": "boolean"
                   },
                   "name": {
-                    "description": "The indexer, named as its source names itself.",
+                    "description": "The indexer, named by the core.",
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "The tag the core owns, which it adds the indexer under and knows its own by.",
                     "type": "string"
                   },
                   "url": {
@@ -41,7 +45,8 @@
                   "name",
                   "url",
                   "api_key",
-                  "categories"
+                  "categories",
+                  "tag"
                 ],
                 "type": "object"
               }
@@ -80,12 +85,17 @@
                 },
                 {
                   "const": "changed",
-                  "description": "It held one by that name, brought to what it was given.",
+                  "description": "It held one by that name under the tag, brought to what it was given.",
                   "type": "string"
                 },
                 {
                   "const": "unchanged",
-                  "description": "It held one by that name as it was given.",
+                  "description": "It held one by that name under the tag, as it was given.",
+                  "type": "string"
+                },
+                {
+                  "const": "untagged",
+                  "description": "It holds one by that name without the tag, which the core did not add and which is\nleft as it is.",
                   "type": "string"
                 }
               ],

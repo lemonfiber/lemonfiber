@@ -63,6 +63,10 @@ const SOLVER_PROTOCOL: &str = "flaresolverr";
 /// carrying it through the solver.
 pub const SOLVER_TAG: &str = "lemonfiber-solver";
 
+/// The tag the core adds an indexer source's Torznab indexer under, which tells the indexer
+/// search the core added it.
+pub const SOURCE_TAG: &str = "lemonfiber-source";
+
 /// The most a solved page may carry, in bytes.
 const PAGE_ANSWER: usize = 8 * crate::client::LARGEST;
 
@@ -127,6 +131,7 @@ fn source_indexer() -> TorznabIndexer {
         url: SOURCE_URL.to_owned(),
         api_key: Placeholder::Minted.written(),
         categories: vec![SOURCE_CATEGORY],
+        tag: SOURCE_TAG.to_owned(),
     }
 }
 
@@ -205,8 +210,8 @@ crate::contract! {
             fn feeds() -> Vec<TorznabFeed> where since = 2, asks = Asked {};
         }
         impl AddsIndexers {
-            /// Add a Torznab indexer, or bring the one it holds by that name to what it is
-            /// given.
+            /// Add a Torznab indexer under its tag, or bring the one it holds by that name
+            /// under the tag to what it is given, leaving one without the tag as it is.
             fn add_indexer(refer indexer: &TorznabIndexer as TorznabIndexer) -> IndexerAdded where since = 3, asks = Asked { indexer: source_indexer() };
         }
     }

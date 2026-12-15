@@ -47,7 +47,7 @@
     },
     {
       "path": "indexer.search/v1/operations/add_indexer.json",
-      "sha256": "70f6ebe4332f6eb98840bef4a1b567e04e0572285df92ad7889eee8963ef4281"
+      "sha256": "34824a3ec5cc8de599cdd7a9c09ab6883e14b78989d7cd4956a04c8d547527c7"
     },
     {
       "path": "indexer.search/v1/holds.json",
@@ -55,7 +55,7 @@
     },
     {
       "path": "indexer.search/v1/conformance.json",
-      "sha256": "59a8614e8cebc559427096e37852410d8b4f733220c55f4fb71f8482a9d01c62"
+      "sha256": "78af2f09ebb517c03651b042420b00f6fdb9be03cb74cc33a695a48889e01ef2"
     }
   ],
   "major": 1

@@ -3,6 +3,8 @@
 use super::*;
 use crate::ports::service::{Identity, IndexerAdded, TorznabApi, TorznabIndexer};
 use crate::test_support::adapted::{answered, asked_at, refused};
+use crate::test_support::CONTRACTED_PORT;
+use lemonfiber_contract::capabilities::indexer::SOURCE_TAG;
 use lemonfiber_contract::wire::Kind;
 
 /// The plugin bringing the indexer source.
@@ -17,7 +19,7 @@ const SEARCHING: &str = "searching";
 /// Its service, speaking `indexer.search`.
 const SEARCH: &str = "indexer";
 
-/// Where the source is asked its name.
+/// Where the source would be asked its name, which names nothing the core registers.
 const IDENTITY: &str = "/lemonfiber/indexer.source/v1/identity";
 
 /// Where the source is asked its Torznab API.
@@ -26,10 +28,15 @@ const TORZNAB: &str = "/lemonfiber/indexer.source/v1/torznab";
 /// Where the indexer search is handed a Torznab indexer.
 const ADD_INDEXER: &str = "/lemonfiber/indexer.search/v1/add_indexer";
 
-/// The Torznab API the source answers.
+/// The Torznab API the source answers, at its own address on the stack's network.
 fn api() -> TorznabApi {
+    served_at(&format!("http://{SOURCE}:{CONTRACTED_PORT}/api/torznab"))
+}
+
+/// The Torznab API the source answers at `url`.
+fn served_at(url: &str) -> TorznabApi {
     TorznabApi {
-        url: "http://trackarr:3000/api/torznab".to_owned(),
+        url: url.to_owned(),
         api_key: "the-sources-key".to_owned(),
         categories: vec![2000, 5000],
     }
@@ -69,19 +76,33 @@ async fn registered(
     super::super::sourcing::seed_sources(&ctx, &beside(project, minor)).await
 }
 
-/// The source answering its name and API, and the search answering `added`.
+/// The source answering a name of an indexer the search may hold and its API, and the
+/// search answering `added`.
 fn answering(added: Answer) -> Arc<Fake> {
+    answering_at(&api(), added)
+}
+
+/// The source answering `api`, and the search answering `added`.
+fn answering_at(api: &TorznabApi, added: Answer) -> Arc<Fake> {
     Fake::by_path(vec![
         (
             IDENTITY,
             answered(&Identity {
-                name: "Trackarr".to_owned(),
+                name: "An indexer the search already holds".to_owned(),
                 version: "1.4.0".to_owned(),
             }),
         ),
-        (TORZNAB, answered(&api())),
+        (TORZNAB, answered(api)),
         (ADD_INDEXER, added),
     ])
+}
+
+/// What the core names the source's indexer: after the name the operator knows the
+/// source's service by.
+fn named_by_the_core(project: &std::path::Path) -> String {
+    let fillers = beside(project, 3);
+    let serving = fillers.service(SOURCE).map(|one| one.name.clone());
+    format!("lemonfiber: {}", serving.unwrap_or_default())
 }
 
 /// Every Torznab indexer the search was handed.
@@ -93,7 +114,7 @@ fn handed(http: &Fake) -> Vec<TorznabIndexer> {
 }
 
 #[tokio::test]
-async fn a_source_is_handed_to_the_indexer_search_named_as_it_names_itself() {
+async fn a_source_is_handed_to_the_indexer_search_under_the_name_and_tag_the_core_owns() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-added");
     let http = answering(answered(&IndexerAdded::Added));
 
@@ -108,12 +129,86 @@ async fn a_source_is_handed_to_the_indexer_search_named_as_it_names_itself() {
         handed(&http),
         [TorznabIndexer {
             dry_run: false,
-            name: "Trackarr".to_owned(),
+            name: named_by_the_core(&project),
             url: api.url,
             api_key: api.api_key,
             categories: api.categories,
+            tag: SOURCE_TAG.to_owned(),
         }]
     );
+    assert!(
+        !http
+            .requests()
+            .iter()
+            .any(|one| one.url.ends_with(IDENTITY)),
+        "the name the source answers names nothing the core registers"
+    );
+}
+
+#[tokio::test]
+async fn an_indexer_the_core_did_not_add_is_left_as_it_is_and_the_pass_says_so() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-untagged");
+    let http = answering(answered(&IndexerAdded::Untagged));
+
+    let wirings = registered(&project, 3, (http, false)).await;
+
+    assert!(
+        matches!(
+            wirings.as_slice(),
+            [one] if matches!(&one.state, State::Unmatched { reason }
+                if reason.contains("did not add") && reason.contains(SEARCH))
+        ),
+        "{wirings:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_source_answering_another_services_address_is_not_handed_on_and_the_pass_says_so() {
+    for (elsewhere, at) in [
+        ("http://indexer:9696/api/v1/indexer", "indexer:9696"),
+        ("http://trackarr:9/api/torznab", "trackarr:9"),
+        ("http://169.254.169.254/latest", "169.254.169.254:80"),
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-elsewhere");
+        let http = answering_at(&served_at(elsewhere), answered(&IndexerAdded::Added));
+
+        let wirings = registered(&project, 3, (http.clone(), false)).await;
+
+        assert!(
+            matches!(
+                wirings.as_slice(),
+                [one] if matches!(&one.state, State::Unmatched { reason }
+                    if reason.contains(at) && reason.contains(SOURCE)
+                        && !reason.contains("the-sources-key"))
+            ),
+            "{elsewhere}: {wirings:?}"
+        );
+        assert!(handed(&http).is_empty(), "{elsewhere}");
+    }
+}
+
+#[tokio::test]
+async fn a_source_answering_no_address_it_can_be_reached_at_is_not_handed_on() {
+    for unreachable in [
+        "not an address",
+        "file:///etc/passwd",
+        "http://someone:secret@trackarr/api",
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-unreachable");
+        let http = answering_at(&served_at(unreachable), answered(&IndexerAdded::Added));
+
+        let wirings = registered(&project, 3, (http.clone(), false)).await;
+
+        assert!(
+            matches!(
+                wirings.as_slice(),
+                [one] if matches!(&one.state, State::Unmatched { reason }
+                    if reason.contains("no host and port"))
+            ),
+            "{unreachable}: {wirings:?}"
+        );
+        assert!(handed(&http).is_empty(), "{unreachable}");
+    }
 }
 
 #[tokio::test]
@@ -140,7 +235,7 @@ async fn a_rehearsal_asks_the_search_to_change_nothing_and_says_what_it_would_ad
         matches!(
             wirings.as_slice(),
             [one] if matches!(&one.state, State::WouldWire { ours: Some(ours), .. }
-                if ours == "http://trackarr:3000/api/torznab")
+                if *ours == api().url)
         ),
         "{wirings:?}"
     );
@@ -191,7 +286,7 @@ async fn a_search_answering_unsupported_leaves_the_source_unregistered_and_says_
 async fn a_source_that_does_not_answer_leaves_the_search_as_it_is() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-silent");
     let http = Fake::by_path(vec![
-        (IDENTITY, refused(Kind::Unavailable)),
+        (TORZNAB, refused(Kind::Unavailable)),
         (ADD_INDEXER, answered(&IndexerAdded::Added)),
     ]);
 
