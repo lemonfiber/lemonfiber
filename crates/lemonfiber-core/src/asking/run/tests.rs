@@ -128,7 +128,7 @@ fn answering(tag: &str, broken: Vec<(&'static str, Answer)>) -> Ctx {
                     days: Some(7),
                 },
                 television: Left {
-                    limit: None,
+                    limit: Some(5),
                     used: 0,
                     days: Some(7),
                 },

@@ -161,18 +161,31 @@ async fn kept_as_they_were(
         let Ok(headroom) = access.requests.left(&held.id).await else {
             continue;
         };
-        if keeps_their_own(&theirs(held.approves_own, headroom), before, wanted) {
+        if keeps_their_own(held.approves_own, &headroom, before, wanted) {
             kept.push(kept_line(&account.name));
         }
     }
     kept
 }
 
-/// Whether a member under `arrangement` keeps an arrangement of their own when the
-/// household's setting goes from `before` to `wanted`: neither the setting they would be
-/// following nor the one chosen.
-fn keeps_their_own(arrangement: &Asking, before: &Asking, wanted: &Asking) -> bool {
-    arrangement != before && arrangement != wanted
+/// Whether a member approving their own as `approves_own` and held to `headroom` keeps an
+/// arrangement of their own when the household's setting goes from `before` to `wanted`:
+/// under neither the setting they would be following nor the one chosen.
+fn keeps_their_own(
+    approves_own: bool,
+    headroom: &Headroom,
+    before: &Asking,
+    wanted: &Asking,
+) -> bool {
+    !under(approves_own, headroom, before) && !under(approves_own, headroom, wanted)
+}
+
+/// Whether a member approving their own as `approves_own` and held to `headroom` is under
+/// `setting`: approving as it does, and held to its quota for films and for series alike.
+fn under(approves_own: bool, headroom: &Headroom, setting: &Asking) -> bool {
+    approves_own == setting.approves_own
+        && held(&headroom.films) == setting.quota
+        && held(&headroom.television) == setting.quota
 }
 
 /// The line naming `name` as keeping their own arrangement, with the command that
@@ -237,15 +250,17 @@ async fn one_person(
 /// is set is the one read back — the same reading the whole-household setting gets,
 /// and for the same reason: both halves are written together.
 fn theirs(approves_own: bool, headroom: Headroom) -> Asking {
-    let held = |left: crate::ports::service::Left| {
-        left.limit
-            .zip(left.days)
-            .map(|(requests, days)| Quota { requests, days })
-    };
     Asking {
         approves_own,
-        quota: held(headroom.films).or_else(|| held(headroom.television)),
+        quota: held(&headroom.films).or_else(|| held(&headroom.television)),
     }
+}
+
+/// The quota one half of a member's counts holds them to, where it holds one.
+fn held(left: &crate::ports::service::Left) -> Option<Quota> {
+    left.limit
+        .zip(left.days)
+        .map(|(requests, days)| Quota { requests, days })
 }
 
 /// The member the name was meant for, matched the forgiving way a name is typed.

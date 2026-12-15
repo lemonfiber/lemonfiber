@@ -105,7 +105,7 @@ async fn a_member_under_the_household_follows_the_choice_and_is_not_named() {
     .await
     .unwrap_or_default();
 
-    assert!(report.noted.first().is_some(), "{:?}", report.noted);
+    assert!(!report.noted.is_empty(), "{:?}", report.noted);
     assert!(
         !report.noted.contains(&kept_line("Alex")),
         "{:?}",
@@ -113,23 +113,36 @@ async fn a_member_under_the_household_follows_the_choice_and_is_not_named() {
     );
 }
 
-/// A member keeps their own only where it is neither the household's setting as it was
-/// nor the one chosen.
+/// A member keeps their own only where they are under neither the household's setting as
+/// it was nor the one chosen, for films and for series alike.
 #[test]
-fn a_member_keeps_their_own_only_where_it_is_neither_the_old_setting_nor_the_new() {
+fn a_member_keeps_their_own_only_where_under_neither_the_old_setting_nor_the_new() {
+    let counted = |limit, days| crate::ports::service::Left {
+        limit,
+        used: 0,
+        days,
+    };
+    let held =
+        |films: (Option<u32>, Option<u32>), television: (Option<u32>, Option<u32>)| Headroom {
+            films: counted(films.0, films.1),
+            television: counted(television.0, television.1),
+        };
     let old = holding(true, None);
     let new = holding(false, Some(FIVE_A_WEEK));
-    let own = holding(
-        false,
-        Some(Quota {
-            requests: 2,
-            days: 1,
-        }),
-    );
+    let five = (Some(5), Some(7));
+    let none = (None, Some(7));
 
-    assert!(!keeps_their_own(&old, &old, &new));
-    assert!(!keeps_their_own(&new, &old, &new));
-    assert!(keeps_their_own(&own, &old, &new));
+    assert!(!keeps_their_own(true, &held(none, none), &old, &new));
+    assert!(!keeps_their_own(false, &held(five, five), &old, &new));
+    assert!(keeps_their_own(false, &held(five, none), &old, &new));
+    assert!(keeps_their_own(false, &held(none, five), &old, &new));
+    assert!(keeps_their_own(true, &held(five, five), &old, &new));
+    assert!(keeps_their_own(
+        false,
+        &held((Some(2), Some(1)), (Some(2), Some(1))),
+        &old,
+        &new
+    ));
 }
 
 /// A household or a member's arrangement that will not read names nobody, and the choice
