@@ -60,6 +60,7 @@ mod stores;
 mod trace;
 mod uninstall;
 pub(crate) mod update;
+mod upkeep;
 mod viewing;
 mod waiting;
 pub(crate) mod walkthrough;
@@ -315,6 +316,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Backup(_) | Outcome::Bundle(_) | Outcome::Archives(_) => archive::shown(outcome),
         Outcome::Restore(_) | Outcome::Copying(_) => copying::copied(outcome),
         Outcome::Watch(report) => stack::watch(report),
+        Outcome::Upkeep(report) => upkeep::upkept(report),
         Outcome::Walkthrough(report) => walkthrough::ending(report),
     }
 }

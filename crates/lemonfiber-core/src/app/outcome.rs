@@ -92,6 +92,19 @@ macro_rules! outcomes {
                 self
             }
 
+            /// The same outcome, saying in its own field that it is no rehearsal's report.
+            #[must_use]
+            pub fn said_as_a_reading(mut self) -> Self {
+                match &mut self {
+                    $($(Self::$variant(report) => {
+                        let _ = stringify!($said);
+                        report.rehearsed = false.into();
+                    })?)*
+                    _ => {}
+                }
+                self
+            }
+
             /// The schema of the envelope carrying each kind of outcome, handed to
             /// `each` one kind at a time.
             pub fn schemas(mut each: impl FnMut(Kind, schemars::Schema)) {
@@ -331,6 +344,8 @@ outcomes! {
     Restore(restore::Restoration) => RESTORE [rehearsed],
     /// How a guard ended, and whether it got the services stopped.
     Watch(SupervisionReport) => WATCH [rehearsed],
+    /// What one hourly wake learned of the line and of the newest lemonfiber.
+    Upkeep(super::upkeep::UpkeepReport) => UPKEEP [rehearsed],
     /// How far a walk got, and what it proved.
     Walkthrough(WalkthroughReport) => WALKTHROUGH,
     /// Whether a walkthrough is worth offering this stack, and which one.

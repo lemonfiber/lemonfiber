@@ -108,6 +108,7 @@ pub(crate) mod trace;
 mod underneath;
 pub mod unforwarded;
 pub(crate) mod upgrade;
+pub mod upkeep;
 pub mod watch;
 pub(crate) mod watcher;
 
@@ -348,6 +349,7 @@ async fn mended(
 /// for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
         stack_first(&command, ctx).await;
         // Last, so that the sentence nearest the acting is the one about what acting
@@ -357,12 +359,10 @@ pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Proble
     }
     Box::pin(routed(rehearsal::carried(command, ctx), ctx))
         .await
-        .map(|outcome| {
-            if ctx.dry_run {
-                outcome.said_as_a_rehearsal()
-            } else {
-                outcome
-            }
+        .map(|outcome| match (ctx.dry_run, reported) {
+            (false, _) => outcome,
+            (true, true) => outcome.said_as_a_rehearsal(),
+            (true, false) => outcome.said_as_a_reading(),
         })
 }
 
@@ -519,6 +519,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::PushEndpoints(asked) => crate::push::run::asked(ctx, asked),
         Command::Notify(asked) => crate::notify::configuring::asked(ctx, asked).await,
         Command::Watch { forms } => watching(ctx, &forms).await,
+        Command::Upkeep => Ok(Outcome::Upkeep(upkeep::upkeep(ctx, upkeep::WAKING).await)),
         // Said onto whatever the surface is listening with, which is how a walk is
         // watched rather than read afterwards.
         Command::Walkthrough { item } => walked(ctx, item).await,

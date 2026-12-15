@@ -412,6 +412,29 @@ async fn a_healthy_run_records_what_it_saw_for_next_time() {
 }
 
 #[tokio::test]
+async fn a_rehearsed_run_records_nothing() {
+    let bench = Probing::healthy();
+    let recorded = bench.recorded.clone();
+    let findings = StorageCheck::new(
+        Arc::new(bench),
+        Some(PathBuf::from("/data")),
+        Some(PathBuf::from("/state/storage-state.json")),
+        Environment::MacOs,
+        None,
+        None,
+        Vec::new(),
+    )
+    .recording(false)
+    .run()
+    .await;
+    assert!(matches!(
+        verdict(&findings, "storage.hardlinks"),
+        Some(Verdict::Pass { .. })
+    ));
+    assert!(recorded.lock().is_ok_and(|log| log.is_empty()));
+}
+
+#[tokio::test]
 async fn a_link_whose_identity_reads_as_zero_is_not_taken_as_proof() {
     // A filesystem that reports no usable file identity leaves nothing to
     // compare; two zeroes are equal but prove nothing, so the link is

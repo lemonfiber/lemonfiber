@@ -342,6 +342,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // failure: an availability check a script read as a non-zero result would be
         // this product making its own currency a precondition of running.
         | Outcome::SelfUpdate(_)
+        | Outcome::Upkeep(_)
         // An invitation was made or it was not; a refusal already comes back as a
         // problem, so there is nothing for a code to tell apart here.
         | Outcome::Invitation(_)

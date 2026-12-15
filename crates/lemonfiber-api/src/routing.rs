@@ -38,10 +38,23 @@ pub enum Taking {
     Body,
 }
 
+/// A state the reads are handed in rehearsal.
+pub trait Rehearsable {
+    /// The same state, carrying out every command it reaches as a rehearsal.
+    #[must_use]
+    fn rehearsed(&self) -> Self;
+}
+
+impl Rehearsable for () {
+    fn rehearsed(&self) -> Self {}
+}
+
 /// Routes, and the list of them, built by the same declarations.
 pub struct Serves<S> {
-    /// What a run serves.
+    /// What a run serves at every method but `GET`.
     router: Router<S>,
+    /// What a run serves at `GET`, and at `HEAD` beside it.
+    reads: Router<S>,
     /// What the contract lists.
     routes: Vec<Route>,
 }
@@ -50,6 +63,7 @@ impl<S: Clone + Send + Sync + 'static> Default for Serves<S> {
     fn default() -> Self {
         Self {
             router: Router::new(),
+            reads: Router::new(),
             routes: Vec::new(),
         }
     }
@@ -62,14 +76,15 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
         Self::default()
     }
 
-    /// `handler` serving `GET` at `path`, answering under `kinds`.
+    /// `handler` serving `GET` and `HEAD` at `path` in rehearsal, answering under `kinds`.
     #[must_use]
-    pub fn get<H, T>(self, path: &'static str, handler: H, kinds: &[Kind]) -> Self
+    pub fn get<H, T>(mut self, path: &'static str, handler: H, kinds: &[Kind]) -> Self
     where
         H: Handler<T, S>,
         T: 'static,
     {
-        self.served(Method::GET, path, get(handler), Taking::Nothing, kinds)
+        self.reads = self.reads.route(path, get(handler));
+        self.listed(Method::GET, path, Taking::Nothing, kinds)
     }
 
     /// `handler` serving `POST` at `path`, taking what `taking` says and answering under
@@ -122,6 +137,7 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
     #[must_use]
     pub fn merge(mut self, other: Self) -> Self {
         self.router = self.router.merge(other.router);
+        self.reads = self.reads.merge(other.reads);
         self.routes.extend(other.routes);
         self
     }
@@ -132,9 +148,15 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
         &self.routes
     }
 
-    /// The router, with the state every route shares.
-    pub fn with_state<S2>(self, state: S) -> Router<S2> {
-        self.router.with_state(state)
+    /// The router, with the state every route shares, handed to the reads rehearsed.
+    pub fn with_state<S2>(self, state: S) -> Router<S2>
+    where
+        S: Rehearsable,
+    {
+        let rehearsed = state.rehearsed();
+        self.router
+            .with_state(state)
+            .merge(self.reads.with_state(rehearsed))
     }
 
     /// One route routed and listed.
@@ -147,6 +169,17 @@ impl<S: Clone + Send + Sync + 'static> Serves<S> {
         kinds: &[Kind],
     ) -> Self {
         self.router = self.router.route(path, routed);
+        self.listed(method, path, taking, kinds)
+    }
+
+    /// One route listed.
+    fn listed(
+        mut self,
+        method: Method,
+        path: &'static str,
+        taking: Taking,
+        kinds: &[Kind],
+    ) -> Self {
         let mut kinds: Vec<&'static str> = kinds.iter().map(|kind| kind.as_str()).collect();
         kinds.sort_unstable();
         kinds.dedup();

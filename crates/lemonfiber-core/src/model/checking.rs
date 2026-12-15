@@ -33,11 +33,10 @@ pub struct SupervisionReport {
     pub stopped: bool,
     /// The watch this run would have kept, where it only said what it would do.
     ///
-    /// A guard is the one command with no ending of its own, so a rehearsal of it
-    /// cannot be the command with its last step left out — it would hold until the
-    /// drive was pulled. What it answers with is this instead, and the fields above
-    /// then describe a watch that never began: nothing ended, and nothing was
-    /// stopped. Absent on every watch that actually ran.
+    /// A guard has no ending of its own, so a rehearsal of it cannot be the command with
+    /// its last step left out — it would hold until the drive was pulled. What it answers
+    /// with is this instead, and the fields above then describe a watch that never began:
+    /// nothing ended, and nothing was stopped. Absent on every watch that actually ran.
     pub would: Option<Vigil>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///

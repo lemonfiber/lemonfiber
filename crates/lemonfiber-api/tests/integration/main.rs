@@ -29,6 +29,7 @@ mod what_a_mint_takes;
 mod what_a_plugin_action_means;
 mod what_a_push_endpoint_is;
 mod what_a_read_answers;
+mod what_a_read_changes;
 mod what_a_read_refuses;
 mod what_a_rehearsal_answers;
 mod what_a_rehearsed_revocation_answers;

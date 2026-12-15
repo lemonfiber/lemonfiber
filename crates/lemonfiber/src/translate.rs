@@ -127,6 +127,7 @@ const fn kept(what: Kept) -> Hostable {
     match what {
         Kept::Watch => Hostable::Watch,
         Kept::Expiring => Hostable::Expiring,
+        Kept::Upkeep => Hostable::Upkeep,
         Kept::Boot => Hostable::Boot,
     }
 }

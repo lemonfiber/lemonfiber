@@ -390,6 +390,12 @@ fn either_of_them_can_be_installed_and_taken_back_again() {
             what: Hostable::Expiring
         })
     );
+    assert_eq!(
+        hosting(Some(HostingCommand::Remove { what: Kept::Upkeep })),
+        Command::Hosting(Keeping::Remove {
+            what: Hostable::Upkeep
+        })
+    );
 }
 
 #[test]
