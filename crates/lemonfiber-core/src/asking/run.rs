@@ -97,10 +97,11 @@ fn settled(chosen: &Chosen, held: &Asking) -> Result<Asking, Box<Problem>> {
 /// Write the choice against the household, so it holds for everybody nobody chose
 /// otherwise for; and name each member it leaves as they were.
 ///
-/// **A member the request service already holds an account for keeps their own.** The
-/// household's setting is what an account is made with, so the choice reaches nobody
-/// already there; each one whose arrangement differs is named with the command that
-/// changes theirs, rather than the operator reading that everybody is under it.
+/// **A member under the household's setting follows it; one with their own keeps it.**
+/// Whoever's arrangement is the household's setting as it was is under the household and
+/// the choice reaches them. Whoever's differs keeps their own, and each is named with the
+/// command that changes theirs, rather than the operator reading that everybody is under
+/// it.
 async fn everybody(
     ctx: &Ctx,
     access: &HouseholdAccess,
@@ -114,7 +115,7 @@ async fn everybody(
         .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
     let wanted = settled(chosen, &held)?;
     let said = format!("the household {}", now_reads(&wanted));
-    let kept = kept_as_they_were(ctx, access, manifest, &wanted).await;
+    let kept = kept_as_they_were(ctx, access, manifest, &held, &wanted).await;
     if ctx.dry_run {
         let mut rehearsed = vec![format!("{said} — rehearsed, and nothing was written")];
         rehearsed.extend(kept);
@@ -131,7 +132,8 @@ async fn everybody(
 }
 
 /// Each member who is not an administrator and whose own account holds an arrangement
-/// other than `wanted`, as the line naming them and the command that changes theirs.
+/// other than both the household's setting `before` and `wanted`, as the line naming
+/// them and the command that changes theirs.
 ///
 /// Nobody where the household cannot be read: the choice is still written, and a
 /// member who could not be asked about is not one shown to be left out.
@@ -139,6 +141,7 @@ async fn kept_as_they_were(
     ctx: &Ctx,
     access: &HouseholdAccess,
     manifest: &lemonfiber_manifest::Manifest,
+    before: &Asking,
     wanted: &Asking,
 ) -> Vec<String> {
     let Some(server) = identity(ctx, manifest).await else {
@@ -158,11 +161,18 @@ async fn kept_as_they_were(
         let Ok(headroom) = access.requests.left(&held.id).await else {
             continue;
         };
-        if theirs(held.approves_own, headroom) != *wanted {
+        if keeps_their_own(&theirs(held.approves_own, headroom), before, wanted) {
             kept.push(kept_line(&account.name));
         }
     }
     kept
+}
+
+/// Whether a member under `arrangement` keeps an arrangement of their own when the
+/// household's setting goes from `before` to `wanted`: neither the setting they would be
+/// following nor the one chosen.
+fn keeps_their_own(arrangement: &Asking, before: &Asking, wanted: &Asking) -> bool {
+    arrangement != before && arrangement != wanted
 }
 
 /// The line naming `name` as keeping their own arrangement, with the command that

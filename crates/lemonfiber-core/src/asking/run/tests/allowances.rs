@@ -70,16 +70,66 @@ async fn nobody_is_named_where_no_media_server_says_who_is_here() {
     let Ok(access) = crate::household::run::reaching(&household, &served).await else {
         unreachable!("the household's request service was not reached");
     };
-    let wanted = holding(true, None);
+    let before = holding(true, None);
+    let wanted = holding(false, Some(FIVE_A_WEEK));
 
     assert_eq!(
-        kept_as_they_were(&household, &access, &served, &wanted).await,
+        kept_as_they_were(&household, &access, &served, &before, &wanted).await,
         vec![kept_line("Alex")]
     );
     assert_eq!(
-        kept_as_they_were(&bare, &access, &unserved, &wanted).await,
+        kept_as_they_were(&bare, &access, &unserved, &before, &wanted).await,
         Vec::<String>::new()
     );
+}
+
+/// A member under the household's setting as it was follows the choice and is not named.
+#[tokio::test]
+async fn a_member_under_the_household_follows_the_choice_and_is_not_named() {
+    let following = answering(
+        "following",
+        vec![(
+            request_service::intake("asking"),
+            request_service::answered(&holding(true, Some(FIVE_A_WEEK))),
+        )],
+    );
+
+    let report = allowing(
+        &following,
+        &Chosen {
+            member: None,
+            policy: Some(Policy::Trusted),
+            quota: None,
+        },
+    )
+    .await
+    .unwrap_or_default();
+
+    assert!(report.noted.first().is_some(), "{:?}", report.noted);
+    assert!(
+        !report.noted.contains(&kept_line("Alex")),
+        "{:?}",
+        report.noted
+    );
+}
+
+/// A member keeps their own only where it is neither the household's setting as it was
+/// nor the one chosen.
+#[test]
+fn a_member_keeps_their_own_only_where_it_is_neither_the_old_setting_nor_the_new() {
+    let old = holding(true, None);
+    let new = holding(false, Some(FIVE_A_WEEK));
+    let own = holding(
+        false,
+        Some(Quota {
+            requests: 2,
+            days: 1,
+        }),
+    );
+
+    assert!(!keeps_their_own(&old, &old, &new));
+    assert!(!keeps_their_own(&new, &old, &new));
+    assert!(keeps_their_own(&own, &old, &new));
 }
 
 /// A household or a member's arrangement that will not read names nobody, and the choice
