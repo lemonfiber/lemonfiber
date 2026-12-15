@@ -396,6 +396,24 @@ fn an_import_of_authenticator_metadata_is_named_by_its_serial() {
 }
 
 #[test]
+fn a_route_out_is_named_by_the_service_it_was_handed_to() {
+    let routed = Change {
+        at: Instant::EPOCH,
+        operation: crate::seed::OPERATION.to_owned(),
+        target: "seerr".to_owned(),
+        kind: Kind::RoutedOut {
+            service: "seerr".to_owned(),
+            previous: crate::ports::service::RouteOut::default(),
+            current: crate::ports::service::RouteOut::default(),
+        },
+    };
+    assert_eq!(
+        described(&routed),
+        "the way out of the machine handed to seerr"
+    );
+}
+
+#[test]
 fn a_device_key_is_named_as_a_key_is() {
     let change = |kind| Change {
         at: Instant::EPOCH,
@@ -458,14 +476,6 @@ fn a_device_key_is_named_as_a_key_is() {
             unread: None,
         })),
         "the quality sync of Sonarr"
-    );
-    assert_eq!(
-        described(&change(Kind::RoutedOut {
-            service: "seerr".to_owned(),
-            previous: crate::ports::service::RouteOut::default(),
-            current: crate::ports::service::RouteOut::default(),
-        })),
-        "the way out of the machine handed to seerr"
     );
     assert_eq!(
         described(&change(Kind::Ran {
