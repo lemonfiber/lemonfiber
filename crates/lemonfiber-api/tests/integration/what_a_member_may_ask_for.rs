@@ -550,10 +550,11 @@ async fn the_stream_tells_a_member_only_what_is_theirs() {
 
 /// Every route this surface serves, walked as a member.
 ///
-/// None answers a member with a success except the reads that are theirs, and the
-/// routes that are no command — a bundle and the logs — refuse them outright. A name
-/// for work a member did not start is one this run never issued to them. A route
-/// added later is walked by being added to the lists it is served from.
+/// None answers a member with a success except the reads that are theirs and `spoke`,
+/// which takes nothing and renews their own grant. The routes that are no command, a
+/// bundle and the logs, refuse them outright. A name for work a member did not start
+/// is one this run never issued to them. A route added later is walked by being added
+/// to the lists it is served from.
 #[tokio::test]
 async fn a_member_is_refused_every_route_that_is_not_theirs() {
     use lemonfiber_api::jobs::{A_JOB, FORGET};
@@ -596,6 +597,7 @@ async fn a_member_is_refused_every_route_that_is_not_theirs() {
     walked.extend(
         lemonfiber_api::actions::OFFERED
             .iter()
+            .filter(|action| **action != "spoke")
             .map(|action| ("POST", format!("/api/actions/{action}"))),
     );
     walked.push(("GET", "/api/setup".to_owned()));
