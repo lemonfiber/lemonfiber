@@ -175,6 +175,9 @@ fn restoring(action: &Action) -> String {
         Action::Unmoved { service } => format!("{service} left on its plugin"),
         Action::Unrepinned => "the certificate paired phones pin left as it is".to_owned(),
         Action::Unsynced { curator } => format!("{curator} left as the quality sync left it"),
+        Action::Unrouted { service } => {
+            format!("{service}'s way out of the machine left as the apply handed it")
+        }
         Action::Regrab { kind, title, .. } => format!(
             "the dropped release of {} title {title} grabbed again",
             kind.media_type()

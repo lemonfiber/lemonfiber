@@ -129,6 +129,35 @@ fn a_replaced_certificate_is_reversed_by_leaving_it() {
     );
 }
 
+/// A route out of the machine survives the log format with both routes, and is reversed by
+/// leaving it as the apply handed it.
+#[test]
+fn a_route_out_round_trips_and_is_reversed_by_leaving_it() {
+    let routed = Change {
+        at: Instant::from_seconds(1),
+        operation: crate::seed::OPERATION.to_owned(),
+        target: "seerr".to_owned(),
+        kind: Kind::RoutedOut {
+            service: "seerr".to_owned(),
+            previous: crate::ports::service::RouteOut::default(),
+            current: crate::ports::service::RouteOut {
+                proxy: Some("http://seerr-egress:3128".to_owned()),
+                carried: ["api.themoviedb.org".to_owned()].into(),
+                direct: ["seerr-adapter".to_owned()].into(),
+            },
+        },
+    };
+    let read: Result<Change, _> =
+        serde_json::from_str(&serde_json::to_string(&routed).unwrap_or_default());
+    assert_eq!(read.ok(), Some(routed.clone()));
+    assert_eq!(
+        routed.undo().action,
+        Action::Unrouted {
+            service: "seerr".to_owned()
+        }
+    );
+}
+
 /// A quality sync survives the log format with its diff, and is reversed by leaving the
 /// curator as it left it.
 #[test]

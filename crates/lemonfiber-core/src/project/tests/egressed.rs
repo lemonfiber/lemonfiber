@@ -126,6 +126,54 @@ fn a_service_declaring_egress_held_back_for_want_of_one_is_pointed_at_nothing() 
     assert!(environment(&lookup, BYPASS).is_empty());
 }
 
+#[test]
+fn a_service_declaring_egress_is_handed_the_route_through_its_egress_to_the_hosts_it_carries() {
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &|_| None,
+    );
+    let route = project.routes_out.get("lookup");
+
+    assert_eq!(
+        route.and_then(|route| route.proxy.as_deref()),
+        Some("http://lookup-egress:3128")
+    );
+    assert_eq!(
+        route.map(|route| route.carried.iter().map(String::as_str).collect::<Vec<_>>()),
+        Some(vec!["api.themoviedb.org"])
+    );
+    let direct = route.map(|route| route.direct.clone()).unwrap_or_default();
+    assert!(direct.contains("lookup-egress"), "{direct:?}");
+    assert!(!direct.contains("lookup"), "{direct:?}");
+}
+
+#[test]
+fn the_hosts_an_operators_setting_opens_are_carried_on_the_route_handed() {
+    let open = |name: &str| (name == "lookup:image_cache").then(|| OPEN.to_owned());
+    let project = written(
+        &[egressed("lookup", Posture::Standard)],
+        Some(EGRESS),
+        &open,
+    );
+
+    assert_eq!(
+        project.routes_out.get("lookup").map(|route| route
+            .carried
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()),
+        Some(vec!["api.themoviedb.org", "image.tmdb.org"])
+    );
+}
+
+#[test]
+fn a_service_declaring_egress_held_back_is_handed_no_route() {
+    let project = written(&[egressed("lookup", Posture::Standard)], None, &|_| None);
+
+    assert!(project.routes_out.is_empty());
+}
+
 /// The egress is written as its requirement names it: a read-only root, no kernel
 /// capability, the image's own user, no mount, no secret, no published port, no new
 /// privileges, at most 64 processes and a memory limit of 32 MiB.

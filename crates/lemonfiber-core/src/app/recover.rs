@@ -307,6 +307,9 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         ))),
         Action::Unmoved { service } => Ok(Step::BeyondReach(format!("{service} on its plugin"))),
         Action::Unrepinned => Ok(Step::BeyondReach(crate::companion::PINNED.to_owned())),
+        Action::Unrouted { service } => Ok(Step::BeyondReach(format!(
+            "the way out of the machine handed to {service}"
+        ))),
         Action::Unsynced { curator } => Ok(Step::BeyondReach(format!(
             "{curator}'s custom formats and scores"
         ))),

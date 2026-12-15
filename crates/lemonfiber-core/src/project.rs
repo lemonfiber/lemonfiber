@@ -141,6 +141,8 @@ pub struct Project {
     /// Each service taking `render` written without the host's render devices, because the
     /// engine's host answered no group owning them.
     pub unrendered: Vec<String>,
+    /// The way out of the machine handed to each service an egress is written beside, by id.
+    pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -245,6 +247,7 @@ pub fn generated(
     };
     Project {
         text: document::yaml(&document),
+        routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),

@@ -41,6 +41,7 @@
         "const:\"unmoved\"",
         "const:\"unrepinned\"",
         "const:\"unreplaced\"",
+        "const:\"unrouted\"",
         "const:\"unsynced\"",
         "const:\"withdraw\""
       ],
@@ -268,6 +269,7 @@
     "\"unmoved\"",
     "\"unrepinned\"",
     "\"unreplaced\"",
+    "\"unrouted\"",
     "\"unsynced\"",
     "\"withdraw\""
   ]

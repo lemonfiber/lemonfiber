@@ -279,6 +279,14 @@ pub enum Action {
         /// Whether it is left running.
         running: bool,
     },
+    /// Leave a service's way out of the machine as an apply handed it.
+    ///
+    /// Worked out so the record of handing it has a reversal to name, and never carried
+    /// out: the next apply hands it the route the stack comes to.
+    Unrouted {
+        /// The service.
+        service: String,
+    },
     /// Leave a curator as a quality sync left it.
     ///
     /// Worked out so the record of a sync has a reversal to name, and never carried out:

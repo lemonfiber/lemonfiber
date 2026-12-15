@@ -10,6 +10,7 @@ fn project() -> Project {
         unfenced: vec![("solver".to_owned(), Unfenced::Unaddressed)],
         unegressed: Vec::new(),
         unrendered: Vec::new(),
+        routes_out: std::collections::BTreeMap::new(),
     }
 }
 

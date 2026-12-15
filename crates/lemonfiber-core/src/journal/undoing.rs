@@ -115,6 +115,21 @@ impl Action {
         }
     }
 
+    /// Put `previous` back where this run moved it to `current`.
+    fn repin(previous: &str, current: &str) -> Self {
+        Self::Repin {
+            previous: previous.to_owned(),
+            current: current.to_owned(),
+        }
+    }
+
+    /// Leave `service`'s way out of the machine as an apply handed it.
+    fn unrouted(service: &str) -> Self {
+        Self::Unrouted {
+            service: service.to_owned(),
+        }
+    }
+
     /// Leave `curator` as a quality sync left it.
     fn unsynced(curator: &str) -> Self {
         Self::Unsynced {
@@ -209,10 +224,7 @@ impl Change {
             Kind::Moved { from, to } => Action::move_back(from, to),
             Kind::Pinned {
                 previous, current, ..
-            } => Action::Repin {
-                previous: previous.clone(),
-                current: current.clone(),
-            },
+            } => Action::repin(previous, current),
             Kind::Configured {
                 resource,
                 id,
@@ -263,6 +275,7 @@ impl Change {
             Kind::Overlaid { path, .. } => Action::Leave { path: path.clone() },
             Kind::Ran { service, running } => Action::run(service, !running),
             Kind::Restarted { service } => Action::run(service, true),
+            Kind::RoutedOut { service, .. } => Action::unrouted(service),
             Kind::Certified { service, .. } => Action::unreplaced(service),
             Kind::Repinned { .. } => Action::Unrepinned,
             Kind::MovedInPlace { service, .. } => Action::unmoved(service),

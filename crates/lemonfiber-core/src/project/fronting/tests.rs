@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::Manifest;
 
-use super::Fronting;
+use super::{resolving, Fronting};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 
@@ -86,4 +86,23 @@ fn a_request_service_on_no_network_shares_none_with_the_gate() {
     );
 
     assert_eq!(fronting.map(|one| one.networks), Some(Vec::new()));
+}
+
+#[test]
+fn plex_tvs_names_resolve_to_the_gate_for_the_request_service_sharing_a_network_with_it() {
+    let sharing = Fronting {
+        answering: "fence".to_owned(),
+        networks: vec!["asking".to_owned()],
+        requests: "seerr".to_owned(),
+    };
+    let apart = Fronting {
+        networks: Vec::new(),
+        ..sharing.clone()
+    };
+
+    assert!(resolving(Some(apart))("seerr").is_empty());
+    let sharing = resolving(Some(sharing));
+    assert_eq!(sharing("seerr"), &super::HOSTS[..]);
+    assert!(sharing("fence").is_empty());
+    assert!(resolving(None)("seerr").is_empty());
 }

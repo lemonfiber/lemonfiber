@@ -183,6 +183,7 @@ fn did(kind: &Kind) -> String {
             format!("{} {service}", if *running { "started" } else { "stopped" })
         }
         Kind::Restarted { service } => format!("restarted {service}"),
+        Kind::RoutedOut { service, .. } => format!("handed {service} its way out of the machine"),
         Kind::MovedInPlace { service, release } => {
             format!("moved {service} onto its plugin for good, in {release}")
         }

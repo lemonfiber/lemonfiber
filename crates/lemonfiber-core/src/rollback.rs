@@ -311,6 +311,7 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         | Kind::Granted { .. }
         | Kind::Ran { .. }
         | Kind::Restarted { .. }
+        | Kind::RoutedOut { .. }
         | Kind::Unqueued { .. }
         | Kind::QualitySynced {
             unread: Some(_), ..
