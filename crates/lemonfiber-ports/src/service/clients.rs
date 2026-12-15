@@ -272,15 +272,19 @@ pub struct Download {
     /// The client's own id for it, from minor 2: what a curator's queue entry names the
     /// download by, so the two are paired by it and never by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub id: Option<String>,
     /// The category it is filed under, from minor 2: a curator's own, or the operator's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub category: Option<String>,
     /// What the client says it is doing, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub state: Option<TransferState>,
     /// When it was added to the client, in seconds since the Unix epoch, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub added: Option<u64>,
 }
 

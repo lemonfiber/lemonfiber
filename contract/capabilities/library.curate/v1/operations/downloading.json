@@ -183,7 +183,8 @@
                       "type": [
                         "integer",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 3
                     },
                     "release": {
                       "description": "The release's name.",

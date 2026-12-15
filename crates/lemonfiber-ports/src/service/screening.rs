@@ -226,10 +226,12 @@ pub struct Item {
     /// Its catalogue reference, from minor 8: its `TMDB` id for a film, its `TheTVDB` id for
     /// a series and its series' `TheTVDB` id for an episode; none where the server holds none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<8>)]
     pub reference: Option<i64>,
     /// Where an episode falls in its series, from minor 8; none for anything else and where
     /// the server does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<8>)]
     pub episode: Option<EpisodeNumbers>,
 }
 

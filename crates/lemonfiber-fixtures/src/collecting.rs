@@ -60,6 +60,7 @@ fn found(reference: &str) -> Candidate {
         cover: None,
         format: None,
         state: CandidateState::MayAsk,
+        approximate: false,
     }
 }
 

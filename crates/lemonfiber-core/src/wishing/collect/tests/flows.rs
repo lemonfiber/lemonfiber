@@ -39,6 +39,7 @@ pub(super) fn candidate(state: CandidateState) -> Candidate {
         cover: None,
         format: None,
         state,
+        approximate: false,
     }
 }
 

@@ -16,6 +16,7 @@ fn candidate(reference: &str, state: CandidateState) -> Candidate {
         cover: Some("https://covers.example/1.jpg".to_owned()),
         format: None,
         state,
+        approximate: false,
     }
 }
 
@@ -46,6 +47,18 @@ fn a_candidate_is_shown_with_its_artist_cover_and_unit_by_the_curator_s_referenc
     assert_eq!(shown.year, Some(1959));
     assert!(shown.cover.is_some());
     assert_eq!(shown.stands, Stands::Askable);
+}
+
+#[test]
+fn a_candidate_is_approximate_to_the_member_exactly_where_its_curator_said_so() {
+    let author = Unit::Books(BookUnit::Author);
+    let derived = Candidate {
+        approximate: true,
+        ..candidate("ol-author", CandidateState::MayAsk)
+    };
+
+    assert!(askable(author, derived, &[]).approximate);
+    assert!(!askable(author, candidate("ol-author", CandidateState::MayAsk), &[]).approximate);
 }
 
 #[test]

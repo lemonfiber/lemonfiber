@@ -1,5 +1,11 @@
 {
   "fields": {
+    "approximate": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "by": {
       "type": [
         "null|string"

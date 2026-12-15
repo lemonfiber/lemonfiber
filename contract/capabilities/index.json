@@ -10,7 +10,7 @@
       ],
       "openapi": "download.usenet/v1/openapi.json",
       "operations": 11,
-      "sha256": "f05a0f6cdc6b560eec4e2ea093663d65d89fe58a93159f1c6af4f6f2c6525786"
+      "sha256": "bd47f81a327329b01c00dc956f70ea5a863d4b79f0c12981cd502a8296432d16"
     },
     {
       "capability": "download.torrent",
@@ -22,7 +22,7 @@
       ],
       "openapi": "download.torrent/v1/openapi.json",
       "operations": 14,
-      "sha256": "570ccc72087504c3e01a952ae6aa9e6ea235bd678b562aeef73af5116d1c88c4"
+      "sha256": "52fdaea6c74d60dba29d04353efb0533c7f6ee9626ac912a5406910e709bce64"
     },
     {
       "capability": "network.egress-guard",
@@ -46,7 +46,7 @@
       ],
       "openapi": "library.curate/v1/openapi.json",
       "operations": 43,
-      "sha256": "dec30a37e5f714f7f19754f6a2aca1ccc27384419c3c1f3b83e1f059e6f04b79"
+      "sha256": "6d2562cf484c175b5de0106cf57e2dc55937c615709d49923539447bc6ca2dab"
     },
     {
       "capability": "indexer.search",
@@ -94,7 +94,7 @@
       ],
       "openapi": "subtitles.fetch/v1/openapi.json",
       "operations": 11,
-      "sha256": "906607edf76b386ab1cf0f96ff0f2b2f5c6801160f4eed3664a9d6f697eecce8"
+      "sha256": "70e12ecc944705047b1d0125347e606b4745c6e29f00a2bad932f75f17afc688"
     },
     {
       "capability": "request.intake",
@@ -130,7 +130,7 @@
       ],
       "openapi": "media.serve/v1/openapi.json",
       "operations": 35,
-      "sha256": "01be91ca9193686c30bfac36de93cd77899c3dcaef521df77b8f176b6250c2ac"
+      "sha256": "3260eaf806c39d7fdc063dde4a3888de9c94ac2d053bf104e66973d7cdacfc22"
     },
     {
       "capability": "proxy.front",
@@ -262,7 +262,7 @@
       ],
       "openapi": "music.curate/v1/openapi.json",
       "operations": 5,
-      "sha256": "bbf3b8fc20465ff82f9a523c4f341d7a408bb772bad3c113b0ef80cf768cd612"
+      "sha256": "a3d3bcd68a8e31eb630dfcf92bf8e5b6a89dfc6ec12c66c1dc9f435dd99513c9"
     },
     {
       "capability": "books.curate",
@@ -274,7 +274,7 @@
       ],
       "openapi": "books.curate/v1/openapi.json",
       "operations": 5,
-      "sha256": "832471f91e5f19c7de34b9a8acefe2523860074080c5ddc7fe03c973e302368f"
+      "sha256": "5e30241d701523dc57575f81232220b7a116c1de33361a7d8a751812a7ea6aa8"
     },
     {
       "capability": "owner.claim",
