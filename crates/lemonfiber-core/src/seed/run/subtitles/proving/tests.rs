@@ -6,6 +6,7 @@ use super::super::handing::{self, Skipped};
 use super::super::reading::answered_with;
 use super::super::testing::{items, stack, television_at};
 use crate::app::{Ctx, SubtitlesAction};
+use crate::instant::Instant;
 use crate::model::ProofState;
 use crate::ports::media::Kind;
 use crate::ports::service::{
@@ -131,11 +132,15 @@ async fn a_refused_provider_refusing_once_handed_is_left_out_again() {
 async fn a_provider_skipped_for_asking_too_often_is_not_handed_with_a_refused_one() {
     let ctx = stack("a_provider_skipped_for_asking_too_often_is_not_handed_with_a_refused_one");
     skipping(&ctx).await;
-    let throttled = SubtitleProviderState::RateLimited { until: i64::MAX };
+    let throttled = SubtitleProviderState::RateLimited {
+        until: Instant::from_seconds(u64::MAX),
+    };
     handing::update(&ctx, |held| {
         held.skipped.insert(
             "throttled".to_owned(),
-            Skipped::RateLimited { until: i64::MAX },
+            Skipped::RateLimited {
+                until: Instant::from_seconds(u64::MAX),
+            },
         );
     })
     .await;
@@ -173,7 +178,9 @@ async fn a_provider_skipped_for_asking_too_often_is_not_handed_with_a_refused_on
             .collect::<Vec<_>>(),
         vec![(
             "throttled".to_owned(),
-            Skipped::RateLimited { until: i64::MAX }
+            Skipped::RateLimited {
+                until: Instant::from_seconds(u64::MAX)
+            }
         )]
     );
 }

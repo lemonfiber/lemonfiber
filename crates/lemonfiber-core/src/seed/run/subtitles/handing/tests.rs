@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use super::{chosen, remembered, Skipped};
+use crate::instant::Instant;
 use crate::ports::service::{SubtitleProvider, SubtitleProviderState};
 
-const NOW: i64 = 1_000;
+const NOW: Instant = Instant::from_seconds(1_000);
 
 fn provider(
     name: &str,
@@ -85,15 +86,17 @@ fn a_rate_limited_provider_is_asked_nothing_before_the_instant_it_named() {
         "busy",
         false,
         false,
-        SubtitleProviderState::RateLimited { until: NOW + 60 },
+        SubtitleProviderState::RateLimited {
+            until: NOW.later(60),
+        },
     )];
     let switched_off = [provider("busy", false, false, SubtitleProviderState::Off)];
 
     let skipped = remembered(BTreeMap::new(), &limited, NOW);
     assert!(chosen(&limited, &[], &skipped).names.is_empty());
-    let before = remembered(skipped.clone(), &switched_off, NOW + 59);
+    let before = remembered(skipped.clone(), &switched_off, NOW.later(59));
     assert!(chosen(&switched_off, &[], &before).names.is_empty());
-    let after = remembered(skipped, &switched_off, NOW + 60);
+    let after = remembered(skipped, &switched_off, NOW.later(60));
     assert!(after.is_empty());
     assert_eq!(names(&chosen(&switched_off, &[], &after)), ["busy"]);
 }

@@ -5,6 +5,7 @@
 //! releases happen not to have any.
 
 use super::{EpisodeNumbers, Failure};
+use crate::instant::Instant;
 use crate::media::Kind;
 use async_trait::async_trait;
 
@@ -99,8 +100,8 @@ pub enum SubtitleProviderState {
     Working,
     /// It turned the finder away for asking too often.
     RateLimited {
-        /// When it may be asked again, in whole Unix seconds.
-        until: i64,
+        /// When it may be asked again.
+        until: Instant,
     },
     /// It cannot be reached.
     Unavailable {

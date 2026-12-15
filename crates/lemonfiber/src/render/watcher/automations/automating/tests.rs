@@ -1,3 +1,4 @@
+use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     AnnounceReport, AnnounceState, ClientStanding, CrossSeedReport, CrossSeedState, FilterRead,
     Reloaded, Replayed, Searched,
@@ -43,8 +44,8 @@ fn filter(name: &str, destination: &str, enabled: bool, cap: Option<GrabCap>) ->
 fn a_rehearsed_pass_says_each_match_each_failure_and_what_halts_additions() {
     let report = CrossSeedReport {
         pass: Some(CrossSeedPass {
-            started: 1_800_000_000,
-            ended: Some(1_800_000_600),
+            started: Instant::from_seconds(1_800_000_000),
+            ended: Some(Instant::from_seconds(1_800_000_600)),
             dry_run: true,
             indexers: vec![
                 CrossSeedIndexer {
@@ -128,7 +129,7 @@ fn a_rehearsed_pass_says_each_match_each_failure_and_what_halts_additions() {
 fn a_pass_running_or_refused_is_said_as_it_stands() {
     let running = CrossSeedReport {
         pass: Some(CrossSeedPass {
-            started: 1_800_000_000,
+            started: Instant::from_seconds(1_800_000_000),
             ended: None,
             dry_run: false,
             indexers: Vec::new(),
@@ -183,7 +184,7 @@ fn a_watcher_says_each_channel_filter_hold_and_refused_destination() {
                 name: "#announce".to_owned(),
                 tracker: "tracker".to_owned(),
                 state: AnnounceChannelState::Connected,
-                last_line: Some(1_800_000_000),
+                last_line: Some(Instant::from_seconds(1_800_000_000)),
             },
             AnnounceChannel {
                 network: "irc.other".to_owned(),
