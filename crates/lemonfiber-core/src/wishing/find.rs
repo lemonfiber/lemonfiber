@@ -134,6 +134,7 @@ fn askable(found: Found) -> Askable {
         by: None,
         year: found.year,
         cover: None,
+        approximate: false,
         found: None,
     }
 }

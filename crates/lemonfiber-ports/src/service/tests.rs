@@ -1,7 +1,7 @@
 use super::{
-    Application, ApplicationKind, Category, Credential, Diagnose, DownloadClient, EpisodeNumbers,
-    Failure, FoundItem, Identity, Image, Item, Medium, Protocol, RegisteredApplication, RootFolder,
-    Signed, SubtitledItem,
+    Application, ApplicationKind, Candidate, Category, Credential, Diagnose, DownloadClient,
+    EpisodeNumbers, Failure, FoundItem, Identity, Image, Item, Medium, Protocol,
+    RegisteredApplication, RootFolder, Signed, SubtitledItem,
 };
 use lemonfiber_error::{Severity, State};
 
@@ -269,4 +269,26 @@ fn an_item_naming_a_field_it_does_not_know_is_refused() {
         serde_json::from_str(r#"{"which": "tv", "id": 7, "part": 2}"#);
 
     assert!(read.is_err());
+}
+
+#[test]
+fn a_candidate_answered_without_approximate_is_held_as_itself_and_written_without_it() {
+    let bare = r#"{"reference": "OL1A", "name": "Ursula K. Le Guin", "by": null, "year": null,
+        "cover": null, "format": null, "state": "may-ask"}"#;
+    let read: Result<Candidate, _> = serde_json::from_str(bare);
+    let Ok(candidate) = read else {
+        unreachable!("a candidate without approximate is read: {read:?}");
+    };
+    let told: Result<Candidate, _> =
+        serde_json::from_str(&bare.replace(r#""may-ask""#, r#""may-ask", "approximate": true"#));
+    let derived = serde_json::Value::Bool(true);
+
+    assert!(!candidate.approximate);
+    assert!(
+        serde_json::to_value(&candidate).is_ok_and(|written| written.get("approximate").is_none())
+    );
+    assert!(told.as_ref().is_ok_and(|told| told.approximate));
+    assert!(told
+        .and_then(serde_json::to_value)
+        .is_ok_and(|written| written.get("approximate") == Some(&derived)));
 }
