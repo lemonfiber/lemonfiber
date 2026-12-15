@@ -179,3 +179,12 @@ fn a_family_says_what_it_covers() {
         .map(|family| family.covers());
     assert_eq!(stack, Some("the stack description"));
 }
+
+#[test]
+fn narrowing_the_household_tier_is_said_as_the_command_that_writes_it() {
+    let remedy = super::bind::AROUND_THE_FIREWALL.remedy();
+    assert!(
+        remedy.contains("lemonfiber config set LAN_BIND <address>"),
+        "{remedy}"
+    );
+}
