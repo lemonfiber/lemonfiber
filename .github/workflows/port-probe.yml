@@ -48,5 +48,5 @@ jobs:
           curl --fail --silent --show-error --max-time 30 --output /dev/null https://ghcr.io/v2/ || [ "$?" = 22 ]
           curl --fail --silent --show-error --max-time 30 --output /dev/null https://api.github.com/zen
           docker run -d --name probe -p 0.0.0.0:443:80 nginx:alpine
-          curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:443/
+          curl --fail --silent --show-error --max-time 30 --retry 15 --retry-delay 1 --retry-all-errors --output /dev/null http://127.0.0.1:443/
           docker rm -fv probe
