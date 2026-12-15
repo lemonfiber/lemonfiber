@@ -326,7 +326,7 @@ fn every_household_service_says_why_it_is_one() {
 }
 
 /// Every household service this machine publishes a port of is published on the LAN knob,
-/// and none on loopback.
+/// and, once the knob is narrowed to one address, on loopback beside it and nowhere else.
 ///
 /// The other direction from the rule above, and it is not the same claim. That one
 /// says nothing is on the network without a reason; this one says the services whose
@@ -336,7 +336,8 @@ fn every_household_service_says_why_it_is_one() {
 ///
 /// Held by narrowing the knob and finding every one of them moved with it, because a
 /// mapping that spelled an address out would be one the operator's own setting does
-/// not reach.
+/// not reach. Loopback stays beside the narrowed address because this machine reaches
+/// every service there, its plugins' proofs among them.
 #[test]
 fn every_household_service_is_published_through_the_one_setting_that_narrows_them() {
     let services = declared();
@@ -352,19 +353,22 @@ fn every_household_service_is_published_through_the_one_setting_that_narrows_the
         if !household.contains(service.id.as_str()) {
             continue;
         }
-        let mut mapped = published
+        let mapped: Vec<&Publication> = published
             .iter()
             .filter(|found| found.port == port)
-            .peekable();
-        assert!(
-            mapped.peek().is_some(),
-            "the manifest calls {} a household service on port {port} and no Compose file \
-             publishes it",
-            service.id
-        );
+            .collect();
+        for address in [NARROWED, LOOPBACK] {
+            assert!(
+                mapped.iter().any(|found| found.address == address),
+                "the manifest calls {} a household service on port {port} and no Compose \
+                 file publishes it on {address}",
+                service.id
+            );
+        }
         wrong.extend(
             mapped
-                .filter(|found| found.address != NARROWED)
+                .iter()
+                .filter(|found| found.address != NARROWED && found.address != LOOPBACK)
                 .map(|found| format!("{}: {} on {:?}", found.file, service.id, found.address)),
         );
     }

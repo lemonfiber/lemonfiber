@@ -178,7 +178,7 @@ pub(crate) const PUID_KEY: &str = lemonfiber_manifest::container::PUID;
 pub(crate) const PGID_KEY: &str = lemonfiber_manifest::container::PGID;
 
 /// The interface the household tier is published on.
-pub(crate) const LAN_BIND_KEY: &str = "LAN_BIND";
+pub const LAN_BIND_KEY: &str = "LAN_BIND";
 
 /// The VPN provider the tunnel connects through.
 ///

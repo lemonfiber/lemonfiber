@@ -734,6 +734,7 @@ mod fenced;
 mod fronted;
 mod inside;
 mod inward;
+mod narrowed;
 mod pass;
 mod proxied;
 mod reaching;
