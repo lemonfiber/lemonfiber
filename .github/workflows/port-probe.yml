@@ -1,0 +1,52 @@
+name: port-probe
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - name: What holds 443 and how this runner reaches out
+        run: |
+          sudo ss -ltnpH 'sport = :443' || true
+          cat /etc/hosts
+          sudo iptables -t nat -S || true
+          env | grep -i '_proxy=' || true
+      - name: Nothing of the runner's holds the port the household proxy publishes
+        run: |
+          held="$(sudo ss -ltnpH 'sport = :443')"
+          if [ -z "${held}" ]; then
+            exit 0
+          fi
+          echo "${held}"
+          cat /etc/hosts
+          while read -r pid; do
+            unit="$(ps -o unit= -p "${pid}" | tr -d ' ')"
+            command="$(tr '\0' ' ' < "/proc/${pid}/cmdline")"
+            echo "::notice title=443 held before the arm::pid ${pid}, unit ${unit:-none}: ${command}"
+            if [[ "${unit}" == *.service ]]; then
+              sudo systemctl stop "${unit}"
+            else
+              sudo kill "${pid}"
+            fi
+          done < <(grep -o 'pid=[0-9]*' <<<"${held}" | cut -d= -f2 | sort -u)
+          still="$(sudo ss -ltnpH 'sport = :443')"
+          if [ -n "${still}" ]; then
+            echo "::error title=443 still held::${still}"
+            exit 1
+          fi
+      - name: The runner still reaches out and a container publishes 443
+        run: |
+          curl --fail --silent --show-error --max-time 30 --output /dev/null https://ghcr.io/v2/ || [ "$?" = 22 ]
+          curl --fail --silent --show-error --max-time 30 --output /dev/null https://api.github.com/zen
+          docker run -d --name probe -p 0.0.0.0:443:80 nginx:alpine
+          curl --fail --silent --show-error --max-time 30 --output /dev/null http://127.0.0.1:443/
+          docker rm -fv probe
