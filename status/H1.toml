@@ -2,7 +2,6 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "H1-R2", state = "done", evidence = ["crates/lemonfiber-core/src/seed/run/automating.rs", "crates/lemonfiber-core/src/seed/run/tests/automating.rs::the_cross_seed_tool_is_handed_its_torrent_client_where_it_answers", "crates/lemonfiber-core/src/seed/run/tests/automating.rs::every_feed_the_indexer_answers_is_handed_to_the_cross_seed_tool_at_once", "crates/lemonfiber-core/src/seed/run/tests/automating.rs::a_client_holding_no_credential_is_not_handed_to_the_cross_seed_tool"] },
   { id = "H1-R5", state = "partial", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/placing.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_is_refused_where_the_links_and_the_data_are_on_two_filesystems", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_search_on_one_filesystem_starts_a_pass"] },
   { id = "H1-R7", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding/proving.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_its_source_proves_the_wiring_and_reads_seeding", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_link_that_is_another_file_leaves_the_wiring_unproven"] },
   { id = "H1-R8", state = "done", evidence = ["crates/lemonfiber-core/src/automations/crossseeding.rs", "crates/lemonfiber-core/src/automations/crossseeding/tests.rs::a_tool_never_proved_reads_unproven_however_well_its_pass_went"] },
