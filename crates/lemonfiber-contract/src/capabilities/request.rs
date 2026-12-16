@@ -172,6 +172,15 @@ fn identity() -> IdentitySource {
     }
 }
 
+/// The identity source the conformance cases finish a request service's setup through:
+/// the one they sign it in through, carrying a key in place of the owner's password.
+fn keyed() -> IdentitySource {
+    IdentitySource {
+        credential: Some(Credential::ApiKey(Placeholder::Minted.written())),
+        ..identity()
+    }
+}
+
 /// The way out of the machine the conformance cases hand a request service: the proxy,
 /// one host it is carried to, and the curator reached without it.
 fn routed() -> RouteOut {
@@ -219,7 +228,7 @@ crate::contract! {
             /// Whether it has been set up already.
             fn initialized() -> bool where asks = Asked {};
             /// Sign the household in through an identity source, and finish setting up.
-            fn configure_identity(refer source: &IdentitySource as IdentitySource) -> () where asks = Asked { source: identity() };
+            fn configure_identity(refer source: &IdentitySource as IdentitySource) -> () where asks = Asked { source: keyed() };
             /// Whether it answers to the key it is asked with, as its owner.
             fn answers() -> () where asks = Asked {};
             /// Every request the household has made.

@@ -71,7 +71,28 @@ fn at_the_gate(key: &str) -> Answer {
 /// service answers each of `initialised` in turn when asked whether it is set up, says it
 /// reaches the media server as `linked`, and answers a new link with `relinked`.
 fn serving(initialised: &[bool], linked: Answer, relinked: Answer) -> Arc<Fake> {
-    Fake::by_path_in_turn(vec![
+    answering(
+        initialised,
+        linked,
+        relinked,
+        requests::taken(),
+        vec![(
+            media::serve("filed_as"),
+            vec![media::answered(&[GATES_KEY])],
+        )],
+    )
+}
+
+/// The same, its request service answering its setup with `configured`, and each of
+/// `beside` answered as it says.
+fn answering(
+    initialised: &[bool],
+    linked: Answer,
+    relinked: Answer,
+    configured: Answer,
+    beside: Vec<(&'static str, Vec<Answer>)>,
+) -> Arc<Fake> {
+    let mut routes = vec![
         (
             media::identity("startup_completed"),
             vec![media::answered(&true)],
@@ -80,15 +101,8 @@ fn serving(initialised: &[bool], linked: Answer, relinked: Answer) -> Arc<Fake> 
             media::identity("replace_admin_password"),
             vec![media::taken()],
         ),
-        (
-            media::serve("filed_as"),
-            vec![media::answered(&[GATES_KEY])],
-        ),
         (requests::intake("establish"), vec![requests::taken()]),
-        (
-            requests::intake("configure_identity"),
-            vec![requests::taken()],
-        ),
+        (requests::intake("configure_identity"), vec![configured]),
         (
             requests::intake("initialized"),
             initialised.iter().map(requests::answered).collect(),
@@ -100,7 +114,9 @@ fn serving(initialised: &[bool], linked: Answer, relinked: Answer) -> Arc<Fake> 
             vec![requests::answered(&crate::seed::wanted_telling())],
         ),
         (requests::intake("tell"), vec![requests::taken()]),
-    ])
+    ];
+    routes.extend(beside);
+    Fake::by_path_in_turn(routes)
 }
 
 /// Where the request service was told to sign the household in through, in `http`.
@@ -274,7 +290,20 @@ async fn a_request_service_linked_directly_is_moved_to_the_gate() {
 #[tokio::test]
 async fn without_the_gate_there_is_no_link() {
     let (at, gate) = project("linking-ungated", &[]);
-    let http = serving(&[false, true], at_the_gate("x"), requests::taken());
+    let http = answering(
+        &[false, true],
+        at_the_gate("x"),
+        requests::taken(),
+        requests::taken(),
+        vec![
+            (
+                requests::intake("minted_as"),
+                vec![requests::answered(&"Seerr")],
+            ),
+            (media::serve("mint"), vec![media::answered(&"minted")]),
+            (media::serve("filed_as"), vec![media::answered(&["minted"])]),
+        ],
+    );
 
     let wirings = seeded(
         "linking-ungated",
@@ -488,3 +517,6 @@ async fn a_request_service_not_set_up_is_not_linked() {
     );
     assert_eq!(state_of(&wirings, LINK), None);
 }
+
+#[path = "linking/handing.rs"]
+mod handing;

@@ -5,8 +5,8 @@
 
 use std::sync::Mutex;
 
-use lemonfiber_core::ports::service::Protocol;
-use lemonfiber_core::seed::{wire_media_server_admin, wire_request_identity, State};
+use lemonfiber_core::ports::service::{Credential, Protocol};
+use lemonfiber_core::seed::{wire_media_server_admin, wire_request_identity, Carried, State};
 use lemonfiber_fixtures::identity::{
     Configure, Create, Init, MediaSetup, RequestSetup, Startup, NO_OWNER,
 };
@@ -48,6 +48,7 @@ async fn identity_keeping(
                 Protocol("jellyfin".to_owned()),
                 &password,
                 "http://jellyfin:8096",
+                &handed(),
                 false,
             )
             .await
@@ -81,6 +82,7 @@ async fn would_identity(
                 Protocol("jellyfin".to_owned()),
                 &password,
                 "http://jellyfin:8096",
+                &handed(),
                 true,
             )
             .await
@@ -89,6 +91,11 @@ async fn would_identity(
         Err(state) => state,
     };
     (state, kept.lock().ok().and_then(|kept| kept.clone()))
+}
+
+/// The key the request service's setup is finished with.
+fn handed() -> Carried {
+    Carried(Some(Credential::ApiKey("request-key".to_owned())))
 }
 
 fn media(startup: Startup, create: Create) -> MediaSetup {

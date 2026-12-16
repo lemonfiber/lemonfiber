@@ -156,12 +156,7 @@ pub(super) async fn seed_request_identity(
     };
     // The gate answers for the server only where it speaks the server's API.
     let gate = crate::app::gating::service(services).is_some() && server.gates();
-    let server_url = if gate {
-        let at = super::tokens::through_the_gate(server.id());
-        format!("http://{}:{}{}", at.host, at.port, at.base)
-    } else {
-        pairing.at.url()
-    };
+    let server_url = signed_in_at(server, pairing, gate);
 
     let answering = fillers.fronting(&requests).unwrap_or(&requests);
     let Some(client) = crate::app::targets::requests_as_owner(ctx, answering).await else {
@@ -173,11 +168,14 @@ pub(super) async fn seed_request_identity(
             super::plex_linking::signed_in(ctx, fillers, client.as_ref(), server, gate).await
         }
         Ok(Signing::Administrator(password)) => {
+            let handing =
+                super::handing::handing(ctx, fillers, server, &requests, client.as_ref(), gate);
             crate::seed::wire_request_identity(
                 client.as_ref(),
                 pairing.protocol.clone(),
                 &password,
                 &server_url,
+                handing.as_ref(),
                 ctx.dry_run,
             )
             .await
@@ -241,6 +239,21 @@ pub(super) async fn seed_request_identity(
             .collect(),
         records,
     )
+}
+
+/// Where the request service signs in through `server`: at the gate's route to it where
+/// `gate` says the gate answers for it, and where `pairing` says it is where it does not.
+fn signed_in_at(
+    server: &MediaServer,
+    pairing: &crate::app::targets::Pairing,
+    gate: bool,
+) -> String {
+    if gate {
+        let at = super::tokens::through_the_gate(server.id());
+        format!("http://{}:{}{}", at.host, at.port, at.base)
+    } else {
+        pairing.at.url()
+    }
 }
 
 /// What the report calls the change made after the request service was set up.
