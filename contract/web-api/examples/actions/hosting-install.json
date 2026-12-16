@@ -60,6 +60,16 @@
           "standing": "not-hosted"
         },
         {
+          "command": "lemonfiber playback-stats record",
+          "definition": null,
+          "guarantees": "records what the media server plays, for playback statistics",
+          "missing": null,
+          "name": "playback",
+          "output": null,
+          "runs": null,
+          "standing": "not-hosted"
+        },
+        {
           "command": "lemonfiber run recyclarr",
           "definition": null,
           "guarantees": "runs recyclarr at the times its schedule names",

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A member's own viewing history, as that member reads it.",
+  "type": "object",
+  "properties": {
+    "begins": {
+      "description": "Where the record's history begins; absent where nothing has been recorded.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "plays": {
+      "description": "What they watched, newest first; none while it is off or hidden.",
+      "type": "array",
+      "items": {
+        "$ref": "WatchedPlay.json"
+      }
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: hiding or showing it changed nothing.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Whether it is kept and answered.",
+      "$ref": "HistoryState.json"
+    }
+  },
+  "required": [
+    "state",
+    "plays",
+    "rehearsed"
+  ]
+}

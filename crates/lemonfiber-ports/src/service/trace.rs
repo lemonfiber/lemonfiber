@@ -27,10 +27,12 @@ pub struct FoundItem {
     /// Whether the service holds a file of it on disk, for a title with parts a file of
     /// any of them, from minor 7; none where it does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<7>)]
     pub has_file: Option<bool>,
     /// Its catalogue reference, its `TheTVDB` id for a series and its `TMDB` id for a film,
     /// from minor 8; none where the service holds none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<8>)]
     pub reference: Option<i64>,
 }
 
@@ -115,13 +117,16 @@ pub struct StuckItem {
     pub stage: crate::service::stage::Stage,
     /// The curator's id for its queue entry, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub queued: Option<i64>,
     /// The curator's id for the title, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub title_id: Option<i64>,
     /// The release's fingerprint, the SHA-256 of the curator's own identity for it in
     /// lower-case hexadecimal, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub release: Option<String>,
 }
 

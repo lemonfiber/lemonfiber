@@ -184,6 +184,12 @@ async fn written(
     {
         let _ = crate::seed::run::remonitor(ctx).await;
     }
+    if changing
+        .get(super::own::MEMBER_HISTORY)
+        .is_some_and(|value| !value.is_none_or(crate::config::reads_as_on))
+    {
+        crate::automations::turned_off(ctx)?;
+    }
     if changing.contains_key(crate::plex_link::SETTING) {
         let _ = Box::pin(crate::seed::run::seed(ctx, false)).await;
     }

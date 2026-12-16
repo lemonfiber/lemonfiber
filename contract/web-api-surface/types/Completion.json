@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "percent": {
+      "type": [
+        "integer/uint8"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "const:\"finished\"",
+        "const:\"partly\"",
+        "const:\"unknown\""
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"finished\"",
+    "\"partly\"",
+    "\"unknown\""
+  ]
+}

@@ -24,10 +24,15 @@ pub(super) fn askable(report: &AskableReport) -> Lines {
         let year = title
             .year
             .map_or_else(String::new, |year| format!(" ({year})"));
+        let unit = title.unit.map_or(title.kind.asked_noun(), TitleUnit::noun);
+        let approximate = if title.approximate {
+            ", approximate"
+        } else {
+            ""
+        };
         lines.put(format!(
-            "  {}{by}{year} · {} · {} · {}",
+            "  {}{by}{year} · {unit}{approximate} · {} · {}",
             title.title,
-            title.unit.map_or(title.kind.asked_noun(), TitleUnit::noun),
             stands(title.stands),
             title.id
         ));

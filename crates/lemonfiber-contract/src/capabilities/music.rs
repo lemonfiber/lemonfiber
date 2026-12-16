@@ -4,6 +4,11 @@
 //! own catalogue and asked for by the curator's reference for it, and for the root
 //! folders and profiles a request is made with. Everything else the curator does it
 //! answers over `library.curate`.
+//!
+//! From minor `1` it is asked to remove a candidate it holds. From minor `2` a candidate
+//! says it is approximate where its adapter derived it from what a lookup found of another
+//! unit, such as an artist from the albums found, rather than the curator holding it as
+//! itself.
 
 use lemonfiber_ports::service::{
     AskedWith, Candidate, Candidates, MusicAsk, MusicCurating, MusicUnit,

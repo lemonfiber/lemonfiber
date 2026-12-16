@@ -22,14 +22,17 @@ pub enum Hostable {
     Upkeep,
     /// The start that brings the stack back after this machine restarts.
     Boot,
+    /// The recorder of what the media server plays.
+    Playback,
 }
 
 /// Every one of them.
-pub const HOSTABLE: [Hostable; 4] = [
+pub const HOSTABLE: [Hostable; 5] = [
     Hostable::Watch,
     Hostable::Expiring,
     Hostable::Upkeep,
     Hostable::Boot,
+    Hostable::Playback,
 ];
 
 impl Hostable {
@@ -41,6 +44,7 @@ impl Hostable {
             Self::Expiring => "expiring",
             Self::Upkeep => "upkeep",
             Self::Boot => "boot",
+            Self::Playback => "playback",
         }
     }
 
@@ -63,6 +67,7 @@ impl Hostable {
                 "brings the stack back after this machine restarts, and says so if it \
                            could not"
             }
+            Self::Playback => "records what the media server plays, for playback statistics",
         }
     }
 
@@ -88,6 +93,7 @@ impl Hostable {
             Self::Expiring => vec!["household".to_owned(), "expiring".to_owned()],
             Self::Upkeep => vec!["upkeep".to_owned()],
             Self::Boot => vec!["up".to_owned(), "--at-boot".to_owned()],
+            Self::Playback => vec!["playback-stats".to_owned(), "record".to_owned()],
         }
     }
 }

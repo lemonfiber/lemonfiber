@@ -116,10 +116,20 @@ fn fields_beside_a_union_are_read() {
     assert_eq!(unread(&contract), Vec::<String>::new());
 }
 
-/// The artefact uses no keyword an SDK generator does not read.
+/// The artefact uses no keyword an SDK generator does not read, in a kind, a body or a
+/// definition any of them carries.
 #[test]
 fn the_artefact_uses_only_what_every_generator_reads() {
-    let contract = serde_json::to_value(Contract::describe()).unwrap_or_default();
+    let files = Contract::describe().files().unwrap_or_default();
+    let mut found = Vec::new();
+    for (path, text) in &files {
+        let bodies = path.starts_with("bodies/");
+        if bodies || path.starts_with("kinds/") || path.starts_with("defs/") {
+            let schema: Value = serde_json::from_str(text).unwrap_or_default();
+            unread_in_schema(&schema, path, bodies, &mut found);
+        }
+    }
 
-    assert_eq!(unread(&contract), Vec::<String>::new());
+    assert!(files.keys().any(|path| path.starts_with("defs/")));
+    assert_eq!(found, Vec::<String>::new());
 }

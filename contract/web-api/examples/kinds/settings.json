@@ -106,6 +106,28 @@
       },
       {
         "choices": null,
+        "default": "on",
+        "environment": null,
+        "name": "LEMONFIBER_MEMBER_HISTORY",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
+        "default": "365",
+        "environment": null,
+        "name": "LEMONFIBER_PLAYBACK_KEEP_DAYS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "off",
         "environment": null,
         "name": "LEMONFIBER_QUALITY_PRUNE",

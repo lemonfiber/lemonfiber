@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "begins": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "plays": {
+      "type": [
+        "array[ref:WatchedPlay]"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:HistoryState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

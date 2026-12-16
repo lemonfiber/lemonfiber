@@ -38,7 +38,10 @@ mod holding;
 use holding::{carries_item_id, carries_media_type, give_item_id, give_media_type};
 
 mod automating;
-use automating::{carries_filter, carries_tracker, give_filter, give_tracker, replays_line};
+use automating::{
+    carries_filter, carries_hidden, carries_tracker, give_filter, give_hidden, give_tracker,
+    replays_line,
+};
 
 mod running;
 use running::{carries_at, carries_now, give_at, give_now};
@@ -636,7 +639,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 73] = [
+pub(super) const SWEEPS: [Sweep; 74] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -693,6 +696,7 @@ pub(super) const SWEEPS: [Sweep; 73] = [
     ("line", give_line, carries_line),
     ("tracker", give_tracker, carries_tracker),
     ("filter", give_filter, carries_filter),
+    ("hidden", give_hidden, carries_hidden),
     ("cap", give_cap, carries_cap),
     ("exceeded", give_exceeded, carries_exceeded),
     (

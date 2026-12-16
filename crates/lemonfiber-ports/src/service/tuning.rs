@@ -64,6 +64,7 @@ pub struct Listing {
     /// From minor 6, where the server's guide ends on it across the hours asked: the end of
     /// the last programme it holds there before any is left out, none where it holds none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<6>)]
     pub until: Option<Instant>,
 }
 
