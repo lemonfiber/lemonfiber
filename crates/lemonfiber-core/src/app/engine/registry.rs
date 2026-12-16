@@ -1,19 +1,22 @@
 //! A command the container engine runs again where a registry refused an image for its
-//! rate limit or could not resolve one pinned by its digest, and never for anything else.
+//! rate limit or one pinned by its digest could not be fetched, and never for anything else.
 //!
 //! **Only on those answers.** The engine says so in its own words: `error from registry:
-//! retry-after:` and the wait the registry asked for, or `failed to resolve reference` and
-//! a reference carrying its digest. Those are the failures where running the same command
-//! a little later is what an operator would do: a digest names one image for good, so a
-//! registry that cannot resolve it now may well resolve it a moment later. Every other
-//! failure is handed back the first time: running again a command that failed for another
-//! reason only delays the report.
+//! retry-after:` and the wait the registry asked for; `failed to resolve reference` and a
+//! reference carrying its digest; or `failed to do request:` for the address of a manifest
+//! named by its digest, in a repository the same run names by a reference carrying its
+//! digest. Those are the failures where running the same command a little later is what an
+//! operator would do: a digest names one image for good, so a registry that cannot be
+//! reached for it now may well answer a moment later. An image named by its tag is fetched
+//! through manifests named by their digests too, so only the repository the run names by a
+//! digest decides it. Every other failure is handed back the first time: running again a
+//! command that failed for another reason only delays the report.
 //!
 //! **A bounded number of times, said as it waits.** For the rate limit, three more runs at
 //! most, after [`WAITS`] or the longer wait the registry named, never longer than
 //! [`LONGEST`]; where the registry is still refusing after the last, the run is refused as
 //! `LIFE-16`, naming the engine's line. For a digest, three more runs at most, after
-//! [`RESOLVING`]; where it is still unresolved after the last, the last run is what the
+//! [`FETCHING`]; where it is still not fetched after the last, the last run is what the
 //! command came to, so the engine's own account reaches whoever reports it. Each wait is
 //! said before it starts.
 
@@ -24,6 +27,7 @@ use std::time::Duration;
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::error::{Diagnose, Problem};
 use crate::ports::process::{Failure, Output};
+use crate::ports::registry::familiar;
 use crate::ports::Narrator;
 
 /// What the container engine writes before the wait a registry that refused an image for
@@ -37,9 +41,26 @@ const UNRESOLVED: &str = "failed to resolve reference \"";
 /// What a reference pinned by its digest carries.
 const DIGEST: &str = "@sha256:";
 
-/// How long before each run again of a command whose image pinned by its digest a registry
-/// could not resolve: a moment first, each after it doubling.
-const RESOLVING: [Duration; 3] = [
+/// What the container engine writes before the method and quoted address of a request to a
+/// registry that failed on the way.
+const REQUESTED: &str = "failed to do request: ";
+
+/// What the address of a registry carries before its host.
+const SCHEME: &str = "://";
+
+/// What the address of a registry's API carries between its host and an image's repository.
+const API: &str = "/v2/";
+
+/// What the address of a manifest named by its digest carries after its repository, both
+/// as `sha256:` and as the `sha256-` tag a digest's referrers are listed under.
+const MANIFEST: &str = "/manifests/sha256";
+
+/// What the container engine quotes a reference or an address in.
+const QUOTES: [char; 2] = ['"', '\''];
+
+/// How long before each run again of a command whose image pinned by its digest could not
+/// be fetched: a moment first, each after it doubling.
+const FETCHING: [Duration; 3] = [
     Duration::from_secs(10),
     Duration::from_secs(20),
     Duration::from_secs(40),
@@ -61,9 +82,9 @@ pub(crate) const LONGEST: Duration = Duration::from_secs(300);
 /// [`WAITS`].
 const TRIES: usize = WAITS.len() + 1;
 
-/// Every run a command whose digest is unresolved gets: the first, and one after each of
-/// [`RESOLVING`].
-const RESOLVES: usize = RESOLVING.len() + 1;
+/// Every run a command whose image pinned by its digest is not fetched gets: the first, and
+/// one after each of [`FETCHING`].
+const FETCHES: usize = FETCHING.len() + 1;
 
 /// Each unit the container engine writes a wait in, with how many seconds it is.
 const UNITS: [(&str, f64); 7] = [
@@ -113,8 +134,8 @@ impl std::fmt::Display for Unrun {
 
 /// What `running` came to, run again while the engine says a registry refused an image
 /// for its rate limit, after each of [`WAITS`] or the longer wait the registry asked for up
-/// to [`LONGEST`], and while it says a registry could not resolve an image pinned by its
-/// digest, after each of [`RESOLVING`]; each wait said to `narrator` first.
+/// to [`LONGEST`], and while it says an image pinned by its digest could not be fetched,
+/// after each of [`FETCHING`]; each wait said to `narrator` first.
 ///
 /// # Errors
 ///
@@ -122,7 +143,7 @@ impl std::fmt::Display for Unrun {
 /// rate limit after the last run.
 pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Result<Output, Unrun> {
     let mut output = running().await.map_err(Unrun::Program)?;
-    let (mut limited, mut unresolved) = (WAITS.into_iter(), RESOLVING.into_iter());
+    let (mut limited, mut unfetched) = (WAITS.into_iter(), FETCHING.into_iter());
     loop {
         let wait = if let Some((said, asked)) = limited_by(&output) {
             let Some(step) = limited.next() else {
@@ -138,16 +159,16 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
                 ))
                 .await;
             wait
-        } else if !output.succeeded() && (pinned(&output.stderr) || pinned(&output.stdout)) {
-            let Some(wait) = unresolved.next() else {
+        } else if !output.succeeded() && pinned(&[&*output.stderr, &*output.stdout].join("\n")) {
+            let Some(wait) = unfetched.next() else {
                 return Ok(output);
             };
             narrator
                 .say(&format!(
-                    "A registry could not resolve an image pinned by its digest, so lemonfiber \
-                     waits {} s and tries again ({} of {RESOLVES})",
+                    "lemonfiber could not fetch an image pinned by its digest, so it waits {} s \
+                     and tries again ({} of {FETCHES})",
                     wait.as_secs(),
-                    RESOLVES - unresolved.len()
+                    FETCHES - unfetched.len()
                 ))
                 .await;
             wait
@@ -159,19 +180,47 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
     }
 }
 
-/// Whether `line` is one the engine writes for a refusal [`ran`] runs a command again for.
+/// Whether `line` is one [`ran`] reads to decide whether to run a command again: one naming
+/// the rate limit, a reference carrying its digest, or a request to a registry that failed.
 pub(crate) fn decides(line: &str) -> bool {
-    line.contains(RATE_LIMITED) || pinned(line)
+    line.contains(RATE_LIMITED) || line.contains(DIGEST) || line.contains(REQUESTED)
 }
 
-/// Whether `printed` says the engine could not resolve an image pinned by its digest.
+/// Whether `printed` says the engine could not fetch an image pinned by its digest: could
+/// not resolve a reference carrying its digest, or failed a request for a manifest named by
+/// its digest in a repository `printed` names by a reference carrying its digest.
 fn pinned(printed: &str) -> bool {
-    printed.split(UNRESOLVED).skip(1).any(|after| {
+    let unresolved = printed.split(UNRESOLVED).skip(1).any(|after| {
         after
             .split('"')
             .next()
             .is_some_and(|reference| reference.contains(DIGEST))
-    })
+    });
+    unresolved
+        || printed
+            .split(REQUESTED)
+            .skip(1)
+            .filter_map(manifest)
+            .any(|repository| {
+                by_digest(printed).any(|named| familiar(named) == familiar(&repository))
+            })
+}
+
+/// The repository, with its registry's host, whose manifest named by its digest the failed
+/// request `after` starts with asked for; nothing where it asked for anything else.
+fn manifest(after: &str) -> Option<String> {
+    let address = after.split('"').nth(1)?;
+    let (_, located) = address.split_once(SCHEME)?;
+    let (host, path) = located.split_once(API)?;
+    let (repository, _) = path.split_once(MANIFEST)?;
+    Some(format!("{host}/{repository}"))
+}
+
+/// The name of each reference carrying its digest `printed` names.
+fn by_digest(printed: &str) -> impl Iterator<Item = &str> {
+    printed
+        .split(|c: char| c.is_whitespace() || QUOTES.contains(&c))
+        .filter_map(|word| word.split_once(DIGEST).map(|(name, _)| name))
 }
 
 /// The line of `output` the engine said a registry refused an image for its rate limit in,

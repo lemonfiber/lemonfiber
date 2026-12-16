@@ -4,7 +4,7 @@ use std::time::Duration;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused, spoke, Sequenced};
 
-use super::{decides, pinned, ran, throttled, LONGEST, RESOLVING, WAITS};
+use super::{decides, pinned, ran, throttled, FETCHING, LONGEST, WAITS};
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::ports::process::{Output, Runner};
 
@@ -36,6 +36,23 @@ const UNRESOLVED: &str = "Error response from daemon: failed to resolve referenc
 
 /// The same refusal for an image named by its tag, which may name another image tomorrow.
 const UNRESOLVED_TAG: &str = "Error response from daemon: failed to resolve reference \"lscr.io/linuxserver/lidarr:latest\": lscr.io/linuxserver/lidarr:latest: not found";
+
+/// What Compose wrote when the request for the manifest of an image pinned by its digest
+/// timed out in its TLS handshake, as a run of the substitutes workflow recorded it during an
+/// install's start of radarr: its own line naming the image, then the daemon's.
+const UNREACHED: &str = " Image lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b Error failed to copy: httpReadSeeker: failed open: failed to do request: Get \"https://lscr.io/v2/linuxserver/radarr/manifests/sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b\": net/http: TLS handshake timeout\nError response from daemon: failed to copy: httpReadSeeker: failed open: failed to do request: Get \"https://lscr.io/v2/linuxserver/radarr/manifests/sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b\": net/http: TLS handshake timeout";
+
+/// The daemon's line of [`UNREACHED`] alone, naming no reference.
+const UNREACHED_DAEMON: &str = "Error response from daemon: failed to copy: httpReadSeeker: failed open: failed to do request: Get \"https://lscr.io/v2/linuxserver/radarr/manifests/sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b\": net/http: TLS handshake timeout";
+
+/// What a run of the substitutes workflow recorded during an install's start of lidarr,
+/// pinned by its digest: Compose naming the image as it pulled, then the request for a
+/// manifest under the `sha256-` tag of a digest that timed out in its TLS handshake.
+const REFERRED: &str = " Image lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4 Pulling \n 154bf03a4dac Downloading 15.73MB\nfailed to do request: Get \"https://lscr.io/v2/linuxserver/lidarr/manifests/sha256-bfd89a0549ab9c8dd2e77725e31de7ef00474d565eb7fae49e2a8388614c39a7\": net/http: TLS handshake timeout";
+
+/// [`REFERRED`] for lidarr named by its tag, beside an adapter pinned by its digest: a tag is
+/// fetched through manifests named by their digests too.
+const REFERRED_TAG: &str = " Image ghcr.io/lemonfiber/lidarr-adapter@sha256:07e4b61872aced14a0a7a7eb6c700d56a71e02cb4c94316a40c3b753a4a4b1a3 Pulled \n Image lscr.io/linuxserver/lidarr:latest Pulling \n 154bf03a4dac Downloading 15.73MB\nfailed to do request: Get \"https://lscr.io/v2/linuxserver/lidarr/manifests/sha256-bfd89a0549ab9c8dd2e77725e31de7ef00474d565eb7fae49e2a8388614c39a7\": net/http: TLS handshake timeout";
 
 #[test]
 fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() {
@@ -81,21 +98,64 @@ fn an_image_pinned_by_its_digest_is_recognised_where_the_engine_could_not_resolv
 }
 
 #[test]
-fn a_line_decides_a_run_again_where_it_names_the_rate_limit_or_an_unresolved_digest() {
+fn an_image_pinned_by_its_digest_is_recognised_where_a_request_for_its_manifest_failed() {
+    assert!(pinned(UNREACHED));
+    assert!(pinned(REFERRED));
+    assert!(pinned(&format!(
+        " Image lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b Pulling \n{UNREACHED_DAEMON}"
+    )));
+    assert!(
+        pinned("Unable to find image 'nginx@sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31' locally\nfailed to do request: Get \"https://registry-1.docker.io/v2/library/nginx/manifests/sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31\": net/http: TLS handshake timeout"),
+        "an image of the default registry is named as an image builder names it"
+    );
+}
+
+#[test]
+fn a_failed_request_for_an_image_named_by_its_tag_is_not_recognised() {
+    for other in [
+        UNREACHED_DAEMON,
+        REFERRED_TAG,
+        &UNREACHED.replace(
+            "radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b",
+            "radarr:latest",
+        ),
+        &REFERRED.replace("/v2/linuxserver/lidarr/", "/v2/linuxserver/radarr/"),
+        &REFERRED.replace("lscr.io/v2/", "ghcr.io/v2/"),
+        &REFERRED.replace("/manifests/sha256-", "/manifests/latest-"),
+        &REFERRED.replace("/manifests/sha256-", "/blobs/sha256-"),
+        "Error response from daemon: Get \"https://ghcr.io/v2/\": net/http: TLS handshake timeout",
+        "failed to do request: ",
+    ] {
+        assert!(!pinned(other), "{other}");
+    }
+}
+
+#[test]
+fn a_line_decides_a_run_again_where_it_names_the_rate_limit_a_digest_or_a_failed_request() {
     assert!(decides(LIMITED));
     assert!(decides(UNRESOLVED));
+    assert!(decides(UNREACHED_DAEMON));
+    assert!(REFERRED
+        .lines()
+        .all(|line| decides(line) != line.contains("Downloading")));
     assert!(!decides(UNRESOLVED_TAG));
+    assert!(!decides(
+        " Image lscr.io/linuxserver/lidarr:latest Pulling "
+    ));
     assert!(!decides(" 7b15768d8948 Downloading 41.94MB"));
 }
 
 #[tokio::test(start_paused = true)]
-async fn no_failure_but_the_rate_limit_or_an_unresolved_digest_runs_a_command_again() {
+async fn no_failure_but_the_rate_limit_or_an_unfetched_digest_runs_a_command_again() {
     for (answer, failed) in [
         (spoke(""), false),
         (spoke(UNRESOLVED), false),
+        (spoke(UNREACHED), false),
         (refused("error from registry: manifest unknown"), true),
         (refused("no space left on device"), true),
         (refused(UNRESOLVED_TAG), true),
+        (refused(UNREACHED_DAEMON), true),
+        (refused(REFERRED_TAG), true),
     ] {
         let runner = Sequenced::answering(vec![Ok(answer), Ok(spoke(""))]);
         let heard = Heard::default();
@@ -206,13 +266,42 @@ async fn an_unresolved_digest_is_tried_again_and_each_wait_is_said_before_it_sta
 
     assert!(output.is_ok_and(|output| output.succeeded()));
     assert_eq!(runner.seen().len(), 3);
-    assert_eq!(started.elapsed(), RESOLVING[0] + RESOLVING[1]);
+    assert_eq!(started.elapsed(), FETCHING[0] + FETCHING[1]);
     assert_eq!(
         heard.said(),
         [
-            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 10 s and tries again (2 of 4)",
-            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 20 s and tries again (3 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 10 s and tries again (2 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 20 s and tries again (3 of 4)",
         ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_manifest_request_failed_for_a_digest_is_tried_again_as_an_unresolved_one_is() {
+    let mut answers = vec![Ok(refused(UNREACHED)), Ok(refused(REFERRED))];
+    answers.push(Ok(Output {
+        status: Some(1),
+        stdout: REFERRED.lines().next().unwrap_or_default().to_owned(),
+        stderr: REFERRED.lines().last().unwrap_or_default().to_owned(),
+    }));
+    answers.push(Ok(spoke("started")));
+    let runner = Sequenced::answering(answers);
+    let heard = Heard::default();
+    let started = tokio::time::Instant::now();
+
+    let output = ran(&heard, &|| runner.run(&[])).await;
+
+    assert!(output.is_ok_and(|output| output.succeeded()));
+    assert_eq!(runner.seen().len(), 4);
+    assert_eq!(started.elapsed(), FETCHING.iter().sum::<Duration>());
+    assert_eq!(
+        heard.said(),
+        [
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 10 s and tries again (2 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 20 s and tries again (3 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 40 s and tries again (4 of 4)",
+        ],
+        "a reference on one stream and the failed request on the other are one answer"
     );
 }
 
@@ -226,7 +315,7 @@ async fn a_digest_still_unresolved_after_every_try_is_what_the_command_came_to()
 
     assert_eq!(runner.seen().len(), 4, "the first run and three more");
     assert_eq!(heard.said().len(), 3);
-    assert_eq!(started.elapsed(), RESOLVING.iter().sum::<Duration>());
+    assert_eq!(started.elapsed(), FETCHING.iter().sum::<Duration>());
     let output = output.ok();
     assert_eq!(output.as_ref().map(Output::succeeded), Some(false));
     assert_eq!(
@@ -253,9 +342,9 @@ async fn the_rate_limit_and_an_unresolved_digest_each_keep_their_own_tries() {
     assert_eq!(
         heard.said(),
         [
-            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 10 s and tries again (2 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 10 s and tries again (2 of 4)",
             "A registry refused an image for its rate limit, so lemonfiber waits 30 s and tries again (2 of 4)",
-            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 20 s and tries again (3 of 4)",
+            "lemonfiber could not fetch an image pinned by its digest, so it waits 20 s and tries again (3 of 4)",
         ]
     );
 }
