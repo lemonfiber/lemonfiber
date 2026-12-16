@@ -252,6 +252,7 @@ async fn main() -> ExitCode {
         // is one report, at the end. So it goes through dispatch like everything
         // that answers, and the waiting is the command's rather than this file's.
         Request::Watch { forms } => Command::Watch { forms },
+        Request::Upkeep => Command::Upkeep,
         Request::Hosting { action } => hosting(action),
         // Asking where setup stands is a value that arrives once, so unlike the
         // conversation below it goes through dispatch like every other question.
@@ -312,9 +313,7 @@ async fn main() -> ExitCode {
         // something.
         Request::Walkthrough { item } => {
             ctx = ctx.with_steps(walking(cli.json));
-            Command::Walkthrough {
-                item: translate::named(&item),
-            }
+            translate::walked(&item)
         }
         // Naming a word says what it means and naming none lists them, and both are
         // answered from a table compiled into the binary rather than from a stack.

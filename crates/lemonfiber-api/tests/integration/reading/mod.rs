@@ -191,9 +191,10 @@ pub(crate) async fn sent(
     Some((status, String::from_utf8(body.to_vec()).ok()?))
 }
 
-/// The envelope the command line would have rendered for this command.
+/// The envelope the command line would have rendered for this command rehearsed, which
+/// is how every read is carried out.
 pub(crate) async fn as_the_command_renders_it(ctx: &Ctx, command: Command) -> Option<String> {
-    dispatch(command, ctx)
+    dispatch(command, &ctx.clone().rehearsing())
         .await
         .ok()
         .map(Outcome::envelope)

@@ -305,8 +305,8 @@ const PULLING: [&str; 9] = [
 
 /// Run `command`, handing the narrator each line the engine writes while pulling as it
 /// arrives: every line of a pull, and of a start those [`PULLING`] names. The one line it
-/// keeps is one saying a registry refused an image for its rate limit, which decides
-/// whether the command runs again.
+/// keeps is one saying a registry refused an image for its rate limit or could not resolve
+/// one pinned by its digest, which decides whether the command runs again.
 pub(super) async fn narrated(
     ctx: &Ctx,
     command: &[String],
@@ -320,7 +320,7 @@ pub(super) async fn narrated(
     };
     while let Some(event) = progress.recv().await {
         if let Progress::Line(line) = &event {
-            if line.contains(super::throttled::RATE_LIMITED) {
+            if super::registry::decides(line) {
                 output.stderr.push_str(line);
                 output.stderr.push('\n');
             }

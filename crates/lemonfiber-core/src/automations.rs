@@ -21,11 +21,14 @@ mod crossseeding;
 #[cfg(test)]
 mod fixtures;
 mod kept;
+mod playback;
 #[cfg(test)]
 mod tests;
 
-pub use command::{AnnounceAction, Automating, CrossSeedAction};
+pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
+pub(crate) use playback::turned_off;
+pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
 pub const REFUSALS: [Code; 5] = [
@@ -89,6 +92,17 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             });
         }
     }
+    if playback::runs(&fillers) {
+        if let Some((server, _)) =
+            fillers.filling(lemonfiber_contract::capabilities::media::serve::CAPABILITY)
+        {
+            automations.push(Automation {
+                kind: AutomationKind::PlaybackStats,
+                name: server.id.clone(),
+                proof: playback::proof(ctx),
+            });
+        }
+    }
     Ok(AutomationsReport { automations })
 }
 
@@ -110,19 +124,31 @@ fn refused(code: Code, automation: &str, why: String) -> Box<Problem> {
     )
 }
 
-/// What `asked` asks of the automations, as the outcome a dispatch answers: [`listed`], or
-/// one automation shown, run or proved.
+/// What `asked` asks of the automations, as the outcome a dispatch answers: [`listed`], one
+/// automation shown, run or proved, or a member's own viewing history.
 ///
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read, nothing fills the
-/// automation asked for, or what it was asked is refused.
+/// automation asked for, what it was asked is refused, or the record of viewing cannot be
+/// read or written.
 pub(crate) async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<Problem>> {
     match asked {
         Automating::List => listed(ctx).await.map(Outcome::Automations),
         Automating::CrossSeed(action) => crossseeding::answered(ctx, action).await,
         Automating::Announce(action) => announcing::answered(ctx, action).await,
+        Automating::PlaybackStats(action) => playback::answered(ctx, action).await,
+        Automating::Watched(action) => watched(ctx, action),
     }
+}
+
+/// What a member asks of their own viewing history, as the outcome a dispatch answers.
+fn watched(ctx: &Ctx, asked: WatchedAction) -> Result<Outcome, Box<Problem>> {
+    match asked {
+        WatchedAction::Show { member } => playback::watched(ctx, &member),
+        WatchedAction::Hide { member, hidden } => playback::hidden(ctx, &member, hidden),
+    }
+    .map(Outcome::ViewingHistory)
 }
 
 /// A quality sync's proof, from the read-back against each curator it holds: working

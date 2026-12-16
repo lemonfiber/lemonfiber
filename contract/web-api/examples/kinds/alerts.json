@@ -8,7 +8,7 @@
     ],
     "means": "Told when something is wrong. Silence means healthy.",
     "preset": "problems-only",
-    "rehearsed": false
+    "rehearsed": true
   },
   "kind": "alerts"
 }

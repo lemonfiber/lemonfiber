@@ -64,7 +64,7 @@ const STACK: &[&str] = &[
 ];
 
 /// The reads of the automations a stack runs beside its services.
-const AUTOMATIONS: [&str; 2] = ["/api/cross-seed", "/api/announce"];
+const AUTOMATIONS: [&str; 3] = ["/api/cross-seed", "/api/announce", "/api/playback-stats"];
 
 /// The reads about the household, each as it is asked.
 fn household() -> Vec<String> {

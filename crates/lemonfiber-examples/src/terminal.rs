@@ -1,6 +1,6 @@
 //! What the command line asks the core for itself: whether a walkthrough is worth taking,
-//! the logs read, what is still coming down, how the web surface is served, and a new
-//! password for it.
+//! the logs read, what is still coming down, how the web surface is served, a new
+//! password for it, and a rehearsed wake of the hourly upkeep.
 
 use lemonfiber_core::app::{dispatch, Command, ReadingLogs};
 use lemonfiber_core::companion::served::Served;
@@ -51,5 +51,7 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         let answered = dispatch(command, &ctx).await;
         seen.dispatched(&world, answered.map(|outcome| outcome.envelope().to_json()));
     }
+    let woke = dispatch(Command::Upkeep, &ctx.rehearsing()).await;
+    seen.dispatched(&world, woke.map(|outcome| outcome.envelope().to_json()));
     Some(())
 }

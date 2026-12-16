@@ -390,6 +390,12 @@ fn either_of_them_can_be_installed_and_taken_back_again() {
             what: Hostable::Expiring
         })
     );
+    assert_eq!(
+        hosting(Some(HostingCommand::Remove { what: Kept::Upkeep })),
+        Command::Hosting(Keeping::Remove {
+            what: Hostable::Upkeep
+        })
+    );
 }
 
 #[test]
@@ -496,6 +502,26 @@ fn each_cross_seed_and_announce_command_reaches_the_core_as_its_action() {
         assert_eq!(
             crate::translate::beside(Beside::Announce(asked)),
             Command::Automations(Automating::Announce(action))
+        );
+    }
+}
+
+#[test]
+fn each_playback_stats_command_reaches_the_core_as_its_action() {
+    use lemonfiber::cli::{Beside, PlaybackStatsCommand};
+    use lemonfiber_core::app::PlaybackStatsAction;
+    for (asked, action) in [
+        (PlaybackStatsCommand::Show, PlaybackStatsAction::Show),
+        (
+            PlaybackStatsCommand::Backfill,
+            PlaybackStatsAction::Backfill,
+        ),
+        (PlaybackStatsCommand::Prove, PlaybackStatsAction::Prove),
+        (PlaybackStatsCommand::Record, PlaybackStatsAction::Record),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::PlaybackStats(asked)),
+            Command::Automations(Automating::PlaybackStats(action))
         );
     }
 }

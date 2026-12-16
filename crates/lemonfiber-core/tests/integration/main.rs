@@ -59,6 +59,7 @@ mod the_household_needs_no_account_here;
 mod torrents_without_a_vpn;
 mod uninstall;
 mod update;
+mod upkeep;
 mod viewer;
 mod vpn;
 mod vpn_port_forward;

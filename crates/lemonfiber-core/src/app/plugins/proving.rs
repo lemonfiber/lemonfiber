@@ -140,8 +140,8 @@ pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option
 async fn pulled(
     ctx: &Ctx,
     command: &[String],
-) -> Result<crate::ports::process::Output, crate::app::engine::throttled::Unrun> {
-    crate::app::engine::throttled::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command))
+) -> Result<crate::ports::process::Output, crate::app::engine::registry::Unrun> {
+    crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command))
         .await
 }
 

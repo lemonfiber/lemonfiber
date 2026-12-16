@@ -180,6 +180,10 @@ pub trait Approving: Send + Sync {
     /// into what it holds, so everything else about it — where the media server is, what
     /// it tells the household about — is left exactly as it was.
     ///
+    /// **Every member still under the household's setting moves with it.** A member who
+    /// is not an administrator and whose arrangement is the household's setting as it was
+    /// is put under the new one; a member with an arrangement of their own keeps it.
+    ///
     /// # Errors
     ///
     /// Returns [`Failure`] when the service is unreachable or refuses.

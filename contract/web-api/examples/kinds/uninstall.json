@@ -92,7 +92,7 @@
       "tier": "services",
       "volume": null
     },
-    "rehearsed": false,
+    "rehearsed": true,
     "removal": {
       "state": "surveyed"
     }

@@ -20,7 +20,7 @@
     "metered": null,
     "ratio": null,
     "reached": null,
-    "rehearsed": false,
+    "rehearsed": true,
     "respite": {
       "standing": "none"
     },

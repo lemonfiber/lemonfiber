@@ -3,6 +3,10 @@
   "description": "One title a member's search found.",
   "type": "object",
   "properties": {
+    "approximate": {
+      "description": "Whether its curator put it together from what the search found rather than holding\nit as itself, so what it is called and where it stands are only as complete as the\nsearch; left out where not.",
+      "type": "boolean"
+    },
     "by": {
       "description": "Its artist or author, where it is music or books and one is known.",
       "type": [

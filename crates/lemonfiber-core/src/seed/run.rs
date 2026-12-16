@@ -66,6 +66,7 @@ mod restarting;
 mod routing_out;
 mod securing;
 mod solvers;
+mod sourcing;
 mod withholding;
 
 use applications::{seed_applications, skipped};
@@ -241,10 +242,9 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // it is among the pairs reported above as reached by nothing.
     wirings.extend(seed_applications(ctx, &fillers).await);
 
-    // A curator the aggregator cannot register itself into: it keeps its own list of
-    // aggregators and pulls from them, so it is told where one is instead.
     wirings.extend(aggregators::seed_aggregators(ctx, &fillers).await);
     wirings.extend(solvers::seed_solvers(ctx, &fillers).await);
+    wirings.extend(sourcing::seed_sources(ctx, &fillers).await);
     wirings.extend(automating::seed_automations(ctx, &fillers).await);
 
     wirings.extend(owning::owned(ctx, &fillers, &installed, &mut baseline).await);

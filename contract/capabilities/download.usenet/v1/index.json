@@ -7,7 +7,7 @@
     },
     {
       "path": "download.usenet/v1/operations/transfers.json",
-      "sha256": "51c36ace1211efcb3b943ad7ff3425a70f928b989877540a163f289ef117b7dd"
+      "sha256": "a9e26f1830ec6d8e1a2afed48d75208a4c6e83bf2a5b1012038b5f67049b5167"
     },
     {
       "path": "download.usenet/v1/operations/pulling.json",

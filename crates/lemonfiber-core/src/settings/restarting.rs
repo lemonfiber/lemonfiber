@@ -121,7 +121,7 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         .carried_out(ctx)
         .await
         .map_err(|refused| refused.summary)?;
-    let said = match crate::app::engine::throttled::ran(ctx.narrator.as_ref(), &|| {
+    let said = match crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })
     .await

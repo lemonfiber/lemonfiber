@@ -36,6 +36,7 @@ mod guarding;
 mod household;
 mod languages;
 mod metering;
+mod minor;
 mod monitoring;
 mod notices;
 mod ownership;
@@ -44,6 +45,7 @@ mod providers;
 mod proxying;
 mod quality;
 mod recounting;
+mod reporting;
 mod requests;
 mod routing_out;
 mod scoring;
@@ -51,6 +53,7 @@ mod screening;
 mod searching;
 mod showing;
 mod solving;
+mod sourcing;
 pub mod stage;
 mod subtitles;
 mod syncing;
@@ -118,6 +121,7 @@ pub use household::{
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
+pub use minor::{since, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
     Reach, TAG_PREFIX,
@@ -131,6 +135,7 @@ pub use providers::{
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
+pub use reporting::{Played, PlayedItem, Reporting, Streaming};
 pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,
     Requesting, Requests, Telling,
@@ -144,6 +149,7 @@ pub use screening::{
 pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
+pub use sourcing::{AddsIndexers, IndexerAdded, Sourcing, TorznabApi, TorznabIndexer};
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
     SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,

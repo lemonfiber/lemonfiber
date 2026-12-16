@@ -7,7 +7,7 @@ use lemonfiber_core::model::kind;
 
 use axum::http::Method;
 
-use super::{Route, Serves, Taking};
+use super::{Rehearsable, Route, Serves, Taking};
 
 fn two_on_one_path() -> Serves<()> {
     Serves::new()
@@ -65,6 +65,42 @@ async fn each_route_listed_is_served_at_its_method() {
         status_of(router, "POST").await,
         StatusCode::METHOD_NOT_ALLOWED
     );
+}
+
+#[derive(Clone, Copy)]
+struct Rehearsing(bool);
+
+impl Rehearsable for Rehearsing {
+    fn rehearsed(&self) -> Self {
+        Self(true)
+    }
+}
+
+async fn told(
+    axum::extract::State(Rehearsing(rehearsing)): axum::extract::State<Rehearsing>,
+) -> StatusCode {
+    if rehearsing {
+        StatusCode::ACCEPTED
+    } else {
+        StatusCode::OK
+    }
+}
+
+#[tokio::test]
+async fn a_read_is_handed_its_state_rehearsed_and_nothing_else_is() {
+    let router: Router = Serves::new()
+        .get("/api/thing/{name}", told, &[])
+        .post("/api/thing/{name}", told, Taking::Nothing, &[])
+        .delete("/api/thing/{name}", told, Taking::Nothing, &[])
+        .with_state(Rehearsing(false));
+    for (method, status) in [
+        ("GET", StatusCode::ACCEPTED),
+        ("HEAD", StatusCode::ACCEPTED),
+        ("POST", StatusCode::OK),
+        ("DELETE", StatusCode::OK),
+    ] {
+        assert_eq!(status_of(router.clone(), method).await, status, "{method}");
+    }
 }
 
 #[test]

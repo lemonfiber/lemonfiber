@@ -9,6 +9,7 @@ use lemonfiber_core::model::{
     SubtitleFlagReport, SubtitleFlagging, SubtitleLanguagesReport, TitleReport, TunedReport,
     WatchedReport,
 };
+use lemonfiber_core::screening::Renewed;
 
 use super::held::titled;
 use super::news::moment;
@@ -95,7 +96,7 @@ pub(super) fn grant(report: &GrantReport) -> Lines {
 }
 
 /// How far a member got, as the media server now holds it.
-pub(super) fn watched(report: &WatchedReport) -> Lines {
+fn watched(report: &WatchedReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(if report.ended {
         "Recorded as finished.".to_owned()
@@ -105,13 +106,38 @@ pub(super) fn watched(report: &WatchedReport) -> Lines {
     lines
 }
 
+/// Where a member's progress was recorded, or their own viewing history.
+pub(super) fn watching(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Watched(report) => watched(report),
+        Outcome::ViewingHistory(report) => history::viewing_history(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What a browser's playlist, or a device let in by the code it showed, came to.
 pub(super) fn played(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Play(report) => play(report),
         Outcome::Approved(report) => approved(*report),
+        Outcome::Renewed(report) => renewed(report),
         _ => Lines::default(),
     }
+}
+
+/// Until when a member's grant to play holds.
+fn renewed(report: &Renewed) -> Lines {
+    let mut lines = Lines::default();
+    let holds = format!(
+        "{}'s grant to play holds until {}.",
+        report.member, report.lasts_until
+    );
+    lines.put(if report.rehearsed {
+        format!("A rehearsal renews nothing: {holds}")
+    } else {
+        holds
+    });
+    lines
 }
 
 /// Whether a device was let in by the code it showed.
@@ -306,5 +332,6 @@ fn clock(seconds: u64) -> String {
     }
 }
 
+mod history;
 #[cfg(test)]
 mod tests;

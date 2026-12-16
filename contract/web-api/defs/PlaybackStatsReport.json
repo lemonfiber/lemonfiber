@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the record of viewing works, and what a playback-stats command did with it.",
+  "type": "object",
+  "properties": {
+    "backfill": {
+      "description": "How far the backfill from the server's playback reporting has come.",
+      "$ref": "PlaybackBackfill.json"
+    },
+    "days": {
+      "description": "Each day kept, oldest first, with its totals, naming no member and no title.",
+      "type": "array",
+      "items": {
+        "$ref": "PlaybackDay.json"
+      }
+    },
+    "hosted": {
+      "description": "Whether this machine runs the recorder.",
+      "type": "boolean"
+    },
+    "keep_days": {
+      "description": "How many days are kept.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "last_heard": {
+      "description": "When a session was last heard; absent where none has been.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proof": {
+      "description": "Whether the record is proved against the media server.",
+      "$ref": "Proof.json"
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: a backfill asked for asks nothing.",
+      "type": "boolean"
+    },
+    "stale": {
+      "description": "Whether the figures are the last known while the media server does not answer.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "PlaybackState.json"
+    }
+  },
+  "required": [
+    "state",
+    "proof",
+    "hosted",
+    "backfill",
+    "keep_days",
+    "days",
+    "stale",
+    "rehearsed"
+  ]
+}

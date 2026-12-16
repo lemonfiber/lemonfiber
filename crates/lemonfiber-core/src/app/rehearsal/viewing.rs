@@ -17,5 +17,6 @@ pub(super) const fn viewed(viewing: &Viewing) -> Asked {
         Viewing::Play { .. } => reports("play", &[kind::PLAY]),
         Viewing::FlagSubtitle { .. } => reports("subtitle-flag", &[kind::SUBTITLE_FLAG]),
         Viewing::ApproveDevice { .. } => reports("device-approve", &[kind::APPROVAL]),
+        Viewing::Spoke { .. } => reports("spoke", &[kind::RENEWED]),
     }
 }

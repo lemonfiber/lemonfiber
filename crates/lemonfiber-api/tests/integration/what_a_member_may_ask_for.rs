@@ -11,7 +11,6 @@
 //! nothing consults is the failure mode these exist against, and it is one a unit
 //! test cannot see.
 
-use lemonfiber_core::config::paths::GRANTS;
 use lemonfiber_error::codes::admit::NOT_YOURS;
 use lemonfiber_error::household::Words;
 
@@ -129,6 +128,27 @@ async fn a_member_reaches_the_one_read_that_is_theirs() {
         answer.status,
         StatusCode::FORBIDDEN,
         "the read a member opens the app to see was refused: {}",
+        answer.body
+    );
+}
+
+/// Their own viewing history is answered to them, as theirs, whoever the request named.
+#[tokio::test]
+async fn a_member_reads_their_own_viewing_history() {
+    let (router, carried, _kept) = as_a_member("member-own-history").await;
+    let answer = asked(
+        router,
+        "GET",
+        "/api/watched?member=somebody-else",
+        &carried,
+        "",
+    )
+    .await;
+
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert!(
+        answer.body.contains(r#""kind":"viewing-history""#),
+        "{}",
         answer.body
     );
 }
@@ -551,14 +571,17 @@ async fn the_stream_tells_a_member_only_what_is_theirs() {
 
 /// Every route this surface serves, walked as a member.
 ///
-/// None answers a member with a success except the reads that are theirs, and the
-/// routes that are no command — a bundle and the logs — refuse them outright. A name
-/// for work a member did not start is one this run never issued to them. A route
-/// added later is walked by being added to the lists it is served from.
+/// None answers a member with a success except the reads that are theirs and `spoke`,
+/// which takes nothing and renews their own grant. The routes that are no command, a
+/// bundle and the logs, refuse them outright. A name for work a member did not start
+/// is one this run never issued to them. A route added later is walked by being added
+/// to the lists it is served from.
 #[tokio::test]
 async fn a_member_is_refused_every_route_that_is_not_theirs() {
     use lemonfiber_api::jobs::{A_JOB, FORGET};
-    use lemonfiber_api::read::table::{BUNDLE, HELD, LOGS, OFFERED, REQUESTS, SUBTITLE_LANGUAGES};
+    use lemonfiber_api::read::table::{
+        BUNDLE, HELD, LOGS, OFFERED, REQUESTS, SUBTITLE_LANGUAGES, WATCHED,
+    };
 
     let named = "member-every-route";
     let (router, carried, _kept) = as_a_member(named).await;
@@ -591,12 +614,13 @@ async fn a_member_is_refused_every_route_that_is_not_theirs() {
 
     let mut walked: Vec<(&str, String)> = OFFERED
         .iter()
-        .filter(|read| ![REQUESTS, HELD, SUBTITLE_LANGUAGES].contains(read))
+        .filter(|read| ![REQUESTS, HELD, SUBTITLE_LANGUAGES, WATCHED].contains(read))
         .map(|read| ("GET", (*read).to_owned()))
         .collect();
     walked.extend(
         lemonfiber_api::actions::OFFERED
             .iter()
+            .filter(|action| **action != "spoke")
             .map(|action| ("POST", format!("/api/actions/{action}"))),
     );
     walked.push(("GET", "/api/setup".to_owned()));
@@ -724,34 +748,4 @@ fn a_members_choice_of_how_to_be_told_is_answered_at_once() {
     });
     assert_eq!(answering(&choose), Answering::Now);
     assert_eq!(answering(&woken), Answering::Now);
-}
-
-/// A member's grant to play is renewed by a request of theirs that was let through, and
-/// left as it was by one that was refused.
-#[tokio::test]
-async fn only_a_request_let_through_renews_a_members_grant() {
-    let kept = keeping("member-renews");
-    let ctx = keeping_at(
-        world(Some(kept.path().to_path_buf()), not_the_token()),
-        kept.path(),
-    );
-    let (router, _) = surface(ctx, &housed(Recognising::knowing(MEMBER)));
-    let mut carried = from_here();
-    carried.push((TOKEN_HEADER, signed_in(router.clone()).await));
-    let grants = kept.path().with_file_name(GRANTS);
-    let long_ago = serde_json::json!({ MEMBER: "2000-01-01" }).to_string();
-    assert!(std::fs::write(&grants, &long_ago).is_ok());
-    let held = || std::fs::read_to_string(&grants).unwrap_or_default();
-
-    let refused = asked(router.clone(), "GET", "/api/version", &carried, "").await;
-    assert_eq!(refused.status, StatusCode::FORBIDDEN);
-    assert_eq!(held(), long_ago, "a refused request renewed the grant");
-
-    let answer = asked(router, "GET", "/api/requests", &carried, "").await;
-    assert_ne!(answer.status, StatusCode::FORBIDDEN, "{}", answer.body);
-    assert!(
-        held().contains(MEMBER) && !held().contains("2000-01-01"),
-        "a request let through left the grant unrenewed: {}",
-        held()
-    );
 }

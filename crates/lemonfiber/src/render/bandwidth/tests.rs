@@ -299,3 +299,22 @@ fn a_client_that_said_nothing_is_not_described_as_doing_anything() {
         "{said}"
     );
 }
+
+#[test]
+fn an_hourly_wake_is_shown_as_what_it_learned_and_nothing_else_is_shown_here() {
+    use lemonfiber_core::app::upkeep::UpkeepReport;
+    use lemonfiber_core::app::Outcome;
+    let woke = Outcome::Upkeep(UpkeepReport {
+        line: None,
+        unread: Some("no stack is set up here".to_owned()),
+        update: lemonfiber_core::model::UpdateReport::default(),
+        rehearsed: false,
+    });
+    let said = super::shown(&woke).text();
+    assert!(
+        said.starts_with("The line could not be read: no stack is set up here"),
+        "{said}"
+    );
+    let watched = Outcome::Watched(lemonfiber_core::model::WatchedReport::default());
+    assert_eq!(super::shown(&watched).text(), "");
+}

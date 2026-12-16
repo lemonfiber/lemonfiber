@@ -15,9 +15,17 @@ fn whom(member: Option<String>, defaults: bool) -> RawWhom {
 #[test]
 fn a_walk_is_asked_for_by_words_or_by_nothing() {
     let said = ["the".to_owned(), "big".to_owned(), "lebowski".to_owned()];
-    assert_eq!(named(&said), Some("the big lebowski".to_owned()));
-    assert_eq!(named(&[]), None);
-    assert_eq!(named(&["   ".to_owned()]), None);
+    assert_eq!(
+        walked(&said),
+        Command::Walkthrough {
+            item: Some("the big lebowski".to_owned())
+        }
+    );
+    assert_eq!(walked(&[]), Command::Walkthrough { item: None });
+    assert_eq!(
+        walked(&["   ".to_owned()]),
+        Command::Walkthrough { item: None }
+    );
 }
 
 /// The two things a single word can move forward go to two commands, because what

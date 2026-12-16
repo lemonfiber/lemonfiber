@@ -5,17 +5,27 @@
 
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::app::surfacing::Answer;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_core::companion::{Pairing, Replacement, LASTS};
 use lemonfiber_core::notify::events::Heard;
-use lemonfiber_core::screening::{Renewed, Untuned};
+use lemonfiber_core::screening::Untuned;
 use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
 
 use super::{qr, Lines};
 
+/// What an operator is shown to pair a phone, or the certificate a phone pins.
+pub(super) fn paired(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Pairing(report) => pairing(report),
+        Outcome::Certificate(report) => certificate(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What an operator is shown to pair a phone.
-pub(super) fn pairing(report: &Pairing) -> Lines {
+fn pairing(report: &Pairing) -> Lines {
     let mut lines = Lines::default();
     lines.put(
         "Point the phone's camera at this, or type the line under it where it has none:".to_owned(),
@@ -51,7 +61,7 @@ pub(super) fn pairing(report: &Pairing) -> Lines {
 }
 
 /// What replacing the certificate came to, or what it would cost.
-pub(super) fn certificate(report: &Replacement) -> Lines {
+fn certificate(report: &Replacement) -> Lines {
     let mut lines = Lines::default();
     if report.replaced {
         lines.put("The certificate was replaced.".to_owned());
@@ -168,7 +178,6 @@ pub(super) fn surfaced(answer: &Answer) -> Lines {
     match answer {
         Answer::Standing(report) => standing(report),
         Answer::Heard(report) => heard(report),
-        Answer::Renewed(report) => renewed(report),
         Answer::Untuned(report) => untuned(*report),
         Answer::Exported(report) => super::logs::exported(report),
         Answer::Dashboard(snapshot) => crate::dashboard::listed(snapshot),
@@ -203,21 +212,6 @@ fn standing(report: &StackStanding) -> Lines {
 fn heard(report: &Heard) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!("An event from {} was handed on.", report.service));
-    lines
-}
-
-/// Until when a member's grant to play holds.
-fn renewed(report: &Renewed) -> Lines {
-    let mut lines = Lines::default();
-    let holds = format!(
-        "{}'s grant to play holds until {}.",
-        report.member, report.lasts_until
-    );
-    lines.put(if report.rehearsed {
-        format!("A rehearsal renews nothing: {holds}")
-    } else {
-        holds
-    });
     lines
 }
 

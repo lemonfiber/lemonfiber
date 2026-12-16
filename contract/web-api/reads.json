@@ -368,6 +368,27 @@
     "file": false
   },
   {
+    "path": "/api/playback-stats",
+    "parameters": [],
+    "kinds": [
+      "playback-stats"
+    ],
+    "file": false
+  },
+  {
+    "path": "/api/watched",
+    "parameters": [
+      {
+        "name": "member",
+        "repeatable": false
+      }
+    ],
+    "kinds": [
+      "viewing-history"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/boot",
     "parameters": [],
     "kinds": [

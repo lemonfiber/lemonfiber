@@ -35,7 +35,7 @@ use lemonfiber_core::app::{dispatch, Command, Ctx, Polled, Surfacing};
 
 use crate::admission::Knocking;
 use crate::guard::{Arrived, Binding, Token};
-use crate::routing::Serves;
+use crate::routing::{Rehearsable, Serves};
 use crate::serve::{admitted, carrying, STREAM};
 
 use self::live::{Gathering, Listening, Live};
@@ -69,6 +69,17 @@ pub struct Streaming {
     /// The context the rest of the surface dispatches through: who a listener is, and
     /// the world a household member's own stream reads in.
     pub reading: Arc<Ctx>,
+}
+
+impl Rehearsable for Arc<Streaming> {
+    fn rehearsed(&self) -> Self {
+        Arc::new(Streaming {
+            token: Arc::clone(&self.token),
+            bound: self.bound.clone(),
+            live: Arc::clone(&self.live),
+            reading: crate::actions::asked_of(&self.reading, true),
+        })
+    }
 }
 
 /// What `polled` answers through dispatch, said as `event`, where it answers at all.

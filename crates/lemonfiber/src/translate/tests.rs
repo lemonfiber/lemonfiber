@@ -3,7 +3,7 @@ use lemonfiber_core::app::{Allowance, Command, Filling, Linking, QualityAction, 
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::quality::Preset;
 
-use super::{alerts, diagnosing, moving, named, narrowed};
+use super::{alerts, diagnosing, moving, narrowed, walked};
 use super::{
     bundling, configuration, credentials, hosting, household, invitation, letting, quality, queue,
     restarting, sharing, traced, Destination, Hostable, Keeping, Queueing, Wanted,

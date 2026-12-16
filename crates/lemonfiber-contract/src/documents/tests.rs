@@ -283,6 +283,35 @@ fn only_an_operation_saying_when_it_is_in_force_publishes_a_reset() {
     );
 }
 
+/// Each conformance case of `capability` publishes the minor its operation, or the media
+/// type it files, was added at.
+fn every_case_publishes_its_minor(capability: &crate::Capability) {
+    let listed = conformance(capability);
+    let cases = listed
+        .get("cases")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    assert!(!cases.is_empty(), "{}", capability.name);
+    for case in cases {
+        let operation = case.get("operation").and_then(serde_json::Value::as_str);
+        let media_type = case.get("media_type").and_then(serde_json::Value::as_str);
+        let since = capability
+            .operations
+            .iter()
+            .find(|one| Some(one.name) == operation)
+            .map(|one| {
+                let filed = one
+                    .filed
+                    .iter()
+                    .find(|filed| Some(filed.media_type) == media_type)
+                    .map_or(0, |filed| filed.since);
+                u64::from(one.since.max(filed))
+            });
+        assert_eq!(case.get("since").and_then(serde_json::Value::as_u64), since);
+    }
+}
+
 /// Every operation publishes the minor it was added at, each of its cases the later of that
 /// and the minor its media type was added at, and the operations added after their major
 /// are exactly these.
@@ -307,30 +336,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
                 ));
             }
         }
-        let listed = conformance(&capability);
-        let cases = listed
-            .get("cases")
-            .and_then(serde_json::Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        assert!(!cases.is_empty(), "{}", capability.name);
-        for case in cases {
-            let operation = case.get("operation").and_then(serde_json::Value::as_str);
-            let media_type = case.get("media_type").and_then(serde_json::Value::as_str);
-            let since = capability
-                .operations
-                .iter()
-                .find(|one| Some(one.name) == operation)
-                .map(|one| {
-                    let filed = one
-                        .filed
-                        .iter()
-                        .find(|filed| Some(filed.media_type) == media_type)
-                        .map_or(0, |filed| filed.since);
-                    u64::from(one.since.max(filed))
-                });
-            assert_eq!(case.get("since").and_then(serde_json::Value::as_u64), since);
-        }
+        every_case_publishes_its_minor(&capability);
     }
     assert_eq!(
         added,
@@ -353,6 +359,7 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("indexer.search@1".to_owned(), "proxies"),
             ("indexer.search@1".to_owned(), "add_proxy"),
             ("indexer.search@1".to_owned(), "feeds"),
+            ("indexer.search@1".to_owned(), "add_indexer"),
             ("indexer.pull@1".to_owned(), "pull"),
             ("subtitles.fetch@1".to_owned(), "languages"),
             ("subtitles.fetch@1".to_owned(), "held_languages"),
@@ -376,6 +383,8 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("media.serve@1".to_owned(), "listed_as"),
             ("media.serve@1".to_owned(), "allow_origins"),
             ("media.serve@1".to_owned(), "events"),
+            ("media.serve@1".to_owned(), "sessions"),
+            ("media.serve@1".to_owned(), "played"),
             ("media.serve@1".to_owned(), "channels"),
             ("media.serve@1".to_owned(), "guide"),
             ("media.serve@1".to_owned(), "tune"),

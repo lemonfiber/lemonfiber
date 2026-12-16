@@ -727,3 +727,42 @@ async fn an_install_whose_start_a_registry_keeps_refusing_for_its_rate_limit_say
     );
     assert_eq!(heard.said().len(), 3, "{:?}", heard.said());
 }
+
+/// A start whose image pinned by its digest a registry keeps failing to resolve is tried
+/// three times more with each wait said, and still unresolved it is the install's refusal
+/// carrying the engine's own account, nothing installed.
+#[tokio::test(start_paused = true)]
+async fn an_install_whose_start_a_registry_keeps_failing_to_resolve_says_what_the_engine_said() {
+    let unresolved = "Error response from daemon: failed to resolve reference \"lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4\": not found";
+    let runner = lemonfiber_fixtures::support::Keyed::answering(
+        vec![("up", Ok(lemonfiber_fixtures::support::refused(unresolved)))],
+        Ok(spoke("")),
+    );
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = proving("unresolved", runner.clone(), answering(200));
+    ctx.narrator = heard.clone();
+
+    let refused = installing(&ctx, &source("unresolved", PROVING)).await.err();
+
+    assert_eq!(
+        refused
+            .as_ref()
+            .map(|problem| problem.code.to_string())
+            .as_deref(),
+        Some("PLUGIN-9")
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail).as_deref(),
+        Some(unresolved)
+    );
+    assert_eq!(
+        runner
+            .seen()
+            .iter()
+            .filter(|argv| argv.iter().any(|word| word == "up"))
+            .count(),
+        4,
+        "the first start and three more"
+    );
+    assert_eq!(heard.said().len(), 3, "{:?}", heard.said());
+}

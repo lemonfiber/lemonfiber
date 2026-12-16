@@ -20,7 +20,8 @@
 //! another's requests asks for.
 
 use lemonfiber_core::app::{
-    Command, Diagnosing, Doorway, MigrateAction, Shelf, SubtitlesAction, Viewing, Whom, Wishing,
+    Automating, Command, Diagnosing, Doorway, MigrateAction, Shelf, SubtitlesAction, Viewing,
+    WatchedAction, Whom, Wishing,
 };
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::notify::configuring::Asked as Notifying;
@@ -98,11 +99,29 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
         Caller::Key(_) if matches!(command, Command::Notify(_) | Command::PushEndpoints(_)) => {
             Permitted::Nothing
         }
+        Caller::Machine | Caller::Operator
+            if matches!(command, Command::Automations(Automating::Watched(_))) =>
+        {
+            Permitted::Nothing
+        }
+        Caller::Key(_)
+            if matches!(
+                command,
+                Command::Automations(Automating::Watched(WatchedAction::Hide { .. }))
+            ) =>
+        {
+            Permitted::Nothing
+        }
         // A member's own session alone lets a device in on their account: the operator
         // has no account a device of theirs plays on, and a key is the credential most
         // likely to be held somewhere the member is not.
         Caller::Machine | Caller::Operator | Caller::Key(_)
             if matches!(command, Command::Viewing(Viewing::ApproveDevice { .. })) =>
+        {
+            Permitted::Nothing
+        }
+        _ if caller.member().is_none()
+            && matches!(command, Command::Viewing(Viewing::Spoke { .. })) =>
         {
             Permitted::Nothing
         }
@@ -125,6 +144,7 @@ pub fn may(caller: &Caller, door: Door, command: Command) -> Permitted {
                 if matches!(
                     command,
                     Command::Settings(_)
+                        | Command::Automations(Automating::Watched(_))
                         | Command::PluginCatalogue
                         | Command::Stack
                         | Command::Settled
@@ -178,6 +198,19 @@ pub(crate) fn their_shelf(id: &str, most: u32) -> Command {
         member: Whom::Named(id.to_owned()),
         most,
     })
+}
+
+/// What a member asks of their own viewing history, narrowed to them whoever it named.
+#[must_use]
+fn their_watched(id: &str, asked: &WatchedAction) -> WatchedAction {
+    let member = id.to_owned();
+    match asked {
+        WatchedAction::Show { .. } => WatchedAction::Show { member },
+        WatchedAction::Hide { hidden, .. } => WatchedAction::Hide {
+            member,
+            hidden: *hidden,
+        },
+    }
 }
 
 /// What one member is playing, and nobody else.
@@ -239,6 +272,9 @@ pub(crate) fn their_viewing(id: &str, viewing: &Viewing) -> Viewing {
         Viewing::ApproveDevice { code, .. } => Viewing::ApproveDevice {
             member: id.to_owned(),
             code,
+        },
+        Viewing::Spoke { .. } => Viewing::Spoke {
+            member: id.to_owned(),
         },
     }
 }
@@ -324,6 +360,9 @@ fn members(id: &str, command: &Command) -> Permitted {
         Command::Subtitles(SubtitlesAction::Languages) => {
             Permitted::This(Command::Subtitles(SubtitlesAction::Languages))
         }
+        Command::Automations(Automating::Watched(asked)) => Permitted::This(Command::Automations(
+            Automating::Watched(their_watched(id, asked)),
+        )),
         Command::PushEndpoints(Pushing::Woken { name, id: wake, .. }) => {
             Permitted::This(Command::PushEndpoints(Pushing::Woken {
                 name: name.clone(),

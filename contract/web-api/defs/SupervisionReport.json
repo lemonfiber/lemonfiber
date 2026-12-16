@@ -23,7 +23,7 @@
       "type": "boolean"
     },
     "would": {
-      "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard is the one command with no ending of its own, so a rehearsal of it\ncannot be the command with its last step left out — it would hold until the\ndrive was pulled. What it answers with is this instead, and the fields above\nthen describe a watch that never began: nothing ended, and nothing was\nstopped. Absent on every watch that actually ran.",
+      "description": "The watch this run would have kept, where it only said what it would do.\n\nA guard has no ending of its own, so a rehearsal of it cannot be the command with\nits last step left out — it would hold until the drive was pulled. What it answers\nwith is this instead, and the fields above then describe a watch that never began:\nnothing ended, and nothing was stopped. Absent on every watch that actually ran.",
       "anyOf": [
         {
           "$ref": "Vigil.json"

@@ -38,9 +38,9 @@ mod settling;
 mod status;
 mod stopping;
 pub(crate) use settling::{fell_short_into, settled_into, standing};
+pub(crate) mod registry;
 mod streaming;
 mod switch;
-pub(crate) mod throttled;
 mod underneath;
 mod waiting;
 
@@ -121,7 +121,7 @@ pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool
     } = Box::pin(compose(ctx, &[], &action, false)).await?;
     before(ctx, &action, services)?;
     renewal.carried_out(ctx).await?;
-    let started = throttled::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     Ok(matches!(started, Ok(output) if output.succeeded()))
 }
 
@@ -458,7 +458,7 @@ async fn worked(
     before(ctx, action, &addressed)?;
     let held = renewal.carried_out(ctx).await?;
     let command = &command;
-    let output = throttled::ran(ctx.narrator.as_ref(), &|| {
+    let output = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {
                 streaming::narrated(ctx, command, starts(action)).await

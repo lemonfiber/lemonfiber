@@ -81,6 +81,7 @@ fn everything(confirm: bool) -> Arguments {
         line: Some("60MiB/6MiB".to_owned()),
         tracker: Some("IPTorrents".to_owned()),
         filter: Some("films".to_owned()),
+        hidden: Some(true),
         cap: Some("1TiB".to_owned()),
         exceeded: Some("pause".to_owned()),
         unrestricted_for: Some(37),

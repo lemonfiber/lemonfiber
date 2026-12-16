@@ -154,6 +154,7 @@ pub(crate) async fn viewed(ctx: &Ctx, viewing: Viewing) -> Result<Outcome, Box<P
         Viewing::ApproveDevice { member, code } => approving::approved(ctx, &member, &code.0)
             .await
             .map(Outcome::Approved),
+        Viewing::Spoke { member } => Ok(Outcome::Renewed(spoke(ctx, &member))),
     }
 }
 
@@ -340,8 +341,8 @@ pub struct Renewed {
     pub rehearsed: bool,
 }
 
-/// Renew the grant of a member whose client just spoke to the core.
-pub(crate) fn spoke(ctx: &Ctx, member: &str) -> Renewed {
+/// Renew the grant of a member whose client says it is in use.
+fn spoke(ctx: &Ctx, member: &str) -> Renewed {
     let renewed = if ctx.dry_run {
         ctx.today()
     } else {

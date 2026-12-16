@@ -11,7 +11,6 @@ pub(super) const fn surfaced(asked: &Surfacing) -> Asked {
         Surfacing::Standing => reads("standing"),
         Surfacing::Polled(polled) => polls(polled),
         Surfacing::Told(_) => reads("notify heard"),
-        Surfacing::Spoke { .. } => reads("spoke"),
         Surfacing::Untune => reads("untune"),
         Surfacing::Fetch(Fetching::Bundle { .. }) => reads("bundle"),
         Surfacing::Fetch(_) => reads("picture"),

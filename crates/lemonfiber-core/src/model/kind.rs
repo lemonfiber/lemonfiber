@@ -267,6 +267,10 @@ kinds! {
     CROSS_SEED = "cross-seed",
     /// Announce-driven grabbing, and what an announce command did with it.
     ANNOUNCE = "announce",
+    /// Whether the record of viewing works, and what a playback-stats command did with it.
+    PLAYBACK_STATS = "playback-stats",
+    /// A member's own viewing history, and what hiding or showing it did.
+    VIEWING_HISTORY = "viewing-history",
     /// Each automation the stack runs, with whether it works.
     AUTOMATIONS = "automations",
     /// Where one item is in the pipeline.
@@ -279,6 +283,8 @@ kinds! {
     UPDATE = "update",
     /// What upgrading existing content did, or would do.
     UPGRADE = "upgrade",
+    /// What one hourly wake learned of the line and of the newest lemonfiber.
+    UPKEEP = "upkeep",
     /// The versions in play: the binary, and the stack it operates.
     VERSION = "version",
     /// A walkthrough's outcome.

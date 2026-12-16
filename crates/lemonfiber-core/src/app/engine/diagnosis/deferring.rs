@@ -274,7 +274,8 @@ pub(super) fn stored(
                     crate::app::project::crowded(&ctx),
                 )
                 .on(ctx.settings.nfs.clone())
-                .refusing(crate::app::project::refused_root(&ctx)),
+                .refusing(crate::app::project::refused_root(&ctx))
+                .recording(!ctx.dry_run),
             ) as Box<dyn Check>
         }
     })

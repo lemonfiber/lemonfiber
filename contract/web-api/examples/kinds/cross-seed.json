@@ -45,7 +45,7 @@
       "state": "unproven",
       "why": "its proof has not run"
     },
-    "rehearsed": false,
+    "rehearsed": true,
     "state": "unproven",
     "tool": "cross-seed-adapter"
   },

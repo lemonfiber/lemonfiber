@@ -65,8 +65,26 @@ pub(crate) const EXPIRING: Job = Job {
     grace_s: 3_600,
 };
 
+/// The wake that learns the line and looks for an update, which checks in at each hourly
+/// wake.
+pub(crate) const UPKEEP: Job = Job {
+    hosted: Hostable::Upkeep,
+    id: "upkeep",
+    every_s: 3_600,
+    grace_s: 3_600,
+};
+
+/// The recorder of what the media server plays, which checks in at each wake every 30
+/// seconds.
+pub(crate) const PLAYBACK: Job = Job {
+    hosted: Hostable::Playback,
+    id: "playback",
+    every_s: 30,
+    grace_s: 60,
+};
+
 /// Every job that checks in.
-pub(crate) const JOBS: [Job; 2] = [GUARD, EXPIRING];
+pub(crate) const JOBS: [Job; 4] = [GUARD, EXPIRING, UPKEEP, PLAYBACK];
 
 /// One monitor the watcher should hold.
 #[derive(Debug, Clone, PartialEq, Eq)]

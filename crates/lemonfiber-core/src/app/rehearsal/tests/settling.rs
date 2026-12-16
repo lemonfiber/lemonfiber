@@ -20,7 +20,7 @@ fn only_what_needs_no_stack_skips_the_settling() {
             || named.starts_with("Surface(")),
         "{skipping:?}"
     );
-    assert_eq!(skipping.len(), 21, "{skipping:?}");
+    assert_eq!(skipping.len(), 20, "{skipping:?}");
 }
 
 /// A read a stream polls settles nothing, and is asked as the route asking it is.

@@ -2,10 +2,10 @@
 //!
 //! Apart from the table that names the rest because each is a member's: a grant for a
 //! device to play on their account, how far they got, a channel's live stream, a title
-//! played in their browser, a subtitle flagged as wrong and the code another device shows
-//! approved. A member's request is narrowed to them whatever it names; the operator names
-//! the member, and naming nobody is refused by the core, which knows who is in the
-//! household.
+//! played in their browser, a subtitle flagged as wrong, the code another device shows
+//! approved and their client saying it is in use. A member's request is narrowed to them
+//! whatever it names; the operator names the member, and naming nobody is refused by the
+//! core, which knows who is in the household.
 
 use lemonfiber_core::app::{Command, Live, PlayFrom, Shown, Viewing};
 use lemonfiber_core::ports::service::HowFar;
@@ -13,13 +13,14 @@ use lemonfiber_core::ports::service::HowFar;
 use crate::actions::{Arguments, Handed, Refused};
 
 /// The requests this file answers.
-const ADDRESSED: [&str; 6] = [
+const ADDRESSED: [&str; 7] = [
     "grant",
     "watched",
     "tune",
     "play",
     "subtitle-flag",
     "device-approve",
+    "spoke",
 ];
 
 /// Whether this action is one of them.
@@ -101,6 +102,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
                 .map(|Handed(code)| Shown(code))
                 .ok_or_else(|| missing("code"))?,
         },
+        "spoke" => Viewing::Spoke { member },
         _ => Viewing::Watched {
             member,
             id: id.ok_or_else(|| missing("id"))?,

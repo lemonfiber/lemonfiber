@@ -45,6 +45,12 @@ pub fn spoken(capability: &str, major: u32) -> String {
     format!("{capability}@{major}")
 }
 
+/// A contract as a service names it up to a minor: `capability@major.minor`.
+#[must_use]
+pub fn spoken_at(capability: &str, major: u32, minor: u32) -> String {
+    format!("{}.{minor}", spoken(capability, major))
+}
+
 /// The capability a contract named `capability@major` is of.
 #[must_use]
 pub fn capability_of(spoken: &str) -> Option<&str> {
@@ -284,7 +290,8 @@ pub struct Capability {
 }
 
 impl Capability {
-    /// The highest minor any of its operations, or any case of one, was added at.
+    /// The highest minor any of its operations, any case of one, or any field of what one
+    /// is asked or answers was added at.
     #[must_use]
     pub fn highest_minor(&self) -> u32 {
         self.operations
@@ -292,9 +299,28 @@ impl Capability {
             .flat_map(|operation| {
                 std::iter::once(operation.since)
                     .chain(operation.filed.iter().map(|case| case.since))
+                    .chain(fields_since(operation.asked.as_value()))
+                    .chain(fields_since(operation.answered.as_value()))
             })
             .max()
             .unwrap_or(0)
+    }
+}
+
+/// The minor each field `schema` describes, at any depth, says it was added at.
+fn fields_since(schema: &serde_json::Value) -> Vec<u32> {
+    match schema {
+        serde_json::Value::Object(entries) => entries
+            .iter()
+            .flat_map(|(key, value)| {
+                let own = (key == lemonfiber_ports::service::SINCE)
+                    .then(|| value.as_u64().and_then(|minor| u32::try_from(minor).ok()))
+                    .flatten();
+                own.into_iter().chain(fields_since(value))
+            })
+            .collect(),
+        serde_json::Value::Array(items) => items.iter().flat_map(fields_since).collect(),
+        _ => Vec::new(),
     }
 }
 

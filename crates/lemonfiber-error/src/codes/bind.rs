@@ -24,8 +24,9 @@ codes! {
             its own forwarding rules ahead of the ones you add, so a port you believe is shut \
             may still answer. This is how publishing is meant to work and nothing is broken.",
         remedy: "Narrow what the household tier is published on, which is what does decide: \
-            LAN_BIND in your settings, set to this machine's own address on your network. Or \
-            leave it, if every device on this network is one you would let in anyway.",
+            lemonfiber config set LAN_BIND <address>, with this machine's own address on your \
+            network. Or leave it, if every device on this network is one you would let in \
+            anyway.",
         household: fault,
     }
     /// Raised where an admin service answers off this machine and the operator has

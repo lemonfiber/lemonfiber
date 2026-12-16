@@ -10,7 +10,7 @@
     "outsized": [],
     "reclaimable": [],
     "reclaimed": null,
-    "rehearsed": false,
+    "rehearsed": true,
     "volumes": [
       {
         "at": "/srv/lemonfiber/data",

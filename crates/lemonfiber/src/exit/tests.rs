@@ -411,6 +411,12 @@ fn a_pass_reload_or_replay_left_unasked_or_undecided_fails_and_any_other_arrives
             ..announcing(AnnounceState::Ready)
         }),
         Outcome::Automations(AutomationsReport::default()),
+        Outcome::ViewingHistory(lemonfiber_core::model::ViewingHistoryReport {
+            state: lemonfiber_core::model::HistoryState::Off,
+            begins: None,
+            plays: Vec::new(),
+            rehearsed: false,
+        }),
     ];
 
     for outcome in &failed {
@@ -419,6 +425,13 @@ fn a_pass_reload_or_replay_left_unasked_or_undecided_fails_and_any_other_arrives
     for outcome in &arrived {
         assert_eq!(shown(settled(outcome)), success(), "{outcome:?}");
     }
+}
+
+#[test]
+fn only_a_plugin_read_is_judged_as_one() {
+    let unrelated = || Outcome::Automations(lemonfiber_core::model::AutomationsReport::default());
+    assert_eq!(shown(super::plugin_checked(&unrelated())), success());
+    assert_eq!(shown(super::plugin_proved(&unrelated())), success());
 }
 
 #[test]

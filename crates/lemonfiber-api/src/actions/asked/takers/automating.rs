@@ -9,3 +9,6 @@ pub const TAKES_TRACKER: &[&str] = &["announce-replay"];
 
 /// The action whose command carries the one filter an announce line is held against.
 pub const TAKES_FILTER: &[&str] = &["announce-replay"];
+
+/// The action whose command carries whether a member's viewing history is hidden.
+pub const TAKES_HIDDEN: &[&str] = &["watched-hide"];

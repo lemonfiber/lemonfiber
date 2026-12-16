@@ -65,6 +65,7 @@ pub struct StorageCheck {
     crowded: Vec<Crowded>,
     nfs: Option<Export>,
     refused: Option<Problem>,
+    recording: bool,
 }
 
 impl StorageCheck {
@@ -112,6 +113,7 @@ impl StorageCheck {
             crowded,
             nfs: None,
             refused: None,
+            recording: true,
         }
     }
 
@@ -125,6 +127,12 @@ impl StorageCheck {
     #[must_use]
     pub fn refusing(self, refused: Option<Problem>) -> Self {
         Self { refused, ..self }
+    }
+
+    /// The same check, writing down what it saw only where `recording`.
+    #[must_use]
+    pub fn recording(self, recording: bool) -> Self {
+        Self { recording, ..self }
     }
 
     /// Run the probe against a resolved data root and read what it proved.
@@ -215,7 +223,7 @@ impl StorageCheck {
     /// warning on its second run. A result that could not be determined is not
     /// written either.
     async fn remember(&self, current: Option<bool>) {
-        let (Some(path), Some(true)) = (self.state.as_ref(), current) else {
+        let (true, Some(path), Some(true)) = (self.recording, self.state.as_ref(), current) else {
             return;
         };
         let text = serde_json::to_string(&Recorded { hardlinks: true }).unwrap_or_default();

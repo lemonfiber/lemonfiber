@@ -60,6 +60,7 @@ mod stores;
 mod trace;
 mod uninstall;
 pub(crate) mod update;
+mod upkeep;
 mod viewing;
 mod waiting;
 pub(crate) mod walkthrough;
@@ -238,11 +239,11 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Title(report) => viewing::title(report),
         Outcome::PartWay(report) => viewing::part_way(report),
         Outcome::Granted(report) => viewing::grant(report),
-        Outcome::Watched(report) => viewing::watched(report),
+        Outcome::Watched(_) | Outcome::ViewingHistory(_) => viewing::watching(outcome),
         Outcome::Channels(report) => viewing::channels(report),
         Outcome::Guide(report) => viewing::guide(report),
         Outcome::Tuned(report) => viewing::tuned(report),
-        Outcome::Play(_) | Outcome::Approved(_) => viewing::played(outcome),
+        Outcome::Play(_) | Outcome::Approved(_) | Outcome::Renewed(_) => viewing::played(outcome),
         Outcome::SubtitleFlagged(_) | Outcome::SubtitleLanguages(_) => viewing::subtitled(outcome),
         Outcome::Askable(report) => wishing::askable(report),
         Outcome::AskableKinds(report) => wishing::kinds(report),
@@ -258,15 +259,15 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Watcher(_)
         | Outcome::Automations(_)
         | Outcome::CrossSeed(_)
-        | Outcome::Announce(_) => watcher::beside(outcome),
+        | Outcome::Announce(_)
+        | Outcome::PlaybackStats(_) => watcher::beside(outcome),
         Outcome::Queue(report) => queue::queue(report),
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
         Outcome::Clients(all) => clients::guidance(all),
         Outcome::Invitation(report) => invitation::invitation(report),
         Outcome::Handoff(report) => invitation::handoff(report),
-        Outcome::Pairing(report) => companion::pairing(report),
-        Outcome::Certificate(report) => companion::certificate(report),
+        Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
         Outcome::Minted(report) => keys::minted(report),
         Outcome::KeyClaim(report) => keys::claimed(report),
         Outcome::Keys(report) => keys::listing(report),
@@ -301,7 +302,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::SelfUpdate(report) => self_update::standing(report),
         Outcome::Space(report) => space::reckoning(report),
         Outcome::StopSeeding(offer) => space::letting(offer),
-        Outcome::Bandwidth(report) => bandwidth::sharing(report),
+        Outcome::Bandwidth(_) | Outcome::Upkeep(_) => bandwidth::shown(outcome),
         Outcome::Pausing(report) => bandwidth::pausing(report),
         Outcome::Lifecycle(report) => stack::lifecycle(report),
         Outcome::Status(report) => stack::status(report),

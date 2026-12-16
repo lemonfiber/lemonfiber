@@ -93,6 +93,9 @@
     "/lemonfiber/indexer.search/v1/add_aggregator": {
       "$ref": "operations/add_aggregator.json"
     },
+    "/lemonfiber/indexer.search/v1/add_indexer": {
+      "$ref": "operations/add_indexer.json"
+    },
     "/lemonfiber/indexer.search/v1/add_proxy": {
       "$ref": "operations/add_proxy.json"
     },

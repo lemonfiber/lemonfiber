@@ -43,7 +43,6 @@ use super::engine::Waiting;
 use super::setup::SetupAction;
 use super::{authoring, plugins};
 use super::{Command, Ctx, Wishing};
-use crate::automations::Automating;
 
 /// Why a search cannot be rehearsed.
 ///
@@ -282,7 +281,7 @@ const fn described(command: &Command) -> Asked {
         Command::History => reads("history"),
         Command::Status { .. } => reads("ps"),
         Command::Stuck => reads("stuck"),
-        Command::Automations(asked) => automated(asked),
+        Command::Automations(asked) => automating::described(asked),
         Command::Boot => reads("boot"),
         Command::Watcher => reads("watcher"),
         Command::Copying => reads("copying"),
@@ -377,13 +376,14 @@ const fn described(command: &Command) -> Asked {
         Command::PushEndpoints(asked) => keyed::pushing(asked),
         Command::Notify(asked) => keyed::notifying(asked),
         Command::Uninstall(_) => reports("uninstall", &[kind::UNINSTALL]),
-        // A guard is the one command with no ending of its own, so a rehearsal of it
+        // A guard has no ending of its own, so a rehearsal of it
         // cannot be the command run with the last step left out — it would hold the
         // terminal until the drive was pulled. What it reports instead is the watch it
         // would keep: the location, how often it would look, and the invocation it
         // would run the moment that location went. The invocation is the lifecycle
         // stop's own, built by the same path a real watch builds it with.
         Command::Watch { .. } => reports("watch", &[kind::WATCH]),
+        Command::Upkeep => reports("upkeep", &[kind::UPKEEP]),
         // Which changes would go back, and which of them need a service that is
         // answering. The judgement is already made before anything is touched, because
         // a run goes back whole or not at all — so the report a rehearsal wants is the
@@ -436,16 +436,6 @@ const fn described(command: &Command) -> Asked {
     }
 }
 
-/// What a rehearsal of an automation's command answers: its read, or the report of what it
-/// would have asked.
-const fn automated(asked: &Automating) -> Asked {
-    match asked {
-        Automating::List => reads("automations"),
-        Automating::CrossSeed(_) => reports("cross-seed", &[kind::CROSS_SEED]),
-        Automating::Announce(_) => reports("announce", &[kind::ANNOUNCE]),
-    }
-}
-
 /// Whether this run may go ahead, or the refusal to give instead of running it.
 ///
 /// Consulted by [`super::dispatch`] before the handler is reached, which is the whole
@@ -464,6 +454,7 @@ pub fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     verdict(&command.asked())
 }
 
+mod automating;
 mod choosing;
 mod kept;
 mod keyed;

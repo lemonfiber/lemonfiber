@@ -98,7 +98,8 @@
                           "type": "null"
                         }
                       ],
-                      "description": "From minor 6, where the server's guide ends on it across the hours asked: the end of\nthe last programme it holds there before any is left out, none where it holds none."
+                      "description": "From minor 6, where the server's guide ends on it across the hours asked: the end of\nthe last programme it holds there before any is left out, none where it holds none.",
+                      "x-lemonfiber-since": 6
                     }
                   },
                   "required": [

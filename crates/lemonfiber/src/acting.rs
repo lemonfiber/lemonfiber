@@ -169,7 +169,7 @@ pub(crate) enum Wanted {
     Gather,
     /// End what is running, which is what an interruption does at a terminal.
     ///
-    /// Only ever asked for the one command with no ending of its own. Everything
+    /// Only ever asked for the guard, which has no ending of its own. Everything
     /// else this screen sends finishes, and ending work that was going to succeed
     /// because somebody pressed escape is not something to offer.
     Stop,

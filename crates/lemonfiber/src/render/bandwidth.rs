@@ -11,12 +11,22 @@
 //! viewing and that it will meddle with the machine, and a report that leaves both
 //! to be inferred is a report that gets read as doing them.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::bandwidth::{
     Answer, Cap, Capacity, Held, Holding, Metered, Pauses, Pausing, Reached, Sharing,
 };
 use lemonfiber_words::bytes::{a_second, humanize};
 
 use super::Lines;
+
+/// What the line came to: a reading, or what an hourly wake learned of it.
+pub(crate) fn shown(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Bandwidth(report) => sharing(report),
+        Outcome::Upkeep(report) => super::upkeep::upkept(report),
+        _ => Lines::default(),
+    }
+}
 
 /// Where the line stands, and what became of anything asked of it.
 pub(crate) fn sharing(report: &Sharing) -> Lines {

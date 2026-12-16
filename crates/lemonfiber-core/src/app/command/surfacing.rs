@@ -3,7 +3,7 @@
 use super::{Exporting, Fetching, Polled};
 
 /// What a surface asks of the core for itself: what it composes its routes from, the
-/// reads its streams poll, what it does on every request or on a timer, the bytes it
+/// reads its streams poll, the events it hands on, what it does on a timer, the bytes it
 /// hands over as they are, and the export its log viewer writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Surfacing {
@@ -13,11 +13,6 @@ pub enum Surfacing {
     Polled(Polled),
     /// Hand on an event a service posted, with the key it presented.
     Told(crate::notify::events::Telling),
-    /// Renew the grant to play of a member whose client spoke.
-    Spoke {
-        /// The member, by the id their session or key names.
-        member: String,
-    },
     /// Close the live streams whose passes lapsed unrenewed.
     Untune,
     /// Read bytes to hand over as they are: a picture, a kept support bundle.

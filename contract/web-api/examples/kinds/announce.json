@@ -47,7 +47,7 @@
       "state": "unproven",
       "why": "its proof has not run"
     },
-    "rehearsed": false,
+    "rehearsed": true,
     "state": "unproven",
     "unparsed": 3,
     "watcher": "autobrr-adapter"

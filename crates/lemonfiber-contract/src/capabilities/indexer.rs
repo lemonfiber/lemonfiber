@@ -6,6 +6,9 @@
 //! being pushed to reads from it; the challenge solvers it fetches through; and each
 //! indexer's torznab feed, which a cross-seed tool is handed.
 //!
+//! `indexer.source` is a service serving a Torznab API of its own, which the core hands the
+//! indexer search through `add_indexer` so the curators search it as every other indexer.
+//!
 //! `indexer.pull` beside it is a facet, asked of every curator that speaks it: where it
 //! pulls its indexers from, each aggregator named in its native API.
 //!
@@ -15,9 +18,10 @@
 use std::time::{Duration, SystemTime};
 
 use lemonfiber_ports::service::{
-    Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind, Feeding,
-    IndexerUse, Indexers, KnownAggregator, KnownSolver, Protocol, PullsIndexers,
-    RegisteredApplication, Solved, SolverAt, Solvers, Solving, TorznabFeed,
+    AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind,
+    Feeding, Identity, IndexerAdded, IndexerUse, Indexers, KnownAggregator, KnownSolver, Protocol,
+    PullsIndexers, RegisteredApplication, Solved, SolverAt, Solvers, Solving, Sourcing, TorznabApi,
+    TorznabFeed, TorznabIndexer,
 };
 
 use super::{AGGREGATOR, AGGREGATOR_PORT, AGGREGATOR_PROTOCOL, NAMED};
@@ -31,6 +35,12 @@ const AGGREGATOR_URL: &str = "http://conformance-aggregator";
 
 /// The moment the conformance cases ask about use at, in seconds after the epoch.
 const NOW: u64 = 1_767_225_600;
+
+/// Where the conformance cases say a source's Torznab API is reached.
+const SOURCE_URL: &str = "http://conformance-source:3000/api/torznab";
+
+/// The Torznab category the conformance cases say a source serves: movies.
+const SOURCE_CATEGORY: u32 = 2000;
 
 /// The host the conformance cases name a site a challenge solver fetches from on.
 pub const SITE_HOST: &str = "conformance-site";
@@ -52,6 +62,10 @@ const SOLVER_PROTOCOL: &str = "flaresolverr";
 /// The tag the core tells an indexer a challenge solver under, which sends an indexer site
 /// carrying it through the solver.
 pub const SOLVER_TAG: &str = "lemonfiber-solver";
+
+/// The tag the core adds an indexer source's Torznab indexer under, which tells the indexer
+/// search the core added it.
+pub const SOURCE_TAG: &str = "lemonfiber-source";
 
 /// The most a solved page may carry, in bytes.
 const PAGE_ANSWER: usize = 8 * crate::client::LARGEST;
@@ -106,6 +120,18 @@ pub fn solver_answering() -> lemonfiber_ports::serving::StandIn {
             })
             .to_string(),
         )],
+    }
+}
+
+/// The Torznab indexer the conformance cases hand an indexer search, changing nothing.
+fn source_indexer() -> TorznabIndexer {
+    TorznabIndexer {
+        dry_run: true,
+        name: NAMED.to_owned(),
+        url: SOURCE_URL.to_owned(),
+        api_key: Placeholder::Minted.written(),
+        categories: vec![SOURCE_CATEGORY],
+        tag: SOURCE_TAG.to_owned(),
     }
 }
 
@@ -182,6 +208,23 @@ crate::contract! {
         impl Feeding {
             /// Each enabled indexer's torznab feed, on the stack's network.
             fn feeds() -> Vec<TorznabFeed> where since = 2, asks = Asked {};
+        }
+        impl AddsIndexers {
+            /// Add a Torznab indexer under its tag, or bring the one it holds by that name
+            /// under the tag to what it is given, leaving one without the tag as it is.
+            fn add_indexer(refer indexer: &TorznabIndexer as TorznabIndexer) -> IndexerAdded where since = 3, asks = Asked { indexer: source_indexer() };
+        }
+    }
+}
+
+crate::contract! {
+    /// `indexer.source`: a service serving a Torznab API of its own.
+    pub mod source = "indexer.source" @ 1 {
+        impl Sourcing {
+            /// Its own name for itself and the version it reports.
+            fn identity() -> Identity where asks = Asked {};
+            /// The Torznab API it serves, on the stack's network.
+            fn torznab() -> TorznabApi where asks = Asked {};
         }
     }
 }
