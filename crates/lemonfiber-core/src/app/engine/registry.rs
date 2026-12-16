@@ -124,9 +124,9 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
     let mut output = running().await.map_err(Unrun::Program)?;
     let (mut limited, mut unresolved) = (WAITS.into_iter(), RESOLVING.into_iter());
     loop {
-        let wait = if let Some(asked) = refused(&output) {
+        let wait = if let Some((said, asked)) = limited_by(&output) {
             let Some(step) = limited.next() else {
-                break;
+                return Err(Unrun::Throttled(Box::new(spent(said))));
             };
             let wait = step.max(asked.min(LONGEST));
             narrator
@@ -157,10 +157,6 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
         tokio::time::sleep(wait).await;
         output = running().await.map_err(Unrun::Program)?;
     }
-    match line(&output) {
-        Some(said) => Err(Unrun::Throttled(Box::new(spent(said)))),
-        None => Ok(output),
-    }
 }
 
 /// Whether `line` is one the engine writes for a refusal [`ran`] runs a command again for.
@@ -178,13 +174,15 @@ fn pinned(printed: &str) -> bool {
     })
 }
 
-/// The wait a registry that refused an image for its rate limit asked for, where `output`
-/// failed and the engine says one did; no wait where it named one in no unit of [`UNITS`].
-fn refused(output: &Output) -> Option<Duration> {
+/// The line of `output` the engine said a registry refused an image for its rate limit in,
+/// with the wait it asked for, where `output` failed and the engine says one did; no wait
+/// where it named one in no unit of [`UNITS`].
+fn limited_by(output: &Output) -> Option<(&str, Duration)> {
     if output.succeeded() {
         return None;
     }
-    throttled(&output.stderr).or_else(|| throttled(&output.stdout))
+    let said = line(output)?;
+    throttled(said).map(|asked| (said, asked))
 }
 
 /// The wait a registry that refused an image for its rate limit in `printed` asked for,
