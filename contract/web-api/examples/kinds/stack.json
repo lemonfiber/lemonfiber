@@ -104,6 +104,8 @@
       "tuning",
       "--profile",
       "tv",
+      "--profile",
+      "watch",
       "up",
       "--detach",
       "--no-recreate"

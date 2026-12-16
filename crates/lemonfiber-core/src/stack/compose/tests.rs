@@ -50,7 +50,7 @@ fn a_run_aimed_elsewhere_names_the_machine_ahead_of_the_subcommand() {
             "--project-directory /opt/lemonfiber/stack ",
             "--file /opt/lemonfiber/stack/compose.generated.yml ",
             "--file /opt/lemonfiber/stack/compose.labels.yml ",
-            "--profile media --profile notify --profile proxy up --detach --no-recreate"
+            "--profile media --profile notify --profile proxy --profile watch up --detach --no-recreate"
         ))
     );
 }
@@ -64,7 +64,7 @@ fn starts_a_form_detached_with_its_profiles() {
             "--project-directory /opt/lemonfiber/stack ",
             "--file /opt/lemonfiber/stack/compose.generated.yml ",
             "--file /opt/lemonfiber/stack/compose.labels.yml ",
-            "--profile media --profile notify --profile proxy up --detach --no-recreate"
+            "--profile media --profile notify --profile proxy --profile watch up --detach --no-recreate"
         ))
     );
 }
@@ -122,7 +122,7 @@ fn the_same_request_always_produces_the_same_command() {
     assert_eq!(
         first.as_deref().map(|command| command.contains(concat!(
             "--profile notify --profile search --profile subs ",
-            "--profile torrent --profile tv --profile usenet"
+            "--profile torrent --profile tv --profile usenet --profile watch"
         ))),
         Some(true),
         "profiles are sorted: {first:?}"
@@ -227,7 +227,7 @@ fn each_action_becomes_its_own_subcommand() {
     let ending = |action: &Action| {
         line(&["library"], action, &settings).and_then(|command| {
             command
-                .split("--profile proxy ")
+                .split("--profile watch ")
                 .nth(1)
                 .map(ToOwned::to_owned)
         })
