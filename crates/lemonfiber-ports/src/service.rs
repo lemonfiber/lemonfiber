@@ -53,6 +53,7 @@ mod screening;
 mod searching;
 mod showing;
 mod solving;
+mod sourcing;
 pub mod stage;
 mod subtitles;
 mod syncing;
@@ -148,6 +149,7 @@ pub use screening::{
 pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
+pub use sourcing::{AddsIndexers, IndexerAdded, Sourcing, TorznabApi, TorznabIndexer};
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
     SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,

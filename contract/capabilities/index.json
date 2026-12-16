@@ -57,8 +57,8 @@
         1
       ],
       "openapi": "indexer.search/v1/openapi.json",
-      "operations": 10,
-      "sha256": "7b3ffade51ecad48e1d066fa9f413d597dc31da67c1533256c6dbc96b488a399"
+      "operations": 11,
+      "sha256": "0d7f0570fd48845622be70993d4c7b18480d6d09c1edf65c4b31b0f9c79de544"
     },
     {
       "capability": "indexer.pull",
@@ -83,6 +83,18 @@
       "openapi": "indexer.proxy/v1/openapi.json",
       "operations": 2,
       "sha256": "ac58504f99717eb1e35a7de3f00d0f8885690d44c019abe562c06d28ae664c31"
+    },
+    {
+      "capability": "indexer.source",
+      "conformance": "indexer.source/v1/conformance.json",
+      "facet": false,
+      "index": "indexer.source/v1/index.json",
+      "majors": [
+        1
+      ],
+      "openapi": "indexer.source/v1/openapi.json",
+      "operations": 2,
+      "sha256": "767e37e59c2df0df2c13df5e097ae834e45a6308884ecf27fbd50408dcdb985c"
     },
     {
       "capability": "subtitles.fetch",

@@ -243,7 +243,8 @@ pub const FACETS: [&str; 2] = [indexer::pull::CAPABILITY, owner::claim::CAPABILI
 
 /// Every capability whose contract is published before a bundled part provides it, which the
 /// vocabulary carries only once one does.
-pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 3] = [
+pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 4] = [
+    indexer::source::CAPABILITY,
     status::watch::CAPABILITY,
     torrent::crossseed::CAPABILITY,
     release::announce::CAPABILITY,
@@ -266,6 +267,7 @@ pub fn all() -> Vec<crate::Capability> {
         indexer::search::capability(),
         indexer::pull::capability(),
         indexer::proxy::capability(),
+        indexer::source::capability(),
         subtitles::fetch::capability(),
         request::intake::capability(),
         identity::source::capability(),
