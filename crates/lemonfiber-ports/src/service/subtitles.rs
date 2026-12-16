@@ -165,6 +165,7 @@ pub struct SubtitledItem {
     pub id: i64,
     /// The one episode of it meant, from minor 2; none for the whole title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
     pub episode: Option<EpisodeNumbers>,
 }
 

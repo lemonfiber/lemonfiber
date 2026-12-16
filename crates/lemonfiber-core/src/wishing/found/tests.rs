@@ -17,6 +17,7 @@ fn offered(id: &str, kind: TitleKind) -> Askable {
         year: None,
         cover: None,
         stands: Stands::Askable,
+        approximate: false,
         found: None,
     }
 }

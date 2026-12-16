@@ -296,7 +296,7 @@ async fn a_published_port_is_said_to_be_reached_around_this_machines_own_rules()
         "and what the address means: {said}"
     );
     assert!(
-        said.contains("LAN_BIND"),
+        said.contains("lemonfiber config set LAN_BIND <address>"),
         "and what does decide, which is the only thing to do about it: {said}"
     );
 }

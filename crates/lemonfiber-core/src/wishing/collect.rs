@@ -232,6 +232,7 @@ fn askable(unit: Unit, found: Candidate, kept: &[Ask]) -> Askable {
         by: found.by,
         year: found.year,
         cover: found.cover,
+        approximate: found.approximate,
         found: None,
     }
 }

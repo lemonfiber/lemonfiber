@@ -137,14 +137,16 @@
                       "type": [
                         "integer",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     },
                     "release": {
                       "description": "The release's fingerprint, the SHA-256 of the curator's own identity for it in\nlower-case hexadecimal, from minor 2.",
                       "type": [
                         "string",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     },
                     "stage": {
                       "$ref": "#/$defs/Stage",
@@ -160,7 +162,8 @@
                       "type": [
                         "integer",
                         "null"
-                      ]
+                      ],
+                      "x-lemonfiber-since": 2
                     }
                   },
                   "required": [

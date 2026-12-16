@@ -21,6 +21,7 @@ fn found(unit: &str, format: Option<&str>) -> Candidate {
         cover: Some("https://covers.example.invalid/harbour.jpg".to_owned()),
         format: format.map(str::to_owned),
         state: CandidateState::MayAsk,
+        approximate: false,
     }
 }
 

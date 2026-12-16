@@ -47,6 +47,7 @@ fn a_title(id: &str, kind: TitleKind, year: Option<u16>, stands: Stands) -> Aska
         year,
         cover: None,
         stands,
+        approximate: false,
         found: None,
     }
 }
@@ -131,6 +132,33 @@ fn an_ask_is_said_in_the_households_own_sentence() {
     assert_eq!(
         text.trim(),
         "ana — Asked. Whoever runs the house will say yes or no."
+    );
+}
+
+#[test]
+fn an_author_put_together_from_the_search_is_listed_as_approximate() {
+    let text = askable(&a_page(
+        None,
+        vec![
+            Askable {
+                unit: Some(TitleUnit::Author),
+                approximate: true,
+                ..a_title("ol-1", TitleKind::Books, None, Stands::Askable)
+            },
+            Askable {
+                unit: Some(TitleUnit::Book),
+                ..a_title("ol-2", TitleKind::Books, None, Stands::Askable)
+            },
+        ],
+    ))
+    .text();
+    assert!(
+        text.contains("Harbour ol-1 · author, approximate · may be asked for · ol-1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Harbour ol-2 · book · may be asked for · ol-2"),
+        "{text}"
     );
 }
 
