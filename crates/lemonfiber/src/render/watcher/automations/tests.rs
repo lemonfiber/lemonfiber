@@ -97,3 +97,134 @@ fn what_runs_beside_the_stack_is_said_and_nothing_else_is() {
         .text()
         .is_empty());
 }
+
+/// Playback statistics run here, the recorder unhosted, the media server silent.
+fn playback(state: lemonfiber_core::model::PlaybackState) -> Outcome {
+    Outcome::PlaybackStats(statistics(state))
+}
+
+/// The statistics [`playback`] answers with.
+fn statistics(
+    state: lemonfiber_core::model::PlaybackState,
+) -> lemonfiber_core::model::PlaybackStatsReport {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{
+        PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackStatsReport,
+    };
+    PlaybackStatsReport {
+        state,
+        proof: one(
+            AutomationKind::PlaybackStats,
+            "jellyfin",
+            ProofState::Working,
+            Some(1),
+        )
+        .proof,
+        hosted: false,
+        last_heard: None,
+        backfill: PlaybackBackfill {
+            reporting: PlaybackReporting::NotKept,
+            horizon: Some(Instant::from_seconds(0)),
+            reached: None,
+            done: true,
+            asked: false,
+        },
+        keep_days: 365,
+        days: vec![PlaybackDay {
+            day: "2026-12-15".to_owned(),
+            plays: 2,
+            seconds: 5_400,
+        }],
+        stale: true,
+        rehearsed: false,
+    }
+}
+
+#[test]
+fn playback_statistics_say_what_keeps_them_from_being_whole_and_each_day_naming_nobody() {
+    use lemonfiber_core::model::PlaybackState;
+    let said = beside(&playback(PlaybackState::Degraded)).text();
+    for line in [
+        "Playback statistics are degraded.",
+        "The recorder is not hosted",
+        "these figures are the last known",
+        "keeps no playback reporting",
+        "Days kept: 365.",
+        "2026-12-15: 2 plays, 1h 30m",
+    ] {
+        assert!(said.contains(line), "{said}");
+    }
+    assert_eq!(
+        beside(&playback(PlaybackState::Unconfigured)).text(),
+        "Playback statistics are not run: no media server in this stack declares playback \
+         reporting."
+    );
+}
+
+#[test]
+fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehearsal_kept_nothing()
+{
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{PlaybackReporting, PlaybackState, PlaybackStatsReport};
+    for (state, said) in [
+        (PlaybackState::Verifying, "being verified."),
+        (PlaybackState::Ingesting, "recording."),
+        (PlaybackState::Backfilled, "recording, backfilled."),
+        (
+            PlaybackState::ForwardOnly,
+            "recording from the recorder's first wake on.",
+        ),
+    ] {
+        let text = beside(&playback(state)).text();
+        assert!(
+            text.contains(&format!("Playback statistics are {said}")),
+            "{text}"
+        );
+    }
+    let said = |change: fn(&mut PlaybackStatsReport)| {
+        let mut report = statistics(PlaybackState::Ingesting);
+        change(&mut report);
+        beside(&Outcome::PlaybackStats(report)).text()
+    };
+    for (change, line) in [
+        (
+            (|report: &mut PlaybackStatsReport| report.rehearsed = true)
+                as fn(&mut PlaybackStatsReport),
+            "Rehearsal: nothing was asked of the recorder or kept.",
+        ),
+        (
+            |report| report.last_heard = Some(Instant::from_seconds(0)),
+            "A session was last heard ",
+        ),
+        (
+            |report| report.backfill.reporting = PlaybackReporting::Kept,
+            "The backfill has reached the newest play the media server reports.",
+        ),
+        (
+            |report| {
+                report.backfill.reporting = PlaybackReporting::Kept;
+                report.backfill.done = false;
+            },
+            "The backfill has not taken a page yet.",
+        ),
+        (
+            |report| {
+                report.backfill.reporting = PlaybackReporting::Kept;
+                report.backfill.done = false;
+                report.backfill.reached = Some(Instant::from_seconds(0));
+            },
+            "The backfill has come to ",
+        ),
+        (
+            |report| report.backfill.reporting = PlaybackReporting::Unasked,
+            "The media server has not been asked for its playback reporting yet.",
+        ),
+        (
+            |report| report.backfill.asked = true,
+            "A backfill is asked for at the recorder's next wake.",
+        ),
+    ] {
+        let text = said(change);
+        assert!(text.contains(line), "{line}: {text}");
+    }
+}

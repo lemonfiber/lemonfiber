@@ -142,7 +142,7 @@ fn a_contract_port_declared_by_a_service_speaking_nothing_is_refused_by_name() {
 
 #[test]
 fn an_adapter_naming_a_minor_this_build_knows_is_refused_nothing() {
-    for spoken in ["media.serve@1.0", "media.serve@1.9"] {
+    for spoken in ["media.serve@1.0", "media.serve@1.10"] {
         let text = speaking(&format!("[\"{spoken}\"]"), "listens     = 8080\n");
         assert_eq!(said(&text), Vec::<String>::new(), "{spoken}");
     }
@@ -150,14 +150,14 @@ fn an_adapter_naming_a_minor_this_build_knows_is_refused_nothing() {
 
 #[test]
 fn a_minor_beyond_what_this_build_knows_is_refused_naming_the_highest() {
-    let said = said(&speaking(r#"["media.serve@1.10"]"#, "listens     = 8080\n"));
+    let said = said(&speaking(r#"["media.serve@1.11"]"#, "listens     = 8080\n"));
     assert!(
         names(
             &said,
             &[
                 "service komga.speaks",
-                "names media.serve@1.10",
-                "reach minor 9 in this build"
+                "names media.serve@1.11",
+                "reach minor 10 in this build"
             ]
         ),
         "{said:?}"

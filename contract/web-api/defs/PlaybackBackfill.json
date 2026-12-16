@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "How far the backfill has come.",
+  "type": "object",
+  "properties": {
+    "asked": {
+      "description": "Whether the recorder is asked to look again at its next wake.",
+      "type": "boolean"
+    },
+    "done": {
+      "description": "Whether it has reached the newest play the server reports.",
+      "type": "boolean"
+    },
+    "horizon": {
+      "description": "Where the history kept begins: the oldest play held, or the instant the recorder\nbegan listening where nothing older was backfilled.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reached": {
+      "description": "The start of the newest play the backfill has taken; absent before its first page.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reporting": {
+      "description": "Whether the server keeps playback reporting to backfill from.",
+      "$ref": "PlaybackReporting.json"
+    }
+  },
+  "required": [
+    "reporting",
+    "done",
+    "asked"
+  ]
+}

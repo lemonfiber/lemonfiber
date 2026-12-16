@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether the media server keeps playback reporting.",
+  "oneOf": [
+    {
+      "description": "It does.",
+      "type": "string",
+      "const": "kept"
+    },
+    {
+      "description": "It does not, so nothing older than the recorder's first wake is held.",
+      "type": "string",
+      "const": "not-kept"
+    },
+    {
+      "description": "It has not been asked yet.",
+      "type": "string",
+      "const": "unasked"
+    }
+  ]
+}

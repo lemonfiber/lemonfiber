@@ -115,8 +115,9 @@ fn every_request_the_surface_serves_is_a_capability_of_its_own() {
     assert!(declared.capabilities.contains_key("/api/actions/update"));
 }
 
-/// The operator may have everything the stack offers but letting a device in by its code
-/// and renewing a grant to play, which are a member's own alone.
+/// The operator may have everything the stack offers but letting a device in by its code,
+/// renewing a grant to play, and a member's viewing history and hiding it, which are a
+/// member's own alone.
 #[test]
 fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
     let declared = declared(&reaching(None), &Caller::Operator);
@@ -128,7 +129,12 @@ fn the_operator_may_have_everything_the_stack_offers_but_a_members_device() {
         .collect();
     assert_eq!(
         unpermitted,
-        ["/api/actions/device-approve", "/api/actions/spoke"]
+        [
+            "/api/actions/device-approve",
+            "/api/actions/spoke",
+            "/api/actions/watched-hide",
+            "/api/watched"
+        ]
     );
     assert_eq!(
         declared.capabilities.get("/api/actions/device-approve"),
@@ -203,6 +209,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/actions/subtitle-flag",
             "/api/actions/tune",
             "/api/actions/watched",
+            "/api/actions/watched-hide",
             "/api/askable",
             "/api/askable/kinds",
             "/api/askable/{id}/poster",
@@ -220,6 +227,7 @@ fn a_member_is_offered_what_the_core_gives_a_member() {
             "/api/requests",
             "/api/requests/{reference}/poster",
             "/api/subtitles/languages",
+            "/api/watched",
             "/api/watching",
         ]
     );
@@ -248,7 +256,7 @@ fn a_key_is_offered_what_its_scope_admits_at_each_door() {
     // what they are told on, which are a member's own and the operator's, and the
     // settings, how the stack runs, what setup settled, where the services on this
     // machine keep their files, where its alerts go and what the plugin catalogue offers,
-    // which are the operator's alone.
+    // which are the operator's alone, and a member's viewing history, which is theirs alone.
     let reads: Vec<String> = crate::read::table::OFFERED
         .iter()
         .chain(BESIDE.iter().map(|(read, _)| read))
@@ -265,6 +273,7 @@ fn a_key_is_offered_what_its_scope_admits_at_each_door() {
                 crate::read::table::MIGRATION,
                 crate::read::table::NOTIFY,
                 crate::read::table::NOTIFY_MINE,
+                crate::read::table::WATCHED,
             ]
             .contains(*read)
         })

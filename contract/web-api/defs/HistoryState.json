@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whether a member's viewing history is answered.",
+  "oneOf": [
+    {
+      "description": "It is kept and answered.",
+      "type": "string",
+      "const": "kept"
+    },
+    {
+      "description": "The operator turned members' history off, so none is kept or answered.",
+      "type": "string",
+      "const": "off"
+    },
+    {
+      "description": "The member hid it, so it is answered to nobody until they show it again.",
+      "type": "string",
+      "const": "hidden"
+    }
+  ]
+}
