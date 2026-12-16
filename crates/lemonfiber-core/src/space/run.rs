@@ -112,6 +112,9 @@ pub(crate) async fn admits(ctx: &Ctx) -> Result<(), Box<Problem>> {
 /// Whether the data location stands at `critical` or fuller, projecting what the download
 /// clients still have to land on it: full, or projected to fill imminently.
 ///
+/// This is C5's `space-critical`: [`Level::Critical`], under `CRITICAL_FLOOR` projected, or
+/// [`Level::Exhausted`]; [`Level::Warning`], the doctor's low space, is not imminent.
+///
 /// A volume nobody could measure has not been established to be critical.
 pub(crate) async fn critical(ctx: &Ctx) -> bool {
     watched(ctx, true).await.is_ok_and(|watched| {
