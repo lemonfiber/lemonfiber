@@ -328,6 +328,23 @@ async fn a_source_that_does_not_answer_leaves_the_search_as_it_is() {
 }
 
 #[tokio::test]
+async fn a_source_with_no_indexer_search_beside_it_is_passed_over() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-unsearched");
+    let http = answering(answered(&IndexerAdded::Added));
+    let fillers = fillers_trusting(
+        Vec::new(),
+        &[contracted(SOURCING, SOURCE, "indexer.source")],
+        &project,
+        &first_party(SOURCING),
+    );
+
+    let wirings = reaching(&project, &fillers, (http.clone(), false), &[SOURCE]).await;
+
+    assert!(wirings.is_empty(), "{wirings:?}");
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
+#[tokio::test]
 async fn two_sources_resolving_to_one_name_are_neither_registered_and_the_pass_names_both() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-alike");
     let http = answering(answered(&IndexerAdded::Added));
