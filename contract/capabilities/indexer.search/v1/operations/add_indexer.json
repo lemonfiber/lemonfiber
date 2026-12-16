@@ -31,6 +31,11 @@
                     "description": "The indexer, named by the core.",
                     "type": "string"
                   },
+                  "rekey": {
+                    "description": "Whether the key is written over the one held by that name under the tag, whether or\nnot that one can be read, from minor 4; left out where not.",
+                    "type": "boolean",
+                    "x-lemonfiber-since": 4
+                  },
                   "tag": {
                     "description": "The tag the core owns, which it adds the indexer under and knows its own by.",
                     "type": "string"

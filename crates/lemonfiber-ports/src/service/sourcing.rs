@@ -45,6 +45,9 @@ pub trait Sourcing: Send + Sync {
     async fn torznab(&self) -> Result<TorznabApi, Failure>;
 }
 
+/// The minor of `indexer.search@1` from which a Torznab indexer handed on carries `rekey`.
+pub const REKEYED_FROM: u32 = 4;
+
 /// A Torznab indexer handed to the indexer search, added under its tag or brought to what it
 /// is given where the one held by its name carries that tag.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
@@ -62,6 +65,11 @@ pub struct TorznabIndexer {
     pub categories: Vec<u32>,
     /// The tag the core owns, which it adds the indexer under and knows its own by.
     pub tag: String,
+    /// Whether the key is written over the one held by that name under the tag, whether or
+    /// not that one can be read, from minor 4; left out where not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<REKEYED_FROM>)]
+    pub rekey: bool,
 }
 
 impl std::fmt::Debug for TorznabIndexer {
@@ -73,6 +81,7 @@ impl std::fmt::Debug for TorznabIndexer {
             .field("url", &self.url)
             .field("categories", &self.categories)
             .field("tag", &self.tag)
+            .field("rekey", &self.rekey)
             .finish_non_exhaustive()
     }
 }

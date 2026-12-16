@@ -151,7 +151,9 @@ pub use screening::{
 pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
-pub use sourcing::{AddsIndexers, IndexerAdded, Sourcing, TorznabApi, TorznabIndexer};
+pub use sourcing::{
+    AddsIndexers, IndexerAdded, Sourcing, TorznabApi, TorznabIndexer, REKEYED_FROM,
+};
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
     SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,
