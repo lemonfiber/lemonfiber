@@ -89,7 +89,7 @@ pub(super) async fn seed_sources(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
 
 /// The name the core registers the source `serving` under: the bringing plugin's id and
 /// the service's id, or the service's id alone for a service the stack ships.
-fn registered_as(serving: &Filler) -> String {
+pub(super) fn registered_as(serving: &Filler) -> String {
     match serving.brought_by() {
         Some(plugin) => format!("lemonfiber: {plugin}/{}", serving.id),
         None => format!("lemonfiber: {}", serving.id),
@@ -162,7 +162,7 @@ async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Fi
 
 /// Whether `api` is served at `address`, the host and port the source `named` answers at on
 /// the stack's network, or why it is not, naming only the host and port it answered.
-fn at_its_own_address(
+pub(super) fn at_its_own_address(
     named: &str,
     address: Option<&Address>,
     api: &TorznabApi,
@@ -179,7 +179,7 @@ fn at_its_own_address(
     });
     let at = answered
         .as_ref()
-        .and_then(|url| Some((url.host_str()?, url.port_or_known_default()?)));
+        .and_then(|url| url.host_str().zip(url.port_or_known_default()));
     match at {
         Some((host, port)) if host == address.host && port == address.port => Ok(()),
         Some((host, port)) => Err(format!(

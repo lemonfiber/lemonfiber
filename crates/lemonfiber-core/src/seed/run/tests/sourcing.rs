@@ -87,11 +87,22 @@ async fn registered_beside(
     fillers: &crate::wiring::Fillers,
     (http, rehearsing): (Arc<Fake>, bool),
 ) -> Vec<Wiring> {
+    reaching(project, fillers, (http, rehearsing), &[SOURCE, SEARCH]).await
+}
+
+/// What the pass came to over `http` among `fillers`, with only `running` running,
+/// rehearsing where `rehearsing`.
+async fn reaching(
+    project: &std::path::Path,
+    fillers: &crate::wiring::Fillers,
+    (http, rehearsing): (Arc<Fake>, bool),
+    running: &[&str],
+) -> Vec<Wiring> {
     let mut ctx = contracted_ctx(project, SOURCE, true, http);
     let at = crate::plugin::key_file(project, SEARCH);
     let _ = std::fs::create_dir_all(at.parent().unwrap_or(&at));
     let _ = std::fs::write(&at, crate::test_support::CONTRACTED_KEY);
-    ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(&[SOURCE, SEARCH]));
+    ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(running));
     ctx.dry_run = rehearsing;
     super::super::sourcing::seed_sources(&ctx, fillers).await
 }
@@ -334,4 +345,68 @@ async fn two_sources_resolving_to_one_name_are_neither_registered_and_the_pass_n
         "{wirings:?}"
     );
     assert!(handed(&http).is_empty(), "{:?}", handed(&http));
+}
+
+#[tokio::test]
+async fn a_source_or_a_search_that_cannot_be_asked_registers_nothing_and_the_pass_says_which() {
+    for (running, unasked) in [
+        (SEARCH, "cannot be asked over indexer.source"),
+        (SOURCE, "cannot be asked over indexer.search"),
+    ] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-unasked");
+        let http = answering(answered(&IndexerAdded::Added));
+
+        let wirings = reaching(
+            &project,
+            &beside(&project, 3),
+            (http.clone(), false),
+            &[running],
+        )
+        .await;
+
+        assert!(
+            matches!(wirings.as_slice(), [one] if matches!(&one.state,
+                State::Skipped { reason } if reason.contains(unasked))),
+            "{wirings:?}"
+        );
+        assert!(handed(&http).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_search_refusing_the_indexer_leaves_the_source_unregistered_with_its_words() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-refused");
+    let http = answering(refused(Kind::Refused));
+
+    let wirings = registered(&project, 3, (http.clone(), false)).await;
+
+    assert!(
+        matches!(wirings.as_slice(), [one] if matches!(one.state, State::Failed { .. })),
+        "{wirings:?}"
+    );
+}
+
+#[test]
+fn a_source_the_stack_ships_is_named_after_its_service_alone() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-shipped");
+    let fillers = beside(&project, 3);
+    let shipped = fillers.service(SOURCE).cloned().map(|mut one| {
+        one.origin = crate::origin::Origin::Bundled;
+        super::super::sourcing::registered_as(&one)
+    });
+
+    assert_eq!(shipped.as_deref(), Some("lemonfiber: trackarr"));
+}
+
+#[test]
+fn a_source_declaring_no_port_is_not_registered_and_the_pass_says_so() {
+    let unplaced = super::super::sourcing::at_its_own_address(SOURCE, None, &api());
+
+    assert_eq!(
+        unplaced,
+        Err(
+            "trackarr declares no port it listens on, so its Torznab API is not registered"
+                .to_owned()
+        )
+    );
 }
