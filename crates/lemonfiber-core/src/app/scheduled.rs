@@ -287,7 +287,7 @@ async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Outpu
         .carried_out(ctx)
         .await
         .map_err(|problem| problem.summary)?;
-    super::engine::throttled::ran(ctx.narrator.as_ref(), &|| {
+    super::engine::registry::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })
     .await
