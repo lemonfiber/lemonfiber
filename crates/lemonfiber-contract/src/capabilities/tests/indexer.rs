@@ -45,6 +45,7 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
         api_key: "source-key".to_owned(),
         categories: vec![2000],
         tag: "lemonfiber-source".to_owned(),
+        rekey: false,
     };
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_500_000);
     vec![

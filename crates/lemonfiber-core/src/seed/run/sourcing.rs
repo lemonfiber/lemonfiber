@@ -12,14 +12,23 @@
 //! unsupported, or holding an indexer by that name it says the core did not add, leaves the
 //! source unregistered and says so; a source that does not answer leaves what the indexer
 //! search holds as it is.
+//!
+//! The core keeps, per source per indexer search, a fingerprint of the key it last handed
+//! on, keyed under the secret store's own key, and never the key itself nor reads back
+//! the one the indexer search holds. Where it keeps none, or the source's key no longer
+//! matches it, an indexer search declaring the minor that takes `rekey` is asked to
+//! write the key over its own; one declaring an earlier minor is said to perhaps still
+//! hold the earlier key. A rehearsal keeps no fingerprint.
 
 use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
 
 use super::Ctx;
 use crate::app::needing::Needed;
 use crate::app::targets::{spoken, Spoken};
+use crate::baseline::Baseline;
 use crate::ports::service::{
     AddsIndexers as _, Failure, IndexerAdded, Sourcing as _, TorznabApi, TorznabIndexer,
+    REKEYED_FROM,
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
@@ -31,6 +40,10 @@ const ADDING: Needed = Needed {
     operation: "add_indexer",
 };
 
+/// The field a source's key fingerprint is kept under in the indexer search's baseline,
+/// before the name the core registers the source as.
+const SOURCE_KEY: &str = "source key: ";
+
 /// One indexer source: the service serving its API, the filler it is asked through, and
 /// the name the core registers it under.
 struct Source<'a> {
@@ -40,7 +53,11 @@ struct Source<'a> {
 }
 
 /// Hand every indexer source to the indexer search, each reported on its own.
-pub(super) async fn seed_sources(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
+pub(super) async fn seed_sources(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    baseline: &mut Baseline,
+) -> Vec<Wiring> {
     let Some((indexer, _)) = fillers.filling(search::CAPABILITY) else {
         return Vec::new();
     };
@@ -67,7 +84,7 @@ pub(super) async fn seed_sources(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
             .map(|(_, them)| them.serving.id.as_str())
             .collect();
         let state = if alike.is_empty() {
-            registered(ctx, fillers, one, indexer).await
+            registered(ctx, fillers, one, (indexer, &mut *baseline)).await
         } else {
             State::Unmatched {
                 reason: format!(
@@ -97,7 +114,12 @@ pub(super) fn registered_as(serving: &Filler) -> String {
 }
 
 /// What handing the source `one` to `indexer` came to.
-async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Filler) -> State {
+async fn registered(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    one: &Source<'_>,
+    (indexer, baseline): (&Filler, &mut Baseline),
+) -> State {
     let Source {
         serving,
         speaking,
@@ -105,7 +127,8 @@ async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Fi
     } = one;
     let named = &serving.name;
     let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    if !ADDING.reached_at(searching.declares(ADDING.capability, ADDING.major)) {
+    let declared = searching.declares(ADDING.capability, ADDING.major);
+    if !ADDING.reached_at(declared) {
         return State::Unmatched {
             reason: format!(
                 "{} does not declare {}, so {named} is not registered with it",
@@ -128,6 +151,12 @@ async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Fi
     else {
         return unasked(&indexer.name, search::CAPABILITY);
     };
+    let keyed = Keyed::of(
+        ctx,
+        baseline.expected(&indexer.id, &field(registered_as)),
+        &api,
+    );
+    let rekeys = declared.is_some_and(|minor| minor >= REKEYED_FROM);
     let given = TorznabIndexer {
         dry_run: ctx.dry_run,
         name: registered_as.clone(),
@@ -135,8 +164,26 @@ async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Fi
         api_key: api.api_key,
         categories: api.categories,
         tag: SOURCE_TAG.to_owned(),
+        rekey: rekeys && keyed.moved(),
     };
-    match search::Adapter(adding).add_indexer(&given).await {
+    let added = search::Adapter(adding).add_indexer(&given).await;
+    let taken = matches!(
+        added,
+        Ok(IndexerAdded::Added | IndexerAdded::Changed | IndexerAdded::Unchanged)
+    );
+    if let (true, false, Some(now)) = (taken, ctx.dry_run, &keyed.now) {
+        baseline.record(&indexer.id, &field(registered_as), now, ctx.stamp());
+    }
+    if taken && keyed.earlier() && !rekeys {
+        return State::Unmatched {
+            reason: format!(
+                "{} declares no minor that takes a changed key, so it may still hold {named}'s \
+                 earlier key",
+                indexer.name
+            ),
+        };
+    }
+    match added {
         Ok(IndexerAdded::Unchanged) => State::AlreadyWired,
         Ok(IndexerAdded::Added | IndexerAdded::Changed) => {
             if ctx.dry_run {
@@ -196,6 +243,47 @@ pub(super) fn at_its_own_address(
             "{named} answered a Torznab API at no host and port it can be reached on, so it is \
              not registered"
         )),
+    }
+}
+
+/// The field the fingerprint of the key of the source registered as `registered_as` is
+/// kept under.
+fn field(registered_as: &str) -> String {
+    format!("{SOURCE_KEY}{registered_as}")
+}
+
+/// The fingerprint kept for a source's key, and the one the key it answers now has.
+struct Keyed {
+    kept: Option<String>,
+    now: Option<String>,
+}
+
+impl Keyed {
+    /// `kept` beside the fingerprint of the key `api` answers, keyed under the secret
+    /// store's own key, made where the store holds none yet and this run is not a
+    /// rehearsal, or none where there is no store.
+    fn of(ctx: &Ctx, kept: Option<&str>, api: &TorznabApi) -> Self {
+        let now = if ctx.dry_run {
+            crate::settings::Stores::of(ctx).secrets.keyed(&api.api_key)
+        } else {
+            crate::settings::secrets_at(ctx)
+                .and_then(|at| crate::settings::keyed_at(&at, ctx.seams.random.as_ref()).ok())
+                .and_then(|secrets| secrets.keyed(&api.api_key))
+        };
+        Self {
+            kept: kept.map(ToOwned::to_owned),
+            now,
+        }
+    }
+
+    /// Whether no fingerprint is kept, or the key no longer matches it.
+    fn moved(&self) -> bool {
+        self.kept.is_none() || self.kept != self.now
+    }
+
+    /// Whether a fingerprint is kept that the key no longer matches.
+    fn earlier(&self) -> bool {
+        self.kept.is_some() && self.kept != self.now
     }
 }
 

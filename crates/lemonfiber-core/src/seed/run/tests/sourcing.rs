@@ -98,13 +98,25 @@ async fn reaching(
     (http, rehearsing): (Arc<Fake>, bool),
     running: &[&str],
 ) -> Vec<Wiring> {
+    let mut baseline = crate::baseline::Baseline::new();
+    reaching_over(project, fillers, (http, rehearsing), running, &mut baseline).await
+}
+
+/// The same, recording into `baseline`.
+async fn reaching_over(
+    project: &std::path::Path,
+    fillers: &crate::wiring::Fillers,
+    (http, rehearsing): (Arc<Fake>, bool),
+    running: &[&str],
+    baseline: &mut crate::baseline::Baseline,
+) -> Vec<Wiring> {
     let mut ctx = contracted_ctx(project, SOURCE, true, http);
     let at = crate::plugin::key_file(project, SEARCH);
     let _ = std::fs::create_dir_all(at.parent().unwrap_or(&at));
     let _ = std::fs::write(&at, crate::test_support::CONTRACTED_KEY);
     ctx.seams.engine = Arc::new(crate::test_support::contracted_engine(running));
     ctx.dry_run = rehearsing;
-    super::super::sourcing::seed_sources(&ctx, fillers).await
+    super::super::sourcing::seed_sources(&ctx, fillers, baseline).await
 }
 
 /// The source answering a name of an indexer the search may hold and its API, and the
@@ -161,6 +173,7 @@ async fn a_source_is_handed_to_the_indexer_search_under_the_name_and_tag_the_cor
             api_key: api.api_key,
             categories: api.categories,
             tag: SOURCE_TAG.to_owned(),
+            rekey: false,
         }]
     );
     assert!(
@@ -427,3 +440,6 @@ fn a_source_declaring_no_port_is_not_registered_and_the_pass_says_so() {
         )
     );
 }
+
+#[path = "sourcing/rekeying.rs"]
+mod rekeying;
