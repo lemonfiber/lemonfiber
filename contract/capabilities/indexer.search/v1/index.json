@@ -47,7 +47,7 @@
     },
     {
       "path": "indexer.search/v1/operations/add_indexer.json",
-      "sha256": "34824a3ec5cc8de599cdd7a9c09ab6883e14b78989d7cd4956a04c8d547527c7"
+      "sha256": "d73ec9c25e133ed610b88aed178ea664d218f5717da606388bb163c9d90c9e84"
     },
     {
       "path": "indexer.search/v1/holds.json",

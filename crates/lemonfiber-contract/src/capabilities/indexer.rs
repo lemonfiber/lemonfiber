@@ -132,6 +132,7 @@ fn source_indexer() -> TorznabIndexer {
         api_key: Placeholder::Minted.written(),
         categories: vec![SOURCE_CATEGORY],
         tag: SOURCE_TAG.to_owned(),
+        rekey: false,
     }
 }
 
