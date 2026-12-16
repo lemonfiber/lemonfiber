@@ -131,7 +131,7 @@ fn typed(comment: &str, kinds: &mut BTreeMap<String, Kind>) -> Result<(), String
         return Ok(());
     }
     let (Some(name), Some(word), None) = (words.next(), words.next(), words.next()) else {
-        return Err("a TYPE comment names a family and one kind".to_owned());
+        return Err("a type comment names a family and one kind".to_owned());
     };
     if !is_series_name(name) {
         return Err(format!("{name} is no family name"));

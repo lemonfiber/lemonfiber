@@ -1,4 +1,4 @@
-use super::{Day, Point, Written, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, STALE};
+use super::{framed, Day, Point, Written, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, STALE};
 use crate::labels::{Labels, NAME};
 
 fn series(name: &str, pairs: &[(&str, &str)]) -> Labels {
@@ -250,4 +250,25 @@ fn a_scrape_time_far_from_the_one_before_is_held_and_read_back() {
     let read = Day::read(&file);
     assert_eq!(read.whole(), file.len());
     assert_eq!(read.last_scrape(), Some(0));
+}
+
+#[test]
+fn a_block_whose_checksum_holds_but_whose_payload_is_no_block_is_not_read() {
+    for payload in [
+        vec![0, 0, 1, 0, 1, 0, 0x7f],
+        vec![0, 0, 0, 0, 9],
+        vec![0x80; 10],
+    ] {
+        assert_eq!(Day::read(&framed(&payload)).whole(), 0, "{payload:?}");
+    }
+    assert_eq!(Day::read(&framed(&[0, 0, 0, 0])).whole(), 12);
+}
+
+#[test]
+fn a_series_names_itself_under_the_name_label_or_not_at_all() {
+    assert_eq!(
+        crate::labels::name(&series("queue_total", &[])),
+        Some("queue_total")
+    );
+    assert_eq!(crate::labels::name(&Labels::new()), None);
 }

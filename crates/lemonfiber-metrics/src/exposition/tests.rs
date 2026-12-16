@@ -142,11 +142,11 @@ fn a_line_written_wrong_refuses_the_whole_page_naming_the_line_and_why() {
         ),
         (
             "# TYPE m\n",
-            "line 1: a TYPE comment names a family and one kind",
+            "line 1: a type comment names a family and one kind",
         ),
         (
             "# TYPE m counter extra\n",
-            "line 1: a TYPE comment names a family and one kind",
+            "line 1: a type comment names a family and one kind",
         ),
         ("# TYPE 1m counter\n", "line 1: 1m is no family name"),
         ("# TYPE m meter\n", "line 1: meter is no kind a family is"),
