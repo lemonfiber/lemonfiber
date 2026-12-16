@@ -10,6 +10,7 @@ mod certified;
 pub mod choices;
 pub mod earlier;
 pub mod egressed;
+mod metered;
 mod mounted;
 mod named;
 mod paths;
@@ -25,6 +26,7 @@ mod words;
 
 pub use apis::Apis;
 pub use certified::{Certificate, MOST_NAMES};
+pub use metered::{is_series_name, Metrics};
 pub use named::is_label;
 use paths::target;
 pub use paths::{is_plain, is_source, is_target, lies_inside, shares_a_source};
@@ -287,6 +289,8 @@ pub struct Container<'a> {
     pub args: Option<&'a [String]>,
     /// When it runs, where it is a run-and-exit service.
     pub schedule: Option<&'a crate::schedule::Schedule>,
+    /// The exporter it is scraped through, where it declares one.
+    pub metrics: Option<&'a Metrics>,
     /// Each kernel capability an earlier format granted it.
     pub grants: &'a [String],
     /// Each service an earlier format started before it.
@@ -320,6 +324,7 @@ impl Container<'_> {
         self.retired(&mut found);
         self.started(&mut found);
         self.timed(&mut found);
+        self.metered(&mut found);
         if let Some(wrong) = self.hostname.and_then(named::wrong) {
             found.push((self.at(named::FIELD), wrong));
         }
@@ -370,6 +375,16 @@ impl Container<'_> {
         };
         for (part, what) in timed::untimed(self, schedule) {
             found.push((self.at(&format!("{}{part}", timed::FIELD)), what));
+        }
+    }
+
+    /// Each way the exporter it declares names nothing to scrape.
+    fn metered(&self, found: &mut Vec<(String, String)>) {
+        let Some(metrics) = self.metrics else {
+            return;
+        };
+        for (part, what) in metered::unmetered(metrics) {
+            found.push((self.at(&format!("{}{part}", metered::FIELD)), what));
         }
     }
 

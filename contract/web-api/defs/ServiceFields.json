@@ -63,6 +63,17 @@
       "format": "uint32",
       "minimum": 0
     },
+    "metrics": {
+      "description": "The exporter it is scraped through, where it declares one.",
+      "anyOf": [
+        {
+          "$ref": "ServiceMetrics.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "mount": {
       "description": "Its further mounts.",
       "type": "array",

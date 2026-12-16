@@ -80,6 +80,7 @@
       "ServiceEgress",
       "ServiceEgressHost",
       "ServiceEgressOpens",
+      "ServiceMetrics",
       "ServiceRehearsal",
       "SignedOut",
       "Signer",

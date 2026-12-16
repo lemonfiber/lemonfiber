@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "port": {
+      "type": [
+        "integer/uint16"
+      ],
+      "required": true
+    },
+    "series": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

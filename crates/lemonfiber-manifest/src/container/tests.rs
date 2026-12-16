@@ -54,6 +54,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         reached: Reached::default(),
         args: None,
         schedule: None,
+        metrics: None,
         grants: &[],
         depends_on: &[],
     }
@@ -69,6 +70,7 @@ pub(super) fn wrong(container: &Container<'_>) -> Vec<String> {
 
 mod egress;
 mod inward;
+mod metered;
 mod mounts;
 mod started;
 mod timed;

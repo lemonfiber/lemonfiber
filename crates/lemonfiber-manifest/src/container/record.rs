@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Certificate, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value};
+use super::{Certificate, Metrics, Mount, Network, Posture, Publish, Rehearsal, UserMode, Value};
 
 /// The container fields an install record keeps for a service, beyond those every
 /// record already holds.
@@ -68,6 +68,9 @@ pub struct Fields {
     /// When it runs, where it runs to completion on a schedule rather than for good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule: Option<crate::schedule::Schedule>,
+    /// The exporter it is scraped through, where it declares one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metrics: Option<Metrics>,
 }
 
 impl Fields {

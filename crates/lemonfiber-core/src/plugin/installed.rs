@@ -183,6 +183,7 @@ impl Placed {
                 container_hostname: service.container_hostname.clone(),
                 args: service.args.clone().unwrap_or_default(),
                 schedule: service.schedule.clone(),
+                metrics: service.metrics.clone(),
             },
             service: service.id.clone(),
             image: service.image.clone(),

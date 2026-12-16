@@ -57,6 +57,7 @@ fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
         container_hostname: None,
         args: None,
         schedule: None,
+        metrics: None,
         asks_for: None,
         reaches: None,
         listens: None,
