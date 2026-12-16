@@ -1,4 +1,4 @@
-use super::{Day, Point, Written, MOST_SERIES, STALE};
+use super::{Day, Point, Written, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, STALE};
 use crate::labels::{Labels, NAME};
 
 fn series(name: &str, pairs: &[(&str, &str)]) -> Labels {
@@ -152,8 +152,8 @@ fn a_time_the_exporter_carries_is_kept_and_one_out_of_order_is_refused_and_count
     assert_eq!(
         written,
         Written {
-            dropped: 0,
-            out_of_order: 1
+            out_of_order: 1,
+            ..Written::default()
         }
     );
     file.extend(block);
@@ -188,4 +188,66 @@ fn a_day_holds_at_most_its_series_and_drops_and_counts_the_rest() {
     let read = Day::read(&file);
     assert_eq!(read.series().count(), MOST_SERIES);
     assert_eq!(read.dropped(), 2);
+}
+
+#[test]
+fn a_time_the_exporter_carries_too_far_from_its_scrape_is_refused_and_counted() {
+    let one = series("m", &[]);
+    let at = 1_700_000_000_000;
+    let mut day = Day::default();
+    let mut file = Vec::new();
+    let refused = [
+        i64::MIN,
+        i64::MAX,
+        at - MOST_BEHIND_MS - 1,
+        at + MOST_AHEAD_MS + 1,
+    ];
+    for own in refused {
+        let (block, written) = day.block(at, &[(one.clone(), 1.0, Some(own))]);
+        assert_eq!(
+            written,
+            Written {
+                out_of_bounds: 1,
+                ..Written::default()
+            },
+            "{own}"
+        );
+        file.extend(block);
+    }
+    assert_eq!(day.series().count(), 0);
+    let (block, written) = day.block(
+        at + 100,
+        &[(one.clone(), 2.0, Some(at + 100 - MOST_BEHIND_MS))],
+    );
+    assert_eq!(written, Written::default());
+    file.extend(block);
+    let (block, written) = day.block(
+        at + 200,
+        &[(one.clone(), 3.0, Some(at + 200 + MOST_AHEAD_MS))],
+    );
+    assert_eq!(written, Written::default());
+    file.extend(block);
+    assert_eq!(
+        held(&Day::read(&file)),
+        vec![(
+            one,
+            vec![
+                (at + 100 - MOST_BEHIND_MS, 2.0_f64.to_bits()),
+                (at + 200 + MOST_AHEAD_MS, 3.0_f64.to_bits())
+            ]
+        )]
+    );
+}
+
+#[test]
+fn a_scrape_time_far_from_the_one_before_is_held_and_read_back() {
+    let one = series("m", &[]);
+    let mut day = Day::default();
+    let mut file = Vec::new();
+    for at in [i64::MAX, i64::MIN, 0] {
+        file.extend(day.block(at, &[sample(&one, 1.0)]).0);
+    }
+    let read = Day::read(&file);
+    assert_eq!(read.whole(), file.len());
+    assert_eq!(read.last_scrape(), Some(0));
 }

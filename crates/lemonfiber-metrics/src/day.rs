@@ -38,6 +38,14 @@ const TIMED: u8 = 0x80;
 /// The largest whole number a value holds exactly.
 const EXACT: f64 = 9_007_199_254_740_992.0;
 
+/// How far after its scrape a time an exporter carries may fall, in milliseconds, as
+/// Prometheus bounds a scraped sample's time.
+pub const MOST_AHEAD_MS: i64 = 10 * 60 * 1000;
+
+/// How far before its scrape a time an exporter carries may fall, in milliseconds: half
+/// Prometheus' default two-hour block range, behind which it takes no sample.
+pub const MOST_BEHIND_MS: i64 = 60 * 60 * 1000;
+
 /// One sample a series holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
@@ -63,6 +71,10 @@ pub struct Written {
     /// How many samples carried a time no later than their series' sample before, refused
     /// as Prometheus refuses a sample out of order.
     pub out_of_order: usize,
+    /// How many samples carried a time more than [`MOST_AHEAD_MS`] after the scrape or more
+    /// than [`MOST_BEHIND_MS`] before it, refused as Prometheus refuses a sample out of
+    /// bounds.
+    pub out_of_bounds: usize,
 }
 
 /// A target's day as its file holds it, and what the next block is written against.
@@ -133,9 +145,15 @@ impl Day {
         let mut written = Written::default();
         let mut declared: Vec<&Labels> = Vec::new();
         let mut pending: HashMap<&Labels, u32> = HashMap::new();
-        let mut held: Vec<(u32, f64, Option<i64>)> = Vec::new();
+        let mut held: Vec<(u32, f64, Option<i64>, i64)> = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for (labels, value, own) in samples {
+            let offset = own.map(|own| bounded(own, at_ms));
+            if offset == Some(None) {
+                written.out_of_bounds += 1;
+                continue;
+            }
+            let offset = offset.flatten();
             let id = if let Some(id) = self.ids.get(labels).or_else(|| pending.get(labels)) {
                 *id
             } else if self.series.len() + declared.len() < MOST_SERIES {
@@ -156,26 +174,15 @@ impl Day {
                 written.out_of_order += 1;
                 continue;
             }
-            held.push((id, *value, *own));
+            held.push((id, *value, offset, at));
         }
-        let stale: Vec<u32> = self
-            .present
-            .iter()
-            .copied()
-            .filter(|id| !seen.contains(id))
-            .filter(|id| {
-                self.points_of(*id)
-                    .and_then(|points| points.last())
-                    .is_some_and(|point| point.at_ms < at_ms && !point.is_stale())
-            })
-            .collect();
         held.extend(
-            stale
+            self.gone(&seen, at_ms)
                 .into_iter()
-                .map(|id| (id, f64::from_bits(STALE), None)),
+                .map(|id| (id, f64::from_bits(STALE), None, at_ms)),
         );
         let mut payload = Vec::new();
-        put_signed(&mut payload, at_ms - self.at_ms.unwrap_or(0));
+        put_signed(&mut payload, at_ms.wrapping_sub(self.at_ms.unwrap_or(0)));
         put(&mut payload, written.dropped as u64);
         put(&mut payload, declared.len() as u64);
         for labels in &declared {
@@ -190,41 +197,37 @@ impl Day {
         for labels in declared {
             self.declare(labels);
         }
-        for (id, value, own) in &held {
+        for (id, value, own, at) in &held {
             put(&mut payload, u64::from(*id));
             let before = self.last.get(*id as usize).copied().unwrap_or(0.0);
-            let timed = if own.is_some() { TIMED } else { 0 };
-            if value.to_bits() == before.to_bits() {
-                payload.push(SAME | timed);
-            } else if let Some(distance) = whole_distance(before, *value) {
-                payload.push(WHOLE | timed);
-                put_signed(&mut payload, distance);
-            } else {
-                payload.push(BITS | timed);
-                payload.extend_from_slice(&value.to_bits().to_le_bytes());
-            }
-            if let Some(own) = own {
-                put_signed(&mut payload, own - at_ms);
-            }
-            self.hold(*id, own.unwrap_or(at_ms), *value);
+            put_value(&mut payload, before, *value, *own);
+            self.hold(*id, *at, *value);
         }
         self.at_ms = Some(at_ms);
         self.present = held
             .iter()
-            .filter(|(_, value, _)| value.to_bits() != STALE)
+            .filter(|(_, value, ..)| value.to_bits() != STALE)
             .map(|(id, ..)| *id)
             .collect();
         self.dropped += written.dropped;
-        let mut block = Vec::with_capacity(LENGTH + payload.len() + CHECKSUM);
-        block.extend_from_slice(
-            &u32::try_from(payload.len())
-                .unwrap_or(u32::MAX)
-                .to_le_bytes(),
-        );
-        block.extend_from_slice(&payload);
-        block.extend_from_slice(&checksum(&payload).to_le_bytes());
+        let block = framed(&payload);
         self.whole += block.len();
         (block, written)
+    }
+
+    /// Each series the block before held that `seen` does not, and whose last point is
+    /// before `at_ms` and not already stale.
+    fn gone(&self, seen: &std::collections::HashSet<u32>, at_ms: i64) -> Vec<u32> {
+        self.present
+            .iter()
+            .copied()
+            .filter(|id| !seen.contains(id))
+            .filter(|id| {
+                self.points_of(*id)
+                    .and_then(|points| points.last())
+                    .is_some_and(|point| point.at_ms < at_ms && !point.is_stale())
+            })
+            .collect()
     }
 
     /// The block starting at [`Self::whole`] read into the day, and where it ends; nothing
@@ -242,7 +245,7 @@ impl Day {
             bytes: payload,
             at: 0,
         };
-        let at_ms = self.at_ms.unwrap_or(0).checked_add(reading.signed()?)?;
+        let at_ms = self.at_ms.unwrap_or(0).wrapping_add(reading.signed()?);
         let dropped = usize::try_from(reading.next()?).ok()?;
         let mut declared = Vec::new();
         for _ in 0..reading.next()? {
@@ -313,6 +316,44 @@ impl Day {
     fn points_of(&self, id: u32) -> Option<&Vec<Point>> {
         self.points.get(id as usize)
     }
+}
+
+/// `value` written after `before`: the same, a whole distance from it, or its bits, then
+/// the offset of the time it carries where it carries one.
+fn put_value(into: &mut Vec<u8>, before: f64, value: f64, offset: Option<i64>) {
+    let timed = if offset.is_some() { TIMED } else { 0 };
+    if value.to_bits() == before.to_bits() {
+        into.push(SAME | timed);
+    } else if let Some(distance) = whole_distance(before, value) {
+        into.push(WHOLE | timed);
+        put_signed(into, distance);
+    } else {
+        into.push(BITS | timed);
+        into.extend_from_slice(&value.to_bits().to_le_bytes());
+    }
+    if let Some(offset) = offset {
+        put_signed(into, offset);
+    }
+}
+
+/// `payload` framed as a block: its length, itself, and its checksum.
+fn framed(payload: &[u8]) -> Vec<u8> {
+    let mut block = Vec::with_capacity(LENGTH + payload.len() + CHECKSUM);
+    block.extend_from_slice(
+        &u32::try_from(payload.len())
+            .unwrap_or(u32::MAX)
+            .to_le_bytes(),
+    );
+    block.extend_from_slice(payload);
+    block.extend_from_slice(&checksum(payload).to_le_bytes());
+    block
+}
+
+/// How far `own` falls from the scrape at `at_ms`, where it is within the bounds a sample's
+/// time is held to.
+fn bounded(own: i64, at_ms: i64) -> Option<i64> {
+    own.checked_sub(at_ms)
+        .filter(|offset| (-MOST_BEHIND_MS..=MOST_AHEAD_MS).contains(offset))
 }
 
 /// The distance from `before` to `value` where both are whole numbers held exactly.
