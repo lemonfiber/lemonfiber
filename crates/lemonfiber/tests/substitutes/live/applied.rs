@@ -1,7 +1,8 @@
-//! A part the core applies its own table to, standing in: the proxy, the dashboard and the
-//! quality sync, each put in place once the stack is first seeded, every service of the
-//! part it replaced read back stopped, the table the core applies read back as applied by
-//! a seed again, what the substitute serves from it asked for, and the run undone.
+//! A part the core applies its own table to, standing in: the proxy, the dashboard, the
+//! quality sync and the outside watcher, each put in place once the stack is first seeded,
+//! every service of the part it replaced read back stopped, the table the core applies read
+//! back as applied by a seed again, what the substitute serves from it asked for, and the
+//! run undone.
 
 use std::process::Command;
 
@@ -57,6 +58,9 @@ enum Serves {
     },
     /// Nothing beyond the curators' profiles the seed reads back.
     Held,
+    /// What the watcher sees, read by the core over its contract: answering, filled by the
+    /// substitute, holding monitors, and nothing it should cover uncovered.
+    Watched,
 }
 
 /// The proxy, proved through a request for the request service's status reaching it by
@@ -86,6 +90,14 @@ pub const SYNCED: Part = Part {
     forms: &["auto", "library"],
     connection: Connection::EachEnding("'s quality profiles"),
     serves: Serves::Held,
+};
+
+/// The outside watcher, proved through what the core reads it seeing once it holds the
+/// monitors the stack owes it.
+pub const WATCHED: Part = Part {
+    forms: &["library"],
+    connection: Connection::Named("The outside watcher's monitors"),
+    serves: Serves::Watched,
 };
 
 /// Run `substitution` live as `part` says, through a stack this build sets up beneath
@@ -119,7 +131,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     let Some(household) = household else {
         return;
     };
-    let served = served(part.serves, substitution, &household);
+    let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
     undone(&core);
 }
@@ -172,12 +184,18 @@ fn running(service: &str) -> bool {
         .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).trim() == "true")
 }
 
-/// What `serves` asks of the part `substitution` put in place, reached at `household`.
+/// What `serves` asks of the part `substitution` put in place, reached at `household` or
+/// read through `core`.
 ///
 /// # Errors
 ///
 /// What was answered, where it is not what the part serves out of what the core applied.
-fn served(serves: Serves, substitution: &Substitution, household: &str) -> Result<(), String> {
+fn served(
+    serves: Serves,
+    substitution: &Substitution,
+    household: &str,
+    core: &Core,
+) -> Result<(), String> {
     match serves {
         Serves::Routed {
             plugin,
@@ -217,6 +235,37 @@ fn served(serves: Serves, substitution: &Substitution, household: &str) -> Resul
             }
         }
         Serves::Held => Ok(()),
+        Serves::Watched => watched(core, &substitution.plugin),
+    }
+}
+
+/// What the core reads the watcher seeing, held to `plugin` filling it, answering, holding
+/// a monitor and leaving nothing uncovered.
+///
+/// # Errors
+///
+/// What was read, where it is anything else.
+fn watched(core: &Core, plugin: &str) -> Result<(), String> {
+    let read = core.run(&["watcher"], "");
+    let said = &read.said;
+    let held = read.succeeded
+        && said
+            .pointer("/data/watcher")
+            .and_then(serde_json::Value::as_str)
+            == Some(plugin)
+        && said.pointer("/data/reachable") == Some(&serde_json::Value::Bool(true))
+        && said
+            .pointer("/data/monitors")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|monitors| !monitors.is_empty())
+        && said
+            .pointer("/data/uncovered")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(Vec::is_empty);
+    if held {
+        Ok(())
+    } else {
+        Err(read.printed)
     }
 }
 

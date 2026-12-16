@@ -96,6 +96,7 @@ jobs:
           - proxy-front
           - dashboard-show
           - quality-sync
+          - status-watch
           - curator-radarr
           - curator-lidarr
           - curator-bindery

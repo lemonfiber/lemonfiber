@@ -1,10 +1,11 @@
 //! The substitutes each named capability is proved by, as `substitutes.toml` pins them.
 //!
 //! Run as it is, it holds the file to its shape: every arm names one of those capabilities,
-//! a substitute other than the plugin the bundle fills that capability with, and a
-//! pin a checkout can be made at. Run by the substitutes job with `SUBSTITUTE_ARM` naming
-//! one arm and `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that
-//! checkout to what the arm says the substitute is.
+//! a substitute other than the plugin the bundle fills that capability with, or than one
+//! the bundle offers for a capability only the core asks, and a pin a checkout can be made
+//! at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm and
+//! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
+//! what the arm says the substitute is.
 
 mod live;
 mod withheld;
@@ -26,7 +27,7 @@ const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPAB
 
 /// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
 /// whose fillers files media, so an arm proving one names no media type.
-const FURTHER: [&str; 4] = [SOLVES, FRONTS, SHOWS, SYNCS];
+const FURTHER: [&str; 5] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES];
 
 /// The capability a proxy fills.
 const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
@@ -37,11 +38,15 @@ const SHOWS: &str = lemonfiber_contract::capabilities::dashboard::show::CAPABILI
 /// The capability a quality sync fills.
 const SYNCS: &str = lemonfiber_contract::capabilities::quality::sync::CAPABILITY;
 
+/// The capability the outside watcher fills.
+const WATCHES: &str = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
+
 /// The part each capability the core applies a table to is proved through.
-const APPLIED: [(&str, &live::applied::Part); 3] = [
+const APPLIED: [(&str, &live::applied::Part); 4] = [
     (FRONTS, &live::applied::FRONTED),
     (SHOWS, &live::applied::SHOWN),
     (SYNCS, &live::applied::SYNCED),
+    (WATCHES, &live::applied::WATCHED),
 ];
 
 /// The capability a challenge solver fills.
@@ -367,10 +372,19 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             "{one:?}: an arm names a media type where its capability's filler files media"
         );
         assert_ne!(one.plugin, one.stands_in_for, "{one:?}");
-        assert!(
-            fills(&bundle, &one.stands_in_for).contains(&one.capability.as_str()),
-            "{one:?}"
-        );
+        if pinned_in(&bundle, "offered", &one.stands_in_for).is_some() {
+            assert!(
+                lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE
+                    .contains(&one.capability.as_str()),
+                "{one:?}: only what the core alone asks is stood in for where the bundle offers it"
+            );
+            assert!(one.with.is_none(), "{one:?}");
+        } else {
+            assert!(
+                fills(&bundle, &one.stands_in_for).contains(&one.capability.as_str()),
+                "{one:?}"
+            );
+        }
         assert_eq!(one.origin, format!("{ORIGINS}{}", one.plugin), "{one:?}");
         assert!(full_commit(&one.revision), "{one:?}");
         assert!(

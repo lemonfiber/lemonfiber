@@ -51,6 +51,7 @@
   "names": [
     "apprise",
     "audiobookshelf",
+    "autobrr",
     "bazarr",
     "bindery",
     "byparr",
@@ -58,10 +59,12 @@
     "calibre",
     "calibre web automated",
     "configarr",
+    "cross seed",
     "dashy",
     "docker",
     "emby",
     "flaresolverr",
+    "gatus",
     "gluetun",
     "gotify",
     "homepage",
@@ -93,6 +96,7 @@
     "traefik",
     "transmission",
     "unpackerr",
+    "uptime kuma",
     "whisparr",
     "wireguard"
   ],

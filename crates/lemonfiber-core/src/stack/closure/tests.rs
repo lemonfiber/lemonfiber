@@ -42,7 +42,7 @@ fn a_form_resolves_to_the_closure_it_declares() {
     assert_eq!(
         profiles(&["tv"], Protocols::both()),
         Some(named(&[
-            "notify", "search", "subs", "torrent", "tv", "usenet"
+            "notify", "search", "subs", "torrent", "tv", "usenet", "watch"
         ]))
     );
 }
@@ -52,7 +52,7 @@ fn several_forms_are_the_union_of_their_closures() {
     let combined = profiles(&["search", "library"], Protocols::both());
     assert_eq!(
         combined,
-        Some(named(&["media", "notify", "proxy", "search"]))
+        Some(named(&["media", "notify", "proxy", "search", "watch"]))
     );
 }
 
@@ -72,7 +72,7 @@ fn narrowing_removes_a_protocol_that_is_not_configured() {
     };
     assert_eq!(
         profiles(&["dl"], usenet_only),
-        Some(named(&["notify", "usenet"])),
+        Some(named(&["notify", "usenet", "watch"])),
         "the closure asked for both; only the configured one runs"
     );
 }
@@ -104,7 +104,9 @@ fn closure_runs_before_narrowing() {
     };
     assert_eq!(
         profiles(&["tv"], usenet_only),
-        Some(named(&["notify", "search", "subs", "tv", "usenet"]))
+        Some(named(&[
+            "notify", "search", "subs", "tv", "usenet", "watch"
+        ]))
     );
 }
 
@@ -112,7 +114,7 @@ fn closure_runs_before_narrowing() {
 fn a_form_that_needs_no_protocol_runs_without_one() {
     assert_eq!(
         profiles(&["library"], Protocols::none()),
-        Some(named(&["media", "notify", "proxy"])),
+        Some(named(&["media", "notify", "proxy", "watch"])),
         "serving what you already have needs no provider"
     );
 }
@@ -431,7 +433,7 @@ fn everything_is_every_profile_the_stack_declares() {
         all_profiles(Protocols::both()),
         Some(named(&[
             "books", "dash", "media", "movies", "music", "notify", "proxy", "search", "subs",
-            "torrent", "tuning", "tv", "usenet",
+            "torrent", "tuning", "tv", "usenet", "watch",
         ]))
     );
 }
@@ -449,7 +451,7 @@ fn everything_leaves_out_what_the_configuration_cannot_support() {
         all_profiles(usenet_only),
         Some(named(&[
             "books", "dash", "media", "movies", "music", "notify", "proxy", "search", "subs",
-            "tuning", "tv", "usenet",
+            "tuning", "tv", "usenet", "watch",
         ])),
         "the torrent profile is the one left out"
     );

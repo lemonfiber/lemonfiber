@@ -12,10 +12,12 @@
 #   origin         the substitute's repository, as an https URL.
 #   revision       the full 40-hex commit it is proved at, on the origin's default
 #                  branch. The train moves it on its rolling pin pull request.
-#   stands_in_for  the plugin the bundle fills the capability with, which it replaces.
+#   stands_in_for  the plugin the bundle fills the capability with, which it replaces, or,
+#                  for a capability only the core asks, one the bundle offers, installed
+#                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
-#                  capability files media. A challenge solver, a proxy, a dashboard and a
-#                  quality sync file none and name none.
+#                  capability files media. A challenge solver, a proxy, a dashboard, a
+#                  quality sync and an outside watcher file none and name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and runs unclaimed, so its arm proves install and the
 #                  reading that names it `Open` alone.
@@ -62,13 +64,15 @@
 # standing in grabs the release through the client standing in, which the core then pauses
 # and resumes, reading it back stopped and then fetching.
 #
-# A proxy, a dashboard or a quality sync standing in is run live on a stack started with the
-# forms its part runs in, put in the place of the bundle's once the stack is first seeded:
+# A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
+# stack started with the forms its part runs in, put in the place of the bundle's, or of the
+# watcher the bundle offers, installed first, once the stack is first seeded:
 # every service of the part it replaced is read back stopped, a seed run again reads back
 # the table the core applies to it (the proxy's routes, the dashboard's panels, each
-# curator's quality profiles) as held, the request service's status is asked for through
-# the proxy's TLS port at its household name, and the dashboard's page is read for the
-# media server's entry.
+# curator's quality profiles, the watcher's monitors) as held, the request service's status
+# is asked for through the proxy's TLS port at its household name, the dashboard's page is
+# read for the media server's entry, and the core reads the watcher answering, filled by the
+# substitute, holding monitors and leaving nothing it should cover uncovered.
 #
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
@@ -225,6 +229,15 @@ plugin        = "configarr"
 origin        = "https://github.com/lemonfiber-plugins/configarr"
 revision      = "6d86548cc2a04d53152d61d0a4577cdf7b18beff"
 stands_in_for = "recyclarr"
+claimed       = true
+
+[[substitute]]
+arm           = "status-watch"
+capability    = "status.watch"
+plugin        = "gatus"
+origin        = "https://github.com/lemonfiber-plugins/gatus"
+revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
+stands_in_for = "uptime-kuma"
 claimed       = true
 
 [[curator]]

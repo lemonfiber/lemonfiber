@@ -274,7 +274,8 @@ fn every_facet_is_spoken_by_more_than_one_plugin() {
                     "bindery",
                     "calibre-web-automated",
                     "navidrome",
-                    "nzbhydra2"
+                    "nzbhydra2",
+                    "uptime-kuma"
                 ]
                 .map(str::to_owned)
                 .into()
