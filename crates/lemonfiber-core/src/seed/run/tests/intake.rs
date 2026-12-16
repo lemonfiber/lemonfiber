@@ -120,6 +120,15 @@ async fn a_first_party_request_service_is_set_up_and_told_over_the_contract() {
         ),
         ("/v1/establish", vec![Answer::reply(204, "")]),
         ("/v1/configure_identity", vec![Answer::reply(204, "")]),
+        ("/v1/minted_as", vec![Answer::reply(200, r#""Seerr""#)]),
+        (
+            super::media_serve_at("mint"),
+            vec![Answer::reply(200, r#""minted""#)],
+        ),
+        (
+            super::media_serve_at("filed_as"),
+            vec![Answer::reply(200, r#"["minted"]"#)],
+        ),
         (
             "/v1/telling",
             vec![Answer::reply(
@@ -147,10 +156,9 @@ async fn a_first_party_request_service_is_set_up_and_told_over_the_contract() {
     let at = |op: &str| format!("{CONTRACTED_REQUESTS_AT}{op}");
     assert!(
         asked.iter().any(|one| one.url == at("configure_identity")
-            && one
-                .body
-                .as_deref()
-                .is_some_and(|body| body.contains(ADMINISTRATOR))),
+            && one.body.as_deref().is_some_and(|body| {
+                body.contains(r#""api-key":"minted""#) && !body.contains(ADMINISTRATOR)
+            })),
         "{asked:?}"
     );
     let first = asked

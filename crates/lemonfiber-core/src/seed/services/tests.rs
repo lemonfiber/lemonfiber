@@ -1,8 +1,10 @@
 use super::telling::{said, tell_the_household, wanted_telling, TELLING};
+use super::{wire_request_source, Carried};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
-use crate::ports::service::{Occasion, Telling};
+use crate::ports::service::{IdentitySource, Occasion, Protocol, Telling};
 use crate::seed::drift::{intent, Intent, Observed};
+use crate::seed::report::NOT_ANSWERING;
 use crate::seed::State;
 use crate::test_support::requests::{answered, intake, refusing, taken, REQUESTS};
 use lemonfiber_contract::capabilities::request::intake as contract;
@@ -241,4 +243,70 @@ fn each_occasion_is_recorded_under_its_own_code() {
     };
     assert_eq!(said(&with_others), "on:222+");
     assert_eq!(said(&Telling::default()), "off:0");
+}
+
+/// A request service answering its first-run reads in turn from `initialised`, and
+/// what it was asked.
+async fn identified(initialised: Vec<Answer>) -> (State, Arc<Fake>) {
+    let http = Fake::by_path_in_turn(vec![
+        (intake("establish"), vec![taken()]),
+        (intake("initialized"), initialised),
+        (intake("configure_identity"), vec![taken()]),
+    ]);
+    let request_service = contract::Adapter(REQUESTS.contracted(http.clone()));
+    let source = IdentitySource {
+        at: "http://jellyfin:8096".to_owned(),
+        protocol: Protocol("jellyfin".to_owned()),
+        credential: None,
+        members_sign_in: true,
+    };
+    let wiring = wire_request_source(&request_service, &source, &Carried(None), false).await;
+    (wiring.state, http)
+}
+
+/// The paths the request service was asked at, in order.
+fn asked(http: &Fake) -> Vec<String> {
+    http.requests().iter().map(|one| one.url.clone()).collect()
+}
+
+/// A request service that does not say whether it is set up is left for a later run,
+/// and never set up blind.
+#[tokio::test]
+async fn a_request_service_that_does_not_say_whether_it_is_set_up_is_left_as_it_is() {
+    let (state, http) = identified(vec![Answer::Silent]).await;
+
+    assert_eq!(
+        state,
+        State::Skipped {
+            reason: NOT_ANSWERING.to_owned()
+        }
+    );
+    assert!(
+        !asked(&http)
+            .iter()
+            .any(|url| url.ends_with(intake("configure_identity"))),
+        "{:?}",
+        asked(&http)
+    );
+}
+
+/// A setup the request service took but does not then report finished is left for a
+/// later run rather than counted done.
+#[tokio::test]
+async fn a_setup_the_request_service_does_not_report_back_is_not_counted_done() {
+    let (state, http) = identified(vec![answered(&false), Answer::Silent]).await;
+
+    assert_eq!(
+        state,
+        State::Skipped {
+            reason: NOT_ANSWERING.to_owned()
+        }
+    );
+    assert_eq!(
+        asked(&http)
+            .iter()
+            .filter(|url| url.ends_with(intake("configure_identity")))
+            .count(),
+        1
+    );
 }
