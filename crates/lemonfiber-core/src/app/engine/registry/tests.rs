@@ -4,9 +4,9 @@ use std::time::Duration;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused, spoke, Sequenced};
 
-use super::{ran, throttled, LONGEST, WAITS};
+use super::{decides, pinned, ran, throttled, LONGEST, RESOLVING, WAITS};
 use crate::error::codes::life::PULL_THROTTLED;
-use crate::ports::process::Runner;
+use crate::ports::process::{Output, Runner};
 
 /// What the container engine wrote when a registry refused a pull for its rate limit, as
 /// three runs of the substitutes workflow recorded it: during an install's start of
@@ -28,6 +28,14 @@ const RECORDED: [(&str, f64); 3] = [
 
 /// The line the engine says the rate limit in, as the first recording has it.
 const LIMITED: &str = "error from registry: retry-after: 871.419µs, allowed: 44000/minute";
+
+/// What the container engine wrote when a registry could not resolve an image pinned by its
+/// digest, as a run of the substitutes workflow recorded it during an install's start of
+/// lidarr.
+const UNRESOLVED: &str = "Error response from daemon: failed to resolve reference \"lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4\": lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f0a220998405133b91f2e0bb72126a581677457c05a251d6e4: not found";
+
+/// The same refusal for an image named by its tag, which may name another image tomorrow.
+const UNRESOLVED_TAG: &str = "Error response from daemon: failed to resolve reference \"lscr.io/linuxserver/lidarr:latest\": lscr.io/linuxserver/lidarr:latest: not found";
 
 #[test]
 fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() {
@@ -57,12 +65,37 @@ fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() 
     }
 }
 
+#[test]
+fn an_image_pinned_by_its_digest_is_recognised_where_the_engine_could_not_resolve_it() {
+    assert!(pinned(UNRESOLVED));
+    assert!(pinned(&format!(" Image lidarr Pulling \n{UNRESOLVED}\n")));
+    for other in [
+        UNRESOLVED_TAG,
+        "lscr.io/linuxserver/lidarr@sha256:d5d36bde: not found",
+        "error from registry: manifest unknown",
+        "failed to resolve reference \"",
+        "",
+    ] {
+        assert!(!pinned(other), "{other}");
+    }
+}
+
+#[test]
+fn a_line_decides_a_run_again_where_it_names_the_rate_limit_or_an_unresolved_digest() {
+    assert!(decides(LIMITED));
+    assert!(decides(UNRESOLVED));
+    assert!(!decides(UNRESOLVED_TAG));
+    assert!(!decides(" 7b15768d8948 Downloading 41.94MB"));
+}
+
 #[tokio::test(start_paused = true)]
-async fn no_failure_but_the_rate_limit_runs_a_command_again() {
+async fn no_failure_but_the_rate_limit_or_an_unresolved_digest_runs_a_command_again() {
     for (answer, failed) in [
         (spoke(""), false),
+        (spoke(UNRESOLVED), false),
         (refused("error from registry: manifest unknown"), true),
         (refused("no space left on device"), true),
+        (refused(UNRESOLVED_TAG), true),
     ] {
         let runner = Sequenced::answering(vec![Ok(answer), Ok(spoke(""))]);
         let heard = Heard::default();
@@ -156,5 +189,73 @@ async fn a_last_try_the_registry_lets_through_is_what_the_command_came_to() {
     assert_eq!(
         output.ok().map(|output| output.stdout).as_deref(),
         Some("started")
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unresolved_digest_is_tried_again_and_each_wait_is_said_before_it_starts() {
+    let runner = Sequenced::answering(vec![
+        Ok(refused(UNRESOLVED)),
+        Ok(refused(UNRESOLVED)),
+        Ok(spoke("started")),
+    ]);
+    let heard = Heard::default();
+    let started = tokio::time::Instant::now();
+
+    let output = ran(&heard, &|| runner.run(&[])).await;
+
+    assert!(output.is_ok_and(|output| output.succeeded()));
+    assert_eq!(runner.seen().len(), 3);
+    assert_eq!(started.elapsed(), RESOLVING[0] + RESOLVING[1]);
+    assert_eq!(
+        heard.said(),
+        [
+            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 10 s and tries again (2 of 4)",
+            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 20 s and tries again (3 of 4)",
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_digest_still_unresolved_after_every_try_is_what_the_command_came_to() {
+    let runner = Sequenced::answering((0..5).map(|_| Ok(refused(UNRESOLVED))).collect());
+    let heard = Heard::default();
+    let started = tokio::time::Instant::now();
+
+    let output = ran(&heard, &|| runner.run(&[])).await;
+
+    assert_eq!(runner.seen().len(), 4, "the first run and three more");
+    assert_eq!(heard.said().len(), 3);
+    assert_eq!(started.elapsed(), RESOLVING.iter().sum::<Duration>());
+    let output = output.ok();
+    assert_eq!(output.as_ref().map(Output::succeeded), Some(false));
+    assert_eq!(
+        output.map(|output| output.stderr).as_deref(),
+        Some(UNRESOLVED),
+        "the engine's own account is what is handed back"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_rate_limit_and_an_unresolved_digest_each_keep_their_own_tries() {
+    let runner = Sequenced::answering(vec![
+        Ok(refused(UNRESOLVED)),
+        Ok(refused(LIMITED)),
+        Ok(refused(UNRESOLVED)),
+        Ok(spoke("started")),
+    ]);
+    let heard = Heard::default();
+
+    let output = ran(&heard, &|| runner.run(&[])).await;
+
+    assert!(output.is_ok_and(|output| output.succeeded()));
+    assert_eq!(runner.seen().len(), 4);
+    assert_eq!(
+        heard.said(),
+        [
+            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 10 s and tries again (2 of 4)",
+            "A registry refused an image for its rate limit, so lemonfiber waits 30 s and tries again (2 of 4)",
+            "A registry could not resolve an image pinned by its digest, so lemonfiber waits 20 s and tries again (3 of 4)",
+        ]
     );
 }
