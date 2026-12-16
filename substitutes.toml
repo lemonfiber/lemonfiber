@@ -236,7 +236,7 @@ arm           = "status-watch"
 capability    = "status.watch"
 plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
-revision      = "83d033e1f15e445f7b8ef3d56c1e2229a4bb3f8d"
+revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
 stands_in_for = "uptime-kuma"
 claimed       = true
 
