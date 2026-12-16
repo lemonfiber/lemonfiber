@@ -9,6 +9,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::answered as cleaned;
+use super::super::pressing::ready as told_ready;
 use crate::app::{CleanupAction, Ctx, Outcome};
 use crate::automations::fixtures::{answered, ready};
 use crate::config::Settings;
@@ -406,4 +407,47 @@ async fn a_media_server_that_does_not_answer_is_named_and_no_plan_is_drawn() {
     assert!(proved
         .and_then(|report| report.proof.why)
         .is_some_and(|why| why.contains("media server")));
+}
+
+#[tokio::test]
+async fn a_plan_drawn_because_space_is_short_is_said_ready_once_and_applies_nothing() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-pressed", Arc::clone(&http), 200);
+
+    let told = told_ready(&ctx).await;
+    assert!(told
+        .as_ref()
+        .is_some_and(|alert| alert.summary.contains("a cleanup plan is ready")));
+    assert!(told_ready(&ctx).await.is_none());
+    let shown = asked(&ctx, CleanupAction::Show).await;
+    assert_eq!(
+        shown.map(|report| (report.state, report.plan.map(|plan| plan.id))),
+        Ok((
+            CleanupState::AwaitingConfirmation,
+            told.and_then(|alert| alert.id)
+                .and_then(|id| id.split_once('#').map(|(_, plan)| plan.to_owned()))
+        ))
+    );
+    assert!(crate::app::outbox::load(&ctx)
+        .history()
+        .iter()
+        .any(|alert| alert.check == "cleanup.ready"));
+    assert!(!http.asked_for(curators::curating(curators::FILM, "delete_files")));
+}
+
+#[tokio::test]
+async fn while_cleanup_is_held_space_running_short_draws_no_plan() {
+    let (_project, ctx) = stack(
+        "cleanup-pressed-held",
+        holding(8_000_000_000, Deletion::Deleted),
+        200,
+    );
+    setting(&ctx, crate::settings::own::CLEANUP, "held");
+    assert!(told_ready(&ctx).await.is_none());
+    assert_eq!(
+        asked(&ctx, CleanupAction::Show)
+            .await
+            .map(|report| report.plan.is_none()),
+        Ok(true)
+    );
 }

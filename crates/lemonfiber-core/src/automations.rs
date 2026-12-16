@@ -26,6 +26,7 @@ mod playback;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};

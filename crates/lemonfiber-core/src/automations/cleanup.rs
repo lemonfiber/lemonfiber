@@ -15,6 +15,7 @@ use crate::wiring::Fillers;
 mod applying;
 mod choosing;
 mod gathering;
+mod pressing;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -41,8 +42,8 @@ pub enum CleanupAction {
         /// The plan's id, as drawing it answered.
         id: String,
     },
-    /// Prove cleanup: the record of playback, the request service and every curator read,
-    /// and a plan drawn without keeping it.
+    /// Prove cleanup: the record of playback, the media server, the request service and
+    /// every curator read.
     Prove,
 }
 
@@ -55,6 +56,8 @@ enum Answered {
     /// The plan the command drew, or none where nothing matched.
     Drawn(Option<CleanupPlan>),
 }
+
+pub(crate) use pressing::pressed;
 
 /// Whether this stack runs library cleanup.
 pub(crate) fn runs(fillers: &Fillers) -> bool {

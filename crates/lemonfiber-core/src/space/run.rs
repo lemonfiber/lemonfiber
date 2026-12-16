@@ -109,6 +109,22 @@ pub(crate) async fn admits(ctx: &Ctx) -> Result<(), Box<Problem>> {
     ))
 }
 
+/// Whether the data location stands at `critical` or fuller, projecting what the download
+/// clients still have to land on it: full, or projected to fill imminently.
+///
+/// A volume nobody could measure has not been established to be critical.
+pub(crate) async fn critical(ctx: &Ctx) -> bool {
+    watched(ctx, true).await.is_ok_and(|watched| {
+        Level::worst(
+            watched
+                .volumes
+                .iter()
+                .filter(|volume| volume.role == Role::Data)
+                .map(|volume| volume.level),
+        ) >= Level::Critical
+    })
+}
+
 /// Where the engine is on another machine, whose disks this one cannot read.
 const ELSEWHERE: &str = "the container engine is on another machine, and it does not say how \
                          much room it has";

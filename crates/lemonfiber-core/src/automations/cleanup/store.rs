@@ -41,6 +41,10 @@ pub(super) struct Kept {
     /// Whether an apply is under way.
     #[serde(default)]
     pub(super) applying: bool,
+    /// The plan the operator was last told is ready, drawn because the data location is
+    /// nearly full.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) alerted: Option<String>,
 }
 
 impl Kept {
