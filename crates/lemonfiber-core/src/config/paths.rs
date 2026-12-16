@@ -386,30 +386,6 @@ impl Paths {
         self.config.join(CONDITIONS)
     }
 
-    /// Every answer an installed plugin's adapter gave outside its contract.
-    #[must_use]
-    pub fn nonconforming(&self) -> PathBuf {
-        self.config.join(NONCONFORMING)
-    }
-
-    /// What each installed plugin is run with again: its manifest and its run proofs' starting files.
-    #[must_use]
-    pub fn plugin_starting(&self) -> PathBuf {
-        self.config.join(STARTING_KEPT)
-    }
-
-    /// What each installed plugin's run proofs last came to.
-    #[must_use]
-    pub fn run_verdicts(&self) -> PathBuf {
-        self.config.join(RUN_VERDICTS)
-    }
-
-    /// The newest plugin catalogue index this machine verified.
-    #[must_use]
-    pub fn catalogue(&self) -> PathBuf {
-        self.config.join(CATALOGUE)
-    }
-
     /// When the release list was last asked which version of lemonfiber is newest,
     /// how the last few of those went, and what the last one read.
     ///
@@ -447,19 +423,6 @@ impl Paths {
         self.config.join("companion")
     }
 
-    /// What is installed of somebody else's, and what installing each decided.
-    ///
-    /// Kept with configuration rather than beside the stack, and it is the record
-    /// here with the least tolerance for being lost: every other one holds an answer
-    /// that can be given again, and this one is the only memory that a stranger's
-    /// service is on this machine at all. A restore that dropped it would leave every
-    /// value a plugin set orphaned with nothing to name the owner, and a reading of
-    /// what is installed confidently answering *nothing*.
-    #[must_use]
-    pub fn plugins(&self) -> PathBuf {
-        self.config.join(PLUGINS)
-    }
-
     /// The settings the operator recorded, by name.
     #[must_use]
     pub fn settings(&self) -> PathBuf {
@@ -478,24 +441,6 @@ impl Paths {
         self.config.join(SECRETS_FILES)
     }
 
-    /// The materialised stack: the project and every service's starting files, written
-    /// where Compose reads them.
-    #[must_use]
-    pub fn stack(&self) -> PathBuf {
-        self.data.join("stack")
-    }
-
-    /// Where a command this machine keeps running writes what it would otherwise
-    /// have said on a terminal.
-    ///
-    /// Under the data directory rather than beside the settings, because it is
-    /// regenerated output rather than something a backup should carry — and a
-    /// month of a clock's words is not a thing to restore onto another machine.
-    #[must_use]
-    pub fn hosted(&self) -> PathBuf {
-        self.data.join("hosted")
-    }
-
     /// The record of what lemonfiber last wrote to the stack directory — a checksum
     /// per file, so a later run tells an operator's edit from a version it has not
     /// upgraded yet. Kept with configuration, not beside the stack it describes: it
@@ -505,52 +450,14 @@ impl Paths {
     pub fn materialised(&self) -> PathBuf {
         self.config.join(MATERIALISED)
     }
-
-    /// The baseline the storage check records, to notice when hardlinks stop
-    /// working. Regenerable — losing it costs one run's history, nothing more.
-    #[must_use]
-    pub fn storage_state(&self) -> PathBuf {
-        self.data.join("storage-state.json")
-    }
-
-    /// The per-service configuration directories the containers mount.
-    #[must_use]
-    pub fn service_config(&self) -> PathBuf {
-        self.data.join("config")
-    }
-
-    /// Where the record of viewing is kept: a file a day, and what the recorder keeps of
-    /// itself.
-    #[must_use]
-    pub fn playback(&self) -> PathBuf {
-        self.data.join("playback")
-    }
-
-    /// Where library cleanup keeps the plans drawn, what the last apply came to and its
-    /// last proof.
-    #[must_use]
-    pub fn cleanup(&self) -> PathBuf {
-        self.data.join("cleanup")
-    }
-
-    /// Where backup archives are written.
-    #[must_use]
-    pub fn backups(&self) -> PathBuf {
-        self.data.join("backups")
-    }
-
-    /// Where the backup or restore running now keeps its reading, and the lock that says it
-    /// is still running. Outside every tree a capture takes and a restore replaces.
-    #[must_use]
-    pub fn copying(&self) -> PathBuf {
-        self.data.join("copying")
-    }
 }
 
+mod data;
 mod filing;
 mod household;
 mod machine;
 mod notifying;
+mod plugins;
 mod wiring;
 
 #[cfg(test)]
