@@ -78,6 +78,10 @@ macro_rules! container_fields {
             /// setting names, never kept running.
             #[serde(default)]
             pub schedule: ::std::option::Option<$crate::schedule::Schedule>,
+            /// The exporter it is scraped through: the port and path it answers at inside
+            /// the stack, and each series it is expected to emit.
+            #[serde(default)]
+            pub metrics: ::std::option::Option<$crate::container::Metrics>,
             /// Each kernel capability an earlier format granted it, read only to be refused
             /// naming the shape that grants it.
             #[serde(default, alias = "capabilities")]

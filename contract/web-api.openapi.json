@@ -20280,6 +20280,17 @@
               "null"
             ]
           },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The exporter it is scraped through, where it declares one."
+          },
           "mount": {
             "description": "Its further mounts.",
             "items": {
@@ -20382,6 +20393,36 @@
         "required": [
           "uid_env",
           "gid_env"
+        ],
+        "type": "object"
+      },
+      "ServiceMetrics": {
+        "additionalProperties": false,
+        "description": "The exporter a service is scraped through.",
+        "properties": {
+          "path": {
+            "description": "The path its exporter answers at, from `/`.",
+            "type": "string"
+          },
+          "port": {
+            "description": "The port its exporter answers on inside the stack.",
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "series": {
+            "description": "Each series it is expected to emit.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "port",
+          "path",
+          "series"
         ],
         "type": "object"
       },

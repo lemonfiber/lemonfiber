@@ -93,6 +93,42 @@ fn the_port_an_adapter_speaks_on_is_published_on_loopback_at_a_port_the_engine_p
     assert!(!silent.contains("ports:"), "got: {silent}");
 }
 
+/// The port a service's exporter answers on is published on this machine's loopback alone,
+/// at whatever host port the engine gives it, so the core on the host scrapes it; a port it
+/// shares with the contract port is published once.
+#[test]
+fn the_port_an_exporter_answers_on_is_published_on_loopback_at_a_port_the_engine_picks() {
+    let exporter = |port| lemonfiber_manifest::container::Metrics {
+        port,
+        path: "/metrics".to_owned(),
+        series: vec!["up".to_owned()],
+    };
+    let mut exporting = Placed {
+        reached: None,
+        listens: Some(9707),
+        ..placed()
+    };
+    exporting.fields.metrics = Some(exporter(9707));
+    let entry = document(exporting);
+    assert!(entry.contains(&format!("{LOOPBACK}::9707")), "got: {entry}");
+    assert!(!entry.contains(HOUSEHOLD), "got: {entry}");
+    let mut speaking = Placed {
+        reached: None,
+        listens: Some(8080),
+        speaks: vec!["media.serve@1".to_owned()],
+        fronts: None,
+        upstream: std::collections::BTreeMap::new(),
+        ..placed()
+    };
+    speaking.fields.metrics = Some(exporter(8080));
+    let entry = document(speaking);
+    assert_eq!(
+        entry.matches(&format!("{LOOPBACK}::8080")).count(),
+        1,
+        "got: {entry}"
+    );
+}
+
 /// A service speaking a contract whose `events` operation tells the core what happened
 /// resolves the name containers reach this machine by to the engine's host gateway; one
 /// speaking any other contract, or none, resolves nothing extra.

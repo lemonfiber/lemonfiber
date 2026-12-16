@@ -84,6 +84,7 @@ pub(crate) fn unit<'a>(
         image: format!("{}@{}", literal(&placed.image), literal(&placed.digest)),
         published: published(placed),
         contract: placed.contract_port(),
+        exporter: fields.metrics.as_ref().map(|metrics| metrics.port),
         library: crate::project::entry::Library::declared(placed.takes_data, fields.data_ro),
         config_path: Some(&placed.config_path),
         config_ro: fields.config_ro,

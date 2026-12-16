@@ -406,6 +406,7 @@ fn pass_unit<'a>(
         image: literal(image),
         published: Vec::new(),
         contract: None,
+        exporter: None,
         library: crate::project::entry::Library::Apart,
         config_path: Some(crate::pass::CONFIGURATION),
         config_ro: true,
@@ -467,6 +468,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         image,
         published,
         contract: None,
+        exporter: service.metrics.as_ref().map(|metrics| metrics.port),
         library: entry::Library::declared(service.takes_data, service.data_ro),
         config_path: Some(configuration(
             service.config_path.as_deref().unwrap_or_default(),

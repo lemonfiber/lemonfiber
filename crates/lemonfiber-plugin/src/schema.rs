@@ -327,6 +327,7 @@ impl Service {
             },
             args: self.args.as_deref(),
             schedule: self.schedule.as_ref(),
+            metrics: self.metrics.as_ref(),
             grants: &self.grants,
             depends_on: &self.depends_on,
         }

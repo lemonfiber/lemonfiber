@@ -111,6 +111,9 @@ pub struct Unit<'a> {
     pub published: Vec<(Tier, u16, u16)>,
     /// An adapter's contract port, published on loopback at a port the engine chooses.
     pub contract: Option<u16>,
+    /// The port its exporter answers on, published on loopback at a port the engine
+    /// chooses, so the core on the host scrapes it.
+    pub exporter: Option<u16>,
     /// How the library is mounted for it.
     pub library: Library,
     /// Where inside the container its configuration directory lands, where it is given one:
