@@ -18,6 +18,7 @@ mod applying;
 mod asking;
 mod carrying;
 mod catalogue;
+mod clearing;
 mod clients;
 mod collecting;
 mod crossseeding;
@@ -75,6 +76,7 @@ pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
 pub use asking::{Approving, Asking, Headroom, Holding, Left, Quota};
 pub use carrying::{Carried, Carrying, Record};
 pub use catalogue::{AddPlan, Added, Catalogue, CatalogueEntry};
+pub use clearing::{Clearing, CuratedFile, DeletedFile, Deletion};
 pub use clients::{
     Category, ClientProbe, Credential, Download, DownloadClient, Endpoint, FulfilmentTarget,
     Protocol, QualityProfile, Queue, QueueDepth, Queued, Queues, RegisteredClient,

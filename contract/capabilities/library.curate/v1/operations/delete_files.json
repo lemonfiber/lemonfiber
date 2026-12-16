@@ -1,0 +1,143 @@
+{
+  "post": {
+    "operationId": "delete_files",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "MediaKind": {
+                "description": "The two kinds of video a household files by resolution.",
+                "oneOf": [
+                  {
+                    "const": "tv",
+                    "description": "Television: series, seasons and episodes.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "movies",
+                    "description": "Film.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "files": {
+                "description": "The port's `files`.",
+                "items": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "The port's `id`.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "kind": {
+                "$ref": "#/$defs/MediaKind",
+                "description": "The port's `kind`."
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "files"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$defs": {
+                "DeletedFile": {
+                  "additionalProperties": false,
+                  "description": "One file a curator was asked to delete, and what that came to.",
+                  "properties": {
+                    "came_to": {
+                      "$ref": "#/$defs/Deletion",
+                      "description": "What deleting it came to."
+                    },
+                    "id": {
+                      "description": "The curator's id for the file.",
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "came_to"
+                  ],
+                  "type": "object"
+                },
+                "Deletion": {
+                  "description": "What asking a curator to delete one file came to.",
+                  "oneOf": [
+                    {
+                      "const": "deleted",
+                      "description": "It was deleted.",
+                      "type": "string"
+                    },
+                    {
+                      "const": "already-gone",
+                      "description": "It was gone already, by other means.",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "items": {
+                "$ref": "#/$defs/DeletedFile"
+              },
+              "title": "Array_of_DeletedFile",
+              "type": "array"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 9
+  }
+}

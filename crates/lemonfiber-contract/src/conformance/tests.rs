@@ -442,3 +442,39 @@ fn a_curator_is_asked_no_case_for_comics_audiobooks_or_podcasts() {
         .iter()
         .all(|one| !matches!(one.media_type, Some("comics" | "audiobooks" | "podcasts"))));
 }
+
+#[test]
+fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_for_each_kind_of_video_at_minor_nine(
+) {
+    let curate = crate::capabilities::library::capability();
+    let asked: Vec<_> = cases(&curate)
+        .into_iter()
+        .filter(|one| one.case.starts_with("files-") || one.case.starts_with("delete_files-"))
+        .map(|one| (one.case, one.since, one.asks))
+        .collect();
+    assert_eq!(
+        asked,
+        [
+            (
+                "files-answers-tv".to_owned(),
+                9,
+                serde_json::json!({ "kind": "tv", "id": 0 })
+            ),
+            (
+                "files-answers-movies".to_owned(),
+                9,
+                serde_json::json!({ "kind": "movies", "id": 0 })
+            ),
+            (
+                "delete_files-answers-tv".to_owned(),
+                9,
+                serde_json::json!({ "kind": "tv", "id": 0, "files": [] })
+            ),
+            (
+                "delete_files-answers-movies".to_owned(),
+                9,
+                serde_json::json!({ "kind": "movies", "id": 0, "files": [] })
+            ),
+        ]
+    );
+}

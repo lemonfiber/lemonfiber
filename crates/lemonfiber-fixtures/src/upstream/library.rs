@@ -4,12 +4,13 @@ use async_trait::async_trait;
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::stage::Stage;
 use lemonfiber_ports::service::{
-    AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, ClientProbe, CuratedSeason,
-    CuratedTitle, CustomFormat, CustomFormats, CutoffUnmet, DownloadClient, DownloadState,
-    DownloadedEpisode, Downloading, Failure, FormatScore, FoundItem, Fulfilling, Grabbed, Identity,
-    Importing, ItemPart, Maintenance, Matched, MusicQuality, Pipeline, QualityProfile,
-    QualityReleases, Queue, QueueItem, Queues, Record, RegisteredClient, RegisteredFolder,
-    ReleaseProbe, RootFolder, Scored, ScoredProfile, StuckItem, TitleRequest, TraceEvent,
+    AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Clearing, ClientProbe,
+    CuratedFile, CuratedSeason, CuratedTitle, CustomFormat, CustomFormats, CutoffUnmet,
+    DeletedFile, Deletion, DownloadClient, DownloadState, DownloadedEpisode, Downloading, Failure,
+    FormatScore, FoundItem, Fulfilling, Grabbed, Identity, Importing, ItemPart, Maintenance,
+    Matched, MusicQuality, Pipeline, QualityProfile, QualityReleases, Queue, QueueItem, Queues,
+    Record, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, Scored, ScoredProfile,
+    StuckItem, TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::Client;
 
@@ -226,6 +227,29 @@ impl MusicQuality for Upstream {
     async fn apply_music_format(&self, format: Format) -> Result<(), Failure> {
         self.tell(format!("format {format:?}"));
         Ok(())
+    }
+}
+
+#[async_trait]
+impl Clearing for Upstream {
+    async fn files(&self, kind: Kind, id: i64) -> Result<Vec<CuratedFile>, Failure> {
+        self.tell(format!("files {} {id}", kind.media_type()));
+        Ok(Vec::new())
+    }
+    async fn delete_files(
+        &self,
+        kind: Kind,
+        id: i64,
+        files: &[i64],
+    ) -> Result<Vec<DeletedFile>, Failure> {
+        self.tell(format!("delete {} {id} {files:?}", kind.media_type()));
+        Ok(files
+            .iter()
+            .map(|file| DeletedFile {
+                id: *file,
+                came_to: Deletion::Deleted,
+            })
+            .collect())
     }
 }
 

@@ -346,6 +346,8 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("library.curate@1".to_owned(), "custom_formats"),
             ("library.curate@1".to_owned(), "remove_custom_format"),
             ("library.curate@1".to_owned(), "matched"),
+            ("library.curate@1".to_owned(), "files"),
+            ("library.curate@1".to_owned(), "delete_files"),
             ("library.curate@1".to_owned(), "catalogued"),
             ("library.curate@1".to_owned(), "titles"),
             ("library.curate@1".to_owned(), "held_title"),
