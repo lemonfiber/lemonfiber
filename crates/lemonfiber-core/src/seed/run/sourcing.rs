@@ -138,11 +138,16 @@ async fn registered(ctx: &Ctx, fillers: &Fillers, one: &Source<'_>, indexer: &Fi
     };
     match search::Adapter(adding).add_indexer(&given).await {
         Ok(IndexerAdded::Unchanged) => State::AlreadyWired,
-        Ok(IndexerAdded::Added | IndexerAdded::Changed) if ctx.dry_run => State::WouldWire {
-            yours: None,
-            ours: Some(given.url),
-        },
-        Ok(IndexerAdded::Added | IndexerAdded::Changed) => State::Wired,
+        Ok(IndexerAdded::Added | IndexerAdded::Changed) => {
+            if ctx.dry_run {
+                State::WouldWire {
+                    yours: None,
+                    ours: Some(given.url),
+                }
+            } else {
+                State::Wired
+            }
+        }
         Ok(IndexerAdded::Untagged) => State::Unmatched {
             reason: format!(
                 "{} holds an indexer named {:?} that lemonfiber did not add, left as it is, so \
