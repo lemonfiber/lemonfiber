@@ -291,6 +291,7 @@ impl Change {
                 kept,
                 whole,
             } => Action::unask(*unit, reference, kept, *whole),
+            Kind::Cleaned { path, .. } => Action::LeaveCleaned { path: path.clone() },
         }
     }
 }

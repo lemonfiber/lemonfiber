@@ -526,6 +526,13 @@ impl Paths {
         self.data.join("playback")
     }
 
+    /// Where library cleanup keeps the plans drawn, what the last apply came to and its
+    /// last proof.
+    #[must_use]
+    pub fn cleanup(&self) -> PathBuf {
+        self.data.join("cleanup")
+    }
+
     /// Where backup archives are written.
     #[must_use]
     pub fn backups(&self) -> PathBuf {

@@ -269,6 +269,8 @@ kinds! {
     ANNOUNCE = "announce",
     /// Whether the record of viewing works, and what a playback-stats command did with it.
     PLAYBACK_STATS = "playback-stats",
+    /// Where library cleanup stands, and what a cleanup command did.
+    CLEANUP = "cleanup",
     /// A member's own viewing history, and what hiding or showing it did.
     VIEWING_HISTORY = "viewing-history",
     /// Each automation the stack runs, with whether it works.

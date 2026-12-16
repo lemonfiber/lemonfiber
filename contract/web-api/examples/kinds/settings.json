@@ -40,6 +40,28 @@
       },
       {
         "choices": null,
+        "default": "on",
+        "environment": null,
+        "name": "LEMONFIBER_CLEANUP",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
+        "default": "180",
+        "environment": null,
+        "name": "LEMONFIBER_CLEANUP_IDLE_DAYS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "5",
         "environment": null,
         "name": "LEMONFIBER_COPY_STALLED_MINUTES",

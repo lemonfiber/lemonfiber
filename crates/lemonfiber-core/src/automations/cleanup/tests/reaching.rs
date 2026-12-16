@@ -1,0 +1,409 @@
+//! Library cleanup on a stack whose media server records playback and whose curators answer
+//! the files they hold, each asked over its contract.
+
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::library::curate;
+use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::scratch::Scratch;
+
+use super::super::answered as cleaned;
+use crate::app::{CleanupAction, Ctx, Outcome};
+use crate::automations::fixtures::{answered, ready};
+use crate::config::Settings;
+use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
+use crate::error::Code;
+use crate::instant::DAY;
+use crate::model::{Cleaned, CleanupReport, CleanupState};
+use crate::ports::service::{
+    CuratedFile, DeletedFile, Deletion, FoundItem, Holds, Item, ItemDetail, Medium,
+};
+use crate::test_support::{curators, media, requests};
+
+/// The media server's id of the film played.
+const PLAYED: &str = "m1";
+
+/// The film's `TMDB` id.
+const REFERENCE: i64 = 603;
+
+/// The curator's id of the film.
+const TITLE: i64 = 7;
+
+/// The curator's id of the film's one file.
+const FILE: i64 = 70;
+
+/// The curators and the request service, each moved into its plugin.
+const MOVED: [crate::test_support::adapted::Adapted; 3] =
+    [curators::FILM, curators::TELEVISION, requests::REQUESTS];
+
+/// A machine with nothing installed yet, its settings beside an env file.
+fn machine(name: &str) -> (Scratch, Ctx) {
+    let project = Scratch::new(name);
+    let env = project.join("config").join(".env");
+    let _ = std::fs::create_dir_all(project.join("config"));
+    let _ = std::fs::write(&env, "");
+    let ctx = crate::test_support::a_context()
+        .settings(Settings {
+            env_file: Some(env),
+            stack_dir: Some(project.join("data").join("stack")),
+            ..Settings::default()
+        })
+        .build();
+    (project, ctx)
+}
+
+/// A machine whose media server records playback and whose curators answer their files,
+/// each answering as `http` does, the film played once `ago` days back and finished.
+fn stack(name: &str, http: Arc<Fake>, ago: u64) -> (Scratch, Ctx) {
+    let (project, ctx) = machine(name);
+    let mut ctx = media::reaching(ctx).with_http(http);
+    for one in MOVED {
+        one.moved_in(&ctx);
+    }
+    ctx.seams.engine =
+        Arc::new(crate::test_support::adapted::running(&MOVED).alongside(media::running()));
+    declaring(&ctx);
+    played(&ctx, ago);
+    (project, ctx)
+}
+
+/// Each adapter on `ctx`'s machine declaring the minor cleanup asks of it.
+fn declaring(ctx: &Ctx) {
+    let register =
+        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let mut rewritten = crate::plugin::Register::empty();
+    for one in register.installed() {
+        let mut one = one.clone();
+        for placed in &mut one.services {
+            let (capability, minor) = if placed.service == media::ADAPTER {
+                (serve::CAPABILITY, 10)
+            } else if [curators::FILM.adapter, curators::TELEVISION.adapter]
+                .contains(&placed.service.as_str())
+            {
+                (curate::CAPABILITY, 9)
+            } else {
+                continue;
+            };
+            placed
+                .speaks
+                .retain(|spoken| !spoken.starts_with(capability));
+            placed.speaks.push(format!("{capability}@1.{minor}"));
+        }
+        let _ = rewritten.record(one);
+    }
+    let _ = crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), &rewritten);
+}
+
+/// The film played on `ctx`'s machine `ago` days back by one member who finished it, the
+/// record of playback proved.
+fn played(ctx: &Ctx, ago: u64) {
+    let Some(at) = crate::app::targets::layout(ctx).map(|paths| paths.playback()) else {
+        return;
+    };
+    let heard = ctx.stamp().seconds().saturating_sub(ago * DAY);
+    let day = crate::instant::Instant::from_seconds(heard)
+        .day()
+        .map(|day| day.to_string())
+        .unwrap_or_default();
+    let _ = std::fs::create_dir_all(at.join("days"));
+    let _ = std::fs::write(at.join("recorder.json"), "{}");
+    let _ = std::fs::write(
+        at.join("proved.json"),
+        format!(r#"{{"checked":{heard},"came_to":{{"state":"working"}}}}"#),
+    );
+    let _ = std::fs::write(
+        at.join("days").join(format!("{day}.json")),
+        serde_json::json!({
+            "plays": { "s1": {
+                "started": heard,
+                "heard": heard,
+                "account": "ana",
+                "item": { "id": PLAYED, "title": "The Matrix", "medium": "film" },
+                "furthest": 8000,
+                "runtime": 8160,
+                "seconds": 8000,
+            } },
+            "totals": { "plays": 1, "seconds": 8000 },
+        })
+        .to_string(),
+    );
+}
+
+/// The film as the media server holds it.
+fn detail() -> ItemDetail {
+    ItemDetail {
+        item: Item {
+            id: PLAYED.to_owned(),
+            title: "The Matrix".to_owned(),
+            year: Some(1999),
+            medium: Medium::Film,
+            holds: Holds::default(),
+            reference: Some(REFERENCE),
+            episode: None,
+        },
+        overview: None,
+        minutes: Some(136),
+        genres: Vec::new(),
+        certificate: None,
+        released: None,
+        seasons: Vec::new(),
+    }
+}
+
+/// Every service answering as a stack holding the film does, its file `size` bytes, and
+/// the curator answering `deleted` of the file when asked to delete it.
+fn holding(size: u64, deleted: Deletion) -> Arc<Fake> {
+    serving(size, deleted, answered(&serde_json::json!(detail())))
+}
+
+/// The same, the media server answering `title` when asked which title a play was of.
+fn serving(size: u64, deleted: Deletion, title: Answer) -> Arc<Fake> {
+    let found = vec![FoundItem {
+        id: TITLE,
+        title: "The Matrix".to_owned(),
+        year: Some(1999),
+        monitored: true,
+        has_file: Some(true),
+        reference: Some(REFERENCE),
+    }];
+    let files = vec![CuratedFile {
+        id: FILE,
+        episodes: Vec::new(),
+        path: "/data/media/movies/The Matrix (1999)/The Matrix.mkv".to_owned(),
+        size,
+    }];
+    let gone = vec![DeletedFile {
+        id: FILE,
+        came_to: deleted,
+    }];
+    Fake::by_path(vec![
+        ready(),
+        (media::serve("title"), title),
+        curators::answering(curators::FILM, "library", &found),
+        curators::answering(curators::FILM, "files", &files),
+        curators::answering(curators::FILM, "delete_files", &gone),
+        curators::answering(curators::TELEVISION, "library", &Vec::<FoundItem>::new()),
+        requests::answering("requests", &Vec::<serde_json::Value>::new()),
+    ])
+}
+
+/// Record `value` for the setting `name` on `ctx`'s machine.
+fn setting(ctx: &Ctx, name: &str, value: &str) {
+    let settings = ctx.settings.env_file.as_deref().map_or_else(
+        || unreachable!(),
+        |env| env.with_file_name(crate::config::paths::SETTINGS),
+    );
+    let recorded = [(name, Some(value))].into();
+    assert!(crate::settings::store::recorded(&settings, &recorded).is_ok());
+}
+
+/// What `action` answers: the report, or the code it was refused with.
+async fn asked(ctx: &Ctx, action: CleanupAction) -> Result<CleanupReport, Code> {
+    match cleaned(ctx, action).await {
+        Ok(Outcome::Cleanup(report)) => Ok(*report),
+        Ok(_) => unreachable!(),
+        Err(problem) => Err(problem.code),
+    }
+}
+
+/// The id of the plan `ctx` draws now.
+async fn drawn(ctx: &Ctx) -> String {
+    asked(ctx, CleanupAction::Plan)
+        .await
+        .ok()
+        .and_then(|report| report.plan)
+        .map(|plan| plan.id)
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_plan_drawn_is_applied_once_journalling_each_file_before_its_curator_deletes_it() {
+    let http = holding(8_000_000_000, Deletion::AlreadyGone);
+    let (_project, ctx) = stack("cleanup-applied", Arc::clone(&http), 200);
+
+    let planned = asked(&ctx, CleanupAction::Plan).await;
+    assert_eq!(
+        planned.as_ref().map(|report| report.state),
+        Ok(CleanupState::AwaitingConfirmation)
+    );
+    let id = planned
+        .ok()
+        .and_then(|report| report.plan)
+        .map(|plan| plan.id);
+    let id = id.unwrap_or_default();
+    assert_eq!(
+        asked(
+            &ctx,
+            CleanupAction::Apply {
+                id: "never".to_owned()
+            }
+        )
+        .await
+        .err(),
+        Some(NO_SUCH_PLAN)
+    );
+
+    let applied = asked(&ctx, CleanupAction::Apply { id: id.clone() }).await;
+    let told = serde_json::to_string(&applied.as_ref().ok()).unwrap_or_default();
+    assert!(!told.contains("ana"), "{told}");
+    let files = applied
+        .ok()
+        .and_then(|report| report.applied)
+        .map(|applied| applied.files)
+        .unwrap_or_default();
+    assert_eq!(
+        files.iter().map(|file| file.came_to).collect::<Vec<_>>(),
+        [Cleaned::AlreadyGone]
+    );
+    let asked_to_delete: Vec<Vec<i64>> =
+        curators::told(&http.requests(), curators::FILM, "delete_files", "files");
+    assert_eq!(asked_to_delete, [vec![FILE]]);
+    let journal = crate::app::targets::layout(&ctx)
+        .and_then(|paths| std::fs::read_to_string(paths.journal()).ok())
+        .unwrap_or_default();
+    assert!(journal.contains(r#""action":"cleaned""#), "{journal}");
+    assert!(!http.asked_for(curators::curating(curators::FILM, "remove")));
+
+    assert_eq!(
+        asked(&ctx, CleanupAction::Apply { id }).await.err(),
+        Some(NO_SUCH_PLAN)
+    );
+}
+
+#[tokio::test]
+async fn a_plan_that_changed_before_it_was_applied_removes_nothing_and_answers_the_new_one() {
+    let (_project, ctx) = stack(
+        "cleanup-changed",
+        holding(8_000_000_000, Deletion::Deleted),
+        200,
+    );
+    let id = drawn(&ctx).await;
+    let grown = holding(9_000_000_000, Deletion::Deleted);
+    let ctx = ctx.with_http(Arc::clone(&grown) as Arc<dyn crate::ports::Http>);
+
+    assert_eq!(
+        asked(&ctx, CleanupAction::Apply { id: id.clone() })
+            .await
+            .err(),
+        Some(PLAN_CHANGED)
+    );
+    assert!(!grown.asked_for(curators::curating(curators::FILM, "delete_files")));
+    let shown = asked(&ctx, CleanupAction::Show).await.ok();
+    let now = shown.and_then(|report| report.plan).map(|plan| plan.id);
+    assert!(now.is_some_and(|now| now != id));
+}
+
+#[tokio::test]
+async fn a_film_played_within_the_idle_days_is_no_candidate_and_nothing_matches() {
+    let (_project, ctx) = stack(
+        "cleanup-recent",
+        holding(8_000_000_000, Deletion::Deleted),
+        10,
+    );
+    let planned = asked(&ctx, CleanupAction::Plan).await;
+    assert_eq!(
+        planned.map(|report| (report.plan.is_none(), report.nothing_matches)),
+        Ok((true, true))
+    );
+}
+
+#[tokio::test]
+async fn while_cleanup_is_held_a_plan_is_drawn_and_none_is_applied() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-held", Arc::clone(&http), 200);
+    setting(&ctx, crate::settings::own::CLEANUP, "held");
+
+    let planned = asked(&ctx, CleanupAction::Plan).await;
+    assert_eq!(
+        planned.as_ref().map(|report| report.state),
+        Ok(CleanupState::Held)
+    );
+    let id = planned
+        .ok()
+        .and_then(|report| report.plan)
+        .map(|plan| plan.id);
+    assert_eq!(
+        asked(
+            &ctx,
+            CleanupAction::Apply {
+                id: id.unwrap_or_default()
+            }
+        )
+        .await
+        .err(),
+        Some(HELD)
+    );
+    assert!(!http.asked_for(curators::curating(curators::FILM, "delete_files")));
+}
+
+#[tokio::test]
+async fn with_members_history_off_no_plan_is_drawn_and_the_proof_says_why() {
+    let (_project, ctx) = stack(
+        "cleanup-history-off",
+        holding(8_000_000_000, Deletion::Deleted),
+        200,
+    );
+    setting(&ctx, crate::settings::own::MEMBER_HISTORY, "off");
+
+    assert_eq!(
+        asked(&ctx, CleanupAction::Plan).await.err(),
+        Some(NO_WATCH_DATA)
+    );
+    let proved = asked(&ctx, CleanupAction::Prove).await.ok();
+    assert_eq!(
+        proved.as_ref().map(|report| report.state),
+        Some(CleanupState::Degraded)
+    );
+    assert!(proved
+        .and_then(|report| report.proof.why)
+        .is_some_and(|why| why.contains("members' history is off")));
+}
+
+#[tokio::test]
+async fn a_rehearsed_apply_answers_the_plan_and_removes_nothing() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-rehearsed", Arc::clone(&http), 200);
+    let id = drawn(&ctx).await;
+    let mut rehearsing = ctx.clone();
+    rehearsing.dry_run = true;
+
+    let rehearsed = asked(&rehearsing, CleanupAction::Apply { id: id.clone() }).await;
+    assert_eq!(
+        rehearsed.map(|report| (report.state, report.plan.map(|plan| plan.id))),
+        Ok((CleanupState::DryRun, Some(id)))
+    );
+    assert!(!http.asked_for(curators::curating(curators::FILM, "delete_files")));
+}
+
+#[tokio::test]
+async fn a_stack_recording_no_playback_answers_cleanup_unconfigured_and_refuses_a_plan() {
+    let (_project, ctx) = machine("cleanup-unrun");
+    assert_eq!(
+        asked(&ctx, CleanupAction::Show)
+            .await
+            .map(|report| report.state),
+        Ok(CleanupState::Unconfigured)
+    );
+    assert_eq!(
+        asked(&ctx, CleanupAction::Plan).await.err(),
+        Some(crate::error::codes::automation::NOT_RUN)
+    );
+}
+
+#[tokio::test]
+async fn a_media_server_that_does_not_answer_is_named_and_no_plan_is_drawn() {
+    let (_project, ctx) = stack(
+        "cleanup-unreached",
+        serving(8_000_000_000, Deletion::Deleted, media::unavailable()),
+        200,
+    );
+    assert_eq!(
+        asked(&ctx, CleanupAction::Plan).await.err(),
+        Some(NO_WATCH_DATA)
+    );
+    let proved = asked(&ctx, CleanupAction::Prove).await.ok();
+    assert!(proved
+        .and_then(|report| report.proof.why)
+        .is_some_and(|why| why.contains("media server")));
+}

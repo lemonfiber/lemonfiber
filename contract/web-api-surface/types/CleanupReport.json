@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "applied": {
+      "type": [
+        "anyOf(null,ref:CleanupApplied)"
+      ],
+      "required": false
+    },
+    "idle_days": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "nothing_matches": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "plan": {
+      "type": [
+        "anyOf(null,ref:CleanupPlan)"
+      ],
+      "required": false
+    },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
+    "refused": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:CleanupState"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

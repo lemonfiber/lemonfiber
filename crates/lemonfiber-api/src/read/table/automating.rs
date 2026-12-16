@@ -3,7 +3,8 @@
 //! and a member's own viewing history.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
+    WatchedAction,
 };
 
 /// Each automation the stack runs beside its services, with whether it works.
@@ -21,6 +22,10 @@ pub const ANNOUNCE: &str = "/api/announce";
 /// each day's totals, naming nobody and no title.
 pub const PLAYBACK_STATS: &str = "/api/playback-stats";
 
+/// Library cleanup: where it stands, its proof, the plan drawn last with each candidate's
+/// space, rule and evidence, and what the last apply came to, naming nobody.
+pub const CLEANUP: &str = "/api/cleanup";
+
 /// A member's own viewing history: each title, when they watched it and how far through.
 pub const WATCHED: &str = "/api/watched";
 
@@ -30,6 +35,7 @@ pub(super) fn asked(read: &str, member: Option<String>) -> Command {
         CROSS_SEED => Automating::CrossSeed(CrossSeedAction::Show),
         ANNOUNCE => Automating::Announce(AnnounceAction::Show),
         PLAYBACK_STATS => Automating::PlaybackStats(PlaybackStatsAction::Show),
+        CLEANUP => Automating::Cleanup(CleanupAction::Show),
         WATCHED => Automating::Watched(WatchedAction::Show {
             member: member.unwrap_or_default(),
         }),

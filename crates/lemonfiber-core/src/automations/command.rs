@@ -12,6 +12,8 @@ pub enum Automating {
     Announce(AnnounceAction),
     /// Show whether the record of viewing works, ask for a backfill, prove it, or record.
     PlaybackStats(super::PlaybackStatsAction),
+    /// Show library cleanup, draw a plan, apply one, or prove it.
+    Cleanup(super::CleanupAction),
     /// A member's own viewing history, read or hidden.
     Watched(WatchedAction),
 }

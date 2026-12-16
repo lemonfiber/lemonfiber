@@ -1,9 +1,11 @@
 //! What runs beside the stack, as the command line asks for it: the watcher outside it,
 //! and each automation.
 
-use lemonfiber::cli::{AnnounceCommand, Beside, CrossSeedCommand, PlaybackStatsCommand};
+use lemonfiber::cli::{
+    AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, PlaybackStatsCommand,
+};
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
 };
 
 /// What watches the stack from outside, or each automation running beside it.
@@ -14,7 +16,17 @@ pub(crate) fn beside(asked: Beside) -> Command {
         Beside::CrossSeed(action) => cross_seed(action),
         Beside::Announce(action) => announce(action),
         Beside::PlaybackStats(action) => playback_stats(action),
+        Beside::Cleanup(action) => cleanup(action),
     }
+}
+
+fn cleanup(action: CleanupCommand) -> Command {
+    Command::Automations(Automating::Cleanup(match action {
+        CleanupCommand::Show => CleanupAction::Show,
+        CleanupCommand::Plan => CleanupAction::Plan,
+        CleanupCommand::Apply { id } => CleanupAction::Apply { id },
+        CleanupCommand::Prove => CleanupAction::Prove,
+    }))
 }
 
 const fn playback_stats(action: PlaybackStatsCommand) -> Command {

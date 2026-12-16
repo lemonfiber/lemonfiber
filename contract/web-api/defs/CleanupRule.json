@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The rule that chose a candidate.",
+  "oneOf": [
+    {
+      "description": "Played at least once, nobody has played it within the idle days, no request for it\nis open and nobody who asked for it has left it unfinished within them.",
+      "type": "string",
+      "const": "played-and-idle"
+    }
+  ]
+}

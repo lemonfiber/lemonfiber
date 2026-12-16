@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "candidates": {
+      "type": [
+        "array[ref:CleanupCandidate]"
+      ],
+      "required": true
+    },
+    "curator": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "id": {
+      "type": [
+        "integer/int64"
+      ],
+      "required": true
+    },
+    "kind": {
+      "type": [
+        "ref:MediaKind"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One title the plan holds candidates of, each answered on its own.",
+  "type": "object",
+  "properties": {
+    "candidates": {
+      "description": "Each candidate of it, one file each.",
+      "type": "array",
+      "items": {
+        "$ref": "CleanupCandidate.json"
+      }
+    },
+    "curator": {
+      "description": "The curator filing it, by its service id.",
+      "type": "string"
+    },
+    "id": {
+      "description": "The curator's id for it.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "kind": {
+      "description": "The kind of media it is.",
+      "$ref": "MediaKind.json"
+    },
+    "title": {
+      "description": "What it is called, as the curator holds it.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "curator",
+    "kind",
+    "id",
+    "title",
+    "candidates"
+  ]
+}

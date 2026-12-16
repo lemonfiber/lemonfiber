@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the last apply came to.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "description": "When it was applied.",
+      "$ref": "Instant.json"
+    },
+    "files": {
+      "description": "Each file it asked a curator to remove, and what that came to.",
+      "type": "array",
+      "items": {
+        "$ref": "CleanedFile.json"
+      }
+    },
+    "plan": {
+      "description": "The plan applied, by its id.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "plan",
+    "at",
+    "files"
+  ]
+}

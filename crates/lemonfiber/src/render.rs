@@ -260,13 +260,13 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         | Outcome::Automations(_)
         | Outcome::CrossSeed(_)
         | Outcome::Announce(_)
-        | Outcome::PlaybackStats(_) => watcher::beside(outcome),
+        | Outcome::PlaybackStats(_)
+        | Outcome::Cleanup(_) => watcher::beside(outcome),
         Outcome::Queue(report) => queue::queue(report),
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
         Outcome::Clients(all) => clients::guidance(all),
-        Outcome::Invitation(report) => invitation::invitation(report),
-        Outcome::Handoff(report) => invitation::handoff(report),
+        Outcome::Invitation(_) | Outcome::Handoff(_) => invitation::offered(outcome),
         Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
         Outcome::Minted(report) => keys::minted(report),
         Outcome::KeyClaim(report) => keys::claimed(report),

@@ -373,6 +373,27 @@ pub enum Kind {
         /// The release's fingerprint.
         release: String,
     },
+    /// Library cleanup asked a curator to delete one file of a title, recorded before it
+    /// was asked. Nothing undoes it: a fresh request fetches the title again.
+    Cleaned {
+        /// The kind of media the curator files the title as.
+        kind: crate::ports::media::Kind,
+        /// The curator's id for the title.
+        title: i64,
+        /// What the title is called, as the curator holds it.
+        name: String,
+        /// The episodes the file holds; none for a film.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        episodes: Vec<crate::ports::service::EpisodeNumbers>,
+        /// Where the file was, as the curator held it.
+        path: String,
+        /// The plan it was applied from, by its id.
+        plan: String,
+        /// The rule that chose it.
+        rule: crate::model::CleanupRule,
+        /// What the household's playback said of it, naming nobody.
+        evidence: crate::model::CleanupEvidence,
+    },
     /// A curator was asked for what a household member asked for of music or books.
     /// Undoing removes it from the curator, where the curator held none of it before.
     Asked {

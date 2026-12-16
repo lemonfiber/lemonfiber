@@ -1,5 +1,6 @@
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
+    WatchedAction,
 };
 use lemonfiber_core::keys::Scope;
 
@@ -7,15 +8,17 @@ use super::super::{callable_by_a_key, may, Door, Permitted};
 use super::{key, member, ASKING};
 use crate::admission::Caller;
 
-/// Cross-seeding and announce-driven grabbing are the operator's: each read is answered to
-/// them and to a key whose scope reaches reads, each act to them alone, and every read and
-/// act is refused to a member and to a key scoped to a member.
+/// Cross-seeding, announce-driven grabbing, the record of viewing and library cleanup are the
+/// operator's: each read is answered to them and to a key whose scope reaches reads, each act
+/// to them alone, and every read and act is refused to a member and to a key scoped to a
+/// member.
 #[test]
 fn the_automations_beside_the_stack_are_the_operators_alone() {
     let reads = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Show)),
         Command::Automations(Automating::Announce(AnnounceAction::Show)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Show)),
+        Command::Automations(Automating::Cleanup(CleanupAction::Show)),
     ];
     let acts = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
@@ -30,6 +33,11 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Prove)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Record)),
+        Command::Automations(Automating::Cleanup(CleanupAction::Plan)),
+        Command::Automations(Automating::Cleanup(CleanupAction::Apply {
+            id: "a".repeat(64),
+        })),
+        Command::Automations(Automating::Cleanup(CleanupAction::Prove)),
     ];
     for read in &reads {
         for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {
