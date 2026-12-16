@@ -1,9 +1,9 @@
 use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    AppKeys, Catalogued, CustomFormats, IdentitySource, MediaServer, Profiled, Protocol,
-    QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing, TargetFiling,
-    Watched,
+    AppKeys, Catalogued, Clearing, CustomFormats, Deletion, IdentitySource, MediaServer, Profiled,
+    Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
+    TargetFiling, Watched,
 };
 
 use super::subtitles::WatchingNothing;
@@ -95,6 +95,25 @@ async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_d
 
 /// The upstream as a curator answers its scores and what a release matches, and as a
 /// quality sync what the catalogue gives, writing down what it removes and was asked.
+/// The upstream as a curator holds no file of a title, and deletes each file it is named,
+/// writing down what it was asked.
+#[tokio::test]
+async fn the_upstream_holds_no_file_and_deletes_each_it_is_named_writing_down_the_ask() {
+    let upstream = Upstream::default();
+    assert!(upstream
+        .files(Kind::Movies, 7)
+        .await
+        .is_ok_and(|files| files.is_empty()));
+    assert!(upstream
+        .delete_files(Kind::Tv, 9, &[70, 71])
+        .await
+        .is_ok_and(|deleted| deleted
+            .iter()
+            .map(|file| (file.id, file.came_to))
+            .eq([(70, Deletion::Deleted), (71, Deletion::Deleted)])));
+    assert_eq!(upstream.operations(), ["files", "delete"]);
+}
+
 #[tokio::test]
 async fn the_upstream_answers_scores_and_the_catalogue_and_writes_down_what_it_removes() {
     let upstream = Upstream::default();

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "library.curate/v1/openapi.json",
-      "sha256": "5620f53f0e3f4ad790dd8abd7071b864781b663db9cb55a70cdea9c1621e2302"
+      "sha256": "69ae561a12aa5500aa79a49926ca0b11a89afd1eeebf27321061f86faf06f4ea"
     },
     {
       "path": "library.curate/v1/operations/identity.json",
@@ -68,6 +68,14 @@
     {
       "path": "library.curate/v1/operations/matched.json",
       "sha256": "bd0b1b65446779bf49861b3e9c8a8d0be2326197e041acea265ad62df6350fea"
+    },
+    {
+      "path": "library.curate/v1/operations/files.json",
+      "sha256": "fc01a4fd2b3cdb8d023431aa6f4a525d3fd352349014e21f6fa25a3f4cbe1959"
+    },
+    {
+      "path": "library.curate/v1/operations/delete_files.json",
+      "sha256": "d62bbef4f64fac52a8da94818d94ee4ef70114e3bb81fdb75cd929780b4a2909"
     },
     {
       "path": "library.curate/v1/operations/hardlinks.json",
@@ -183,7 +191,7 @@
     },
     {
       "path": "library.curate/v1/conformance.json",
-      "sha256": "2184b3b1911dc9707246bb7e63c71884f9ae5ad829c9b48c207217a11a9b8797"
+      "sha256": "3204b595e2506556bb22b577f496a996f62638fd137abb53dfb6f32d2d7dab71"
     }
   ],
   "major": 1

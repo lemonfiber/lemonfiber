@@ -111,6 +111,9 @@
     "/lemonfiber/library.curate/v1/cutoff_unmet": {
       "$ref": "operations/cutoff_unmet.json"
     },
+    "/lemonfiber/library.curate/v1/delete_files": {
+      "$ref": "operations/delete_files.json"
+    },
     "/lemonfiber/library.curate/v1/download_clients": {
       "$ref": "operations/download_clients.json"
     },
@@ -119,6 +122,9 @@
     },
     "/lemonfiber/library.curate/v1/events": {
       "$ref": "operations/events.json"
+    },
+    "/lemonfiber/library.curate/v1/files": {
+      "$ref": "operations/files.json"
     },
     "/lemonfiber/library.curate/v1/find_items": {
       "$ref": "operations/find_items.json"

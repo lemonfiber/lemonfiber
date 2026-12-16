@@ -45,8 +45,8 @@
         1
       ],
       "openapi": "library.curate/v1/openapi.json",
-      "operations": 43,
-      "sha256": "6d2562cf484c175b5de0106cf57e2dc55937c615709d49923539447bc6ca2dab"
+      "operations": 45,
+      "sha256": "c983dd9dc708bef09ab54e51b194c2323adfef9024d06b2d164194b2e6f1aaaf"
     },
     {
       "capability": "indexer.search",

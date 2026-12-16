@@ -8,12 +8,12 @@
 
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
-    AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Category, ClientProbe,
-    Credential, CuratedTitle, CustomFormats, CutoffUnmet, DownloadClient, Downloading, FoundItem,
-    Fulfilling, Grabbed, Heard, Identity, Importing, ItemPart, Maintenance, Matched, MusicQuality,
-    Pipeline, Protocol, QualityProfile, QualityReleases, Queue, QueueItem, Queues, Record,
-    Recounting, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, Scored, StuckItem,
-    TitleRequest, TraceEvent,
+    AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Category, Clearing, ClientProbe,
+    Credential, CuratedFile, CuratedTitle, CustomFormats, CutoffUnmet, DeletedFile, DownloadClient,
+    Downloading, FoundItem, Fulfilling, Grabbed, Heard, Identity, Importing, ItemPart, Maintenance,
+    Matched, MusicQuality, Pipeline, Protocol, QualityProfile, QualityReleases, Queue, QueueItem,
+    Queues, Record, Recounting, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder,
+    Scored, StuckItem, TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::serving::Said;
 use lemonfiber_ports::Client;
@@ -47,7 +47,7 @@ const ASKED_BY: &str = "mode";
 const CLIENT_PROTOCOL: &str = "sabnzbd";
 
 /// Every operation that takes a `Kind`, each asked once for each kind of video.
-const BY_KIND: [&str; 7] = [
+const BY_KIND: [&str; 9] = [
     "lookup",
     "add_plan",
     "add",
@@ -55,6 +55,8 @@ const BY_KIND: [&str; 7] = [
     "held_title",
     "request",
     "remove",
+    "files",
+    "delete_files",
 ];
 
 /// Every operation that takes a `TitleKind`, each asked once for each kind.
@@ -254,6 +256,12 @@ crate::contract! {
             fn remove_custom_format(value id: u32) -> () where since = 6, asks = Asked { id: NO_FORMAT };
             /// The custom formats a release's title matches.
             fn matched(str release: &str) -> Matched where since = 6, asks = Asked { release: RELEASE.to_owned() };
+        }
+        impl Clearing {
+            /// Each file it holds of a title.
+            fn files(value kind: Kind, value id: i64) -> Vec<CuratedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: NO_ITEM };
+            /// Delete the files named of a title and no other, keeping the title followed.
+            fn delete_files(value kind: Kind, value id: i64, slice files: &[i64] as i64) -> Vec<DeletedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: NO_ITEM, files: Vec::new() };
         }
         impl Importing {
             /// Whether it imports by hard link.
