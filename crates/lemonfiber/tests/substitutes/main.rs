@@ -49,6 +49,20 @@ const APPLIED: [(&str, &live::applied::Part); 4] = [
     (WATCHES, &live::applied::WATCHED),
 ];
 
+/// The further capabilities an arm proves through its household's request carried to a
+/// grab, each as those [`NAMED`] are proved, its substitute chosen for every capability the
+/// plugin it stands in for fills, so an arm proving one names the media type it is asked for.
+const ASKING: [&str; 3] = [INTAKES, BOOKS, MUSIC];
+
+/// The capability the request service fills.
+const INTAKES: &str = lemonfiber_contract::capabilities::request::intake::CAPABILITY;
+
+/// The capability a book curator fills.
+const BOOKS: &str = lemonfiber_contract::capabilities::books::curate::CAPABILITY;
+
+/// The capability a music curator fills.
+const MUSIC: &str = lemonfiber_contract::capabilities::music::curate::CAPABILITY;
+
 /// The capability a challenge solver fills.
 const SOLVES: &str = lemonfiber_contract::capabilities::indexer::proxy::CAPABILITY;
 
@@ -71,6 +85,13 @@ const CLAIMABLE: &str = SERVES;
 /// The forms a media server standing in is started with where no household request is run
 /// for its media type: the library alone.
 const SERVING_ALONE: &[&str] = &["library"];
+
+/// The bundle's file, from the workspace's root.
+const BUNDLE: &str = "assets/plugins/bundle/bundle.toml";
+
+/// Where the bundle holds its copy of each plugin it ships or offers, from the workspace's
+/// root, each beneath its id.
+const BUNDLED: &str = "assets/plugins/bundle/plugins";
 
 /// Where every first-party plugin's repository lives, before its id.
 const ORIGINS: &str = "https://github.com/lemonfiber-plugins/";
@@ -128,8 +149,10 @@ impl Pinned {
 const CURATES: &str = "library.curate";
 
 impl Substitute {
-    /// It put in place, given the settings the file names for it.
+    /// It put in place, given the settings the file names for it, from the checkout the
+    /// job made of it where the bundle neither ships nor offers it.
     fn substitution(&self) -> live::Substitution {
+        let bundled = live::bundled(&self.plugin).join("plugin.toml").is_file();
         live::Substitution {
             plugin: self.plugin.clone(),
             capability: self.capability.clone(),
@@ -140,6 +163,9 @@ impl Substitute {
                 .iter()
                 .map(|(setting, value)| (setting.clone(), value.clone()))
                 .collect(),
+            tree: (!bundled)
+                .then(|| std::env::var_os(TREE).map(PathBuf::from))
+                .flatten(),
         }
     }
 }
@@ -168,10 +194,12 @@ enum Runner {
     Together,
     /// A part the core applies a table to standing in.
     Applied,
+    /// A part a household's request passes through standing in.
+    Asking,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 10] = [
+const RUNNERS: [(Runner, &str); 11] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -212,6 +240,10 @@ const RUNNERS: [(Runner, &str); 10] = [
         Runner::Applied,
         "a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it",
     ),
+    (
+        Runner::Asking,
+        "a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
+    ),
 ];
 
 impl Substitute {
@@ -229,6 +261,7 @@ impl Substitute {
             SEARCHES => Some(Runner::Searching),
             other if downloading(other).is_some() => Some(Runner::Downloading),
             other if applying(other).is_some() => Some(Runner::Applied),
+            other if ASKING.contains(&other) => Some(Runner::Asking),
             _ => None,
         }
     }
@@ -351,7 +384,7 @@ fn full_commit(revision: &str) -> bool {
 
 #[test]
 fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_with() {
-    let read = read_with(&root().join("assets/plugins/bundle/bundle.toml"));
+    let read = read_with(&root().join(BUNDLE));
     assert!(read.is_ok(), "{read:?}");
     let Ok((pinned, bundle)) = read else {
         return;
@@ -363,6 +396,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         assert!(
             NAMED.contains(&one.capability.as_str())
                 || FURTHER.contains(&one.capability.as_str())
+                || ASKING.contains(&one.capability.as_str())
                 || downloading(&one.capability).is_some(),
             "{one:?}"
         );
@@ -415,7 +449,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
 
 #[test]
 fn every_curator_arm_runs_a_curator_the_bundle_pins_at_its_pin() {
-    let read = read_with(&root().join("assets/plugins/bundle/bundle.toml"));
+    let read = read_with(&root().join(BUNDLE));
     assert!(read.is_ok(), "{read:?}");
     let Ok((pinned, bundle)) = read else {
         return;
@@ -679,6 +713,27 @@ fn a_solver_standing_in_is_told_to_the_indexer_and_fetches_only_pages_outside() 
         return;
     };
     live::solving::run(&scratch(&arm), &one.substitution());
+}
+
+#[test]
+fn a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
+    let Some((arm, one, asked)) = standing_in(Runner::Asking) else {
+        return;
+    };
+    let read = read::<toml::Value>(&root().join(BUNDLE));
+    assert!(read.is_ok(), "{read:?}");
+    let Ok(bundle) = read else {
+        return;
+    };
+    let substitution = live::Substitution {
+        also: fills(&bundle, &one.stands_in_for)
+            .into_iter()
+            .filter(|capability| *capability != one.capability)
+            .map(str::to_owned)
+            .collect(),
+        ..one.substitution()
+    };
+    live::run(&scratch(&arm), asked, &live::USENET, &[substitution]);
 }
 
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.

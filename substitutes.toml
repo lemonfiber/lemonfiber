@@ -64,6 +64,12 @@
 # standing in grabs the release through the client standing in, which the core then pauses
 # and resumes, reading it back stopped and then fetching.
 #
+# A part a household's request passes through standing in, the request service or a book or
+# music curator, is run live as a curator arm is, chosen for every capability the plugin it
+# stands in for fills once the stack is first seeded: the household member's request is
+# carried through it to a grab, and undone. One the bundle neither ships nor offers is
+# installed from the job's checkout of it.
+#
 # A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
 # stack started with the forms its part runs in, put in the place of the bundle's, or of the
 # watcher the bundle offers, installed first, once the stack is first seeded:
@@ -238,6 +244,16 @@ plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
 revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
 stands_in_for = "uptime-kuma"
+claimed       = true
+
+[[substitute]]
+arm           = "books-curate"
+capability    = "books.curate"
+plugin        = "lazylibrarian"
+origin        = "https://github.com/lemonfiber-plugins/lazylibrarian"
+revision      = "e023eadae933709d8af80cc1f7fe40e03e2a80c9"
+stands_in_for = "bindery"
+media_type    = "books"
 claimed       = true
 
 [[curator]]
