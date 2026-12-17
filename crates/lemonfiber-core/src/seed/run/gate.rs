@@ -95,7 +95,7 @@ async fn curators_alone(
     services: &[lemonfiber_manifest::Service],
     fillers: &crate::wiring::Fillers,
 ) -> Vec<Wiring> {
-    if gating::service(services).is_none() {
+    if !gating::runs(services, fillers) {
         return Vec::new();
     }
     let (gate, admitted) = match asked(ctx, fillers).await {
@@ -128,7 +128,7 @@ async fn with_the_media_server(
     fillers: &crate::wiring::Fillers,
     (server, pairing): (&MediaServer, &Pairing),
 ) -> Vec<Wiring> {
-    let gating = gating::service(services).is_some();
+    let gating = gating::runs(services, fillers);
     // Minted with the administrator's session, which lemonfiber holds only on a server
     // it set up; a rehearsal before the first run finds none recorded yet.
     let Some(client) = server.administering(ctx).await else {

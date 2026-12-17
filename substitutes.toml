@@ -249,16 +249,6 @@ stands_in_for = "uptime-kuma"
 claimed       = true
 
 [[substitute]]
-arm           = "books-curate"
-capability    = "books.curate"
-plugin        = "lazylibrarian"
-origin        = "https://github.com/lemonfiber-plugins/lazylibrarian"
-revision      = "e023eadae933709d8af80cc1f7fe40e03e2a80c9"
-stands_in_for = "bindery"
-media_type    = "books"
-claimed       = true
-
-[[substitute]]
 arm           = "subtitles-fetch"
 capability    = "subtitles.fetch"
 plugin        = "sublarr"

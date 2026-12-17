@@ -97,7 +97,6 @@ jobs:
           - dashboard-show
           - quality-sync
           - status-watch
-          - books-curate
           - subtitles-fetch
           - curator-radarr
           - curator-lidarr
