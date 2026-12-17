@@ -92,7 +92,10 @@ pub fn rendered(files: &Files) -> Result<Value, Vec<String>> {
             .map_or(Value::Null, &mut read)
     };
     let reads = listed_in("reads");
-    let routes = listed_in("routes");
+    let routes: Vec<Value> = named("routes")
+        .values()
+        .flat_map(|path| read(path).as_array().cloned().unwrap_or_default())
+        .collect();
     for listed in reads.as_array().into_iter().flatten() {
         if let Some(route) = listed.get("path").and_then(Value::as_str) {
             paths.insert(route.to_owned(), json!({ "get": asked(route, listed) }));
@@ -275,11 +278,11 @@ fn asked(route: &str, listed: &Value) -> Value {
 /// fault in `faults`.
 fn routed(
     paths: &mut Map<String, Value>,
-    routes: &Value,
+    routes: &[Value],
     bodies: &BTreeMap<String, String>,
     faults: &mut Vec<String>,
 ) {
-    for listed in routes.as_array().into_iter().flatten() {
+    for listed in routes {
         let (Some(method), Some(route)) = (
             listed.get("method").and_then(Value::as_str),
             listed.get("path").and_then(Value::as_str),

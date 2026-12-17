@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/setup/answer",
+    "body": true,
+    "kinds": [
+      "wizard"
+    ]
+  }
+]

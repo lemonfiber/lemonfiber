@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/stored",
+    "body": false,
+    "kinds": [
+      "stored"
+    ]
+  }
+]

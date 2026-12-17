@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/status",
+    "body": false,
+    "kinds": [
+      "status"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/setup/apply",
+    "body": false,
+    "kinds": [
+      "wizard"
+    ]
+  }
+]
