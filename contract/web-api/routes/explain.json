@@ -1,0 +1,11 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/explain",
+    "body": false,
+    "kinds": [
+      "glossary",
+      "word"
+    ]
+  }
+]

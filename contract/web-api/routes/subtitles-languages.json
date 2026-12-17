@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/subtitles/languages",
+    "body": false,
+    "kinds": [
+      "subtitle-languages"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/stuck",
+    "body": false,
+    "kinds": [
+      "stuck"
+    ]
+  }
+]

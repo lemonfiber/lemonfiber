@@ -1,0 +1,11 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/update",
+    "body": false,
+    "kinds": [
+      "self-update",
+      "update"
+    ]
+  }
+]

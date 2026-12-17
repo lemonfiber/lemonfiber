@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/playing",
+    "body": false,
+    "kinds": [
+      "playing"
+    ]
+  }
+]

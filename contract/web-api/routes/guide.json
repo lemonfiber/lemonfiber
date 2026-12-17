@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/guide",
+    "body": false,
+    "kinds": [
+      "guide"
+    ]
+  }
+]

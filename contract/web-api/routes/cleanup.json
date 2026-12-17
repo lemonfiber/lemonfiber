@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/cleanup",
+    "body": false,
+    "kinds": [
+      "cleanup"
+    ]
+  }
+]
