@@ -47,6 +47,22 @@ const BEFORE_NAME: &str = "/api/metrics/query/api/v1/label/";
 /// What the path of [`LABEL_VALUES`] holds after the label's name.
 const AFTER_NAME: &str = "/values";
 
+/// The paths [`LABEL_VALUES`] does not name a label in.
+const NAMED: [&str; 4] = [INSTANT, RANGE, LABELS, SERIES];
+
+/// Whether `path` is one of the doors a renderer reads the metrics store at: one of the
+/// routes below, with a label's name, of one segment, where [`LABEL_VALUES`] takes one.
+#[must_use]
+pub fn reads_the_store(path: &str) -> bool {
+    NAMED.contains(&path) || named(path).is_some_and(|name| !name.is_empty() && !name.contains('/'))
+}
+
+/// The label's name in a path of [`LABEL_VALUES`], as it was sent.
+fn named(path: &str) -> Option<&str> {
+    path.strip_prefix(BEFORE_NAME)
+        .and_then(|rest| rest.strip_suffix(AFTER_NAME))
+}
+
 /// The routes, each answering with Prometheus' JSON.
 #[must_use]
 pub fn routes() -> Serves<Serving> {
@@ -119,10 +135,7 @@ async fn label_values(
     headers: HeaderMap,
     uri: Uri,
 ) -> Response {
-    let label = uri
-        .path()
-        .strip_prefix(BEFORE_NAME)
-        .and_then(|rest| rest.strip_suffix(AFTER_NAME))
+    let label = named(uri.path())
         .map(|name| percent_encoding::percent_decode_str(name).collect())
         .unwrap_or_default();
     asked(
@@ -215,3 +228,6 @@ async fn asked(
         Err(problem) => went_wrong(&problem),
     }
 }
+
+#[cfg(test)]
+mod tests;
