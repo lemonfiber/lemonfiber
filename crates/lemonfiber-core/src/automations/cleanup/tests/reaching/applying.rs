@@ -1,10 +1,10 @@
 //! What applying a plan comes to, file by file, and an apply refused once what it was
 //! drawn from no longer reads the same.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use lemonfiber_fixtures::confined::Forgetting;
+use lemonfiber_fixtures::confined::Keyed;
 use lemonfiber_fixtures::http::Fake;
 
 use super::super::super::store;
@@ -108,9 +108,11 @@ async fn a_file_whose_curator_could_no_longer_be_asked_once_drawn_is_kept() {
     let (_project, ctx) = stack("cleanup-unasked", Arc::clone(&http), 200);
     let id = drawn(&ctx).await;
     let mut forgetting = ctx.clone();
-    forgetting.seams.confined = Forgetting::after(
+    forgetting.seams.confined = Keyed::holding_for(
         Arc::clone(&ctx.seams.confined),
-        Path::new(curators::FILM.adapter).join(lemonfiber_contract::adapter::KEY_FILE),
+        curators::FILM.adapter,
+        lemonfiber_contract::adapter::KEY_FILE,
+        crate::test_support::adapted::KEY,
         1,
     );
 

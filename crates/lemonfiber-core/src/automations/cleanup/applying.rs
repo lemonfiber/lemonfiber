@@ -3,7 +3,7 @@
 //! or already gone.
 
 use crate::app::Ctx;
-use crate::error::{Diagnose as _, Problem};
+use crate::error::Problem;
 use crate::journal::{Change, Kind};
 use crate::model::{
     Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupPlan, CleanupTitle,
@@ -116,9 +116,11 @@ async fn removed_of(
 }
 
 /// Journal each candidate of `title`, applied from `plan`, before any is deleted.
-fn journalled(ctx: &Ctx, plan: &str, title: &CleanupTitle) -> Result<(), Box<Problem>> {
-    let paths = crate::app::targets::layout(ctx)
-        .ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))?;
+fn journalled(
+    ctx: &Ctx,
+    plan: &str,
+    title: &CleanupTitle,
+) -> Result<(), crate::config::store::Failure> {
     let changes: Vec<Change> = title
         .candidates
         .iter()
@@ -138,8 +140,9 @@ fn journalled(ctx: &Ctx, plan: &str, title: &CleanupTitle) -> Result<(), Box<Pro
             },
         })
         .collect();
-    crate::app::recover::journalled(&paths.journal(), &changes)
-        .map_err(|failure| Box::new(failure.problem()))
+    crate::app::targets::layout(ctx).map_or(Err(crate::config::store::Failure::Nowhere), |paths| {
+        crate::app::recover::journalled(&paths.journal(), &changes)
+    })
 }
 
 /// What asking to delete `candidate` of `title` came to, from the curator's `deleted`.

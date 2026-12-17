@@ -125,6 +125,57 @@ async fn a_record_of_playback_not_proved_leaves_cleanup_unproven_saying_why() {
 }
 
 #[tokio::test]
+async fn what_cannot_be_read_or_asked_leaves_cleanup_not_known_to_work_saying_which() {
+    let unread = |ctx: &Ctx| {
+        if let Some(at) = crate::app::targets::layout(ctx).map(|paths| paths.playback()) {
+            let _ = std::fs::write(at.join("recorder.json"), "not a record");
+        }
+    };
+    let unkeyed = |ctx: &Ctx| {
+        if let Some(key) = media::key_at(ctx) {
+            let _ = std::fs::remove_file(key);
+        }
+    };
+    let untouched = |_: &Ctx| {};
+    for (name, first, made, why) in [
+        (
+            "cleanup-record-unread",
+            Vec::new(),
+            &unread as &dyn Fn(&Ctx),
+            "the record of playback could not be read",
+        ),
+        (
+            "cleanup-server-unkeyed",
+            Vec::new(),
+            &unkeyed,
+            "the media server did not answer which title a play was of",
+        ),
+        (
+            "cleanup-requests-failing",
+            vec![(requests::intake("requests"), unavailable())],
+            &untouched,
+            "the request service did not answer what the household asked for: ",
+        ),
+    ] {
+        let http = answering_first(first, 8_000_000_000, Deletion::Deleted);
+        let (_project, ctx) = stack(name, http, 200);
+        made(&ctx);
+        let came_to = proved(&ctx).await;
+        assert_eq!(
+            came_to.as_ref().map(|(came, _)| *came),
+            Some(ProofState::Unknown),
+            "{name}"
+        );
+        assert!(
+            came_to
+                .and_then(|(_, said)| said)
+                .is_some_and(|said| said.starts_with(why)),
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn plays_the_media_server_no_longer_places_or_never_named_choose_nothing() {
     let (_project, ctx) = stack(
         "cleanup-unplaced",
