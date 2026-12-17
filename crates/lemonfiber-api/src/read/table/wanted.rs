@@ -5,6 +5,9 @@ use super::THE_STACK;
 /// An item's identifier, standing for whichever title a request names.
 const AN_ITEM: &str = "0123456789abcdef0123456789abcdef";
 
+/// A dashboard's name, standing for whichever dashboard a request names.
+const A_DASHBOARD: &str = "stack";
+
 /// What a read was given, mirroring the flags its command takes.
 ///
 /// One carrier rather than one shape per read, so a caller fills the field the read
@@ -48,6 +51,10 @@ pub struct Wanted {
     pub unit: Option<String>,
     /// The title a read is about, as its path names it.
     pub title: Option<String>,
+    /// The dashboard a read draws, as its path names it.
+    pub dashboard: Option<String>,
+    /// The whole seconds a dashboard is drawn over, as they were written.
+    pub range: Option<String>,
     /// A release's title, whose score is explained.
     pub release: Option<String>,
     /// The media type whose curator scores that release, as it was written.
@@ -67,6 +74,7 @@ impl Wanted {
             member: Some("someone".to_owned()),
             term: Some("Sintel".to_owned()),
             title: Some(AN_ITEM.to_owned()),
+            dashboard: Some(A_DASHBOARD.to_owned()),
             what: Some(THE_STACK.to_owned()),
             ..Self::default()
         }

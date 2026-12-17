@@ -33,7 +33,7 @@ mod automating;
 mod naming;
 mod wanted;
 
-pub use automating::{ANNOUNCE, AUTOMATIONS, CLEANUP, CROSS_SEED, METRICS};
+pub use automating::{ANNOUNCE, AUTOMATIONS, CLEANUP, CROSS_SEED, METRICS, METRICS_DASHBOARD};
 pub use automating::{PLAYBACK_STATS, WATCHED};
 pub(crate) use naming::{askable, THE_STACK, THIS_BINARY};
 use naming::{
@@ -363,6 +363,7 @@ pub const OFFERED: &[&str] = &[
     REQUESTS,
     HELD,
     TITLE,
+    METRICS_DASHBOARD,
     WATCHING,
     CHANNELS,
     GUIDE,
@@ -449,6 +450,8 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         most,
         after,
         title,
+        dashboard,
+        range,
         kind,
         unit,
         release,
@@ -487,6 +490,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         NEWS => Ok(Command::News),
         TRACE => following(term, season.as_deref()),
         STUCK => Ok(Command::Stuck),
+        METRICS_DASHBOARD => Ok(automating::dashboard(dashboard, range)),
         _ if automating::READS.contains(&read) => Ok(automating::asked(read, member)),
         SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
         SUBTITLE_LANGUAGES => Ok(Command::Subtitles(SubtitlesAction::Languages)),

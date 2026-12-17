@@ -27,7 +27,7 @@ pub(crate) struct Keyed {
 
 pub use crate::ports::service::{Event, Happened};
 
-pub(crate) use reached::{address, Told};
+pub(crate) use reached::{address, served, Served, Told};
 pub use reached::{HOST, PATH};
 
 /// Each contract whose `events` operation has a filler tell the core what happened, as its

@@ -45,6 +45,7 @@ pub(crate) mod owning;
 mod published;
 mod quality;
 mod recounting;
+mod rendering;
 pub(crate) mod replacing;
 pub(crate) mod request_keys;
 mod showing;
@@ -85,6 +86,7 @@ pub(crate) use filing::completed;
 pub(crate) use fronting::{refront, served};
 use identity::seed_request_identity;
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
+pub(crate) use rendering::rerender;
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
@@ -294,6 +296,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     );
     wirings.extend(showing::seed_dashboard(ctx, &manifest.services, &installed, &fillers).await);
     wirings.extend(watching::seed_watcher(ctx, &manifest.services, &installed, &fillers).await);
+    wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
 

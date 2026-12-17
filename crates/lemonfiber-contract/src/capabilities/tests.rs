@@ -23,6 +23,7 @@ use super::indexer::{proxy as solver, pull, search, source as sourcing};
 use super::invite::decline;
 use super::library::curate;
 use super::media::serve;
+use super::metrics::render;
 use super::music;
 use super::network::egress;
 use super::owner::claim;
@@ -44,6 +45,7 @@ mod indexer;
 mod invite;
 mod library;
 mod media;
+mod metrics;
 mod network;
 mod owner;
 mod parties;
@@ -114,6 +116,7 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
         music::curate::CAPABILITY => music::curate::dispatch(upstream, operation, body).await,
         books::curate::CAPABILITY => books::curate::dispatch(upstream, operation, body).await,
         claim::CAPABILITY => claim::dispatch(upstream, operation, body).await,
+        render::CAPABILITY => render::dispatch(upstream, operation, body).await,
         _ => Err(wire::Refusal::unknown_operation(operation)),
     };
     match served {

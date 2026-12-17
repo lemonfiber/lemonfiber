@@ -407,6 +407,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Served(_)
         | Outcome::Surfaced(_)
         | Outcome::Admitting(_)
+        | Outcome::MetricsDashboard(_)
         | Outcome::Bundle(_) => ExitCode::SUCCESS,
     }
 }

@@ -226,11 +226,21 @@ pub(super) const RECORDED: &[Entry] = &[
         accessor: "metrics",
         what: "the stack's metrics",
         why: "What each exporter the stack declares answered, a directory a target holding a \
-              file a day, and why each target's last scrape failed. A day's file goes once it \
+              file a day, why each target's last scrape failed, which declared series each \
+              exporter types as counters, the digest of each dashboard as it was last written, \
+              and the last proof. A day's file goes once it \
               is older than the days metrics are kept, and the scraper hands none of it to any \
               service.",
         secret: false,
         at: Paths::metrics,
+    },
+    Entry {
+        accessor: "metrics_dashboards",
+        what: "the dashboards generated from the stack",
+        why: "A file a dashboard, generated from what the stack's services declare, so the web \
+              interface and a renderer draw the same dashboards and a hand edit is told apart.",
+        secret: false,
+        at: Paths::metrics_dashboards,
     },
     Entry {
         accessor: "metrics_renderer",
