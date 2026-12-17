@@ -109,7 +109,7 @@ pub struct MetricsRenderer {
 }
 
 /// One dashboard, its panels drawn over a range for the web surface.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MetricsDashboard {
     /// What it is named by.
     pub name: String,
@@ -124,7 +124,7 @@ pub struct MetricsDashboard {
 }
 
 /// One panel of a dashboard, drawn.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MetricsPanel {
     /// What it is titled.
     pub title: String,
@@ -138,7 +138,7 @@ pub struct MetricsPanel {
 }
 
 /// One series a panel draws.
-#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MetricsSeries {
     /// Its labels.
     pub labels: BTreeMap<String, String>,
@@ -151,6 +151,8 @@ pub struct MetricsSeries {
 pub struct MetricsPoint {
     /// When, in whole Unix seconds.
     pub at: u64,
-    /// Its value.
+    /// Its value, always finite.
     pub value: f64,
 }
+
+impl Eq for MetricsPoint {}
