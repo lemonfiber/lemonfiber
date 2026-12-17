@@ -19,9 +19,13 @@ const UNTAKEN: &str = "the egress guard did not take up the control credential i
 /// Why a guard was not asked while it does not answer over its contract.
 const UNANSWERED: &str = "it does not answer over its contract";
 
+/// What a guard whose plugin hands its adapter no control credential is said with.
+const UNCONTROLLED: &str = "has no control server to hold";
+
 /// What asking the guard filling `network.egress-guard` among `fillers` to hold its
-/// control credential came to; nothing where it held it at once, none fills it over its
-/// contract, or on a rehearsal.
+/// control credential came to, or that it has no control server to hold where its plugin
+/// hands its adapter none; nothing where it held the one handed at once, none fills it
+/// over its contract, or on a rehearsal.
 pub(crate) async fn secured(ctx: &Ctx, fillers: &Fillers) -> Option<Secured> {
     let (guarding, _) = fillers.filling(egress::CAPABILITY)?;
     through(ctx, fillers, guarding, ctx.seams.clock.now()).await
@@ -58,7 +62,8 @@ pub(crate) async fn secured_by(
 
 /// What a rehearsal of installing or updating `installed` says of the guard among its
 /// services speaking its contract: that its upstream may restart to take up the control
-/// credential it is handed. Nothing where none is, or the stack cannot be read.
+/// credential it is handed, or that it has no control server to hold where its plugin
+/// hands it none. Nothing where none is, or the stack cannot be read.
 pub(crate) fn would_restart(ctx: &Ctx, installed: &crate::plugin::Installed) -> Option<String> {
     let fillers = super::installed_beside(ctx, installed)?;
     let guarding = fillers.services().find(|one| {
@@ -66,10 +71,14 @@ pub(crate) fn would_restart(ctx: &Ctx, installed: &crate::plugin::Installed) -> 
             && one.contracted(egress::CAPABILITY, egress::MAJOR)
     })?;
     let upstream = fillers.fronted_by(guarding).unwrap_or(guarding);
-    Some(format!(
-        "{} may restart to take up the control credential it is handed",
-        upstream.id
-    ))
+    Some(if guarding.upstream.is_empty() {
+        format!("{} {UNCONTROLLED}", upstream.id)
+    } else {
+        format!(
+            "{} may restart to take up the control credential it is handed",
+            upstream.id
+        )
+    })
 }
 
 /// Ask `guarding` to hold its control credential, asked again while it does not answer
@@ -88,7 +97,8 @@ async fn through(
             Spoken::Over(adapter) => {
                 let restarting = Restarting::of(fillers, guarding, adapter.clone());
                 let asked = egress::Adapter(adapter).secure().await;
-                return secured_as(restarting.taken_up(ctx, asked).await);
+                let came = secured_as(restarting.taken_up(ctx, asked).await);
+                return came.or_else(|| uncontrolled(fillers, guarding));
             }
             Spoken::Not => return None,
             Spoken::Unanswered if ctx.seams.clock.now() >= until => {
@@ -99,6 +109,14 @@ async fn through(
             Spoken::Unanswered => tokio::time::sleep(POLL).await,
         }
     }
+}
+
+/// A guard held at once whose plugin hands its adapter no control credential, said to
+/// have no control server to hold; nothing where it hands one.
+fn uncontrolled(fillers: &Fillers, guarding: &Filler) -> Option<Secured> {
+    guarding.upstream.is_empty().then(|| Secured::Uncontrolled {
+        service: fillers.fronted_by(guarding).unwrap_or(guarding).id.clone(),
+    })
 }
 
 /// What asking a guard to hold its control credential came to, where it was more than
@@ -115,6 +133,12 @@ pub(crate) enum Secured {
         /// Why.
         why: String,
     },
+    /// The guard runs no control server, its plugin handing its adapter no control
+    /// credential.
+    Uncontrolled {
+        /// The guard's service.
+        service: String,
+    },
 }
 
 impl Secured {
@@ -125,6 +149,7 @@ impl Secured {
                 format!("{service} restarted to take up the control credential it was handed")
             }
             Self::Untaken { why } => format!("{UNTAKEN}: {why}"),
+            Self::Uncontrolled { service } => format!("{service} {UNCONTROLLED}"),
         }
     }
 }
