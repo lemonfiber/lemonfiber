@@ -18,6 +18,8 @@ const fn member(id: &str) -> Member<'_> {
         fronts: None,
         egress_for: None,
         egressed: false,
+        siblings: None,
+        joined: false,
     }
 }
 
@@ -544,4 +546,54 @@ fn a_service_declaring_egress_that_publishes_nothing_is_on_no_network_but_its_eg
         on(&topology, "seerr").into_keys().collect::<BTreeSet<_>>(),
         BTreeSet::from(["egress__seerr__seerr-egress".to_owned()])
     );
+}
+
+#[test]
+fn a_plugins_joined_siblings_share_one_network_and_reach_nothing_else() {
+    let app = Member {
+        publishes: true,
+        siblings: Some("trackarr"),
+        ..member("trackarr")
+    };
+    let tracker = Member {
+        publishes: true,
+        siblings: Some("trackarr"),
+        ..member("trackarr-tracker")
+    };
+    let database = Member {
+        siblings: Some("trackarr"),
+        joined: true,
+        ..member("trackarr-postgres")
+    };
+    let topology = derived(
+        &[app, tracker, database, member("sonarr")],
+        &[],
+        &[],
+        None,
+        false,
+    );
+
+    assert!(topology
+        .networks
+        .get("joins__trackarr")
+        .is_some_and(|network| network.internal));
+    assert_eq!(names(&topology, "trackarr-postgres"), ["joins__trackarr"]);
+    assert!(names(&topology, "trackarr").contains(&"joins__trackarr".to_owned()));
+    assert!(names(&topology, "trackarr").contains(&"own__trackarr".to_owned()));
+    assert!(topology.beside("trackarr").contains("trackarr-tracker"));
+    assert!(topology.beside("trackarr-postgres").contains("trackarr"));
+    assert!(!topology.beside("sonarr").contains("trackarr-postgres"));
+}
+
+#[test]
+fn a_joined_sibling_has_no_route_off_the_host_whatever_its_posture() {
+    let database = Member {
+        siblings: Some("trackarr"),
+        joined: true,
+        ..member("trackarr-postgres")
+    };
+    let topology = derived(&[database], &[], &[], None, false);
+
+    assert!(!topology.networks.contains_key("own__trackarr-postgres"));
+    assert!(topology.networks.values().all(|network| network.internal));
 }

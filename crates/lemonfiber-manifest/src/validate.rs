@@ -218,6 +218,7 @@ fn check_services(
             .chain(released(service, today))
             .chain(outbound(service))
             .chain(offered(service))
+            .chain(joined(service))
             .chain(contained(service));
 
         let location = format!("service {}", service.id);
@@ -503,6 +504,14 @@ fn offered(service: &Service) -> Vec<String> {
             shape.into_iter().chain(repeated)
         })
         .collect()
+}
+
+/// `joins`, which names siblings of one plugin, on a service of the stack, which has none.
+fn joined(service: &Service) -> Option<String> {
+    (!service.joins.is_empty()).then(|| {
+        "declares joins, which names siblings of one plugin, and a service of the stack has none"
+            .to_owned()
+    })
 }
 
 /// Every rule the service's container fields break, and a shape taken by a service

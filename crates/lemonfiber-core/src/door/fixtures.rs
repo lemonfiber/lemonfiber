@@ -51,6 +51,7 @@ pub(crate) fn service(id: &str, bind: Option<Bind>) -> Service {
         listens: None,
         shares_config: None,
         rehearsal: None,
+        joins: Vec::new(),
         rebuilt: Vec::new(),
     }
 }

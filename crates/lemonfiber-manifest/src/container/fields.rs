@@ -35,6 +35,10 @@ macro_rules! container_fields {
             /// instance, and where that sibling's whole configuration directory is mounted.
             #[serde(default)]
             pub rehearsal: ::std::option::Option<$crate::container::Rehearsal>,
+            /// The other services of its plugin it shares the plugin's one network with,
+            /// each a joined sibling.
+            #[serde(default)]
+            pub joins: ::std::vec::Vec<::std::string::String>,
             /// Paths beneath its configuration directory it rebuilds when they are missing,
             /// which every backup leaves out.
             #[serde(default)]

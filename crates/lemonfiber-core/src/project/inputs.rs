@@ -36,6 +36,11 @@ pub(super) struct Standing {
     /// The hosts outside the machine it reaches through the egress written beside it, where
     /// it declares them.
     pub(super) egress: Option<Egress>,
+    /// The plugin whose one network of joined siblings it is on, where it declares `joins`
+    /// or a sibling names it there.
+    pub(super) siblings: Option<String>,
+    /// Whether a sibling names it in `joins`.
+    pub(super) joined: bool,
 }
 
 /// One service an egress is written beside.
@@ -110,6 +115,8 @@ impl Inputs {
                 fronts: standing.fronts.as_deref(),
                 egress_for: standing.egress_for.as_deref(),
                 egressed: standing.egress.is_some(),
+                siblings: standing.siblings.as_deref(),
+                joined: standing.joined,
             })
             .collect();
         let asks: Vec<Settled<'_>> = self
@@ -149,12 +156,14 @@ pub(super) fn read(
             fence: service.network.as_ref().and_then(rules),
             egress_for: None,
             egress: service.egress.clone(),
+            siblings: None,
+            joined: false,
         })
         .chain(
             installed
                 .iter()
-                .flat_map(|one| &one.services)
-                .map(|placed| Standing {
+                .flat_map(|one| one.services.iter().map(move |placed| (one, placed)))
+                .map(|(one, placed)| Standing {
                     id: placed.service.clone(),
                     confined: placed.fields.posture == Posture::Confined,
                     publishes: placed.ports().next().is_some()
@@ -169,6 +178,8 @@ pub(super) fn read(
                         .and_then(Network::egress_for)
                         .map(str::to_owned),
                     egress: placed.fields.egress.clone(),
+                    siblings: siblings(one, &placed.service),
+                    joined: joined(one, &placed.service),
                 }),
         )
         .collect();
@@ -196,6 +207,8 @@ pub(super) fn read(
             fence: None,
             egress_for: None,
             egress: None,
+            siblings: None,
+            joined: false,
         });
     }
     let (mut asks, links) = joined(settled, &vias);
@@ -330,6 +343,8 @@ fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             fence: None,
             egress_for: None,
             egress: None,
+            siblings: None,
+            joined: false,
         });
         standing.inside = Some(fence.clone());
         fenced.push(Fenced {
@@ -340,6 +355,28 @@ fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     }
     members.extend(written);
     fenced
+}
+
+/// The plugin whose network of joined siblings `service` of `installed` is on, where it
+/// declares `joins` or a sibling names it there.
+fn siblings(installed: &Installed, service: &str) -> Option<String> {
+    installed
+        .services
+        .iter()
+        .any(|placed| {
+            !placed.fields.joins.is_empty()
+                && (placed.service == service
+                    || placed.fields.joins.iter().any(|one| one == service))
+        })
+        .then(|| installed.plugin.clone())
+}
+
+/// Whether a sibling of `service` in `installed` names it in `joins`.
+fn joined(installed: &Installed, service: &str) -> bool {
+    installed
+        .services
+        .iter()
+        .any(|placed| placed.fields.joins.iter().any(|one| one == service))
 }
 
 /// An egress member for each of `members` declaring egress whose egress's id no other
@@ -365,6 +402,8 @@ fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
                 fence: None,
                 egress_for: Some(standing.id.clone()),
                 egress: None,
+                siblings: None,
+                joined: false,
             });
         }
         egressed.push(Egressed {

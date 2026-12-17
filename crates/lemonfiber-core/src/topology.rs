@@ -85,13 +85,19 @@ pub struct Member<'a> {
     /// Whether it reaches outside the machine only through the egress written beside it,
     /// which leaves it no route off the host whatever its posture.
     pub egressed: bool,
+    /// The plugin whose one network of joined siblings it is on, where it declares `joins`
+    /// or a sibling names it there.
+    pub siblings: Option<&'a str>,
+    /// Whether a sibling names it in `joins`, which leaves it no network of its own and no
+    /// route off the host whatever its posture.
+    pub joined: bool,
 }
 
 impl Member<'_> {
     /// Whether the network carrying its ports translates its addresses off the host: an
     /// egress's does, and an unconfined service's unless it declares egress.
     const fn translated(&self) -> bool {
-        (!self.confined && !self.egressed) || self.egress_for.is_some()
+        (!self.confined && !self.egressed && !self.joined) || self.egress_for.is_some()
     }
 }
 
@@ -250,7 +256,7 @@ pub fn derived(
             .insert(network.to_owned(), address);
     };
     for member in members.iter().filter(|member| member.inside.is_none()) {
-        if member.publishes || member.translated() {
+        if !member.joined && (member.publishes || member.translated()) {
             let name = named(&["own", member.id]);
             networks.insert(
                 name.clone(),
@@ -274,6 +280,13 @@ pub fn derived(
             networks.insert(name.clone(), internal(None));
             join(&name, member.id, None);
             join(&name, &host(upstream), None);
+        }
+    }
+    for member in members {
+        if let Some(plugin) = member.siblings {
+            let name = named(&["joins", plugin]);
+            networks.insert(name.clone(), internal(None));
+            join(&name, &host(member.id), None);
         }
     }
     let guard = guard.map(&host);

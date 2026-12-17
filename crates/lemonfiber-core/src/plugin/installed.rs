@@ -171,6 +171,7 @@ impl Placed {
                 mount: service.mount.clone(),
                 shares_config: service.shares_config.clone(),
                 rehearsal: service.rehearsal.clone(),
+                joins: service.joins.clone(),
                 rebuilt: service.rebuilt.clone(),
                 tmpfs: service.tmpfs.clone(),
                 env: service.env.clone(),

@@ -40,6 +40,7 @@ mod fronting;
 mod granting;
 mod held;
 mod installing;
+mod joining;
 mod leaving;
 mod minting;
 mod naming;
@@ -216,6 +217,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         egress::carried(manifest, service, found);
         egress::declared(manifest, service, found);
         rehearsing::rehearsed(manifest, service, found);
+        joining::joined(manifest, service, found);
         replacing::replaced(service, found);
         minting::handed(manifest, service, found);
     }
