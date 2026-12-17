@@ -412,3 +412,27 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
         assert_eq!(state(&targets, &listed, writable, now), expected);
     }
 }
+
+#[tokio::test]
+async fn a_stack_that_cannot_be_read_is_reported_rather_than_guessed() {
+    let nowhere = crate::stack::Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
+    let ctx = crate::test_support::a_context()
+        .engine(Arc::new(Reporting::default()))
+        .over(nowhere)
+        .build();
+    let answer = answered(&ctx, MetricsAction::Show).await;
+    assert_eq!(
+        answer.err().map(|problem| problem.code),
+        Some(crate::error::codes::stack::STACK_UNREADABLE)
+    );
+}
+
+#[test]
+fn a_moment_before_the_epoch_is_a_negative_count_of_milliseconds() {
+    let before = std::time::UNIX_EPOCH - std::time::Duration::from_millis(1500);
+    assert_eq!(super::milliseconds(before), -1500);
+    assert_eq!(
+        super::milliseconds(std::time::UNIX_EPOCH + std::time::Duration::from_millis(7)),
+        7
+    );
+}

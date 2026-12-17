@@ -519,19 +519,6 @@ impl Paths {
         self.data.join("config")
     }
 
-    /// Where the record of viewing is kept: a file a day, and what the recorder keeps of
-    /// itself.
-    #[must_use]
-    pub fn playback(&self) -> PathBuf {
-        self.data.join("playback")
-    }
-
-    /// Where metrics are kept: a directory a target, each holding a file a day.
-    #[must_use]
-    pub fn metrics(&self) -> PathBuf {
-        self.data.join("metrics")
-    }
-
     /// Where backup archives are written.
     #[must_use]
     pub fn backups(&self) -> PathBuf {
@@ -550,6 +537,7 @@ mod filing;
 mod household;
 mod machine;
 mod notifying;
+mod recorded;
 mod wiring;
 
 #[cfg(test)]

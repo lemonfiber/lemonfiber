@@ -42,11 +42,11 @@ pub(super) struct Targets {
 ///
 /// Where the stack or the record of what is installed cannot be read.
 pub(super) fn of(ctx: &Ctx) -> Result<Targets, Box<Problem>> {
-    let (services, installed, _) = crate::seed::run::read_managed(ctx)?;
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
+    let (services, installed, _) = crate::seed::run::read_managed(ctx)?;
     let topology = crate::app::project::topology(ctx, &manifest)?;
     let declared = services
         .iter()

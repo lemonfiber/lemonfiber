@@ -120,7 +120,7 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
     let targets = targets::of(ctx)?;
     let store = store::at(ctx);
     let now = ctx.stamp();
-    let today = now.day().unwrap_or_else(|| ctx.today());
+    let today = now.day().unwrap_or(ctx.today());
     let keep_days = crate::settings::metrics_keep_days(ctx);
     let failed = store.as_deref().map(store::failed).unwrap_or_default();
     let mut listed: Vec<MetricsTarget> = targets

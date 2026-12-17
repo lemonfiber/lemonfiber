@@ -162,32 +162,24 @@ impl Open {
         samples: &[(Labels, f64, Option<i64>)],
     ) -> std::io::Result<Written> {
         let path = day_file(store, target, on);
-        if self.days.get(target).is_none_or(|(open, _)| *open != on) {
-            let day = opened(&path)?;
-            self.days.insert(target.to_owned(), (on, day));
-        }
-        let Some((_, day)) = self.days.get_mut(target) else {
-            return Ok(Written::default());
+        let mut day = match self.days.remove(target) {
+            Some((open, day)) if open == on => day,
+            _ => opened(&store.join(target), &path)?,
         };
         let (block, written) = day.block(at_ms, samples);
-        let appended = std::fs::OpenOptions::new()
+        std::fs::OpenOptions::new()
             .append(true)
             .open(&path)
-            .and_then(|mut file| file.write_all(&block));
-        if let Err(error) = appended {
-            self.days.remove(target);
-            return Err(error);
-        }
+            .and_then(|mut file| file.write_all(&block))?;
+        self.days.insert(target.to_owned(), (on, day));
         Ok(written)
     }
 }
 
-/// The day the file at `path` holds, the file made where there is none and cut back to its
-/// last whole block where one was cut short.
-fn opened(path: &Path) -> std::io::Result<Day> {
-    if let Some(directory) = path.parent() {
-        lemonfiber_platform::fs::private_directory(directory, true)?;
-    }
+/// The day the file at `path` in `directory` holds, the file made where there is none and
+/// cut back to its last whole block where one was cut short.
+fn opened(directory: &Path, path: &Path) -> std::io::Result<Day> {
+    lemonfiber_platform::fs::private_directory(directory, true)?;
     let mut options = std::fs::OpenOptions::new();
     options.read(true).write(true).create(true).truncate(false);
     lemonfiber_platform::fs::owner_only(&mut options);
