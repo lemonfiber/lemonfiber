@@ -113,7 +113,8 @@ pub mod watch;
 pub(crate) mod watcher;
 
 pub use crate::automations::{
-    AnnounceAction, Automating, CrossSeedAction, MetricsAction, PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction, PlaybackStatsAction,
+    WatchedAction,
 };
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,

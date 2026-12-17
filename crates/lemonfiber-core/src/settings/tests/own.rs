@@ -1,7 +1,8 @@
 use crate::settings::own::{
-    is_configs, is_core, refusal, Unset, BACKUP_LIMIT, CODES_BY_ADDRESS, CODES_PERIOD,
-    CODES_PER_PERIOD, CODES_WAITING, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_DOMAIN,
-    DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS,
+    is_configs, is_core, refusal, Unset, BACKUP_LIMIT, CLEANUP, CLEANUP_HELD, CLEANUP_ON,
+    CODES_BY_ADDRESS, CODES_PERIOD, CODES_PER_PERIOD, CODES_WAITING, COPY_STALLED,
+    DASHBOARD_SEARCH, DEFAULT_DOMAIN, DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS,
+    DOMAIN, GUIDE_HOURS,
 };
 
 fn fingerprint() -> String {
@@ -164,6 +165,23 @@ fn the_guide_window_is_a_core_setting_taking_a_whole_number_of_hours_up_to_a_wee
     for value in ["", "0", "169", "-1", "12.5", "twelve", " 12"] {
         assert!(
             refusal(GUIDE_HOURS, value).is_some_and(|said| said.starts_with(GUIDE_HOURS)),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn library_cleanup_is_on_or_held_and_nothing_else() {
+    assert!(is_core(CLEANUP));
+    for value in [CLEANUP_ON, CLEANUP_HELD] {
+        assert_eq!(refusal(CLEANUP, value), None, "{value}");
+    }
+    for value in ["", "off", "Held", "true"] {
+        assert_eq!(
+            refusal(CLEANUP, value),
+            Some(format!(
+                "{CLEANUP} is {CLEANUP_ON} or {CLEANUP_HELD}, and {value} is neither"
+            )),
             "{value:?}"
         );
     }

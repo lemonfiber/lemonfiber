@@ -164,3 +164,29 @@ jobs:
             docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
             echo "::endgroup::"
           done
+      - name: How names resolve on the runner and from inside each adapter, where the arm failed
+        if: failure() && env.RUNS == 'true'
+        env:
+          LOOKER: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          LOOKED_UP: example.com
+        run: |
+          echo "::group::The runner's resolver"
+          head -n 5 /etc/resolv.conf
+          echo "::endgroup::"
+          echo "::group::What the engine said of names"
+          sudo journalctl -u docker --since "-90min" --no-pager | grep -i -E 'dns|resolv|forward' | tail -n 80 || true
+          echo "::endgroup::"
+          for container in $(docker ps -q --filter "name=-adapter-"); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${LOOKED_UP} looked up from inside ${name}"
+            docker run --rm --network "container:${container}" --env LOOKED_UP "${LOOKER}" sh -c '
+              grep -v "^#" /etc/resolv.conf
+              for attempt in 1 2 3; do
+                started="$(date +%s)"
+                getent hosts "${LOOKED_UP}" || echo "not resolved"
+                echo "attempt ${attempt} took $(( $(date +%s) - started ))s"
+              done
+              nslookup "${LOOKED_UP}" || true
+            ' || true
+            echo "::endgroup::"
+          done

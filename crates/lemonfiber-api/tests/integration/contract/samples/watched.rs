@@ -13,7 +13,86 @@ pub(super) fn automating() -> Vec<Outcome> {
         Outcome::PlaybackStats(playback_stats()),
         Outcome::Metrics(metrics()),
         Outcome::ViewingHistory(a_viewing_history()),
+        Outcome::Cleanup(Box::new(a_cleanup())),
     ]
+}
+
+/// Cleanup awaiting confirmation of a plan holding two episodes of one series, after an
+/// apply that removed one file and found another gone already.
+fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
+    use lemonfiber_core::model::{
+        Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
+        CleanupPlan, CleanupReport, CleanupRule, CleanupState, CleanupTitle, Proof, ProofState,
+    };
+    use lemonfiber_core::ports::media::Kind;
+    use lemonfiber_core::ports::service::EpisodeNumbers;
+    CleanupReport {
+        state: CleanupState::AwaitingConfirmation,
+        proof: Proof {
+            state: ProofState::Working,
+            checked: Some(1_762_500_300),
+            against: "the record of playback, the request service and every curator".to_owned(),
+            why: None,
+        },
+        idle_days: 90,
+        refused: None,
+        plan: Some(CleanupPlan {
+            id: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08".to_owned(),
+            drawn: Instant::from_seconds(1_762_500_000),
+            reclaims: 2_400_000_000,
+            titles: vec![CleanupTitle {
+                curator: "sonarr".to_owned(),
+                kind: Kind::Tv,
+                id: 7,
+                title: "Night Shift".to_owned(),
+                candidates: vec![CleanupCandidate {
+                    episodes: vec![
+                        EpisodeNumbers {
+                            season: 1,
+                            number: 1,
+                        },
+                        EpisodeNumbers {
+                            season: 1,
+                            number: 2,
+                        },
+                    ],
+                    file: CleanupFile {
+                        id: 41,
+                        path: "/data/media/tv/Night Shift/Season 01/Night Shift - S01E01-E02.mkv"
+                            .to_owned(),
+                        size: 2_400_000_000,
+                    },
+                    rule: CleanupRule::PlayedAndIdle,
+                    evidence: CleanupEvidence {
+                        last_played: Instant::from_seconds(1_754_000_000),
+                        finished: 2,
+                    },
+                }],
+            }],
+        }),
+        nothing_matches: false,
+        applied: Some(CleanupApplied {
+            plan: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae".to_owned(),
+            at: Instant::from_seconds(1_761_000_000),
+            files: vec![
+                CleanedFile {
+                    curator: "radarr".to_owned(),
+                    title: "Sintel".to_owned(),
+                    path: "/data/media/movies/Sintel (2010)/Sintel.mkv".to_owned(),
+                    came_to: Cleaned::Removed,
+                    why: None,
+                },
+                CleanedFile {
+                    curator: "radarr".to_owned(),
+                    title: "Tears of Steel".to_owned(),
+                    path: "/data/media/movies/Tears of Steel (2012)/Tears of Steel.mkv".to_owned(),
+                    came_to: Cleaned::AlreadyGone,
+                    why: None,
+                },
+            ],
+        }),
+        rehearsed: false,
+    }
 }
 
 /// Playback statistics backfilled and proved, holding one day.

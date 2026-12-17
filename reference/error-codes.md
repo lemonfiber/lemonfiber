@@ -127,6 +127,15 @@ that it is a fault of the stack.
 | `BUNDLE-7` | `NOWHERE_HELD` | error | 1 | 500 | 0.9.0 | Raised when this run has nowhere it knows to look for a bundle it kept. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `BUNDLE-8` | `BUNDLE_NOT_HELD` | error | 1 | 404 | 0.9.0 | Raised when a name does not name one of the bundles this run kept. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `CLEANUP` — removing what the household has finished with from the library
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `CLEANUP-1` | `NO_WATCH_DATA` | error | 1 | 409 | 0.20.0 | Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, or members' history is off. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CLEANUP-2` | `PLAN_CHANGED` | error | 1 | 409 | 0.20.0 | Raised where a plan asked to be applied no longer matches what the library holds. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CLEANUP-3` | `NO_SUCH_PLAN` | error | 1 | 404 | 0.20.0 | Raised where a plan asked to be applied was never drawn or has been applied already. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CLEANUP-4` | `HELD` | error | 1 | 409 | 0.20.0 | Raised where a plan was asked to be applied while the operator holds cleanup. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `CONFIG` — your settings
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |

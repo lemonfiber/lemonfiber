@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where library cleanup stands.",
+  "oneOf": [
+    {
+      "description": "No media server in this stack reports what is played, or no curator files video,\nso cleanup does not run.",
+      "type": "string",
+      "const": "unconfigured"
+    },
+    {
+      "description": "No plan is waiting to be confirmed.",
+      "type": "string",
+      "const": "idle"
+    },
+    {
+      "description": "A plan answered by a rehearsal, nothing removed.",
+      "type": "string",
+      "const": "dry-run"
+    },
+    {
+      "description": "A plan is drawn and waits for the operator to confirm it.",
+      "type": "string",
+      "const": "awaiting-confirmation"
+    },
+    {
+      "description": "A confirmed plan is being applied.",
+      "type": "string",
+      "const": "cleaning"
+    },
+    {
+      "description": "The record of playback, the request service or a curator could not be read, so no\ncandidate is chosen.",
+      "type": "string",
+      "const": "degraded"
+    },
+    {
+      "description": "The operator holds cleanup: plans are drawn, none applied.",
+      "type": "string",
+      "const": "held"
+    }
+  ]
+}

@@ -8,10 +8,12 @@ use super::every;
 /// of addition nobody thinks to mention.
 const LAYOUT: &str = concat!(
     include_str!("../../config/paths.rs"),
+    include_str!("../../config/paths/data.rs"),
     include_str!("../../config/paths/filing.rs"),
     include_str!("../../config/paths/household.rs"),
     include_str!("../../config/paths/machine.rs"),
     include_str!("../../config/paths/notifying.rs"),
+    include_str!("../../config/paths/plugins.rs"),
     include_str!("../../config/paths/recorded.rs"),
     include_str!("../../config/paths/wiring.rs")
 );

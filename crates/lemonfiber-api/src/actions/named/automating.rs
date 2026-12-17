@@ -1,16 +1,17 @@
 //! The acts on the automations a stack runs beside its services: a cross-seed pass and its
 //! proof, an announce watcher's filters read again, a line replayed and its proof, a
-//! backfill of playback statistics asked and their proof, and a member's own viewing history
-//! hidden or shown again.
+//! backfill of playback statistics asked and their proof, a library cleanup plan drawn,
+//! applied and proved, and a member's own viewing history hidden or shown again.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, PlaybackStatsAction, WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
+    WatchedAction,
 };
 
 use super::{Arguments, Refused};
 
 /// Every act on an automation.
-const ABOUT: [&str; 8] = [
+const ABOUT: [&str; 11] = [
     "cross-seed-search",
     "cross-seed-prove",
     "announce-reload",
@@ -18,6 +19,9 @@ const ABOUT: [&str; 8] = [
     "announce-prove",
     "playback-stats-backfill",
     "playback-stats-prove",
+    "cleanup-plan",
+    "cleanup-apply",
+    "cleanup-prove",
     "watched-hide",
 ];
 
@@ -30,7 +34,8 @@ pub(super) fn about_automations(action: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Where a replay names no tracker, or hiding a viewing history says not whether to hide it.
+/// Where a replay names no tracker, an apply names no plan, or hiding a viewing history says
+/// not whether to hide it.
 pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refused> {
     let missing = |argument: &str| Refused::Missing {
         action: action.to_owned(),
@@ -39,6 +44,11 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     Ok(Command::Automations(match action {
         "playback-stats-backfill" => Automating::PlaybackStats(PlaybackStatsAction::Backfill),
         "playback-stats-prove" => Automating::PlaybackStats(PlaybackStatsAction::Prove),
+        "cleanup-plan" => Automating::Cleanup(CleanupAction::Plan),
+        "cleanup-apply" => Automating::Cleanup(CleanupAction::Apply {
+            id: given.id.ok_or_else(|| missing("id"))?,
+        }),
+        "cleanup-prove" => Automating::Cleanup(CleanupAction::Prove),
         "watched-hide" => Automating::Watched(WatchedAction::Hide {
             member: String::new(),
             hidden: given.hidden.ok_or_else(|| missing("hidden"))?,

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where library cleanup stands, and what a cleanup command did.",
+  "type": "object",
+  "properties": {
+    "applied": {
+      "description": "What the last apply came to; absent where nothing was applied yet.",
+      "anyOf": [
+        {
+          "$ref": "CleanupApplied.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "idle_days": {
+      "description": "How many days without a play keep an item from being a candidate.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "nothing_matches": {
+      "description": "Whether the plan drawn last matched nothing, so there is nothing to confirm.",
+      "type": "boolean"
+    },
+    "plan": {
+      "description": "The plan last drawn and not yet applied; absent where none is.",
+      "anyOf": [
+        {
+          "$ref": "CleanupPlan.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proof": {
+      "description": "Whether it is proved against the record of playback, the request service and the\ncurators.",
+      "$ref": "Proof.json"
+    },
+    "refused": {
+      "description": "Why the last plan asked for was refused, where it was.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: a plan drawn is not kept and an apply removes nothing.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "CleanupState.json"
+    }
+  },
+  "required": [
+    "state",
+    "proof",
+    "idle_days",
+    "nothing_matches",
+    "rehearsed"
+  ]
+}

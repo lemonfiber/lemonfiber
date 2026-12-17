@@ -320,3 +320,177 @@ fn the_metrics_pipeline_says_each_state_and_that_a_rehearsal_kept_nothing() {
     );
     assert!(!text.contains("not hosted"), "{text}");
 }
+
+/// Cleanup held to `state`, its proof working, a plan of a film and two episodes of a
+/// series waiting, and an apply that removed one file, kept another and found one gone.
+fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::model::CleanupReport {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{
+        Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupEvidence, CleanupFile,
+        CleanupPlan, CleanupReport, CleanupRule, CleanupTitle,
+    };
+    use lemonfiber_core::ports::media::Kind;
+    use lemonfiber_core::ports::service::EpisodeNumbers;
+    let candidate = |path: &str, episodes: Vec<EpisodeNumbers>| CleanupCandidate {
+        episodes,
+        file: CleanupFile {
+            id: 1,
+            path: path.to_owned(),
+            size: 2_048,
+        },
+        rule: CleanupRule::PlayedAndIdle,
+        evidence: CleanupEvidence {
+            last_played: Instant::from_seconds(0),
+            finished: 3,
+        },
+    };
+    let file = |title: &str, came_to: Cleaned, why: Option<&str>| CleanedFile {
+        curator: "radarr".to_owned(),
+        title: title.to_owned(),
+        path: format!("/data/media/{title}.mkv"),
+        came_to,
+        why: why.map(str::to_owned),
+    };
+    CleanupReport {
+        state,
+        proof: one(
+            AutomationKind::Cleanup,
+            "lemonfiber",
+            ProofState::Working,
+            Some(1),
+        )
+        .proof,
+        idle_days: 180,
+        refused: None,
+        plan: Some(CleanupPlan {
+            id: "abc123".to_owned(),
+            drawn: Instant::from_seconds(0),
+            reclaims: 4_096,
+            titles: vec![
+                CleanupTitle {
+                    curator: "radarr".to_owned(),
+                    kind: Kind::Movies,
+                    id: 7,
+                    title: "Sintel".to_owned(),
+                    candidates: vec![candidate("/data/media/Sintel.mkv", Vec::new())],
+                },
+                CleanupTitle {
+                    curator: "sonarr".to_owned(),
+                    kind: Kind::Tv,
+                    id: 8,
+                    title: "Night Shift".to_owned(),
+                    candidates: vec![candidate(
+                        "/data/media/Night Shift - S01E01-E02.mkv",
+                        vec![
+                            EpisodeNumbers {
+                                season: 1,
+                                number: 1,
+                            },
+                            EpisodeNumbers {
+                                season: 1,
+                                number: 2,
+                            },
+                        ],
+                    )],
+                },
+            ],
+        }),
+        nothing_matches: false,
+        applied: Some(CleanupApplied {
+            plan: "def456".to_owned(),
+            at: Instant::from_seconds(0),
+            files: vec![
+                file("Elephants Dream", Cleaned::Removed, None),
+                file("Big Buck Bunny", Cleaned::Kept, Some("radarr refused")),
+                file("Tears of Steel", Cleaned::AlreadyGone, None),
+            ],
+        }),
+        rehearsed: false,
+    }
+}
+
+#[test]
+fn cleanup_says_its_plan_each_candidate_with_its_evidence_and_what_the_last_apply_came_to() {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::CleanupState;
+    let said = beside(&Outcome::Cleanup(Box::new(cleaning(
+        CleanupState::AwaitingConfirmation,
+    ))))
+    .text();
+    let when = Instant::from_seconds(0).said();
+    for line in [
+        "Library cleanup is awaiting confirmation of a plan.".to_owned(),
+        "A file nobody has played for 180 days may be chosen.".to_owned(),
+        "Plan abc123 reclaims 4.0 KiB; apply it with `lemonfiber cleanup apply abc123`.".to_owned(),
+        "  Sintel (radarr):".to_owned(),
+        format!(
+            "    /data/media/Sintel.mkv (2.0 KiB), played, idle and wanted by nobody: last \
+             played {when}, 3 finished plays"
+        ),
+        "  Night Shift (sonarr):".to_owned(),
+        "    S01E01, S01E02 /data/media/Night Shift - S01E01-E02.mkv (2.0 KiB)".to_owned(),
+        format!("The last apply, of plan def456, {when}:"),
+        "  removed /data/media/Elephants Dream.mkv of Elephants Dream".to_owned(),
+        "  kept /data/media/Big Buck Bunny.mkv of Big Buck Bunny: radarr refused".to_owned(),
+        "  already gone /data/media/Tears of Steel.mkv of Tears of Steel".to_owned(),
+    ] {
+        assert!(said.contains(&line), "{line} in {said}");
+    }
+    assert!(!said.contains("Rehearsal"), "{said}");
+}
+
+#[test]
+fn cleanup_says_each_state_a_refusal_that_nothing_matches_and_that_a_rehearsal_kept_nothing() {
+    use lemonfiber_core::model::CleanupState;
+    for (state, said) in [
+        (CleanupState::Idle, "Library cleanup is idle."),
+        (
+            CleanupState::DryRun,
+            "Library cleanup is rehearsing a plan.",
+        ),
+        (
+            CleanupState::Cleaning,
+            "Library cleanup is applying a plan.",
+        ),
+        (
+            CleanupState::Degraded,
+            "Library cleanup is degraded: what the household watched and asked cannot all be read.",
+        ),
+        (
+            CleanupState::Held,
+            "Library cleanup is held: plans are drawn, none applied.",
+        ),
+    ] {
+        let text = beside(&Outcome::Cleanup(Box::new(cleaning(state)))).text();
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    let mut refused = cleaning(CleanupState::Degraded);
+    refused.refused = Some("members' history is off".to_owned());
+    refused.plan = None;
+    refused.nothing_matches = true;
+    refused.applied = None;
+    refused.rehearsed = true;
+    let text = beside(&Outcome::Cleanup(Box::new(refused))).text();
+    for line in [
+        "Rehearsal: no plan was kept and nothing was removed.",
+        "No plan was drawn: members' history is off.",
+        "Nothing matches, so there is nothing to clean.",
+    ] {
+        assert!(text.contains(line), "{line} in {text}");
+    }
+    let mut quiet = cleaning(CleanupState::Idle);
+    quiet.plan = None;
+    quiet.applied = None;
+    let text = beside(&Outcome::Cleanup(Box::new(quiet))).text();
+    assert!(
+        !text.contains("Plan ") && !text.contains("Nothing matches"),
+        "{text}"
+    );
+    assert_eq!(
+        beside(&Outcome::Cleanup(Box::new(cleaning(
+            CleanupState::Unconfigured
+        ))))
+        .text(),
+        "Library cleanup is not run: this stack records no playback, or no curator files video."
+    );
+}

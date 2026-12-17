@@ -192,6 +192,7 @@ fn did(kind: &Kind) -> String {
             diff,
             unread,
         } => synced(curator, diff, unread.as_ref()),
+        Kind::Cleaned { path, .. } => format!("cleaned {path} out of the library"),
         Kind::Unqueued { kind, title, .. } => format!(
             "dropped a stuck download of {} title {title} and searched for it again",
             kind.media_type()
