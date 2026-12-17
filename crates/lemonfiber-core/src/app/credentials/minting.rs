@@ -439,14 +439,15 @@ pub(crate) fn upstream_anew(
 async fn secured(ctx: &Ctx, installed: &Installed, amid: &Amid<'_>) -> Option<Propagation> {
     let now = ctx.seams.clock.now();
     let secured = crate::seed::run::secured_by(ctx, amid.fillers, &installed.plugin, now).await?;
-    Some(match &secured {
-        crate::seed::run::Secured::Restarted { service } => {
-            Propagation::updated(&format!("{service}, restarted to take it up"))
-        }
+    match &secured {
+        crate::seed::run::Secured::Restarted { service } => Some(Propagation::updated(&format!(
+            "{service}, restarted to take it up"
+        ))),
         crate::seed::run::Secured::Untaken { .. } => {
-            Propagation::failed(GUARD_CONTROL, &secured.said())
+            Some(Propagation::failed(GUARD_CONTROL, &secured.said()))
         }
-    })
+        crate::seed::run::Secured::Uncontrolled { .. } => None,
+    }
 }
 
 /// Whether `placed` hands its upstream `secret` in its `upstream.json`.
