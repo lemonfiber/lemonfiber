@@ -99,6 +99,18 @@ pub(super) fn keep(ctx: &Ctx, kept: &Kept) -> Result<(), Box<Problem>> {
     crate::app::record::keep(file(ctx, KEPT).as_deref(), kept)
 }
 
+/// Keep that the operator is told the plan `id` is ready, answering whether they were not
+/// told of it before and that is now kept.
+pub(super) fn first_told(ctx: &Ctx, id: &str) -> bool {
+    kept(ctx)
+        .ok()
+        .filter(|kept| kept.alerted.as_deref() != Some(id))
+        .is_some_and(|mut kept| {
+            kept.alerted = Some(id.to_owned());
+            keep(ctx, &kept).is_ok()
+        })
+}
+
 /// The last proof, where one ran.
 pub(super) fn proved(ctx: &Ctx) -> Option<Proved> {
     crate::app::record::kept(file(ctx, PROVED).as_deref())

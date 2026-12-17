@@ -32,12 +32,9 @@ pub(super) async fn ready(ctx: &Ctx) -> Option<Alert> {
     }
     let fillers = crate::seed::run::settled_fillers(ctx).filter(super::runs)?;
     let plan = super::planned(ctx, &fillers).await.ok().flatten()?;
-    let mut kept = super::store::kept(ctx).ok()?;
-    if kept.alerted.as_deref() == Some(plan.id.as_str()) {
+    if !super::store::first_told(ctx, &plan.id) {
         return None;
     }
-    kept.alerted = Some(plan.id.clone());
-    super::store::keep(ctx, &kept).ok()?;
     let alert = alert(&plan);
     crate::app::outbox::raised(ctx, alert.clone()).await;
     Some(alert)
