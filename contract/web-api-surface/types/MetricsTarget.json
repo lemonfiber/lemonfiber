@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "dropped": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "last_scrape": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "missing": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:TargetState"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

@@ -526,6 +526,12 @@ impl Paths {
         self.data.join("playback")
     }
 
+    /// Where metrics are kept: a directory a target, each holding a file a day.
+    #[must_use]
+    pub fn metrics(&self) -> PathBuf {
+        self.data.join("metrics")
+    }
+
     /// Where backup archives are written.
     #[must_use]
     pub fn backups(&self) -> PathBuf {

@@ -232,8 +232,7 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Import(report) => migration::carried(report),
         Outcome::Quality(_) | Outcome::Music(_) | Outcome::Subtitles(_) => media_held(outcome),
         Outcome::Upgrade(report) => quality::upgrade(report),
-        Outcome::Trace(report) => trace::trace(report),
-        Outcome::Household(report) => trace::household(report),
+        Outcome::Trace(_) | Outcome::Household(_) | Outcome::Stuck(_) => trace::traced(outcome),
         Outcome::Held(report) => held::held(report),
         Outcome::Playing(report) => playing::playing(report),
         Outcome::Title(report) => viewing::title(report),
@@ -253,14 +252,14 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Stack(report) => hosting::underneath(report),
         Outcome::Settled(report) => settled::settled(report),
         Outcome::News(report) => news::news(report),
-        Outcome::Stuck(report) => trace::stuck(report),
         Outcome::Boot(report) => booted::booted(report),
         Outcome::Ran(report) => ran::ran(report),
         Outcome::Watcher(_)
         | Outcome::Automations(_)
         | Outcome::CrossSeed(_)
         | Outcome::Announce(_)
-        | Outcome::PlaybackStats(_) => watcher::beside(outcome),
+        | Outcome::PlaybackStats(_)
+        | Outcome::Metrics(_) => watcher::beside(outcome),
         Outcome::Queue(report) => queue::queue(report),
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),

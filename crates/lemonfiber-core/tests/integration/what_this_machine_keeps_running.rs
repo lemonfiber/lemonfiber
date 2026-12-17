@@ -73,6 +73,7 @@ async fn every_long_running_command_is_on_the_reading_and_none_starts_hosted() {
     assert_eq!(standing(&report, "expiring"), Some(Hosting::NotHosted));
     assert_eq!(standing(&report, "upkeep"), Some(Hosting::NotHosted));
     assert_eq!(standing(&report, "playback"), Some(Hosting::NotHosted));
+    assert_eq!(standing(&report, "metrics"), Some(Hosting::NotHosted));
     assert_eq!(
         standing(&report, "boot"),
         Some(Hosting::NotHosted),

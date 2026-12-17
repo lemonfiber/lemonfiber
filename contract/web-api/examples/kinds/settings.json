@@ -117,6 +117,17 @@
       },
       {
         "choices": null,
+        "default": "30",
+        "environment": null,
+        "name": "LEMONFIBER_METRICS_KEEP_DAYS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "365",
         "environment": null,
         "name": "LEMONFIBER_PLAYBACK_KEEP_DAYS",

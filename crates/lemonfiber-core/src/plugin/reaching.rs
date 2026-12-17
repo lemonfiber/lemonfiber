@@ -89,7 +89,11 @@ fn keyed(ctx: &Ctx, at: &Path, service: &str) -> Result<String, String> {
 }
 
 /// The host port the engine published `listens` on for `service`, on loopback.
-async fn published(ctx: &Ctx, service: &str, listens: u16) -> Result<u16, String> {
+///
+/// # Errors
+///
+/// A sentence saying the engine would not answer, or that `service` publishes no such port.
+pub(crate) async fn published(ctx: &Ctx, service: &str, listens: u16) -> Result<u16, String> {
     let containers = ctx
         .seams
         .engine

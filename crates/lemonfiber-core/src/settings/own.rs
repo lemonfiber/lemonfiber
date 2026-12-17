@@ -116,6 +116,14 @@ pub(crate) const PLAYBACK_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32)
     365,
 );
 
+/// How many days metrics are kept.
+pub(crate) const METRICS_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_METRICS_KEEP_DAYS",
+    "how many days metrics are kept",
+    1..=365,
+    30,
+);
+
 /// Whether each member's viewing history is kept.
 pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 
@@ -174,7 +182,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 21] = [
+pub(crate) const CORE: [(&str, Unset); 22] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
@@ -190,6 +198,7 @@ pub(crate) const CORE: [(&str, Unset); 21] = [
     (SUBTITLE_SETTLE.0, Unset::Number(SUBTITLE_SETTLE.3)),
     (ANNOUNCE_SILENCE.0, Unset::Number(ANNOUNCE_SILENCE.3)),
     (PLAYBACK_KEEP.0, Unset::Number(PLAYBACK_KEEP.3)),
+    (METRICS_KEEP.0, Unset::Number(METRICS_KEEP.3)),
     (MEMBER_HISTORY, Unset::Switch(DEFAULT_MEMBER_HISTORY)),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
@@ -271,6 +280,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
         SUBTITLE_SETTLE,
         ANNOUNCE_SILENCE,
         PLAYBACK_KEEP,
+        METRICS_KEEP,
     ]
     .iter()
     .find(|(counted, ..)| *counted == name)

@@ -10733,6 +10733,138 @@
         ],
         "type": "object"
       },
+      "MetricsReport": {
+        "description": "Where the metrics pipeline stands, and what a metrics command did with it.",
+        "properties": {
+          "bytes": {
+            "description": "The bytes the store holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hosted": {
+            "description": "Whether this machine runs the scraper.",
+            "type": "boolean"
+          },
+          "keep_days": {
+            "description": "How many days are kept.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "projected_bytes": {
+            "description": "The bytes the store is projected to hold: the bytes a day over the last seven days,\nover the days kept.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: a scrape asked for scrapes nothing.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MetricsState",
+            "description": "Where it stands."
+          },
+          "targets": {
+            "description": "Each service in the stack, scraped or unmonitored.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsTarget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "hosted",
+          "targets",
+          "keep_days",
+          "bytes",
+          "projected_bytes",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "MetricsState": {
+        "description": "Where the metrics pipeline stands.",
+        "oneOf": [
+          {
+            "const": "unconfigured",
+            "description": "No service in the stack declares an exporter, so nothing is scraped.",
+            "type": "string"
+          },
+          {
+            "const": "healthy",
+            "description": "Every target answered its last scrape and every series it declares is present.",
+            "type": "string"
+          },
+          {
+            "const": "partial",
+            "description": "A target is down or a series it declares is missing; the targets name which.",
+            "type": "string"
+          },
+          {
+            "const": "stale",
+            "description": "No sample is newer than two scrape intervals.",
+            "type": "string"
+          },
+          {
+            "const": "unconfigured-store",
+            "description": "The store cannot be written, so nothing scraped is kept.",
+            "type": "string"
+          }
+        ]
+      },
+      "MetricsTarget": {
+        "description": "One service in the stack, as the metrics pipeline holds it.",
+        "properties": {
+          "dropped": {
+            "description": "How many series past the most a target keeps its scrapes read today, dropped.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_scrape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was last scraped; absent where it never has been or declares no exporter."
+          },
+          "missing": {
+            "description": "Each series it declares that its last scrape did not hold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service, by its id.",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TargetState",
+            "description": "Whether it answered its last scrape, or declares no exporter."
+          },
+          "why": {
+            "description": "Why its last scrape failed, where it did.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "state",
+          "dropped"
+        ],
+        "type": "object"
+      },
       "MigrationReport": {
         "description": "What is already on this machine, before anything is proposed.",
         "properties": {
@@ -23953,6 +24085,26 @@
         ],
         "type": "object"
       },
+      "TargetState": {
+        "description": "Whether a service answered its last scrape.",
+        "oneOf": [
+          {
+            "const": "up",
+            "description": "It answered its last scrape.",
+            "type": "string"
+          },
+          {
+            "const": "down",
+            "description": "It did not answer its last scrape, or has never been scraped.",
+            "type": "string"
+          },
+          {
+            "const": "unmonitored",
+            "description": "It declares no exporter, so nothing scrapes it.",
+            "type": "string"
+          }
+        ]
+      },
       "Telemetry": {
         "description": "How the screen itself is doing, which is a different question from how the\nstack is doing.\n\nThe stack's own verdict is [`crate::health::Standing`]; this is only whether the\npicture can be trusted to be current. Kept apart because they disagree in both\ndirections: a healthy stack can be shown through half-failing telemetry, and a\nperfectly refreshing screen can be reporting a stack that is on fire.",
         "oneOf": [
@@ -28355,6 +28507,9 @@
             "$ref": "#/components/schemas/kind-logs-exported"
           },
           {
+            "$ref": "#/components/schemas/kind-metrics"
+          },
+          {
             "$ref": "#/components/schemas/kind-migration"
           },
           {
@@ -30724,6 +30879,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/LogsExported",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-metrics": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MetricsReport",
             "description": "The payload."
           },
           "host": {
@@ -41104,6 +41299,33 @@
                       "$ref": "#/components/schemas/kind-log"
                     }
                   ]
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-metrics"
                 }
               }
             },

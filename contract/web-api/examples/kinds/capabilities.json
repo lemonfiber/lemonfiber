@@ -111,6 +111,7 @@
       "/api/in-flight": "available",
       "/api/keys/{name}": "available",
       "/api/logs": "available",
+      "/api/metrics": "available",
       "/api/migration": "available",
       "/api/news": "available",
       "/api/notify": "available",

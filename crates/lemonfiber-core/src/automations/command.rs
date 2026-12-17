@@ -12,6 +12,8 @@ pub enum Automating {
     Announce(AnnounceAction),
     /// Show whether the record of viewing works, ask for a backfill, prove it, or record.
     PlaybackStats(super::PlaybackStatsAction),
+    /// Show where the metrics pipeline stands, or scrape.
+    Metrics(super::MetricsAction),
     /// A member's own viewing history, read or hidden.
     Watched(WatchedAction),
 }

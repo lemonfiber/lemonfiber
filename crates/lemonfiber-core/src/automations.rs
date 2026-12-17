@@ -21,12 +21,14 @@ mod crossseeding;
 #[cfg(test)]
 mod fixtures;
 mod kept;
+mod metrics;
 mod playback;
 #[cfg(test)]
 mod tests;
 
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
+pub use metrics::MetricsAction;
 pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;
 
@@ -138,6 +140,7 @@ pub(crate) async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<P
         Automating::CrossSeed(action) => crossseeding::answered(ctx, action).await,
         Automating::Announce(action) => announcing::answered(ctx, action).await,
         Automating::PlaybackStats(action) => playback::answered(ctx, action).await,
+        Automating::Metrics(action) => metrics::answered(ctx, action).await,
         Automating::Watched(action) => watched(ctx, action),
     }
 }

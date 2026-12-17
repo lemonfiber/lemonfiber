@@ -214,6 +214,16 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::playback,
     },
     Entry {
+        accessor: "metrics",
+        what: "the stack's metrics",
+        why: "What each exporter the stack declares answered, a directory a target holding a \
+              file a day, and why each target's last scrape failed. A day's file goes once it \
+              is older than the days metrics are kept, and the scraper hands none of it to any \
+              service.",
+        secret: false,
+        at: Paths::metrics,
+    },
+    Entry {
         accessor: "expiring",
         what: "how long a request may wait for a decision",
         why: "What the household agreed about requests nobody rules on: how long one waits \

@@ -39,6 +39,17 @@ pub(super) fn one_argument(title: &str) -> String {
     format!("'{}'", title.replace('\'', r"'\''"))
 }
 
+/// A title's trace, the household's requests or what is stuck, as `outcome` holds it.
+pub(super) fn traced(outcome: &lemonfiber_core::app::Outcome) -> Lines {
+    use lemonfiber_core::app::Outcome;
+    match outcome {
+        Outcome::Trace(report) => trace(report),
+        Outcome::Household(report) => household(report),
+        Outcome::Stuck(report) => stuck(report),
+        _ => Lines::default(),
+    }
+}
+
 /// What the household asked for, grouped by whoever asked.
 ///
 /// A member's own words rather than the services': where a request stands, and — for one

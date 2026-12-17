@@ -8,7 +8,9 @@ use lemonfiber_core::app::{
     QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
     Tracing, Viewing, Waiting,
 };
-use lemonfiber_core::app::{AnnounceAction, Automating, CrossSeedAction, PlaybackStatsAction};
+use lemonfiber_core::app::{
+    AnnounceAction, Automating, CrossSeedAction, MetricsAction, PlaybackStatsAction,
+};
 use lemonfiber_core::companion;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::doctor::Narrowing;
@@ -65,6 +67,10 @@ fn beside_the_stack() -> Vec<(&'static str, Command)> {
         (
             "playback-stats",
             Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
+        ),
+        (
+            "metrics",
+            Command::Automations(Automating::Metrics(MetricsAction::Scrape)),
         ),
     ]
 }

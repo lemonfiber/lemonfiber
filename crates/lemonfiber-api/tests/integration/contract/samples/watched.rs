@@ -11,6 +11,7 @@ pub(super) fn automating() -> Vec<Outcome> {
         Outcome::CrossSeed(a_cross_seed()),
         Outcome::Announce(an_announce()),
         Outcome::PlaybackStats(playback_stats()),
+        Outcome::Metrics(metrics()),
         Outcome::ViewingHistory(a_viewing_history()),
     ]
 }
@@ -46,6 +47,45 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
             seconds: 7_260,
         }],
         stale: false,
+        rehearsed: false,
+    }
+}
+
+/// The metrics pipeline partial: one exporter up missing a series, one down, one service
+/// unmonitored.
+fn metrics() -> lemonfiber_core::model::MetricsReport {
+    use lemonfiber_core::model::{MetricsReport, MetricsState, MetricsTarget, TargetState};
+    let target = |service: &str, state| MetricsTarget {
+        service: service.to_owned(),
+        state,
+        last_scrape: Some(Instant::from_seconds(1_762_500_300)),
+        why: None,
+        missing: Vec::new(),
+        dropped: 0,
+    };
+    MetricsReport {
+        state: MetricsState::Partial,
+        hosted: true,
+        targets: vec![
+            MetricsTarget {
+                why: Some(
+                    "its exporter did not answer at http://127.0.0.1:49153/metrics".to_owned(),
+                ),
+                missing: vec!["qbittorrent_up".to_owned()],
+                ..target("qbittorrent-exporter", TargetState::Down)
+            },
+            MetricsTarget {
+                missing: vec!["sonarr_queue_total".to_owned()],
+                ..target("sonarr-exporter", TargetState::Up)
+            },
+            MetricsTarget {
+                last_scrape: None,
+                ..target("sonarr", TargetState::Unmonitored)
+            },
+        ],
+        keep_days: 30,
+        bytes: 41_943_040,
+        projected_bytes: 125_829_120,
         rehearsed: false,
     }
 }
