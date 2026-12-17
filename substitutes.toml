@@ -17,8 +17,7 @@
 #                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
-#                  quality sync, an outside watcher and a subtitle finder file none and
-#                  name none.
+#                  quality sync and an outside watcher file none and name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and runs unclaimed, so its arm proves install and the
 #                  reading that names it `Open` alone.
@@ -71,16 +70,15 @@
 # carried through it to a grab, and undone. One the bundle neither ships nor offers is
 # installed from the job's checkout of it.
 #
-# A proxy, a dashboard, a quality sync, an outside watcher or a subtitle finder standing
-# in is run live on a stack started with the forms its part runs in, put in the place of
-# the bundle's, or of the watcher the bundle offers, installed first, once the stack is
-# first seeded: every service of the part it replaced is read back stopped, a seed run
-# again reads back the table the core applies to it (the proxy's routes, the dashboard's
-# panels, each curator's quality profiles, the watcher's monitors, each curator the
-# subtitle finder watches) as held, the request service's status is asked for through the
-# proxy's TLS port at its household name, the dashboard's page is read for the media
-# server's entry, and the core reads the watcher answering, filled by the substitute,
-# holding monitors and leaving nothing it should cover uncovered.
+# A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
+# stack started with the forms its part runs in, put in the place of the bundle's, or of the
+# watcher the bundle offers, installed first, once the stack is first seeded:
+# every service of the part it replaced is read back stopped, a seed run again reads back
+# the table the core applies to it (the proxy's routes, the dashboard's panels, each
+# curator's quality profiles, the watcher's monitors) as held, the request service's status
+# is asked for through the proxy's TLS port at its household name, the dashboard's page is
+# read for the media server's entry, and the core reads the watcher answering, filled by the
+# substitute, holding monitors and leaving nothing it should cover uncovered.
 #
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
@@ -246,15 +244,6 @@ plugin        = "gatus"
 origin        = "https://github.com/lemonfiber-plugins/gatus"
 revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
 stands_in_for = "uptime-kuma"
-claimed       = true
-
-[[substitute]]
-arm           = "subtitles-fetch"
-capability    = "subtitles.fetch"
-plugin        = "sublarr"
-origin        = "https://github.com/lemonfiber-plugins/sublarr"
-revision      = "09e4c8508ced8b9ac63e955a3fd736c6494d9bf8"
-stands_in_for = "bazarr"
 claimed       = true
 
 [[curator]]

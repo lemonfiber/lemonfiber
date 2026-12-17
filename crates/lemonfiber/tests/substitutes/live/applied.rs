@@ -1,5 +1,5 @@
 //! A part the core applies its own table to, standing in: the proxy, the dashboard, the
-//! quality sync, the outside watcher and the subtitle finder, each put in place once the stack is first seeded,
+//! quality sync and the outside watcher, each put in place once the stack is first seeded,
 //! every service of the part it replaced read back stopped, the table the core applies read
 //! back as applied by a seed again, what the substitute serves from it asked for, and the
 //! run undone.
@@ -56,7 +56,7 @@ enum Serves {
         /// The plugin and its service the page holds an entry named for.
         entry: (&'static str, &'static str),
     },
-    /// Nothing beyond the connections the seed reads back as held.
+    /// Nothing beyond the curators' profiles the seed reads back.
     Held,
     /// What the watcher sees, read by the core over its contract: answering, filled by the
     /// substitute, holding monitors, and nothing it should cover uncovered.
@@ -89,13 +89,6 @@ pub const SHOWN: Part = Part {
 pub const SYNCED: Part = Part {
     forms: &["auto", "library"],
     connection: Connection::EachEnding("'s quality profiles"),
-    serves: Serves::Held,
-};
-
-/// The subtitle finder, proved through every curator the seed tells it to watch held.
-pub const SUBTITLED: Part = Part {
-    forms: &["movies"],
-    connection: Connection::EachEnding(" watched for subtitles"),
     serves: Serves::Held,
 };
 

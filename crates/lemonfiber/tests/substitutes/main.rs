@@ -28,7 +28,7 @@ const SEARCHES: &str = lemonfiber_contract::capabilities::indexer::search::CAPAB
 
 /// The further capabilities an arm proves, each as those [`NAMED`] are proved, none of
 /// whose fillers files media, so an arm proving one names no media type.
-const FURTHER: [&str; 6] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES, SUBTITLES];
+const FURTHER: [&str; 5] = [SOLVES, FRONTS, SHOWS, SYNCS, WATCHES];
 
 /// The capability a proxy fills.
 const FRONTS: &str = lemonfiber_contract::capabilities::proxy::front::CAPABILITY;
@@ -42,16 +42,12 @@ const SYNCS: &str = lemonfiber_contract::capabilities::quality::sync::CAPABILITY
 /// The capability the outside watcher fills.
 const WATCHES: &str = lemonfiber_contract::capabilities::status::watch::CAPABILITY;
 
-/// The capability the subtitle finder fills.
-const SUBTITLES: &str = lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY;
-
 /// The part each capability the core applies a table to is proved through.
-const APPLIED: [(&str, &live::applied::Part); 5] = [
+const APPLIED: [(&str, &live::applied::Part); 4] = [
     (FRONTS, &live::applied::FRONTED),
     (SHOWS, &live::applied::SHOWN),
     (SYNCS, &live::applied::SYNCED),
     (WATCHES, &live::applied::WATCHED),
-    (SUBTITLES, &live::applied::SUBTITLED),
 ];
 
 /// The further capabilities an arm proves through its household's request carried to a
