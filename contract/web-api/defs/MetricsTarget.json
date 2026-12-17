@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One service in the stack, as the metrics pipeline holds it.",
+  "type": "object",
+  "properties": {
+    "dropped": {
+      "description": "How many series past the most a target keeps its scrapes read today, dropped.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "last_scrape": {
+      "description": "When it was last scraped; absent where it never has been or declares no exporter.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "missing": {
+      "description": "Each series it declares that its last scrape did not hold.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service, by its id.",
+      "type": "string"
+    },
+    "state": {
+      "description": "Whether it answered its last scrape, or declares no exporter.",
+      "$ref": "TargetState.json"
+    },
+    "why": {
+      "description": "Why its last scrape failed, where it did.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "service",
+    "state",
+    "dropped"
+  ]
+}

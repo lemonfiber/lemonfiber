@@ -376,6 +376,14 @@
     "file": false
   },
   {
+    "path": "/api/metrics",
+    "parameters": [],
+    "kinds": [
+      "metrics"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/watched",
     "parameters": [
       {

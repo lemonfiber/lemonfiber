@@ -305,6 +305,12 @@
         "why": "What was played on the media server, a file a day: each play under the member whose account it played under, unless members' history is off, and each day's totals, which name nobody. It goes once it is older than the days playback statistics are kept, and the recorder hands none of it to any service."
       },
       {
+        "at": "/srv/lemonfiber/metrics",
+        "secret": false,
+        "what": "the stack's metrics",
+        "why": "What each exporter the stack declares answered, a directory a target holding a file a day, and why each target's last scrape failed. A day's file goes once it is older than the days metrics are kept, and the scraper hands none of it to any service."
+      },
+      {
         "at": "/srv/lemonfiber/expiring.json",
         "secret": false,
         "what": "how long a request may wait for a decision",

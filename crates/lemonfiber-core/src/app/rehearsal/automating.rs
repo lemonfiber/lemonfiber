@@ -12,6 +12,7 @@ pub(super) const fn described(asked: &Automating) -> Asked {
         Automating::CrossSeed(_) => reports("cross-seed", &[kind::CROSS_SEED]),
         Automating::Announce(_) => reports("announce", &[kind::ANNOUNCE]),
         Automating::PlaybackStats(_) => reports("playback-stats", &[kind::PLAYBACK_STATS]),
+        Automating::Metrics(_) => reports("metrics", &[kind::METRICS]),
         Automating::Watched(_) => reports("viewing-history", &[kind::VIEWING_HISTORY]),
     }
 }

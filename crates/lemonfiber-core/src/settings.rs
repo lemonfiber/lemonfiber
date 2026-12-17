@@ -198,6 +198,12 @@ pub(crate) fn playback_keep_days(ctx: &Ctx) -> u32 {
     counted(ctx, &own::PLAYBACK_KEEP)
 }
 
+/// How many days metrics are kept: the days recorded, or the default where none is or what
+/// is recorded is not one.
+pub(crate) fn metrics_keep_days(ctx: &Ctx) -> u32 {
+    counted(ctx, &own::METRICS_KEEP)
+}
+
 /// Whether each member's viewing history is kept: what is recorded, or on where nothing is
 /// or what is recorded is neither on nor off.
 pub(crate) fn member_history(ctx: &Ctx) -> bool {

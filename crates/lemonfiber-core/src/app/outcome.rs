@@ -160,6 +160,8 @@ outcomes! {
     Announce(crate::model::AnnounceReport) => ANNOUNCE [rehearsed],
     /// Whether the record of viewing works, and what a playback-stats command did with it.
     PlaybackStats(crate::model::PlaybackStatsReport) => PLAYBACK_STATS [rehearsed],
+    /// Where the metrics pipeline stands, and what a metrics command did with it.
+    Metrics(crate::model::MetricsReport) => METRICS [rehearsed],
     /// A member's own viewing history, and what hiding or showing it did.
     ViewingHistory(crate::model::ViewingHistoryReport) => VIEWING_HISTORY [rehearsed],
     /// The household's subtitle languages, by name alone.

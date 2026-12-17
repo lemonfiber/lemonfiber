@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where the metrics pipeline stands, and what a metrics command did with it.",
+  "type": "object",
+  "properties": {
+    "bytes": {
+      "description": "The bytes the store holds.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "hosted": {
+      "description": "Whether this machine runs the scraper.",
+      "type": "boolean"
+    },
+    "keep_days": {
+      "description": "How many days are kept.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "projected_bytes": {
+      "description": "The bytes the store is projected to hold: the bytes a day over the last seven days,\nover the days kept.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "rehearsed": {
+      "description": "Whether this was a rehearsal: a scrape asked for scrapes nothing.",
+      "type": "boolean"
+    },
+    "state": {
+      "description": "Where it stands.",
+      "$ref": "MetricsState.json"
+    },
+    "targets": {
+      "description": "Each service in the stack, scraped or unmonitored.",
+      "type": "array",
+      "items": {
+        "$ref": "MetricsTarget.json"
+      }
+    }
+  },
+  "required": [
+    "state",
+    "hosted",
+    "targets",
+    "keep_days",
+    "bytes",
+    "projected_bytes",
+    "rehearsed"
+  ]
+}

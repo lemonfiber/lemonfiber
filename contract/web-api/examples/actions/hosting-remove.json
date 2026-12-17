@@ -65,6 +65,16 @@
           "standing": "not-hosted"
         },
         {
+          "command": "lemonfiber metrics scrape",
+          "definition": null,
+          "guarantees": "scrapes each exporter the stack declares, and keeps what it reads",
+          "missing": null,
+          "name": "metrics",
+          "output": null,
+          "runs": null,
+          "standing": "not-hosted"
+        },
+        {
           "command": "lemonfiber run recyclarr",
           "definition": null,
           "guarantees": "runs recyclarr at the times its schedule names",

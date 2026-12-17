@@ -24,15 +24,18 @@ pub enum Hostable {
     Boot,
     /// The recorder of what the media server plays.
     Playback,
+    /// The scraper of each exporter the stack declares.
+    Metrics,
 }
 
 /// Every one of them.
-pub const HOSTABLE: [Hostable; 5] = [
+pub const HOSTABLE: [Hostable; 6] = [
     Hostable::Watch,
     Hostable::Expiring,
     Hostable::Upkeep,
     Hostable::Boot,
     Hostable::Playback,
+    Hostable::Metrics,
 ];
 
 impl Hostable {
@@ -45,6 +48,7 @@ impl Hostable {
             Self::Upkeep => "upkeep",
             Self::Boot => "boot",
             Self::Playback => "playback",
+            Self::Metrics => "metrics",
         }
     }
 
@@ -68,6 +72,7 @@ impl Hostable {
                            could not"
             }
             Self::Playback => "records what the media server plays, for playback statistics",
+            Self::Metrics => "scrapes each exporter the stack declares, and keeps what it reads",
         }
     }
 
@@ -94,6 +99,7 @@ impl Hostable {
             Self::Upkeep => vec!["upkeep".to_owned()],
             Self::Boot => vec!["up".to_owned(), "--at-boot".to_owned()],
             Self::Playback => vec!["playback-stats".to_owned(), "record".to_owned()],
+            Self::Metrics => vec!["metrics".to_owned(), "scrape".to_owned()],
         }
     }
 }

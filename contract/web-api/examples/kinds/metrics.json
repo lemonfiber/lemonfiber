@@ -1,0 +1,139 @@
+{
+  "api_version": 1,
+  "data": {
+    "bytes": 0,
+    "hosted": false,
+    "keep_days": 30,
+    "projected_bytes": 0,
+    "rehearsed": true,
+    "state": "unconfigured",
+    "targets": [
+      {
+        "dropped": 0,
+        "service": "audiobookshelf",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "autobrr-adapter",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "bazarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "bindery",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "caddy",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "calibre-web-automated",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "cross-seed-adapter",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "decline",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "door",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "flaresolverr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "gluetun",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "homepage",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "jellyfin",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "lidarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "navidrome",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "nzbhydra2",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "prowlarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "qbittorrent",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "radarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "recyclarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "request-gate",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "sabnzbd",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "seerr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "sonarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
+        "service": "unpackerr",
+        "state": "unmonitored"
+      }
+    ]
+  },
+  "kind": "metrics"
+}

@@ -443,3 +443,29 @@ fn only_a_migration_is_judged_as_one() {
         success()
     );
 }
+
+#[test]
+fn the_metrics_pipeline_succeeds_only_where_it_is_healthy_or_nothing_declares_an_exporter() {
+    use lemonfiber_core::model::{MetricsReport, MetricsState};
+    let report = |state| {
+        Outcome::Metrics(MetricsReport {
+            state,
+            hosted: true,
+            targets: Vec::new(),
+            keep_days: 30,
+            bytes: 0,
+            projected_bytes: 0,
+            rehearsed: false,
+        })
+    };
+    for state in [MetricsState::Healthy, MetricsState::Unconfigured] {
+        assert_eq!(shown(settled(&report(state))), success(), "{state:?}");
+    }
+    for state in [
+        MetricsState::Partial,
+        MetricsState::Stale,
+        MetricsState::UnconfiguredStore,
+    ] {
+        assert_ne!(shown(settled(&report(state))), success(), "{state:?}");
+    }
+}

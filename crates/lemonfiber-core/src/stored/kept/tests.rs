@@ -12,6 +12,7 @@ const LAYOUT: &str = concat!(
     include_str!("../../config/paths/household.rs"),
     include_str!("../../config/paths/machine.rs"),
     include_str!("../../config/paths/notifying.rs"),
+    include_str!("../../config/paths/recorded.rs"),
     include_str!("../../config/paths/wiring.rs")
 );
 

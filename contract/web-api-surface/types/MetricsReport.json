@@ -1,0 +1,47 @@
+{
+  "fields": {
+    "bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "hosted": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "keep_days": {
+      "type": [
+        "integer/uint32"
+      ],
+      "required": true
+    },
+    "projected_bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "state": {
+      "type": [
+        "ref:MetricsState"
+      ],
+      "required": true
+    },
+    "targets": {
+      "type": [
+        "array[ref:MetricsTarget]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
