@@ -62,6 +62,12 @@ fn a_device_key_change_is_reversed_by_name() {
         undone(Kind::DeviceKeyMetadataImported { serial: 92 }),
         Action::KeepMetadata { serial: 92 }
     );
+    assert_eq!(
+        undone(Kind::cleaned("/data/film.mkv")),
+        Action::LeaveCleaned {
+            path: "/data/film.mkv".to_owned()
+        }
+    );
     for kind in [
         Kind::PushEndpointRegistered {
             name: "pixel".to_owned(),

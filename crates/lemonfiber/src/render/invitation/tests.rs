@@ -1,7 +1,8 @@
 use super::invitation;
 use crate::render::fixtures::drawn_under;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::asking::Policy;
-use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
+use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked, StuckReport};
 use lemonfiber_core::ports::service::Unrated;
 
 fn offered(withdrawn: Vec<String>) -> Invitation {
@@ -548,4 +549,15 @@ fn an_offer_that_set_nothing_says_nothing_about_access() {
 
     assert!(!said.contains("They may watch:"), "{said}");
     assert!(!said.contains("What they ask for:"), "{said}");
+}
+
+#[test]
+fn an_invitation_is_said_as_offered_and_any_other_outcome_says_nothing_here() {
+    assert_eq!(
+        super::offered(&Outcome::Invitation(waiting())).text(),
+        invitation(&waiting()).text()
+    );
+    assert!(super::offered(&Outcome::Stuck(StuckReport::default()))
+        .text()
+        .is_empty());
 }

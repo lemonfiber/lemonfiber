@@ -2,6 +2,8 @@ use super::{everything, setting, standing, together, Reversal};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
+mod cleaned;
+
 fn set(operation: &str, key: &str, previous: Option<&str>, current: &str) -> Change {
     Change {
         at: Instant::from_seconds(1),

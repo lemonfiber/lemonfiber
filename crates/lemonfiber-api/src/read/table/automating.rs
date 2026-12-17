@@ -33,6 +33,17 @@ pub const METRICS: &str = "/api/metrics";
 /// A member's own viewing history: each title, when they watched it and how far through.
 pub const WATCHED: &str = "/api/watched";
 
+/// Every read this module answers.
+pub(super) const READS: [&str; 7] = [
+    AUTOMATIONS,
+    CROSS_SEED,
+    ANNOUNCE,
+    PLAYBACK_STATS,
+    CLEANUP,
+    METRICS,
+    WATCHED,
+];
+
 /// What `read`, one of this module's reads, asks for, as `member` where it is theirs.
 pub(super) fn asked(read: &str, member: Option<String>) -> Command {
     Command::Automations(match read {

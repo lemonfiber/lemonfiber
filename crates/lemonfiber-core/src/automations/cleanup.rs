@@ -93,14 +93,11 @@ pub(crate) async fn answered(ctx: &Ctx, action: CleanupAction) -> Result<Outcome
             None => Answered::Kept,
         },
         CleanupAction::Prove => {
-            let came_to = proved(ctx, fillers).await;
-            store::keep_proved(
-                ctx,
-                &Proved {
-                    checked: ctx.stamp().seconds(),
-                    came_to,
-                },
-            )?;
+            let proof = Proved {
+                checked: ctx.stamp().seconds(),
+                came_to: proved(ctx, fillers).await,
+            };
+            store::keep_proved(ctx, &proof)?;
             Answered::Kept
         }
     };

@@ -20,7 +20,11 @@ use crate::model::{Cleaned, CleanupReport, CleanupState};
 use crate::ports::service::{
     CuratedFile, DeletedFile, Deletion, FoundItem, Holds, Item, ItemDetail, Medium,
 };
+use crate::test_support::adapted::Adapted;
 use crate::test_support::{curators, media, requests};
+
+mod applying;
+mod proving;
 
 /// The media server's id of the film played.
 const PLAYED: &str = "m1";
@@ -35,8 +39,7 @@ const TITLE: i64 = 7;
 const FILE: i64 = 70;
 
 /// The curators and the request service, each moved into its plugin.
-const MOVED: [crate::test_support::adapted::Adapted; 3] =
-    [curators::FILM, curators::TELEVISION, requests::REQUESTS];
+const MOVED: [Adapted; 3] = [curators::FILM, curators::TELEVISION, requests::REQUESTS];
 
 /// A machine with nothing installed yet, its settings beside an env file.
 fn machine(name: &str) -> (Scratch, Ctx) {
@@ -57,13 +60,18 @@ fn machine(name: &str) -> (Scratch, Ctx) {
 /// A machine whose media server records playback and whose curators answer their files,
 /// each answering as `http` does, the film played once `ago` days back and finished.
 fn stack(name: &str, http: Arc<Fake>, ago: u64) -> (Scratch, Ctx) {
+    moving(name, http, ago, &MOVED)
+}
+
+/// The same, with only `moved` moved into their plugins and running.
+fn moving(name: &str, http: Arc<Fake>, ago: u64, moved: &[Adapted]) -> (Scratch, Ctx) {
     let (project, ctx) = machine(name);
     let mut ctx = media::reaching(ctx).with_http(http);
-    for one in MOVED {
+    for one in moved {
         one.moved_in(&ctx);
     }
     ctx.seams.engine =
-        Arc::new(crate::test_support::adapted::running(&MOVED).alongside(media::running()));
+        Arc::new(crate::test_support::adapted::running(moved).alongside(media::running()));
     declaring(&ctx);
     played(&ctx, ago);
     (project, ctx)
@@ -160,6 +168,12 @@ fn holding(size: u64, deleted: Deletion) -> Arc<Fake> {
 
 /// The same, the media server answering `title` when asked which title a play was of.
 fn serving(size: u64, deleted: Deletion, title: Answer) -> Arc<Fake> {
+    answering_first(vec![(media::serve("title"), title)], size, deleted)
+}
+
+/// The same, each of `first` answering its route ahead of what the stack holding the film
+/// answers.
+fn answering_first(first: Vec<(&'static str, Answer)>, size: u64, deleted: Deletion) -> Arc<Fake> {
     let found = vec![FoundItem {
         id: TITLE,
         title: "The Matrix".to_owned(),
@@ -178,15 +192,20 @@ fn serving(size: u64, deleted: Deletion, title: Answer) -> Arc<Fake> {
         id: FILE,
         came_to: deleted,
     }];
-    Fake::by_path(vec![
+    let mut routes = first;
+    routes.extend([
         ready(),
-        (media::serve("title"), title),
+        (
+            media::serve("title"),
+            answered(&serde_json::json!(detail())),
+        ),
         curators::answering(curators::FILM, "library", &found),
         curators::answering(curators::FILM, "files", &files),
         curators::answering(curators::FILM, "delete_files", &gone),
         curators::answering(curators::TELEVISION, "library", &Vec::<FoundItem>::new()),
         requests::answering("requests", &Vec::<serde_json::Value>::new()),
-    ])
+    ]);
+    Fake::by_path(routes)
 }
 
 /// Record `value` for the setting `name` on `ctx`'s machine.

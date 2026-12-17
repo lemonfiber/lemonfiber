@@ -33,9 +33,8 @@ mod automating;
 mod naming;
 mod wanted;
 
-pub use automating::{
-    ANNOUNCE, AUTOMATIONS, CLEANUP, CROSS_SEED, METRICS, PLAYBACK_STATS, WATCHED,
-};
+pub use automating::{ANNOUNCE, AUTOMATIONS, CLEANUP, CROSS_SEED, METRICS};
+pub use automating::{PLAYBACK_STATS, WATCHED};
 pub(crate) use naming::{askable, THE_STACK, THIS_BINARY};
 use naming::{
     askable_kinds, channels, diagnosing, following, guide, household, moving, narrowed, part_way,
@@ -488,9 +487,7 @@ pub fn named(read: &str, given: Wanted) -> Result<Command, Refusal> {
         NEWS => Ok(Command::News),
         TRACE => following(term, season.as_deref()),
         STUCK => Ok(Command::Stuck),
-        AUTOMATIONS | CROSS_SEED | ANNOUNCE | PLAYBACK_STATS | CLEANUP | METRICS | WATCHED => {
-            Ok(automating::asked(read, member))
-        }
+        _ if automating::READS.contains(&read) => Ok(automating::asked(read, member)),
         SUBTITLES => Ok(Command::Subtitles(SubtitlesAction::Show)),
         SUBTITLE_LANGUAGES => Ok(Command::Subtitles(SubtitlesAction::Languages)),
         BOOT => Ok(Command::Boot),

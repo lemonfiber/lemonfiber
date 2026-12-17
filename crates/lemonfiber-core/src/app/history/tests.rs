@@ -239,6 +239,15 @@ fn a_stuck_download_dropped_reads_as_its_title() {
     );
 }
 
+/// A file library cleanup deleted reads by where it was.
+#[test]
+fn a_file_cleaned_out_reads_as_where_it_was() {
+    assert_eq!(
+        did(&crate::journal::Kind::cleaned("/data/film.mkv")),
+        "cleaned /data/film.mkv out of the library"
+    );
+}
+
 #[test]
 fn an_ask_sent_to_a_curator_reads_as_what_it_asked_for_and_whether_undoing_reaches_it() {
     let asked = |whole| crate::journal::Kind::Asked {

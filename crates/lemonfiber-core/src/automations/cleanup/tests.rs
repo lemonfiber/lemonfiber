@@ -158,6 +158,20 @@ fn a_file_holding_several_episodes_is_a_candidate_only_where_each_was_played() {
 }
 
 #[test]
+fn the_plan_holds_its_titles_by_curator_whatever_order_the_curators_answered_in() {
+    let plays = [
+        played(Kind::Movies, FILM, None, 200),
+        played(Kind::Tv, SERIES, Some(episode(1)), 200),
+        played(Kind::Tv, SERIES, Some(episode(2)), 200),
+    ];
+    assert_eq!(
+        weigh(&plays, &[], &[], &[series(), film()]),
+        weigh(&plays, &[], &[], &[film(), series()])
+    );
+    assert_eq!(weigh(&plays, &[], &[], &[series(), film()]), [70, 31]);
+}
+
+#[test]
 fn a_series_is_judged_file_by_file_so_a_recent_episode_keeps_only_its_own_file() {
     let plays = [
         played(Kind::Tv, SERIES, Some(episode(1)), 200),

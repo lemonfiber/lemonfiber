@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use futures_util::future::OptionFuture;
 use futures_util::stream::{self, StreamExt};
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::media::serve;
@@ -43,19 +44,16 @@ pub(super) struct Gap {
 
 impl Gap {
     /// What answered short, saying `why`.
-    fn short(why: impl Into<String>) -> Self {
+    const fn short(why: String) -> Self {
         Self {
-            why: why.into(),
+            why,
             unasked: false,
         }
     }
 
     /// What could not be asked, saying `why`.
-    fn unasked(why: impl Into<String>) -> Self {
-        Self {
-            why: why.into(),
-            unasked: true,
-        }
+    const fn unasked(why: String) -> Self {
+        Self { why, unasked: true }
     }
 }
 
@@ -87,7 +85,7 @@ pub(super) fn runs(fillers: &Fillers) -> bool {
 /// Everything cleanup weighs, read now, or why it cannot choose.
 pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
     if !crate::settings::member_history(ctx) {
-        return Err(Gap::short(HISTORY_OFF));
+        return Err(Gap::short(HISTORY_OFF.to_owned()));
     }
     let proof = super::super::playback::proof(ctx);
     if proof.state != crate::model::ProofState::Working {
@@ -99,11 +97,13 @@ pub(super) async fn read(ctx: &Ctx, fillers: &Fillers) -> Result<Read, Gap> {
     let plays =
         super::super::playback::plays(ctx).map_err(|_| Gap::unasked(UNREADABLE.to_owned()))?;
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
-    let server = match &manifest {
-        Some(manifest) => crate::app::targets::serving(ctx, manifest).await,
-        None => None,
-    }
-    .ok_or_else(|| Gap::unasked(SERVER_SILENT))?;
+    let serving = manifest
+        .as_ref()
+        .map(|manifest| crate::app::targets::serving(ctx, manifest));
+    let server = OptionFuture::from(serving)
+        .await
+        .flatten()
+        .ok_or_else(|| Gap::unasked(SERVER_SILENT.to_owned()))?;
     let (played, unplaced) = placed(server, plays).await?;
     let asked = asked(ctx, fillers).await?;
     let (held, curators) = held(ctx, fillers, &played).await;
@@ -147,7 +147,10 @@ async fn placed(
         .await;
     let mut places = BTreeMap::new();
     for (id, answer) in answers {
-        places.insert(id, answer.map_err(|_| Gap::unasked(SERVER_SILENT))?);
+        places.insert(
+            id,
+            answer.map_err(|_| Gap::unasked(SERVER_SILENT.to_owned()))?,
+        );
     }
     let mut played = Vec::new();
     let mut unplaced = Vec::new();
@@ -210,7 +213,7 @@ async fn asked(ctx: &Ctx, fillers: &Fillers) -> Result<Vec<Asked>, Gap> {
     }
     let access = crate::app::targets::requests_from(ctx, fillers)
         .await
-        .ok_or_else(|| Gap::unasked(REQUESTS_SILENT))?;
+        .ok_or_else(|| Gap::unasked(REQUESTS_SILENT.to_owned()))?;
     let requests = access
         .requests
         .requests()
@@ -312,3 +315,6 @@ fn curator_gap(name: &str, failure: &Failure) -> Gap {
         _ => Gap::unasked(format!("{name} did not answer: {failure}")),
     }
 }
+
+#[cfg(test)]
+mod tests;

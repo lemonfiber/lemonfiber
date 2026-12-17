@@ -662,3 +662,16 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
     assert_eq!(undone(true), "granted SONARR_API_KEY to komga again");
     assert_eq!(undone(false), "ended komga's grant of SONARR_API_KEY");
 }
+
+#[test]
+fn a_file_cleaned_out_is_said_left_as_it_is() {
+    assert_eq!(
+        super::super::undone(&Undo {
+            target: "radarr".to_owned(),
+            action: Action::LeaveCleaned {
+                path: "/data/film.mkv".to_owned(),
+            },
+        }),
+        "left /data/film.mkv cleaned out of the library"
+    );
+}
