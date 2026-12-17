@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/metrics",
+    "body": false,
+    "kinds": [
+      "metrics"
+    ]
+  }
+]

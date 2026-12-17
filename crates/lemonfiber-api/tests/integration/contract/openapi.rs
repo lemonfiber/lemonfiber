@@ -119,7 +119,10 @@ fn a_file_the_index_names_that_cannot_be_read_is_refused_by_name() {
 fn a_route_listed_by_no_method_is_refused() {
     let mut files = fresh();
     let route = json!({ "path": "/api/keys/{name}", "body": true, "kinds": [] });
-    files.insert("routes.json".to_owned(), json!([route]).to_string());
+    files.insert(
+        "routes/keys-name.json".to_owned(),
+        json!([route]).to_string(),
+    );
     let faults = rendered(&files).err().unwrap_or_default();
     assert_eq!(
         faults,

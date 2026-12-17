@@ -1,0 +1,18 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/keys",
+    "body": false,
+    "kinds": [
+      "keys"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/keys",
+    "body": true,
+    "kinds": [
+      "minted-key"
+    ]
+  }
+]

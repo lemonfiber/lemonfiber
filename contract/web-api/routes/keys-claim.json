@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/keys/claim",
+    "body": true,
+    "kinds": [
+      "minted-key"
+    ]
+  }
+]
