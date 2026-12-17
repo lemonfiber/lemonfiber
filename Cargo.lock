@@ -1852,6 +1852,7 @@ dependencies = [
  "lemonfiber-error",
  "lemonfiber-fixtures",
  "lemonfiber-manifest",
+ "lemonfiber-metrics",
  "lemonfiber-outward",
  "lemonfiber-platform",
  "lemonfiber-plugin",

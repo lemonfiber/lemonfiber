@@ -83,8 +83,17 @@ pub(crate) const PLAYBACK: Job = Job {
     grace_s: 60,
 };
 
+/// The scraper of each exporter the stack declares, which checks in at each wake every 30
+/// seconds.
+pub(crate) const METRICS: Job = Job {
+    hosted: Hostable::Metrics,
+    id: "metrics",
+    every_s: 30,
+    grace_s: 60,
+};
+
 /// Every job that checks in.
-pub(crate) const JOBS: [Job; 4] = [GUARD, EXPIRING, UPKEEP, PLAYBACK];
+pub(crate) const JOBS: [Job; 5] = [GUARD, EXPIRING, UPKEEP, PLAYBACK, METRICS];
 
 /// One monitor the watcher should hold.
 #[derive(Debug, Clone, PartialEq, Eq)]

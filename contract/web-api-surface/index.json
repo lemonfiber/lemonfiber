@@ -56,6 +56,7 @@
     "log": "ref:LogLine",
     "logs": "ref:LogsReport",
     "logs-exported": "ref:LogsExported",
+    "metrics": "ref:MetricsReport",
     "migration": "ref:MigrationReport",
     "minted-key": "ref:MintedKey",
     "music": "ref:MusicReport",

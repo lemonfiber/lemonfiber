@@ -14,6 +14,8 @@ pub enum Automating {
     PlaybackStats(super::PlaybackStatsAction),
     /// Show library cleanup, draw a plan, apply one, or prove it.
     Cleanup(super::CleanupAction),
+    /// Show where the metrics pipeline stands, or scrape.
+    Metrics(super::MetricsAction),
     /// A member's own viewing history, read or hidden.
     Watched(WatchedAction),
 }

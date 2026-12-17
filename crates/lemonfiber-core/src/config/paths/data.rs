@@ -1,6 +1,6 @@
 //! Where what lives beneath the data directory is kept: the materialised stack, a hosted
-//! command's words, the storage check's baseline, each service's configuration, the record
-//! of viewing, library cleanup's plans, the backups and the copy running now.
+//! command's words, the storage check's baseline, each service's configuration, library
+//! cleanup's plans, the backups and the copy running now.
 
 use std::path::PathBuf;
 
@@ -36,13 +36,6 @@ impl Paths {
     #[must_use]
     pub fn service_config(&self) -> PathBuf {
         self.data.join("config")
-    }
-
-    /// Where the record of viewing is kept: a file a day, and what the recorder keeps of
-    /// itself.
-    #[must_use]
-    pub fn playback(&self) -> PathBuf {
-        self.data.join("playback")
     }
 
     /// Where library cleanup keeps the plans drawn, what the last apply came to and its

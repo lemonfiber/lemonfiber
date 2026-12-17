@@ -458,6 +458,7 @@ mod household;
 mod machine;
 mod notifying;
 mod plugins;
+mod recorded;
 mod wiring;
 
 #[cfg(test)]

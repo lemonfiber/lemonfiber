@@ -271,6 +271,8 @@ kinds! {
     PLAYBACK_STATS = "playback-stats",
     /// Where library cleanup stands, and what a cleanup command did.
     CLEANUP = "cleanup",
+    /// Where the metrics pipeline stands, and what a metrics command did with it.
+    METRICS = "metrics",
     /// A member's own viewing history, and what hiding or showing it did.
     VIEWING_HISTORY = "viewing-history",
     /// Each automation the stack runs, with whether it works.

@@ -546,3 +546,18 @@ fn each_cleanup_command_reaches_the_core_as_its_action_with_the_plan_it_confirms
         );
     }
 }
+
+#[test]
+fn each_metrics_command_reaches_the_core_as_its_action() {
+    use lemonfiber::cli::{Beside, MetricsCommand};
+    use lemonfiber_core::app::MetricsAction;
+    for (asked, action) in [
+        (MetricsCommand::Show, MetricsAction::Show),
+        (MetricsCommand::Scrape, MetricsAction::Scrape),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::Metrics(asked)),
+            Command::Automations(Automating::Metrics(action))
+        );
+    }
+}

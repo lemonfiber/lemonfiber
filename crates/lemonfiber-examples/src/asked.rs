@@ -69,6 +69,7 @@ const AUTOMATIONS: [&str; 4] = [
     "/api/announce",
     "/api/playback-stats",
     "/api/cleanup",
+    "/api/metrics",
 ];
 
 /// The reads about the household, each as it is asked.

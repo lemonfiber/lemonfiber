@@ -32,6 +32,7 @@ Commands:
   announce        Show announce-driven grabbing, read its filters again, replay a line, or prove its wiring
   playback-stats  Show whether the record of viewing works, ask for a backfill, prove it, or record
   cleanup         Show library cleanup, draw a plan, apply one, or prove it
+  metrics         Show where the metrics pipeline stands, or scrape
   doctor          Run the checks that prove the stack is doing what it should
   plugin          Install, update, remove and prove plugins, and read what one may declare
   watch           Guard the data location while forms run, stopping them if it disappears
@@ -139,6 +140,7 @@ Options:
 - [`lemonfiber announce`](commands/announce.md)
 - [`lemonfiber playback-stats`](commands/playback-stats.md)
 - [`lemonfiber cleanup`](commands/cleanup.md)
+- [`lemonfiber metrics`](commands/metrics.md)
 - [`lemonfiber doctor`](commands/doctor.md)
 - [`lemonfiber plugin`](commands/plugin.md)
 - [`lemonfiber watch`](commands/watch.md)

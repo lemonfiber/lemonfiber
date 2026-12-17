@@ -1,6 +1,6 @@
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
-    WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
+    PlaybackStatsAction, WatchedAction,
 };
 use lemonfiber_core::keys::Scope;
 
@@ -19,6 +19,7 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
         Command::Automations(Automating::Announce(AnnounceAction::Show)),
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Show)),
         Command::Automations(Automating::Cleanup(CleanupAction::Show)),
+        Command::Automations(Automating::Metrics(MetricsAction::Show)),
     ];
     let acts = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
@@ -38,6 +39,7 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
             id: "a".repeat(64),
         })),
         Command::Automations(Automating::Cleanup(CleanupAction::Prove)),
+        Command::Automations(Automating::Metrics(MetricsAction::Scrape)),
     ];
     for read in &reads {
         for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {

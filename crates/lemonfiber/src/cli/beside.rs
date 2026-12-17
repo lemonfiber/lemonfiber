@@ -24,6 +24,9 @@ pub enum Beside {
     /// Show library cleanup, draw a plan, apply one, or prove it.
     #[command(subcommand)]
     Cleanup(CleanupCommand),
+    /// Show where the metrics pipeline stands, or scrape.
+    #[command(subcommand)]
+    Metrics(MetricsCommand),
 }
 
 /// What to do with library cleanup.
@@ -44,6 +47,18 @@ pub enum CleanupCommand {
     /// Prove cleanup: the record of playback, the media server, the request service and
     /// every curator read.
     Prove,
+}
+
+/// What to do with the metrics pipeline.
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum MetricsCommand {
+    /// Show where the metrics pipeline stands: each service scraped or unmonitored, whether
+    /// it answered its last scrape, each series it declares that is missing, the days kept,
+    /// the bytes held and the projected growth.
+    Show,
+    /// Scrape every exporter the stack declares every 30 seconds for as long as it runs,
+    /// keeping what it reads; what `hosting install metrics` keeps running.
+    Scrape,
 }
 
 /// What to do with playback statistics.

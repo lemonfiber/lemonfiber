@@ -162,6 +162,8 @@ outcomes! {
     PlaybackStats(crate::model::PlaybackStatsReport) => PLAYBACK_STATS [rehearsed],
     /// Where library cleanup stands, and what a cleanup command did.
     Cleanup(Box<crate::model::CleanupReport>) => CLEANUP [rehearsed],
+    /// Where the metrics pipeline stands, and what a metrics command did with it.
+    Metrics(crate::model::MetricsReport) => METRICS [rehearsed],
     /// A member's own viewing history, and what hiding or showing it did.
     ViewingHistory(crate::model::ViewingHistoryReport) => VIEWING_HISTORY [rehearsed],
     /// The household's subtitle languages, by name alone.

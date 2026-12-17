@@ -228,3 +228,95 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
         assert!(text.contains(line), "{line}: {text}");
     }
 }
+
+/// The metrics pipeline partial: one exporter up missing a series and dropping some, one
+/// down saying why, one service unmonitored, the scraper unhosted.
+fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::model::MetricsReport {
+    use lemonfiber_core::instant::Instant;
+    use lemonfiber_core::model::{MetricsReport, MetricsTarget, TargetState};
+    let target = |service: &str, state| MetricsTarget {
+        service: service.to_owned(),
+        state,
+        last_scrape: Some(Instant::from_seconds(0)),
+        why: None,
+        missing: Vec::new(),
+        dropped: 0,
+    };
+    MetricsReport {
+        state,
+        hosted: false,
+        targets: vec![
+            MetricsTarget {
+                why: Some("its exporter answered 500".to_owned()),
+                ..target("radarr-exporter", TargetState::Down)
+            },
+            MetricsTarget {
+                last_scrape: None,
+                ..target("plain-down", TargetState::Down)
+            },
+            MetricsTarget {
+                missing: vec!["sonarr_gone".to_owned(), "sonarr_lost".to_owned()],
+                dropped: 3,
+                ..target("sonarr-exporter", TargetState::Up)
+            },
+            MetricsTarget {
+                last_scrape: None,
+                ..target("sonarr", TargetState::Unmonitored)
+            },
+        ],
+        keep_days: 30,
+        bytes: 2_048,
+        projected_bytes: 61_440,
+        rehearsed: false,
+    }
+}
+
+#[test]
+fn the_metrics_pipeline_says_each_target_what_is_missing_and_what_to_do() {
+    use lemonfiber_core::model::MetricsState;
+    let said = beside(&Outcome::Metrics(metering(MetricsState::Partial))).text();
+    for line in [
+        "Metrics are partial.",
+        "The scraper is not hosted, so nothing is scraped: run `lemonfiber hosting install metrics`.",
+        &format!("  radarr-exporter: down, last scraped {}", moment(0)),
+        "    its exporter answered 500",
+        "`lemonfiber logs radarr-exporter`",
+        "  plain-down: down, never scraped",
+        &format!("  sonarr-exporter: up, last scraped {}", moment(0)),
+        "    missing sonarr_gone, sonarr_lost:",
+        "    3 series past the most a target keeps were dropped today",
+        "  sonarr: unmonitored, it declares no exporter",
+        "The store holds 2.0 KiB, and 60.0 KiB over the 30 days kept",
+    ] {
+        assert!(said.contains(line), "{line} in {said}");
+    }
+    assert_eq!(
+        beside(&Outcome::Metrics(metering(MetricsState::Unconfigured))).text(),
+        "Metrics are not scraped: no service in this stack declares an exporter."
+    );
+}
+
+#[test]
+fn the_metrics_pipeline_says_each_state_and_that_a_rehearsal_kept_nothing() {
+    use lemonfiber_core::model::MetricsState;
+    for (state, said) in [
+        (MetricsState::Healthy, "Metrics are healthy."),
+        (
+            MetricsState::Stale,
+            "Metrics are stale: no sample is newer than two scrape intervals.",
+        ),
+        (MetricsState::UnconfiguredStore, "cannot be written"),
+    ] {
+        let text = beside(&Outcome::Metrics(metering(state))).text();
+        assert!(text.contains(said), "{said} in {text}");
+    }
+    let mut hosted = metering(MetricsState::Healthy);
+    hosted.hosted = true;
+    hosted.rehearsed = true;
+    let text = beside(&Outcome::Metrics(hosted)).text();
+    assert!(
+        text.starts_with("Rehearsal: nothing was scraped or kept."),
+        "{text}"
+    );
+    assert!(!text.contains("not hosted"), "{text}");
+}

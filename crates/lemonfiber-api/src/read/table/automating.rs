@@ -1,10 +1,10 @@
 //! The reads of the automations a stack runs beside its services: each one with its
-//! proof, cross-seeding, announce-driven grabbing and playback statistics each read whole,
-//! and a member's own viewing history.
+//! proof, cross-seeding, announce-driven grabbing, playback statistics, library cleanup and
+//! the metrics pipeline each read whole, and a member's own viewing history.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
-    WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
+    PlaybackStatsAction, WatchedAction,
 };
 
 /// Each automation the stack runs beside its services, with whether it works.
@@ -26,6 +26,10 @@ pub const PLAYBACK_STATS: &str = "/api/playback-stats";
 /// space, rule and evidence, and what the last apply came to, naming nobody.
 pub const CLEANUP: &str = "/api/cleanup";
 
+/// The metrics pipeline: where it stands, each service scraped or unmonitored, each series
+/// missing, the days kept, the bytes held and the projected growth.
+pub const METRICS: &str = "/api/metrics";
+
 /// A member's own viewing history: each title, when they watched it and how far through.
 pub const WATCHED: &str = "/api/watched";
 
@@ -36,6 +40,7 @@ pub(super) fn asked(read: &str, member: Option<String>) -> Command {
         ANNOUNCE => Automating::Announce(AnnounceAction::Show),
         PLAYBACK_STATS => Automating::PlaybackStats(PlaybackStatsAction::Show),
         CLEANUP => Automating::Cleanup(CleanupAction::Show),
+        METRICS => Automating::Metrics(MetricsAction::Show),
         WATCHED => Automating::Watched(WatchedAction::Show {
             member: member.unwrap_or_default(),
         }),

@@ -6,7 +6,7 @@ use crate::app::{authoring, plugins, Automating, Command, Surfacing};
 use crate::model::kind::{self, Kind};
 
 /// Each read of what runs beside the stack, and the kind it answers with.
-fn automating() -> [(Command, Kind); 5] {
+fn automating() -> [(Command, Kind); 6] {
     [
         (Command::Watcher, kind::WATCHER),
         (Command::Automations(Automating::List), kind::AUTOMATIONS),
@@ -23,6 +23,10 @@ fn automating() -> [(Command, Kind); 5] {
                 crate::app::PlaybackStatsAction::Show,
             )),
             kind::PLAYBACK_STATS,
+        ),
+        (
+            Command::Automations(Automating::Metrics(crate::app::MetricsAction::Show)),
+            kind::METRICS,
         ),
     ]
 }

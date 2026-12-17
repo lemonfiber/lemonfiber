@@ -210,6 +210,12 @@ pub(crate) fn cleanup_held(ctx: &Ctx) -> bool {
     recorded::Recorded::of(ctx).value(own::CLEANUP) == Some(own::CLEANUP_HELD)
 }
 
+/// How many days metrics are kept: the days recorded, or the default where none is or what
+/// is recorded is not one.
+pub(crate) fn metrics_keep_days(ctx: &Ctx) -> u32 {
+    counted(ctx, &own::METRICS_KEEP)
+}
+
 /// Whether each member's viewing history is kept: what is recorded, or on where nothing is
 /// or what is recorded is neither on nor off.
 pub(crate) fn member_history(ctx: &Ctx) -> bool {

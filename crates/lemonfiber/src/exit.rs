@@ -24,7 +24,9 @@ pub(crate) use reports::{repairing, reset_exit, seed_exit, upgrade_exit};
 
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::doctor::Overall;
-use lemonfiber_core::model::{Disposition, HandoffState, MusicReport, Triggered, WiringReport};
+use lemonfiber_core::model::{
+    Disposition, HandoffState, MetricsState, MusicReport, Triggered, WiringReport,
+};
 use lemonfiber_error::codes::{leaves, Leaves};
 use lemonfiber_error::Problem;
 
@@ -290,6 +292,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Restore(_) | Outcome::Copying(_) => copied(outcome),
         Outcome::Automations(_) | Outcome::CrossSeed(_) | Outcome::Announce(_) => automated(outcome),
         Outcome::PlaybackStats(_) | Outcome::ViewingHistory(_) => recorded(outcome),
+        Outcome::Metrics(report) => metered(report.state),
         Outcome::Update(report) => moving(report),
         Outcome::Lifecycle(report) => lifecycle(report),
         Outcome::Wizard(report) => setting_up(report),
@@ -407,6 +410,15 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Cleanup(_)
         | Outcome::Bundle(_) => ExitCode::SUCCESS,
     }
+}
+
+/// Success where the metrics pipeline is healthy or nothing in the stack declares an
+/// exporter, and a failure while it is partial, stale or cannot keep what it scrapes.
+fn metered(state: MetricsState) -> ExitCode {
+    held(matches!(
+        state,
+        MetricsState::Healthy | MetricsState::Unconfigured
+    ))
 }
 
 /// Success where what an author's checks hold to held, and a failure where it did not.

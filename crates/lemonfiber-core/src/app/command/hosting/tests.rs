@@ -37,6 +37,10 @@ fn the_guard_is_started_against_forms_and_the_others_are_not() {
         Hostable::Upkeep.arguments(&["tv".to_owned()]),
         vec!["upkeep".to_owned()]
     );
+    assert_eq!(
+        Hostable::Metrics.arguments(&["tv".to_owned()]),
+        vec!["metrics".to_owned(), "scrape".to_owned()]
+    );
 }
 
 #[test]

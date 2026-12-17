@@ -8,6 +8,7 @@ use crate::render::Lines;
 
 mod automating;
 mod cleanup;
+mod metrics;
 mod playback;
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,7 @@ pub(in crate::render) fn beside(outcome: &Outcome) -> Lines {
         Outcome::Announce(report) => automating::announce(report),
         Outcome::PlaybackStats(report) => playback::playback_stats(report),
         Outcome::Cleanup(report) => cleanup::cleanup(report),
+        Outcome::Metrics(report) => metrics::metrics(report),
         _ => Lines::default(),
     }
 }
