@@ -154,7 +154,7 @@ pub(crate) async fn rendering_seeded(
 /// Where the stack or the record of what is installed cannot be read, or the proof cannot
 /// be kept.
 async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let checked = ctx.stamp().seconds();
+    let checked = ctx.seconds();
     let Some(store) = store::at(ctx) else {
         return Ok(());
     };

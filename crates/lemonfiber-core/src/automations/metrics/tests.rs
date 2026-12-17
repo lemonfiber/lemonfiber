@@ -17,6 +17,8 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::{a_placed, an_installed, Reporting};
 use crate::topology::{Placed, Topology};
 
+mod drawing;
+mod provisioning;
 mod querying;
 mod storing;
 
@@ -362,7 +364,8 @@ fn a_target_is_up_where_its_last_scrape_answered_and_names_what_it_misses() {
 }
 
 #[test]
-fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
+fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh_and_its_dashboards_draw(
+) {
     let now = Instant::from_seconds(10_000);
     let one = |state, missing: &[&str], last: Option<u64>| MetricsTarget {
         service: SONARR.to_owned(),
@@ -377,17 +380,25 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
         unmonitored: Vec::new(),
     };
     let fresh = Some(10_000 - 60);
-    for (targets, listed, writable, expected) in [
-        (Targets::default(), vec![], true, MetricsState::Unconfigured),
+    for (targets, listed, writable, whole, expected) in [
+        (
+            Targets::default(),
+            vec![],
+            true,
+            true,
+            MetricsState::Unconfigured,
+        ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &[], fresh)],
             false,
+            true,
             MetricsState::UnconfiguredStore,
         ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &[], Some(10_000 - 61))],
+            true,
             true,
             MetricsState::Stale,
         ),
@@ -395,11 +406,13 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
             scraped.clone(),
             vec![one(TargetState::Down, &[], fresh)],
             true,
+            true,
             MetricsState::Partial,
         ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &["gone"], fresh)],
+            true,
             true,
             MetricsState::Partial,
         ),
@@ -407,10 +420,18 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
             scraped.clone(),
             vec![one(TargetState::Up, &[], fresh)],
             true,
+            false,
+            MetricsState::Partial,
+        ),
+        (
+            scraped.clone(),
+            vec![one(TargetState::Up, &[], fresh)],
+            true,
+            true,
             MetricsState::Healthy,
         ),
     ] {
-        assert_eq!(state(&targets, &listed, writable, now), expected);
+        assert_eq!(state(&targets, &listed, writable, whole, now), expected);
     }
 }
 

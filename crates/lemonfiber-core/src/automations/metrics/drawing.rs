@@ -65,8 +65,7 @@ pub(super) async fn drawn(
             })?,
     };
     let step = range.div_ceil(MOST_POINTS - 1);
-    let now = u64::try_from(super::milliseconds(ctx.seams.clock.now()) / 1000).unwrap_or(0);
-    let end = now - now % step;
+    let end = u64::try_from(super::milliseconds(ctx.seams.clock.now()) / 1000).unwrap_or(0);
     let start = end.saturating_sub(range);
     let read = Kept {
         store: super::store::at(ctx),
