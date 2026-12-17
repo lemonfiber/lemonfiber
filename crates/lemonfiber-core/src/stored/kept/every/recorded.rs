@@ -224,6 +224,14 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::metrics,
     },
     Entry {
+        accessor: "metrics_renderer",
+        what: "what the metrics renderer reads the metrics with",
+        why: "The digest of the renderer's key, so a query of the metrics is answered only to \
+              the renderer without the key itself being kept.",
+        secret: false,
+        at: Paths::metrics_renderer,
+    },
+    Entry {
         accessor: "expiring",
         what: "how long a request may wait for a decision",
         why: "What the household agreed about requests nobody rules on: how long one waits \

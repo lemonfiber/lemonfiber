@@ -251,3 +251,14 @@ fn label_replace_and_label_join_rewrite_labels() {
         ["invalid destination label name in label_join(): "]
     );
 }
+
+#[test]
+fn a_function_the_evaluator_does_not_know_is_refused_naming_it() {
+    let refused = crate::query::functions::per_step("nonesuch", &[])
+        .err()
+        .map(|refused| refused.message);
+    assert_eq!(
+        refused.as_deref(),
+        Some("function \"nonesuch\" is not evaluated")
+    );
+}

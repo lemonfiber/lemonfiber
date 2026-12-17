@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use promql_parser::parser::value::ValueType;
 use promql_parser::parser::{Call, Expr};
 
 use super::binary::{scalar_of as scalar, side};
@@ -49,13 +48,7 @@ pub(crate) fn evaluate(evaluator: &Evaluator<'_, '_>, call: &Call) -> Result<Val
     }
     let inputs = args
         .iter()
-        .map(|arg| {
-            if arg.value_type() == ValueType::String {
-                Ok(Vec::new())
-            } else {
-                evaluator.series(arg)
-            }
-        })
+        .map(|arg| evaluator.series(arg))
         .collect::<Result<Vec<_>, _>>()?;
     let answer = per_step(name, &args)?;
     evaluator
@@ -64,7 +57,7 @@ pub(crate) fn evaluate(evaluator: &Evaluator<'_, '_>, call: &Call) -> Result<Val
 }
 
 /// `expr` with the parentheses around it taken off.
-fn unwrapped(mut expr: &Expr) -> &Expr {
+pub(super) fn unwrapped(mut expr: &Expr) -> &Expr {
     while let Expr::Paren(paren) = expr {
         expr = &paren.expr;
     }
@@ -124,7 +117,7 @@ fn unary(name: &str) -> Option<fn(f64) -> f64> {
     })
 }
 
-fn per_step<'f>(name: &'f str, args: &'f [&'f Expr]) -> Result<Answer<'f>, Refused> {
+pub(super) fn per_step<'f>(name: &'f str, args: &'f [&'f Expr]) -> Result<Answer<'f>, Refused> {
     if let Some(f) = unary(name) {
         return Ok(mapped(f));
     }
@@ -307,11 +300,11 @@ fn anchored(pattern: &str) -> Result<regex::Regex, Refused> {
     })
 }
 
-fn text(expr: &Expr) -> &str {
-    match expr {
-        Expr::StringLiteral(text) => &text.val,
-        _ => "",
-    }
+pub(super) fn text(expr: &Expr) -> &str {
+    let Expr::StringLiteral(text) = expr else {
+        return "";
+    };
+    &text.val
 }
 
 fn argument<'e>(args: &[&'e Expr], index: usize) -> &'e str {

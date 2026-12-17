@@ -127,3 +127,7 @@ path = "fuzz_targets/metrics_query.rs"
 test = false
 doc = false
 bench = false
+
+# The workspace's patched promql-parser: vendor/promql-parser/README.md.
+[patch.crates-io]
+promql-parser = { path = "../vendor/promql-parser" }

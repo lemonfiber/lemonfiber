@@ -440,6 +440,9 @@ release-workflow:
 # crate it belongs to, run by `just contract`, `just reference` and `just codes` to
 # rewrite an artefact. The function is under the gate; the redirection is not.
 #
+# vendor/promql-parser is a fourth kind: a published crate, not this workspace's code,
+# patched only as its README lists and tested by its own suite where it is published.
+#
 # Per-item exclusion would need #[coverage(off)], which is nightly-only, so
 # applicable code is instead kept coverable — see .docs/architecture/error-model.md
 # on writing assertions that leave no branch a test cannot reach.

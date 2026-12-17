@@ -95,6 +95,11 @@ fn near_equality_holds_stale_markers_apart() {
 }
 
 #[test]
+fn a_range_holding_nothing_but_a_stale_marker_reads_as_no_series() {
+    assert!(at("gone[1m]", 90).is_empty());
+}
+
+#[test]
 fn a_query_that_is_not_promql_is_refused_with_the_parsers_reason() {
     let refusal = refused("requests_total{");
     assert_eq!(refusal.fault, Fault::BadData);

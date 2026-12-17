@@ -6,7 +6,7 @@ use lemonfiber_manifest::Date;
 use lemonfiber_metrics::labels::Labels;
 use lemonfiber_metrics::query::Source;
 
-use super::super::querying::{answered, Answer, Asked, Asking, Fault, Parameters, Unanswered};
+use super::super::querying::{answered, Asked, Asking, Parameters, Queried};
 use super::super::reading::Kept;
 use super::super::renderer::Keyed;
 use super::super::store::Open;
@@ -77,12 +77,29 @@ fn asked(key: &str, asking: Asking, parameters: &[(&str, &str)]) -> Asked {
             start: given("start"),
             end: given("end"),
             step: given("step"),
+            limit: given("limit"),
+            matches: parameters
+                .iter()
+                .filter(|(asked, _)| *asked == "match[]")
+                .map(|(_, value)| (*value).to_owned())
+                .collect(),
+            label: given("label").unwrap_or_default().into_bytes(),
         },
     }
 }
 
 fn seconds(at_ms: i64) -> String {
     (at_ms / 1000).to_string()
+}
+
+/// The status and the JSON a query was answered with, where the key was taken.
+fn said(queried: Result<Queried, Box<crate::error::Problem>>) -> Option<(u16, String)> {
+    queried.ok().map(|queried| {
+        (
+            queried.status,
+            String::from_utf8_lossy(&queried.octets.bytes).into_owned(),
+        )
+    })
 }
 
 #[tokio::test]
@@ -93,10 +110,17 @@ async fn the_renderers_key_reads_every_targets_days() {
         Asking::Instant,
         &[("query", "sum(up)"), ("time", &seconds(FIRST_MS + 60_000))],
     );
-    let Ok(Answer::Vector(summed)) = answered(&ctx, instant).await else {
-        unreachable!("the renderer's key reads the store")
-    };
-    assert_eq!(summed.first().map(|sample| sample.value), Some(2.0));
+    let summed = said(answered(&ctx, instant).await);
+    assert_eq!(
+        summed,
+        Some((
+            200,
+            format!(
+                r#"{{"status":"success","data":{{"resultType":"vector","result":[{{"metric":{{}},"value":[{},"2"]}}]}}}}"#,
+                seconds(FIRST_MS + 60_000)
+            )
+        ))
+    );
 
     let start = seconds(FIRST_MS + 60_000);
     let end = seconds(FIRST_MS + 60_000 + 86_400_000);
@@ -110,24 +134,15 @@ async fn the_renderers_key_reads_every_targets_days() {
             ("step", "1d"),
         ],
     );
-    let Ok(Answer::Matrix(series)) = answered(&ctx, range).await else {
-        unreachable!("the renderer's key reads a range")
-    };
-    let read: Vec<(Option<&String>, Vec<f64>)> = series
-        .iter()
-        .map(|each| {
-            (
-                each.labels.get("job"),
-                each.points.iter().map(|point| point.value).collect(),
-            )
-        })
-        .collect();
+    let next = seconds(FIRST_MS + 60_000 + 86_400_000);
     assert_eq!(
-        read,
-        [
-            (Some(&"one".to_owned()), vec![1.0, 0.0]),
-            (Some(&"two".to_owned()), vec![1.0]),
-        ]
+        said(answered(&ctx, range).await),
+        Some((
+            200,
+            format!(
+                r#"{{"status":"success","data":{{"resultType":"matrix","result":[{{"metric":{{"__name__":"up","job":"one"}},"values":[[{start},"1"],[{next},"0"]]}},{{"metric":{{"__name__":"up","job":"two"}},"values":[[{start},"1"]]}}]}}}}"#
+            )
+        ))
     );
 }
 
@@ -139,10 +154,10 @@ async fn a_query_without_the_renderers_key_reads_nothing() {
 
     for (ctx, key) in [(&ctx, "guessed"), (&ctx, ""), (&unminted, KEY)] {
         let refused = answered(ctx, asked(key, Asking::Instant, &query)).await;
-        let Err(Unanswered::Key(problem)) = refused else {
-            unreachable!("a key that is not the renderer's is refused")
-        };
-        assert_eq!(problem.code, QUERY_REFUSED);
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(QUERY_REFUSED)
+        );
     }
 }
 
@@ -155,14 +170,58 @@ async fn a_query_prometheus_would_refuse_is_refused_as_it_would() {
         asked(KEY, Asking::Range, &[("query", "up"), ("start", "x")]),
     )
     .await;
-    let faults: Vec<Option<Fault>> = [unread, ranged]
+    let refusals: Vec<Option<(u16, bool)>> = [unread, ranged]
         .into_iter()
-        .map(|refused| match refused {
-            Err(Unanswered::Query(refused)) => Some(refused.fault),
-            _ => None,
+        .map(|refused| {
+            said(refused).map(|(status, body)| {
+                (
+                    status,
+                    body.starts_with(r#"{"status":"error","errorType":"bad_data""#),
+                )
+            })
         })
         .collect();
-    assert_eq!(faults, [Some(Fault::BadData), Some(Fault::BadData)]);
+    assert_eq!(refusals, [Some((400, true)), Some((400, true))]);
+}
+
+#[tokio::test]
+async fn the_renderers_key_reads_the_labels_and_series_held() {
+    let (_project, ctx) = machine("metrics-query-listed", true);
+    let read = |asking, parameters: &'static [(&'static str, &'static str)]| {
+        answered(&ctx, asked(KEY, asking, parameters))
+    };
+    let ok = |data: &str| Some((200, format!(r#"{{"status":"success","data":{data}}}"#)));
+
+    assert_eq!(
+        said(read(Asking::Labels, &[]).await),
+        ok(r#"["__name__","job"]"#)
+    );
+    assert_eq!(
+        said(
+            read(
+                Asking::LabelValues,
+                &[("label", "job"), ("match[]", "up{job!=\"one\"}")]
+            )
+            .await
+        ),
+        ok(r#"["two"]"#)
+    );
+    assert_eq!(
+        said(read(Asking::Series, &[("match[]", "up"), ("limit", "1")]).await),
+        Some((
+            200,
+            r#"{"status":"success","data":[{"__name__":"up","job":"one"}],"warnings":["results truncated due to limit"]}"#
+                .to_owned()
+        ))
+    );
+    assert_eq!(
+        said(read(Asking::Series, &[]).await),
+        Some((
+            400,
+            r#"{"status":"error","errorType":"bad_data","error":"no match[] parameter provided"}"#
+                .to_owned()
+        ))
+    );
 }
 
 #[test]
@@ -205,4 +264,34 @@ fn the_store_answers_what_is_wanted_within_reach_and_no_more_than_it_may_hold() 
         nowhere.select(i64::MIN, i64::MAX, &everything, 10),
         Some(Vec::new())
     );
+    assert!(nowhere.labelled(i64::MIN, i64::MAX, &everything).is_empty());
+}
+
+#[test]
+fn the_store_names_each_series_with_a_point_within_reach_once() {
+    let (project, _ctx) = machine("metrics-query-labelled", false);
+    let kept = Kept {
+        store: Some(project.join("data").join("metrics")),
+    };
+    let everything = |_: &Labels| true;
+    let only_two = |labels: &Labels| labels.get("job").is_some_and(|job| job == "two");
+    let named = |from_ms, to_ms, wanted: &dyn Fn(&Labels) -> bool| {
+        kept.labelled(from_ms, to_ms, wanted)
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        named(i64::MIN, i64::MAX, &everything),
+        [up("one"), up("two")]
+    );
+    assert_eq!(
+        named(FIRST_MS + 86_400_000, i64::MAX, &everything),
+        [up("one")]
+    );
+    assert_eq!(
+        named(FIRST_MS + 1, FIRST_MS + 29_999, &everything),
+        Vec::<Labels>::new()
+    );
+    assert_eq!(named(i64::MIN, i64::MAX, &only_two), [up("two")]);
 }

@@ -450,10 +450,13 @@ fn count_values(
     aggregate: &AggregateExpr,
     grouping: &Grouping<'_>,
 ) -> Result<Vec<Series>, Refused> {
-    let label = match aggregate.param.as_deref() {
-        Some(Expr::StringLiteral(text)) => text.val.clone(),
-        _ => return Err(failed("count_values takes a label name")),
-    };
+    let label = aggregate
+        .param
+        .as_deref()
+        .map_or("", |param| {
+            super::functions::text(super::functions::unwrapped(param))
+        })
+        .to_owned();
     if label.is_empty() {
         return Err(failed(format!("invalid label name {}", go_quote(&label))));
     }

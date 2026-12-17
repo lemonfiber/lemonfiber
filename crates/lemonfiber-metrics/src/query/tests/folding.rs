@@ -197,6 +197,30 @@ fn count_values_counts_each_value_as_a_label() {
         at("count_values(\"\", temperature)", 0),
         ["invalid label name \"\""]
     );
+    assert_eq!(
+        sorted_at("count_values((\"value\"), temperature)", 120),
+        ["{value=\"19\"} 1", "{value=\"21\"} 1"]
+    );
+    assert_eq!(
+        at("count_values(\"value\", requests_total)", 0),
+        ["{value=\"0\"} 3"]
+    );
+}
+
+#[test]
+fn topk_and_bottomk_rank_nan_last_and_pass_over_a_step_a_series_is_missing_from() {
+    assert_eq!(
+        at("topk(1, {__name__=~\"odd|temperature\"})", 0),
+        ["{__name__=\"temperature\", room=\"kitchen\"} 20"]
+    );
+    assert_eq!(
+        at("bottomk(1, {__name__=~\"odd|temperature\"})", 0),
+        ["{__name__=\"temperature\", room=\"hall\"} 18"]
+    );
+    assert_eq!(
+        ranged("topk(1, gone)", 0, 60, 60),
+        ["{__name__=\"gone\"} 0:1"]
+    );
 }
 
 #[test]
@@ -221,6 +245,8 @@ fn range_functions_fold_the_samples_before_each_step() {
         ("irate(resets_total[2m])", 180, 5.0 / 60.0),
         ("idelta(resets_total[2m])", 180, -15.0),
         ("increase(resets_total[5m])", 240, 35.0),
+        ("increase(resets_total[5m])", 400, 15.0 * 170.0 / 120.0),
+        ("rate(resets_total[5m])", 400, 15.0 * 170.0 / 120.0 / 300.0),
         ("resets(resets_total[5m])", 240, 1.0),
         ("changes(temperature{room=\"kitchen\"}[5m])", 180, 2.0),
         ("avg_over_time(temperature{room=\"hall\"}[5m])", 180, 18.375),
@@ -338,6 +364,14 @@ fn absent_answers_one_where_nothing_matches() {
         ranged("absent_over_time(gone[1m])", 0, 180, 60),
         ["{} 60:1 120:1 180:1"]
     );
+    let between = Memory(vec![
+        stored(&[("__name__", "early")], &[(0, 1.0), (60, 1.0)]),
+        stored(&[("__name__", "late")], &[(120, 1.0)]),
+    ]);
+    let together = Query::parse("absent_over_time({__name__=~\"early|late\"}[1m])")
+        .and_then(|query| query.range(&between, 0, 120_000, 60_000))
+        .map(|answer| shown(&answer));
+    assert_eq!(together, Ok(Vec::new()));
     assert_eq!(
         ranged("absent_over_time(temperature[1m])", 0, 180, 60),
         Vec::<String>::new()

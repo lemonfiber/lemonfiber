@@ -42,7 +42,9 @@ pub(crate) fn answered(
     if first <= earliest {
         first = first.saturating_add(step);
     }
-    let inner = evaluator.over(first, end.saturating_sub(offset), step);
+    let last = end.saturating_sub(offset);
+    super::resolved(first, last, step)?;
+    let inner = evaluator.over(first, last, step);
     Ok(Answered {
         series: inner.series(&subquery.expr)?,
         offset,

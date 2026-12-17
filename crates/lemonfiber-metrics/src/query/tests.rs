@@ -44,6 +44,19 @@ impl Source for Memory {
         }
         (held <= most).then_some(out)
     }
+
+    fn labelled(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        wanted: &dyn Fn(&Labels) -> bool,
+    ) -> std::collections::BTreeSet<Labels> {
+        self.select(from_ms, to_ms, wanted, usize::MAX)
+            .into_iter()
+            .flatten()
+            .map(|stored| stored.labels)
+            .collect()
+    }
 }
 
 fn labels(pairs: &[(&str, &str)]) -> Labels {

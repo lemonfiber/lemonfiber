@@ -13,6 +13,8 @@ pub enum Surfacing {
     Polled(Polled),
     /// Hand on an event a service posted, with the key it presented.
     Told(crate::notify::events::Telling),
+    /// Answer a query of the metrics store the renderer asked, with the key it presented.
+    Query(crate::automations::metrics_query::Asked),
     /// Close the live streams whose passes lapsed unrenewed.
     Untune,
     /// Read bytes to hand over as they are: a picture, a kept support bundle.

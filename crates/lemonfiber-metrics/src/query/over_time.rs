@@ -6,7 +6,7 @@ use promql_parser::parser::Expr;
 use super::eval::{failed, merged, Evaluator};
 use super::functions::absent_labels;
 use super::quantile::quantile;
-use super::select::{loaded, within};
+use super::select::loaded;
 use super::value::{counted as float_count, kahan_inc, nameless, seconds, Series};
 use super::{eval, subquery, Refused};
 use crate::day::Point;
@@ -70,15 +70,20 @@ pub(crate) fn evaluate(
     let Some(argument) = args.get(index) else {
         return Ok(Vec::new());
     };
-    let range = ranged(evaluator, argument)?;
+    let mut range = ranged(evaluator, argument)?;
     let keeps_name = matches!(name, "last_over_time" | "first_over_time");
     let mut out = Vec::new();
-    for stored in &range.series {
-        evaluator.in_time()?;
+    for stored in &mut range.series {
+        stored.points.retain(|point| !point.is_stale());
+        let (mut first, mut last) = (0, 0);
         let mut points = Vec::new();
         for (step, at) in evaluator.steps().enumerate() {
+            evaluator.in_time()?;
             let end = range.at.unwrap_or(at) - range.offset;
-            let window = within(&stored.points, end - range.range, end);
+            let start = end - range.range;
+            first = slid(&stored.points, first, start);
+            last = slid(&stored.points, last, end);
+            let window = stored.points.get(first..last).unwrap_or_default();
             if window.is_empty() {
                 continue;
             }
@@ -87,8 +92,8 @@ pub(crate) fn evaluate(
                 .and_then(|values| values.get(step))
                 .map_or(f64::NAN, |point| point.value);
             let reading = Reading {
-                points: &window,
-                start: end - range.range,
+                points: window,
+                start,
                 end,
                 step_at: at,
                 range: range.range,
@@ -101,43 +106,59 @@ pub(crate) fn evaluate(
         if !points.is_empty() {
             evaluator.hold(points.len())?;
             let labels = if keeps_name {
-                stored.labels.clone()
+                std::mem::take(&mut stored.labels)
             } else {
-                nameless(stored.labels.clone())
+                nameless(std::mem::take(&mut stored.labels))
             };
             out.push(Series { labels, points });
         }
     }
     if name == "absent_over_time" {
-        return Ok(absent_over_time(evaluator, &out, argument));
+        return absent_over_time(evaluator, &out, argument);
     }
     merged(out)
 }
 
-fn absent_over_time(evaluator: &Evaluator<'_, '_>, answered: &[Series], arg: &Expr) -> Vec<Series> {
+/// The index of the first point of `points` taken after `to`, searched on from `from`.
+fn slid(points: &[Point], from: usize, to: i64) -> usize {
+    let mut index = from;
+    while points.get(index).is_some_and(|point| point.at_ms <= to) {
+        index += 1;
+    }
+    index
+}
+
+fn absent_over_time(
+    evaluator: &Evaluator<'_, '_>,
+    answered: &[Series],
+    arg: &Expr,
+) -> Result<Vec<Series>, Refused> {
     let steps = evaluator.step_count();
     if answered.iter().any(|series| series.points.len() == steps) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let found: std::collections::HashSet<i64> = answered
         .iter()
         .flat_map(|series| series.points.iter().map(|point| point.at_ms))
         .collect();
     if answered.len() > 1 && found.len() == steps {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let points: Vec<Point> = evaluator
-        .steps()
-        .filter(|at| !found.contains(at))
-        .map(|at| Point {
-            at_ms: at,
-            value: 1.0,
-        })
-        .collect();
-    vec![Series {
+    let mut points = Vec::new();
+    for at in evaluator.steps() {
+        evaluator.in_time()?;
+        if !found.contains(&at) {
+            evaluator.hold(1)?;
+            points.push(Point {
+                at_ms: at,
+                value: 1.0,
+            });
+        }
+    }
+    Ok(vec![Series {
         labels: absent_labels(arg),
         points,
-    }]
+    }])
 }
 
 /// One series' samples within the range before one step.

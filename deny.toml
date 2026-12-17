@@ -1,10 +1,6 @@
 [advisories]
 version = 2
 yanked = "deny"
-ignore = [
-  { id = "RUSTSEC-2026-0543", reason = "chrono, unmaintained, comes in with promql-parser, the PromQL grammar the metrics store's queries are read with; decided by the user, 2026-12-16" },
-  { id = "RUSTSEC-2025-0141", reason = "bincode, unmaintained, comes in with promql-parser through its grammar crates; decided by the user, 2026-12-16" },
-]
 
 [bans]
 # A second copy of a crate is refused. Each entry below is one the workspace cannot
@@ -12,6 +8,9 @@ ignore = [
 multiple-versions = "deny"
 skip = [
   { crate = "base64@0.22", reason = "bollard is on the 0.22 line" },
+  { crate = "darling@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
+  { crate = "darling_core@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
+  { crate = "darling_macro@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
   { crate = "getrandom@0.2", reason = "ring is on the 0.2 line" },
   { crate = "getrandom@0.3", reason = "ahash, under boon, the validator the contract's examples are held to in tests, is on the 0.3 line" },
   { crate = "hashbrown@0.16", reason = "kasuari, under ratatui, is on the 0.16 line" },

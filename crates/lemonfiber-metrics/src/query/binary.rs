@@ -101,7 +101,7 @@ pub(crate) fn scalar_of(vectors: &[Vec<Sample>], index: usize) -> f64 {
 /// Two samples' values combined: the value, and whether a comparison keeps it.
 #[expect(
     clippy::float_cmp,
-    reason = "PromQL's comparison operators compare exactly"
+    reason = "a query's comparison operators compare exactly"
 )]
 fn element_op(op: TokenType, lhs: f64, rhs: f64) -> (f64, bool) {
     match op.id() {
@@ -263,6 +263,27 @@ pub(crate) fn written(labels: &Labels) -> String {
 /// Go's `strconv.Quote` for the characters a label value holds.
 pub(crate) fn go_quote(value: &str) -> String {
     let mut quoted = String::from('"');
+    escaped(&mut quoted, value);
+    quoted.push('"');
+    quoted
+}
+
+/// Go's `strconv.Quote` for bytes that may not be UTF-8: each byte outside it as `\x`
+/// and its two hex digits.
+pub(crate) fn go_quote_bytes(value: &[u8]) -> String {
+    let mut quoted = String::from('"');
+    for chunk in value.utf8_chunks() {
+        escaped(&mut quoted, chunk.valid());
+        for byte in chunk.invalid() {
+            let _ = write!(quoted, "\\x{byte:02x}");
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// `value` written onto `quoted` as Go quotes it, without the quotes.
+fn escaped(quoted: &mut String, value: &str) {
     for character in value.chars() {
         match character {
             '"' => quoted.push_str("\\\""),
@@ -280,8 +301,6 @@ pub(crate) fn go_quote(value: &str) -> String {
             other => quoted.push(other),
         }
     }
-    quoted.push('"');
-    quoted
 }
 
 fn kept_on(labels: &Labels, matching: &Matching<'_>) -> Labels {

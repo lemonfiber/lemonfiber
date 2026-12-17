@@ -1,16 +1,20 @@
-//! The evaluator behind Prometheus' HTTP API: an instant or a range query asked with the
-//! parameters Prometheus reads, in the order it reads them, and answered or refused with
-//! the JSON it writes.
+//! The evaluator behind Prometheus' HTTP API: an instant or a range query, or a read of the
+//! labels and series the store holds, asked with the parameters Prometheus reads, in the
+//! order it reads them, and answered or refused with the JSON it writes.
 
 use std::fmt::Write as _;
+use std::num::IntErrorKind;
 
 use super::binary::go_quote;
 use super::value::{go_int64, INT64_LIMIT};
 use super::{Answer, Fault, Query, Refused, Source};
 use crate::labels::Labels;
 
+mod listing;
 #[cfg(test)]
 mod tests;
+
+pub use listing::{label_values, labels, series, Bounds, Listed};
 
 /// The most whole seconds a time is read at either side of the epoch, so that its
 /// milliseconds are a whole number this side of overflowing.
@@ -33,9 +37,29 @@ const UNITS: [(&str, u64); 7] = [
     ("ms", 1_000_000),
 ];
 
+/// The HTTP status Prometheus answers a query it answered with.
+const ANSWERED: u16 = 200;
+
+/// The warning Prometheus answers with where a limit left part of what was found out.
+const TRUNCATED: &str = "results truncated due to limit";
+
+/// What a read found, and whether the limit it was asked with left part of it out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Limited<T> {
+    /// What it found, within the limit.
+    pub found: T,
+    /// Whether the limit left part of it out.
+    pub truncated: bool,
+}
+
+/// What a success holds, written as the `data` of Prometheus' JSON.
+pub trait Written {
+    /// The JSON of the `data` this success is answered with.
+    fn data(&self) -> String;
+}
+
 /// The HTTP status Prometheus answers a refusal of `fault` with.
-#[must_use]
-pub const fn status(fault: Fault) -> u16 {
+const fn status(fault: Fault) -> u16 {
     match fault {
         Fault::BadData => 400,
         Fault::Execution => 422,
@@ -43,45 +67,125 @@ pub const fn status(fault: Fault) -> u16 {
     }
 }
 
-/// What `query` answers at `time`, or at `now_ms` where no time is given, as Prometheus'
-/// `/api/v1/query` reads its parameters.
+/// What a read `evaluated` to, as Prometheus' HTTP API answers it: the status, and the
+/// JSON of what it found or of its refusal.
+#[must_use]
+pub fn replied<T: Written>(evaluated: &Result<Limited<T>, Refused>) -> (u16, String) {
+    match evaluated {
+        Ok(limited) => (ANSWERED, succeeded(limited)),
+        Err(refused) => (status(refused.fault), refusal(refused)),
+    }
+}
+
+/// The JSON Prometheus answers a success with: its `data`, and a warning where the limit
+/// left part of it out.
+fn succeeded<T: Written>(limited: &Limited<T>) -> String {
+    let warnings = if limited.truncated {
+        format!(",\"warnings\":[{}]", json_string(TRUNCATED))
+    } else {
+        String::new()
+    };
+    format!(
+        "{{\"status\":\"success\",\"data\":{}{warnings}}}",
+        limited.found.data()
+    )
+}
+
+/// The most results `limit` asks for, as Prometheus reads it: no limit where it is empty
+/// or `0`.
+fn most(limit: Option<&str>) -> Result<Option<usize>, Refused> {
+    let text = limit.unwrap_or_default();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    let most = text.parse::<i64>().map_err(|error| {
+        let why = match error.kind() {
+            IntErrorKind::PosOverflow | IntErrorKind::NegOverflow => "value out of range",
+            _ => "invalid syntax",
+        };
+        invalid(
+            "limit",
+            &format!("strconv.Atoi: parsing {}: {why}", go_quote(text)),
+        )
+    })?;
+    if most < 0 {
+        return Err(invalid("limit", "limit must be non-negative"));
+    }
+    Ok(usize::try_from(most).ok().filter(|most| *most > 0))
+}
+
+/// The first `most` of `found`, and whether that left any out.
+fn kept<T>(mut found: Vec<T>, most: Option<usize>) -> (Vec<T>, bool) {
+    let truncated = most.is_some_and(|most| found.len() > most);
+    if let Some(most) = most {
+        found.truncate(most);
+    }
+    (found, truncated)
+}
+
+/// `answer` within `most` results: a vector's samples or a matrix's series, as Prometheus
+/// cuts one short; a scalar or a string as it is.
+fn limited(answer: Answer, most: Option<usize>) -> Limited<Answer> {
+    let (found, truncated) = match answer {
+        Answer::Vector(samples) => {
+            let (samples, truncated) = kept(samples, most);
+            (Answer::Vector(samples), truncated)
+        }
+        Answer::Matrix(series) => {
+            let (series, truncated) = kept(series, most);
+            (Answer::Matrix(series), truncated)
+        }
+        whole => (whole, false),
+    };
+    Limited { found, truncated }
+}
+
+/// What `query` answers at `time`, or at `now_ms` where no time is given, within `limit`
+/// results, as Prometheus' `/api/v1/query` reads its parameters.
 ///
 /// # Errors
 ///
-/// As [`Query::instant`], and `bad_data` where `time` is not a time.
+/// As [`Query::instant`], and `bad_data` where `limit` is not a limit or `time` not a time.
 pub fn instant(
     source: &dyn Source,
     query: Option<&str>,
     time: Option<&str>,
+    limit: Option<&str>,
     now_ms: i64,
-) -> Result<Answer, Refused> {
+) -> Result<Limited<Answer>, Refused> {
+    let most = most(limit)?;
     let at_ms = match time.filter(|time| !time.is_empty()) {
         Some(time) => timestamp(time).map_err(|why| invalid("time", &why))?,
         None => now_ms,
     };
-    Query::parse(query.unwrap_or_default())?.instant(source, at_ms)
+    let answer = Query::parse(query.unwrap_or_default())?.instant(source, at_ms)?;
+    Ok(limited(answer, most))
 }
 
-/// What `query` answers at each `step` from `start` to `end`, as Prometheus'
-/// `/api/v1/query_range` reads its parameters.
+/// What `query` answers at each `step` from `start` to `end`, within `limit` series, as
+/// Prometheus' `/api/v1/query_range` reads its parameters.
 ///
 /// # Errors
 ///
-/// As [`Query::range`], and `bad_data` where a time or the step is not one.
+/// As [`Query::range`], and `bad_data` where the limit, a time or the step is not one.
 pub fn range(
     source: &dyn Source,
     query: Option<&str>,
     start: Option<&str>,
     end: Option<&str>,
     step: Option<&str>,
-) -> Result<Answer, Refused> {
+    limit: Option<&str>,
+) -> Result<Limited<Answer>, Refused> {
+    let most = most(limit)?;
     let start_ms = timestamp(start.unwrap_or_default()).map_err(|why| invalid("start", &why))?;
     let end_ms = timestamp(end.unwrap_or_default()).map_err(|why| invalid("end", &why))?;
     super::ordered(start_ms, end_ms)?;
     let width = duration(step.unwrap_or_default()).map_err(|why| invalid("step", &why))?;
     let step_ms = width.div_euclid(NANOS_PER_MILLI);
     super::stepped(start_ms, end_ms, step_ms)?;
-    Query::parse(query.unwrap_or_default())?.range(source, start_ms, end_ms, step_ms)
+    let answer =
+        Query::parse(query.unwrap_or_default())?.range(source, start_ms, end_ms, step_ms)?;
+    Ok(limited(answer, most))
 }
 
 /// The refusal of `parameter`, for `why`.
@@ -251,13 +355,15 @@ fn written(text: &str) -> Option<i64> {
     i64::try_from(total).ok()
 }
 
-/// The JSON Prometheus answers `answer` with.
-#[must_use]
-pub fn answered(answer: &Answer) -> String {
-    let mut out = format!(
-        "{{\"status\":\"success\",\"data\":{{\"resultType\":\"{}\",\"result\":",
-        answer.kind()
-    );
+impl Written for Answer {
+    fn data(&self) -> String {
+        answered(self)
+    }
+}
+
+/// The `data` Prometheus answers `answer` with: its result type and its result.
+fn answered(answer: &Answer) -> String {
+    let mut out = format!("{{\"resultType\":\"{}\",\"result\":", answer.kind());
     match answer {
         Answer::Scalar(sample) => {
             out.push('[');
@@ -310,13 +416,12 @@ pub fn answered(answer: &Answer) -> String {
             out.push(']');
         }
     }
-    out.push_str("}}");
+    out.push('}');
     out
 }
 
 /// The JSON Prometheus refuses with `refused`.
-#[must_use]
-pub fn refusal(refused: &Refused) -> String {
+fn refusal(refused: &Refused) -> String {
     format!(
         "{{\"status\":\"error\",\"errorType\":\"{}\",\"error\":{}}}",
         refused.fault.name(),

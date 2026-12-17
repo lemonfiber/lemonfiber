@@ -29,6 +29,8 @@ pub enum Answer {
     Dashboard(Box<Snapshot>),
     /// Bytes handed over as they are, which no envelope holds.
     Octets(Octets),
+    /// A query of the metrics store, answered as Prometheus' HTTP API answers one.
+    Queried(crate::automations::metrics_query::Queried),
 }
 
 impl Answer {
@@ -42,6 +44,7 @@ impl Answer {
             Self::Exported(_) => kind::LOGS_EXPORTED,
             Self::Dashboard(_) => kind::DASHBOARD,
             Self::Octets(octets) => octets.kind(),
+            Self::Queried(queried) => queried.octets.kind(),
         }
     }
 
@@ -71,6 +74,7 @@ impl Serialize for Answer {
             Self::Exported(exported) => exported.serialize(serializer),
             Self::Dashboard(snapshot) => snapshot.serialize(serializer),
             Self::Octets(octets) => octets.serialize(serializer),
+            Self::Queried(queried) => queried.serialize(serializer),
         }
     }
 }
@@ -95,6 +99,9 @@ pub(super) async fn surfaced(ctx: &Ctx, asked: Surfacing) -> Result<Outcome, Box
         Surfacing::Standing => Answer::Standing(standing::standing(ctx)),
         Surfacing::Told(telling) => {
             Answer::Heard(crate::notify::events::heard_of(ctx, telling).await?)
+        }
+        Surfacing::Query(asked) => {
+            Answer::Queried(crate::automations::metrics_query::answered(ctx, asked).await?)
         }
         Surfacing::Untune => Answer::Untuned(crate::screening::untuned(ctx).await),
     };

@@ -3,12 +3,12 @@
 //! flag, and otherwise evaluated as Prometheus' engine evaluates it.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use promql_parser::parser::value::ValueType;
-use promql_parser::parser::Expr;
+use promql_parser::parser::{Expr, VectorSelector};
 
 use crate::day::Point;
 use crate::labels::Labels;
@@ -55,6 +55,15 @@ pub trait Source {
         wanted: &dyn Fn(&Labels) -> bool,
         most: usize,
     ) -> Option<Vec<Stored>>;
+
+    /// The labels of every series `wanted` takes that holds a point from `from_ms` to
+    /// `to_ms` inclusive, each once.
+    fn labelled(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        wanted: &dyn Fn(&Labels) -> bool,
+    ) -> BTreeSet<Labels>;
 }
 
 /// A stored series and its points.
@@ -211,9 +220,7 @@ impl Query {
     ///
     /// `bad_data` where `text` is not `PromQL`, or asks for what the store does not evaluate.
     pub fn parse(text: &str) -> Result<Self, Refused> {
-        let expr = promql_parser::parser::parse(text)
-            .map_err(|error| Refused::query(unread(text).unwrap_or(error)))?;
-        refusal(&expr).map_or(Ok(Self { expr }), |reason| Err(Refused::query(reason)))
+        read(text).map(|expr| Self { expr }).map_err(Refused::query)
     }
 
     /// What the query answers at `at_ms`.
@@ -331,6 +338,11 @@ fn stepped(start_ms: i64, end_ms: i64, step_ms: i64) -> Result<(), Refused> {
             "invalid parameter \"step\": zero or negative query resolution step widths are not accepted. Try a positive integer",
         ));
     }
+    resolved(start_ms, end_ms, step_ms)
+}
+
+/// The refusal of more steps than [`MOST_STEPS`] from `start_ms` to `end_ms`.
+pub(crate) fn resolved(start_ms: i64, end_ms: i64, step_ms: i64) -> Result<(), Refused> {
     if end_ms.saturating_sub(start_ms) / step_ms > MOST_STEPS {
         return Err(Refused::bad_data(
             "exceeded maximum resolution of 11,000 points per timeseries. Try decreasing the query resolution (?step=XX)",
@@ -351,6 +363,26 @@ fn matrix(value: value::Value) -> Vec<Stored> {
             points: each.points,
         })
         .collect()
+}
+
+/// `text` read as `PromQL`, or why not: what does not parse, or asks for what is not
+/// evaluated.
+fn read(text: &str) -> Result<Expr, String> {
+    let expr = promql_parser::parser::parse(text).map_err(|error| unread(text).unwrap_or(error))?;
+    refusal(&expr).map_or(Ok(expr), Err)
+}
+
+/// `text` read as a series selector, as Prometheus reads `match[]`, or why not.
+pub(crate) fn selector(text: &str) -> Result<VectorSelector, String> {
+    match read(text)? {
+        Expr::VectorSelector(selector) if selector.offset.is_none() && selector.at.is_none() => {
+            Ok(selector)
+        }
+        _ => Err(format!(
+            "{} is not a series selector",
+            binary::go_quote(text)
+        )),
+    }
 }
 
 /// What a query that did not parse asks for that `promql-parser` does not read, named.

@@ -17,6 +17,9 @@ const INSTANT: &str = "/api/metrics/query/api/v1/query";
 /// Prometheus' range query, where the renderer's datasource asks it.
 const RANGE: &str = "/api/metrics/query/api/v1/query_range";
 
+/// Prometheus' read of one label's values, beneath which the label's name is given.
+const LABEL: &str = "/api/metrics/query/api/v1/label";
+
 /// A container on this machine, as the engine's bridge network names it.
 const CONTAINER: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(172, 17, 0, 6));
 
@@ -160,6 +163,31 @@ async fn a_query_prometheus_refuses_is_refused_with_its_status_and_type() {
 }
 
 #[tokio::test]
+async fn the_renderers_key_reads_the_labels_and_series_as_prometheus_answers_them() {
+    let router = a_machine("listed");
+
+    let (labels, named) = asked(&router, "/api/metrics/query/api/v1/labels?start=0&end=60").await;
+    let (values, valued) = asked(&router, &format!("{LABEL}/U__j_6f_b/values?match[]=up")).await;
+    let (unnamed, refusal) = asked(&router, &format!("{LABEL}/%FF/values")).await;
+    let (series, unmatched) = asked(&router, "/api/metrics/query/api/v1/series").await;
+
+    assert_eq!(labels, StatusCode::OK, "{named}");
+    assert_eq!(named, r#"{"status":"success","data":[]}"#);
+    assert_eq!(values, StatusCode::OK, "{valued}");
+    assert_eq!(valued, r#"{"status":"success","data":[]}"#);
+    assert_eq!(unnamed, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refusal,
+        r#"{"status":"error","errorType":"bad_data","error":"invalid label name: \"\\xff\""}"#
+    );
+    assert_eq!(series, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        unmatched,
+        r#"{"status":"error","errorType":"bad_data","error":"no match[] parameter provided"}"#
+    );
+}
+
+#[tokio::test]
 async fn without_the_renderers_key_or_over_a_connection_that_may_not_carry_it_nothing_is_read() {
     let router = a_machine("unkeyed");
     let path = format!("{INSTANT}?query=vector(1)");
@@ -220,7 +248,7 @@ async fn the_renderers_key_opens_no_other_door() {
         "/api/metrics",
         "/api/stack",
         "/api/metrics/query",
-        "/api/metrics/query/api/v1/labels",
+        "/api/metrics/query/api/v1/targets",
     ] {
         let (here, said, _) = fetched(
             router.clone(),

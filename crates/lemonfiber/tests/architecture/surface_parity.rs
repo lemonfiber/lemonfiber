@@ -135,10 +135,12 @@ const DASHBOARD: &str = "dashboard";
 /// to tell it. The door a member signs in by a code at is a household device's, holding no
 /// session yet, and a command line signs no member in. How the surface is served is read
 /// of the run answering, by a client that reached it, and the command line that started
-/// that run printed how it serves when it began.
+/// that run printed how it serves when it began. The doors the metrics renderer reads the
+/// store at are the renderer's datasource's, holding nothing but the key the core minted for
+/// it, and the command line reads where the pipeline stands with `lemonfiber metrics show`.
 ///
 /// Anything else this surface routes belongs in a row.
-const UNREQUESTED: [&str; 14] = [
+const UNREQUESTED: [&str; 19] = [
     "/api/events",
     "/api/capabilities",
     "/api/actions/{action}",
@@ -152,6 +154,11 @@ const UNREQUESTED: [&str; 14] = [
     "/api/device-keys/{name}/challenge",
     "/api/device-keys/challenge",
     "/api/notify/events",
+    "/api/metrics/query/api/v1/query",
+    "/api/metrics/query/api/v1/query_range",
+    "/api/metrics/query/api/v1/labels",
+    "/api/metrics/query/api/v1/label/{name}/values",
+    "/api/metrics/query/api/v1/series",
     "/api/served",
 ];
 

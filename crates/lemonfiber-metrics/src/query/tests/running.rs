@@ -195,3 +195,95 @@ fn gathered_series_refuse_two_samples_of_one_labelset_at_one_step() {
     );
     assert!(merged(vec![series(&[(1, 1.0)]), series(&[(1, 2.0)])]).is_err());
 }
+
+#[test]
+fn a_subquery_over_more_steps_than_a_range_query_answers_is_refused() {
+    let message = "exceeded maximum resolution of 11,000 points per timeseries. Try decreasing the query resolution (?step=XX)";
+    assert_eq!(at("temperature[1y:1ms]", 0), vec![message.to_owned()]);
+    assert_eq!(
+        at("max_over_time(temperature[12s:1ms])", 0),
+        vec![message.to_owned()]
+    );
+    assert_eq!(
+        sorted_at("max_over_time(temperature[11s:1ms])", 0),
+        vec!["{room=\"hall\"} 18", "{room=\"kitchen\"} 20"]
+    );
+}
+
+#[test]
+fn absent_over_time_holds_a_sample_for_every_step_it_answers() {
+    let memory = store();
+    let later = Instant::now() + Duration::from_secs(60);
+    let message = "query processing would load too many samples into memory in query execution";
+    let answered = |most| {
+        let bounded = run(&memory, most, later);
+        let evaluator = Evaluator {
+            run: &bounded,
+            start: 0,
+            end: 600_000,
+            interval: 60_000,
+        };
+        evaluator
+            .series(&parsed("absent_over_time(nothing[1m])"))
+            .map(|series| series.iter().map(|each| each.points.len()).sum::<usize>())
+            .map_err(|refused| refused.message)
+    };
+    assert_eq!(answered(10), Err(message.to_owned()));
+    assert_eq!(answered(11), Ok(11));
+}
+
+#[test]
+fn a_range_function_past_its_deadline_is_refused_between_steps() {
+    let memory = store();
+    let now = Instant::now();
+    let expr = parsed("temperature[1m]");
+    let late = Run {
+        windows: crate::query::reach::windows(&expr, 0, 60_000),
+        ..run(
+            &memory,
+            100,
+            now.checked_sub(Duration::from_secs(1)).unwrap_or(now),
+        )
+    };
+    let evaluator = Evaluator {
+        run: &late,
+        start: 0,
+        end: 60_000,
+        interval: 60_000,
+    };
+    let refusal = crate::query::over_time::evaluate(&evaluator, "count_over_time", &[&expr]).err();
+    assert_eq!(refusal.map(|refused| refused.fault), Some(Fault::Timeout));
+}
+
+#[test]
+fn a_window_slides_over_a_series_leaving_its_stale_markers_out() {
+    let stale = f64::from_bits(STALE);
+    let memory = Memory(vec![stored(
+        &[("__name__", "v")],
+        &[
+            (0, 1.0),
+            (30, 2.0),
+            (60, stale),
+            (90, 4.0),
+            (120, 5.0),
+            (150, 6.0),
+        ],
+    )]);
+    let ranged = |query: &str, step: i64| {
+        Query::parse(query)
+            .and_then(|parsed| parsed.range(&memory, 0, 180_000, step * 1000))
+            .map_or_else(|refused| vec![refused.message], |answer| shown(&answer))
+    };
+    assert_eq!(
+        ranged("count_over_time(v[1m])", 30),
+        vec!["{} 0:1 30:2 60:1 90:1 120:2 150:2 180:1"]
+    );
+    assert_eq!(
+        ranged("count_over_time(v[1m] @ 120)", 60),
+        vec!["{} 0:2 60:2 120:2 180:2"]
+    );
+    assert_eq!(
+        ranged("last_over_time(v[30s])", 90),
+        vec!["{__name__=\"v\"} 0:1 90:4"]
+    );
+}

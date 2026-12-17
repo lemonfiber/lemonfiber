@@ -34,8 +34,9 @@ pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
-pub const REFUSALS: [Code; 5] = [
+pub const REFUSALS: [Code; 6] = [
     NOT_RUN,
+    codes::automation::QUERY_REFUSED,
     codes::announce::NO_LINE,
     codes::announce::NO_SUCH_FILTER,
     codes::xseed::HALTED,
