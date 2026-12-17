@@ -182,6 +182,9 @@ pub(super) fn surfaced(answer: &Answer) -> Lines {
         Answer::Exported(report) => super::logs::exported(report),
         Answer::Dashboard(snapshot) => crate::dashboard::listed(snapshot),
         Answer::Octets(octets) => super::plugin::document(&String::from_utf8_lossy(&octets.bytes)),
+        Answer::Queried(queried) => {
+            super::plugin::document(&String::from_utf8_lossy(&queried.octets.bytes))
+        }
     }
 }
 

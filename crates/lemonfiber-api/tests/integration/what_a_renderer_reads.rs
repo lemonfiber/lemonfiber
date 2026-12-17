@@ -167,13 +167,13 @@ async fn the_renderers_key_reads_the_labels_and_series_as_prometheus_answers_the
     let router = a_machine("listed");
 
     let (labels, named) = asked(&router, "/api/metrics/query/api/v1/labels?start=0&end=60").await;
-    let (values, valued) = asked(&router, &format!("{LABEL}/U__j_6f_b/values?match[]=up")).await;
+    let (of_label, valued) = asked(&router, &format!("{LABEL}/U__j_6f_b/values?match[]=up")).await;
     let (unnamed, refusal) = asked(&router, &format!("{LABEL}/%FF/values")).await;
     let (series, unmatched) = asked(&router, "/api/metrics/query/api/v1/series").await;
 
     assert_eq!(labels, StatusCode::OK, "{named}");
     assert_eq!(named, r#"{"status":"success","data":[]}"#);
-    assert_eq!(values, StatusCode::OK, "{valued}");
+    assert_eq!(of_label, StatusCode::OK, "{valued}");
     assert_eq!(valued, r#"{"status":"success","data":[]}"#);
     assert_eq!(unnamed, StatusCode::BAD_REQUEST);
     assert_eq!(

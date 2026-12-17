@@ -101,7 +101,7 @@ pub(super) async fn surfaced(ctx: &Ctx, asked: Surfacing) -> Result<Outcome, Box
             Answer::Heard(crate::notify::events::heard_of(ctx, telling).await?)
         }
         Surfacing::Query(asked) => {
-            Answer::Queried(crate::automations::metrics_query::answered(ctx, asked).await?)
+            Answer::Queried(crate::automations::metrics_query::answered(ctx, *asked).await?)
         }
         Surfacing::Untune => Answer::Untuned(crate::screening::untuned(ctx).await),
     };

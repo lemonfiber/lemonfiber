@@ -199,9 +199,12 @@ async fn asked(
             label,
         },
     };
-    match dispatch(Command::Surface(Surfacing::Query(asked)), &serving.ctx)
-        .await
-        .and_then(Outcome::queried)
+    match dispatch(
+        Command::Surface(Surfacing::Query(Box::new(asked))),
+        &serving.ctx,
+    )
+    .await
+    .and_then(Outcome::queried)
     {
         Ok(queried) => (
             StatusCode::from_u16(queried.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
