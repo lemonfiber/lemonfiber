@@ -1,6 +1,8 @@
 //! A plan drawn where the data location is nearly full, and the operator told once that it is
 //! ready; nothing applied.
 
+use futures_util::future::OptionFuture;
+
 use crate::alert::{Alert, Moment, Notification};
 use crate::app::Ctx;
 use crate::bytes::humanize;
@@ -17,10 +19,8 @@ const ALERT_KIND: &str = "cleanup";
 /// Where the data location is full or projected to fill imminently, draw a plan and tell
 /// the operator once that it is ready; never apply it.
 pub(crate) async fn pressed(ctx: &Ctx) {
-    if ctx.dry_run || !crate::space::run::critical(ctx).await {
-        return;
-    }
-    let _ = ready(ctx).await;
+    let pressing = !ctx.dry_run && crate::space::run::critical(ctx).await;
+    OptionFuture::from(pressing.then(|| ready(ctx))).await;
 }
 
 /// Draw a plan and keep it, raising that it is ready where it is one the operator has not
