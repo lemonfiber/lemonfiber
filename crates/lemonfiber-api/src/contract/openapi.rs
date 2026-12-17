@@ -94,10 +94,7 @@ pub fn rendered(files: &Files) -> Result<Value, Vec<String>> {
     let reads = listed_in("reads");
     let routes: Vec<Value> = named("routes")
         .values()
-        .flat_map(|path| match read(path) {
-            Value::Array(listed) => listed,
-            _ => Vec::new(),
-        })
+        .flat_map(|path| read(path).as_array().cloned().unwrap_or_default())
         .collect();
     for listed in reads.as_array().into_iter().flatten() {
         if let Some(route) = listed.get("path").and_then(Value::as_str) {
