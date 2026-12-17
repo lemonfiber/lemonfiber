@@ -2,9 +2,9 @@
 //! drawn from no longer reads the same.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use lemonfiber_fixtures::confined::Forgetting;
 use lemonfiber_fixtures::http::Fake;
 
 use super::super::super::store;
@@ -12,77 +12,9 @@ use super::{answering_first, asked, drawn, holding, setting, stack};
 use crate::app::{CleanupAction, Ctx};
 use crate::error::codes::cleanup::{NO_WATCH_DATA, PLAN_CHANGED};
 use crate::model::{Cleaned, CleanedFile, CleanupState};
-use crate::ports::filesystem::{Beneath, Confined, Fault, Lying, Readable};
 use crate::ports::service::{DeletedFile, Deletion, FoundItem};
 use crate::test_support::adapted::unavailable;
 use crate::test_support::curators;
-
-/// A disk reading the file at `forgotten` only `left` more times, and as absent after.
-struct Forgetting {
-    inner: Arc<dyn Confined>,
-    forgotten: PathBuf,
-    left: AtomicUsize,
-}
-
-impl Confined for Forgetting {
-    fn read(&self, path: &Path, within: &Path) -> Beneath {
-        if path.ends_with(&self.forgotten)
-            && self
-                .left
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                    left.checked_sub(1)
-                })
-                .is_err()
-        {
-            return Beneath::Absent;
-        }
-        self.inner.read(path, within)
-    }
-
-    fn overwrite(&self, path: &Path, within: &Path, contents: &[u8]) -> Result<(), Fault> {
-        self.inner.overwrite(path, within, contents)
-    }
-
-    fn written(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.written(path, within, contents, readable)
-    }
-
-    fn lies(&self, path: &Path, within: &Path) -> Lying {
-        self.inner.lies(path, within)
-    }
-
-    fn moved(&self, from: &Path, to: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.moved(from, to, within)
-    }
-
-    fn made(&self, path: &Path, within: &Path, readable: Readable) -> Result<(), Fault> {
-        self.inner.made(path, within, readable)
-    }
-
-    fn replaced(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.replaced(path, within, contents, readable)
-    }
-
-    fn bytes(&self, path: &Path, within: &Path) -> Result<Option<Vec<u8>>, Fault> {
-        self.inner.bytes(path, within)
-    }
-
-    fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.removed(path, within)
-    }
-}
 
 /// Each file the plan drawn on `ctx` came to once applied.
 async fn applied(ctx: &Ctx) -> Vec<CleanedFile> {
@@ -176,11 +108,11 @@ async fn a_file_whose_curator_could_no_longer_be_asked_once_drawn_is_kept() {
     let (_project, ctx) = stack("cleanup-unasked", Arc::clone(&http), 200);
     let id = drawn(&ctx).await;
     let mut forgetting = ctx.clone();
-    forgetting.seams.confined = Arc::new(Forgetting {
-        inner: Arc::clone(&ctx.seams.confined),
-        forgotten: Path::new(curators::FILM.adapter).join(lemonfiber_contract::adapter::KEY_FILE),
-        left: AtomicUsize::new(1),
-    });
+    forgetting.seams.confined = Forgetting::after(
+        Arc::clone(&ctx.seams.confined),
+        Path::new(curators::FILM.adapter).join(lemonfiber_contract::adapter::KEY_FILE),
+        1,
+    );
 
     let files = asked(&forgetting, CleanupAction::Apply { id })
         .await

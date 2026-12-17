@@ -6,6 +6,7 @@ use lemonfiber_contract::wire::Kind as Refusing;
 
 use super::{answering_first, asked, holding, moving, serving, stack};
 use crate::app::{CleanupAction, Ctx};
+use crate::error::codes::cleanup::NO_WATCH_DATA;
 use crate::instant::DAY;
 use crate::model::{AutomationKind, CleanupState, ProofState};
 use crate::ports::service::{Deletion, FoundItem};
@@ -163,16 +164,29 @@ async fn plays_the_media_server_no_longer_places_or_never_named_choose_nothing()
 }
 
 #[tokio::test]
-async fn a_stack_asking_no_request_service_and_holding_music_still_draws_its_plan() {
+async fn a_request_service_that_cannot_be_asked_refuses_the_plan_naming_it() {
     let only = [curators::FILM, curators::TELEVISION, curators::MUSIC];
     let http = holding(8_000_000_000, Deletion::Deleted);
-    let (_project, ctx) = moving("cleanup-no-requests", Arc::clone(&http), 200, &only);
-    let probe = super::super::super::answered(&ctx, CleanupAction::Plan).await;
-    assert!(
-        probe.is_ok(),
-        "{:?}",
-        probe.err().map(|problem| (problem.summary, problem.detail))
+    let (_project, ctx) = moving("cleanup-requests-unasked", Arc::clone(&http), 200, &only);
+    let refused = super::super::super::answered(&ctx, CleanupAction::Plan).await;
+    assert_eq!(
+        refused.err().map(|problem| (problem.code, problem.detail)),
+        Some((
+            NO_WATCH_DATA,
+            Some("the request service did not answer what the household asked for".to_owned())
+        ))
     );
+}
+
+#[tokio::test]
+async fn a_stack_with_no_request_service_and_a_music_curator_still_draws_its_plan() {
+    let only = [curators::FILM, curators::TELEVISION, curators::MUSIC];
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, mut ctx) = moving("cleanup-no-requests", Arc::clone(&http), 200, &only);
+    ctx.settings.unmanaged = vec![(
+        requests::REQUESTS.plugin.to_owned(),
+        "the household asks elsewhere".to_owned(),
+    )];
     assert_eq!(
         asked(&ctx, CleanupAction::Plan)
             .await
