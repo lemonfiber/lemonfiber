@@ -455,6 +455,20 @@ async fn a_plan_drawn_because_space_is_short_is_said_ready_once_and_applies_noth
 }
 
 #[tokio::test]
+async fn space_running_short_with_nothing_to_clean_raises_nothing() {
+    let (_project, ctx) = stack(
+        "cleanup-pressed-nothing",
+        holding(8_000_000_000, Deletion::Deleted),
+        10,
+    );
+    assert!(told_ready(&ctx).await.is_none());
+    assert!(!crate::app::outbox::load(&ctx)
+        .history()
+        .iter()
+        .any(|alert| alert.check == "cleanup.ready"));
+}
+
+#[tokio::test]
 async fn while_cleanup_is_held_space_running_short_draws_no_plan() {
     let (_project, ctx) = stack(
         "cleanup-pressed-held",
