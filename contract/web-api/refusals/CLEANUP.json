@@ -1,0 +1,22 @@
+{
+  "CLEANUP-1": {
+    "name": "NO_WATCH_DATA",
+    "status": 409,
+    "description": "Raised where a cleanup plan was asked while the record of playback cannot be read, its proof is not working, or members' history is off."
+  },
+  "CLEANUP-2": {
+    "name": "PLAN_CHANGED",
+    "status": 409,
+    "description": "Raised where a plan asked to be applied no longer matches what the library holds."
+  },
+  "CLEANUP-3": {
+    "name": "NO_SUCH_PLAN",
+    "status": 404,
+    "description": "Raised where a plan asked to be applied was never drawn or has been applied already."
+  },
+  "CLEANUP-4": {
+    "name": "HELD",
+    "status": 409,
+    "description": "Raised where a plan was asked to be applied while the operator holds cleanup."
+  }
+}

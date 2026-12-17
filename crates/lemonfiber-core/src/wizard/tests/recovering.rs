@@ -567,3 +567,17 @@ fn a_move_and_a_copy_are_said_plainly_enough_to_recognise() {
         "the copy of the volume lemonfiber_caddy_data"
     );
 }
+
+#[test]
+fn a_file_cleaned_out_is_named_by_where_it_was() {
+    let cleaned = Change {
+        at: Instant::EPOCH,
+        operation: "cleanup".to_owned(),
+        target: "radarr".to_owned(),
+        kind: Kind::cleaned("/data/film.mkv"),
+    };
+    assert_eq!(
+        described(&cleaned),
+        "the deletion of /data/film.mkv by library cleanup"
+    );
+}

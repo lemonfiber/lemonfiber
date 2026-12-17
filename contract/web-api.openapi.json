@@ -512,6 +512,24 @@
             "type": "object"
           },
           {
+            "description": "Leave a file library cleanup deleted as it stands.\n\nWorked out so the record of a cleanup has a reversal to name, and never carried out:\na fresh request fetches the title again.",
+            "properties": {
+              "does": {
+                "const": "leave-cleaned",
+                "type": "string"
+              },
+              "path": {
+                "description": "Where the file was.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "does",
+              "path"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Put a setting in the settings store back to what it held.",
             "properties": {
               "does": {
@@ -3501,6 +3519,355 @@
           "own",
           "shown",
           "probes"
+        ],
+        "type": "object"
+      },
+      "Cleaned": {
+        "description": "What asking a curator to remove one file came to.",
+        "oneOf": [
+          {
+            "const": "removed",
+            "description": "It was removed.",
+            "type": "string"
+          },
+          {
+            "const": "kept",
+            "description": "It was kept: the curator could not be asked, or refused.",
+            "type": "string"
+          },
+          {
+            "const": "already-gone",
+            "description": "It was gone already, by other means.",
+            "type": "string"
+          }
+        ]
+      },
+      "CleanedFile": {
+        "additionalProperties": false,
+        "description": "One file an apply asked a curator to remove.",
+        "properties": {
+          "came_to": {
+            "$ref": "#/components/schemas/Cleaned",
+            "description": "What asking came to."
+          },
+          "curator": {
+            "description": "The curator filing it, by its service id.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Where it was, as the curator held it.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title it is of, as the curator holds it.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it was kept; absent where it was not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "curator",
+          "title",
+          "path",
+          "came_to"
+        ],
+        "type": "object"
+      },
+      "CleanupApplied": {
+        "additionalProperties": false,
+        "description": "What the last apply came to.",
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was applied."
+          },
+          "files": {
+            "description": "Each file it asked a curator to remove, and what that came to.",
+            "items": {
+              "$ref": "#/components/schemas/CleanedFile"
+            },
+            "type": "array"
+          },
+          "plan": {
+            "description": "The plan applied, by its id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "at",
+          "files"
+        ],
+        "type": "object"
+      },
+      "CleanupCandidate": {
+        "additionalProperties": false,
+        "description": "One file a rule chose, with what it holds.",
+        "properties": {
+          "episodes": {
+            "description": "The episodes it holds by their season and number; none for a film.",
+            "items": {
+              "$ref": "#/components/schemas/EpisodeNumbers"
+            },
+            "type": "array"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/CleanupEvidence",
+            "description": "What the household's playback says of it, naming nobody."
+          },
+          "file": {
+            "$ref": "#/components/schemas/CleanupFile",
+            "description": "The file."
+          },
+          "rule": {
+            "$ref": "#/components/schemas/CleanupRule",
+            "description": "The rule that chose it."
+          }
+        },
+        "required": [
+          "episodes",
+          "file",
+          "rule",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "CleanupEvidence": {
+        "additionalProperties": false,
+        "description": "What the household's playback says of a candidate, naming nobody.",
+        "properties": {
+          "finished": {
+            "description": "How many plays of it were finished.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_played": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When anybody last played it."
+          }
+        },
+        "required": [
+          "last_played",
+          "finished"
+        ],
+        "type": "object"
+      },
+      "CleanupFile": {
+        "additionalProperties": false,
+        "description": "One file a candidate removes.",
+        "properties": {
+          "id": {
+            "description": "The curator's id for it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "description": "Where it is, as the curator holds it.",
+            "type": "string"
+          },
+          "size": {
+            "description": "How large it is, in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "size"
+        ],
+        "type": "object"
+      },
+      "CleanupPlan": {
+        "additionalProperties": false,
+        "description": "A cleanup plan: every candidate, by the title it is of, with the space each reclaims,\nthe rule that chose it and its evidence.",
+        "properties": {
+          "drawn": {
+            "$ref": "#/components/schemas/Instant",
+            "description": "When it was drawn."
+          },
+          "id": {
+            "description": "The SHA-256 of its candidates with each one's files, sizes and evidence, in\nlower-case hexadecimal: what `cleanup-apply` takes.",
+            "type": "string"
+          },
+          "reclaims": {
+            "description": "How many bytes applying it reclaims.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "titles": {
+            "description": "Each title a candidate is of, whole.",
+            "items": {
+              "$ref": "#/components/schemas/CleanupTitle"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "drawn",
+          "reclaims",
+          "titles"
+        ],
+        "type": "object"
+      },
+      "CleanupReport": {
+        "description": "Where library cleanup stands, and what a cleanup command did.",
+        "properties": {
+          "applied": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleanupApplied"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last apply came to; absent where nothing was applied yet."
+          },
+          "idle_days": {
+            "description": "How many days without a play keep an item from being a candidate.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nothing_matches": {
+            "description": "Whether the plan drawn last matched nothing, so there is nothing to confirm.",
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleanupPlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan last drawn and not yet applied; absent where none is."
+          },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether it is proved against the record of playback, the request service and the\ncurators."
+          },
+          "refused": {
+            "description": "Why the last plan asked for was refused, where it was.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rehearsed": {
+            "description": "Whether this was a rehearsal: a plan drawn is not kept and an apply removes nothing.",
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CleanupState",
+            "description": "Where it stands."
+          }
+        },
+        "required": [
+          "state",
+          "proof",
+          "idle_days",
+          "nothing_matches",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
+      "CleanupRule": {
+        "description": "The rule that chose a candidate.",
+        "oneOf": [
+          {
+            "const": "played-and-idle",
+            "description": "Played at least once, nobody has played it within the idle days, no request for it\nis open and nobody who asked for it has left it unfinished within them.",
+            "type": "string"
+          }
+        ]
+      },
+      "CleanupState": {
+        "description": "Where library cleanup stands.",
+        "oneOf": [
+          {
+            "const": "unconfigured",
+            "description": "No media server in this stack reports what is played, or no curator files video,\nso cleanup does not run.",
+            "type": "string"
+          },
+          {
+            "const": "idle",
+            "description": "No plan is waiting to be confirmed.",
+            "type": "string"
+          },
+          {
+            "const": "dry-run",
+            "description": "A plan answered by a rehearsal, nothing removed.",
+            "type": "string"
+          },
+          {
+            "const": "awaiting-confirmation",
+            "description": "A plan is drawn and waits for the operator to confirm it.",
+            "type": "string"
+          },
+          {
+            "const": "cleaning",
+            "description": "A confirmed plan is being applied.",
+            "type": "string"
+          },
+          {
+            "const": "degraded",
+            "description": "The record of playback, the request service or a curator could not be read, so no\ncandidate is chosen.",
+            "type": "string"
+          },
+          {
+            "const": "held",
+            "description": "The operator holds cleanup: plans are drawn, none applied.",
+            "type": "string"
+          }
+        ]
+      },
+      "CleanupTitle": {
+        "additionalProperties": false,
+        "description": "One title the plan holds candidates of, each answered on its own.",
+        "properties": {
+          "candidates": {
+            "description": "Each candidate of it, one file each.",
+            "items": {
+              "$ref": "#/components/schemas/CleanupCandidate"
+            },
+            "type": "array"
+          },
+          "curator": {
+            "description": "The curator filing it, by its service id.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The curator's id for it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MediaKind",
+            "description": "The kind of media it is."
+          },
+          "title": {
+            "description": "What it is called, as the curator holds it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "curator",
+          "kind",
+          "id",
+          "title",
+          "candidates"
         ],
         "type": "object"
       },
@@ -28408,6 +28775,9 @@
             "$ref": "#/components/schemas/kind-channels"
           },
           {
+            "$ref": "#/components/schemas/kind-cleanup"
+          },
+          {
             "$ref": "#/components/schemas/kind-clients"
           },
           {
@@ -29559,6 +29929,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/ChannelsReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-cleanup": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CleanupReport",
             "description": "The payload."
           },
           "host": {
@@ -34409,7 +34819,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -34610,6 +35020,153 @@
                     ]
                   }
                 },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/cleanup-apply": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "id": {
+                    "default": null,
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/cleanup-plan": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/cleanup-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
                 "type": "object"
               }
             }
@@ -36288,7 +36845,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -36893,7 +37450,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -38030,7 +38587,7 @@
                 "properties": {
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -38370,7 +38927,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -38851,7 +39408,7 @@
                   },
                   "id": {
                     "default": null,
-                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, or the wake\na phone confirms.",
+                    "description": "The thing an action is about, by its id: the title or episode a player's progress\nis on or a subtitle is flagged on, by the identifier the shelf lists it under, the\ntitle a member asks for, by the identifier their search listed it under, the wake a\nphone confirms, or the cleanup plan the operator applies, by the id drawing it answered.",
                     "type": [
                       "string",
                       "null"
@@ -39510,6 +40067,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-doctor"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/cleanup": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-cleanup"
                 }
               }
             },
@@ -40520,6 +41104,9 @@
                       "$ref": "#/components/schemas/kind-certificate"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-cleanup"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-config"
                     },
                     {
@@ -40722,6 +41309,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-certificate"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-cleanup"
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"
@@ -40928,6 +41518,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-certificate"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-cleanup"
                     },
                     {
                       "$ref": "#/components/schemas/kind-config"

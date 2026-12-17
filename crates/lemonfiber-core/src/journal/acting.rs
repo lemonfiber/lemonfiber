@@ -196,6 +196,14 @@ pub enum Action {
         /// The member, by the name they are known by.
         member: String,
     },
+    /// Leave a file library cleanup deleted as it stands.
+    ///
+    /// Worked out so the record of a cleanup has a reversal to name, and never carried out:
+    /// a fresh request fetches the title again.
+    LeaveCleaned {
+        /// Where the file was.
+        path: String,
+    },
     /// Put a setting in the settings store back to what it held.
     Resettle {
         /// The setting's name.

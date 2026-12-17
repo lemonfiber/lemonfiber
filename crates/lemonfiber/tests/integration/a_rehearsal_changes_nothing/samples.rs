@@ -9,7 +9,7 @@ use lemonfiber_core::app::{
     Tracing, Viewing, Waiting,
 };
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CrossSeedAction, MetricsAction, PlaybackStatsAction,
+    AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction, PlaybackStatsAction,
 };
 use lemonfiber_core::companion;
 use lemonfiber_core::config::Protocols;
@@ -67,6 +67,10 @@ fn beside_the_stack() -> Vec<(&'static str, Command)> {
         (
             "playback-stats",
             Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Backfill)),
+        ),
+        (
+            "cleanup",
+            Command::Automations(Automating::Cleanup(CleanupAction::Plan)),
         ),
         (
             "metrics",

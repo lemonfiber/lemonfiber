@@ -1,6 +1,7 @@
 //! A confined disk holding a key for each of its services, over another disk.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use lemonfiber_ports::filesystem::{Beneath, Confined, Fault, Lying, Readable};
@@ -12,6 +13,7 @@ pub struct Keyed {
     inner: Arc<dyn Confined>,
     held: Vec<PathBuf>,
     key: String,
+    reads: Option<AtomicUsize>,
 }
 
 impl Keyed {
@@ -30,6 +32,36 @@ impl Keyed {
                 .map(|service| Path::new(service).join(file))
                 .collect(),
             key: key.to_owned(),
+            reads: None,
+        })
+    }
+
+    /// `inner`, holding `key` at `file` under the directory of `service` for only `reads`
+    /// reads of it, and holding nothing there after.
+    #[must_use]
+    pub fn holding_for(
+        inner: Arc<dyn Confined>,
+        service: &str,
+        file: &str,
+        key: &str,
+        reads: usize,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            inner,
+            held: vec![Path::new(service).join(file)],
+            key: key.to_owned(),
+            reads: Some(AtomicUsize::new(reads)),
+        })
+    }
+
+    /// Whether one more read of a key is left.
+    fn read_left(&self) -> bool {
+        self.reads.as_ref().is_none_or(|reads| {
+            reads
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                    left.checked_sub(1)
+                })
+                .is_ok()
         })
     }
 }
@@ -37,6 +69,9 @@ impl Keyed {
 impl Confined for Keyed {
     fn read(&self, path: &Path, within: &Path) -> Beneath {
         if self.held.iter().any(|held| path.ends_with(held)) {
+            if !self.read_left() {
+                return Beneath::Absent;
+            }
             return Beneath::Read(self.key.clone());
         }
         self.inner.read(path, within)

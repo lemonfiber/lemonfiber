@@ -228,6 +228,45 @@ fn horizon(ctx: &Ctx) -> Result<Option<Instant>, Box<Problem>> {
     Ok([listening, oldest].into_iter().flatten().min())
 }
 
+/// One play kept, as library cleanup reads it.
+pub(crate) struct PlayKept {
+    /// When it was last heard.
+    pub(crate) heard: Instant,
+    /// The account it played under; none while members' history is off.
+    pub(crate) account: Option<String>,
+    /// What it played; none while members' history is off.
+    pub(crate) item: Option<crate::ports::service::PlayedItem>,
+    /// Whether it was finished.
+    pub(crate) finished: bool,
+}
+
+/// Every play kept, oldest day first, after the record itself was read.
+///
+/// # Errors
+///
+/// Where the record or a day of it cannot be read.
+pub(crate) fn plays(ctx: &Ctx) -> Result<Vec<PlayKept>, Box<Problem>> {
+    record::recorder(ctx)?;
+    let mut plays = Vec::new();
+    for on in record::days(ctx) {
+        plays.extend(
+            record::day(ctx, on)?
+                .plays
+                .into_values()
+                .map(|play| PlayKept {
+                    heard: play.heard,
+                    finished: matches!(
+                        watched::completion(play.furthest, play.runtime),
+                        crate::model::Completion::Finished
+                    ),
+                    account: play.account,
+                    item: play.item,
+                }),
+        );
+    }
+    Ok(plays)
+}
+
 /// The proof of playback statistics, as the last proof left it.
 pub(crate) fn proof(ctx: &Ctx) -> Proof {
     kept::proof(record::proved(ctx).as_ref(), AGAINST)

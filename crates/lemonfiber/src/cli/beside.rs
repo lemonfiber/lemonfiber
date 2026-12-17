@@ -21,9 +21,32 @@ pub enum Beside {
     /// Show whether the record of viewing works, ask for a backfill, prove it, or record.
     #[command(subcommand, name = "playback-stats")]
     PlaybackStats(PlaybackStatsCommand),
+    /// Show library cleanup, draw a plan, apply one, or prove it.
+    #[command(subcommand)]
+    Cleanup(CleanupCommand),
     /// Show where the metrics pipeline stands, or scrape.
     #[command(subcommand)]
     Metrics(MetricsCommand),
+}
+
+/// What to do with library cleanup.
+#[derive(Debug, Clone, Subcommand)]
+pub enum CleanupCommand {
+    /// Show where cleanup stands, its proof, the plan drawn last and what the last apply
+    /// came to, naming nobody.
+    Show,
+    /// Draw a plan: each file nobody has played within the idle days, with the space it
+    /// reclaims, the rule that chose it and its evidence, removing nothing.
+    Plan,
+    /// Apply the plan drawn as `id`, drawing it again first and removing nothing where it
+    /// has changed.
+    Apply {
+        /// The plan's id, as `lemonfiber cleanup plan` answered it.
+        id: String,
+    },
+    /// Prove cleanup: the record of playback, the media server, the request service and
+    /// every curator read.
+    Prove,
 }
 
 /// What to do with the metrics pipeline.

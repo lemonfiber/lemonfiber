@@ -1,10 +1,10 @@
 //! The reads of the automations a stack runs beside its services: each one with its
-//! proof, cross-seeding, announce-driven grabbing, playback statistics and the metrics
-//! pipeline each read whole, and a member's own viewing history.
+//! proof, cross-seeding, announce-driven grabbing, playback statistics, library cleanup and
+//! the metrics pipeline each read whole, and a member's own viewing history.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, Command, CrossSeedAction, MetricsAction, PlaybackStatsAction,
-    WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
+    PlaybackStatsAction, WatchedAction,
 };
 
 /// Each automation the stack runs beside its services, with whether it works.
@@ -22,6 +22,10 @@ pub const ANNOUNCE: &str = "/api/announce";
 /// each day's totals, naming nobody and no title.
 pub const PLAYBACK_STATS: &str = "/api/playback-stats";
 
+/// Library cleanup: where it stands, its proof, the plan drawn last with each candidate's
+/// space, rule and evidence, and what the last apply came to, naming nobody.
+pub const CLEANUP: &str = "/api/cleanup";
+
 /// The metrics pipeline: where it stands, each service scraped or unmonitored, each series
 /// missing, the days kept, the bytes held and the projected growth.
 pub const METRICS: &str = "/api/metrics";
@@ -29,12 +33,24 @@ pub const METRICS: &str = "/api/metrics";
 /// A member's own viewing history: each title, when they watched it and how far through.
 pub const WATCHED: &str = "/api/watched";
 
+/// Every read this module answers.
+pub(super) const READS: [&str; 7] = [
+    AUTOMATIONS,
+    CROSS_SEED,
+    ANNOUNCE,
+    PLAYBACK_STATS,
+    CLEANUP,
+    METRICS,
+    WATCHED,
+];
+
 /// What `read`, one of this module's reads, asks for, as `member` where it is theirs.
 pub(super) fn asked(read: &str, member: Option<String>) -> Command {
     Command::Automations(match read {
         CROSS_SEED => Automating::CrossSeed(CrossSeedAction::Show),
         ANNOUNCE => Automating::Announce(AnnounceAction::Show),
         PLAYBACK_STATS => Automating::PlaybackStats(PlaybackStatsAction::Show),
+        CLEANUP => Automating::Cleanup(CleanupAction::Show),
         METRICS => Automating::Metrics(MetricsAction::Show),
         WATCHED => Automating::Watched(WatchedAction::Show {
             member: member.unwrap_or_default(),

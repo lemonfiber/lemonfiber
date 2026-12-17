@@ -469,3 +469,26 @@ fn the_metrics_pipeline_succeeds_only_where_it_is_healthy_or_nothing_declares_an
         assert_ne!(shown(settled(&report(state))), success(), "{state:?}");
     }
 }
+
+#[test]
+fn a_cleanup_answer_succeeds_whatever_it_says_of_the_library() {
+    use lemonfiber_core::model::{CleanupReport, CleanupState, Proof, ProofState};
+    for state in [CleanupState::Degraded, CleanupState::AwaitingConfirmation] {
+        let answered = Outcome::Cleanup(Box::new(CleanupReport {
+            state,
+            proof: Proof {
+                state: ProofState::Unknown,
+                checked: None,
+                against: "the record of playback".to_owned(),
+                why: None,
+            },
+            idle_days: 180,
+            refused: None,
+            plan: None,
+            nothing_matches: true,
+            applied: None,
+            rehearsed: false,
+        }));
+        assert_eq!(shown(settled(&answered)), success(), "{state:?}");
+    }
+}

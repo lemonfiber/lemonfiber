@@ -64,10 +64,11 @@ const STACK: &[&str] = &[
 ];
 
 /// The reads of the automations a stack runs beside its services.
-const AUTOMATIONS: [&str; 4] = [
+const AUTOMATIONS: [&str; 5] = [
     "/api/cross-seed",
     "/api/announce",
     "/api/playback-stats",
+    "/api/cleanup",
     "/api/metrics",
 ];
 

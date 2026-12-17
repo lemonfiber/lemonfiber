@@ -121,3 +121,11 @@ pub(super) fn moved_for_good(service: &str, release: &str) -> Standing {
         }),
     }
 }
+
+/// Why the file at `path` library cleanup deleted is not put back: the core holds no copy.
+pub(super) fn cleaned(path: &str) -> Standing {
+    Standing::refused(
+        &format!("library cleanup deleted the file {path}, and nothing keeps a copy of it"),
+        Some("ask for the title again through the request service, which fetches it again"),
+    )
+}

@@ -12,6 +12,7 @@
       "bandwidth",
       "beside",
       "certificate",
+      "cleanup",
       "config",
       "credentials",
       "cross-seed",
@@ -164,6 +165,14 @@
     "body": false,
     "kinds": [
       "doctor"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/cleanup",
+    "body": false,
+    "kinds": [
+      "cleanup"
     ]
   },
   {
@@ -375,6 +384,7 @@
       "bandwidth",
       "beside",
       "certificate",
+      "cleanup",
       "config",
       "credentials",
       "cross-seed",
@@ -435,6 +445,7 @@
       "bandwidth",
       "beside",
       "certificate",
+      "cleanup",
       "config",
       "credentials",
       "cross-seed",
@@ -495,6 +506,7 @@
       "bandwidth",
       "beside",
       "certificate",
+      "cleanup",
       "config",
       "credentials",
       "cross-seed",
