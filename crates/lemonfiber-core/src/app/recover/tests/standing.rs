@@ -104,3 +104,28 @@ fn a_key_is_left_standing_and_named() {
         );
     }
 }
+
+/// A file library cleanup deleted has no copy to put back, so it is left and named.
+#[test]
+fn a_file_cleaned_out_is_left_standing_and_named() {
+    let env = scratch("cleaned").join(".env");
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[Undo {
+            target: "radarr".to_owned(),
+            action: Action::LeaveCleaned {
+                path: "/data/film.mkv".to_owned(),
+            },
+        }],
+        &env,
+        Vec::new(),
+    )
+    .ok();
+    assert_eq!(
+        carried.map(|carried| (carried.done.len(), carried.beyond_reach)),
+        Some((
+            0,
+            vec!["the file /data/film.mkv library cleanup deleted".to_owned()]
+        ))
+    );
+}

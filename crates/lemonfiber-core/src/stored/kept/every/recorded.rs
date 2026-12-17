@@ -214,6 +214,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::playback,
     },
     Entry {
+        accessor: "cleanup",
+        what: "the library cleanup plans drawn and what was removed",
+        why: "The ids of the cleanup plans drawn and not yet applied, so a confirmation \
+              covers one plan once, the plan drawn last, what the last apply removed, kept \
+              or found already gone, and the last proof. It names no member.",
+        secret: false,
+        at: Paths::cleanup,
+    },
+    Entry {
         accessor: "metrics",
         what: "the stack's metrics",
         why: "What each exporter the stack declares answered, a directory a target holding a \

@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "id": {
+      "type": [
+        "integer/int64"
+      ],
+      "required": true
+    },
+    "path": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "size": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

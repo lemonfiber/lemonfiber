@@ -9,6 +9,7 @@
 //! will watch on, and typing an address and then a password on a phone keyboard is
 //! exactly the friction that makes people give up before they start.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
 
 use super::{qr, Lines};
@@ -17,10 +18,19 @@ use super::{qr, Lines};
 // asked about again once somebody has it.
 mod handoff;
 
-pub(super) use handoff::handoff;
+use handoff::handoff;
+
+/// The invitation offered, or where a device handed its address stands.
+pub(super) fn offered(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Invitation(report) => invitation(report),
+        Outcome::Handoff(report) => handoff(report),
+        _ => Lines::default(),
+    }
+}
 
 /// What an operator is told after offering somebody an account.
-pub(super) fn invitation(report: &Invitation) -> Lines {
+fn invitation(report: &Invitation) -> Lines {
     let mut lines = Lines::default();
     if report.rehearsed {
         // First, because everything under it reads as an account that exists.

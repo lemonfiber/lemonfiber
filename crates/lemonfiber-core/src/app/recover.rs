@@ -297,6 +297,9 @@ fn carry_out(confined: &dyn Confined, action: &Action, env_file: &Path) -> Resul
         }
         Action::PushEndpoint { name } => Ok(Step::BeyondReach(format!("the push endpoint {name}"))),
         Action::LetIn { member } => Ok(Step::BeyondReach(format!("the device {member} let in"))),
+        Action::LeaveCleaned { path } => Ok(Step::BeyondReach(format!(
+            "the file {path} library cleanup deleted"
+        ))),
         Action::KeepMetadata { serial } => Ok(Step::BeyondReach(format!(
             "the authenticator metadata numbered {serial}"
         ))),

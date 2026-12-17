@@ -198,6 +198,18 @@ pub(crate) fn playback_keep_days(ctx: &Ctx) -> u32 {
     counted(ctx, &own::PLAYBACK_KEEP)
 }
 
+/// How many days without a play keep an item from being a cleanup candidate: the days
+/// recorded, or the default where none is or what is recorded is not one.
+pub(crate) fn cleanup_idle_days(ctx: &Ctx) -> u32 {
+    counted(ctx, &own::CLEANUP_IDLE)
+}
+
+/// Whether the operator holds library cleanup: what is recorded, or not where nothing is
+/// or what is recorded is neither on nor held.
+pub(crate) fn cleanup_held(ctx: &Ctx) -> bool {
+    recorded::Recorded::of(ctx).value(own::CLEANUP) == Some(own::CLEANUP_HELD)
+}
+
 /// How many days metrics are kept: the days recorded, or the default where none is or what
 /// is recorded is not one.
 pub(crate) fn metrics_keep_days(ctx: &Ctx) -> u32 {

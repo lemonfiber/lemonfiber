@@ -16,6 +16,7 @@ use crate::error::{Code, Problem};
 use crate::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState, QualitySync};
 
 mod announcing;
+mod cleanup;
 mod command;
 mod crossseeding;
 #[cfg(test)]
@@ -26,6 +27,8 @@ mod playback;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cleanup::pressed as cleanup_pressed;
+pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
 pub use metrics::MetricsAction;
@@ -33,8 +36,12 @@ pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
-pub const REFUSALS: [Code; 5] = [
+pub const REFUSALS: [Code; 9] = [
     NOT_RUN,
+    codes::cleanup::NO_WATCH_DATA,
+    codes::cleanup::PLAN_CHANGED,
+    codes::cleanup::NO_SUCH_PLAN,
+    codes::cleanup::HELD,
     codes::announce::NO_LINE,
     codes::announce::NO_SUCH_FILTER,
     codes::xseed::HALTED,
@@ -105,6 +112,13 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             });
         }
     }
+    if cleanup::runs(&fillers) {
+        automations.push(Automation {
+            kind: AutomationKind::Cleanup,
+            name: crate::PRODUCT.to_owned(),
+            proof: cleanup::proof(ctx),
+        });
+    }
     Ok(AutomationsReport { automations })
 }
 
@@ -140,6 +154,7 @@ pub(crate) async fn asked(ctx: &Ctx, asked: Automating) -> Result<Outcome, Box<P
         Automating::CrossSeed(action) => crossseeding::answered(ctx, action).await,
         Automating::Announce(action) => announcing::answered(ctx, action).await,
         Automating::PlaybackStats(action) => playback::answered(ctx, action).await,
+        Automating::Cleanup(action) => cleanup::answered(ctx, action).await,
         Automating::Metrics(action) => metrics::answered(ctx, action).await,
         Automating::Watched(action) => watched(ctx, action),
     }

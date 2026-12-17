@@ -429,6 +429,24 @@
       ]
     },
     {
+      "description": "Leave a file library cleanup deleted as it stands.\n\nWorked out so the record of a cleanup has a reversal to name, and never carried out:\na fresh request fetches the title again.",
+      "type": "object",
+      "properties": {
+        "does": {
+          "type": "string",
+          "const": "leave-cleaned"
+        },
+        "path": {
+          "description": "Where the file was.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "does",
+        "path"
+      ]
+    },
+    {
       "description": "Put a setting in the settings store back to what it held.",
       "type": "object",
       "properties": {

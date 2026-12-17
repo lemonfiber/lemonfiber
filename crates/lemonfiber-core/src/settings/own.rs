@@ -116,6 +116,23 @@ pub(crate) const PLAYBACK_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32)
     365,
 );
 
+/// How many days without a play keep an item from being a cleanup candidate.
+pub(crate) const CLEANUP_IDLE: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_CLEANUP_IDLE_DAYS",
+    "how many days without a play keep an item from being a cleanup candidate",
+    30..=3650,
+    180,
+);
+
+/// Whether library cleanup applies plans, or is held.
+pub(crate) const CLEANUP: &str = "LEMONFIBER_CLEANUP";
+
+/// What [`CLEANUP`] holds where cleanup applies plans, and where nothing is recorded.
+pub(crate) const CLEANUP_ON: &str = "on";
+
+/// What [`CLEANUP`] holds where the operator holds cleanup.
+pub(crate) const CLEANUP_HELD: &str = "held";
+
 /// How many days metrics are kept.
 pub(crate) const METRICS_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
     "LEMONFIBER_METRICS_KEEP_DAYS",
@@ -182,7 +199,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 22] = [
+pub(crate) const CORE: [(&str, Unset); 24] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
@@ -200,6 +217,8 @@ pub(crate) const CORE: [(&str, Unset); 22] = [
     (PLAYBACK_KEEP.0, Unset::Number(PLAYBACK_KEEP.3)),
     (METRICS_KEEP.0, Unset::Number(METRICS_KEEP.3)),
     (MEMBER_HISTORY, Unset::Switch(DEFAULT_MEMBER_HISTORY)),
+    (CLEANUP_IDLE.0, Unset::Number(CLEANUP_IDLE.3)),
+    (CLEANUP, Unset::Text(CLEANUP_ON)),
     (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
     (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
     (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
@@ -253,6 +272,10 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
     if name == GUIDE_HOURS {
         return guide_hours(value).err();
     }
+    if name == CLEANUP {
+        return (![CLEANUP_ON, CLEANUP_HELD].contains(&value))
+            .then(|| format!("{name} is {CLEANUP_ON} or {CLEANUP_HELD}, and {value} is neither"));
+    }
     if let Some(counted) = CODE_COUNTS.iter().find(|(counted, ..)| *counted == name) {
         return code_count(counted, value).err();
     }
@@ -280,6 +303,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
         SUBTITLE_SETTLE,
         ANNOUNCE_SILENCE,
         PLAYBACK_KEEP,
+        CLEANUP_IDLE,
         METRICS_KEEP,
     ]
     .iter()
