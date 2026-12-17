@@ -28,6 +28,7 @@ mod tests;
 
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
+pub use metrics::querying as metrics_query;
 pub use metrics::MetricsAction;
 pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;

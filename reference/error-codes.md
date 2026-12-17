@@ -93,6 +93,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `AUTOMATION-1` | `NOT_RUN` | error | 1 | 404 | 0.20.0 | Raised where an automation the stack does not run was asked about or asked to act. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `AUTOMATION-2` | `QUERY_REFUSED` | error | 1 | 401 | 0.20.0 | Raised when a metrics query arrives without the key the core minted for the renderer. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `BACKUP` — capturing your configuration
 

@@ -164,6 +164,7 @@ fn endpoints() -> Serves<Serving> {
         .merge(crate::device_keys::routes())
         .merge(crate::push_endpoints::routes())
         .merge(crate::notify_events::routes())
+        .merge(crate::metrics_query::routes())
         .merge(crate::capabilities::routes())
 }
 
@@ -185,13 +186,25 @@ pub fn served() -> Vec<Route> {
 /// The paths that open without a credential: the sign-in door, where a caller holding a
 /// password and nothing else carries none by definition, the door a member signs in at by
 /// a code, holding nothing yet but the handle the core gave them, the door a key minted as a claim
-/// is collected at, by a program holding nothing but the claim, and the door a service
-/// tells the core what happened at, holding nothing but the key the core minted for it.
-const DOORS: [&str; 4] = [
+/// is collected at, by a program holding nothing but the claim, the door a service tells
+/// the core what happened at, holding nothing but the key the core minted for it, and the
+/// doors a renderer reads the metrics store at, holding nothing but the key minted for it.
+const DOORS: [&str; 6] = [
     crate::admission::SESSION,
     crate::admission::coded::CODE,
     crate::keys::COLLECTING,
     crate::notify_events::EVENTS,
+    crate::metrics_query::INSTANT,
+    crate::metrics_query::RANGE,
+];
+
+/// The doors a container on this machine reaches by `host.docker.internal`, each with the
+/// method it is reached with: where a service tells the core what happened, and where a
+/// renderer reads the metrics store.
+const FROM_A_CONTAINER: [(&str, &str); 3] = [
+    ("POST", crate::notify_events::EVENTS),
+    ("GET", crate::metrics_query::INSTANT),
+    ("GET", crate::metrics_query::RANGE),
 ];
 
 /// Let a request through, or turn it away before a handler runs.
@@ -229,8 +242,8 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
         Knocking::Nobody | Knocking::Unconfirmed | Knocking::Held(_) | Knocking::Exposed => None,
     };
     let known = at_the_door || caller.is_some();
-    let told = request.method() == axum::http::Method::POST
-        && request.uri().path() == crate::notify_events::EVENTS;
+    let method = request.method().as_str();
+    let told = FROM_A_CONTAINER.contains(&(method, request.uri().path()));
     let headers = request.headers();
     let said = |name: header::HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
     let addressed = if told

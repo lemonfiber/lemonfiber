@@ -327,18 +327,20 @@ async fn everything_else_still_needs_a_secret_this_run_admits() {
     assert_eq!(answer.status, StatusCode::FORBIDDEN);
 }
 
-/// Exactly three paths on this surface are let through the token half of the guard: the
-/// door a password is exchanged at, the door a key minted as a claim is collected at, and
-/// the door a service tells the core what happened at. The path is read for one thing
-/// besides: whether a request naming `host.docker.internal` is at that last door, the only
-/// one answering that name. And the path says whether a request is one of the two a wake
-/// cookie may admit, which carry no token and are let through no door.
+/// Exactly six paths on this surface are let through the token half of the guard: the
+/// door a password is exchanged at, the door a member signs in at by a code, the door a key
+/// minted as a claim is collected at, the door a service tells the core what happened at,
+/// and the two doors a renderer reads the metrics store at. The path is read for one thing
+/// besides: whether a request naming `host.docker.internal` is at one of the last three,
+/// the only ones answering that name, each for its one method. And the path says whether a
+/// request is one of the two a wake cookie may admit, which carry no token and are let
+/// through no door.
 ///
 /// Read from the guard's own source rather than by trying every path, because the
-/// failure worth catching is a further exemption written beside these three, and a sweep
-/// over the paths that exist today would not see one added tomorrow.
+/// failure worth catching is a further exemption written beside these, and a sweep over
+/// the paths that exist today would not see one added tomorrow.
 #[test]
-fn only_the_four_doors_are_let_through_without_a_token() {
+fn only_the_six_doors_are_let_through_without_a_token() {
     let Ok(guard) = fs::read_to_string("src/router.rs") else {
         unreachable!("the guard this crate ships is in the tree this test is built from")
     };
@@ -355,23 +357,30 @@ fn only_the_four_doors_are_let_through_without_a_token() {
         compared,
         [
             &"let at_the_door = DOORS.contains(&request.uri().path());",
-            &"&& request.uri().path() == crate::notify_events::EVENTS;",
+            &"let told = FROM_A_CONTAINER.contains(&(method, request.uri().path()));",
             &"&& waking::wakeable(request.method(), request.uri().path())",
         ],
-        "the guard reads the path somewhere other than the list of doors and the door a \
-         container tells the core what happened at"
+        "the guard reads the path somewhere other than the list of doors and the doors a \
+         container reaches"
     );
-    let doors: String = code
-        .iter()
-        .skip_while(|line| !line.starts_with("const DOORS"))
-        .take_while(|line| !line.ends_with("];"))
-        .chain(code.iter().filter(|line| **line == "];").take(1))
-        .copied()
-        .collect();
+    let declared = |name: &str| -> String {
+        code.iter()
+            .skip_while(|line| !line.starts_with(name))
+            .take_while(|line| **line != "];")
+            .chain(std::iter::once(&"];"))
+            .copied()
+            .collect()
+    };
     assert_eq!(
-        doors,
-        "const DOORS: [&str; 4] = [crate::admission::SESSION,crate::admission::coded::CODE,crate::keys::COLLECTING,crate::notify_events::EVENTS,];",
-        "the doors let through without a token are not the sign-in, code, claim and events doors"
+        declared("const DOORS"),
+        "const DOORS: [&str; 6] = [crate::admission::SESSION,crate::admission::coded::CODE,crate::keys::COLLECTING,crate::notify_events::EVENTS,crate::metrics_query::INSTANT,crate::metrics_query::RANGE,];",
+        "the doors let through without a token are not the sign-in, code, claim, events and \
+         metrics query doors"
+    );
+    assert_eq!(
+        declared("const FROM_A_CONTAINER"),
+        "const FROM_A_CONTAINER: [(&str, &str); 3] = [(\"POST\", crate::notify_events::EVENTS),(\"GET\", crate::metrics_query::INSTANT),(\"GET\", crate::metrics_query::RANGE),];",
+        "the doors a container reaches by name are not the events and metrics query doors"
     );
 }
 

@@ -130,6 +130,8 @@ regex-syntax = { version = "0.8", default-features = false, features = ["std", "
 # The base64 a PEM key, a registry's signature and the companion certificate are carried in. The 0.23
 # line is the one reqwest uses.
 base64 = "0.23"
+# PromQL read into its syntax tree, for the metrics store's own evaluator to answer.
+promql-parser = { version = "0.11.2", default-features = false }
 # Encrypting what the store keeps at rest.
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 crc32fast = "1"

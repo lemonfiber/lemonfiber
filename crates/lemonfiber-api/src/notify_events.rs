@@ -23,7 +23,7 @@ use crate::routing::{Serves, Taking};
 pub const EVENTS: &str = "/api/notify/events";
 
 /// The scheme a service presents its key under.
-const BEARER: &str = "Bearer ";
+pub(crate) const BEARER: &str = "Bearer ";
 
 /// The body this route reads, as the contract describes it.
 pub(crate) fn body() -> (&'static str, schemars::Schema) {

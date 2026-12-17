@@ -593,6 +593,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/metrics/query/api/v1/query",
+    "body": false,
+    "kinds": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/metrics/query/api/v1/query_range",
+    "body": false,
+    "kinds": []
+  },
+  {
+    "method": "GET",
     "path": "/api/migration",
     "body": false,
     "kinds": [

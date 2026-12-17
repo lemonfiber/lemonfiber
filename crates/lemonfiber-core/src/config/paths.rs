@@ -126,6 +126,8 @@ pub(crate) const NOTIFY_BACKENDS: &str = "notify-backends.json";
 pub(crate) const NOTIFY_SECRETS: &str = "notify-secrets.json";
 /// The digest of the key each filler tells the core what happened with.
 pub const NOTIFY_EVENTS: &str = "notify-events.json";
+/// The digest of the key the metrics renderer reads the store with.
+pub const METRICS_RENDERER: &str = "metrics-renderer.json";
 /// The keys other programs reach the web surface with, as digests.
 pub const KEYS: &str = "keys.json";
 /// When each of those keys was last used.

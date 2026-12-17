@@ -1,6 +1,10 @@
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono, unmaintained, comes in with promql-parser, the PromQL grammar the metrics store's queries are read with; decided by the user, 2026-12-16" },
+  { id = "RUSTSEC-2025-0141", reason = "bincode, unmaintained, comes in with promql-parser through its grammar crates; decided by the user, 2026-12-16" },
+]
 
 [bans]
 # A second copy of a crate is refused. Each entry below is one the workspace cannot
@@ -13,6 +17,7 @@ skip = [
   { crate = "hashbrown@0.16", reason = "kasuari, under ratatui, is on the 0.16 line" },
   { crate = "r-efi@5", reason = "getrandom 0.3, under boon, is on the 5 line" },
   { crate = "syn@2", reason = "several proc-macro crates are on the 2.x line" },
+  { crate = "unicode-width@0.1", reason = "lrpar, under promql-parser, is on the 0.1 line; decided by the user, 2026-12-16" },
   { crate = "windows-sys@0.52", reason = "ring is on the 0.52 line" },
   { crate = "windows-sys@0.59", reason = "rtoolbox, under rpassword, is on the 0.59 line" },
 ]

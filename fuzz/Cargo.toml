@@ -1,6 +1,6 @@
 # Fuzz targets for what arrives from outside: a stack manifest, a plugin manifest,
 # the parameters and the headers a request to the web API carries, the environment
-# file, compose files, and a backup archive read back.
+# file, compose files, a backup archive read back, and a `PromQL` query.
 #
 # Deliberately its own workspace: the fuzz harness is built with a nightly
 # toolchain and a sanitizer, and it must not inherit the strict lint set the
@@ -32,6 +32,9 @@ path = "../crates/lemonfiber-api"
 
 [dependencies.lemonfiber-core]
 path = "../crates/lemonfiber-core"
+
+[dependencies.lemonfiber-metrics]
+path = "../crates/lemonfiber-metrics"
 
 [dependencies.lemonfiber-manifest]
 path = "../crates/lemonfiber-manifest"
@@ -114,6 +117,13 @@ bench = false
 [[bin]]
 name = "pass_confirm"
 path = "fuzz_targets/pass_confirm.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metrics_query"
+path = "fuzz_targets/metrics_query.rs"
 test = false
 doc = false
 bench = false
