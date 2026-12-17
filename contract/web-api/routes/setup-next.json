@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/setup/next",
+    "body": false,
+    "kinds": [
+      "wizard"
+    ]
+  }
+]

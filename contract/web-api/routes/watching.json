@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/watching",
+    "body": false,
+    "kinds": [
+      "part-way"
+    ]
+  }
+]

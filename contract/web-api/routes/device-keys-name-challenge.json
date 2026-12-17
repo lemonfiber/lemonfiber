@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/device-keys/{name}/challenge",
+    "body": false,
+    "kinds": [
+      "device-challenge"
+    ]
+  }
+]
