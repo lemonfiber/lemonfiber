@@ -181,6 +181,7 @@ pub fn described(change: &Change) -> String {
         Kind::MovedInPlace { service, .. } => format!("the move of {service} onto its plugin"),
         Kind::QualitySynced { curator, .. } => format!("the quality sync of {curator}"),
         Kind::Unqueued { .. } => "the drop of a stuck download".to_owned(),
+        Kind::Cleaned { path, .. } => format!("the deletion of {path} by library cleanup"),
         Kind::Asked { kept, .. } => format!("the ask {kept}"),
     }
 }

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One file a rule chose, with what it holds.",
+  "type": "object",
+  "properties": {
+    "episodes": {
+      "description": "The episodes it holds by their season and number; none for a film.",
+      "type": "array",
+      "items": {
+        "$ref": "EpisodeNumbers.json"
+      }
+    },
+    "evidence": {
+      "description": "What the household's playback says of it, naming nobody.",
+      "$ref": "CleanupEvidence.json"
+    },
+    "file": {
+      "description": "The file.",
+      "$ref": "CleanupFile.json"
+    },
+    "rule": {
+      "description": "The rule that chose it.",
+      "$ref": "CleanupRule.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "episodes",
+    "file",
+    "rule",
+    "evidence"
+  ]
+}

@@ -6,7 +6,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::walking::Walking;
 
-use super::{admits, pulled_into, space};
+use super::{admits, critical, pulled_into, space};
 use crate::config::Settings;
 use crate::platform::Environment;
 use crate::ports::filesystem::{FsKind, Identity, StorageFacts};
@@ -574,4 +574,11 @@ async fn an_engine_store_that_cannot_be_read_is_unverified_never_enough() {
         pulled_into(&ctx).await,
         Ok(Room::Unverified { reason }) if reason.contains(ENGINE_ROOT)
     ));
+}
+
+#[tokio::test]
+async fn a_data_location_the_next_thing_will_not_fit_on_is_critical_and_one_with_room_is_not() {
+    assert!(critical(&measuring_a_volume(1_000_000_000)).await);
+    assert!(!critical(&measuring_a_volume(900_000_000_000)).await);
+    assert!(!critical(&a_context().build()).await);
 }

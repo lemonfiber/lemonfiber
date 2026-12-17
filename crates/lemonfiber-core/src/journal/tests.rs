@@ -4,6 +4,25 @@ use lemonfiber_fixtures::ports::STAMPED;
 
 mod reversed;
 
+impl Kind {
+    /// The record of library cleanup deleting the file at `path`.
+    pub(crate) fn cleaned(path: &str) -> Self {
+        Self::Cleaned {
+            kind: crate::ports::media::Kind::Movies,
+            title: 7,
+            name: "The Matrix".to_owned(),
+            episodes: Vec::new(),
+            path: path.to_owned(),
+            plan: "0123456789abcdef".to_owned(),
+            rule: crate::model::CleanupRule::PlayedAndIdle,
+            evidence: crate::model::CleanupEvidence {
+                last_played: Instant::from_seconds(1_785_196_800),
+                finished: 2,
+            },
+        }
+    }
+}
+
 fn created(target: &str, id: &str) -> Change {
     Change {
         at: Instant::from_seconds(1_785_196_800),

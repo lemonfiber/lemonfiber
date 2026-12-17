@@ -2,7 +2,7 @@
 
 use super::super::acting::{DEVICE, POSITION, SEASON, TITLE};
 use lemonfiber_api::actions::{Arguments, Handed};
-use lemonfiber_core::app::{Command, Live, PlayFrom, Viewing, Wishing};
+use lemonfiber_core::app::{Automating, CleanupAction, Command, Live, PlayFrom, Viewing, Wishing};
 use lemonfiber_core::notify::configuring::Asked as Notifying;
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::push::run::Asked as Pushing;
@@ -74,8 +74,8 @@ pub(super) fn give_title(given: &mut Arguments) {
     given.id = Some(TITLE.to_owned());
 }
 
-/// Whether the command has the title a player reported on, a member asked for, or the
-/// wake a phone confirms, in it.
+/// Whether the command has the title a player reported on, a member asked for, the wake
+/// a phone confirms, or the cleanup plan the operator applies, in it.
 pub(super) fn carries_title(command: &Command) -> bool {
     matches!(command, Command::Viewing(Viewing::Watched { id, .. }) if id == TITLE)
         || matches!(command, Command::Viewing(Viewing::Play { id, .. }) if id == TITLE)
@@ -86,6 +86,10 @@ pub(super) fn carries_title(command: &Command) -> bool {
         }) if id == TITLE)
         || matches!(command, Command::Wish(Wishing::Ask { wish, .. }) if wish.id == TITLE)
         || matches!(command, Command::PushEndpoints(Pushing::Woken { id, .. }) if id == TITLE)
+        || matches!(
+            command,
+            Command::Automations(Automating::Cleanup(CleanupAction::Apply { id })) if id == TITLE
+        )
 }
 
 pub(super) fn give_language(given: &mut Arguments) {

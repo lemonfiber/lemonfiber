@@ -83,6 +83,13 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         ("announce-prove", Automating, json!({})),
         ("playback-stats-backfill", Automating, json!({})),
         ("playback-stats-prove", Automating, json!({})),
+        ("cleanup-plan", Automating, json!({})),
+        (
+            "cleanup-apply",
+            Automating,
+            json!({ "id": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
+        ),
+        ("cleanup-prove", Automating, json!({})),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),
         ("migrate-adopt", Stack, json!({ "confirm": true })),

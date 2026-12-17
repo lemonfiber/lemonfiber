@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One file a candidate removes.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "The curator's id for it.",
+      "type": "integer",
+      "format": "int64"
+    },
+    "path": {
+      "description": "Where it is, as the curator holds it.",
+      "type": "string"
+    },
+    "size": {
+      "description": "How large it is, in bytes.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "path",
+    "size"
+  ]
+}

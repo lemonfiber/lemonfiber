@@ -3,7 +3,8 @@
 //!
 //! Every read the web API answers is a rehearsal, so a reading keeps none of it. This is
 //! the run that does, on a beat its heartbeat holds it to, whether or not anybody is
-//! looking — and the one that hands the download clients a spent cap's limits.
+//! looking — and the one that hands the download clients a spent cap's limits, and draws a
+//! cleanup plan where the data location is nearly full.
 
 use std::time::Duration;
 
@@ -64,6 +65,7 @@ async fn woken(ctx: &Ctx) -> UpkeepReport {
             ),
             Err(problem) => (None, Some(problem.summary)),
         };
+    crate::automations::cleanup_pressed(ctx).await;
     UpkeepReport {
         line,
         unread,

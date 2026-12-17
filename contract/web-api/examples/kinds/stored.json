@@ -305,6 +305,12 @@
         "why": "What was played on the media server, a file a day: each play under the member whose account it played under, unless members' history is off, and each day's totals, which name nobody. It goes once it is older than the days playback statistics are kept, and the recorder hands none of it to any service."
       },
       {
+        "at": "/srv/lemonfiber/cleanup",
+        "secret": false,
+        "what": "the library cleanup plans drawn and what was removed",
+        "why": "The ids of the cleanup plans drawn and not yet applied, so a confirmation covers one plan once, the plan drawn last, what the last apply removed, kept or found already gone, and the last proof. It names no member."
+      },
+      {
         "at": "/srv/lemonfiber/metrics",
         "secret": false,
         "what": "the stack's metrics",

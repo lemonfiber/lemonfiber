@@ -122,6 +122,7 @@ families! {
     backup => "BACKUP": "capturing your configuration",
     bind => "BIND": "where the stack is actually listening",
     bundle => "BUNDLE": "the support bundle",
+    cleanup => "CLEANUP": "removing what the household has finished with from the library",
     config => "CONFIG": "your settings",
     cred => "CRED": "credentials a service refuses",
     decline => "DECLINE": "the service that answers an invitation's decline",

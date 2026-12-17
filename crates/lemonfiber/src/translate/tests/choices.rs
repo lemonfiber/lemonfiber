@@ -527,6 +527,27 @@ fn each_playback_stats_command_reaches_the_core_as_its_action() {
 }
 
 #[test]
+fn each_cleanup_command_reaches_the_core_as_its_action_with_the_plan_it_confirms() {
+    use lemonfiber::cli::{Beside, CleanupCommand};
+    use lemonfiber_core::app::CleanupAction;
+    let id = "a".repeat(64);
+    for (asked, action) in [
+        (CleanupCommand::Show, CleanupAction::Show),
+        (CleanupCommand::Plan, CleanupAction::Plan),
+        (
+            CleanupCommand::Apply { id: id.clone() },
+            CleanupAction::Apply { id: id.clone() },
+        ),
+        (CleanupCommand::Prove, CleanupAction::Prove),
+    ] {
+        assert_eq!(
+            crate::translate::beside(Beside::Cleanup(asked)),
+            Command::Automations(Automating::Cleanup(action))
+        );
+    }
+}
+
+#[test]
 fn each_metrics_command_reaches_the_core_as_its_action() {
     use lemonfiber::cli::{Beside, MetricsCommand};
     use lemonfiber_core::app::MetricsAction;

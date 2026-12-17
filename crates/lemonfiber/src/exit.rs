@@ -292,7 +292,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::Restore(_) | Outcome::Copying(_) => copied(outcome),
         Outcome::Automations(_) | Outcome::CrossSeed(_) | Outcome::Announce(_) => automated(outcome),
         Outcome::PlaybackStats(_) | Outcome::ViewingHistory(_) => recorded(outcome),
-        Outcome::Metrics(report) => metered(report.state),
+        Outcome::Metrics(_) | Outcome::Cleanup(_) => looked_after(outcome),
         Outcome::Update(report) => moving(report),
         Outcome::Lifecycle(report) => lifecycle(report),
         Outcome::Wizard(report) => setting_up(report),
@@ -408,6 +408,15 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Surfaced(_)
         | Outcome::Admitting(_)
         | Outcome::Bundle(_) => ExitCode::SUCCESS,
+    }
+}
+
+/// What the metrics pipeline or library cleanup comes to: cleanup's answer arrived, and an
+/// apply it refused already came back as a problem.
+fn looked_after(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Metrics(report) => metered(report.state),
+        _ => ExitCode::SUCCESS,
     }
 }
 
