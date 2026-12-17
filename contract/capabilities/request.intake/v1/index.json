@@ -155,7 +155,7 @@
     },
     {
       "path": "request.intake/v1/conformance.json",
-      "sha256": "5d917077a70ab493d65002540221e6696280e57394d4386d55f2b39fb842ede6"
+      "sha256": "325ef526a6094a8cf27d83a3caf934298c6553b5f6ceda69b3c10003e97395f2"
     }
   ],
   "major": 1

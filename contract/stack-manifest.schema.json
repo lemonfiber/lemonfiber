@@ -552,6 +552,14 @@
           "default": null,
           "minimum": 0
         },
+        "metrics": {
+          "description": "The exporter it is scraped through: the port and path it answers at inside\nthe stack, and each series it is expected to emit.",
+          "anyOf": [
+            {"$ref": "#/$defs/ServiceMetrics"},
+            {"type": "null"}
+          ],
+          "default": null
+        },
         "mount": {
           "description": "Each further path mounted from its own mount tree.",
           "type": "array",
@@ -748,6 +756,21 @@
       },
       "additionalProperties": false,
       "required": ["uid_env", "gid_env"]
+    },
+    "ServiceMetrics": {
+      "description": "The exporter a service is scraped through.",
+      "type": "object",
+      "properties": {
+        "path": {"description": "The path its exporter answers at, from `/`.", "type": "string"},
+        "port": {"description": "The port its exporter answers on inside the stack.", "type": "integer", "format": "uint16", "maximum": 65535, "minimum": 0},
+        "series": {
+          "description": "Each series it is expected to emit.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      },
+      "additionalProperties": false,
+      "required": ["port", "path", "series"]
     },
     "ServiceMount": {
       "description": "A further path mounted from the service's own mount tree.",

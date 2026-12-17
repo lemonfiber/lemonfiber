@@ -182,6 +182,7 @@ impl Written {
             image: literal(image),
             published: Vec::new(),
             contract: None,
+            exporter: None,
             library: crate::project::entry::Library::Apart,
             config_path: None,
             config_ro: true,

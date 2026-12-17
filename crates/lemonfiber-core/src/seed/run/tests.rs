@@ -76,6 +76,7 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         container_hostname: None,
         args: None,
         schedule: None,
+        metrics: None,
         asks_for: None,
         reaches: None,
         listens: port,
@@ -673,7 +674,25 @@ fn household_changing(completed: bool, signed_in: bool, changed: Answer) -> Arc<
             vec![answered(&crate::ports::service::Telling::default())],
         ),
         (intake("tell"), vec![taken()]),
+        (intake("minted_as"), vec![answered(&"Seerr")]),
+        (
+            media_serve_at("mint"),
+            vec![media::answered(&"seerrs-minted")],
+        ),
+        (
+            media_serve_at("filed_as"),
+            vec![media::answered(&["seerrs-minted"])],
+        ),
+        (media_serve_at("revoke"), vec![media::taken()]),
     ])
+}
+
+/// Where `operation` of `media.serve` is asked, of whichever adapter speaks it.
+fn media_serve_at(operation: &str) -> &'static str {
+    use lemonfiber_contract::capabilities::media::serve;
+    Box::leak(
+        lemonfiber_contract::path(serve::CAPABILITY, serve::MAJOR, operation).into_boxed_str(),
+    )
 }
 
 /// The book curator, as a manifest service whose key lemonfiber mints for it.

@@ -48,7 +48,8 @@ pub(in crate::project) fn stack_published(
 }
 
 /// Every port it publishes on its interface, a household port on loopback beside the one
-/// address the household tier is narrowed to, then an adapter's contract port.
+/// address the household tier is narrowed to, then an adapter's contract port and its
+/// exporter's port, each once.
 pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let household = operated(values, LAN_BIND_KEY, HOUSEHOLD);
     let beside = narrowed(&household).then_some(LOOPBACK);
@@ -61,6 +62,11 @@ pub(crate) fn ports(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
         })
         .chain(
             unit.contract
+                .into_iter()
+                .chain(
+                    unit.exporter
+                        .filter(|exporter| unit.contract != Some(*exporter)),
+                )
                 .map(|listens| format!("{LOOPBACK}::{listens}")),
         )
         .collect()

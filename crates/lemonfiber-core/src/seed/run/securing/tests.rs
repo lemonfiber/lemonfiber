@@ -4,20 +4,57 @@ use lemonfiber_fixtures::http::Answer;
 
 use super::{
     secured, secured_as, secured_by, securing_installed, would_restart, Secured, UNANSWERED,
-    UNTAKEN,
+    UNCONTROLLED, UNTAKEN,
 };
 use crate::journal::Kind;
+use crate::plugin::Installed;
 use crate::test_support::egress::{
     answering, asked, fillers, guard, machine, ran, restarts, GUARD, PLUGIN,
 };
 use crate::wiring::Fillers;
+
+fn keyed() -> Installed {
+    let mut keyed = guard();
+    for placed in &mut keyed.services {
+        placed
+            .upstream
+            .insert("api_key".to_owned(), "control-key".to_owned());
+    }
+    keyed
+}
 
 #[tokio::test(start_paused = true)]
 async fn a_guard_holding_its_credential_at_once_is_said_nothing_more_of() {
     let (http, runner) = (answering(Answer::reply(204, "")), ran());
     let ctx = machine("securing-now", Arc::clone(&http), Arc::clone(&runner), true);
 
-    assert_eq!(secured(&ctx, &fillers(&ctx, &[guard()])).await, None);
+    assert_eq!(secured(&ctx, &fillers(&ctx, &[keyed()])).await, None);
+    assert_eq!(asked(&http), 1);
+    assert_eq!(restarts(&runner), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_guard_handed_no_control_credential_is_said_to_have_no_control_server_to_hold() {
+    let (http, runner) = (answering(Answer::reply(204, "")), ran());
+    let ctx = machine(
+        "securing-uncontrolled",
+        Arc::clone(&http),
+        Arc::clone(&runner),
+        true,
+    );
+
+    let came = secured(&ctx, &fillers(&ctx, &[guard()])).await;
+
+    assert_eq!(
+        came,
+        Some(Secured::Uncontrolled {
+            service: GUARD.to_owned()
+        })
+    );
+    assert_eq!(
+        came.map(|came| came.said()),
+        Some(format!("{GUARD} {UNCONTROLLED}"))
+    );
     assert_eq!(asked(&http), 1);
     assert_eq!(restarts(&runner), 0);
 }
@@ -144,7 +181,7 @@ async fn an_installed_guard_is_asked_beside_the_register_and_an_unread_stack_ask
 }
 
 #[tokio::test]
-async fn a_rehearsal_says_the_guards_upstream_may_restart_and_nothing_of_anything_else() {
+async fn a_rehearsal_says_whether_the_guards_upstream_may_restart_and_nothing_of_anything_else() {
     let ctx = machine(
         "securing-would",
         answering(Answer::reply(205, "")),
@@ -160,8 +197,12 @@ async fn a_rehearsal_says_the_guards_upstream_may_restart_and_nothing_of_anythin
         .build();
 
     assert_eq!(
-        would_restart(&ctx, &guard()).as_deref(),
+        would_restart(&ctx, &keyed()).as_deref(),
         Some("egress-guard may restart to take up the control credential it is handed")
+    );
+    assert_eq!(
+        would_restart(&ctx, &guard()),
+        Some(format!("{GUARD} {UNCONTROLLED}"))
     );
     assert_eq!(would_restart(&ctx, &silent), None);
     assert_eq!(would_restart(&unread, &guard()), None);

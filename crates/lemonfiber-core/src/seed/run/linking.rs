@@ -4,8 +4,10 @@
 //!
 //! The sign-in that sets the request service up mints it no key: the gate answers that
 //! mint itself, with a placeholder that opens nothing, because it holds tokens only as
-//! hashes and could not hand over a real one. So the token is written to the request
-//! service here, straight after, which it proves through the gate before it keeps it.
+//! hashes and could not hand over a real one. So the token is handed to the request
+//! service as its setup is finished, and held to here on every run after, where a token
+//! the gate no longer accepts is replaced, which the request service proves through the
+//! gate before it keeps it.
 
 use super::tokens::{through_the_gate, Kept, Presented};
 use super::Ctx;

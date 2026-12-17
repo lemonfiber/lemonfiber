@@ -16,8 +16,10 @@ use crate::ports::service::{
 };
 use crate::secret;
 
+mod handing;
 mod telling;
 
+pub use handing::{Carried, Handing};
 pub use telling::wire_household_telling;
 pub(crate) use telling::{observed_telling, said, wanted_telling, TELLING};
 
@@ -428,13 +430,15 @@ pub async fn wire_media_server_admin(
 
 /// The second half: the request service signed in through the media server at
 /// `server_url`, spoken to in `protocol`, as the administrator with `password`, which on
-/// a fresh request service also creates its owner. An already-initialised one is never
-/// re-pointed, since that would cost the household its existing sign-ins.
+/// a fresh request service also creates its owner, and its setup finished with what
+/// `handing` makes. An already-initialised one is never re-pointed, since that would
+/// cost the household its existing sign-ins.
 pub async fn wire_request_identity(
     requests: &dyn Requests,
     protocol: Protocol,
     password: &str,
     server_url: &str,
+    handing: &dyn Handing,
     rehearsing: bool,
 ) -> Wiring {
     let source = IdentitySource {
@@ -446,17 +450,19 @@ pub async fn wire_request_identity(
         }),
         members_sign_in: true,
     };
-    wire_request_source(requests, &source, rehearsing).await
+    wire_request_source(requests, &source, handing, rehearsing).await
 }
 
 /// The request service signed in through the identity source `source`, which on a fresh
-/// request service also creates its owner: the second half, for any credential or none.
+/// request service also creates its owner, and its setup finished with what `handing`
+/// makes: the second half, for any credential or none.
 pub async fn wire_request_source(
     requests: &dyn Requests,
     source: &IdentitySource,
+    handing: &dyn Handing,
     rehearsing: bool,
 ) -> Wiring {
-    let state = configure_requests(requests, source, rehearsing).await;
+    let state = configure_requests(requests, source, handing, rehearsing).await;
     Wiring::settled(IDENTITY.to_owned(), state)
 }
 
@@ -473,13 +479,15 @@ fn unestablished(failure: &Failure, source: &IdentitySource) -> State {
 
 /// Point the request service at the media server, unless it is already initialised — which is
 /// left untouched, whether lemonfiber initialised it on an earlier run or the
-/// household set it up with accounts of its own. A fresh request service is signed in and
-/// then read back: it must report itself initialised, or the write did not land. A source
-/// carrying no credential is one whose owner signs in themself, so its refusal is that
-/// sign-in not made yet, which the run waits on rather than fails over.
+/// household set it up with accounts of its own. A fresh request service is signed in,
+/// its setup finished with the credential `handing` makes for it then, and read back: it
+/// must report itself initialised, or the write did not land. A source carrying no
+/// credential is one whose owner signs in themself, so its refusal is that sign-in not
+/// made yet, which the run waits on rather than fails over.
 async fn configure_requests(
     requests: &dyn Requests,
     source: &IdentitySource,
+    handing: &dyn Handing,
     rehearsing: bool,
 ) -> State {
     if !rehearsing {
@@ -503,8 +511,21 @@ async fn configure_requests(
             ours: Some(source.at.clone()),
         };
     }
-    if let Err(failure) = requests.configure_identity(source).await {
+    let credential = match handing.made().await {
+        Ok(credential) => credential,
+        Err(state) => return state,
+    };
+    let finishing = IdentitySource {
+        credential,
+        ..source.clone()
+    };
+    let configured = requests.configure_identity(&finishing).await;
+    let kept = handing.kept(configured.is_ok()).await;
+    if let Err(failure) = configured {
         return unreached(&failure);
+    }
+    if let Err(state) = kept {
+        return state;
     }
     match requests.initialized().await {
         Ok(true) => State::Wired,

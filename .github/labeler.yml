@@ -13,6 +13,7 @@ core:
           - 'crates/lemonfiber-core/**'
           - 'crates/lemonfiber-error/**'
           - 'crates/lemonfiber-fixtures/**'
+          - 'crates/lemonfiber-metrics/**'
           - 'crates/lemonfiber-ports/**'
           - 'crates/lemonfiber-testing/**'
           - 'crates/lemonfiber-words/**'

@@ -61,8 +61,7 @@ pub const LABELS: &str = "compose.labels.yml";
 pub struct Reading<'a> {
     /// The operator's value for the named setting, where one is recorded.
     pub setting: &'a dyn Fn(&str) -> Option<String>,
-    /// The named service's secrets file, where it names a secret and has somewhere to
-    /// keep one.
+    /// The named service's secrets file, where it names a secret and has somewhere to keep one.
     pub secrets_file: &'a dyn Fn(&str) -> Option<PathBuf>,
     /// The group that owns the host's render devices, where the host has them.
     pub render_group: Option<u32>,
@@ -76,8 +75,7 @@ pub struct Reading<'a> {
     /// written: who the services run as, the time zone, where the library is kept and
     /// the interface the household tier is published on. Never a secret.
     pub operator: &'a dyn Fn(&str) -> Option<String>,
-    /// The image the pass service runs, pinned by its digest, where one is pinned for
-    /// this release.
+    /// The image the pass service runs, pinned by its digest, where one is pinned for this release.
     pub pass: Option<&'a str>,
     /// Whether a secret, by its name in the secret store, holds a value.
     pub held: &'a dyn Fn(&str) -> bool,
@@ -406,6 +404,7 @@ fn pass_unit<'a>(
         image: literal(image),
         published: Vec::new(),
         contract: None,
+        exporter: None,
         library: crate::project::entry::Library::Apart,
         config_path: Some(crate::pass::CONFIGURATION),
         config_ro: true,
@@ -467,6 +466,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
         image,
         published,
         contract: None,
+        exporter: service.metrics.as_ref().map(|metrics| metrics.port),
         library: entry::Library::declared(service.takes_data, service.data_ro),
         config_path: Some(configuration(
             service.config_path.as_deref().unwrap_or_default(),

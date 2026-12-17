@@ -223,7 +223,8 @@ async fn signed(
         credential,
         members_sign_in: mode.members_sign_in(),
     };
-    crate::seed::wire_request_source(requests, &source, rehearsing)
+    let carried = crate::seed::Carried(source.credential.clone());
+    crate::seed::wire_request_source(requests, &source, &carried, rehearsing)
         .await
         .state
 }

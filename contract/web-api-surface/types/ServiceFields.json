@@ -48,6 +48,12 @@
       ],
       "required": false
     },
+    "metrics": {
+      "type": [
+        "anyOf(null,ref:ServiceMetrics)"
+      ],
+      "required": false
+    },
     "mount": {
       "type": [
         "array[ref:ServiceMount]"
