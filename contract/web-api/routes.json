@@ -605,6 +605,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/metrics/query/api/v1/label/{name}/values",
+    "body": false,
+    "kinds": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/metrics/query/api/v1/labels",
+    "body": false,
+    "kinds": []
+  },
+  {
+    "method": "GET",
     "path": "/api/metrics/query/api/v1/query",
     "body": false,
     "kinds": []
@@ -612,6 +624,12 @@
   {
     "method": "GET",
     "path": "/api/metrics/query/api/v1/query_range",
+    "body": false,
+    "kinds": []
+  },
+  {
+    "method": "GET",
+    "path": "/api/metrics/query/api/v1/series",
     "body": false,
     "kinds": []
   },
