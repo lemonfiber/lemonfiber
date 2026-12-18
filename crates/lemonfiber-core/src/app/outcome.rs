@@ -387,6 +387,18 @@ impl Outcome {
         }
     }
 
+    /// The answer to a query of the metrics store this outcome carries.
+    ///
+    /// # Errors
+    ///
+    /// Where it carries anything else, which no query of the store is answered with.
+    pub fn queried(self) -> Result<super::surfacing::Queried, Box<crate::error::Problem>> {
+        match self {
+            Self::Surfaced(super::surfacing::Answer::Queried(queried)) => Ok(queried),
+            other => Err(Box::new(not_octets(other.kind()))),
+        }
+    }
+
     /// This outcome in the envelope every surface writes it in.
     #[must_use]
     pub fn envelope(self) -> Envelope<Self> {

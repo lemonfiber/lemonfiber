@@ -81,6 +81,17 @@ fn a_label_value_reads_its_escapes_and_keeps_any_other_backslash_as_written() {
 }
 
 #[test]
+fn a_label_with_an_empty_value_is_no_label() {
+    let Ok(read) = read("m{a=\"\",b=\"x\"} 1\n") else {
+        unreachable!();
+    };
+    assert_eq!(
+        read.samples.first().map(|one| one.labels.clone()),
+        Some(labels(&[(NAME, "m"), ("b", "x")]))
+    );
+}
+
+#[test]
 fn every_value_the_format_writes_is_read() {
     for (word, value) in [
         ("+Inf", f64::INFINITY),

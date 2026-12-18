@@ -81,6 +81,7 @@ jobs:
             case "${path}" in
             crates/lemonfiber/* | crates/lemonfiber-adapters/* | crates/lemonfiber-api/* \
               | crates/lemonfiber-core/* | crates/lemonfiber-error/* | crates/lemonfiber-manifest/* \
+              | crates/lemonfiber-metrics/* \
               | crates/lemonfiber-plugin/* | crates/lemonfiber-ports/* | crates/lemonfiber-words/* \
               | fuzz/* \
               | .github/workflows/fuzz.yml | rust-toolchain.toml | Cargo.lock)
@@ -131,6 +132,7 @@ jobs:
         env_file
         archive_restore
         pass_confirm
+        metrics_query
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,6 +225,12 @@ jobs:
           path: fuzz/corpus/pass_confirm
           key: fuzz-corpus-pass_confirm-${{ github.run_id }}
           restore-keys: fuzz-corpus-pass_confirm-
+      - name: Restore corpus (metrics_query)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/metrics_query
+          key: fuzz-corpus-metrics_query-${{ github.run_id }}
+          restore-keys: fuzz-corpus-metrics_query-
 
       # `TARGETS` is a copy of what the harness declares, and a copy can fall
       # behind. Checked before the build, so a target nothing here would fuzz is
@@ -386,6 +394,13 @@ jobs:
           name: fuzz-artifacts-pass_confirm
           path: fuzz/artifacts/pass_confirm
           if-no-files-found: ignore
+      - name: Upload crash artefacts (metrics_query)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-artifacts-metrics_query
+          path: fuzz/artifacts/metrics_query
+          if-no-files-found: ignore
 
       # Saved whether or not a target failed, so one crash does not cost every
       # target the corpus it grew during the run.
@@ -449,6 +464,12 @@ jobs:
         with:
           path: fuzz/corpus/pass_confirm
           key: fuzz-corpus-pass_confirm-${{ github.run_id }}
+      - name: Save corpus (metrics_query)
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus/metrics_query
+          key: fuzz-corpus-metrics_query-${{ github.run_id }}
 
   # The weekly run, and the one a person starts by hand. Each target gets a job
   # of its own and fifteen minutes, which is the exploration the smoke above is
@@ -477,6 +498,7 @@ jobs:
           - env_file
           - archive_restore
           - pass_confirm
+          - metrics_query
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

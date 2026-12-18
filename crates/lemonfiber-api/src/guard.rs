@@ -170,11 +170,13 @@ pub fn host_is_here(host: Option<&str>, at: &Binding) -> bool {
     host.is_some_and(|host| names_here(host, at))
 }
 
-/// Whether a request is a container on this machine telling the core what happened: it
-/// names `host.docker.internal` at this server's port, and no page sent it.
+/// Whether a request is a container on this machine telling the core what happened or
+/// reading its metrics: it names `host.docker.internal` at this server's port, and no page
+/// sent it.
 ///
-/// Only the door a service tells the core what happened at answers to that name, which
-/// is the name a container reaches this machine by and never one a page is served under.
+/// Only the door a service tells the core what happened at and the doors a renderer reads
+/// the metrics store at answer to that name, which is the name a container reaches this
+/// machine by and never one a page is served under.
 #[must_use]
 pub fn told_from_a_container(host: Option<&str>, origin: Option<&str>, at: &Binding) -> bool {
     origin.is_none()

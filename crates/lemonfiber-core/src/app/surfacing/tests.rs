@@ -30,6 +30,16 @@ fn each_answer_is_written_and_described_under_its_own_kind() {
             }),
             kind::OCTETS,
         ),
+        (
+            Answer::Queried(crate::automations::metrics_query::Queried {
+                status: 200,
+                octets: Octets {
+                    media_type: "application/json",
+                    bytes: b"{}".to_vec(),
+                },
+            }),
+            kind::OCTETS,
+        ),
     ];
     for (answer, published) in answers {
         let outcome = Outcome::Surfaced(answer);

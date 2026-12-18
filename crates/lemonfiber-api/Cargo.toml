@@ -24,6 +24,9 @@ axum = { workspace = true }
 # takes are the commands' own flags, and they arrive percent-encoded. Already in the
 # tree, so it adds no crate to the graph.
 form_urlencoded = { workspace = true }
+# A label's name read from a path as the bytes it was sent as, so a name that is not
+# UTF-8 is refused as Prometheus refuses it. Already in the tree via form_urlencoded.
+percent-encoding = { workspace = true }
 # `unfold`, for turning one client's place in the event stream into a body that
 # stays open. Only the combinator is taken; already in the tree via reqwest.
 futures-util = { workspace = true }

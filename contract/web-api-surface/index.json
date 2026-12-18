@@ -172,6 +172,7 @@
     "ASK-8": 400,
     "ASK-9": 404,
     "AUTOMATION-1": 404,
+    "AUTOMATION-2": 401,
     "BUNDLE-8": 404,
     "CLEANUP-1": 409,
     "CLEANUP-2": 409,

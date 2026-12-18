@@ -17,6 +17,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::{a_placed, an_installed, Reporting};
 use crate::topology::{Placed, Topology};
 
+mod querying;
 mod storing;
 
 /// The exporter of Sonarr's queue, answering.

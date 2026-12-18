@@ -1,0 +1,8 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/metrics/query/api/v1/series",
+    "body": false,
+    "kinds": []
+  }
+]
