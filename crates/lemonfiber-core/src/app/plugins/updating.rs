@@ -170,7 +170,7 @@ pub(crate) async fn update(
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, &held, &was, &coming, &mut account).await {
             Ok(after) => return claimed(ctx, &coming, account, &after, offer).await,
-            Err(why) => Came::Stopped(why),
+            Err(stopped) => stopped,
         },
         // A recipe that did not hold ends the update with a problem, once the new
         // version has gone back and the one it replaced is on again.
@@ -201,14 +201,14 @@ fn carried_across(change: &crate::journal::Change) -> bool {
 
 /// Record the new version in place of the one it replaced, and put the front door in
 /// step with what the update wrote and withdrew. Answers the record as it stands
-/// after, or why it could not be written.
+/// after, or the update stopped by why it could not be written.
 async fn recorded(
     ctx: &Ctx,
     held: &Register,
     was: &Installed,
     coming: &Coming<'_>,
     account: &mut Update,
-) -> Result<Register, String> {
+) -> Result<Register, Came> {
     let would = coming.would;
     let mut after = held.clone();
     after.forget(&was.plugin);
@@ -219,13 +219,12 @@ async fn recorded(
         &was.granted,
         &would.granted,
         coming.stamp,
-    )
-    .map_err(|why| why.detail.unwrap_or(why.summary))?;
+    )?;
     super::super::record::keep(super::kept_at(ctx).as_deref(), &after).map_err(|why| {
-        format!(
+        Came::Stopped(format!(
             "the record of what is installed could not be written: {}",
             why.meaning
-        )
+        ))
     })?;
     account.install.recorded = true;
     account.install.ended = super::granting::unkept(was, &would.granted);
@@ -235,9 +234,7 @@ async fn recorded(
         held.installed(),
         after.installed(),
     );
-    let (lapsed, _) = super::granting::ended(ctx, &mut after, &lapsed, coming.stamp)
-        .await
-        .map_err(|why| why.detail.unwrap_or(why.summary))?;
+    let (lapsed, _) = super::granting::ended(ctx, &mut after, &lapsed, coming.stamp).await?;
     account.install.ended.extend(lapsed);
     super::super::hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
     super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
@@ -356,6 +353,12 @@ enum Came {
     Unfollowed(super::following::Unfollowed),
 }
 
+impl From<Box<Problem>> for Came {
+    fn from(why: Box<Problem>) -> Self {
+        Self::Stopped(why.detail.unwrap_or(why.summary))
+    }
+}
+
 /// Put the new version on and ask it everything an install asks.
 ///
 /// The same steps as an install, filling in the same account, in the same order: the
@@ -365,7 +368,7 @@ enum Came {
 async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     let asked = super::planned::asked(ctx, coming.would).await;
     if let Err(why) = super::planned::networked(ctx, coming.stack_manifest, coming.would).await {
-        return Came::Stopped(why.detail.unwrap_or(why.summary));
+        return Came::from(why);
     }
     let put = super::planned::fenced(ctx, coming.would, &asked)
         .and_then(|()| super::planned::writes(ctx, coming.would, coming.stack, Some(coming.source)))
@@ -383,7 +386,7 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
                 .and_then(|()| carry_out(ctx, &coming.would.plugin, coming.stamp, &planned))
         });
     if let Err(why) = put {
-        return Came::Stopped(why.detail.unwrap_or(why.summary));
+        return Came::from(why);
     }
     if let Some(why) = proving::up(ctx, coming.would, coming.stack).await {
         return Came::Stopped(why);
