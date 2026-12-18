@@ -1,6 +1,7 @@
 //! The reads of the automations a stack runs beside its services: each one with its
 //! proof, cross-seeding, announce-driven grabbing, playback statistics, library cleanup and
-//! the metrics pipeline each read whole, and a member's own viewing history.
+//! the metrics pipeline each read whole with its dashboards one at a time, and a member's own
+//! viewing history.
 
 use lemonfiber_core::app::{
     AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
@@ -30,6 +31,10 @@ pub const CLEANUP: &str = "/api/cleanup";
 /// missing, the days kept, the bytes held and the projected growth.
 pub const METRICS: &str = "/api/metrics";
 
+/// One dashboard of the metrics pipeline, named in the path: each panel with its series over
+/// `range` whole seconds, at most 500 points a series.
+pub const METRICS_DASHBOARD: &str = "/api/metrics/dashboards/{name}";
+
 /// A member's own viewing history: each title, when they watched it and how far through.
 pub const WATCHED: &str = "/api/watched";
 
@@ -57,4 +62,12 @@ pub(super) fn asked(read: &str, member: Option<String>) -> Command {
         }),
         _ => Automating::List,
     })
+}
+
+/// The dashboard `name` names, drawn over `range` as it was written.
+pub(super) fn dashboard(name: Option<String>, range: Option<String>) -> Command {
+    Command::Automations(Automating::Metrics(MetricsAction::Dashboard {
+        name: name.unwrap_or_default(),
+        range,
+    }))
 }

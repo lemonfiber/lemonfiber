@@ -109,10 +109,27 @@ pub(crate) fn unit<'a>(
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
-        reaches_host: crate::notify::events::tells(&placed.speaks),
+        reaches_host: crate::notify::events::tells(&placed.speaks) || renders(installed, placed),
         schedule: fields.schedule.as_ref(),
         carried: None,
     }
+}
+
+/// Whether `placed` speaks `metrics.render`, or is the upstream a service of `installed`
+/// speaking it fronts: the renderer that reads the store at the query endpoint.
+fn renders(installed: &Installed, placed: &Placed) -> bool {
+    let speaks_it = |one: &Placed| {
+        lemonfiber_contract::speaks(
+            &one.speaks,
+            lemonfiber_contract::capabilities::metrics::render::CAPABILITY,
+            lemonfiber_contract::capabilities::metrics::render::MAJOR,
+        )
+    };
+    speaks_it(placed)
+        || installed
+            .services
+            .iter()
+            .any(|one| one.fronts.as_deref() == Some(placed.service.as_str()) && speaks_it(one))
 }
 
 /// Every port it publishes, each on its tier.

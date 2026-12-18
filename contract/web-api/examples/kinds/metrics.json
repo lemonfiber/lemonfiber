@@ -2,9 +2,15 @@
   "api_version": 1,
   "data": {
     "bytes": 0,
+    "dashboards": [],
     "hosted": false,
     "keep_days": 30,
     "projected_bytes": 0,
+    "proof": {
+      "against": "the metrics store and the dashboards generated from the stack",
+      "state": "unproven",
+      "why": "its proof has not run"
+    },
     "rehearsed": true,
     "state": "unconfigured",
     "targets": [

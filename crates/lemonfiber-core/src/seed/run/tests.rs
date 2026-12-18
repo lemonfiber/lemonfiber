@@ -767,6 +767,7 @@ mod publishing;
 mod pulling;
 mod quality;
 mod recounting;
+mod rendering;
 mod replacing;
 mod requests;
 mod showing;

@@ -1,0 +1,12 @@
+{
+  "METRICS-1": {
+    "name": "NO_SUCH_DASHBOARD",
+    "status": 404,
+    "description": "Raised where a dashboard was asked for by a name no generated dashboard has."
+  },
+  "METRICS-2": {
+    "name": "NO_SUCH_RANGE",
+    "status": 400,
+    "description": "Raised where a dashboard was asked to be drawn over a range outside what is kept."
+  }
+}

@@ -12,6 +12,7 @@ pub mod indexer;
 pub mod invite;
 pub mod library;
 pub mod media;
+pub mod metrics;
 pub mod music;
 pub mod network;
 pub mod owner;
@@ -243,8 +244,9 @@ pub const FACETS: [&str; 2] = [indexer::pull::CAPABILITY, owner::claim::CAPABILI
 
 /// Every capability whose contract is published before a bundled part provides it, which the
 /// vocabulary carries only once one does.
-pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 4] = [
+pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 5] = [
     indexer::source::CAPABILITY,
+    metrics::render::CAPABILITY,
     status::watch::CAPABILITY,
     torrent::crossseed::CAPABILITY,
     release::announce::CAPABILITY,
@@ -285,6 +287,7 @@ pub fn all() -> Vec<crate::Capability> {
         music::curate::capability(),
         books::curate::capability(),
         owner::claim::capability(),
+        metrics::render::capability(),
     ]
 }
 

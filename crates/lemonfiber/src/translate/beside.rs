@@ -35,6 +35,8 @@ const fn metrics(action: MetricsCommand) -> Command {
     Command::Automations(Automating::Metrics(match action {
         MetricsCommand::Show => MetricsAction::Show,
         MetricsCommand::Scrape => MetricsAction::Scrape,
+        MetricsCommand::Regenerate => MetricsAction::Regenerate,
+        MetricsCommand::Prove => MetricsAction::Prove,
     }))
 }
 

@@ -233,7 +233,10 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
 /// down saying why, one service unmonitored, the scraper unhosted.
 fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::model::MetricsReport {
     use lemonfiber_core::instant::Instant;
-    use lemonfiber_core::model::{MetricsReport, MetricsTarget, TargetState};
+    use lemonfiber_core::model::{
+        MetricsDashboardStanding, MetricsRenderer, MetricsReport, MetricsTarget, Proof, ProofState,
+        TargetState,
+    };
     let target = |service: &str, state| MetricsTarget {
         service: service.to_owned(),
         state,
@@ -244,6 +247,12 @@ fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::mod
     };
     MetricsReport {
         state,
+        proof: Proof {
+            state: ProofState::Unproven,
+            checked: Some(0),
+            against: "the metrics store".to_owned(),
+            why: Some("radarr-exporter did not answer its last scrape".to_owned()),
+        },
         hosted: false,
         targets: vec![
             MetricsTarget {
@@ -264,6 +273,16 @@ fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::mod
                 ..target("sonarr", TargetState::Unmonitored)
             },
         ],
+        dashboards: vec![MetricsDashboardStanding {
+            name: "sonarr-exporter".to_owned(),
+            title: "sonarr-exporter".to_owned(),
+            empty: vec!["sonarr_gone".to_owned(), "sonarr_lost".to_owned()],
+            drifted: true,
+        }],
+        renderer: Some(MetricsRenderer {
+            service: "grafana".to_owned(),
+            drifted: vec!["saved".to_owned()],
+        }),
         keep_days: 30,
         bytes: 2_048,
         projected_bytes: 61_440,
@@ -286,6 +305,13 @@ fn the_metrics_pipeline_says_each_target_what_is_missing_and_what_to_do() {
         "    missing sonarr_gone, sonarr_lost:",
         "    3 series past the most a target keeps were dropped today",
         "  sonarr: unmonitored, it declares no exporter",
+        "Its proof: not proved yet, against the metrics store",
+        "  radarr-exporter did not answer its last scrape",
+        "  dashboard sonarr-exporter: sonarr-exporter",
+        "    drawing nothing: sonarr_gone, sonarr_lost",
+        "    changed by hand, and kept as it is: `lemonfiber metrics regenerate` writes it again",
+        "  grafana draws the dashboards",
+        "    holding saved not as generated: `lemonfiber metrics regenerate` hands them to it again",
         "The store holds 2.0 KiB, and 60.0 KiB over the 30 days kept",
     ] {
         assert!(said.contains(line), "{line} in {said}");
@@ -319,6 +345,60 @@ fn the_metrics_pipeline_says_each_state_and_that_a_rehearsal_kept_nothing() {
         "{text}"
     );
     assert!(!text.contains("not hosted"), "{text}");
+    let mut unrendered = metering(MetricsState::Healthy);
+    unrendered.renderer = None;
+    let text = beside(&Outcome::Metrics(unrendered)).text();
+    assert!(
+        text.contains("No renderer draws the dashboards: install one that renders metrics."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_dashboard_drawn_says_each_panels_latest_value_or_why_it_draws_nothing() {
+    use lemonfiber_core::model::{MetricsDashboard, MetricsPanel, MetricsPoint, MetricsSeries};
+    let drawn = MetricsDashboard {
+        name: "stack".to_owned(),
+        title: "Stack".to_owned(),
+        range: 3_600,
+        step: 8,
+        panels: vec![
+            MetricsPanel {
+                title: "up".to_owned(),
+                query: "up".to_owned(),
+                series: vec![MetricsSeries {
+                    labels: [("job".to_owned(), "sonarr-exporter".to_owned())].into(),
+                    points: vec![
+                        MetricsPoint { at: 0, value: 0.0 },
+                        MetricsPoint { at: 8, value: 1.0 },
+                    ],
+                }],
+                why: None,
+            },
+            MetricsPanel {
+                title: "gone".to_owned(),
+                query: "gone".to_owned(),
+                series: Vec::new(),
+                why: None,
+            },
+            MetricsPanel {
+                title: "slow".to_owned(),
+                query: "slow".to_owned(),
+                series: Vec::new(),
+                why: Some("query timed out".to_owned()),
+            },
+        ],
+    };
+    let said = beside(&Outcome::MetricsDashboard(Box::new(drawn))).text();
+    for line in [
+        "Stack over the last 3600 seconds, a point every 8 seconds.",
+        "  up: up",
+        &format!("    {{job=sonarr-exporter}} 1 at {}", moment(8)),
+        "  gone: gone\n    draws nothing",
+        "  slow: slow\n    query timed out",
+    ] {
+        assert!(said.contains(line), "{line} in {said}");
+    }
 }
 
 /// Cleanup held to `state`, its proof working, a plan of a film and two episodes of a

@@ -1,24 +1,113 @@
-//! The key a renderer reads the metrics store with: minted for it alone, kept only as its
-//! digest, and taken nowhere but at the query endpoint.
+//! The renderer: provisioned over `metrics.render` with the generated dashboards and the
+//! datasource it reads the store through, and the key it reads with, minted for it alone at
+//! each provisioning, kept only as its digest, and taken nowhere but at the query endpoint.
 
 use std::net::IpAddr;
 use std::path::PathBuf;
+use std::sync::Arc;
+
+use lemonfiber_contract::capabilities::metrics::render;
+use lemonfiber_ports::service::{Dashboard, Datasource, Handed, Provisioning, Rendering};
 
 use serde::{Deserialize, Serialize};
 
 use crate::app::admitting::{Caller, Door};
+use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
 use crate::config::paths::METRICS_RENDERER;
 use crate::error::codes::automation::QUERY_REFUSED;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::digest::sha256;
+use crate::wiring::Fillers;
 
-/// The digest of the key the renderer reads with, where one was minted.
+/// Where on the web surface the renderer reads the store.
+pub const QUERY: &str = "/api/metrics/query";
+
+/// The digest of the key the renderer reads with, where one was minted, and the datasource
+/// it was handed with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Keyed {
     /// The renderer's key, as its SHA-256.
     #[serde(default)]
     pub key: Option<String>,
+    /// The query address it was handed.
+    #[serde(default)]
+    pub address: Option<String>,
+    /// The certificate digest it was handed to pin.
+    #[serde(default)]
+    pub pin: Option<String>,
+}
+
+/// The renderer as the core asks it, over `metrics.render`, and the plugin filling it, by
+/// its id: nothing where nothing fills the capability, or its filler speaks no contract or
+/// cannot be asked over it.
+pub(super) async fn asked(ctx: &Ctx, fillers: &Fillers) -> Option<(String, Arc<dyn Rendering>)> {
+    let (filler, _) = fillers.filling(render::CAPABILITY)?;
+    let named = filler.brought_by().unwrap_or(&filler.id).to_owned();
+    match spoken(ctx, filler, render::CAPABILITY, render::MAJOR).await {
+        Spoken::Over(adapter) => Some((named, Arc::new(render::Adapter(adapter)))),
+        Spoken::Unanswered | Spoken::Not => None,
+    }
+}
+
+/// Provision `renderer` with `dashboards` and the datasource it reads the store through, a
+/// key minted for it at each provisioning, unless `whole` is not asked and it already holds
+/// them with a key still kept for the address and certificate it would be handed; on a
+/// rehearsal, only what that would change, with a key no one keeps.
+///
+/// # Errors
+///
+/// Why it was not provisioned: no address it can reach the core at, no key minted or kept, or
+/// its refusal.
+pub(super) async fn provisioned(
+    ctx: &Ctx,
+    renderer: &dyn Rendering,
+    dashboards: &[Dashboard],
+    whole: bool,
+) -> Result<Handed, String> {
+    let told = crate::notify::events::served(ctx)?;
+    let address = format!("{}{QUERY}", told.base);
+    let path = at(ctx).ok_or_else(|| "there is nowhere to keep its key".to_owned())?;
+    let kept = crate::settings::kept::read::<Keyed>(&path).unwrap_or_default();
+    let handed = kept.key.is_some()
+        && kept.address.as_deref() == Some(address.as_str())
+        && kept.pin.as_deref() == Some(told.pin.as_str());
+    if !whole && handed {
+        let held = renderer
+            .dashboards()
+            .await
+            .map_err(|failure| failure.to_string())?;
+        if super::proving::drifted(&held, dashboards).is_empty() {
+            return Ok(Handed::Unchanged);
+        }
+    }
+    let key = crate::secret::generate(ctx.seams.random.as_ref())
+        .ok_or_else(|| crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())?;
+    let provisioning = Provisioning {
+        dashboards: dashboards.to_vec(),
+        datasource: Datasource {
+            address: address.clone(),
+            key: key.clone(),
+            pin: told.pin.clone(),
+        },
+        dry_run: ctx.dry_run,
+    };
+    let answered = renderer
+        .provision(&provisioning)
+        .await
+        .map_err(|failure| failure.to_string())?;
+    if !ctx.dry_run {
+        crate::settings::kept::changed(&path, &mut |kept: &mut Keyed| {
+            *kept = Keyed {
+                key: Some(sha256(&key)),
+                address: Some(address.clone()),
+                pin: Some(told.pin.clone()),
+            };
+            Ok(())
+        })
+        .map_err(|failure| failure.to_string())?;
+    }
+    Ok(answered)
 }
 
 /// Where the digest is kept, where anywhere is configured.

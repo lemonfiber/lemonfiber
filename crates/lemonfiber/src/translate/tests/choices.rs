@@ -554,6 +554,8 @@ fn each_metrics_command_reaches_the_core_as_its_action() {
     for (asked, action) in [
         (MetricsCommand::Show, MetricsAction::Show),
         (MetricsCommand::Scrape, MetricsAction::Scrape),
+        (MetricsCommand::Regenerate, MetricsAction::Regenerate),
+        (MetricsCommand::Prove, MetricsAction::Prove),
     ] {
         assert_eq!(
             crate::translate::beside(Beside::Metrics(asked)),

@@ -299,6 +299,18 @@
       "openapi": "owner.claim/v1/openapi.json",
       "operations": 3,
       "sha256": "13fd3996dc07444a42919986db8d0c2d6b0e40335ef9fe67e6aa05daa509b05b"
+    },
+    {
+      "capability": "metrics.render",
+      "conformance": "metrics.render/v1/conformance.json",
+      "facet": false,
+      "index": "metrics.render/v1/index.json",
+      "majors": [
+        1
+      ],
+      "openapi": "metrics.render/v1/openapi.json",
+      "operations": 2,
+      "sha256": "ed7f6be3bb8629ffce89274f30ddd1e10d567b7aab1081698932431987774d83"
     }
   ]
 }

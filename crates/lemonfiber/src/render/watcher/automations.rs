@@ -23,6 +23,7 @@ pub(in crate::render) fn beside(outcome: &Outcome) -> Lines {
         Outcome::PlaybackStats(report) => playback::playback_stats(report),
         Outcome::Cleanup(report) => cleanup::cleanup(report),
         Outcome::Metrics(report) => metrics::metrics(report),
+        Outcome::MetricsDashboard(drawn) => metrics::dashboard(drawn),
         _ => Lines::default(),
     }
 }

@@ -1,5 +1,5 @@
 //! Where what lemonfiber records over time is kept: the record of viewing and the
-//! metrics, each a file a day, and the digest of the key the metrics are read with.
+//! metrics, each a file a day, the dashboards generated from the stack, and the digest of the key the metrics are read with.
 
 use std::path::PathBuf;
 
@@ -17,6 +17,13 @@ impl Paths {
     #[must_use]
     pub fn metrics(&self) -> PathBuf {
         self.data.join("metrics")
+    }
+
+    /// Where the dashboards generated from the stack's definition are written, a file a
+    /// dashboard, which a renderer is provisioned from.
+    #[must_use]
+    pub fn metrics_dashboards(&self) -> PathBuf {
+        self.data.join("metrics-dashboards")
     }
 
     /// Where the digest of the key the metrics renderer reads the store with is kept.

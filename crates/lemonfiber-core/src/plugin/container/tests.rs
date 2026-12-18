@@ -82,7 +82,7 @@ fn placed() -> Placed {
 }
 
 /// The record one such service is held in.
-fn installed(services: Vec<Placed>) -> Installed {
+pub(super) fn installed(services: Vec<Placed>) -> Installed {
     Installed {
         granted: Vec::new(),
         declined: Vec::new(),
@@ -109,7 +109,7 @@ fn installed(services: Vec<Placed>) -> Installed {
 }
 
 /// The entries the project writes for `installed`'s services, read as `reading` answers.
-fn written(installed: &Installed, reading: &Reading<'_>) -> String {
+pub(super) fn written(installed: &Installed, reading: &Reading<'_>) -> String {
     installed.project_entries(reading)
 }
 

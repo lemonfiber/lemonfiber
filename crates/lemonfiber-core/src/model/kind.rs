@@ -273,6 +273,8 @@ kinds! {
     CLEANUP = "cleanup",
     /// Where the metrics pipeline stands, and what a metrics command did with it.
     METRICS = "metrics",
+    /// One dashboard of the metrics pipeline, its panels drawn over a range.
+    METRICS_DASHBOARD = "metrics-dashboard",
     /// A member's own viewing history, and what hiding or showing it did.
     VIEWING_HISTORY = "viewing-history",
     /// Each automation the stack runs, with whether it works.

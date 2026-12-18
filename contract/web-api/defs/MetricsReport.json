@@ -9,6 +9,13 @@
       "format": "uint64",
       "minimum": 0
     },
+    "dashboards": {
+      "description": "Each dashboard generated from the stack.",
+      "type": "array",
+      "items": {
+        "$ref": "MetricsDashboardStanding.json"
+      }
+    },
     "hosted": {
       "description": "Whether this machine runs the scraper.",
       "type": "boolean"
@@ -25,9 +32,24 @@
       "format": "uint64",
       "minimum": 0
     },
+    "proof": {
+      "description": "Whether the pipeline works, as its last proof found.",
+      "$ref": "Proof.json"
+    },
     "rehearsed": {
       "description": "Whether this was a rehearsal: a scrape asked for scrapes nothing.",
       "type": "boolean"
+    },
+    "renderer": {
+      "description": "The renderer, where one is settled.",
+      "anyOf": [
+        {
+          "$ref": "MetricsRenderer.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "state": {
       "description": "Where it stands.",
@@ -43,8 +65,10 @@
   },
   "required": [
     "state",
+    "proof",
     "hosted",
     "targets",
+    "dashboards",
     "keep_days",
     "bytes",
     "projected_bytes",

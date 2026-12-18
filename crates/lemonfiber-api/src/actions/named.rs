@@ -78,6 +78,8 @@ pub const OFFERED: &[&str] = &[
     "cleanup-plan",
     "cleanup-apply",
     "cleanup-prove",
+    "metrics-regenerate",
+    "metrics-prove",
     "watched-hide",
     "seed",
     "adopt",
