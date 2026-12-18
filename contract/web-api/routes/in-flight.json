@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/in-flight",
+    "body": false,
+    "kinds": [
+      "in-flight"
+    ]
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/events",
+    "body": false,
+    "kinds": [
+      "alert",
+      "copying",
+      "dashboard",
+      "held",
+      "household",
+      "log",
+      "news",
+      "playing",
+      "plugins",
+      "pull",
+      "replay",
+      "settings",
+      "start",
+      "step",
+      "wiring"
+    ]
+  }
+]
