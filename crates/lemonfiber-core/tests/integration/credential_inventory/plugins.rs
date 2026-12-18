@@ -3,7 +3,7 @@
 use super::{asked, beside, ctx, recorded, silent, WITH_A_SECRET};
 use lemonfiber_core::app::{dispatch, Asking, Command};
 use lemonfiber_core::config::store;
-use lemonfiber_core::credential::{Origin, Rotation, Settled, State};
+use lemonfiber_core::credential::{GrantState, Origin, Rotation, Settled, State};
 use lemonfiber_fixtures::files::Files;
 
 /// A plugin's declared secret is on the same list as every other, saying whose it is,
@@ -247,23 +247,27 @@ async fn a_register_that_will_not_read_refuses_the_inventory() {
 /// The setting sonarr's credential is held under, granted to the plugin in [`granted`].
 const GRANTED: &str = "LIBRARY_CURATE_TV_API_KEY";
 
+/// The register beside [`WITH_A_SECRET`] with its secret sonarr's credential, granted to
+/// nothing.
+fn waiting() -> String {
+    WITH_A_SECRET.replace(
+        r#""of": "komga""#,
+        r#""of": "sonarr", "for": "media.serve""#,
+    )
+}
+
 /// The register beside [`WITH_A_SECRET`] with its secret sonarr's credential and that
 /// credential granted to the plugin.
 fn granted() -> String {
-    WITH_A_SECRET
-        .replace(
-            r#""of": "komga""#,
-            r#""of": "sonarr", "for": "media.serve""#,
-        )
-        .replace(
-            r#""declared": {"#,
-            &format!(
-                r#""granted": [
+    waiting().replace(
+        r#""declared": {"#,
+        &format!(
+            r#""granted": [
         {{ "credential": "{GRANTED}", "of": "sonarr", "for": "media.serve", "at": "1" }}
       ],
       "declared": {{"#
-            ),
-        )
+        ),
+    )
 }
 
 /// A grant ended through the credentials ask is offered first and ends only over that
@@ -303,7 +307,7 @@ async fn a_grant_is_revoked_over_its_offer_and_one_not_held_is_refused() {
         ended
             .grants
             .iter()
-            .all(|grant| grant.state == lemonfiber_core::credential::GrantState::Waiting)
+            .all(|grant| grant.state == GrantState::Waiting)
             && ended
                 .revoked
                 .as_ref()
@@ -313,5 +317,45 @@ async fn a_grant_is_revoked_over_its_offer_and_one_not_held_is_refused() {
     assert_eq!(
         refused.err().map(|problem| problem.code),
         Some(lemonfiber_core::error::codes::plugin::NO_GRANT)
+    );
+}
+
+/// A credential the plugin waits for is listed as waiting, read first as nothing given,
+/// and given over the offer that reading named.
+#[tokio::test]
+async fn a_waiting_credential_is_granted_over_its_offer() {
+    let env = beside("pluginwaits", &waiting());
+    assert!(store::set(&env, GRANTED, "abc").is_ok());
+    let ctx = ctx(env.to_path_buf(), Files::empty(), silent());
+    let granting = |agreement: Option<String>| Asking::Grant {
+        plugin: "comics".to_owned(),
+        credential: GRANTED.to_owned(),
+        agreement,
+    };
+
+    let offered = asked(&ctx, granting(None)).await;
+    let agreement = offered
+        .granted
+        .as_ref()
+        .map(|given| given.agreement.clone());
+    let given = asked(&ctx, granting(agreement)).await;
+
+    assert!(
+        offered.grants.len() == 1
+            && offered
+                .grants
+                .iter()
+                .all(|grant| grant.state == GrantState::Waiting)
+            && offered.granted.as_ref().is_some_and(|given| !given.given),
+        "{offered:?}"
+    );
+    assert!(
+        given.grants.len() == 1
+            && given
+                .grants
+                .iter()
+                .all(|grant| grant.state == GrantState::Granted)
+            && given.granted.as_ref().is_some_and(|given| given.given),
+        "{given:?}"
     );
 }
