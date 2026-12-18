@@ -294,12 +294,95 @@ fn a_credential_the_operator_granted_a_third_party_plugin_opens_its_connection()
     let credential = ungranted
         .setting(&filler, crate::config::API_KEY_SUFFIX)
         .unwrap_or_default();
+    let elsewhere = crate::wiring::Filler {
+        granted: vec![(credential.clone(), "another-curator".to_owned())],
+        ..asker.clone()
+    };
+    let fillers = crate::wiring::Fillers::holding(vec![elsewhere.clone(), filler.clone()]);
+    let came =
+        made(&fillers, (&elsewhere, &elsewhere, subtitles), &ask, &filler).map(|(made, ..)| made);
+    assert_eq!(
+        came,
+        Err(Unmade::Asked),
+        "a grant of another service's credential"
+    );
+
     let granted = crate::wiring::Filler {
-        granted: vec![credential],
+        granted: vec![(credential, filler.id.clone())],
         ..asker
     };
     let fillers = crate::wiring::Fillers::holding(vec![granted.clone(), filler.clone()]);
     let came =
         made(&fillers, (&granted, &granted, subtitles), &ask, &filler).map(|(made, ..)| made);
     assert!(came.is_ok(), "{came:?}");
+}
+
+/// **What a third-party plugin's ask would carry is derived, and said where it waits.**
+/// The connection a stranger's subtitle finder makes to the stack's curator would carry the
+/// curator's key, so it is named, with the finder, what it asks for and whose key it is;
+/// the seed reports the pair not granted, naming the setting and the grant that cures it.
+/// A first-party plugin's finder is handed the key whole and is named nothing.
+#[test]
+fn what_a_third_party_ask_would_carry_is_named_and_reported_not_granted() {
+    use crate::origin::Origin;
+    use lemonfiber_manifest::ApiKind;
+
+    let filler = crate::wiring::Filler {
+        provides: vec!["library.curate".to_owned()],
+        ..a_service("sonarr", &Origin::Bundled, ApiKind::Servarr)
+    };
+    let subtitles = (
+        lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY,
+        lemonfiber_contract::capabilities::subtitles::fetch::MAJOR,
+    );
+    let asked_by = |asker: &crate::wiring::Filler, filler: &crate::wiring::Filler| {
+        crate::wiring::Fillers::holding(vec![asker.clone(), filler.clone()]).asking(vec![
+            crate::wiring::Ask {
+                by: asker.id.clone(),
+                capability: "library.curate".to_owned(),
+                native: None,
+                fillers: vec![filler.clone()],
+            },
+        ])
+    };
+    let stranger = an_asker(
+        "finder",
+        &Origin::Plugin {
+            named: "comics".to_owned(),
+        },
+        subtitles,
+    );
+    let fillers = asked_by(&stranger, &filler);
+    let credential = fillers
+        .setting(&filler, crate::config::API_KEY_SUFFIX)
+        .unwrap_or_default();
+    assert!(!credential.is_empty());
+
+    assert_eq!(
+        super::super::carried(&fillers),
+        vec![super::super::Carried {
+            plugin: "comics".to_owned(),
+            asks: "finder".to_owned(),
+            capability: "library.curate".to_owned(),
+            credential: credential.clone(),
+            of: "sonarr".to_owned(),
+        }]
+    );
+    let said: Vec<crate::seed::State> = super::super::unmatched(&fillers)
+        .into_iter()
+        .map(|wiring| wiring.state)
+        .collect();
+    assert_eq!(
+        said,
+        vec![crate::seed::State::NotGranted {
+            cure: format!("lemonfiber credentials grant comics {credential}"),
+            credential,
+        }]
+    );
+
+    let trusted = crate::wiring::Filler {
+        first_party: true,
+        ..stranger.clone()
+    };
+    assert!(super::super::carried(&asked_by(&trusted, &filler)).is_empty());
 }

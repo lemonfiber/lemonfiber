@@ -304,7 +304,22 @@ fn a_grant() -> lemonfiber_core::credential::Granted {
         credential: "QBITTORRENT_PASSWORD".to_owned(),
         of: "qbittorrent".to_owned(),
         serves: "download.torrent".to_owned(),
+        asks: None,
+        state: lemonfiber_core::credential::GrantState::Granted,
         at: Some(Instant::from_seconds(1)),
+    }
+}
+
+/// The series curator's key that the comics plugin's finder asks for, and is not granted.
+fn a_waiting_grant() -> lemonfiber_core::credential::Granted {
+    lemonfiber_core::credential::Granted {
+        credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
+        of: "sonarr".to_owned(),
+        serves: "library.curate".to_owned(),
+        asks: Some("finder".to_owned()),
+        state: lemonfiber_core::credential::GrantState::Waiting,
+        at: None,
+        ..a_grant()
     }
 }
 
@@ -316,7 +331,99 @@ fn revoked(ended: bool, restarts: &[&str]) -> lemonfiber_core::credential::Revok
         agreement: "1a2b3c4d".to_owned(),
         ended,
         unrestarted: None,
+        held: true,
+        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
     }
+}
+
+/// Giving the waiting grant, given or not, restarting `restarts`.
+fn given(given: bool, restarts: &[&str]) -> lemonfiber_core::credential::Given {
+    lemonfiber_core::credential::Given {
+        grant: a_waiting_grant(),
+        restarts: restarts.iter().map(|one| (*one).to_owned()).collect(),
+        agreement: "1a2b3c4d".to_owned(),
+        given,
+        unrestarted: None,
+    }
+}
+
+/// **A credential asked for and not granted is listed with how to grant it.** Beside the
+/// credential and apart where it is not listed, it names the plugin, the service of it
+/// that asks and what for, and the command that grants it.
+#[test]
+fn a_credential_asked_for_and_not_granted_is_listed_with_its_grant() {
+    let mut inventory = Inventory::of(Vec::new());
+    inventory.grants = vec![a_waiting_grant()];
+
+    let apart = drawn(inventory);
+
+    assert!(
+        apart.contains(
+            "LIBRARY_CURATE_TV_API_KEY, sonarr's, asked by the plugin comics, whose finder asks \
+             for library.curate; lemonfiber credentials grant comics LIBRARY_CURATE_TV_API_KEY"
+        ),
+        "{apart}"
+    );
+}
+
+#[test]
+fn a_grant_not_yet_answered_says_what_it_would_restart_and_the_offer_that_gives_it() {
+    let read = drawn(Inventory::of(Vec::new()).giving(given(false, &["comics"])));
+    let mut stalled = given(true, &["comics"]);
+    stalled.unrestarted = Some("the engine did not answer".to_owned());
+    let done = drawn(Inventory::of(Vec::new()).giving(given(true, &["comics"])));
+    let stalled = drawn(Inventory::of(Vec::new()).giving(stalled));
+
+    assert!(
+        read.contains("would let it cross to comics and restart comics. Nothing is given yet."),
+        "{read}"
+    );
+    assert!(read.contains("--offer 1a2b3c4d"), "{read}");
+    assert!(
+        done.contains("comics is granted LIBRARY_CURATE_TV_API_KEY, sonarr's")
+            && done.contains("Restarted comics."),
+        "{done}"
+    );
+    assert!(
+        stalled.contains("did not restart: the engine did not answer"),
+        "{stalled}"
+    );
+}
+
+/// **An act that ends grants lists them with the rotation that takes each copy back.**
+/// One whose plugin may still hold the credential says so; one never handed over does
+/// not.
+#[test]
+fn each_grant_an_act_ends_says_whether_the_plugin_may_still_hold_it() {
+    let held = lemonfiber_core::credential::Ended {
+        grant: a_grant(),
+        held: true,
+        rotate: "lemonfiber credentials --rotate QBITTORRENT_PASSWORD".to_owned(),
+    };
+    let unheld = lemonfiber_core::credential::Ended {
+        grant: a_waiting_grant(),
+        held: false,
+        rotate: "lemonfiber credentials --rotate LIBRARY_CURATE_TV_API_KEY".to_owned(),
+    };
+
+    let would = super::ended(std::slice::from_ref(&held), false, "").text();
+    let done = super::ended(&[held, unheld], true, "  ").text();
+
+    assert!(would.contains("The grants it would end:"), "{would}");
+    assert!(
+        done.contains("  The grants it ended:")
+            && done.contains(
+                "    QBITTORRENT_PASSWORD, qbittorrent's, to the plugin comics, for \
+                 download.torrent"
+            )
+            && done.contains(
+                "comics may still hold it; lemonfiber credentials --rotate QBITTORRENT_PASSWORD \
+                 takes the copy back"
+            )
+            && !done.contains("--rotate LIBRARY_CURATE_TV_API_KEY"),
+        "{done}"
+    );
+    assert!(super::ended(&[], true, "").text().is_empty());
 }
 
 #[test]
@@ -353,11 +460,14 @@ fn a_grant_is_listed_beside_the_credential_it_crosses_and_apart_where_none_is_li
         !beside.contains("Granted to third-party plugins"),
         "{beside}"
     );
-    assert!(apart.contains("Granted to third-party plugins:"), "{apart}");
+    assert!(
+        apart.contains("Granted to third-party plugins, or waiting for a grant:"),
+        "{apart}"
+    );
     assert!(
         apart.contains(
-            "QBITTORRENT_PASSWORD, qbittorrent's, to the plugin comics, for download.torrent, \
-             approved 1970-01-01T00:00:01 UTC"
+            "QBITTORRENT_PASSWORD, qbittorrent's, granted to the plugin comics, for \
+             download.torrent, approved 1970-01-01T00:00:01 UTC"
         ),
         "{apart}"
     );

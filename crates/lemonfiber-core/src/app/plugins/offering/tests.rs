@@ -1,4 +1,6 @@
-use super::{acting, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING};
+use super::{
+    acting, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
+};
 
 /// An offer of five parts, as an install names one.
 fn standing() -> String {
@@ -25,6 +27,7 @@ fn the_offer_standing_with_every_pair_approved_acts_and_a_rehearsal_does_not() {
     let consent = Consent {
         agreement: Some(standing()),
         approved: vec!["a@b".to_owned()],
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let ctx = crate::test_support::a_context().build();
@@ -57,6 +60,7 @@ fn an_offer_that_moved_is_refused_naming_only_the_part_that_did() {
             &["a@b"],
         ])),
         approved: vec!["a@b".to_owned()],
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
@@ -75,6 +79,7 @@ fn a_pair_not_approved_is_refused_by_name() {
     let consent = Consent {
         agreement: Some(standing()),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
@@ -91,6 +96,7 @@ fn an_approval_of_a_pair_nothing_carries_is_refused() {
     let consent = Consent {
         agreement: Some(standing()),
         approved: vec!["a@b".to_owned(), "token@elsewhere.example".to_owned()],
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
@@ -131,6 +137,7 @@ fn an_approval_of_a_pair_inside_the_stack_is_refused_as_one_nothing_asks_for() {
             "token@meta.example.org".to_owned(),
             "token@komga".to_owned(),
         ],
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &asked);
@@ -148,6 +155,7 @@ fn a_stray_approval_is_repeated_with_nothing_a_terminal_obeys() {
     let consent = Consent {
         agreement: Some(standing()),
         approved: vec!["a@b".to_owned(), "token\u{1b}[2J@elsewhere".to_owned()],
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
@@ -238,4 +246,63 @@ fn an_approval_given_where_nothing_is_on_offer_is_refused_as_asked_by_nothing() 
         unreachable!("an approval with nothing on offer is refused")
     };
     assert!(problem.summary.contains(NOTHING_ON_OFFER), "{problem:?}");
+}
+
+/// A yes to `standing()` approving `approved` and declining `declined`.
+fn answering(approved: &[&str], declined: &[&str]) -> Consent {
+    Consent {
+        agreement: Some(standing()),
+        approved: approved.iter().map(|one| (*one).to_owned()).collect(),
+        declined: declined.iter().map(|one| (*one).to_owned()).collect(),
+        inputs: crate::app::plugins::Inputs::default(),
+    }
+}
+
+/// **A credential the reading names is approved or declined, one by one.** Each declined
+/// acts as each approved does; one neither is refused as unapproved, one both is refused,
+/// and a decline naming no credential the reading names, a wildcard among them, is refused
+/// as asked by nothing. A value a recipe sends is never declined in its place.
+#[test]
+fn each_credential_named_is_approved_or_declined_and_never_both() {
+    let ctx = crate::test_support::a_context().build();
+    let grants = ["SONARR_API_KEY@comics", "RADARR_API_KEY@comics"];
+    let judging = |consent: &Consent| {
+        judged(
+            &ctx,
+            consent,
+            "comics",
+            (&standing(), &INSTALLING),
+            (&["a@b"], &grants),
+        )
+    };
+
+    let mixed = answering(&["a@b", grants[0]], &[grants[1]]);
+    assert!(matches!(judging(&mixed), Ok(true)));
+
+    let undecided = answering(&["a@b", grants[0]], &[]);
+    assert_eq!(refused(&judging(&undecided)), Some("PLUGIN-26"));
+
+    let both = answering(&["a@b", grants[0], grants[1]], &[grants[1]]);
+    assert_eq!(refused(&judging(&both)), Some("PLUGIN-26"));
+
+    for stray in ["*@comics", "a@b"] {
+        let declining = answering(&["a@b", grants[0], grants[1]], &[stray]);
+        assert_eq!(
+            refused(&judging(&declining)),
+            Some("PLUGIN-26"),
+            "declining {stray}"
+        );
+    }
+    let wildcard = answering(&["a@b", "*@comics"], &[]);
+    assert_eq!(refused(&judging(&wildcard)), Some("PLUGIN-26"));
+}
+
+/// **Nothing but a credential is declined.** An act asking only approvals refuses any
+/// decline as asked by nothing.
+#[test]
+fn an_act_naming_no_credential_takes_no_decline() {
+    let ctx = crate::test_support::a_context().build();
+    let consent = answering(&["a@b"], &["SONARR_API_KEY@comics"]);
+    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    assert_eq!(refused(&result), Some("PLUGIN-26"));
 }

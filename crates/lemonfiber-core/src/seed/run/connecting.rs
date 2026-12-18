@@ -320,29 +320,80 @@ fn synced(asker: &Filler) -> bool {
 /// An ask whose asker is not on this machine is passed over: the operator took it out of
 /// lemonfiber's hands, and a pass that wrote nothing to it has nothing to say about it.
 pub(super) fn pairings(fillers: &Fillers) -> Vec<Pairing<'_>> {
-    let mut found = Vec::new();
-    for ask in fillers.asks() {
-        if !ANSWERED.contains(&ask.capability.as_str()) {
-            continue;
-        }
-        let Some(asker) = fillers.service(&ask.by) else {
-            continue;
-        };
-        let answering = fillers.fronting(asker).unwrap_or(asker);
-        let Some(contract) = asking(answering, &ask.capability) else {
-            continue;
-        };
-        for filler in &ask.fillers {
-            let filler = fillers.fronted_by(filler).unwrap_or(filler);
-            found.push(Pairing {
-                asker,
-                ask,
-                filler,
-                made: made(fillers, (asker, answering, contract), ask, filler),
+    asked(fillers)
+        .map(|(asker, answering, contract, ask, filler)| Pairing {
+            asker,
+            ask,
+            filler,
+            made: made(fillers, (asker, answering, contract), ask, filler),
+        })
+        .collect()
+}
+
+/// Every asker, the service asked for it, the contract it is paired by, its ask and each
+/// service that fills it, for the asks answered here.
+fn asked(
+    fillers: &Fillers,
+) -> impl Iterator<Item = (&Filler, &Filler, &'static str, &Ask, &Filler)> {
+    fillers.asks().iter().flat_map(move |ask| {
+        let paired = ANSWERED
+            .contains(&ask.capability.as_str())
+            .then(|| fillers.service(&ask.by))
+            .flatten()
+            .and_then(|asker| {
+                let answering = fillers.fronting(asker).unwrap_or(asker);
+                asking(answering, &ask.capability).map(|contract| (asker, answering, contract))
             });
-        }
-    }
-    found
+        paired
+            .into_iter()
+            .flat_map(move |(asker, answering, contract)| {
+                ask.fillers.iter().map(move |filler| {
+                    let filler = fillers.fronted_by(filler).unwrap_or(filler);
+                    (asker, answering, contract, ask, filler)
+                })
+            })
+    })
+}
+
+/// One credential a connection made for a third-party plugin's ask would carry, which
+/// crosses to it only on a grant the operator gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Carried {
+    /// The plugin whose service asks.
+    pub(crate) plugin: String,
+    /// The plugin's service that asks.
+    pub(crate) asks: String,
+    /// What it asks for.
+    pub(crate) capability: String,
+    /// The setting the credential is held under.
+    pub(crate) credential: String,
+    /// The service whose credential it is.
+    pub(crate) of: String,
+}
+
+/// Every credential a connection made for one of a third-party plugin's asks would carry,
+/// as the wiring `fillers` holds settles it: each pairing that comes to a connection once
+/// the credential is let cross, and only a grant lets it.
+pub(crate) fn carried(fillers: &Fillers) -> Vec<Carried> {
+    asked(fillers)
+        .filter_map(|(asker, answering, contract, ask, filler)| {
+            let Holder::ThirdParty(plugin) = answering.holder() else {
+                return None;
+            };
+            if crate::wiring::crosses(filler.holder(), answering.holder()) {
+                return None;
+            }
+            let credential = fillers.credential(filler)?;
+            shaped(fillers, (asker, answering, contract), ask, filler).ok()?;
+            Some(Carried {
+                plugin: plugin.to_owned(),
+                asks: asker.id.clone(),
+                capability: ask.capability.clone(),
+                credential,
+                of: filler.id.clone(),
+            })
+        })
+        .collect()
 }
 
 /// What one asker, asked through `answering` and paired by `contract`, and one filler come
@@ -353,21 +404,31 @@ fn made<'a>(
     ask: &Ask,
     filler: &'a Filler,
 ) -> Result<(Connection, &'a Address, Cleared<'a>), Unmade> {
+    let handed = fillers.hands(filler, answering)
+        || (contract == intake::CAPABILITY
+            && ask.capability == CURATES
+            && crate::wiring::crosses(Holder::Stack, answering.holder()));
+    if !handed {
+        return Err(Unmade::Asked);
+    }
+    shaped(fillers, (asker, answering, contract), ask, filler)
+}
+
+/// What one asker and one filler come to once the filler's credential is let reach the
+/// asker.
+fn shaped<'a>(
+    fillers: &'a Fillers,
+    (asker, answering, contract): (&'a Filler, &'a Filler, &'static str),
+    ask: &Ask,
+    filler: &'a Filler,
+) -> Result<(Connection, &'a Address, Cleared<'a>), Unmade> {
     let cleared = Cleared {
         named: asker,
         answering,
     };
     if contract == intake::CAPABILITY && ask.capability == CURATES {
-        if !fillers.hands(filler, answering)
-            && !crate::wiring::crosses(Holder::Stack, answering.holder())
-        {
-            return Err(Unmade::Asked);
-        }
         let (made, at) = fulfilment(fillers, filler)?;
         return Ok((made, at, cleared));
-    }
-    if !fillers.hands(filler, answering) {
-        return Err(Unmade::Asked);
     }
     let speaks = filler.talks_in().ok_or(Unmade::NoNative)?;
     let at = filler.address.as_ref().ok_or(Unmade::NoPort)?;
@@ -427,14 +488,41 @@ pub(super) fn unmatched(fillers: &Fillers) -> Vec<Wiring> {
         .filter(|pairing| !made_from_its_end(fillers, &paired, pairing))
         .filter_map(|pairing| {
             let why = *pairing.made.as_ref().err()?;
+            let state = ungranted(fillers, pairing, why).unwrap_or_else(|| State::Unmatched {
+                reason: reason(pairing, why),
+            });
             Some(Wiring::settled(
                 format!("{} into {}", pairing.filler.name, pairing.asker.name),
-                State::Unmatched {
-                    reason: reason(pairing, why),
-                },
+                state,
             ))
         })
         .collect()
+}
+
+/// What a pairing refused for want of a grant comes to where the grant is all it wants:
+/// its asker is a third-party plugin's, the filler holds a credential, and the two come to
+/// a connection once that credential is let cross.
+fn ungranted(fillers: &Fillers, pairing: &Pairing<'_>, why: Unmade) -> Option<State> {
+    if why != Unmade::Asked {
+        return None;
+    }
+    let answering = fillers.fronting(pairing.asker).unwrap_or(pairing.asker);
+    let Holder::ThirdParty(plugin) = answering.holder() else {
+        return None;
+    };
+    let contract = asking(answering, &pairing.ask.capability)?;
+    shaped(
+        fillers,
+        (pairing.asker, answering, contract),
+        pairing.ask,
+        pairing.filler,
+    )
+    .ok()?;
+    let credential = fillers.credential(pairing.filler)?;
+    Some(State::NotGranted {
+        cure: crate::plugin::grant_command(plugin, &credential),
+        credential,
+    })
 }
 
 /// Whether the pair `pairing` names is connected from the filler's end: it asks for

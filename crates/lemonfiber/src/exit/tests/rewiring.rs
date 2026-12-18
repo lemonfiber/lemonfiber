@@ -9,6 +9,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
     let made = |applied, unran: Vec<lemonfiber_core::model::Unran>| {
         Outcome::Substitution(lemonfiber_core::model::SubstitutionReport {
             rehearsed: false,
+            ended: Vec::new(),
             unvetted: None,
             unran,
             substitution: lemonfiber_core::wiring::Substitution {

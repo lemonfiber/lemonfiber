@@ -16,6 +16,7 @@
       "/api/actions/companion-certificate": "available",
       "/api/actions/companion-pair": "available",
       "/api/actions/config-set": "available",
+      "/api/actions/credentials-grant": "available",
       "/api/actions/credentials-revoke": "available",
       "/api/actions/cross-seed-prove": "available",
       "/api/actions/cross-seed-search": "available",

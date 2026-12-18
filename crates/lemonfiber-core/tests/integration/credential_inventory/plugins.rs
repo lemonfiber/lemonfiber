@@ -300,7 +300,14 @@ async fn a_grant_is_revoked_over_its_offer_and_one_not_held_is_refused() {
         "{offered:?}"
     );
     assert!(
-        ended.grants.is_empty() && ended.revoked.as_ref().is_some_and(|revoked| revoked.ended),
+        ended
+            .grants
+            .iter()
+            .all(|grant| grant.state == lemonfiber_core::credential::GrantState::Waiting)
+            && ended
+                .revoked
+                .as_ref()
+                .is_some_and(|revoked| revoked.ended && revoked.held),
         "{ended:?}"
     );
     assert_eq!(

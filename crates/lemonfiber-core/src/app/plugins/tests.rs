@@ -292,6 +292,7 @@ pub(super) async fn answered(
     let consent = super::Consent {
         agreement: reading.agreement,
         approved,
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
     let yes = match asked {
@@ -338,6 +339,7 @@ fn stale() -> super::Consent {
             &[""],
         ])),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     }
 }

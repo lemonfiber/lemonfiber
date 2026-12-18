@@ -72,15 +72,22 @@ pub(crate) async fn update(
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
     let trusted = crate::plugin::first_party::EMBEDDED;
     super::granting::aimed(&would, trusted)?;
-    let granting =
-        super::granting::asked(ctx, &stack_manifest, without.installed(), &would, trusted);
-    would.granted = super::granting::approved(&granting, Some(stamp));
+    let (named, kept) =
+        super::granting::asked_again(ctx, &stack_manifest, (&without, &was), &mut would, stamp);
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
     let changes = crate::plugin::changes(&planned);
     let offer = super::offering::updating(&read.digest, &was, &would, &changes, &wiring);
     let (acting, taking) =
         super::offering::answered(ctx, consent, &would, &offer, &super::offering::UPDATING)?;
+    let ended = super::granting::updating(
+        ctx,
+        (&stack_manifest, &held, &without),
+        (&was, &mut would),
+        (&named, &kept),
+        (consent, acting, stamp),
+    );
     let mut account = started(&was, &would, &read.manifest, changes, wiring, taking);
+    account.install.ended = ended;
     account.reshipped = super::kept::reshipped(ctx, &was, &would, stack, path);
     account.install.waiting =
         super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
@@ -118,13 +125,7 @@ pub(crate) async fn update(
     // Said after the last thing that can still refuse and before the first thing that
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator
-        .say(&format!(
-            "updating {} from {} to {} stops {} while the new version comes on",
-            was.plugin,
-            was.version,
-            would.version,
-            account.interrupts.join(", ")
-        ))
+        .say(&stopping(&was, &would, &account.interrupts))
         .await;
 
     // The installed version comes off. Where its containers will not, nothing else has
@@ -227,6 +228,22 @@ async fn recorded(
         )
     })?;
     account.install.recorded = true;
+    account.install.ended = was
+        .granted
+        .iter()
+        .filter(|held| !would.granted.iter().any(|one| one.alike(held)))
+        .map(|held| crate::credential::Ended::of(&was.plugin, held))
+        .collect();
+    let (lapsed, _) = super::granting::ending_now(
+        ctx,
+        coming.stack_manifest,
+        held.installed(),
+        after.installed(),
+    );
+    let (lapsed, _) = super::granting::ended(ctx, &mut after, &lapsed, coming.stamp)
+        .await
+        .map_err(|why| why.detail.unwrap_or(why.summary))?;
+    account.install.ended.extend(lapsed);
     super::super::hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
     super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
     super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
@@ -286,6 +303,7 @@ fn started(
             reversed: None,
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            ended: Vec::new(),
             taking,
             granting: crate::plugin::granting(would),
             sharing: crate::plugin::sharing(would),
@@ -296,6 +314,17 @@ fn started(
         stopped: None,
         restored: None,
     }
+}
+
+/// What an update of `was` to `would` says aloud before it stops `interrupts`.
+fn stopping(was: &Installed, would: &Installed, interrupts: &[String]) -> String {
+    format!(
+        "updating {} from {} to {} stops {} while the new version comes on",
+        was.plugin,
+        was.version,
+        would.version,
+        interrupts.join(", ")
+    )
 }
 
 /// Everything putting the new version on reads, gathered once.

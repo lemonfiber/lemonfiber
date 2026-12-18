@@ -216,6 +216,7 @@ pub(super) fn what_is_wired() -> WiringReport {
 pub(super) fn a_substitution() -> SubstitutionReport {
     SubstitutionReport {
         rehearsed: false,
+        ended: Vec::new(),
         unvetted: None,
         unran: Vec::new(),
         substitution: Substitution {

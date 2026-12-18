@@ -116,6 +116,7 @@ fn taking(
         install: None,
         removal: Some(Removal {
             plugin: "komga".to_owned(),
+            ended: Vec::new(),
             interrupts: vec!["komga".to_owned(), "komga-stats".to_owned()],
             leaves,
             removed,
@@ -653,6 +654,7 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
                     credential: "SONARR_API_KEY".to_owned(),
                     of: "sonarr".to_owned(),
                     serves: "media.serve".to_owned(),
+                    asks: None,
                     at: Some(Instant::from_seconds(1)),
                 },
                 give,
@@ -660,7 +662,11 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
         })
     };
     assert_eq!(undone(true), "granted SONARR_API_KEY to komga again");
-    assert_eq!(undone(false), "ended komga's grant of SONARR_API_KEY");
+    assert_eq!(
+        undone(false),
+        "ended komga's grant of SONARR_API_KEY; komga may still hold it, and lemonfiber \
+         credentials --rotate SONARR_API_KEY takes the copy back"
+    );
 }
 
 #[test]

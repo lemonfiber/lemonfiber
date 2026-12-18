@@ -161,6 +161,7 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
     let changed = answer(
         &Outcome::Substitution(lemonfiber_core::model::SubstitutionReport {
             rehearsed: false,
+            ended: Vec::new(),
             unvetted: None,
             unran: Vec::new(),
             substitution: lemonfiber_core::wiring::Substitution {

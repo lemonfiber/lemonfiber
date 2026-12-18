@@ -244,6 +244,29 @@
       ]
     },
     {
+      "description": "A third-party plugin's service asks for what another service fills, and the\nconnection would carry that service's credential, which the operator has not\ngranted the plugin: declined, or never asked of them because the filler came after\nthe plugin's install or replaced the one its grant was given for.\n\nSettled, because no run changes it: the operator's grant does.",
+      "type": "object",
+      "properties": {
+        "credential": {
+          "description": "The setting the credential is held under, never its value.",
+          "type": "string"
+        },
+        "cure": {
+          "description": "The command that grants it.",
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "const": "not-granted"
+        }
+      },
+      "required": [
+        "state",
+        "credential",
+        "cure"
+      ]
+    },
+    {
       "description": "Prerequisite unavailable; a later run will complete it.",
       "type": "object",
       "properties": {

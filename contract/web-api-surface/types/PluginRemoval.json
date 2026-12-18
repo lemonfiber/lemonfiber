@@ -1,5 +1,11 @@
 {
   "fields": {
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
     "interrupts": {
       "type": [
         "array[string]"

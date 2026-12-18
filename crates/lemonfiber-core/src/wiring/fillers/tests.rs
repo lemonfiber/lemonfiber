@@ -481,6 +481,11 @@ impl super::Fillers {
         }
     }
 
+    /// These fillers making `asks`.
+    pub(crate) fn asking(self, asks: Vec<super::Ask>) -> Self {
+        Self { asks, ..self }
+    }
+
     /// These fillers with every ask made a second time.
     pub(crate) fn asked_again(mut self) -> Self {
         let again = self.asks.clone();

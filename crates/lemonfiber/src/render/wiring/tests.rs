@@ -289,6 +289,7 @@ fn a_stack_that_declares_no_wiring_says_so_rather_than_showing_an_empty_list() {
 fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
     SubstitutionReport {
         rehearsed: false,
+        ended: Vec::new(),
         unvetted: None,
         unran: Vec::new(),
         substitution: Substitution {
@@ -343,6 +344,7 @@ fn a_reading_says_it_changed_nothing_and_how_to_answer_it() {
 fn a_rehearsal_says_it_wrote_nothing() {
     let report = SubstitutionReport {
         rehearsed: true,
+        ended: Vec::new(),
         ..substituting(false, Vec::new())
     };
     let said = substituted(&report).text();

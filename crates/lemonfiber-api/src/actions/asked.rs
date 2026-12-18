@@ -17,13 +17,13 @@ mod unwanted;
 pub use takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
-    TAKES_CREDENTIAL, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS,
-    TAKES_HIDDEN, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE,
-    TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
-    TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
-    TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
-    TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER,
-    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_CREDENTIAL, TAKES_DECLINED, TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER,
+    TAKES_FORMS, TAKES_HIDDEN, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE,
+    TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS,
+    TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
+    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
+    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
+    TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -185,6 +185,10 @@ pub struct Arguments {
     /// every privileged shape, as `shape@service`, and every credential granted to a
     /// plugin, as `setting@plugin`, exactly as the reading lists them.
     pub approved: Vec<String>,
+    /// Every credential of another service a plugin's reading names that the operator
+    /// declines, as `setting@plugin`, exactly as the reading lists it: it does not cross,
+    /// and the install or update goes on without it.
+    pub declined: Vec<String>,
     /// Every value the operator supplies for an input a recipe asks for, as `name=value`.
     /// What follows the `=` may be a secret, and is never repeated back.
     pub inputs: Vec<String>,

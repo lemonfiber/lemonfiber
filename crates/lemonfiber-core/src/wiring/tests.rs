@@ -675,6 +675,7 @@ fn a_choice_one_link_reaches_and_another_does_not_is_a_change() {
 fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugin::Installed {
     crate::plugin::Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: plugin.to_owned(),
         version: "1.0.0".to_owned(),
         name: None,

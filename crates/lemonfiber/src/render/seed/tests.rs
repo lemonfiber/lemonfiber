@@ -108,6 +108,23 @@ fn every_seed_state_says_what_became_of_the_connection() {
 }
 
 #[test]
+fn a_connection_not_granted_names_the_credential_and_the_grant_that_cures_it() {
+    let report = seed_report(vec![wiring(
+        "q",
+        SeedState::NotGranted {
+            credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
+            cure: "lemonfiber credentials grant comics LIBRARY_CURATE_TV_API_KEY".to_owned(),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("not granted — LIBRARY_CURATE_TV_API_KEY does not cross until you grant it")
+            && text.contains("lemonfiber credentials grant comics LIBRARY_CURATE_TV_API_KEY"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_client_taken_back_says_so_in_both_tenses() {
     let report = seed_report(vec![
         wiring("q", SeedState::TakenBack),

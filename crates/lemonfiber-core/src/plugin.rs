@@ -97,7 +97,10 @@ pub use declared::{Declaration, Secret, Stopped, Stopping};
 pub use fronting::{
     lan_ports, routes as household_routes, stack_lan, stack_routes, taken as label_taken,
 };
-pub use granted::{approval as grant_approval, granting, Grant, Granting};
+pub use granted::{
+    approval as grant_approval, grant_command, granting, rotate_command, Grant, Granting, GRANTING,
+    ROTATING,
+};
 pub(crate) use installed::implied;
 pub use installed::{
     answering, spelled_alike, Asking, Installed, Placed, Reached, RequestProof, RunProof,

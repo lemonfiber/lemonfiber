@@ -234,6 +234,11 @@ fn operating() -> Vec<(&'static str, About, Value)> {
             Stack,
             json!({ "plugin": "komga", "credential": "SONARR_API_KEY" }),
         ),
+        (
+            "credentials-grant",
+            Stack,
+            json!({ "plugin": "komga", "credential": "SONARR_API_KEY" }),
+        ),
         ("internal-certificate-replace", Stack, json!({})),
         (
             "settings-set",

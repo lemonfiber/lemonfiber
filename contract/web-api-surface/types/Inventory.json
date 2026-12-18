@@ -1,5 +1,11 @@
 {
   "fields": {
+    "granted": {
+      "type": [
+        "anyOf(null,ref:CredentialGiven)"
+      ],
+      "required": false
+    },
     "grants": {
       "type": [
         "array[ref:CredentialGranted]"

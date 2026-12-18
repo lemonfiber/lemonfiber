@@ -36,9 +36,13 @@ pub(super) fn unhanded(
             continue;
         };
         let state = match holding {
-            Holding::Withheld => State::Unmatched {
-                reason: withheld(owner, recipient),
-            },
+            Holding::Withheld => {
+                ungranted(fillers, installed, (owner, recipient)).unwrap_or_else(|| {
+                    State::Unmatched {
+                        reason: withheld(owner, recipient),
+                    }
+                })
+            }
             Holding::Store(name) if crate::app::targets::stored_secret(ctx, &name).is_none() => {
                 unheld(owner)
             }
@@ -130,6 +134,32 @@ fn withheld(owner: &Filler, recipient: &Filler) -> String {
              only to the stack's own services and to its own plugin's"
         ),
     }
+}
+
+/// What `owner`'s credential withheld from `recipient` comes to where only a grant withholds
+/// it: `recipient` is a third-party plugin's service, its plugin's secret of `owner` names
+/// what it is for, so a grant can be given for it, and the credential is held somewhere.
+fn ungranted(
+    fillers: &Fillers,
+    installed: &[Installed],
+    (owner, recipient): (&Filler, &Filler),
+) -> Option<State> {
+    let Holder::ThirdParty(plugin) = recipient.holder() else {
+        return None;
+    };
+    let aimed = installed
+        .iter()
+        .filter(|one| one.plugin == plugin)
+        .flat_map(|one| &one.declared.secrets)
+        .any(|secret| secret.of == owner.id && secret.serves.is_some());
+    if !aimed {
+        return None;
+    }
+    let credential = fillers.credential(owner)?;
+    Some(State::NotGranted {
+        cure: crate::plugin::grant_command(plugin, &credential),
+        credential,
+    })
 }
 
 /// What a credential nothing holds yet comes to.

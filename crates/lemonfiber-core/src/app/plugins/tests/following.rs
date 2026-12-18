@@ -80,6 +80,7 @@ async fn installed_with(
     let consent = super::super::Consent {
         agreement: reading.agreement,
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: super::super::Inputs::of(
             given
                 .iter()
@@ -160,6 +161,7 @@ async fn installed_naming_the_secret(ctx: &Ctx, name: &str) -> Option<Installs> 
     let consent = super::super::Consent {
         agreement: reading.ok().and_then(|one| one.agreement),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: super::super::Inputs::of([("claim".to_owned(), "1234".to_owned())].into()),
     };
     report(plugins(ctx, &super::install(source, consent)).await)
@@ -719,6 +721,7 @@ async fn an_install_asks_nothing_of_a_host_the_operator_refused() {
     let consent = super::super::Consent {
         agreement: reading.map(|one| one.agreement).unwrap_or_default(),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: super::super::Inputs::of(std::collections::BTreeMap::from([(
             "claim".to_owned(),
             "1234".to_owned(),

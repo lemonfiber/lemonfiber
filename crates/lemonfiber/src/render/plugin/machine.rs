@@ -73,6 +73,11 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.extend(answering::taking(&install.taking, acted));
         lines.extend(answering::sharing(&install.sharing, acted));
         lines.extend(answering::granting(&install.would, acted));
+        lines.extend(crate::render::credentials::ended(
+            &install.ended,
+            install.recorded,
+            "    ",
+        ));
         lines.extend(container(&install.would));
         lines.extend(crate::render::waiting::waiting(&install.waiting));
         lines.extend(awaiting(&install.awaits));
@@ -421,7 +426,12 @@ fn undone(undo: &Undo) -> String {
             give: true,
         } => format!("granted {} to {plugin} again", grant.credential),
         Action::Regrant { plugin, grant, .. } => {
-            format!("ended {plugin}'s grant of {}", grant.credential)
+            format!(
+                "ended {plugin}'s grant of {credential}; {plugin} may still hold it, and {} \
+                 {credential} takes the copy back",
+                lemonfiber_core::plugin::ROTATING,
+                credential = grant.credential,
+            )
         }
         Action::Leave { path } => format!("left the overlay {path} as it is"),
         Action::Unreplaced { service } => {

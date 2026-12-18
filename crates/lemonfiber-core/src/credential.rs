@@ -27,7 +27,7 @@ pub(crate) mod written;
 
 pub use lemonfiber_ports::fingerprint::fingerprint;
 
-pub use granting::{Granted, Revoked};
+pub use granting::{Ended, Given, GrantState, Granted, Revoked};
 pub(crate) use held::account;
 pub(crate) use held::MEDIA_SERVER_ADMIN_PASSWORD_NAME;
 pub use held::{catalogue, Consumer, Entry, Needed, Origin, Reached, CATALOGUE, VPN_PRIVATE_KEY};
@@ -195,11 +195,15 @@ pub struct Inventory {
     /// One value, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revealed: Option<Revealed>,
-    /// Every credential granted to a third-party plugin.
+    /// Every credential granted to a third-party plugin, then every one waiting for a
+    /// grant.
     pub grants: Vec<Granted>,
     /// What became of revoking a grant, where one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revoked: Option<Revoked>,
+    /// What became of granting a credential waiting for a grant, where one was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub granted: Option<Given>,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by
@@ -219,13 +223,27 @@ impl Inventory {
             revealed: None,
             grants: Vec::new(),
             revoked: None,
+            granted: None,
         }
     }
 
-    /// The same inventory, listing every grant `installed` holds.
+    /// The same inventory, listing every grant `installed` holds and then each of
+    /// `waiting`.
     #[must_use]
-    pub fn granting(mut self, installed: &[crate::plugin::Installed]) -> Self {
+    pub fn granting(
+        mut self,
+        installed: &[crate::plugin::Installed],
+        waiting: Vec<Granted>,
+    ) -> Self {
         self.grants = Granted::every(installed);
+        self.grants.extend(waiting);
+        self
+    }
+
+    /// The same inventory, carrying what became of granting a credential.
+    #[must_use]
+    pub fn giving(mut self, given: Given) -> Self {
+        self.granted = Some(given);
         self
     }
 

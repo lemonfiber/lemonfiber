@@ -126,6 +126,18 @@ pub enum State {
         /// What fills it, what asked, and why nothing connects them.
         reason: String,
     },
+    /// A third-party plugin's service asks for what another service fills, and the
+    /// connection would carry that service's credential, which the operator has not
+    /// granted the plugin: declined, or never asked of them because the filler came after
+    /// the plugin's install or replaced the one its grant was given for.
+    ///
+    /// Settled, because no run changes it: the operator's grant does.
+    NotGranted {
+        /// The setting the credential is held under, never its value.
+        credential: String,
+        /// The command that grants it.
+        cure: String,
+    },
     /// Prerequisite unavailable; a later run will complete it.
     Skipped {
         /// Why it could not be attempted.
@@ -172,6 +184,7 @@ impl State {
                 | Self::TakenBack
                 | Self::Observed { .. }
                 | Self::Unmatched { .. }
+                | Self::NotGranted { .. }
         )
     }
 }

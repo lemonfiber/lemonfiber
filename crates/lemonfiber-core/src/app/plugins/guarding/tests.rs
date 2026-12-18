@@ -420,6 +420,7 @@ fn act(plugin: &str, landed: bool) -> Installs {
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            ended: Vec::new(),
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),

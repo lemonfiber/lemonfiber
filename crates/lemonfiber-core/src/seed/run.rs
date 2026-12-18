@@ -79,6 +79,7 @@ use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
 pub(crate) use applications::resync_application;
 pub(crate) use baseline::{load_baseline, save_baseline, Loaded};
 use clients::{category_for, held, Held};
+pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
