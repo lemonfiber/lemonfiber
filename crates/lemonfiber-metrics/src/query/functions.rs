@@ -314,7 +314,7 @@ fn argument<'e>(args: &[&'e Expr], index: usize) -> &'e str {
 
 fn first_series(evaluator: &Evaluator<'_, '_>, args: &[&Expr]) -> Result<Vec<Series>, Refused> {
     args.first()
-        .map_or_else(|| Ok(Vec::new()), |arg| evaluator.series(arg))
+        .map_or(Ok(Vec::new()), |arg| evaluator.series(arg))
 }
 
 fn label_replace(evaluator: &Evaluator<'_, '_>, args: &[&Expr]) -> Result<Vec<Series>, Refused> {
