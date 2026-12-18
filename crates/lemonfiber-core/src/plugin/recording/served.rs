@@ -6,13 +6,13 @@ use std::time::Duration;
 
 use lemonfiber_contract::capabilities::FOLDER;
 use lemonfiber_contract::Contracted;
-use lemonfiber_manifest::container::Secret;
 use lemonfiber_plugin::{Health, HealthKind};
 
 use tokio::time::Instant;
 
 use super::addressed::Addressed;
-use super::asked::{answered, Item};
+use super::asked::{answered, Item, Service};
+use super::joined::{self, Copies, JOINED};
 use super::minted::{environment, known, Minting};
 use super::scrubbed::Scrub;
 use super::stood_in::{StandIns, STAND_INS};
@@ -52,12 +52,10 @@ const MOUNTED: &str = "mount-";
 pub(super) async fn answers(
     recorder: Recorder<'_>,
     root: &Path,
-    placed: &Placed,
-    health: Option<&Health>,
+    service: Service<'_>,
     items: &[&Item<'_>],
-    secrets: &[Secret],
-    built: Option<&str>,
 ) -> Result<Vec<Answer>, Failed> {
+    let placed = service.placed;
     let failing = |step: &'static str| {
         move |why: String| Failed {
             service: placed.service.clone(),
@@ -79,21 +77,31 @@ pub(super) async fn answers(
         certified(placed, &copy, recorder.confined).map_err(failing("certificate"))?;
     let data = library(placed, &copy).map_err(failing("data"))?;
     mountable(placed, &copy).map_err(failing(MOUNTS))?;
-    let mut stand_ins = StandIns::of(secrets, recorder.random).map_err(failing(STAND_INS))?;
+    let copies = Copies::of(service.siblings, root, recorder.random).map_err(failing(JOINED))?;
+    let mut stand_ins =
+        StandIns::of(service.secrets, recorder.random).map_err(failing(STAND_INS))?;
     let stood = stand_ins
         .settings(placed, recorder.random)
         .map_err(failing(STAND_INS))?;
     let mut minted = Vec::new();
-    let secreted = environment(
-        &Minting::at(root, recorder.random),
-        &mut known(copy.written(), &stand_ins),
-        placed,
-        &mut minted,
-    )
-    .map_err(failing(ENVIRONMENT))?;
+    let minting = Minting::at(root, recorder.random);
+    let mut secrets = known(copies.written().chain(copy.written()), &stand_ins);
+    let siblings = copies
+        .serves(
+            &minting,
+            &mut secrets,
+            &mut stand_ins,
+            &Operator::recording(),
+            &mut minted,
+        )
+        .map_err(failing(JOINED))?;
+    let secreted =
+        environment(&minting, &mut secrets, placed, &mut minted).map_err(failing(ENVIRONMENT))?;
     let settled = settled(placed, &copy, data.as_deref());
     let serve = Serve {
-        image: built.map_or_else(|| settled.image.clone(), str::to_owned),
+        image: service
+            .built
+            .map_or_else(|| settled.image.clone(), str::to_owned),
         env: settled
             .env
             .iter()
@@ -103,22 +111,28 @@ pub(super) async fn answers(
             .collect(),
         ..settled
     };
-    let served = started(recorder.serving, &serve, None)
-        .await
-        .map_err(failing("container"))?;
     let seeded: Vec<String> = copy
         .made()
+        .chain(copies.made())
         .map(str::to_owned)
         .chain(stand_ins.made.iter().cloned())
         .chain(minted)
         .chain(fingerprint)
         .collect();
-    let mut scrub = Scrub::of(&seeded, Some(&served));
+    let (served, up) = joined::started_after(recorder, &siblings, &serve, &seeded)
+        .await
+        .map_err(|unstarted| Failed {
+            service: placed.service.clone(),
+            step: unstarted.step.to_owned(),
+            why: unstarted.why,
+            log: unstarted.log,
+        })?;
+    let mut scrub = Scrub::of(&seeded, Some(&served)).and_all(&up);
     let reaching = Reaching {
         placed,
         served: &served,
     };
-    let outcome = asked(recorder, health, &reaching, items, &mut scrub).await;
+    let outcome = asked(recorder, service.health, &reaching, items, &mut scrub).await;
     let finished = match outcome {
         Ok(answers) => Ok(answers),
         Err((step, why)) => {
@@ -132,6 +146,7 @@ pub(super) async fn answers(
         }
     };
     recorder.serving.removed(&served).await;
+    joined::removed(recorder, &up).await;
     finished
 }
 

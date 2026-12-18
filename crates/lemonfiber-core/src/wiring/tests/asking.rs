@@ -152,6 +152,42 @@ fn a_plugins_ask_nothing_fills_is_reported_naming_the_plugins_service() {
 }
 
 #[test]
+fn a_plugins_ask_for_a_capability_awaiting_its_bundled_declarer_is_wired_to_nothing_and_said_nowhere(
+) {
+    let installed = [plugin_asking(
+        "prowlarr",
+        "prowlarr",
+        "indexer.source",
+        true,
+    )];
+    let manifest = two_servers("");
+    let wired = plugins(manifest.as_ref(), &installed, &Chosen::default());
+    assert_eq!(wired, Vec::<Wired>::new());
+    let missing =
+        manifest.map(|manifest| unfilled(&settle(&manifest, &installed, &Chosen::default())));
+    assert_eq!(missing, Some(Vec::new()));
+}
+
+#[test]
+fn a_plugins_ask_for_a_capability_awaiting_its_bundled_declarer_reaches_each_that_fills_it() {
+    let installed = [
+        plugin_asking("prowlarr", "prowlarr", "indexer.source", true),
+        plugin_filling("jackett", "jackett", "indexer.source"),
+    ];
+    let wired = plugins(two_servers("").as_ref(), &installed, &Chosen::default());
+    assert!(
+        matches!(
+            wired.as_slice(),
+            [Wired {
+                reaches: Reaches::Asked { services, settled: Settled::Each, .. },
+                ..
+            }] if services == &["jackett".to_owned()]
+        ),
+        "{wired:?}"
+    );
+}
+
+#[test]
 fn a_capability_only_a_plugin_asks_for_can_be_chosen_and_names_the_plugins_service() {
     let installed = [plugin_asking("subs", "subfinder", "media.serve", false)];
     let made = two_servers("").map(|manifest| {

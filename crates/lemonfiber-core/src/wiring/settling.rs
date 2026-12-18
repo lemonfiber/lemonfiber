@@ -282,19 +282,37 @@ pub fn settle_trusting(
         });
     let brought = installed.iter().flat_map(|one| {
         one.services.iter().flat_map(move |placed| {
-            placed.asking().into_iter().map(move |ask| {
-                let wiring = plugins_ask(manifest, &placed.service, &ask);
-                Wired {
-                    by: placed.service.clone(),
-                    origin: Origin::Plugin {
-                        named: one.plugin.clone(),
-                    },
-                    reaches: reached(manifest, (installed, trusted), &wiring, &ask, chosen),
-                }
-            })
+            placed
+                .asking()
+                .into_iter()
+                .filter(move |ask| {
+                    !awaited_and_unclaimed(manifest, installed, trusted, &ask.capability)
+                })
+                .map(move |ask| {
+                    let wiring = plugins_ask(manifest, &placed.service, &ask);
+                    Wired {
+                        by: placed.service.clone(),
+                        origin: Origin::Plugin {
+                            named: one.plugin.clone(),
+                        },
+                        reaches: reached(manifest, (installed, trusted), &wiring, &ask, chosen),
+                    }
+                })
         })
     });
     stack.chain(implied).chain(core).chain(brought).collect()
+}
+
+/// Whether `capability` awaits its bundled declarer and nothing here claims it: an ask
+/// for one is wired to nothing and said nowhere until something installed fills it.
+fn awaited_and_unclaimed(
+    manifest: &Manifest,
+    installed: &[Installed],
+    trusted: &[FirstParty],
+    capability: &str,
+) -> bool {
+    lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT.contains(&capability)
+        && claimants(manifest, installed, (capability, &[]), trusted).is_empty()
 }
 
 /// Whether `wired` is the core's own ask of a capability nothing the stack carries asks,

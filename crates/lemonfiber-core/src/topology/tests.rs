@@ -5,7 +5,7 @@ use lemonfiber_contract::capabilities::media::serve::CAPABILITY as MEDIA_SERVE;
 use lemonfiber_contract::capabilities::proxy::front::CAPABILITY as PROXY_FRONT;
 
 use super::{
-    derived, Block, Member, Named, Placed, Settled, Topology, DOOR_ON_MEDIA, DOOR_ON_PROXY,
+    derived, Block, Joins, Member, Named, Placed, Settled, Topology, DOOR_ON_MEDIA, DOOR_ON_PROXY,
     MEDIA_SUBNET, PASS_ON_PASS, PROXY_ON_PROXY, PROXY_SUBNET,
 };
 
@@ -18,8 +18,7 @@ const fn member(id: &str) -> Member<'_> {
         fronts: None,
         egress_for: None,
         egressed: false,
-        siblings: None,
-        joined: false,
+        joins: Joins::Apart,
     }
 }
 
@@ -552,17 +551,16 @@ fn a_service_declaring_egress_that_publishes_nothing_is_on_no_network_but_its_eg
 fn a_plugins_joined_siblings_share_one_network_and_reach_nothing_else() {
     let app = Member {
         publishes: true,
-        siblings: Some("trackarr"),
+        joins: Joins::Joining("trackarr"),
         ..member("trackarr")
     };
     let tracker = Member {
         publishes: true,
-        siblings: Some("trackarr"),
+        joins: Joins::Joining("trackarr"),
         ..member("trackarr-tracker")
     };
     let database = Member {
-        siblings: Some("trackarr"),
-        joined: true,
+        joins: Joins::Joined("trackarr"),
         ..member("trackarr-postgres")
     };
     let topology = derived(
@@ -588,8 +586,7 @@ fn a_plugins_joined_siblings_share_one_network_and_reach_nothing_else() {
 #[test]
 fn a_joined_sibling_has_no_route_off_the_host_whatever_its_posture() {
     let database = Member {
-        siblings: Some("trackarr"),
-        joined: true,
+        joins: Joins::Joined("trackarr"),
         ..member("trackarr-postgres")
     };
     let topology = derived(&[database], &[], &[], None, false);

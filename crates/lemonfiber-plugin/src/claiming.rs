@@ -102,28 +102,43 @@ fn claimed_by(service: &Service, plugin: &str, found: &mut Vec<Violation>) {
 /// whether this one is first-party is the caller's to know.
 #[must_use]
 pub fn awaited(manifest: &Manifest) -> Vec<Violation> {
-    manifest
-        .services
+    let provided = manifest.services.iter().flat_map(|service| {
+        service
+            .provides
+            .iter()
+            .filter(|name| awaiting(name))
+            .map(|name| Violation {
+                location: format!("service {}.provides", service.id),
+                message: format!(
+                    "{name} awaits its bundled declarer, and until one is bundled only a \
+                     first-party plugin may provide it"
+                ),
+            })
+    });
+    let asked = manifest
+        .asking
         .iter()
-        .flat_map(|service| {
-            service
-                .provides
-                .iter()
-                .filter(|name| awaiting(name))
-                .map(|name| Violation {
-                    location: format!("service {}.provides", service.id),
-                    message: format!(
-                        "{name} awaits its bundled declarer, and until one is bundled only a \
-                         first-party plugin may provide it"
-                    ),
-                })
-        })
-        .collect()
+        .enumerate()
+        .filter(|(_, ask)| awaiting(&ask.capability))
+        .map(|(at, ask)| Violation {
+            location: format!(
+                "{}.capability",
+                ask.service
+                    .as_deref()
+                    .map_or_else(|| format!("ask #{}", at + 1), |id| format!("ask {id}"))
+            ),
+            message: format!(
+                "{} awaits its bundled declarer, and until one is bundled only a first-party \
+                 plugin may ask for it",
+                ask.capability
+            ),
+        });
+    provided.chain(asked).collect()
 }
 
 /// Whether `name` is a capability whose contract this build speaks and that no bundled
 /// service declares yet.
-fn awaiting(name: &str) -> bool {
+pub(crate) fn awaiting(name: &str) -> bool {
     lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT.contains(&name)
 }
 

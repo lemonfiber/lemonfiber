@@ -165,8 +165,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
                 fronts: None,
                 egress_for: None,
                 egressed: false,
-                siblings: None,
-                joined: false,
+                joins: crate::topology::Joins::Apart,
             },
             crate::topology::Member {
                 id: "jellyfin",
@@ -176,8 +175,7 @@ fn the_doors_upstream_address_is_the_one_the_projects_networks_fix_for_it() {
                 fronts: None,
                 egress_for: None,
                 egressed: false,
-                siblings: None,
-                joined: false,
+                joins: crate::topology::Joins::Apart,
             },
         ],
         &[crate::topology::Settled {

@@ -678,6 +678,12 @@
         },
         "id": {"description": "Unique across the stack **and** every installed plugin.", "type": "string"},
         "image": {"description": "Registry path, without tag or digest.", "type": "string"},
+        "joins": {
+          "description": "The other services of its plugin it shares the plugin's one network with,\neach a joined sibling.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
         "listens": {
           "description": "The port it answers on inside the stack's network, where lemonfiber and the\nservices that ask reach it. Required where `speaks` is.",
           "type": ["integer", "null"],

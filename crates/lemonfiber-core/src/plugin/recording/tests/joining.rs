@@ -1,0 +1,154 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use lemonfiber_fixtures::ports::Chance;
+use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_fixtures::serving::Serves;
+
+use super::super::{record, Recorded, Recorder, Took};
+use super::asking::{answering, noted, sonarr, source, took, SERVED};
+use crate::ports::http::Http;
+use crate::ports::program::Unran;
+
+const GUARDED: &str = "recordings/sonarr/library-curate-guarded.json";
+const WANTED: &str = "recordings/sonarr/library-curate-wanted.json";
+
+const SIBLINGS: &str = r#"
+[[service]]
+id          = "sonarr-redis"
+name        = "Redis"
+image       = "docker.io/library/redis"
+digest      = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+tag         = "7.4.1"
+criticality = "core"
+memory_mib  = 64
+args        = ["redis-server", "/config/redis.conf"]
+
+[[service]]
+id          = "sonarr-postgres"
+name        = "PostgreSQL"
+image       = "docker.io/library/postgres"
+digest      = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+tag         = "16.6"
+criticality = "core"
+memory_mib  = 256
+
+[service.env]
+POSTGRES_PASSWORD = { secret = "database-password" }
+
+[[secret]]
+id     = "redis-password"
+of     = "sonarr-redis"
+minted = true
+why    = "Lets Sonarr reach its Redis"
+
+[[secret]]
+id     = "database-password"
+of     = "sonarr-postgres"
+minted = true
+why    = "Lets Sonarr reach its database"
+"#;
+
+fn joining() -> String {
+    let joined = SERVED.replacen(
+        "replaces    = \"sonarr\"\n",
+        "replaces    = \"sonarr\"\njoins       = [\"sonarr-redis\", \"sonarr-postgres\"]\n\n[service.env]\nREDIS_PASSWORD    = { secret = \"redis-password\" }\nDATABASE_PASSWORD = { secret = \"database-password\" }\n",
+        1,
+    );
+    joined
+        .replace("[[proof]]\n", "[[proof]]\nservice = \"sonarr\"\n")
+        .replacen("\n[[proof]]", &format!("{SIBLINGS}\n[[proof]]"), 1)
+}
+
+fn seeded(at: &Path) {
+    let config = at.join("config/sonarr-redis");
+    let _ = std::fs::create_dir_all(&config);
+    let _ = std::fs::write(
+        config.join("redis.conf"),
+        "requirepass {{secret:redis-password}}\n",
+    );
+    noted(at, GUARDED, "Refused without the key.");
+    noted(at, WANTED, "Read as nobody.");
+}
+
+async fn recorded(at: &Path, serving: &Serves) -> Option<Recorded> {
+    let program = Proving::unreachable();
+    let http = answering("{\"records\": []}");
+    let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
+    record(
+        at,
+        Recorder {
+            program: program.as_ref(),
+            serving,
+            transport: &shared,
+            random: &Chance::turning(1),
+            taking: &crate::plugin::Retaking::default(),
+            confined: &lemonfiber_adapters::Disk,
+            patience: std::time::Duration::from_secs(2),
+        },
+    )
+    .await
+    .ok()
+}
+
+fn variable(env: &[String], name: &str) -> String {
+    env.iter()
+        .find_map(|one| one.strip_prefix(&format!("{name}=")))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn each_joined_sibling_is_started_first_and_every_container_holds_one_value_per_secret() {
+    let at = source("joining-one-value", &joining());
+    seeded(&at);
+    let serving = sonarr();
+    let read = recorded(&at, &serving).await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    assert_eq!(took(read.as_ref()), vec![Took::Written, Took::Written]);
+
+    let asked = serving.asked();
+    let aliases: Vec<&str> = asked.iter().map(|serve| serve.alias.as_str()).collect();
+    assert_eq!(aliases, ["sonarr-redis", "sonarr-postgres", "sonarr"]);
+    let (Some(postgres), Some(sonarr)) = (asked.get(1), asked.get(2)) else {
+        return;
+    };
+    let conf = serving
+        .mounted()
+        .into_iter()
+        .find(|(path, _)| path.ends_with("/redis.conf"))
+        .map(|(_, bytes)| String::from_utf8_lossy(&bytes).into_owned())
+        .unwrap_or_default();
+    let redis = variable(&sonarr.env, "REDIS_PASSWORD");
+    assert!(!redis.is_empty());
+    assert_eq!(conf, format!("requirepass {redis}\n"));
+    let database = variable(&sonarr.env, "DATABASE_PASSWORD");
+    assert!(!database.is_empty());
+    assert_ne!(database, redis);
+    assert_eq!(variable(&postgres.env, "POSTGRES_PASSWORD"), database);
+    assert_eq!(serving.removed().len(), 3);
+}
+
+#[tokio::test]
+async fn a_sibling_that_cannot_start_fails_its_service_before_it_starts() {
+    let at = source("joining-unstarted", &joining());
+    seeded(&at);
+    let serving = Serves::refusing(Unran::Unreachable {
+        reason: "no engine in a test".to_owned(),
+    });
+    let read = recorded(&at, &serving).await;
+    let failed = read.map(|read| read.failed).unwrap_or_default();
+    assert_eq!(
+        failed
+            .iter()
+            .map(|one| (one.service.as_str(), one.step.as_str()))
+            .collect::<Vec<_>>(),
+        [("sonarr", "joined sibling")]
+    );
+    assert_eq!(serving.asked().len(), 1);
+    assert!(serving.removed().is_empty());
+}

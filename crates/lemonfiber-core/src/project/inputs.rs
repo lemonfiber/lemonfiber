@@ -12,7 +12,7 @@ use lemonfiber_manifest::{Manifest, Service};
 
 use crate::fence::Rules;
 use crate::plugin::{Installed, Reached};
-use crate::topology::{self, Member, Named, Settled, Topology};
+use crate::topology::{self, Joins, Member, Named, Settled, Topology};
 use crate::wiring::{settle, Chosen, Reaches};
 
 /// One service, as its place on the networks needs it.
@@ -115,8 +115,7 @@ impl Inputs {
                 fronts: standing.fronts.as_deref(),
                 egress_for: standing.egress_for.as_deref(),
                 egressed: standing.egress.is_some(),
-                siblings: standing.siblings.as_deref(),
-                joined: standing.joined,
+                joins: Joins::of(standing.siblings.as_deref(), standing.joined),
             })
             .collect();
         let asks: Vec<Settled<'_>> = self
@@ -179,7 +178,7 @@ pub(super) fn read(
                         .map(str::to_owned),
                     egress: placed.fields.egress.clone(),
                     siblings: siblings(one, &placed.service),
-                    joined: joined(one, &placed.service),
+                    joined: named_in_joins(one, &placed.service),
                 }),
         )
         .collect();
@@ -372,7 +371,7 @@ fn siblings(installed: &Installed, service: &str) -> Option<String> {
 }
 
 /// Whether a sibling of `service` in `installed` names it in `joins`.
-fn joined(installed: &Installed, service: &str) -> bool {
+fn named_in_joins(installed: &Installed, service: &str) -> bool {
     installed
         .services
         .iter()

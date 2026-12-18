@@ -779,3 +779,30 @@ async fn a_plugin_not_first_party_is_refused_a_capability_awaiting_its_bundled_d
     );
     assert!(!detail.contains("published vocabulary"), "{detail}");
 }
+
+/// A plugin no bundle names, asking for a capability that awaits its bundled declarer, is
+/// refused at install naming the ask.
+#[tokio::test]
+async fn a_plugin_not_first_party_is_refused_an_ask_for_a_capability_awaiting_its_bundled_declarer()
+{
+    let ctx = ctx("install-asks-awaited");
+    let manifest = format!(
+        "{}\n[[ask]]\nservice    = \"komga\"\ncapability = \"indexer.source\"\neach       = true\n",
+        speaking()
+    );
+
+    let refused = installing(&ctx, &source("install-asks-awaited", &manifest)).await;
+
+    let detail = refused
+        .err()
+        .and_then(|problem| problem.detail)
+        .unwrap_or_default();
+    assert!(
+        detail.contains(
+            "ask komga.capability: indexer.source awaits its bundled declarer, and until one is \
+             bundled only a first-party plugin may ask for it"
+        ),
+        "{detail}"
+    );
+    assert!(!detail.contains("published vocabulary"), "{detail}");
+}
