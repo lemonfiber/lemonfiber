@@ -249,3 +249,25 @@ async fn a_client_refusing_the_folder_is_said_failed_and_nothing_is_recorded() {
     assert_eq!(records.expected("sonarr", FIELD), None);
     assert_eq!(held, [held_in(None)]);
 }
+
+#[tokio::test]
+async fn a_client_holding_no_category_is_handed_the_folder_with_lemonfibers() {
+    let uncategorised = RegisteredClient {
+        category: None,
+        ..held_in(None)
+    };
+    let service = Receiving::with_clients(Mode::Normal, vec![uncategorised.clone()]);
+
+    let (states, records, held) = wired(&service, &handed(), &Baseline::new(), SEED).await;
+
+    assert_eq!(states.get(1), Some(&State::Wired), "{states:?}");
+    assert_eq!(records.expected("sonarr", FIELD), Some(FOLDER));
+    assert_eq!(
+        held,
+        [RegisteredClient {
+            category: Some(handed().category),
+            completed: Some(FOLDER.to_owned()),
+            ..uncategorised
+        }]
+    );
+}
