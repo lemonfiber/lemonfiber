@@ -10,7 +10,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Handed};
 
 use super::super::renderer::{self, Keyed, QUERY};
-use super::super::{dashboards, MetricsAction};
+use super::super::{dashboards, store, woken, MetricsAction};
 use super::{exporter, machine_of, shown, PAGE, SONARR};
 use crate::app::Ctx;
 use crate::model::{AutomationKind, ProofState};
@@ -29,12 +29,16 @@ const DASHBOARDS: &str = "/lemonfiber/metrics.render/v1/dashboards";
 /// Where the renderer is provisioned.
 const PROVISION: &str = "/lemonfiber/metrics.render/v1/provision";
 
-/// A machine scraping Sonarr's exporter beside a renderer whose adapter answers as `answers`
-/// do, its key held beside its configuration in the stack, with the web interface's address
-/// written.
-fn rendering(name: &str, answers: Vec<(&'static str, Answer)>) -> (Scratch, Ctx, Arc<Fake>) {
+/// A machine scraping Sonarr's exporter for a series it answers beside a renderer whose
+/// adapter answers as `answers` do, its key held beside its configuration in the stack where
+/// `keyed`, with the web interface's address written.
+fn rendering(
+    name: &str,
+    answers: Vec<(&'static str, Answer)>,
+    keyed: bool,
+) -> (Scratch, Ctx, Arc<Fake>) {
     let mut sonarr = a_placed(SONARR, &[], None);
-    sonarr.fields.metrics = Some(exporter(9707, &["sonarr_queue_total"]));
+    sonarr.fields.metrics = Some(exporter(9707, &["sonarr_up"]));
     let mut grafana = a_placed(RENDERER, &[render::CAPABILITY], Some(PORT));
     grafana.speaks = vec![format!("{}@{}", render::CAPABILITY, render::MAJOR)];
     let mut routes = vec![(":49153/metrics", Answer::reply(200, PAGE))];
@@ -57,7 +61,7 @@ fn rendering(name: &str, answers: Vec<(&'static str, Answer)>) -> (Scratch, Ctx,
             .unwrap_or_default();
     let key = crate::plugin::key_file(&stack, RENDERER);
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
-    let _ = std::fs::write(&key, "the-key");
+    let _ = std::fs::write(&key, if keyed { "the-key" } else { "" });
     ctx.settings.companion = Some(project.to_path_buf());
     ctx.settings.events_address = Some("https://lemonfiber.example:8471".to_owned());
     (project, ctx, http)
@@ -68,7 +72,10 @@ async fn the_proof_asks_the_renderer_what_it_holds_and_the_read_names_what_drift
     let (_project, ctx, _) = rendering(
         "metrics-rendered-held",
         vec![(DASHBOARDS, answered(&Vec::<Dashboard>::new()))],
+        true,
     );
+    let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
+    woken(&ctx, Some(&kept), &mut store::Open::default()).await;
 
     let proved = shown(&ctx, MetricsAction::Prove)
         .await
@@ -103,6 +110,7 @@ async fn a_renderer_refusing_to_say_what_it_holds_leaves_the_pipeline_unproven_a
     let (_project, ctx, _) = rendering(
         "metrics-rendered-refused",
         vec![(DASHBOARDS, refused(Kind::Refused))],
+        true,
     );
 
     let proved = shown(&ctx, MetricsAction::Prove)
@@ -122,6 +130,28 @@ async fn a_renderer_refusing_to_say_what_it_holds_leaves_the_pipeline_unproven_a
 }
 
 #[tokio::test]
+async fn a_renderer_holding_no_key_is_named_but_not_asked() {
+    let (_project, ctx, http) = rendering(
+        "metrics-rendered-unkeyed",
+        vec![(DASHBOARDS, answered(&Vec::<Dashboard>::new()))],
+        false,
+    );
+
+    let proved = shown(&ctx, MetricsAction::Prove)
+        .await
+        .unwrap_or_else(|| unreachable!());
+
+    assert_eq!(
+        proved.renderer.map(|renderer| renderer.service),
+        Some(RENDERER.to_owned())
+    );
+    assert!(http
+        .requests()
+        .iter()
+        .all(|request| !request.url.ends_with(DASHBOARDS)));
+}
+
+#[tokio::test]
 async fn regenerating_provisions_the_renderer_whole_with_a_key_kept_as_its_digest() {
     let (_project, ctx, http) = rendering(
         "metrics-rendered-provisioned",
@@ -129,6 +159,7 @@ async fn regenerating_provisions_the_renderer_whole_with_a_key_kept_as_its_diges
             (PROVISION, answered(&Handed::Changed)),
             (DASHBOARDS, answered(&Vec::<Dashboard>::new())),
         ],
+        true,
     );
 
     let regenerated = shown(&ctx, MetricsAction::Regenerate).await;

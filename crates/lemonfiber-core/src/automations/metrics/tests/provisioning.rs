@@ -155,3 +155,33 @@ async fn a_renderer_is_handed_nothing_where_its_key_has_nowhere_to_be_kept_or_ca
     assert!(held.asked().is_empty());
     assert_eq!(kept(&keyless), Keyed::default());
 }
+
+#[tokio::test]
+async fn a_renderer_refusing_to_say_what_it_holds_or_to_be_provisioned_keeps_the_key_it_had() {
+    let ctx = machine("refusing", true);
+    let _ = renderer::provisioned(&ctx, &Held::default(), &dashboards("up"), false).await;
+    let first = kept(&ctx);
+    let refusing = Held::refusing();
+
+    let unasked = renderer::provisioned(&ctx, &refusing, &dashboards("up"), false).await;
+    let unprovisioned = renderer::provisioned(&ctx, &refusing, &dashboards("up"), true).await;
+
+    let refused = Err("the renderer answered unexpectedly: it refused".to_owned());
+    assert_eq!(unasked, refused);
+    assert_eq!(unprovisioned, refused);
+    assert_eq!(refusing.asked().len(), 1);
+    assert_eq!(kept(&ctx), first);
+}
+
+#[tokio::test]
+async fn a_renderer_whose_key_cannot_be_recorded_is_said_not_to_be_provisioned() {
+    let ctx = machine("unrecorded", true);
+    let at = renderer::at(&ctx).unwrap_or_else(|| unreachable!());
+    let _ = std::fs::create_dir_all(&at);
+    let held = Held::default();
+
+    let handed = renderer::provisioned(&ctx, &held, &dashboards("up"), false).await;
+
+    assert!(handed.is_err(), "{handed:?}");
+    assert_eq!(held.asked().len(), 1);
+}

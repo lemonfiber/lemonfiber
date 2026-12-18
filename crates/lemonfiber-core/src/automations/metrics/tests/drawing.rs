@@ -101,6 +101,10 @@ fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_ag
     assert!(dashboards::standing(&directory, &store, &fewer)
         .drifted
         .is_empty());
+
+    let unwritable = kept.join("a-file");
+    let _ = std::fs::write(&unwritable, "not a directory\n");
+    assert!(dashboards::write(&unwritable, &store, &fewer, true).is_err());
 }
 
 #[test]
