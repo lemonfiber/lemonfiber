@@ -64,14 +64,62 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
     started
 }
 
-/// Serve `serve` on the network `served` is on.
+/// Serve `serve` on the network `served` is on, or inside `served`'s network namespace
+/// where it runs inside, read where `served` publishes its ports.
 pub(super) async fn beside(
     daemon: &Daemon,
     served: &Served,
     serve: &Serve,
 ) -> Result<Served, Unran> {
     let docker = engine(daemon).await?;
-    started(docker, serve, &served.network, served.machine.clone()).await
+    if !serve.inside {
+        return started(docker, serve, &served.network, served.machine.clone()).await;
+    }
+    let container = docker
+        .create_container(
+            None,
+            inside(body(serve, &served.network), &served.container),
+        )
+        .await
+        .map_err(|error| uncreated(&error, &serve.image))?
+        .id;
+    let holder = match launched(docker, &container).await {
+        Ok(()) => docker
+            .inspect_container(&served.container, None)
+            .await
+            .map_err(|error| refused(&error)),
+        Err(unstarted) => Err(unstarted),
+    };
+    match holder {
+        Ok(holder) => Ok(Served {
+            machine: served.machine.clone(),
+            ..read_off(&holder, &container, &served.network, serve)
+        }),
+        Err(unran) => {
+            let options = RemoveContainerOptionsBuilder::default()
+                .force(true)
+                .v(true)
+                .build();
+            let _ = docker.remove_container(&container, Some(options)).await;
+            Err(unran)
+        }
+    }
+}
+
+/// `body` run inside `holder`'s network namespace: no network, published port or name of
+/// its own, which the engine refuses beside a namespace it joins.
+pub(super) fn inside(body: ContainerCreateBody, holder: &str) -> ContainerCreateBody {
+    ContainerCreateBody {
+        networking_config: None,
+        exposed_ports: None,
+        host_config: body.host_config.map(|host| HostConfig {
+            network_mode: Some(format!("container:{holder}")),
+            port_bindings: None,
+            extra_hosts: None,
+            ..host
+        }),
+        ..body
+    }
 }
 
 /// One container for `serve` on `network`, started and read, or removed where it could
@@ -175,7 +223,12 @@ fn keyed(listens: u16) -> String {
 
 /// What the engine is asked to create for `serve`, on `network`.
 pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
-    let ports: Vec<u16> = serve.listens.into_iter().chain(serve.contract).collect();
+    let ports: Vec<u16> = serve
+        .listens
+        .into_iter()
+        .chain(serve.contract)
+        .chain(serve.holds.iter().copied())
+        .collect();
     let published = (!ports.is_empty()).then(|| {
         ports
             .iter()

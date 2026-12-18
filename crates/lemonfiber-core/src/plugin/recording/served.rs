@@ -253,6 +253,12 @@ pub(in crate::plugin) fn settled_as(
     binds.extend(mounted(placed, copy));
     Serve {
         reaching: Vec::new(),
+        holds: Vec::new(),
+        inside: placed
+            .fields
+            .network
+            .as_ref()
+            .is_some_and(|network| network.fronted),
         image: crate::plugin::program::pinned(placed),
         env,
         command: placed.fields.args.clone(),
