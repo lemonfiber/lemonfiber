@@ -9,7 +9,6 @@
 
 use super::{client_field, unreached, Baselines, Client, DownloadClient, RegisteredClient};
 use super::{State, Wiring};
-use crate::baseline::Origin;
 use crate::instant::Instant;
 
 /// The baseline field the folder handed to the client at `want`'s endpoint is recorded
@@ -57,7 +56,7 @@ pub(super) async fn hand_completed(
     let ours_before = baselines
         .expected
         .entry(service, &field)
-        .is_some_and(|record| record.origin == Origin::Written && Some(&record.value) == held);
+        .is_some_and(|record| !record.origin.is_adopted() && Some(&record.value) == held);
     let theirs = held.is_some() && !ours_before;
     if theirs && baselines.adopt {
         if let Some(value) = held {
