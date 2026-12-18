@@ -3,6 +3,13 @@
   "description": "One dashboard generated from the stack, as it stands.",
   "type": "object",
   "properties": {
+    "address": {
+      "description": "Where the web surface draws it, opened as it is: the address pairing material\ncarries, then `/metrics/<name>`. Absent where the surface has not been served\nencrypted on the household network.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "drifted": {
       "description": "Whether its file was changed by hand, or is gone, since it was last written.",
       "type": "boolean"

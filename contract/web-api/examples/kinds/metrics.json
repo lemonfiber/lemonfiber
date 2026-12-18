@@ -139,7 +139,8 @@
         "service": "unpackerr",
         "state": "unmonitored"
       }
-    ]
+    ],
+    "unaddressed": "Nothing has served the web interface encrypted on your network yet, so no dashboard has an address another device can open. Serve the web interface on your network, encrypted and on a port that stays the same, to give each one."
   },
   "kind": "metrics"
 }

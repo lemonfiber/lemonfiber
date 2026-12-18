@@ -271,18 +271,23 @@ pub async fn reaching(ctx: &Ctx) -> Reaching {
     let pin = crate::certificate::kept_or_made(ctx.seams.confined.as_ref(), directory)
         .ok()
         .map(|kept| kept.fingerprint);
-    let address = match served::last(directory).filter(|served| served.encrypted && served.network)
-    {
-        Some(served) => reached(ctx, served.port)
-            .await
-            .map(|reached| encrypted(&reached.url)),
-        None => None,
-    };
+    let address = network_address(ctx).await;
     Reaching {
         caution: address.is_none().then(|| UNSERVED.to_owned()),
         address,
         pin,
     }
+}
+
+/// The `https` address pairing material carries: the one the surface was last served at
+/// encrypted on the network. Nothing where it has not been, or where this machine has
+/// nowhere to keep what was served.
+pub(crate) async fn network_address(ctx: &Ctx) -> Option<String> {
+    let directory = ctx.settings.companion.as_deref()?;
+    let served = served::last(directory).filter(|served| served.encrypted && served.network)?;
+    reached(ctx, served.port)
+        .await
+        .map(|reached| encrypted(&reached.url))
 }
 
 /// What a key is handed with where nothing has served the stack to another machine.

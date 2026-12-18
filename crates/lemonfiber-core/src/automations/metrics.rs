@@ -344,6 +344,7 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
                 .map(|kept| kept.renderer_drifted.clone())
                 .unwrap_or_default(),
         });
+    let reached = crate::companion::network_address(ctx).await;
     let dashboards: Vec<MetricsDashboardStanding> = generated
         .iter()
         .map(|dashboard| MetricsDashboardStanding {
@@ -351,6 +352,7 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
             title: dashboard.title.clone(),
             empty: empty.get(&dashboard.name).cloned().unwrap_or_default(),
             drifted: drifted.contains(&dashboard.name),
+            address: drawn_at(reached.as_deref(), &dashboard.name),
         })
         .collect();
     let whole = dashboards
@@ -373,7 +375,28 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
             .map(|store| store::projected(store, today, keep_days))
             .unwrap_or_default(),
         rehearsed: ctx.dry_run,
+        unaddressed: reached.is_none().then(|| UNADDRESSED.to_owned()),
     })
+}
+
+/// The path segment the web surface draws a dashboard under, before its name.
+const DRAWN_AT: &str = "metrics";
+
+/// Why no dashboard has an address another device can open.
+const UNADDRESSED: &str = "Nothing has served the web interface encrypted on your network yet, \
+    so no dashboard has an address another device can open. Serve the web interface on your \
+    network, encrypted and on a port that stays the same, to give each one.";
+
+/// Where the web surface draws the dashboard `name`: under the address it was served at
+/// encrypted on the network, then `/metrics/<name>`, the name one path segment. Nothing
+/// where it has no such address.
+fn drawn_at(reached: Option<&str>, name: &str) -> Option<String> {
+    let mut at = url::Url::parse(reached?).ok()?;
+    at.path_segments_mut()
+        .ok()?
+        .pop_if_empty()
+        .extend([DRAWN_AT, name]);
+    Some(at.into())
 }
 
 /// The day `target` was last scraped on as of `now`: today's, or yesterday's where today
