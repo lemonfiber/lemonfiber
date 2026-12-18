@@ -121,26 +121,33 @@ pub(super) fn would_rotate(held: &Held, how: &str) -> Rotation {
 /// somewhere else" is not an instruction. What the operator needs is the name of the
 /// place and the command that takes the new value afterwards.
 fn elsewhere(setting: &str) -> String {
-    let (place, afterwards) = match setting {
+    let (place, afterwards, then) = match setting {
         crate::credential::VPN_PRIVATE_KEY => (
             "your VPN provider's own account page, where a new key is generated",
             "lemonfiber config set WIREGUARD_PRIVATE_KEY",
+            "",
         ),
         config::INDEXER_APIKEY_KEY => (
             "your indexer's own account page, which is where the key was issued",
             "lemonfiber setup",
+            "",
         ),
         config::PROVIDER_PASS_KEY => (
             "your Usenet provider's own account page",
-            "lemonfiber setup",
+            "lemonfiber config set USENET_PASS",
+            ", sets it on every Usenet client and says which of them took it",
         ),
-        _ => ("wherever this credential was issued", "lemonfiber setup"),
+        _ => (
+            "wherever this credential was issued",
+            "lemonfiber setup",
+            "",
+        ),
     };
     format!(
         "A replacement for this one comes from {place}, not from here — a value invented here \
          would be one nothing has ever heard of. Change it there, then record it with \
-         {afterwards}, which proves it against the live service before it keeps it. Until \
-         then the existing credential is untouched and still in force."
+         {afterwards}, which proves it against the live service before it keeps it{then}. \
+         Until then the existing credential is untouched and still in force."
     )
 }
 

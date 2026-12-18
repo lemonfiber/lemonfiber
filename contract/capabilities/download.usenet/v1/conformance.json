@@ -13,6 +13,7 @@
     {"asked":{"month":"2026-01"},"case":"moved-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"moved","since":0},
     {"asked":{},"case":"filed-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"filed","since":0},
     {"asked":{"folders":[{"category":"conformance","folder":"/data/conformance/complete/conformance"}]},"case":"file_under-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"file_under","since":0},
-    {"asked":{},"case":"accounts-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"accounts","since":0}
+    {"asked":{},"case":"accounts-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"accounts","since":0},
+    {"asked":{"login":{"host":"news.conformance.invalid","password":"conformance-login","port":563,"tls":true,"username":"conformance"}},"case":"set_provider-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"set_provider","since":1}
   ]
 }

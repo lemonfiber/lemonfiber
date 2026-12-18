@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Download, Failure, Fetching, Filed, Filing, Metering, Moved, Peering, Pulling, Rates, Seeded,
-    Seeding, Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts, Wanted,
+    Download, Failure, Fetching, Filed, Filing, Metering, Moved, Peering, ProviderLogin, Pulling,
+    Rates, Seeded, Seeding, Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts,
+    Wanted,
 };
 
 /// A download client that answers every question with something recognisable.
@@ -155,4 +156,18 @@ impl UsenetAccounts for Downloader {
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure> {
         Ok(Vec::new())
     }
+    async fn set_provider(&self, login: &ProviderLogin) -> Result<(), Failure> {
+        set_provider(login)
+    }
+}
+
+/// How `Downloader` answers `set_provider`.
+fn set_provider(login: &ProviderLogin) -> Result<(), Failure> {
+    if login.host.is_empty() {
+        return Err(Failure::Refused {
+            service: "upstream".to_owned(),
+            detail: "the login names no host".to_owned(),
+        });
+    }
+    Ok(())
 }
