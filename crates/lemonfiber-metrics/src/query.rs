@@ -169,7 +169,7 @@ pub struct Query {
 }
 
 /// What the store does not evaluate, by function or aggregation name.
-static NOT_EVALUATED: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
+static NOT_EVALUATED: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
     let mut reasons = HashMap::new();
     for name in [
         "histogram_avg",
