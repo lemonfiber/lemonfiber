@@ -93,6 +93,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `AUTOMATION-1` | `NOT_RUN` | error | 1 | 404 | 0.20.0 | Raised where an automation the stack does not run was asked about or asked to act. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `AUTOMATION-2` | `QUERY_REFUSED` | error | 1 | 401 | 0.20.0 | Raised when a metrics query arrives without the key the core minted for the renderer. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `BACKUP` — capturing your configuration
 
@@ -348,6 +349,13 @@ that it is a fault of the stack.
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
+## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
+
+| Code | Name | Severity | Exit | Status | Since | Summary | For the household |
+| ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
+| `METRICS-1` | `NO_SUCH_DASHBOARD` | error | 1 | 404 | 0.20.0 | Raised where a dashboard was asked for by a name no generated dashboard has. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `METRICS-2` | `NO_SUCH_RANGE` | error | 1 | 400 | 0.20.0 | Raised where a dashboard was asked to be drawn over a range outside what is kept. | A fault of the stack: not working right now, with whoever runs the house told. |
+
 ## `MIGRATE` — taking over a setup already here
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
@@ -459,7 +467,7 @@ that it is a fault of the stack.
 | `PLUGIN-44` | `NOTHING_TO_RUN` | error | 1 | 404 | 0.18.0 | Raised when a run names a plugin that is not installed, or a demand recipe the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-45` | `MANIFEST_UNKEPT` | error | 1 | 409 | 0.18.0 | Raised when the manifest kept for an installed plugin is missing or is not the one that was installed, so its demand recipes cannot be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-46` | `UNAIMED_CROSSING` | error | 1 | 403 | 0.18.0 | Raised when a third-party plugin declares a secret of another service that names no capability of its own it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-47` | `NO_GRANT` | error | 1 | 404 | 0.18.0 | Raised when a grant asked to be revoked is not one the plugin holds. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-47` | `NO_GRANT` | error | 1 | 404 | 0.18.0 | Raised when a grant asked to be revoked is not one the plugin holds, or one asked to be given is not one it waits for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-48` | `EARLIER_TAKEN` | error | 1 | 400 | 0.18.0 | Raised when a plugin's setting or secret names, as the variable an earlier release kept its value under, one another installed plugin's setting or secret names. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-49` | `ANOTHER_SOURCE` | error | 1 | 403 | 0.18.0 | Raised when a plugin carrying the id of a part this build pins comes from anywhere but that pin. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-50` | `UNCONFORMING` | error | 1 | 400 | 0.18.0 | Raised when a case of a contract a plugin's adapter speaks fails, or no recording the plugin ships answers it. | A fault of the stack: not working right now, with whoever runs the house told. |

@@ -8,10 +8,11 @@ use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::pacing::Stopwatch;
 use lemonfiber_core::copying::{Meter as _, Starting, What};
 use lemonfiber_fixtures::ports::{Stopped, Waited};
+use serde_json::json;
 
 use crate::house::{house, HELD, MEMBER};
 use crate::surface::Surface;
-use crate::world::{World, AT};
+use crate::world::{World, AT, DIGEST};
 use crate::Seen;
 
 /// The reads a stack answers on its own, each as it is asked.
@@ -72,6 +73,28 @@ const AUTOMATIONS: [&str; 5] = [
     "/api/metrics",
 ];
 
+/// The one service the metered world declares an exporter for.
+const EXPORTER: &str = "node-exporter";
+
+/// `world` with one installed service declaring the exporter it is scraped through, so the
+/// stack's dashboards are generated from it.
+fn metered(world: World) -> World {
+    world.recording(&json!({ "installed": [{
+        "plugin": EXPORTER,
+        "version": "1.0.0",
+        "services": [{
+            "service": EXPORTER,
+            "image": format!("example.invalid/{EXPORTER}"),
+            "digest": DIGEST,
+            "tag": "1.0.0",
+            "config_path": "/config",
+            "takes_data": false,
+            "fields": { "metrics": { "port": 9100, "path": "/metrics", "series": ["node_load1"] } },
+        }],
+    }] }));
+    world
+}
+
 /// The reads about the household, each as it is asked.
 fn household() -> Vec<String> {
     vec![
@@ -103,6 +126,12 @@ pub(crate) async fn every(seen: &mut Seen) -> Option<()> {
         seen,
         crate::automating::running(World::named("automation-reads")),
         AUTOMATIONS.iter().map(ToString::to_string),
+    )
+    .await?;
+    reads(
+        seen,
+        metered(World::named("metered-reads")),
+        ["/api/metrics/dashboards/stack".to_owned()],
     )
     .await?;
     reads(

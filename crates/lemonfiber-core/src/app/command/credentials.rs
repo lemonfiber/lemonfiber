@@ -1,9 +1,9 @@
 //! What one run was asked about the credentials this stack holds.
 //!
-//! Three asks under one word, because they are one subject and an operator who has
+//! Five asks under one word, because they are one subject and an operator who has
 //! just seen the inventory is one keystroke from wanting to act on a line of it.
 //!
-//! Two of them carry a name and none of them carries a value. A replacement is
+//! Four of them carry a name and none of them carries a value. A replacement is
 //! either one lemonfiber mints — which is every credential it minted in the first
 //! place — or one the operator has already changed with whoever issued it, in which
 //! case what is being asked for is that the new value be read from where they put it
@@ -30,6 +30,16 @@ pub enum Asking {
         /// The plugin holding the grant.
         plugin: String,
         /// The credential granted, by the setting the inventory names it by.
+        credential: String,
+        /// The offer being answered, or nothing for the reading.
+        agreement: Option<String>,
+    },
+    /// Grant a third-party plugin one credential of another service that waits for a
+    /// grant, read first and carried out on the offer that reading named.
+    Grant {
+        /// The plugin waiting for it.
+        plugin: String,
+        /// The credential, by the setting the inventory names it by.
         credential: String,
         /// The offer being answered, or nothing for the reading.
         agreement: Option<String>,

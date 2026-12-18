@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::{checked, host_of, internal, literal, outward, Inward};
+use super::{checked, host_of, internal, literal, local, outward, Inward, Local};
 use lemonfiber_ports::http::{Method, Request};
 
 /// The address written, read as one.
@@ -349,4 +349,52 @@ fn every_range_carrying_an_ipv4_address_is_listed_as_one() {
         assert!(crate::internal(address), "{written}");
     }
     assert!(!crate::internal(ip("2003:7f00:1::")));
+}
+
+/// A name of one label and a name under a special-use name are told from the name alone,
+/// however they are cased and whether or not a dot ends them.
+#[test]
+fn a_name_for_nowhere_out_there_is_told_from_the_name_alone() {
+    for name in [
+        "localhost",
+        "LOCALHOST",
+        "localhost.",
+        "prowlarr",
+        "nas",
+        "",
+    ] {
+        assert_eq!(local(name), Some(Local::Unqualified), "{name}");
+    }
+    for (name, under) in [
+        ("app.localhost", "localhost"),
+        ("nas.local", "local"),
+        ("NAS.Local.", "local"),
+        ("router.lan", "lan"),
+        ("host.docker.internal", "internal"),
+        ("printer.home.arpa", "home.arpa"),
+        ("box.localdomain", "localdomain"),
+        ("1.0.0.10.in-addr.arpa", "arpa"),
+        ("hidden.onion", "onion"),
+        ("seerr.test", "test"),
+        ("seerr.invalid", "invalid"),
+        ("www.example", "example"),
+    ] {
+        assert_eq!(local(name), Some(Local::SpecialUse(under)), "{name}");
+    }
+}
+
+/// A name out on the internet is not taken for a local one because a label of it reads
+/// like a special-use name.
+#[test]
+fn a_name_out_on_the_internet_is_not_taken_for_a_local_one() {
+    for name in [
+        "example.com",
+        "indexer.example.org",
+        "local.example.com",
+        "notlocal.org",
+        "mylan.net",
+        "test.example.net.",
+    ] {
+        assert_eq!(local(name), None, "{name}");
+    }
 }

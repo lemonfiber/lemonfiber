@@ -320,29 +320,39 @@ fn synced(asker: &Filler) -> bool {
 /// An ask whose asker is not on this machine is passed over: the operator took it out of
 /// lemonfiber's hands, and a pass that wrote nothing to it has nothing to say about it.
 pub(super) fn pairings(fillers: &Fillers) -> Vec<Pairing<'_>> {
-    let mut found = Vec::new();
-    for ask in fillers.asks() {
-        if !ANSWERED.contains(&ask.capability.as_str()) {
-            continue;
-        }
-        let Some(asker) = fillers.service(&ask.by) else {
-            continue;
-        };
-        let answering = fillers.fronting(asker).unwrap_or(asker);
-        let Some(contract) = asking(answering, &ask.capability) else {
-            continue;
-        };
-        for filler in &ask.fillers {
-            let filler = fillers.fronted_by(filler).unwrap_or(filler);
-            found.push(Pairing {
-                asker,
-                ask,
-                filler,
-                made: made(fillers, (asker, answering, contract), ask, filler),
+    asked(fillers)
+        .map(|(asker, answering, contract, ask, filler)| Pairing {
+            asker,
+            ask,
+            filler,
+            made: made(fillers, (asker, answering, contract), ask, filler),
+        })
+        .collect()
+}
+
+/// Every asker, the service asked for it, the contract it is paired by, its ask and each
+/// service that fills it, for the asks answered here.
+fn asked(
+    fillers: &Fillers,
+) -> impl Iterator<Item = (&Filler, &Filler, &'static str, &Ask, &Filler)> {
+    fillers.asks().iter().flat_map(move |ask| {
+        let paired = ANSWERED
+            .contains(&ask.capability.as_str())
+            .then(|| fillers.service(&ask.by))
+            .flatten()
+            .and_then(|asker| {
+                let answering = fillers.fronting(asker).unwrap_or(asker);
+                asking(answering, &ask.capability).map(|contract| (asker, answering, contract))
             });
-        }
-    }
-    found
+        paired
+            .into_iter()
+            .flat_map(move |(asker, answering, contract)| {
+                ask.fillers.iter().map(move |filler| {
+                    let filler = fillers.fronted_by(filler).unwrap_or(filler);
+                    (asker, answering, contract, ask, filler)
+                })
+            })
+    })
 }
 
 /// What one asker, asked through `answering` and paired by `contract`, and one filler come
@@ -353,21 +363,31 @@ fn made<'a>(
     ask: &Ask,
     filler: &'a Filler,
 ) -> Result<(Connection, &'a Address, Cleared<'a>), Unmade> {
+    let handed = fillers.hands(filler, answering)
+        || (contract == intake::CAPABILITY
+            && ask.capability == CURATES
+            && crate::wiring::crosses(Holder::Stack, answering.holder()));
+    if !handed {
+        return Err(Unmade::Asked);
+    }
+    shaped(fillers, (asker, answering, contract), ask, filler)
+}
+
+/// What one asker and one filler come to once the filler's credential is let reach the
+/// asker.
+fn shaped<'a>(
+    fillers: &'a Fillers,
+    (asker, answering, contract): (&'a Filler, &'a Filler, &'static str),
+    ask: &Ask,
+    filler: &'a Filler,
+) -> Result<(Connection, &'a Address, Cleared<'a>), Unmade> {
     let cleared = Cleared {
         named: asker,
         answering,
     };
     if contract == intake::CAPABILITY && ask.capability == CURATES {
-        if !fillers.hands(filler, answering)
-            && !crate::wiring::crosses(Holder::Stack, answering.holder())
-        {
-            return Err(Unmade::Asked);
-        }
         let (made, at) = fulfilment(fillers, filler)?;
         return Ok((made, at, cleared));
-    }
-    if !fillers.hands(filler, answering) {
-        return Err(Unmade::Asked);
     }
     let speaks = filler.talks_in().ok_or(Unmade::NoNative)?;
     let at = filler.address.as_ref().ok_or(Unmade::NoPort)?;
@@ -427,11 +447,13 @@ pub(super) fn unmatched(fillers: &Fillers) -> Vec<Wiring> {
         .filter(|pairing| !made_from_its_end(fillers, &paired, pairing))
         .filter_map(|pairing| {
             let why = *pairing.made.as_ref().err()?;
+            let state =
+                withheld::ungranted(fillers, pairing, why).unwrap_or_else(|| State::Unmatched {
+                    reason: reason(pairing, why),
+                });
             Some(Wiring::settled(
                 format!("{} into {}", pairing.filler.name, pairing.asker.name),
-                State::Unmatched {
-                    reason: reason(pairing, why),
-                },
+                state,
             ))
         })
         .collect()
@@ -514,6 +536,9 @@ fn reason(pairing: &Pairing<'_>, why: Unmade) -> String {
         ),
     }
 }
+
+mod withheld;
+pub(crate) use withheld::carried;
 
 #[cfg(test)]
 mod tests;

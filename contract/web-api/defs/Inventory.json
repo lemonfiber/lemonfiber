@@ -3,8 +3,19 @@
   "description": "The whole answer to a question about credentials.\n\nEvery ask answers with the inventory as it now stands, and adds what became of\nwhatever else was asked for. An operator who has just rotated something wants to\nsee the inventory that rotation produced, not a receipt they have to go and check\nagainst one.",
   "type": "object",
   "properties": {
+    "granted": {
+      "description": "What became of granting a credential waiting for a grant, where one was asked for.",
+      "anyOf": [
+        {
+          "$ref": "CredentialGiven.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "grants": {
-      "description": "Every credential granted to a third-party plugin.",
+      "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
       "type": "array",
       "items": {
         "$ref": "CredentialGranted.json"

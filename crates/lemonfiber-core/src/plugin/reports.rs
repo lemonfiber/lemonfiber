@@ -94,6 +94,12 @@ pub struct Install {
     /// services were stopped then, and start with the first of these that is started.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub awaits: Vec<String>,
+    /// Every grant the act ended, or would end: of an update, one for what the new version
+    /// no longer asks or the operator declined; of either, one of any plugin whose service
+    /// is gone or passed over once it is made. Each says the plugin may still hold the
+    /// credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<crate::credential::Ended>,
     /// What asking the egress guard among its services to hold its control server to the
     /// credential its adapter was handed came to, where it was more than held at once:
     /// the guard restarted to take it up, or why it did not. Absent where none of its
@@ -148,6 +154,11 @@ pub struct Removal {
     /// a reversal with a name on it, and an account of its own would be a second
     /// description of the same work.
     pub went_back: crate::app::putting_back::Reversal,
+    /// Every grant the removal ends, or would end: the plugin's own, and each another
+    /// plugin holds of a credential of one of its services; each says the plugin may still
+    /// hold the credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<crate::credential::Ended>,
 }
 
 /// Where an update did not hold: what putting the version it replaced back came to.

@@ -19,6 +19,7 @@ mod indexer;
 mod invite;
 pub mod library;
 pub mod media;
+mod metrics;
 pub mod network;
 mod owner;
 mod proxy;

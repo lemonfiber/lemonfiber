@@ -258,9 +258,10 @@ impl Register {
         self.installed.retain(|one| one.plugin != plugin);
     }
 
-    /// Give `plugin` the grant `grant` where it holds none of that credential, or end the
-    /// grant it holds where `give` is false and it is the one approved when `grant` was,
-    /// answering whether the record changed.
+    /// Give `plugin` the grant `grant` where it holds none of that credential of that
+    /// service, or end the grant it holds where `give` is false and it is the one approved
+    /// when `grant` was, answering whether the record changed. A grant given takes the
+    /// place of the decline of the same credential the record keeps.
     ///
     /// A plugin the record does not hold changes nothing: the grant goes with its install,
     /// and an install taken away took its grants with it. Ending only the grant approved at
@@ -271,19 +272,17 @@ impl Register {
         };
         let before = one.granted.len();
         if give {
-            if one
-                .granted
-                .iter()
-                .any(|held| held.credential == grant.credential)
-            {
+            if one.granted.iter().any(|held| held.alike(grant)) {
                 return false;
             }
             one.granted.push(grant.clone());
-            one.granted
-                .sort_by(|one, other| one.credential.cmp(&other.credential));
+            one.granted.sort_by(|one, other| {
+                (&one.credential, &one.of).cmp(&(&other.credential, &other.of))
+            });
+            one.declined.retain(|declined| !declined.alike(grant));
         } else {
             one.granted
-                .retain(|held| held.credential != grant.credential || held.at != grant.at);
+                .retain(|held| !held.alike(grant) || held.at != grant.at);
         }
         one.granted.len() != before
     }

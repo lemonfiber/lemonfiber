@@ -164,6 +164,7 @@ fn endpoints() -> Serves<Serving> {
         .merge(crate::device_keys::routes())
         .merge(crate::push_endpoints::routes())
         .merge(crate::notify_events::routes())
+        .merge(crate::metrics_query::routes())
         .merge(crate::capabilities::routes())
 }
 
@@ -187,12 +188,25 @@ pub fn served() -> Vec<Route> {
 /// a code, holding nothing yet but the handle the core gave them, the door a key minted as a claim
 /// is collected at, by a program holding nothing but the claim, and the door a service
 /// tells the core what happened at, holding nothing but the key the core minted for it.
+/// The doors a renderer reads the metrics store at open the same way, holding nothing but
+/// the key minted for it, and are told apart by [`crate::metrics_query::reads_the_store`].
 const DOORS: [&str; 4] = [
     crate::admission::SESSION,
     crate::admission::coded::CODE,
     crate::keys::COLLECTING,
     crate::notify_events::EVENTS,
 ];
+
+/// Whether a container on this machine reaches the door `path` by `host.docker.internal`
+/// with `method`: where a service tells the core what happened, and where a renderer reads
+/// the metrics store.
+fn from_a_container(method: &str, path: &str) -> bool {
+    match method {
+        "POST" => path == crate::notify_events::EVENTS,
+        "GET" => crate::metrics_query::reads_the_store(path),
+        _ => false,
+    }
+}
 
 /// Let a request through, or turn it away before a handler runs.
 async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -> Response {
@@ -218,7 +232,8 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
     // Said as what it is, rather than folded into the silence below. The sign-in door
     // stays open to all of them, since none is about the password offered there: a
     // media server coming back is all it takes for somebody it could not vouch for.
-    let at_the_door = DOORS.contains(&request.uri().path());
+    let at_the_door = DOORS.contains(&request.uri().path())
+        || crate::metrics_query::reads_the_store(request.uri().path());
     if !at_the_door {
         if let Some(refused) = refused(&knocking) {
             return refused;
@@ -229,8 +244,8 @@ async fn guarded(State(serving): State<Serving>, request: Request, next: Next) -
         Knocking::Nobody | Knocking::Unconfirmed | Knocking::Held(_) | Knocking::Exposed => None,
     };
     let known = at_the_door || caller.is_some();
-    let told = request.method() == axum::http::Method::POST
-        && request.uri().path() == crate::notify_events::EVENTS;
+    let method = request.method().as_str();
+    let told = from_a_container(method, request.uri().path());
     let headers = request.headers();
     let said = |name: header::HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
     let addressed = if told

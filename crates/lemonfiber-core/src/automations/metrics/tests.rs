@@ -17,6 +17,10 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::{a_placed, an_installed, Reporting};
 use crate::topology::{Placed, Topology};
 
+mod drawing;
+mod provisioning;
+mod querying;
+mod rendered;
 mod storing;
 
 /// The exporter of Sonarr's queue, answering.
@@ -54,16 +58,6 @@ fn machine(
     forwarded: &[(&str, &str, u16, u16)],
     http: Arc<Fake>,
 ) -> (Scratch, Ctx) {
-    let project = Scratch::new(name);
-    let services: Vec<&str> = exporters.iter().map(|(service, _)| *service).collect();
-    let engine =
-        Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
-    let mut ctx = crate::test_support::a_context()
-        .engine(Arc::new(engine))
-        .build()
-        .with_http(http);
-    ctx.settings.env_file = Some(project.join(".env"));
-    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let placed = exporters
         .iter()
         .map(|(service, metrics)| {
@@ -72,8 +66,39 @@ fn machine(
             placed
         })
         .collect();
+    machine_of(
+        name,
+        vec![an_installed("exporters", placed)],
+        forwarded,
+        http,
+    )
+}
+
+/// A machine holding `installed`, whose engine runs each of their services and publishes
+/// them as `forwarded`, and whose transport answers as `http` does.
+fn machine_of(
+    name: &str,
+    installed: Vec<crate::plugin::Installed>,
+    forwarded: &[(&str, &str, u16, u16)],
+    http: Arc<Fake>,
+) -> (Scratch, Ctx) {
+    let project = Scratch::new(name);
+    let services: Vec<&str> = installed
+        .iter()
+        .flat_map(|plugin| plugin.services.iter().map(|placed| placed.service.as_str()))
+        .collect();
+    let engine =
+        Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
+    let mut ctx = crate::test_support::a_context()
+        .engine(Arc::new(engine))
+        .build()
+        .with_http(http);
+    ctx.settings.env_file = Some(project.join(".env"));
+    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let mut register = crate::plugin::Register::empty();
-    let _ = register.record(an_installed("exporters", placed));
+    for plugin in installed {
+        let _ = register.record(plugin);
+    }
     if let Some(kept) = crate::app::plugins::kept_at(&ctx) {
         let _ = std::fs::write(kept, register.to_json().unwrap_or_default());
     }
@@ -227,7 +252,7 @@ async fn a_stack_declaring_no_exporter_is_unconfigured_and_one_never_scraped_is_
 
 #[tokio::test]
 async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
-    let (_project, ctx) = exporting("metrics-unwritable");
+    let (_project, mut ctx) = exporting("metrics-unwritable");
     let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
     let _ = std::fs::create_dir_all(kept.parent().unwrap_or(&kept));
     let _ = std::fs::write(&kept, "a file where the store goes");
@@ -238,6 +263,10 @@ async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
         report.map(|report| report.state),
         Some(MetricsState::UnconfiguredStore)
     );
+
+    ctx.dry_run = true;
+    let rehearsed = shown(&ctx, MetricsAction::Prove).await;
+    assert_eq!(rehearsed.map(|report| report.proof.checked), Some(None));
 }
 
 #[tokio::test]
@@ -284,6 +313,8 @@ async fn a_machine_with_nowhere_to_keep_metrics_is_scraped_but_not_kept() {
         Some(MetricsState::UnconfiguredStore)
     );
     assert_eq!(report.map(|report| report.bytes), Some(0));
+    assert!(shown(&ctx, MetricsAction::Prove).await.is_some());
+    assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
 }
 
 #[tokio::test]
@@ -361,7 +392,8 @@ fn a_target_is_up_where_its_last_scrape_answered_and_names_what_it_misses() {
 }
 
 #[test]
-fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
+fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh_and_its_dashboards_draw(
+) {
     let now = Instant::from_seconds(10_000);
     let one = |state, missing: &[&str], last: Option<u64>| MetricsTarget {
         service: SONARR.to_owned(),
@@ -376,17 +408,25 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
         unmonitored: Vec::new(),
     };
     let fresh = Some(10_000 - 60);
-    for (targets, listed, writable, expected) in [
-        (Targets::default(), vec![], true, MetricsState::Unconfigured),
+    for (targets, listed, writable, whole, expected) in [
+        (
+            Targets::default(),
+            vec![],
+            true,
+            true,
+            MetricsState::Unconfigured,
+        ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &[], fresh)],
             false,
+            true,
             MetricsState::UnconfiguredStore,
         ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &[], Some(10_000 - 61))],
+            true,
             true,
             MetricsState::Stale,
         ),
@@ -394,11 +434,13 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
             scraped.clone(),
             vec![one(TargetState::Down, &[], fresh)],
             true,
+            true,
             MetricsState::Partial,
         ),
         (
             scraped.clone(),
             vec![one(TargetState::Up, &["gone"], fresh)],
+            true,
             true,
             MetricsState::Partial,
         ),
@@ -406,10 +448,18 @@ fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh() {
             scraped.clone(),
             vec![one(TargetState::Up, &[], fresh)],
             true,
+            false,
+            MetricsState::Partial,
+        ),
+        (
+            scraped.clone(),
+            vec![one(TargetState::Up, &[], fresh)],
+            true,
+            true,
             MetricsState::Healthy,
         ),
     ] {
-        assert_eq!(state(&targets, &listed, writable, now), expected);
+        assert_eq!(state(&targets, &listed, writable, whole, now), expected);
     }
 }
 

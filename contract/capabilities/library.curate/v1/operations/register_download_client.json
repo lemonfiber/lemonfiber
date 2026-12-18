@@ -78,6 +78,14 @@
                     "$ref": "#/$defs/Category",
                     "description": "The category the requesting application files its downloads under."
                   },
+                  "completed": {
+                    "description": "The folder the category's completed downloads land in, from [`COMPLETED_FROM`],\nhanded only to a curator declaring it; none where it is not handed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "x-lemonfiber-since": 10
+                  },
                   "credential": {
                     "$ref": "#/$defs/Credential",
                     "description": "How the service authenticates to it."

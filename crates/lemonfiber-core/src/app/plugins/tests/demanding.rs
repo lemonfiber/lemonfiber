@@ -95,6 +95,7 @@ async fn yes(ctx: &Ctx, inputs: &[(&str, &str)]) -> super::super::Consent {
     super::super::Consent {
         agreement: reading.ok().and_then(|one| one.agreement),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: super::super::Inputs::of(
             inputs
                 .iter()

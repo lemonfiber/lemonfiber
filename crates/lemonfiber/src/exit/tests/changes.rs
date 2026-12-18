@@ -336,6 +336,7 @@ fn a_refused_adoption_exits_on_what_the_operator_must_resolve() {
 fn komga() -> lemonfiber_core::plugin::Installed {
     lemonfiber_core::plugin::Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: "komga".to_owned(),
         version: "1.2.0".to_owned(),
         name: None,
@@ -384,6 +385,7 @@ fn installed(
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            ended: Vec::new(),
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),
@@ -476,6 +478,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             install: None,
             removal: Some(lemonfiber_core::plugin::Removal {
                 plugin: "komga".to_owned(),
+                ended: Vec::new(),
                 interrupts: vec!["komga".to_owned()],
                 leaves: Vec::new(),
                 removed,
@@ -556,6 +559,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     contests: Vec::new(),
                     recipes_ran: Vec::new(),
                     awaits: Vec::new(),
+                    ended: Vec::new(),
                     taking: Vec::new(),
                     granting: Vec::new(),
                     sharing: Vec::new(),

@@ -229,3 +229,29 @@ fn a_stack_service_reading_a_key_is_said_and_one_of_nothing_here_is_not() {
         "{said:?}"
     );
 }
+
+/// **A key withheld only for want of a grant is said not granted, with its grant.** A
+/// third-party plugin's service whose secret of the curator names what it is for is told
+/// the setting and the command that grants it; one naming nothing it is for is not, since
+/// no grant can be given for it.
+#[test]
+fn a_key_withheld_for_want_of_a_grant_is_said_not_granted_with_its_cure() {
+    let ctx = ctx("crossing-ungranted");
+    TELEVISION.minted(&ctx, "minted-k3y");
+
+    let aimed = named(said(&ctx, |parts| {
+        let mut finder = reading(stranger("stranger", "finder"), "tv", "sonarr");
+        for secret in &mut finder.declared.secrets {
+            secret.serves = Some("subtitles.fetch".to_owned());
+        }
+        parts.push(finder);
+    }));
+
+    assert!(
+        aimed.iter().any(|(connection, state)| connection
+            == "Sonarr's key into finder the stand-in"
+            && matches!(state, State::NotGranted { credential, cure }
+                if cure == &format!("lemonfiber credentials grant stranger {credential}"))),
+        "{aimed:?}"
+    );
+}

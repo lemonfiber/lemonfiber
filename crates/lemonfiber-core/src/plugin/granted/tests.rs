@@ -8,6 +8,7 @@ fn each_credential_that_would_cross_is_stated_with_how_it_is_approved() {
         credential: "SONARR_API_KEY".to_owned(),
         of: "sonarr".to_owned(),
         serves: "library.curate".to_owned(),
+        asks: None,
         at: Some(Instant::from_seconds(1_792_864_800)),
     }];
 
@@ -17,6 +18,7 @@ fn each_credential_that_would_cross_is_stated_with_how_it_is_approved() {
             credential: "SONARR_API_KEY".to_owned(),
             of: "sonarr".to_owned(),
             serves: "library.curate".to_owned(),
+            asks: None,
             approval: "SONARR_API_KEY@komga".to_owned(),
         }]
     );

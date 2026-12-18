@@ -450,8 +450,16 @@ fn the_metrics_pipeline_succeeds_only_where_it_is_healthy_or_nothing_declares_an
     let report = |state| {
         Outcome::Metrics(MetricsReport {
             state,
+            proof: lemonfiber_core::model::Proof {
+                state: lemonfiber_core::model::ProofState::Unproven,
+                checked: None,
+                against: "the store".to_owned(),
+                why: None,
+            },
             hosted: true,
             targets: Vec::new(),
+            dashboards: Vec::new(),
+            renderer: None,
             keep_days: 30,
             bytes: 0,
             projected_bytes: 0,

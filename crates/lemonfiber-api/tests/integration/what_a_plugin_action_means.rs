@@ -154,6 +154,7 @@ fn consent(offer: &str, approved: &[&str]) -> Consent {
     Consent {
         agreement: Some(offer.to_owned()),
         approved: approved.iter().map(|pair| (*pair).to_owned()).collect(),
+        declined: Vec::new(),
         inputs: lemonfiber_core::app::plugins::Inputs::default(),
     }
 }

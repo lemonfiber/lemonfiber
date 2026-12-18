@@ -61,6 +61,11 @@ pub(super) fn updated(one: &Update) -> Lines {
     if let Some(back) = &one.restored {
         lines.spaced(restoring(&one.plugin, back));
     }
+    lines.extend(crate::render::credentials::ended(
+        &one.install.ended,
+        one.install.recorded,
+        "    ",
+    ));
     lines
 }
 

@@ -11,6 +11,8 @@ use super::{
 
 use crate::instant::Instant;
 
+mod completing;
+
 /// Wire a service's download clients: register the ones it lacks, leave the ones
 /// it already has, and record each write as a change.
 ///
@@ -44,8 +46,16 @@ pub async fn wire_download_clients(
     for want in wanted {
         let (wiring, drifted_id) =
             wire_one_client(client, service, want, &existing, baselines, journal, at).await;
+        let have = existing.iter().find(|have| same_endpoint(have, want));
+        let handed =
+            completing::hand_completed(client, service, want, (have, &wiring.state), baselines, at)
+                .await;
         wirings.push(wiring);
         drifted_ids.push(drifted_id);
+        if let Some(handed) = handed {
+            wirings.push(handed);
+            drifted_ids.push(None);
+        }
     }
     // And not on a pass that only says what it would do. The service is asked to test
     // its clients with a `POST` — a write by the rule a rehearsed seed keeps, even

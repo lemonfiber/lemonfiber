@@ -82,9 +82,22 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
                 super::plugins::granting::revoke(ctx, &plugin, &credential, agreement.as_deref())
                     .await?;
             let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
-            return Ok(Inventory::of(held)
-                .granting(after.installed())
-                .revoking(revoked));
+            return Ok(
+                granted(ctx, &manifest, after.installed(), Inventory::of(held)).revoking(revoked),
+            );
+        }
+        Asking::Grant {
+            plugin,
+            credential,
+            agreement,
+        } => {
+            let (given, after) =
+                super::plugins::granting::grant(ctx, &plugin, &credential, agreement.as_deref())
+                    .await?;
+            let held = reading::taken(ctx, &manifest.services, &fillers, after.installed()).await;
+            return Ok(
+                granted(ctx, &manifest, after.installed(), Inventory::of(held)).giving(given),
+            );
         }
         Asking::Rotate {
             credential,
@@ -103,7 +116,35 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
             .await?
         }
     };
-    Ok(inventory.granting(installed))
+    Ok(granted(ctx, &manifest, installed, inventory))
+}
+
+/// `inventory` listing every grant the plugins of `installed` hold and every credential
+/// one of them waits for a grant of; a grant whose service is gone or passed over is ended,
+/// and listed as neither.
+fn granted(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[crate::plugin::Installed],
+    inventory: Inventory,
+) -> Inventory {
+    let lapsed = super::plugins::granting::lapsing(
+        ctx,
+        manifest,
+        installed,
+        &super::targets::chosen_fillers(ctx),
+    );
+    let waiting = super::plugins::granting::waiting(ctx, manifest, installed)
+        .iter()
+        .map(|(plugin, grant)| crate::credential::Granted::waiting(plugin, grant))
+        .collect();
+    let mut inventory = inventory.granting(installed, waiting);
+    inventory.grants.retain(|one| {
+        !lapsed
+            .iter()
+            .any(|(plugin, grant)| *one == crate::credential::Granted::of(plugin, grant))
+    });
+    inventory
 }
 
 /// The inventory with one value printed, or with the reason there is nothing to print.

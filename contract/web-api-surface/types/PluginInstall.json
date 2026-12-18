@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
     "granting": {
       "type": [
         "array[ref:PluginGranting]"

@@ -2,6 +2,7 @@
 //! engine published on loopback, every sample labelled with the target's `job` and `instance`,
 //! and beside them `up` and `scrape_duration_seconds`.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use lemonfiber_metrics::exposition;
@@ -27,7 +28,7 @@ const EXPORTED: &str = "exported_";
 pub(super) const UP: &str = "up";
 
 /// The series how long a target's scrape took is kept under.
-const DURATION: &str = "scrape_duration_seconds";
+pub(super) const DURATION: &str = "scrape_duration_seconds";
 
 /// What one scrape read.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +37,8 @@ pub(super) struct Scraped {
     pub(super) samples: Vec<(Labels, f64, Option<i64>)>,
     /// Why the target did not answer, where it did not.
     pub(super) failed: Option<String>,
+    /// Each series the target declares that its page types `counter`, where it answered.
+    pub(super) counters: Option<BTreeSet<String>>,
 }
 
 /// The labels of `target`'s own series `name`.
@@ -52,9 +55,12 @@ pub(super) async fn scraped(ctx: &Ctx, target: &Target) -> Scraped {
     let began = tokio::time::Instant::now();
     let page = read(ctx, target).await;
     let took = began.elapsed().as_secs_f64();
-    let (up, page, failed) = match page {
-        Ok(page) => (1.0, page.samples, None),
-        Err(why) => (0.0, Vec::new(), Some(why)),
+    let (up, page, failed, counters) = match page {
+        Ok(page) => {
+            let counters = counted(target, &page.kinds);
+            (1.0, page.samples, None, Some(counters))
+        }
+        Err(why) => (0.0, Vec::new(), Some(why), None),
     };
     let mut samples = vec![
         (own(target, UP), up, None),
@@ -64,7 +70,25 @@ pub(super) async fn scraped(ctx: &Ctx, target: &Target) -> Scraped {
         page.into_iter()
             .map(|sample| (labelled(sample.labels, target), sample.value, sample.at_ms)),
     );
-    Scraped { samples, failed }
+    Scraped {
+        samples,
+        failed,
+        counters,
+    }
+}
+
+/// Each series `target` declares that `kinds` types `counter`.
+fn counted(
+    target: &Target,
+    kinds: &std::collections::BTreeMap<String, exposition::Kind>,
+) -> BTreeSet<String> {
+    target
+        .metrics
+        .series
+        .iter()
+        .filter(|name| exposition::kind_of(kinds, name) == exposition::Kind::Counter)
+        .cloned()
+        .collect()
 }
 
 /// `target`'s page, or why it could not be read.

@@ -68,6 +68,9 @@ pub struct Consent {
     /// Every value a recipe would carry elsewhere that was approved, as `value@to`, every
     /// privileged shape, as `shape@service`, and every grant, as `setting@plugin`.
     pub approved: Vec<String>,
+    /// Every grant the operator declined, as `setting@plugin`: the credential does not
+    /// cross and the act goes on without it.
+    pub declined: Vec<String>,
     /// Every value the operator supplied for a recipe to bring in, by the input's name.
     pub inputs: Inputs,
 }
@@ -213,6 +216,23 @@ pub(super) fn acting(
     parts: &[&str],
     asked: &[&str],
 ) -> Result<bool, Box<Problem>> {
+    judged(ctx, consent, plugin, (standing, parts), (asked, &[]))
+}
+
+/// Whether this run acts on what it read, as [`acting`] answers, where each of `asked` is
+/// to be approved and each of `decided` approved or declined, and nothing is both.
+///
+/// # Errors
+///
+/// As [`acting`]; and where one of `decided` is neither approved nor declined, or both, or
+/// a decline names anything else.
+fn judged(
+    ctx: &Ctx,
+    consent: &Consent,
+    plugin: &str,
+    (standing, parts): (&str, &[&str]),
+    (asked, decided): (&[&str], &[&str]),
+) -> Result<bool, Box<Problem>> {
     let Some(answered) = consent.agreement.as_deref() else {
         return Ok(false);
     };
@@ -220,10 +240,24 @@ pub(super) fn acting(
     if !moved.is_empty() {
         return Err(Box::new(offer_moved(plugin, &moved, standing)));
     }
+    if let Some(both) = consent
+        .declined
+        .iter()
+        .find(|refused| consent.approved.contains(refused))
+    {
+        return Err(Box::new(approved_and_declined(plugin, both)));
+    }
+    let given = |pair: &str, by: &[String]| by.iter().any(|one| one == pair);
     let missing: Vec<&str> = asked
         .iter()
         .copied()
-        .filter(|pair| !consent.approved.iter().any(|given| given == pair))
+        .filter(|pair| !given(pair, &consent.approved))
+        .chain(
+            decided
+                .iter()
+                .copied()
+                .filter(|pair| !given(pair, &consent.approved) && !given(pair, &consent.declined)),
+        )
         .collect();
     if !missing.is_empty() {
         return Err(Box::new(unapproved(plugin, &missing)));
@@ -231,7 +265,13 @@ pub(super) fn acting(
     if let Some(stray) = consent
         .approved
         .iter()
-        .find(|given| !asked.contains(&given.as_str()))
+        .find(|one| !asked.contains(&one.as_str()) && !decided.contains(&one.as_str()))
+        .or_else(|| {
+            consent
+                .declined
+                .iter()
+                .find(|one| !decided.contains(&one.as_str()))
+        })
     {
         return Err(Box::new(approves_nothing(plugin, stray)));
     }
@@ -292,11 +332,12 @@ pub(crate) fn none_stray(
 
 /// Whether this run acts on an install's or an update's reading, refused as [`acting`]
 /// refuses, and every service that reading has taking a privileged shape. Each grant the
-/// reading names is asked for as `<setting>@<plugin>` beside the rest.
+/// reading names, as `<setting>@<plugin>`, is approved or declined beside the rest, and
+/// every other approval it lists is approved.
 ///
 /// # Errors
 ///
-/// As [`acting`], over every approval the reading lists.
+/// As [`judged`], over every approval and grant the reading lists.
 pub(super) fn answered(
     ctx: &Ctx,
     consent: &Consent,
@@ -305,9 +346,25 @@ pub(super) fn answered(
     parts: &[&str],
 ) -> Result<(bool, Vec<Taking>), Box<Problem>> {
     let taking = crate::plugin::taking(would);
-    let asked = would.asked(&taking);
+    let grants: Vec<String> = would
+        .granted
+        .iter()
+        .map(|grant| grant.approval(&would.plugin))
+        .collect();
+    let asked: Vec<String> = would
+        .asked(&taking)
+        .into_iter()
+        .filter(|one| !grants.contains(one))
+        .collect();
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
-    let acts = acting(ctx, consent, &would.plugin, standing, parts, &asked)?;
+    let grants: Vec<&str> = grants.iter().map(String::as_str).collect();
+    let acts = judged(
+        ctx,
+        consent,
+        &would.plugin,
+        (standing, parts),
+        (&asked, &grants),
+    )?;
     Ok((acts, taking))
 }
 
@@ -359,9 +416,29 @@ fn unapproved(plugin: &str, missing: &[&str]) -> Problem {
         format!("{plugin} asks for approvals it was not given"),
         "Nothing was changed. A value a recipe would carry to another host, a privileged shape \
          a service would take, and another service's credential granted to the plugin, are \
-         each agreed to as themselves, apart from the plugin, and these were not.",
-        Remedy::new("Approve each one the reading lists, by name, with the offer")
-            .with_detail(missing.join(", ")),
+         each agreed to as themselves, apart from the plugin, and these were not; a credential \
+         may be declined instead.",
+        Remedy::new(
+            "Approve each one the reading lists, by name, with the offer, or decline each \
+             credential it names",
+        )
+        .with_detail(missing.join(", ")),
+    )
+    .in_state(State::Guided)
+}
+
+/// One credential both approved and declined, said through the sanitiser because it is the
+/// asker's own words.
+fn approved_and_declined(plugin: &str, both: &str) -> Problem {
+    Problem::new(
+        UNAPPROVED,
+        format!(
+            "{} is both approved and declined for {plugin}",
+            crate::text::plain(both)
+        ),
+        "Nothing was changed. Each credential the reading names is approved or declined, never \
+         both.",
+        Remedy::new("Answer the offer again, approving or declining each one once"),
     )
     .in_state(State::Guided)
 }
@@ -376,9 +453,10 @@ fn approves_nothing(plugin: &str, stray: &str) -> Problem {
             crate::text::plain(stray)
         ),
         "Nothing was changed. An approval names one value and one destination, one shape and \
-         the service taking it, or one credential and the plugin granted it, as the reading \
-         lists them, and one naming anything else was given for a different reading.",
-        Remedy::new("Read it again, and approve only what it lists"),
+         the service taking it, or one credential and the plugin granted it, and a decline one \
+         credential, as the reading lists them, never more than one at once; one naming \
+         anything else was given for a different reading.",
+        Remedy::new("Read it again, and approve or decline only what it lists"),
     )
     .in_state(State::Guided)
 }

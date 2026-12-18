@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
     "guards": {
       "type": [
         "array[ref:StackMoveTaken]"

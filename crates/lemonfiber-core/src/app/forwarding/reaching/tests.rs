@@ -18,6 +18,7 @@ fn torrent(service: &str, via: bool) -> crate::plugin::Placed {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     placed
 }
@@ -71,6 +72,7 @@ async fn a_torrent_adapter_is_inside_the_guard_its_upstream_takes() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     let installed = [an_installed("fronted", vec![adapter, upstream])];
     let ctx = ctx("adapter");

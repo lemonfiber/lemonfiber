@@ -27,10 +27,10 @@ use super::{
     Wanted, ALERTS, ANNOUNCE, ASKABLE, ASKABLE_KINDS, ASKABLE_POSTER, AUTOMATIONS, BACKDROP,
     BACKUPS, BANDWIDTH, BOOT, BUNDLE, CATALOGUE, CHANNELS, CHECKS, CLEANUP, CLIENTS, CONFIG,
     COPYING, CREDENTIALS, CROSS_SEED, EXPLAIN, FORMS, FRONT_DOOR, GUIDE, HELD, HOSTING, IN_FLIGHT,
-    LOGS, METRICS, NEWS, NOTIFY, NOTIFY_MINE, OUTBOUND, PLAYBACK_STATS, PLAYING, PLUGINS, POSTER,
-    QUALITY, QUEUE, REQUESTS, REQUEST_POSTER, SERVED, SERVICES, SETTINGS, SETTLED, SPACE, STACK,
-    STATUS, STORAGE, STORED, STUCK, SUBTITLES, SUBTITLE_LANGUAGES, TITLE, TRACE, UNINSTALL, UPDATE,
-    VERSION, WATCHED, WATCHER, WATCHING, WIRING,
+    LOGS, METRICS, METRICS_DASHBOARD, NEWS, NOTIFY, NOTIFY_MINE, OUTBOUND, PLAYBACK_STATS, PLAYING,
+    PLUGINS, POSTER, QUALITY, QUEUE, REQUESTS, REQUEST_POSTER, SERVED, SERVICES, SETTINGS, SETTLED,
+    SPACE, STACK, STATUS, STORAGE, STORED, STUCK, SUBTITLES, SUBTITLE_LANGUAGES, TITLE, TRACE,
+    UNINSTALL, UPDATE, VERSION, WATCHED, WATCHER, WATCHING, WIRING,
 };
 
 /// The parameter naming a form to narrow to.
@@ -101,6 +101,9 @@ const RELEASE: &str = "release";
 /// The media type whose curator scores that release.
 const MEDIA_TYPE: &str = "media_type";
 
+/// The whole seconds a dashboard is drawn over.
+const RANGE: &str = "range";
+
 /// What each read takes, and nothing else.
 ///
 /// In the order the endpoints declare them, so this reads beside the routes rather
@@ -155,6 +158,7 @@ const TAKEN: &[(&str, &[&str])] = &[
     (PLAYBACK_STATS, &[]),
     (CLEANUP, &[]),
     (METRICS, &[]),
+    (METRICS_DASHBOARD, &[RANGE]),
     (WATCHED, &[MEMBER]),
     (BOOT, &[]),
     (WATCHER, &[]),
@@ -272,6 +276,8 @@ impl Asked {
             kind: self.one(KIND).map(str::to_owned),
             unit: self.one(UNIT).map(str::to_owned),
             title: None,
+            dashboard: None,
+            range: self.one(RANGE).map(str::to_owned),
             release: self.one(RELEASE).map(str::to_owned),
             media_type: self.one(MEDIA_TYPE).map(str::to_owned),
         }

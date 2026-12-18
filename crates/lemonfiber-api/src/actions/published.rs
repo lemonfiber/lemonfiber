@@ -14,9 +14,10 @@ use super::asked::{Arguments, TAKEN};
 use super::named::OFFERED;
 
 /// The arguments that carry an operator's yes: an agreement given in advance, the
-/// offer a yes was read in and what of it was agreed to, and each value a plugin's
-/// recipe may carry elsewhere that was approved.
-pub const CONSENT: &[&str] = &["confirm", "offer", "agreed", "approved"];
+/// offer a yes was read in and what of it was agreed to, each value a plugin's recipe
+/// may carry elsewhere that was approved, and each credential a plugin would be granted
+/// that was declined.
+pub const CONSENT: &[&str] = &["confirm", "offer", "agreed", "approved", "declined"];
 
 /// One action, as the contract lists it.
 #[derive(Debug, Clone, PartialEq, Serialize)]

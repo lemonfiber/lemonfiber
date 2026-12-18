@@ -119,6 +119,19 @@
     "file": false
   },
   {
+    "path": "/api/metrics/dashboards/{name}",
+    "parameters": [
+      {
+        "name": "range",
+        "repeatable": false
+      }
+    ],
+    "kinds": [
+      "metrics"
+    ],
+    "file": false
+  },
+  {
     "path": "/api/watching",
     "parameters": [
       {

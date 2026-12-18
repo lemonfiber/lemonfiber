@@ -22,6 +22,7 @@ async fn a_client_at_lemonfibers_old_value_with_a_moved_intent_is_stale() {
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut journal = Journal::new();
     let mut expected = Baseline::new();
@@ -71,6 +72,7 @@ async fn a_client_both_sides_changed_is_a_conflict() {
             field: "tvCategory".to_owned(),
             value: "mine".to_owned(),
         }),
+        completed: None,
     }];
     let mut journal = Journal::new();
     let mut expected = Baseline::new();
@@ -126,6 +128,7 @@ async fn a_category_differing_only_by_whitespace_is_not_drift() {
             field: "tvCategory".to_owned(),
             value: " tv ".to_owned(),
         }),
+        completed: None,
     }];
     let mut expected = Baseline::new();
     expected.record(
@@ -162,6 +165,7 @@ async fn a_whitespace_only_difference_with_no_baseline_is_lemonfibers_own() {
             field: "tvCategory".to_owned(),
             value: " tv ".to_owned(),
         }),
+        completed: None,
     }];
     let (states, recorded, _changes) = seed_clients_with(
         Receiving::with_clients(Mode::Normal, existing),

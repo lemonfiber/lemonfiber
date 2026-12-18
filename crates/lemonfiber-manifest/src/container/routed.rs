@@ -11,6 +11,10 @@ impl Container<'_> {
         let Some(network) = self.network else {
             return;
         };
+        if network.fronted {
+            self.inside_its_guard(network, found);
+            return;
+        }
         if network.internal {
             self.held_inside(network, found);
             return;
@@ -23,7 +27,7 @@ impl Container<'_> {
             if !network.fenced {
                 found.push((
                     self.at("network"),
-                    "says none of via, fenced, internal and egress_for, and a network is one of them"
+                    "says none of via, fenced, internal, egress_for and fronted, and a network is one of them"
                         .to_owned(),
                 ));
             }
@@ -47,6 +51,40 @@ impl Container<'_> {
                 format!("names {via}, which the service provides itself"),
             ));
         }
+    }
+
+    /// What an adapter running inside the egress guard it fronts, under `network`, takes
+    /// beside it that it may not: another network namespace, no upstream or contract to
+    /// answer for, or a privilege of its own.
+    fn inside_its_guard(&self, network: &Network, found: &mut Vec<(String, String)>) {
+        let beside = [
+            (network.via().is_some(), "via"),
+            (network.fenced, "fenced"),
+            (network.internal, "internal"),
+            (network.egress_for().is_some(), "egress_for"),
+        ];
+        found.extend(
+            beside
+                .into_iter()
+                .filter(|(taken, _)| *taken)
+                .map(|(_, what)| {
+                    (
+                self.at("network"),
+                format!("says both fronted and {what}, and each is a network namespace of its own"),
+            )
+                }),
+        );
+        let held = [
+            (self.fronts.is_none(), "fronts no service"),
+            (!self.reached.speaks, "speaks no contract"),
+            (self.shape.is_some(), "takes a shape"),
+        ];
+        found.extend(held.into_iter().filter(|(breaks, _)| *breaks).map(|(_, what)| {
+            (
+                self.at("network.fronted"),
+                format!("{what}, and only an adapter answering for the guard it fronts runs inside it, holding no privilege of its own"),
+            )
+        }));
     }
 
     /// What a service held inside the stack, under `network`, takes beside it that is a

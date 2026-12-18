@@ -38,12 +38,17 @@ fn asker(service: &str, listens: u16, asks: &[(&str, bool)]) -> Placed {
 /// and a subtitle finder speaking `subtitles.fetch` and asking for every curator. Neither shares an id with anything the
 /// stack ships.
 fn helpers() -> Installed {
+    helpers_speaking("library.curate@1")
+}
+
+/// The plugin, its curator speaking `curate` as its manifest writes it.
+fn helpers_speaking(curate: &str) -> Installed {
     let mut fetcher = asker(
         FETCHER,
         8990,
         &[("download.usenet", false), ("download.torrent", false)],
     );
-    fetcher.speaks = vec!["library.curate@1".to_owned()];
+    fetcher.speaks = vec![curate.to_owned()];
     let mut subber = asker(SUBBER, 6768, &[("library.curate", true)]);
     subber.speaks = vec!["subtitles.fetch@1".to_owned()];
     let mut installed = an_installed(PLUGIN, vec![fetcher, subber]);
@@ -55,9 +60,14 @@ fn helpers() -> Installed {
 /// The shipped stack with every part it installs moved into its plugin and the plugin
 /// installed beside them, first-party where `trusted` says.
 fn fillers(trusted: &[FirstParty]) -> Fillers {
+    fillers_with(trusted, helpers())
+}
+
+/// The shipped stack moved into its plugins, with `plugin` installed beside them.
+fn fillers_with(trusted: &[FirstParty], plugin: Installed) -> Fillers {
     let installed: Vec<Installed> = crate::test_support::adapted::installed_parts()
         .into_iter()
-        .chain([helpers()])
+        .chain([plugin])
         .collect();
     let trusting: Vec<FirstParty> = trusted
         .iter()
@@ -193,4 +203,25 @@ fn a_first_party_subtitle_finder_is_paired_with_every_curator_by_its_own_id() {
             && *made == Ok(Connection::Subtitles(Kind::Movies))),
         "{made:?}"
     );
+}
+
+#[test]
+fn only_a_curator_declaring_the_minor_that_takes_it_is_handed_its_completed_folder() {
+    for (curate, handed) in [
+        ("library.curate@1", false),
+        ("library.curate@1.9", false),
+        ("library.curate@1.10", true),
+    ] {
+        let fillers = fillers_with(&FIRST_PARTY, helpers_speaking(curate));
+        let told: Vec<_> = curators(&fillers)
+            .into_iter()
+            .filter(|curator| curator.id() == FETCHER)
+            .flat_map(|curator| wanted_clients(curator, &fillers, &held()))
+            .collect();
+        assert_eq!(told.len(), 2, "{curate}: {told:?}");
+        for client in told {
+            let folder = handed.then(|| super::super::completed(&client.category.value));
+            assert_eq!(client.completed, folder, "{curate}");
+        }
+    }
 }

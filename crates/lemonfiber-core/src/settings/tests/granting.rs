@@ -400,9 +400,147 @@ async fn a_revoke_asked_of_the_credentials_answers_with_every_grant_as_it_then_s
         "{read:?}"
     );
     assert!(
-        ended.as_ref().is_ok_and(|ended| ended.grants.is_empty()
-            && ended.revoked.as_ref().is_some_and(|revoked| revoked.ended)),
+        ended.as_ref().is_ok_and(|ended| ended.grants
+            == vec![crate::credential::Granted::waiting("reader", &the_grant())]
+            && ended.revoked.as_ref().is_some_and(|revoked| revoked.ended
+                && revoked.held
+                && revoked.rotate == format!("lemonfiber credentials --rotate {CROSSING}"))),
         "{ended:?}"
+    );
+}
+
+/// **A credential waiting for a grant is listed, then granted over its offer.** The
+/// reader's secret asks the curator's key and holds no grant of it, so the credentials read
+/// lists it as waiting; granting it is read first and labelled as nothing given, and the
+/// offer that reading named gives it, stamped and journalled, and it no longer waits.
+#[tokio::test]
+async fn a_waiting_credential_is_listed_then_granted_over_its_offer() {
+    let machine = granting("granted-given", reader(Vec::new()));
+    let asked = |agreement: Option<String>| crate::app::Asking::Grant {
+        plugin: "reader".to_owned(),
+        credential: CROSSING.to_owned(),
+        agreement,
+    };
+    let waiting = Grant {
+        at: None,
+        ..the_grant()
+    };
+
+    let listed = crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read).await;
+    let read = crate::app::credentials::credentials(&machine.ctx, asked(None)).await;
+    let agreement = read
+        .as_ref()
+        .ok()
+        .and_then(|read| read.granted.as_ref())
+        .map(|given| given.agreement.clone());
+    let given = crate::app::credentials::credentials(&machine.ctx, asked(agreement)).await;
+
+    assert!(
+        listed
+            .as_ref()
+            .is_ok_and(|listed| listed.grants
+                == vec![crate::credential::Granted::waiting("reader", &waiting)]),
+        "{listed:?}"
+    );
+    assert!(
+        read.as_ref()
+            .is_ok_and(|read| read.granted.as_ref().is_some_and(|given| !given.given)),
+        "{read:?}"
+    );
+    assert!(
+        given
+            .as_ref()
+            .is_ok_and(|given| given.granted.as_ref().is_some_and(|one| one.given)
+                && given.grants.len() == 1
+                && given
+                    .grants
+                    .iter()
+                    .all(|one| one.state == crate::credential::GrantState::Granted)),
+        "{given:?}"
+    );
+    assert_eq!(
+        recorded(&machine)
+            .iter()
+            .map(|grant| (
+                grant.credential.clone(),
+                grant.of.clone(),
+                grant.at.is_some()
+            ))
+            .collect::<Vec<_>>(),
+        vec![(CROSSING.to_owned(), "sonarr".to_owned(), true)]
+    );
+    assert_eq!(journalled(&machine), vec![(CROSSING.to_owned(), true)]);
+}
+
+/// **Only a credential the plugin waits for is granted.** One it already holds, and one no
+/// secret or ask of it would carry, are refused naming what it holds and waits for, and
+/// nothing is given.
+#[tokio::test]
+async fn a_grant_of_a_credential_not_waiting_is_refused_and_gives_nothing() {
+    let machine = granting("granted-not-waiting", reader(vec![the_grant()]));
+    for credential in [CROSSING, "LIBRARY_CURATE_MOVIES_API_KEY"] {
+        let refused = crate::app::credentials::credentials(
+            &machine.ctx,
+            crate::app::Asking::Grant {
+                plugin: "reader".to_owned(),
+                credential: credential.to_owned(),
+                agreement: None,
+            },
+        )
+        .await;
+        assert!(
+            refused.is_err_and(|problem| problem.code == crate::error::codes::plugin::NO_GRANT),
+            "{credential}"
+        );
+    }
+    assert_eq!(recorded(&machine), vec![the_grant()]);
+    assert!(journalled(&machine).is_empty());
+}
+
+/// **A grant naming what the plugin does not wait for names what it does.**
+#[tokio::test]
+async fn a_grant_of_another_credential_names_the_one_the_plugin_waits_for() {
+    let machine = granting("granted-waits-named", reader(Vec::new()));
+
+    let refused = crate::app::credentials::credentials(
+        &machine.ctx,
+        crate::app::Asking::Grant {
+            plugin: "reader".to_owned(),
+            credential: "LIBRARY_CURATE_MOVIES_API_KEY".to_owned(),
+            agreement: None,
+        },
+    )
+    .await;
+
+    assert!(
+        refused.as_ref().is_err_and(|problem| problem.code
+            == crate::error::codes::plugin::NO_GRANT
+            && problem
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains(&format!("waits for {CROSSING}")))),
+        "{refused:?}"
+    );
+    assert!(recorded(&machine).is_empty());
+}
+
+/// **A grant whose service is gone is not listed as held.** A release before kept a grant
+/// of a service later removed; the listing names it neither held nor waiting.
+#[tokio::test]
+async fn a_grant_whose_service_is_gone_is_not_listed() {
+    let gone = Grant {
+        of: "gone".to_owned(),
+        ..the_grant()
+    };
+    let machine = granting("granted-gone", reader(vec![gone.clone()]));
+
+    let listed = crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read).await;
+
+    assert!(
+        listed
+            .as_ref()
+            .is_ok_and(|listed| !listed.grants.iter().any(|one| one.of == "gone")),
+        "{listed:?}"
     );
 }
 

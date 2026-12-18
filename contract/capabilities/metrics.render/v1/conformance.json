@@ -1,0 +1,9 @@
+{
+  "capability": "metrics.render",
+  "major": 1,
+  "cases": [
+    {"asked":{},"case":"refuses-without-the-key","expect":{"status":[401]},"keyed":false,"live":true,"operation":"dashboards","since":0},
+    {"asked":{},"case":"dashboards-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"dashboards","since":0},
+    {"asked":{"provisioning":{"dashboards":[{"name":"stack","panels":[{"query":"up","title":"up"}],"title":"Stack"}],"datasource":{"address":"https://core.conformance.invalid/api/metrics/query","key":"00000000000000000000000000000000","pin":"0000000000000000000000000000000000000000000000000000000000000000"},"dry_run":true}},"case":"provision-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"provision","since":0}
+  ]
+}

@@ -90,6 +90,8 @@ fn stack() -> Vec<(&'static str, About, Value)> {
             json!({ "id": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }),
         ),
         ("cleanup-prove", Automating, json!({})),
+        ("metrics-regenerate", Automating, json!({})),
+        ("metrics-prove", Automating, json!({})),
         ("seed", Stack, json!({})),
         ("adopt", Stack, json!({})),
         ("migrate-adopt", Stack, json!({ "confirm": true })),
@@ -231,6 +233,11 @@ fn operating() -> Vec<(&'static str, About, Value)> {
         ),
         (
             "credentials-revoke",
+            Stack,
+            json!({ "plugin": "komga", "credential": "SONARR_API_KEY" }),
+        ),
+        (
+            "credentials-grant",
             Stack,
             json!({ "plugin": "komga", "credential": "SONARR_API_KEY" }),
         ),

@@ -12,6 +12,7 @@ pub(super) fn automating() -> Vec<Outcome> {
         Outcome::Announce(an_announce()),
         Outcome::PlaybackStats(playback_stats()),
         Outcome::Metrics(metrics()),
+        Outcome::MetricsDashboard(Box::new(a_dashboard())),
         Outcome::ViewingHistory(a_viewing_history()),
         Outcome::Cleanup(Box::new(a_cleanup())),
     ]
@@ -133,7 +134,10 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
 /// The metrics pipeline partial: one exporter up missing a series, one down, one service
 /// unmonitored.
 fn metrics() -> lemonfiber_core::model::MetricsReport {
-    use lemonfiber_core::model::{MetricsReport, MetricsState, MetricsTarget, TargetState};
+    use lemonfiber_core::model::{
+        MetricsDashboardStanding, MetricsRenderer, MetricsReport, MetricsState, MetricsTarget,
+        Proof, ProofState, TargetState,
+    };
     let target = |service: &str, state| MetricsTarget {
         service: service.to_owned(),
         state,
@@ -144,6 +148,12 @@ fn metrics() -> lemonfiber_core::model::MetricsReport {
     };
     MetricsReport {
         state: MetricsState::Partial,
+        proof: Proof {
+            state: ProofState::Unproven,
+            checked: Some(1_762_500_300),
+            against: "the metrics store and the dashboards generated from the stack".to_owned(),
+            why: Some("qbittorrent-exporter did not answer its last scrape".to_owned()),
+        },
         hosted: true,
         targets: vec![
             MetricsTarget {
@@ -162,10 +172,70 @@ fn metrics() -> lemonfiber_core::model::MetricsReport {
                 ..target("sonarr", TargetState::Unmonitored)
             },
         ],
+        dashboards: vec![
+            MetricsDashboardStanding {
+                name: "stack".to_owned(),
+                title: "Stack".to_owned(),
+                empty: Vec::new(),
+                drifted: false,
+            },
+            MetricsDashboardStanding {
+                name: "sonarr-exporter".to_owned(),
+                title: "sonarr-exporter".to_owned(),
+                empty: vec!["sonarr_queue_total".to_owned()],
+                drifted: true,
+            },
+        ],
+        renderer: Some(MetricsRenderer {
+            service: "grafana".to_owned(),
+            drifted: vec!["saved".to_owned()],
+        }),
         keep_days: 30,
         bytes: 41_943_040,
         projected_bytes: 125_829_120,
         rehearsed: false,
+    }
+}
+
+/// The `stack` dashboard drawn over an hour: `up` for one exporter, and a panel that could
+/// not be drawn.
+fn a_dashboard() -> lemonfiber_core::model::MetricsDashboard {
+    use lemonfiber_core::model::{MetricsDashboard, MetricsPanel, MetricsPoint, MetricsSeries};
+    MetricsDashboard {
+        name: "stack".to_owned(),
+        title: "Stack".to_owned(),
+        range: 3_600,
+        step: 8,
+        panels: vec![
+            MetricsPanel {
+                title: "up".to_owned(),
+                query: "up".to_owned(),
+                series: vec![MetricsSeries {
+                    labels: [
+                        ("__name__".to_owned(), "up".to_owned()),
+                        ("job".to_owned(), "sonarr-exporter".to_owned()),
+                    ]
+                    .into(),
+                    points: vec![
+                        MetricsPoint {
+                            at: 1_762_500_292,
+                            value: 1.0,
+                        },
+                        MetricsPoint {
+                            at: 1_762_500_300,
+                            value: 0.0,
+                        },
+                    ],
+                }],
+                why: None,
+            },
+            MetricsPanel {
+                title: "scrape_duration_seconds".to_owned(),
+                query: "scrape_duration_seconds".to_owned(),
+                series: Vec::new(),
+                why: Some("query timed out in expression evaluation".to_owned()),
+            },
+        ],
     }
 }
 

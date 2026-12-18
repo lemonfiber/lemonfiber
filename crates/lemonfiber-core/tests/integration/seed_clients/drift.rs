@@ -21,6 +21,7 @@ async fn a_client_the_operator_re_filed_is_preserved_as_drift() {
             field: "tvCategory".to_owned(),
             value: "my-own-tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut journal = Journal::new();
     let mut expected = Baseline::new();
@@ -68,6 +69,7 @@ fn re_filed_client() -> Vec<RegisteredClient> {
             field: "tvCategory".to_owned(),
             value: "my-own-tv".to_owned(),
         }),
+        completed: None,
     }]
 }
 

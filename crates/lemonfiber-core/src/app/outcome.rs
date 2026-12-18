@@ -164,6 +164,8 @@ outcomes! {
     Cleanup(Box<crate::model::CleanupReport>) => CLEANUP [rehearsed],
     /// Where the metrics pipeline stands, and what a metrics command did with it.
     Metrics(crate::model::MetricsReport) => METRICS [rehearsed],
+    /// One dashboard of the metrics pipeline, its panels drawn over a range.
+    MetricsDashboard(Box<crate::model::MetricsDashboard>) => METRICS_DASHBOARD,
     /// A member's own viewing history, and what hiding or showing it did.
     ViewingHistory(crate::model::ViewingHistoryReport) => VIEWING_HISTORY [rehearsed],
     /// The household's subtitle languages, by name alone.
@@ -383,6 +385,18 @@ impl Outcome {
     pub fn octets(self) -> Result<crate::model::Octets, Box<crate::error::Problem>> {
         match self {
             Self::Surfaced(super::surfacing::Answer::Octets(octets)) => Ok(octets),
+            other => Err(Box::new(not_octets(other.kind()))),
+        }
+    }
+
+    /// The answer to a query of the metrics store this outcome carries.
+    ///
+    /// # Errors
+    ///
+    /// Where it carries anything else, which no query of the store is answered with.
+    pub fn queried(self) -> Result<super::surfacing::Queried, Box<crate::error::Problem>> {
+        match self {
+            Self::Surfaced(super::surfacing::Answer::Queried(queried)) => Ok(queried),
             other => Err(Box::new(not_octets(other.kind()))),
         }
     }

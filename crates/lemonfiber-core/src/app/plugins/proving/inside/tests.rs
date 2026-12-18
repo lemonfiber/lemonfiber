@@ -48,6 +48,7 @@ fn solver(fenced: bool) -> Placed {
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     placed
 }

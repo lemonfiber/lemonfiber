@@ -14,6 +14,7 @@ Usage: lemonfiber credentials [OPTIONS] [COMMAND]
 
 Commands:
   revoke  End one grant: the credential is written out of the plugin's secrets file and its services reading it restart. Read first, then answered with the offer it names
+  grant   Give one grant that waits: a credential the plugin was not granted, because it was declined or its service came after the install or replaced the one granted. The credential is written into the plugin's secrets file, its services reading it restart, and its asks carry it from the next seed. Read first, then answered with the offer it names
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -71,6 +72,46 @@ Options:
 
       --offer <NAME>
           The offer the reading named, which is the yes to ending it
+
+      --dry-run
+          Say what would happen, and change nothing
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help
+```
+
+## `lemonfiber credentials grant`
+
+```text
+Give one grant that waits: a credential the plugin was not granted, because it was declined or its service came after the install or replaced the one granted. The credential is written into the plugin's secrets file, its services reading it restart, and its asks carry it from the next seed. Read first, then answered with the offer it names
+
+Usage: lemonfiber credentials grant [OPTIONS] <PLUGIN> <CREDENTIAL>
+
+Arguments:
+  <PLUGIN>
+          The plugin waiting for it
+
+  <CREDENTIAL>
+          The credential, by the setting `lemonfiber credentials` lists it under
+
+Options:
+      --json
+          Print machine-readable output
+
+      --offer <NAME>
+          The offer the reading named, which is the yes to giving it
 
       --dry-run
           Say what would happen, and change nothing

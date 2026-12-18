@@ -24,6 +24,7 @@ fn fenced(id: &str) -> Installed {
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     an_installed(id, vec![solver])
 }
