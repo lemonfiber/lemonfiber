@@ -177,8 +177,8 @@ pub(super) fn read(
                         .and_then(Network::egress_for)
                         .map(str::to_owned),
                     egress: placed.fields.egress.clone(),
-                    siblings: siblings(one, &placed.service),
-                    joined: named_in_joins(one, &placed.service),
+                    siblings: joining::siblings(one, &placed.service),
+                    joined: joining::named(one, &placed.service),
                 }),
         )
         .collect();
@@ -354,28 +354,6 @@ fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     }
     members.extend(written);
     fenced
-}
-
-/// The plugin whose network of joined siblings `service` of `installed` is on, where it
-/// declares `joins` or a sibling names it there.
-fn siblings(installed: &Installed, service: &str) -> Option<String> {
-    installed
-        .services
-        .iter()
-        .any(|placed| {
-            !placed.fields.joins.is_empty()
-                && (placed.service == service
-                    || placed.fields.joins.iter().any(|one| one == service))
-        })
-        .then(|| installed.plugin.clone())
-}
-
-/// Whether a sibling of `service` in `installed` names it in `joins`.
-fn named_in_joins(installed: &Installed, service: &str) -> bool {
-    installed
-        .services
-        .iter()
-        .any(|placed| placed.fields.joins.iter().any(|one| one == service))
 }
 
 /// An egress member for each of `members` declaring egress whose egress's id no other
@@ -561,6 +539,8 @@ fn upstream_of(installed: &[Installed], service: &str) -> String {
         .and_then(|placed| placed.fronts.clone())
         .unwrap_or_else(|| service.to_owned())
 }
+
+mod joining;
 
 #[cfg(test)]
 mod tests;
