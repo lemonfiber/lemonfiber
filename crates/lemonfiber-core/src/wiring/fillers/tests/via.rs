@@ -14,6 +14,7 @@ fn inside_the_guard(service: &str, listens: u16) -> crate::plugin::Placed {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     placed
 }

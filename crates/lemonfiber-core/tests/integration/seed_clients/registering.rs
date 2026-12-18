@@ -85,6 +85,7 @@ async fn a_rehearsed_adopt_names_the_connection_and_never_the_value() {
                 field: "tvCategory".to_owned(),
                 value: "my-own-tv".to_owned(),
             }),
+            completed: None,
         }],
     );
     let mut expected = Baseline::new();
@@ -132,6 +133,7 @@ async fn a_client_at_the_same_endpoint_is_left_untouched_despite_a_different_nam
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         }),
+        completed: None,
     }];
     let (states, recorded) = seed_clients(
         Receiving::with_clients(Mode::Normal, existing),

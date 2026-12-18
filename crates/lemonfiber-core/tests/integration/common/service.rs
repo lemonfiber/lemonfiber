@@ -112,6 +112,7 @@ pub fn client_with_category(name: &str, host: &str, port: u16, category: &str) -
             field: "tvCategory".to_owned(),
             value: category.to_owned(),
         },
+        completed: None,
     }
 }
 
@@ -125,5 +126,6 @@ pub fn holding(id: &str, host: &str, port: u16, category: &str) -> RegisteredCli
             field: "tvCategory".to_owned(),
             value: category.to_owned(),
         }),
+        completed: None,
     }
 }

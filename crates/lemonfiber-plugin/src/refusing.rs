@@ -209,6 +209,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         speaking::spoken(service, &manifest.services, found);
         shaping::shaped(service, &manifest.services, found);
         shaping::critical(service, found);
+        shaping::inside_its_guard(service, &manifest.services, found);
         leaving::stated(service, found);
         fronting::native(service, &manifest.services, found);
         fronting::outside(service, found);

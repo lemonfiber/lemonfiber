@@ -110,11 +110,13 @@ fn a_pre_existing_client() -> Vec<RegisteredClient> {
             field: "tvCategory".to_owned(),
             value: "their-tv".to_owned(),
         }),
+        completed: None,
     }]
 }
 
 mod adopting;
 mod baseline;
+mod completing;
 mod drift;
 mod failures;
 mod intent;

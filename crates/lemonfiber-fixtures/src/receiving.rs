@@ -186,6 +186,7 @@ fn register_download_client(fake: &Receiving, client: &DownloadClient) -> Result
                     host: client.host.clone(),
                     port: client.port,
                     category: Some(client.category.clone()),
+                    completed: client.completed.clone(),
                 });
                 *id += 1;
             }
@@ -212,6 +213,7 @@ fn update_download_client(
     let mut clients = fake.clients.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(existing) = clients.iter_mut().find(|held| held.id == id) {
         existing.category = Some(client.category.clone());
+        existing.completed.clone_from(&client.completed);
     }
     Ok(())
 }

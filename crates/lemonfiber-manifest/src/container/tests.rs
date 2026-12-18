@@ -69,6 +69,7 @@ pub(super) fn wrong(container: &Container<'_>) -> Vec<String> {
 }
 
 mod egress;
+mod fronted;
 mod inward;
 mod metered;
 mod mounts;
@@ -259,12 +260,14 @@ fn only_the_egress_guard_is_a_network_to_run_inside_and_never_ones_own() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let other = Network {
         via: Some("media.serve".to_owned()),
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let provides = ["network.egress-guard".to_owned()];
     let mut inside = plain(&none);
@@ -287,12 +290,14 @@ fn a_network_is_fenced_or_via_and_never_both_or_neither() {
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let both = Network {
         via: Some("network.egress-guard".to_owned()),
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let neither = Network::default();
     let mut behind = plain(&none);
@@ -305,7 +310,8 @@ fn a_network_is_fenced_or_via_and_never_both_or_neither() {
     behind.network = Some(&neither);
     assert!(wrong(&behind)
         .iter()
-        .any(|said| said.contains("network: says none of via, fenced, internal and egress_for")));
+        .any(|said| said
+            .contains("network: says none of via, fenced, internal, egress_for and fronted")));
     let read: Result<Network, _> = toml::from_str("fenced = true");
     assert_eq!(read.ok(), Some(fenced));
 }

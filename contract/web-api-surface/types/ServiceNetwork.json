@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "fronted": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "internal": {
       "type": [
         "boolean"

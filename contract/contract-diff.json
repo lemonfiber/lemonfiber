@@ -150,6 +150,7 @@
       "Role",
       "Schedule",
       "ServiceFields",
+      "ServiceNetwork",
       "StackStanding",
       "StackUpdateReport",
       "SubstitutionReport",

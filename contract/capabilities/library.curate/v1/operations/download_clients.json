@@ -55,6 +55,14 @@
                       ],
                       "description": "The category the client currently files under, where the service reports\none — read back so an operator's change to it can be seen and preserved\nrather than reverted. Absent where the service names no category field."
                     },
+                    "completed": {
+                      "description": "The folder the client's completed downloads are read from, from\n[`COMPLETED_FROM`]; none where the service holds none or does not say.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "x-lemonfiber-since": 10
+                    },
                     "host": {
                       "description": "The host the client is reached on.",
                       "type": "string"
