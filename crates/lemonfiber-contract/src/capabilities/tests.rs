@@ -309,6 +309,7 @@ fn every_operation_has_a_path_of_its_own_and_a_schema_each_way() {
             music::curate::CAPABILITY,
             books::curate::CAPABILITY,
             claim::CAPABILITY,
+            render::CAPABILITY,
         ]
     );
 }

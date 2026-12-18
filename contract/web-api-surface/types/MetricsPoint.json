@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "at": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "value": {
+      "type": [
+        "number/double"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

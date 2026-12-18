@@ -66,7 +66,7 @@ pub(super) async fn drawn(
     };
     let step = range.div_ceil(MOST_POINTS - 1);
     let end = u64::try_from(super::milliseconds(ctx.seams.clock.now()) / 1000).unwrap_or(0);
-    let start = end.saturating_sub(range);
+    let start = end.saturating_sub(range / step * step);
     let read = Kept {
         store: super::store::at(ctx),
     };
@@ -89,7 +89,13 @@ pub(super) async fn drawn(
 }
 
 /// `panel` drawn from `start` to `end`, a point every `step`, all in whole seconds.
-fn panel_drawn(read: &Kept, panel: &Panel, start: u64, end: u64, step: u64) -> MetricsPanel {
+pub(super) fn panel_drawn(
+    read: &Kept,
+    panel: &Panel,
+    start: u64,
+    end: u64,
+    step: u64,
+) -> MetricsPanel {
     let millis = |seconds: u64| i64::try_from(seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
     let answered = Query::parse(&panel.query)
         .and_then(|query| query.range(read, millis(start), millis(end), millis(step)));
@@ -112,8 +118,7 @@ fn panel_drawn(read: &Kept, panel: &Panel, start: u64, end: u64, step: u64) -> M
                 .collect(),
             None,
         ),
-        Ok(_) => (Vec::new(), None),
-        Err(refused) => (Vec::new(), Some(refused.message)),
+        other => (Vec::new(), other.err().map(|refused| refused.message)),
     };
     MetricsPanel {
         title: panel.title.clone(),

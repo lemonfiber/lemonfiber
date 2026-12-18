@@ -103,14 +103,16 @@ async fn the_renderer_is_handed_the_dashboards_and_a_key_kept_only_as_its_digest
     assert_eq!(handed, Ok(Handed::Changed));
 
     let asked = held.asked();
-    assert_eq!(asked.len(), 1);
-    let datasource = &asked[0].datasource;
+    let [provisioned] = asked.as_slice() else {
+        unreachable!("{}", asked.len())
+    };
+    let datasource = &provisioned.datasource;
     assert_eq!(
         datasource.address,
         format!("https://host.docker.internal:{PORT}{QUERY}")
     );
-    assert_eq!(asked[0].dashboards, dashboards("up"));
-    assert!(!asked[0].dry_run);
+    assert_eq!(provisioned.dashboards, dashboards("up"));
+    assert!(!provisioned.dry_run);
     let keyed = kept(&ctx);
     assert_eq!(keyed.key, Some(sha256(&datasource.key)));
     assert_eq!(keyed.address.as_deref(), Some(datasource.address.as_str()));
@@ -139,7 +141,9 @@ async fn a_renderer_holding_the_dashboards_with_its_key_kept_is_left_alone_until
     assert_eq!(held.asked().len(), 2);
     assert_eq!(
         kept(&ctx).key,
-        Some(sha256(&held.asked()[1].datasource.key))
+        held.asked()
+            .get(1)
+            .map(|second| sha256(&second.datasource.key))
     );
 
     let whole = renderer::provisioned(&ctx, &held, &dashboards("rate(up[5m])"), true).await;

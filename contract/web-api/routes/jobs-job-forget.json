@@ -27,6 +27,7 @@
       "job",
       "lifecycle",
       "logs-exported",
+      "metrics",
       "notify-mine",
       "pausing",
       "play",

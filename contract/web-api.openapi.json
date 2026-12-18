@@ -11100,6 +11100,150 @@
         ],
         "type": "object"
       },
+      "MetricsDashboard": {
+        "description": "One dashboard, its panels drawn over a range for the web surface.",
+        "properties": {
+          "name": {
+            "description": "What it is named by.",
+            "type": "string"
+          },
+          "panels": {
+            "description": "Its panels, in order.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsPanel"
+            },
+            "type": "array"
+          },
+          "range": {
+            "description": "The whole seconds it is drawn over, ending now.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "step": {
+            "description": "The whole seconds between its points.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "range",
+          "step",
+          "panels"
+        ],
+        "type": "object"
+      },
+      "MetricsDashboardStanding": {
+        "description": "One dashboard generated from the stack, as it stands.",
+        "properties": {
+          "drifted": {
+            "description": "Whether its file was changed by hand, or is gone, since it was last written.",
+            "type": "boolean"
+          },
+          "empty": {
+            "description": "Each of its panels that draws nothing from the store, by its title.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What it is named by.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "drifted"
+        ],
+        "type": "object"
+      },
+      "MetricsPanel": {
+        "description": "One panel of a dashboard, drawn.",
+        "properties": {
+          "query": {
+            "description": "The query it draws.",
+            "type": "string"
+          },
+          "series": {
+            "description": "Each series it draws.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsSeries"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it draws nothing, where its query was refused.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "query",
+          "series"
+        ],
+        "type": "object"
+      },
+      "MetricsPoint": {
+        "description": "One point of a series.",
+        "properties": {
+          "at": {
+            "description": "When, in whole Unix seconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Its value, always finite.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "value"
+        ],
+        "type": "object"
+      },
+      "MetricsRenderer": {
+        "description": "The renderer settled in the stack.",
+        "properties": {
+          "drifted": {
+            "description": "Each dashboard it held outside the generated ones, changed from them, or did not hold,\nas its last proof found, by its name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The plugin filling `metrics.render`, by its id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
+      },
       "MetricsReport": {
         "description": "Where the metrics pipeline stands, and what a metrics command did with it.",
         "properties": {
@@ -11108,6 +11252,13 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "dashboards": {
+            "description": "Each dashboard generated from the stack.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsDashboardStanding"
+            },
+            "type": "array"
           },
           "hosted": {
             "description": "Whether this machine runs the scraper.",
@@ -11125,9 +11276,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the pipeline works, as its last proof found."
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal: a scrape asked for scrapes nothing.",
             "type": "boolean"
+          },
+          "renderer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricsRenderer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The renderer, where one is settled."
           },
           "state": {
             "$ref": "#/components/schemas/MetricsState",
@@ -11143,12 +11309,38 @@
         },
         "required": [
           "state",
+          "proof",
           "hosted",
           "targets",
+          "dashboards",
           "keep_days",
           "bytes",
           "projected_bytes",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "MetricsSeries": {
+        "description": "One series a panel draws.",
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its labels.",
+            "type": "object"
+          },
+          "points": {
+            "description": "Its points, oldest first; a value that is not a finite number is not drawn.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "labels",
+          "points"
         ],
         "type": "object"
       },
@@ -28880,6 +29072,9 @@
             "$ref": "#/components/schemas/kind-metrics"
           },
           {
+            "$ref": "#/components/schemas/kind-metrics-dashboard"
+          },
+          {
             "$ref": "#/components/schemas/kind-migration"
           },
           {
@@ -31329,6 +31524,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/MetricsReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-metrics-dashboard": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MetricsDashboard",
             "description": "The payload."
           },
           "host": {
@@ -36562,6 +36797,98 @@
         }
       }
     },
+    "/api/actions/metrics-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/metrics-regenerate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/migrate-adopt": {
       "post": {
         "requestBody": {
@@ -41149,6 +41476,9 @@
                       "$ref": "#/components/schemas/kind-logs-exported"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-metrics"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-notify-mine"
                     },
                     {
@@ -41354,6 +41684,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-logs-exported"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-metrics"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -41563,6 +41896,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-logs-exported"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-metrics"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -41913,6 +42249,49 @@
     "/api/metrics": {
       "get": {
         "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-metrics"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/dashboards/{name}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

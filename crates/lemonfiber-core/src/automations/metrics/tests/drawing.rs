@@ -5,8 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Panel};
 
+use super::super::reading::Kept;
 use super::super::targets::Targets;
-use super::super::{dashboards, proving, store, woken, MetricsAction};
+use super::super::{dashboards, drawing, proving, store, woken, MetricsAction};
 use super::{answered, exporting, shown, target, RADARR, SONARR};
 use crate::app::Outcome;
 use crate::automations::kept::Came;
@@ -45,15 +46,21 @@ fn the_stack_dashboard_comes_first_and_each_target_has_one_drawing_a_counter_as_
     );
     let names: Vec<&str> = generated.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, vec![dashboards::STACK, SONARR]);
+    let [stack, sonarr] = generated.as_slice() else {
+        unreachable!("{names:?}")
+    };
+    assert_eq!(queries(stack), vec!["up", "scrape_duration_seconds"]);
+    assert_eq!(queries(sonarr), vec!["rate(sonarr_queue_total[5m])"]);
     assert_eq!(
-        queries(&generated[0]),
-        vec!["up", "scrape_duration_seconds"]
+        sonarr.panels.first().map(|panel| panel.title.as_str()),
+        Some("sonarr_queue_total")
     );
-    assert_eq!(queries(&generated[1]), vec!["rate(sonarr_queue_total[5m])"]);
-    assert_eq!(generated[1].panels[0].title, "sonarr_queue_total");
 
     let uncounted = dashboards::generated(&scraped(&[SONARR]), &BTreeMap::new());
-    assert_eq!(queries(&uncounted[1]), vec!["sonarr_queue_total"]);
+    assert_eq!(
+        uncounted.get(1).map(queries),
+        Some(vec!["sonarr_queue_total"])
+    );
 }
 
 #[test]
@@ -98,10 +105,12 @@ fn the_renderer_has_drifted_where_it_holds_one_changed_one_extra_or_lacks_one() 
     let generated = dashboards::generated(&scraped(&[SONARR]), &BTreeMap::new());
     assert!(proving::drifted(&generated, &generated).is_empty());
     let mut changed = generated.clone();
-    changed[1].panels.push(Panel {
-        title: "theirs".to_owned(),
-        query: "theirs".to_owned(),
-    });
+    if let Some(sonarr) = changed.get_mut(1) {
+        sonarr.panels.push(Panel {
+            title: "theirs".to_owned(),
+            query: "theirs".to_owned(),
+        });
+    }
     changed.push(Dashboard {
         name: "extra".to_owned(),
         title: "extra".to_owned(),
@@ -189,9 +198,11 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
         .iter()
         .map(|one| one.name.as_str())
         .collect();
-    assert_eq!(names, vec![dashboards::STACK, SONARR, RADARR]);
+    assert_eq!(names, vec![dashboards::STACK, RADARR, SONARR]);
     assert!(report.dashboards.iter().all(|one| !one.drifted));
-    let sonarr = &report.dashboards[1];
+    let Some(sonarr) = report.dashboards.iter().find(|one| one.name == SONARR) else {
+        unreachable!("{names:?}")
+    };
     assert_eq!(
         sonarr.empty,
         vec!["sonarr_queue_total".to_owned(), "sonarr_gone".to_owned()]
@@ -218,14 +229,22 @@ async fn regenerating_puts_back_a_dashboard_changed_by_hand() {
     let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
     let mut open = store::Open::default();
     woken(&ctx, Some(&kept), &mut open).await;
-    let directory = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.metrics_dashboards())
-        .unwrap_or_else(|| project.join("nowhere"));
+    let directory = crate::app::targets::layout(&ctx).map_or_else(
+        || project.join("nowhere"),
+        |paths| paths.metrics_dashboards(),
+    );
     let _ = std::fs::write(directory.join(format!("{SONARR}.json")), "{}\n");
     let drifted = shown(&ctx, MetricsAction::Show)
         .await
         .unwrap_or_else(|| unreachable!());
-    assert!(drifted.dashboards[1].drifted);
+    assert_eq!(
+        drifted
+            .dashboards
+            .iter()
+            .map(|one| (one.name.as_str(), one.drifted))
+            .collect::<Vec<_>>(),
+        vec![(dashboards::STACK, false), (RADARR, false), (SONARR, true)]
+    );
 
     let regenerated = shown(&ctx, MetricsAction::Regenerate)
         .await
@@ -241,7 +260,7 @@ async fn a_dashboard_is_drawn_by_its_name_over_a_range_within_the_days_kept() {
     let mut open = store::Open::default();
     woken(&ctx, Some(&kept), &mut open).await;
 
-    let drawn = match answered(
+    let Ok(Outcome::MetricsDashboard(drawn)) = answered(
         &ctx,
         MetricsAction::Dashboard {
             name: dashboards::STACK.to_owned(),
@@ -249,13 +268,14 @@ async fn a_dashboard_is_drawn_by_its_name_over_a_range_within_the_days_kept() {
         },
     )
     .await
-    {
-        Ok(Outcome::MetricsDashboard(drawn)) => drawn,
-        _ => unreachable!(),
+    else {
+        unreachable!()
     };
     assert_eq!(drawn.range, 86_400);
     assert_eq!(drawn.step, 174);
-    let up = &drawn.panels[0];
+    let Some(up) = drawn.panels.first() else {
+        unreachable!("{drawn:?}")
+    };
     assert_eq!(up.query, "up");
     assert_eq!(up.why, None);
     let values: BTreeMap<&str, f64> = up
@@ -296,4 +316,29 @@ async fn a_dashboard_is_drawn_by_its_name_over_a_range_within_the_days_kept() {
     )
     .await;
     assert!(matches!(widest, Ok(Outcome::MetricsDashboard(drawn)) if drawn.step == 5_195));
+}
+
+#[test]
+fn a_panel_whose_query_is_refused_draws_nothing_and_says_why() {
+    let read = Kept { store: None };
+    let panel = Panel {
+        title: "broken".to_owned(),
+        query: "up[".to_owned(),
+    };
+
+    let drawn = drawing::panel_drawn(&read, &panel, 0, 600, 60);
+
+    assert!(drawn.series.is_empty());
+    assert!(drawn.why.is_some_and(|why| !why.is_empty()));
+    let held = drawing::panel_drawn(
+        &read,
+        &Panel {
+            title: "up".to_owned(),
+            query: "up".to_owned(),
+        },
+        0,
+        600,
+        60,
+    );
+    assert_eq!((held.series.len(), held.why), (0, None));
 }
