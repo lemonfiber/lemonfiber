@@ -1,0 +1,11 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/logs",
+    "body": false,
+    "kinds": [
+      "job",
+      "log"
+    ]
+  }
+]

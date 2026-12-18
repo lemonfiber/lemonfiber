@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/requests",
+    "body": false,
+    "kinds": [
+      "household"
+    ]
+  }
+]

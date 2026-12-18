@@ -2,11 +2,13 @@
 
 use std::collections::BTreeMap;
 
+use axum::http::Method;
 use schemars::Schema;
 use serde_json::{json, Value};
 
 use lemonfiber_api::contract::{Contract, Events, Said, INDEX};
 use lemonfiber_api::events::wire::{Audience, Nature};
+use lemonfiber_api::routing::Route;
 
 /// A contract holding only the kinds given, each as the schema given.
 fn holding(kinds: &[(&str, Value)]) -> Contract {
@@ -144,7 +146,7 @@ fn the_index_carries_the_version_and_names_every_other_file() {
             "key_callable": "key-callable.json",
             "kinds": { "doctor": "kinds/doctor.json" },
             "reads": "reads.json",
-            "routes": "routes.json",
+            "routes": {},
             "refusals": {
                 "ADMIT": "refusals/ADMIT.json",
                 "LIFE": "refusals/LIFE.json"
@@ -154,7 +156,6 @@ fn the_index_carries_the_version_and_names_every_other_file() {
     for named in [
         "key-callable.json",
         "reads.json",
-        "routes.json",
         "refusals/ADMIT.json",
         "refusals/LIFE.json",
         "kinds/doctor.json",
@@ -167,6 +168,65 @@ fn the_index_carries_the_version_and_names_every_other_file() {
     assert!(files
         .get("refusals/LIFE.json")
         .is_some_and(|listed| listed.contains("LIFE-13") && !listed.contains("ADMIT")));
+}
+
+/// A route served at `method` and `path`, taking no body and answering with no kind.
+fn route(method: Method, path: &'static str) -> Route {
+    Route {
+        method,
+        path,
+        body: false,
+        kinds: Vec::new(),
+    }
+}
+
+#[test]
+fn the_routes_are_listed_a_file_per_path_with_every_method_served_there() {
+    let mut contract = holding(&[]);
+    contract.routes = vec![
+        route(Method::GET, "/api/jobs/{job}"),
+        route(Method::GET, "/api/keys"),
+        route(Method::DELETE, "/api/jobs/{job}"),
+    ];
+    let Ok(files) = contract.files() else {
+        unreachable!("two paths named apart cannot collide");
+    };
+
+    assert_eq!(
+        file(&files, INDEX).get("routes"),
+        Some(&json!({
+            "/api/jobs/{job}": "routes/jobs-job.json",
+            "/api/keys": "routes/keys.json"
+        }))
+    );
+    assert_eq!(
+        file(&files, "routes/jobs-job.json"),
+        json!([
+            { "method": "GET", "path": "/api/jobs/{job}", "body": false, "kinds": [] },
+            { "method": "DELETE", "path": "/api/jobs/{job}", "body": false, "kinds": [] }
+        ])
+    );
+    assert_eq!(
+        file(&files, "routes/keys.json"),
+        json!([{ "method": "GET", "path": "/api/keys", "body": false, "kinds": [] }])
+    );
+}
+
+#[test]
+fn two_paths_one_file_would_hold_are_refused_by_name() {
+    let mut contract = holding(&[]);
+    contract.routes = vec![
+        route(Method::GET, "/api/keys/claim"),
+        route(Method::GET, "/api/keys-claim"),
+    ];
+
+    let Err(faults) = contract.files() else {
+        unreachable!("one file cannot hold two paths apart");
+    };
+    assert_eq!(
+        only(&faults),
+        "/api/keys-claim and /api/keys/claim would both be listed in routes/keys-claim.json"
+    );
 }
 
 #[test]

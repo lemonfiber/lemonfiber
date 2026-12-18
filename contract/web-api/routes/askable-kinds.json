@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/askable/kinds",
+    "body": false,
+    "kinds": [
+      "askable-kinds"
+    ]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "DELETE",
+    "path": "/api/device-keys/{name}",
+    "body": true,
+    "kinds": [
+      "device-keys"
+    ]
+  }
+]
