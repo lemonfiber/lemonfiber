@@ -171,3 +171,23 @@ async fn a_renderer_is_handed_nothing_where_no_address_reaches_the_core() {
     assert!(held.asked().is_empty());
     assert_eq!(kept(&ctx), Keyed::default());
 }
+
+#[tokio::test]
+async fn a_renderer_is_handed_nothing_where_its_key_has_nowhere_to_be_kept_or_cannot_be_made() {
+    let mut placeless = machine("placeless", true);
+    placeless.settings.env_file = None;
+    let random = std::sync::Arc::new(lemonfiber_fixtures::support::FixedRandom(None));
+    let keyless = machine("keyless", true).with_random(random);
+    let held = Held::default();
+
+    let unplaced = renderer::provisioned(&placeless, &held, &dashboards("up"), true).await;
+    let unminted = renderer::provisioned(&keyless, &held, &dashboards("up"), true).await;
+
+    assert_eq!(unplaced, Err("there is nowhere to keep its key".to_owned()));
+    assert_eq!(
+        unminted,
+        Err(crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())
+    );
+    assert!(held.asked().is_empty());
+    assert_eq!(kept(&keyless), Keyed::default());
+}
