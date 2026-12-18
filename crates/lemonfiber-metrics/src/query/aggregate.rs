@@ -358,21 +358,7 @@ fn ranked(
     if parameter.most < 1.0 {
         return Ok(Vec::new());
     }
-    if parameter.any_nan {
-        return Err(failed("Parameter value is NaN"));
-    }
-    if parameter.least <= -9_223_372_036_854_775_808.0 {
-        return Err(failed(format!(
-            "Scalar value {} underflows int64",
-            go_format_v(parameter.least)
-        )));
-    }
-    if parameter.most >= 9_223_372_036_854_775_807.0 {
-        return Err(failed(format!(
-            "Scalar value {} overflows int64",
-            go_format_v(parameter.most)
-        )));
-    }
+    within_int64(&parameter)?;
     let (of, _) = grouped(grouping, input);
     let mut cursors = vec![0; input.len()];
     let mut gathered = Gathered::default();
@@ -404,21 +390,7 @@ fn ranked(
                 items: Vec::new(),
                 less,
             });
-            let k = usize::try_from(k).unwrap_or(usize::MAX);
-            if heap.items.len() < k {
-                heap.push(sample);
-            } else if let Some(root) = heap.items.first_mut().filter(|root| {
-                (if top {
-                    root.value < sample.value
-                } else {
-                    root.value > sample.value
-                }) || (root.value.is_nan() && !sample.value.is_nan())
-            }) {
-                *root = sample;
-                if k > 1 {
-                    heap.fix(0);
-                }
-            }
+            offered(heap, sample, usize::try_from(k).unwrap_or(usize::MAX), top);
         }
         if empty {
             continue;
@@ -432,6 +404,49 @@ fn ranked(
         gathered.add(at, step)?;
     }
     Ok(gathered.series)
+}
+
+/// Where `parameter` is a number of series `topk` and `bottomk` can take, as Go's `int64`
+/// holds it.
+fn within_int64(parameter: &Parameter) -> Result<(), Refused> {
+    if parameter.any_nan {
+        return Err(failed("Parameter value is NaN"));
+    }
+    if parameter.least <= -9_223_372_036_854_775_808.0 {
+        return Err(failed(format!(
+            "Scalar value {} underflows int64",
+            go_format_v(parameter.least)
+        )));
+    }
+    if parameter.most >= 9_223_372_036_854_775_807.0 {
+        return Err(failed(format!(
+            "Scalar value {} overflows int64",
+            go_format_v(parameter.most)
+        )));
+    }
+    Ok(())
+}
+
+/// `sample` taken into `heap`, which holds at most `k`: added while there is room, and
+/// otherwise in place of the root where it ranks past it.
+fn offered(heap: &mut Ranking, sample: Sample, k: usize, top: bool) {
+    if heap.items.len() < k {
+        heap.push(sample);
+    } else if let Some(root) = heap
+        .items
+        .first_mut()
+        .filter(|root| ranks_past(top, root.value, sample.value))
+    {
+        *root = sample;
+        if k > 1 {
+            heap.fix(0);
+        }
+    }
+}
+
+/// Whether `value` ranks past `root` for `topk`, or `bottomk`: a number past `NaN`.
+fn ranks_past(top: bool, root: f64, value: f64) -> bool {
+    (if top { root < value } else { root > value }) || (root.is_nan() && !value.is_nan())
 }
 
 /// The order `topk` answers in, largest first, or `bottomk`'s, smallest first; `NaN` last.
