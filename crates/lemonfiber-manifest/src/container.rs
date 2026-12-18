@@ -22,6 +22,7 @@ mod started;
 mod timed;
 mod user;
 mod values;
+pub mod within;
 mod words;
 
 pub use apis::Apis;

@@ -21455,6 +21455,13 @@
           "secret": {
             "description": "The declared secret's name.",
             "type": "string"
+          },
+          "within": {
+            "description": "The URL the secret is written into, at the one `{secret}` in its user or password,\nwhere the service reads it only inside a URL (`ARCH-R931`).",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
