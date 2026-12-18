@@ -138,7 +138,8 @@ pub fn awaited(manifest: &Manifest) -> Vec<Violation> {
 
 /// Whether `name` is a capability whose contract this build speaks and that no bundled
 /// service declares yet.
-pub(crate) fn awaiting(name: &str) -> bool {
+#[must_use]
+pub fn awaiting(name: &str) -> bool {
     lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT.contains(&name)
 }
 

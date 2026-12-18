@@ -311,7 +311,7 @@ fn awaited_and_unclaimed(
     trusted: &[FirstParty],
     capability: &str,
 ) -> bool {
-    lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT.contains(&capability)
+    lemonfiber_plugin::claiming::awaiting(capability)
         && claimants(manifest, installed, (capability, &[]), trusted).is_empty()
 }
 
