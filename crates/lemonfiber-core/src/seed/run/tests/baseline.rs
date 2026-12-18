@@ -163,6 +163,7 @@ fn held_as_shows(id: &str, host: &str, port: u16) -> crate::ports::service::Regi
             field: "tvCategory".to_owned(),
             value: "shows".to_owned(),
         }),
+        completed: None,
     }
 }
 

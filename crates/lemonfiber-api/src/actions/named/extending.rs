@@ -1,9 +1,10 @@
 //! The acts on what extends the stack: installing, updating, removing and proving a plugin,
-//! running one of its demand recipes, ending a grant of a credential to one, replacing the
+//! running one of its demand recipes, ending a grant of a credential to one or giving one it
+//! waits for, replacing the
 //! certificate the media server presents to every holder of a media server credential, and
 //! choosing which service fills a capability.
 //!
-//! Apart from the table that names them for the reason the quality choice is: eight rows
+//! Apart from the table that names them for the reason the quality choice is: nine rows
 //! reading fields no other row reads, where a missing subject is the only thing any of
 //! them can refuse. Whether a source holds a plugin, whether the plugin named is
 //! installed, whether a service can fill a capability and whether the offer still
@@ -21,13 +22,14 @@ use lemonfiber_core::plugin::Source;
 use super::{filled, Arguments, Refused};
 
 /// Every act on what extends the stack.
-const ABOUT: [&str; 8] = [
+const ABOUT: [&str; 9] = [
     "plugin-install",
     "plugin-update",
     "plugin-remove",
     "plugin-prove",
     "plugin-run",
     "credentials-revoke",
+    "credentials-grant",
     "internal-certificate-replace",
     "wiring-fill",
 ];
@@ -55,6 +57,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         reason,
         offer,
         approved,
+        declined,
         inputs,
         ..
     } = given;
@@ -76,6 +79,13 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             agreement,
         }));
     }
+    if action == "credentials-grant" {
+        return Ok(Command::Credentials(Asking::Grant {
+            plugin: filled(plugin).ok_or_else(|| needs("plugin"))?,
+            credential: filled(credential).ok_or_else(|| needs("credential"))?,
+            agreement,
+        }));
+    }
     if action == "wiring-fill" {
         // Both halves are required, and nothing here decides anything about either:
         // whether the service can fill the capability is the core's answer.
@@ -89,6 +99,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     let consent = Consent {
         agreement,
         approved,
+        declined,
         inputs: supplied(&inputs)?,
     };
     let source = filled(source).map(|written| Source::named(&written));

@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "asks": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "credential": {
       "type": [
         "string"

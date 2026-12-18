@@ -481,6 +481,11 @@ impl super::Fillers {
         }
     }
 
+    /// These fillers making `asks`.
+    pub(crate) fn asking(self, asks: Vec<super::Ask>) -> Self {
+        Self { asks, ..self }
+    }
+
     /// These fillers with every ask made a second time.
     pub(crate) fn asked_again(mut self) -> Self {
         let again = self.asks.clone();
@@ -499,6 +504,7 @@ fn a_service_inside_the_guard_the_operator_chose_is_reached_at_that_guard() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     let rival = a_placed(
         "rival-guard",

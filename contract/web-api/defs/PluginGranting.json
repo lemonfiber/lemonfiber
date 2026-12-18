@@ -4,15 +4,22 @@
   "type": "object",
   "properties": {
     "approval": {
-      "description": "What approving it is written as, apart from the offer.",
+      "description": "What approving it, or declining it, is written as, apart from the offer.",
       "type": "string"
+    },
+    "asks": {
+      "description": "The plugin's service whose ask a connection would carry it for; absent on a grant\na secret asks.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "credential": {
       "description": "The setting the credential is held under, as the credentials read names it.",
       "type": "string"
     },
     "for": {
-      "description": "The capability of the plugin's own it would be granted to fill.",
+      "description": "The capability of the plugin's own it would be granted to fill, or the capability\nthe plugin's service asks for.",
       "type": "string"
     },
     "of": {

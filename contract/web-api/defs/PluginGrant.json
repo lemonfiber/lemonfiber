@@ -3,6 +3,13 @@
   "description": "A credential of another service the operator granted a third-party plugin, named by\nthe setting it is held under and never by its value.",
   "type": "object",
   "properties": {
+    "asks": {
+      "description": "The plugin's service whose ask a connection carries the credential for; absent on\na grant a secret asks.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "at": {
       "description": "When the operator approved it, as the record stamps every change.\nAbsent on an offer's account of a grant, which nobody has approved yet.",
       "anyOf": [
@@ -19,7 +26,7 @@
       "type": "string"
     },
     "for": {
-      "description": "The capability of the plugin's own it was granted to fill.",
+      "description": "The capability of the plugin's own it was granted to fill, or on a grant an ask\ncarries, the capability the plugin's service asks for.",
       "type": "string"
     },
     "of": {

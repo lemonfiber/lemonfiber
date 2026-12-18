@@ -48,6 +48,7 @@ fn komga_placed() -> lemonfiber_core::plugin::Placed {
 pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
     let one = lemonfiber_core::plugin::Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: "komga".to_owned(),
         version: "1.2.0".to_owned(),
         name: None,
@@ -130,6 +131,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
             contests: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
+            ended: Vec::new(),
             taking: Vec::new(),
             granting: Vec::new(),
             sharing: Vec::new(),

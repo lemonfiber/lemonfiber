@@ -209,6 +209,7 @@ pub const TAKES_CONSENT: &[&str] = &[
     "plugin-prove",
     "plugin-run",
     "credentials-revoke",
+    "credentials-grant",
     "internal-certificate-replace",
     "companion-certificate",
     "settings-set",
@@ -503,11 +504,13 @@ pub const TAKES_PLUGIN: &[&str] = &[
     "plugin-prove",
     "plugin-run",
     "credentials-revoke",
+    "credentials-grant",
 ];
 
-/// The action whose command carries the credential a grant is of, by the setting the
-/// credentials read lists it under: ending one grant to a third-party plugin.
-pub const TAKES_CREDENTIAL: &[&str] = &["credentials-revoke"];
+/// The actions whose command carries the credential a grant is of, by the setting the
+/// credentials read lists it under: ending one grant to a third-party plugin, and giving
+/// one a credential it waits for.
+pub const TAKES_CREDENTIAL: &[&str] = &["credentials-revoke", "credentials-grant"];
 
 /// The action whose command carries which demand recipe of the plugin is run.
 pub const TAKES_RECIPE: &[&str] = &["plugin-run"];
@@ -522,6 +525,10 @@ pub const TAKES_SOURCE: &[&str] = &["plugin-install", "plugin-update"];
 /// Apart from the offer, so agreeing to what a plugin does is never agreeing to what it
 /// sends. A removal sends nothing anywhere, so it approves nothing.
 pub const TAKES_APPROVED: &[&str] = &["plugin-install", "plugin-update", "plugin-run"];
+
+/// The actions whose command carries each credential of another service the operator
+/// declined to grant a third-party plugin, each as `setting@plugin`.
+pub const TAKES_DECLINED: &[&str] = &["plugin-install", "plugin-update"];
 
 /// The actions whose command carries approvals given apart from an offer: a plugin's
 /// install, update and recipe, and a start, a switch and a stack update over the installs

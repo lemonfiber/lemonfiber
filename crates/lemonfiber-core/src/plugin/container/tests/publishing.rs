@@ -156,3 +156,45 @@ fn an_adapter_reaches_this_machine_by_the_name_containers_do() {
     assert!(!gate.contains("extra_hosts"), "got: {gate}");
     assert!(!document(placed()).contains("extra_hosts"));
 }
+
+/// A renderer reads the store on this machine, so the service speaking `metrics.render` and the
+/// upstream it fronts each resolve the name containers reach this machine by; a sibling neither
+/// speaking it nor fronted by one resolves nothing extra.
+#[test]
+fn a_renderer_and_the_upstream_it_fronts_reach_this_machine_by_the_name_containers_do() {
+    use lemonfiber_contract::capabilities::metrics::render;
+    let adapter = Placed {
+        service: "grafana-adapter".to_owned(),
+        speaks: vec![lemonfiber_contract::spoken(
+            render::CAPABILITY,
+            render::MAJOR,
+        )],
+        fronts: Some("grafana".to_owned()),
+        listens: Some(8080),
+        reached: None,
+        ..placed()
+    };
+    let upstream = Placed {
+        service: "grafana".to_owned(),
+        ..placed()
+    };
+    let sibling = Placed {
+        service: "komga".to_owned(),
+        ..placed()
+    };
+    let written = super::written(
+        &super::installed(vec![adapter, upstream, sibling]),
+        &crate::project::Reading::bare(),
+    );
+    for service in ["grafana-adapter", "grafana"] {
+        assert_eq!(
+            list(&written, service, "extra_hosts"),
+            ["host.docker.internal:host-gateway"],
+            "{service}: {written}"
+        );
+    }
+    assert!(
+        list(&written, "komga", "extra_hosts").is_empty(),
+        "got: {written}"
+    );
+}

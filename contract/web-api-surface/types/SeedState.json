@@ -1,5 +1,17 @@
 {
   "fields": {
+    "credential": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "cure": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "detail": {
       "type": [
         "string"
@@ -39,6 +51,7 @@
         "const:\"drifted\"",
         "const:\"failed\"",
         "const:\"kept\"",
+        "const:\"not-granted\"",
         "const:\"observed\"",
         "const:\"refused\"",
         "const:\"restarted\"",
@@ -68,6 +81,7 @@
     "\"drifted\"",
     "\"failed\"",
     "\"kept\"",
+    "\"not-granted\"",
     "\"observed\"",
     "\"refused\"",
     "\"restarted\"",

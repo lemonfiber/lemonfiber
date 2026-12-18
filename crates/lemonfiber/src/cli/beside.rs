@@ -52,13 +52,20 @@ pub enum CleanupCommand {
 /// What to do with the metrics pipeline.
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum MetricsCommand {
-    /// Show where the metrics pipeline stands: each service scraped or unmonitored, whether
-    /// it answered its last scrape, each series it declares that is missing, the days kept,
-    /// the bytes held and the projected growth.
+    /// Show where the metrics pipeline stands: its proof, each service scraped or
+    /// unmonitored, whether it answered its last scrape, each series it declares that is
+    /// missing, each dashboard with each panel that draws nothing and whether it was changed
+    /// by hand, the renderer, the days kept, the bytes held and the projected growth.
     Show,
     /// Scrape every exporter the stack declares every 30 seconds for as long as it runs,
     /// keeping what it reads; what `hosting install metrics` keeps running.
     Scrape,
+    /// Write every dashboard again from the stack's definition, putting back what was
+    /// changed by hand, hand them to the renderer, and prove the pipeline.
+    Regenerate,
+    /// Prove the pipeline: every service answering, every series it declares held, every
+    /// panel drawing something and the renderer holding the dashboards generated.
+    Prove,
 }
 
 /// What to do with playback statistics.

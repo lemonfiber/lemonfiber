@@ -53,6 +53,12 @@ pub struct Serve {
     pub alias: String,
     /// Each name it resolves to the machine lemonfiber runs on, where a stand-in answers.
     pub reaching: Vec<String>,
+    /// Each port a container running inside its network namespace answers on, published
+    /// on the loopback interface at a port the engine chooses.
+    pub holds: Vec<u16>,
+    /// Whether, served beside another, it runs inside that one's network namespace with
+    /// none of its own, its ports published by that one.
+    pub inside: bool,
 }
 
 /// What lemonfiber answers itself while it serves, at a port on its own machine that the

@@ -46,6 +46,17 @@
       }
     },
     {
+      "name": "declined",
+      "type": {
+        "default": [],
+        "description": "Every credential of another service a plugin's reading names that the operator\ndeclines, as `setting@plugin`, exactly as the reading lists it: it does not cross,\nand the install or update goes on without it.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    {
       "name": "inputs",
       "type": {
         "default": [],
@@ -59,7 +70,8 @@
   ],
   "consent": [
     "offer",
-    "approved"
+    "approved",
+    "declined"
   ],
   "rehearsal": true
 }

@@ -3,7 +3,8 @@ resolver = "2"
 members = ["crates/*"]
 # The fuzz harness is its own workspace: it builds on nightly with a sanitizer
 # and must not inherit the lints below, since reaching a panic is its purpose.
-exclude = ["fuzz"]
+# The vendored parser is a copy of a published crate, held to its own source.
+exclude = ["fuzz", "vendor/promql-parser"]
 
 [workspace.package]
 version = "0.19.2"
@@ -89,6 +90,7 @@ serde = { version = "1", features = ["derive"] }
 # String, not a Result — so there is no error to invent for inputs that cannot
 # fail to encode. Already in the tree via reqwest's url dependency.
 form_urlencoded = "1"
+percent-encoding = "2"
 # Reading the host a request names the way the transport will, so the name checked is
 # the name connected as, and building a recipe call's address from its destination's
 # scheme, host and port with the path set on it, so no path can be read as a host.
@@ -130,6 +132,8 @@ regex-syntax = { version = "0.8", default-features = false, features = ["std", "
 # The base64 a PEM key, a registry's signature and the companion certificate are carried in. The 0.23
 # line is the one reqwest uses.
 base64 = "0.23"
+# PromQL read into its syntax tree, for the metrics store's own evaluator to answer.
+promql-parser = { version = "0.11.2", default-features = false }
 # Encrypting what the store keeps at rest.
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 crc32fast = "1"
@@ -268,3 +272,8 @@ inherits = "release"
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+# promql-parser with its grammar crates on 0.15 and without chrono; what differs from
+# the published crate, and why, is in vendor/promql-parser/README.md.
+[patch.crates-io]
+promql-parser = { path = "vendor/promql-parser" }

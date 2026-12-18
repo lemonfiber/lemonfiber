@@ -119,6 +119,7 @@ fn what_a_pass_told_the_curator_is_read_back_from_each_operation_it_asked() {
             field: "category".to_owned(),
             value: "books".to_owned(),
         },
+        completed: None,
     };
     let sent = vec![
         posted(pulling("aggregators"), &serde_json::json!({})),
@@ -186,6 +187,7 @@ fn a_held_client_is_answered_as_the_contract_carries_it() {
             field: "category".to_owned(),
             value: "books".to_owned(),
         }),
+        completed: None,
     }]);
 
     assert!(

@@ -121,6 +121,7 @@ async fn a_client_the_operator_added_or_lemonfiber_adopted_is_never_taken_back()
         host: host.to_owned(),
         port: 8080,
         category: None,
+        completed: None,
     };
     let curator = Receiving::with_clients(
         Mode::Normal,
@@ -179,6 +180,7 @@ async fn a_client_the_operator_pointed_elsewhere_or_removed_is_let_go_of_untouch
             host: "a-seedbox".to_owned(),
             port: 8080,
             category: None,
+            completed: None,
         }],
     );
     let removed = Receiving::with(Mode::Normal, Vec::new());
@@ -222,6 +224,7 @@ async fn a_curator_that_cannot_or_will_not_let_a_client_go_keeps_it_and_says_so(
             host: "qbittorrent".to_owned(),
             port: 8080,
             category: None,
+            completed: None,
         }]
     };
 

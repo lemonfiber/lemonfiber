@@ -38,6 +38,7 @@ async fn a_client_already_at_lemonfibers_value_is_recorded_as_the_baseline_too()
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         }),
+        completed: None,
     }];
     let (states, baseline) = seed_clients_recording(
         Receiving::with_clients(Mode::Normal, existing),
@@ -65,6 +66,7 @@ async fn an_operators_re_filed_client_is_not_recorded_as_the_baseline() {
             field: "tvCategory".to_owned(),
             value: "my-own-tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut journal = Journal::new();
     let mut expected = Baseline::new();

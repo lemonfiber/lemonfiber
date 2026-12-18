@@ -58,6 +58,10 @@ pub struct Category {
     pub value: String,
 }
 
+/// The minor of `library.curate@1` from which a download client carries the folder its
+/// category's completed downloads land in.
+pub const COMPLETED_FROM: u32 = 10;
+
 /// A download client, as one service needs to be told about another.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -76,6 +80,11 @@ pub struct DownloadClient {
     pub credential: Credential,
     /// The category the requesting application files its downloads under.
     pub category: Category,
+    /// The folder the category's completed downloads land in, from [`COMPLETED_FROM`],
+    /// handed only to a curator declaring it; none where it is not handed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<COMPLETED_FROM>)]
+    pub completed: Option<String>,
 }
 
 /// A download client a service already holds, with the identifier it gave it.
@@ -99,6 +108,11 @@ pub struct RegisteredClient {
     /// one — read back so an operator's change to it can be seen and preserved
     /// rather than reverted. Absent where the service names no category field.
     pub category: Option<Category>,
+    /// The folder the client's completed downloads are read from, from
+    /// [`COMPLETED_FROM`]; none where the service holds none or does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<COMPLETED_FROM>)]
+    pub completed: Option<String>,
 }
 
 /// How a download client the service holds answered its reachability test —

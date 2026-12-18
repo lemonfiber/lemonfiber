@@ -140,6 +140,7 @@ families! {
     key => "KEY": "keys another program reaches the stack with",
     library => "LIBRARY": "what the media server holds",
     life => "LIFE": "starting and stopping",
+    metrics => "METRICS": "the metrics the stack's exporters are scraped for, and their dashboards",
     migrate => "MIGRATE": "taking over a setup already here",
     notify => "NOTIFY": "where alerts are delivered",
     pair => "PAIR": "pairing a phone with the stack",

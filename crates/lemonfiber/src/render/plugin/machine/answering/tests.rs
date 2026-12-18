@@ -284,6 +284,7 @@ fn each_grant_names_its_credential_whose_it_is_and_what_it_is_for_and_how_to_app
         credential: "SONARR_API_KEY".to_owned(),
         of: "sonarr".to_owned(),
         serves: "media.serve".to_owned(),
+        asks: None,
         at: None,
     }];
 
@@ -294,7 +295,8 @@ fn each_grant_names_its_credential_whose_it_is_and_what_it_is_for_and_how_to_app
     assert!(asked.contains("would be granted"), "{asked}");
     assert!(
         asked.contains(
-            "SONARR_API_KEY, sonarr's, for media.serve — approve with --approve SONARR_API_KEY@comics"
+            "SONARR_API_KEY, sonarr's, for media.serve — approve with --approve \
+             SONARR_API_KEY@comics, or decline with --decline SONARR_API_KEY@comics"
         ),
         "{asked}"
     );
@@ -303,6 +305,40 @@ fn each_grant_names_its_credential_whose_it_is_and_what_it_is_for_and_how_to_app
         "{given}"
     );
     assert!(granting(&would, false).text().is_empty());
+}
+
+/// **A credential an ask carries names the service asking, and a declined one its cure.**
+/// The grant names the plugin's service that asks and what it asks for; once acted on,
+/// each declined credential is listed apart with the command that grants it later.
+#[test]
+fn a_grant_an_ask_carries_names_the_asker_and_one_declined_names_its_grant() {
+    let carried = lemonfiber_core::plugin::Grant {
+        credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
+        of: "sonarr".to_owned(),
+        serves: "library.curate".to_owned(),
+        asks: Some("finder".to_owned()),
+        at: None,
+    };
+    let mut would = super::super::tests::recorded("comics", None);
+    would.granted = vec![carried.clone()];
+
+    let asked = granting(&would, false).text();
+    would.declined = std::mem::take(&mut would.granted);
+    let acted = granting(&would, true).text();
+
+    assert!(
+        asked.contains(
+            "LIBRARY_CURATE_TV_API_KEY, sonarr's, carried to finder for its ask of library.curate \
+             — approve with --approve LIBRARY_CURATE_TV_API_KEY@comics"
+        ),
+        "{asked}"
+    );
+    assert!(
+        acted.contains("The credentials it was not granted, which wait for a grant:")
+            && acted.contains("lemonfiber credentials grant comics LIBRARY_CURATE_TV_API_KEY")
+            && !acted.contains("--approve"),
+        "{acted}"
+    );
 }
 
 #[test]

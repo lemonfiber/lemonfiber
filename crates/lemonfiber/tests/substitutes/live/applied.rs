@@ -271,10 +271,7 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
 
 /// The household name the bundle's `plugin` is reached at through the proxy.
 fn hostname_of(plugin: &str) -> Option<String> {
-    let at = super::super::root().join(format!(
-        "assets/plugins/bundle/plugins/{plugin}/plugin.toml"
-    ));
-    super::super::read::<toml::Value>(&at)
+    super::super::read::<toml::Value>(&super::bundled(plugin).join("plugin.toml"))
         .ok()?
         .get("wiring")?
         .as_array()?

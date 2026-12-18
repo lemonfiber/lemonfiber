@@ -16,6 +16,7 @@ fn a_service_held_inside_the_stack_takes_no_other_network_namespace() {
         fenced: true,
         internal: true,
         egress_for: Some("qbittorrent".to_owned()),
+        fronted: false,
     };
     let mut held = plain(&none);
     held.network = Some(&inside);

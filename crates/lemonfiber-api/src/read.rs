@@ -41,7 +41,10 @@ use lemonfiber_error::{Code, Problem};
 use crate::admission::{Caller, RETRY_AFTER};
 use crate::entitled::{may, Door};
 use crate::guard::Arrived;
-use crate::read::table::{named, wanted, Wanted, OFFERED, TITLE};
+use crate::read::table::{named, wanted, Wanted, METRICS_DASHBOARD, OFFERED, TITLE};
+
+/// The reads whose path names what they read, each routed apart to take it.
+const NAMED_IN_THE_PATH: [&str; 2] = [TITLE, METRICS_DASHBOARD];
 use crate::refusal::{Refusal, UNRENDERED};
 use crate::router::Serving;
 use crate::routing::Serves;
@@ -61,7 +64,7 @@ const FAILED: StatusCode = StatusCode::INTERNAL_SERVER_ERROR;
 pub fn routes() -> Serves<Serving> {
     OFFERED
         .iter()
-        .filter(|read| **read != TITLE)
+        .filter(|read| !NAMED_IN_THE_PATH.contains(read))
         .fold(Serves::new(), |serves, &read| {
             serves.get(
                 read,
@@ -76,6 +79,11 @@ pub fn routes() -> Serves<Serving> {
             )
         })
         .get(TITLE, title, &published::answering(TITLE))
+        .get(
+            METRICS_DASHBOARD,
+            dashboard,
+            &published::answering(METRICS_DASHBOARD),
+        )
         .merge(logs::routes())
         .merge(bundle::routes())
         .merge(pictures::routes())
@@ -95,6 +103,25 @@ async fn title(
                 ..given
             };
             answering(&serving, &caller, TITLE, given, None).await
+        }
+        Err(problem) => went_wrong(&problem),
+    }
+}
+
+/// One dashboard, named in the path, carried out as every other read is.
+async fn dashboard(
+    State(serving): State<Serving>,
+    caller: Caller,
+    Path(name): Path<String>,
+    RawQuery(query): RawQuery,
+) -> Response {
+    match wanted(METRICS_DASHBOARD, query.as_deref()) {
+        Ok(given) => {
+            let given = Wanted {
+                dashboard: Some(name),
+                ..given
+            };
+            answering(&serving, &caller, METRICS_DASHBOARD, given, None).await
         }
         Err(problem) => went_wrong(&problem),
     }

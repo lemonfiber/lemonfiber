@@ -187,7 +187,7 @@
   "PLUGIN-47": {
     "name": "NO_GRANT",
     "status": 404,
-    "description": "Raised when a grant asked to be revoked is not one the plugin holds."
+    "description": "Raised when a grant asked to be revoked is not one the plugin holds, or one asked to be given is not one it waits for."
   },
   "PLUGIN-48": {
     "name": "EARLIER_TAKEN",

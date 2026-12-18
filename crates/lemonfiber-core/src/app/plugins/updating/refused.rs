@@ -51,3 +51,36 @@ pub(super) fn stuck(was: &Installed) -> Problem {
     )
     .in_state(State::Guided)
 }
+
+/// The version of `plugin` the record holds now, which an update replaces.
+///
+/// # Errors
+///
+/// Where the record holds no plugin by that name, so there is nothing to update.
+pub(super) fn installed_as(
+    held: &crate::plugin::Register,
+    plugin: &str,
+) -> Result<Installed, Box<Problem>> {
+    held.installed()
+        .iter()
+        .find(|one| one.plugin == plugin)
+        .cloned()
+        .ok_or_else(|| Box::new(not_installed(plugin)))
+}
+
+/// Refuse the new version anything another plugin or this machine already holds.
+///
+/// `others` is every installed plugin but the version being replaced, so an update is
+/// never held to what it replaces.
+pub(super) fn unheld(
+    ctx: &crate::app::Ctx,
+    stack_manifest: &lemonfiber_manifest::Manifest,
+    would: &Installed,
+    others: &[Installed],
+    served: &[crate::ports::service::Route],
+) -> Result<(), Box<Problem>> {
+    super::super::colliding::apart(would, others)?;
+    super::super::forming::declared(would, stack_manifest)?;
+    super::super::pinning::as_trusted(would, crate::plugin::first_party::EMBEDDED)?;
+    super::super::occupied::unoccupied(ctx, would, others, served)
+}

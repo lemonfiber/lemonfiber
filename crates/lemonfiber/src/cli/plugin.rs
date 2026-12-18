@@ -64,8 +64,10 @@ pub enum PluginCommand {
     /// account of it, writes nothing, and prints a name for that offer; answering with
     /// that name is the yes. The source is read again first, and an answer given for a
     /// different reading is refused, naming what moved. Every value a recipe would send
-    /// to another host, and the egress guard's shape a service would take, is listed,
-    /// and each is approved as itself with `--approve`.
+    /// to another host, the egress guard's shape a service would take, and every
+    /// credential of another service a third-party plugin's secrets or asks would carry,
+    /// is listed, and each is approved as itself with `--approve`; each credential may be
+    /// declined with `--decline` instead.
     /// `--dry-run` answers an offer the same way and writes nothing either.
     Install {
         /// The plugin's source: its name in the catalogue, its directory, the
@@ -75,10 +77,16 @@ pub enum PluginCommand {
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
-        /// A value a recipe would send elsewhere, or the egress guard's shape a service
-        /// would take, approved as itself, as the reading lists it. Once for each.
+        /// A value a recipe would send elsewhere, the egress guard's shape a service would
+        /// take, or another service's credential the plugin would be granted, approved as
+        /// itself, as the reading lists it. Once for each.
         #[arg(long = "approve", value_name = "VALUE@DESTINATION")]
         approved: Vec<String>,
+        /// Another service's credential the reading names, declined as itself, written
+        /// `<setting>@<plugin>`: it does not cross, the act goes on without it, and it
+        /// waits on `lemonfiber credentials` for a grant. Once for each.
+        #[arg(long = "decline", value_name = "SETTING@PLUGIN")]
+        declined: Vec<String>,
         /// A value a recipe asks for, written as its name, `=`, and the value. Once for
         /// each. At a terminal, a value a recipe asks for and was not given here is asked
         /// for, a secret without it showing as it is typed.
@@ -214,10 +222,16 @@ pub enum PluginCommand {
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
-        /// A value a recipe would send elsewhere, or the egress guard's shape a service
-        /// would take, approved as itself, as the reading lists it. Once for each.
+        /// A value a recipe would send elsewhere, the egress guard's shape a service would
+        /// take, or another service's credential the plugin would be granted, approved as
+        /// itself, as the reading lists it. Once for each.
         #[arg(long = "approve", value_name = "VALUE@DESTINATION")]
         approved: Vec<String>,
+        /// Another service's credential the reading names, declined as itself, written
+        /// `<setting>@<plugin>`: it does not cross, the act goes on without it, and it
+        /// waits on `lemonfiber credentials` for a grant. Once for each.
+        #[arg(long = "decline", value_name = "SETTING@PLUGIN")]
+        declined: Vec<String>,
         /// A value a recipe asks for, written as its name, `=`, and the value. Once for
         /// each. At a terminal, a value a recipe asks for and was not given here is asked
         /// for, a secret without it showing as it is typed.

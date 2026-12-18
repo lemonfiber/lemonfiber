@@ -4649,9 +4649,92 @@
           }
         ]
       },
+      "CredentialGiven": {
+        "description": "What granting one credential waiting for a grant came to, or would come to.",
+        "properties": {
+          "agreement": {
+            "description": "The name this reading goes by, which the grant takes as its yes.",
+            "type": "string"
+          },
+          "given": {
+            "description": "Whether the grant was given, rather than read or rehearsed.",
+            "type": "boolean"
+          },
+          "grant": {
+            "$ref": "#/components/schemas/CredentialGranted",
+            "description": "The grant it gives."
+          },
+          "restarts": {
+            "description": "The plugin's services that read the credential, restarted once it is handed over.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unrestarted": {
+            "description": "Why its services did not restart, where they did not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "grant",
+          "restarts",
+          "agreement",
+          "given"
+        ],
+        "type": "object"
+      },
+      "CredentialGrantEnded": {
+        "description": "A grant that ended, with what the plugin may still hold of it.\n\nlemonfiber writes the plugin's entries again without the credential, and cannot take\nback a copy the plugin's service already keeps in its own database or configuration;\nreplacing the credential is what does.",
+        "properties": {
+          "grant": {
+            "$ref": "#/components/schemas/CredentialGranted",
+            "description": "The grant it was."
+          },
+          "held": {
+            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "type": "boolean"
+          },
+          "rotate": {
+            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant",
+          "held",
+          "rotate"
+        ],
+        "type": "object"
+      },
+      "CredentialGrantState": {
+        "description": "Whether a credential of another service crosses to a third-party plugin.",
+        "oneOf": [
+          {
+            "const": "granted",
+            "description": "The operator granted it, and it crosses.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "An ask or a secret of the plugin would carry it, and no grant lets it cross: it was\ndeclined, or the service whose credential it is came to be reached after the\nplugin's install or replaced the one its grant was given for.",
+            "type": "string"
+          }
+        ]
+      },
       "CredentialGranted": {
         "description": "A credential of another service granted to a third-party plugin, named by the setting it\nis held under and never by its value.",
         "properties": {
+          "asks": {
+            "description": "The plugin's service whose ask a connection carries it for; absent on a grant a\nsecret asks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "at": {
             "anyOf": [
               {
@@ -4668,7 +4751,7 @@
             "type": "string"
           },
           "for": {
-            "description": "The capability of the plugin's own it was granted to fill.",
+            "description": "The capability of the plugin's own it was granted to fill, or the capability the\nplugin's service asks for.",
             "type": "string"
           },
           "of": {
@@ -4678,13 +4761,18 @@
           "plugin": {
             "description": "The plugin it is granted to.",
             "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CredentialGrantState",
+            "description": "Whether it is granted, or waits for the operator to grant it."
           }
         },
         "required": [
           "plugin",
           "credential",
           "of",
-          "for"
+          "for",
+          "state"
         ],
         "type": "object"
       },
@@ -4817,12 +4905,20 @@
             "$ref": "#/components/schemas/CredentialGranted",
             "description": "The grant it ends."
           },
+          "held": {
+            "description": "Whether the plugin may still hold the credential, which it always may.",
+            "type": "boolean"
+          },
           "restarts": {
             "description": "The plugin's services that read the credential, restarted once it is withdrawn.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "rotate": {
+            "description": "The command that replaces the credential, taking back any copy the plugin kept.",
+            "type": "string"
           },
           "unrestarted": {
             "description": "Why its services did not restart, where they did not.",
@@ -4836,7 +4932,9 @@
           "grant",
           "restarts",
           "agreement",
-          "ended"
+          "ended",
+          "held",
+          "rotate"
         ],
         "type": "object"
       },
@@ -9061,8 +9159,19 @@
       "Inventory": {
         "description": "The whole answer to a question about credentials.\n\nEvery ask answers with the inventory as it now stands, and adds what became of\nwhatever else was asked for. An operator who has just rotated something wants to\nsee the inventory that rotation produced, not a receipt they have to go and check\nagainst one.",
         "properties": {
+          "granted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CredentialGiven"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What became of granting a credential waiting for a grant, where one was asked for."
+          },
           "grants": {
-            "description": "Every credential granted to a third-party plugin.",
+            "description": "Every credential granted to a third-party plugin, then every one waiting for a\ngrant.",
             "items": {
               "$ref": "#/components/schemas/CredentialGranted"
             },
@@ -11100,6 +11209,150 @@
         ],
         "type": "object"
       },
+      "MetricsDashboard": {
+        "description": "One dashboard, its panels drawn over a range for the web surface.",
+        "properties": {
+          "name": {
+            "description": "What it is named by.",
+            "type": "string"
+          },
+          "panels": {
+            "description": "Its panels, in order.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsPanel"
+            },
+            "type": "array"
+          },
+          "range": {
+            "description": "The whole seconds it is drawn over, ending now.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "step": {
+            "description": "The whole seconds between its points.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "range",
+          "step",
+          "panels"
+        ],
+        "type": "object"
+      },
+      "MetricsDashboardStanding": {
+        "description": "One dashboard generated from the stack, as it stands.",
+        "properties": {
+          "drifted": {
+            "description": "Whether its file was changed by hand, or is gone, since it was last written.",
+            "type": "boolean"
+          },
+          "empty": {
+            "description": "Each of its panels that draws nothing from the store, by its title.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "What it is named by.",
+            "type": "string"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "drifted"
+        ],
+        "type": "object"
+      },
+      "MetricsPanel": {
+        "description": "One panel of a dashboard, drawn.",
+        "properties": {
+          "query": {
+            "description": "The query it draws.",
+            "type": "string"
+          },
+          "series": {
+            "description": "Each series it draws.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsSeries"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "What it is titled.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it draws nothing, where its query was refused.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "query",
+          "series"
+        ],
+        "type": "object"
+      },
+      "MetricsPoint": {
+        "description": "One point of a series.",
+        "properties": {
+          "at": {
+            "description": "When, in whole Unix seconds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Its value, always finite.",
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "value"
+        ],
+        "type": "object"
+      },
+      "MetricsRenderer": {
+        "description": "The renderer settled in the stack.",
+        "properties": {
+          "drifted": {
+            "description": "Each dashboard it held outside the generated ones, changed from them, or did not hold,\nas its last proof found, by its name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The plugin filling `metrics.render`, by its id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
+      },
       "MetricsReport": {
         "description": "Where the metrics pipeline stands, and what a metrics command did with it.",
         "properties": {
@@ -11108,6 +11361,13 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "dashboards": {
+            "description": "Each dashboard generated from the stack.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsDashboardStanding"
+            },
+            "type": "array"
           },
           "hosted": {
             "description": "Whether this machine runs the scraper.",
@@ -11125,9 +11385,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "proof": {
+            "$ref": "#/components/schemas/Proof",
+            "description": "Whether the pipeline works, as its last proof found."
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal: a scrape asked for scrapes nothing.",
             "type": "boolean"
+          },
+          "renderer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MetricsRenderer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The renderer, where one is settled."
           },
           "state": {
             "$ref": "#/components/schemas/MetricsState",
@@ -11143,12 +11418,38 @@
         },
         "required": [
           "state",
+          "proof",
           "hosted",
           "targets",
+          "dashboards",
           "keep_days",
           "bytes",
           "projected_bytes",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "MetricsSeries": {
+        "description": "One series a panel draws.",
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its labels.",
+            "type": "object"
+          },
+          "points": {
+            "description": "Its points, oldest first; a value that is not a finite number is not drawn.",
+            "items": {
+              "$ref": "#/components/schemas/MetricsPoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "labels",
+          "points"
         ],
         "type": "object"
       },
@@ -14622,6 +14923,13 @@
         "additionalProperties": false,
         "description": "A credential of another service the operator granted a third-party plugin, named by\nthe setting it is held under and never by its value.",
         "properties": {
+          "asks": {
+            "description": "The plugin's service whose ask a connection carries the credential for; absent on\na grant a secret asks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "at": {
             "anyOf": [
               {
@@ -14638,7 +14946,7 @@
             "type": "string"
           },
           "for": {
-            "description": "The capability of the plugin's own it was granted to fill.",
+            "description": "The capability of the plugin's own it was granted to fill, or on a grant an ask\ncarries, the capability the plugin's service asks for.",
             "type": "string"
           },
           "of": {
@@ -14657,15 +14965,22 @@
         "description": "One credential that would cross to a plugin, as the reading states it.",
         "properties": {
           "approval": {
-            "description": "What approving it is written as, apart from the offer.",
+            "description": "What approving it, or declining it, is written as, apart from the offer.",
             "type": "string"
+          },
+          "asks": {
+            "description": "The plugin's service whose ask a connection would carry it for; absent on a grant\na secret asks.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "credential": {
             "description": "The setting the credential is held under, as the credentials read names it.",
             "type": "string"
           },
           "for": {
-            "description": "The capability of the plugin's own it would be granted to fill.",
+            "description": "The capability of the plugin's own it would be granted to fill, or the capability\nthe plugin's service asks for.",
             "type": "string"
           },
           "of": {
@@ -14720,6 +15035,13 @@
             "description": "Every ask of the stack's the install leaves contested that is not contested\nnow, as it would then stand.\n\nA plugin's service that claims what the stack asks for is a candidate like any\nother, so installing it leaves the ask refused until somebody chooses — which is\na change to what the stack does, and stated with the rest before it happens.",
             "items": {
               "$ref": "#/components/schemas/WiringContest"
+            },
+            "type": "array"
+          },
+          "ended": {
+            "description": "Every grant the act ended, or would end: of an update, one for what the new version\nno longer asks or the operator declined; of either, one of any plugin whose service\nis gone or passed over once it is made. Each says the plugin may still hold the\ncredential.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialGrantEnded"
             },
             "type": "array"
           },
@@ -14851,6 +15173,13 @@
               "upstream": ""
             },
             "description": "What the plugin declared about itself: where it is published, whether it was\nreviewed, what it claims, what it may change, where it may reach and what it\nwill hold."
+          },
+          "declined": {
+            "description": "Each credential of another service the operator declined to grant it, which waits\non the credentials read until it is granted.",
+            "items": {
+              "$ref": "#/components/schemas/PluginGrant"
+            },
+            "type": "array"
           },
           "description": {
             "default": null,
@@ -15768,6 +16097,13 @@
       "PluginRemoval": {
         "description": "What taking a plugin off the machine came to, or would come to.",
         "properties": {
+          "ended": {
+            "description": "Every grant the removal ends, or would end: the plugin's own, and each another\nplugin holds of a credential of one of its services; each says the plugin may still\nhold the credential.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialGrantEnded"
+            },
+            "type": "array"
+          },
           "interrupts": {
             "description": "Every service that stops when it goes, named before any of them does.\n\nBy service rather than by plugin, because a service is what an operator notices\nstopping: a plugin that brought two containers takes two things away, and the\nplugin's name alone would not say which of the addresses they use goes quiet.\nNone of them comes back — a removal is not a restart — which is why this is\nstated before the run rather than discovered after it.",
             "items": {
@@ -20337,6 +20673,29 @@
             "type": "object"
           },
           {
+            "description": "A third-party plugin's service asks for what another service fills, and the\nconnection would carry that service's credential, which the operator has not\ngranted the plugin: declined, or never asked of them because the filler came after\nthe plugin's install or replaced the one its grant was given for.\n\nSettled, because no run changes it: the operator's grant does.",
+            "properties": {
+              "credential": {
+                "description": "The setting the credential is held under, never its value.",
+                "type": "string"
+              },
+              "cure": {
+                "description": "The command that grants it.",
+                "type": "string"
+              },
+              "state": {
+                "const": "not-granted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "credential",
+              "cure"
+            ],
+            "type": "object"
+          },
+          {
             "description": "Prerequisite unavailable; a later run will complete it.",
             "properties": {
               "reason": {
@@ -20951,7 +21310,7 @@
       },
       "ServiceNetwork": {
         "additionalProperties": false,
-        "description": "The network a service runs inside instead of its own, its filler's or a fence's, or the\nsibling it carries out of the machine.",
+        "description": "The network a service runs inside instead of its own, its filler's, a fence's or the\negress guard's it fronts, or the sibling it carries out of the machine.",
         "properties": {
           "egress_for": {
             "description": "The service of its own plugin it carries out of the machine, holding nothing, where\nit is that service's egress.",
@@ -20962,6 +21321,10 @@
           },
           "fenced": {
             "description": "Whether it fetches whatever address it is handed, and so runs inside a fence that\nrefuses every private address.",
+            "type": "boolean"
+          },
+          "fronted": {
+            "description": "Whether it runs inside the network of the egress guard it fronts, with none of its\nown.",
             "type": "boolean"
           },
           "internal": {
@@ -23670,6 +24033,13 @@
           "applied": {
             "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
             "type": "boolean"
+          },
+          "ended": {
+            "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
+            "items": {
+              "$ref": "#/components/schemas/CredentialGrantEnded"
+            },
+            "type": "array"
           },
           "guards": {
             "description": "Each of lemonfiber's own guards this act moved onto its plugin after its own\nchange, or on a reading would move, for good and with no yes of its own; one it\ncould not move stays on offer and says why.",
@@ -28880,6 +29250,9 @@
             "$ref": "#/components/schemas/kind-metrics"
           },
           {
+            "$ref": "#/components/schemas/kind-metrics-dashboard"
+          },
+          {
             "$ref": "#/components/schemas/kind-migration"
           },
           {
@@ -31329,6 +31702,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/MetricsReport",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-metrics-dashboard": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/MetricsDashboard",
             "description": "The payload."
           },
           "host": {
@@ -35388,6 +35801,77 @@
         }
       }
     },
+    "/api/actions/credentials-grant": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "credential": {
+                    "default": null,
+                    "description": "The credential a grant to a third-party plugin is of, by the setting the\ncredentials read lists it under.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "plugin": {
+                    "default": null,
+                    "description": "The plugin an update or a removal acts on, by the id the record of what is\ninstalled lists it under.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/credentials-revoke": {
       "post": {
         "requestBody": {
@@ -36562,6 +37046,98 @@
         }
       }
     },
+    "/api/actions/metrics-prove": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/metrics-regenerate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
     "/api/actions/migrate-adopt": {
       "post": {
         "requestBody": {
@@ -37006,6 +37582,14 @@
                     },
                     "type": "array"
                   },
+                  "declined": {
+                    "default": [],
+                    "description": "Every credential of another service a plugin's reading names that the operator\ndeclines, as `setting@plugin`, exactly as the reading lists it: it does not cross,\nand the install or update goes on without it.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "inputs": {
                     "default": [],
                     "description": "Every value the operator supplies for an input a recipe asks for, as `name=value`.\nWhat follows the `=` may be a secret, and is never repeated back.",
@@ -37301,6 +37885,14 @@
                   "approved": {
                     "default": [],
                     "description": "Every value a recipe would carry elsewhere that is approved, as `value@destination`,\nevery privileged shape, as `shape@service`, and every credential granted to a\nplugin, as `setting@plugin`, exactly as the reading lists them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "declined": {
+                    "default": [],
+                    "description": "Every credential of another service a plugin's reading names that the operator\ndeclines, as `setting@plugin`, exactly as the reading lists it: it does not cross,\nand the install or update goes on without it.",
                     "items": {
                       "type": "string"
                     },
@@ -41149,6 +41741,9 @@
                       "$ref": "#/components/schemas/kind-logs-exported"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-metrics"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-notify-mine"
                     },
                     {
@@ -41354,6 +41949,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-logs-exported"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-metrics"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -41563,6 +42161,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-logs-exported"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-metrics"
                     },
                     {
                       "$ref": "#/components/schemas/kind-notify-mine"
@@ -41919,6 +42520,193 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-metrics"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/dashboards/{name}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-metrics"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/label/{name}/values": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/labels": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/query": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/query_range": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/series": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
                 }
               }
             },

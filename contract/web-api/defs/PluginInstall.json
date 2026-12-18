@@ -42,6 +42,13 @@
         "$ref": "WiringContest.json"
       }
     },
+    "ended": {
+      "description": "Every grant the act ended, or would end: of an update, one for what the new version\nno longer asks or the operator declined; of either, one of any plugin whose service\nis gone or passed over once it is made. Each says the plugin may still hold the\ncredential.",
+      "type": "array",
+      "items": {
+        "$ref": "CredentialGrantEnded.json"
+      }
+    },
     "granting": {
       "description": "Every credential of another service that would cross to the plugin, each approved\napart from the offer as its `approval` names it.",
       "type": "array",

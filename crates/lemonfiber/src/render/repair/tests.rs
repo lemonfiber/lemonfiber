@@ -334,6 +334,7 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
                 credential: "SONARR_API_KEY".to_owned(),
                 of: "sonarr".to_owned(),
                 serves: "media.serve".to_owned(),
+                asks: None,
                 at: Some(Instant::from_seconds(1)),
             },
             give,
@@ -352,6 +353,12 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
     );
     assert!(
         said.contains("komga's grant of SONARR_API_KEY ended, as it was"),
+        "{said}"
+    );
+    assert!(
+        said.contains(
+            "komga may still hold it, and lemonfiber credentials --rotate SONARR_API_KEY"
+        ),
         "{said}"
     );
 }

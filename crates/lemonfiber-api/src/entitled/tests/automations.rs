@@ -20,6 +20,10 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
         Command::Automations(Automating::PlaybackStats(PlaybackStatsAction::Show)),
         Command::Automations(Automating::Cleanup(CleanupAction::Show)),
         Command::Automations(Automating::Metrics(MetricsAction::Show)),
+        Command::Automations(Automating::Metrics(MetricsAction::Dashboard {
+            name: "stack".to_owned(),
+            range: None,
+        })),
     ];
     let acts = [
         Command::Automations(Automating::CrossSeed(CrossSeedAction::Search)),
@@ -40,6 +44,8 @@ fn the_automations_beside_the_stack_are_the_operators_alone() {
         })),
         Command::Automations(Automating::Cleanup(CleanupAction::Prove)),
         Command::Automations(Automating::Metrics(MetricsAction::Scrape)),
+        Command::Automations(Automating::Metrics(MetricsAction::Regenerate)),
+        Command::Automations(Automating::Metrics(MetricsAction::Prove)),
     ];
     for read in &reads {
         for caller in [Caller::Operator, key(Scope::Read), key(Scope::Act)] {

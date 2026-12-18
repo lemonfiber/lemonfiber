@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One dashboard generated from the stack, as it stands.",
+  "type": "object",
+  "properties": {
+    "drifted": {
+      "description": "Whether its file was changed by hand, or is gone, since it was last written.",
+      "type": "boolean"
+    },
+    "empty": {
+      "description": "Each of its panels that draws nothing from the store, by its title.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "name": {
+      "description": "What it is named by.",
+      "type": "string"
+    },
+    "title": {
+      "description": "What it is titled.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "title",
+    "drifted"
+  ]
+}
