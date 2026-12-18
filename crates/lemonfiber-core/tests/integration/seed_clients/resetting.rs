@@ -23,6 +23,7 @@ async fn a_reset_reverts_a_drifted_category_to_lemonfibers() {
                 field: "tvCategory".to_owned(),
                 value: "my-own-tv".to_owned(),
             }),
+            completed: None,
         }],
     );
     let mut journal = Journal::new();
@@ -74,6 +75,7 @@ async fn a_reset_a_service_refuses_is_reported_as_failed_not_recorded() {
                 field: "tvCategory".to_owned(),
                 value: "my-own-tv".to_owned(),
             }),
+            completed: None,
         }],
     );
     let mut journal = Journal::new();
@@ -165,6 +167,7 @@ async fn a_categoryless_client_lemonfiber_never_wrote_is_left_and_not_recorded()
         host: "sabnzbd".to_owned(),
         port: 8080,
         category: None,
+        completed: None,
     }];
     let (states, baseline) = seed_clients_recording(
         Receiving::with_clients(Mode::Normal, existing),

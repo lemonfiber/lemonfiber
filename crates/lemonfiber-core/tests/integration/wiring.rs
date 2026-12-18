@@ -43,6 +43,7 @@ fn want() -> DownloadClient {
             field: "tvCategory".to_owned(),
             value: OURS.to_owned(),
         },
+        completed: None,
     }
 }
 
@@ -79,6 +80,7 @@ fn holding(category: Option<&str>) -> Answer {
             field: "tvCategory".to_owned(),
             value: value.to_owned(),
         }),
+        completed: None,
     }])
 }
 

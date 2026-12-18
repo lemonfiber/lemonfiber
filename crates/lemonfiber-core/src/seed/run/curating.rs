@@ -13,7 +13,7 @@ use super::{
     SCHEMA_VERSION_FIELD,
 };
 use crate::app::targets::{spoken, Spoken};
-use crate::ports::service::{Client as _, DownloadClient, RootFolder};
+use crate::ports::service::{Client as _, DownloadClient, RootFolder, COMPLETED_FROM};
 use crate::wiring::{Filler, Fillers};
 
 /// A service that files media, as the core asks it: the service itself, and the service
@@ -45,6 +45,14 @@ impl<'a> Curator<'a> {
     /// The kind it files, where it files one.
     pub(crate) fn kind(self) -> Option<crate::ports::media::TitleKind> {
         crate::ports::media::TitleKind::of_declared(self.media_types())
+    }
+
+    /// Whether it is handed the folder its downloads complete into: where the service asked
+    /// for it declares `library.curate` at the minor that carries one.
+    pub(crate) fn takes_completed(self) -> bool {
+        self.answering
+            .declares(curate::CAPABILITY, curate::MAJOR)
+            .is_some_and(|minor| minor >= COMPLETED_FROM)
     }
 
     /// The curator over `library.curate`, through the service asked for it: nothing where
@@ -295,7 +303,8 @@ fn filled_at(curator: Curator<'_>, fillers: &Fillers) -> Vec<(String, u16)> {
 
 /// The download clients a curator is told about: each service filling one of its asks
 /// that lemonfiber connects to it as a download client, at the address that service
-/// declares, under the category the curator's first media type files as.
+/// declares, under the category the curator's first media type files as, with the folder
+/// that category completes into where the curator takes one.
 ///
 /// None where it manages no category. A filler whose credential is not in hand yet is
 /// left out rather than told about with nothing to prove itself with, and a later run
@@ -312,6 +321,9 @@ pub(super) fn wanted_clients(
     else {
         return Vec::new();
     };
+    let completed = curator
+        .takes_completed()
+        .then(|| super::completed(&category.value));
     let mut wanted = Vec::new();
     for pairing in pairings(fillers) {
         if pairing.asker != curator.named {
@@ -330,6 +342,7 @@ pub(super) fn wanted_clients(
             protocol: protocol.clone(),
             credential: credential.clone(),
             category: category.clone(),
+            completed: completed.clone(),
         });
     }
     wanted
