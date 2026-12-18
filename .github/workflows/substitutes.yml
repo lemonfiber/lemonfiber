@@ -167,32 +167,33 @@ jobs:
         env:
           LOOKER: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
           LOOKED_UP: example.com
+          ENDGROUP: '::endgroup::'
         run: |
           echo "::group::The runner's resolver"
           head -n 5 /etc/resolv.conf
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           echo "::group::What the engine said of names"
           sudo journalctl -u docker --since "-90min" --no-pager | grep -i -E 'dns|resolv|forward' | tail -n 80 || true
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           echo "::group::The engine's networks, and who is on each"
           docker network ls -q | xargs docker network inspect --format \
             '{{.Name}} {{.Id}} {{range .IPAM.Config}}{{.Subnet}} via {{.Gateway}} {{end}}internal={{.Internal}} {{json .Options}}{{range .Containers}} {{.Name}}={{.IPv4Address}}{{end}}' || true
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           echo "::group::The runner's links, addresses, routes and neighbours"
           ip -br link || true
           ip -4 -br address || true
           ip -4 route show table all || true
           ip -4 neighbour || true
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           echo "::group::What the runner forwards and masquerades"
           sysctl net.ipv4.ip_forward net.ipv4.conf.all.rp_filter || true
           sudo iptables-save -c || true
           sudo nft list ruleset || true
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           echo "::group::The runner's tracked name lookups"
           sudo cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max || true
           sudo grep 'dport=53 ' /proc/net/nf_conntrack || sudo conntrack -L -p udp --dport 53 || true
-          echo "::endgroup::"
+          echo "${ENDGROUP}"
           for container in $(docker ps -q --filter "name=-adapter-"); do
             name="$(docker inspect --format '{{.Name}}' "${container}")"
             echo "::group::${LOOKED_UP} looked up from inside ${name}"
@@ -207,5 +208,5 @@ jobs:
               done
               nslookup "${LOOKED_UP}" || true
             ' || true
-            echo "::endgroup::"
+            echo "${ENDGROUP}"
           done

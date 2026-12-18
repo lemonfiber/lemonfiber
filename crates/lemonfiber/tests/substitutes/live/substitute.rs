@@ -1,7 +1,10 @@
 //! A substitute standing in for the bundle's choice of a capability, as an operator puts
-//! one in its place: installed from what this build offers, after the plugin it stands in
-//! for where no form installed that one, chosen to fill the capability, and given the
-//! settings it is asked with.
+//! one in its place: installed from what this build offers, or from its checkout where the
+//! bundle neither ships nor offers it, after the plugin it stands in for where no form
+//! installed that one, chosen to fill the capability, and given the settings it is asked
+//! with.
+
+use std::path::PathBuf;
 
 use super::core::{strings_under, Core, Ran, WITHHELD};
 
@@ -30,6 +33,8 @@ pub struct Substitution {
     pub stands_in_for: String,
     /// Each setting it is given, as `settings set` names it, with its value.
     pub settings: Vec<(String, String)>,
+    /// The checkout it is installed from, where the bundle neither ships nor offers it.
+    pub tree: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for Substitution {
@@ -45,6 +50,7 @@ impl std::fmt::Debug for Substitution {
             .field("also", &self.also)
             .field("stands_in_for", &self.stands_in_for)
             .field("settings", &settings)
+            .field("tree", &self.tree)
             .finish()
     }
 }
@@ -75,10 +81,17 @@ impl Substitution {
     /// The first step that did not, with what was said.
     pub fn made(&self, core: &Core) -> Result<(), String> {
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
-        for plugin in [&self.stands_in_for, &self.plugin] {
+        let from = self
+            .tree
+            .as_ref()
+            .map_or_else(|| self.plugin.clone(), |tree| tree.display().to_string());
+        for (plugin, source) in [
+            (&self.stands_in_for, &self.stands_in_for),
+            (&self.plugin, &from),
+        ] {
             if !installed.contains(plugin) {
                 held(
-                    &core.approved_installs(&["plugin", "install", plugin]),
+                    &core.approved_installs(&["plugin", "install", source]),
                     &format!("installing {plugin}"),
                 )?;
             }
@@ -102,7 +115,11 @@ impl Substitution {
     ///
     /// Where none of its services provides it, or the choice does not succeed.
     fn chosen_for(&self, core: &Core, capability: &str) -> Result<(), String> {
-        let service = super::providing(&self.plugin, capability)
+        let services = self.tree.as_ref().map_or_else(
+            || super::services_of(&self.plugin),
+            |tree| super::services_in(tree),
+        );
+        let service = super::provider(&services, capability)
             .ok_or_else(|| format!("no service of {} provides {capability}", self.plugin))?;
         held(
             &core.agreed(&["wiring", "fill", capability, &service, "--reason", BECAUSE]),
