@@ -1,0 +1,17 @@
+{
+  "shapes_version": 1,
+  "shapes": [
+    {
+      "name": "egress-guard",
+      "grants": ["NET_ADMIN"],
+      "devices": ["/dev/net/tun"],
+      "grouped": false
+    },
+    {
+      "name": "render",
+      "grants": [],
+      "devices": ["/dev/dri"],
+      "grouped": true
+    }
+  ]
+}

@@ -230,6 +230,13 @@ extension-points:
     cargo run --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json.next
     mv contract/extension-points.json.next contract/extension-points.json
 
+# Rewrite the privileged shapes from the ones the manifest reads.
+shapes:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo run --quiet --example shapes -p lemonfiber-core > contract/shapes.json.next
+    mv contract/shapes.json.next contract/shapes.json
+
 # Rewrite the command reference from the declarations the binary parses with.
 reference:
     cargo run --quiet --example reference -p lemonfiber
