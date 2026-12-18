@@ -54,6 +54,17 @@ fn beside_sources(
     minor: u32,
     sources: &[(&'static str, &str)],
 ) -> crate::wiring::Fillers {
+    beside_holding(project, minor, sources, &[])
+}
+
+/// [`beside_sources`], each service of `waiting` held back as a pass holds back a service
+/// waiting for what only the operator holds.
+fn beside_holding(
+    project: &std::path::Path,
+    minor: u32,
+    sources: &[(&'static str, &str)],
+    waiting: &[&str],
+) -> crate::wiring::Fillers {
     let mut search = contracted(SEARCHING, SEARCH, "indexer.search");
     for placed in &mut search.services {
         placed.speaks = vec![format!("indexer.search@1.{minor}")];
@@ -68,7 +79,16 @@ fn beside_sources(
         .flat_map(|(plugin, _)| first_party(plugin))
         .chain(first_party(SEARCHING))
         .collect();
-    fillers_trusting(Vec::new(), &installed, project, &trusted)
+    let waiting: Vec<crate::model::Waiting> = waiting
+        .iter()
+        .map(|service| crate::model::Waiting {
+            service: (*service).to_owned(),
+            wants: Vec::new(),
+        })
+        .collect();
+    let mut services = Vec::new();
+    super::super::held_out(&mut services, &mut installed, &waiting);
+    fillers_trusting(services, &installed, project, &trusted)
 }
 
 /// What the pass came to over `http`, the search declaring `minor`, rehearsing where
@@ -338,6 +358,32 @@ async fn a_source_that_does_not_answer_leaves_the_search_as_it_is() {
         "{wirings:?}"
     );
     assert!(handed(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_source_held_back_is_asked_nothing_and_named_nowhere_until_it_is_given_what_it_waits_for()
+{
+    let project = lemonfiber_fixtures::scratch::Scratch::new("sourcing-held-back");
+    let http = answering(answered(&IndexerAdded::Added));
+    let held = beside_holding(&project, 3, &[(SOURCING, SOURCE)], &[SOURCE]);
+
+    let waiting = registered_beside(&project, &held, (http.clone(), false)).await;
+
+    assert!(waiting.is_empty(), "{waiting:?}");
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+
+    let given = registered(&project, 3, (http.clone(), false)).await;
+
+    assert!(
+        matches!(given.as_slice(), [one] if one.state == State::Wired),
+        "{given:?}"
+    );
+    assert_eq!(handed(&http).len(), 1);
+
+    let taken = registered_beside(&project, &held, (http.clone(), false)).await;
+
+    assert!(taken.is_empty(), "{taken:?}");
+    assert_eq!(handed(&http).len(), 1);
 }
 
 #[tokio::test]

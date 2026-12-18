@@ -61,7 +61,10 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 .declared
                 .secrets
                 .iter()
-                .filter(|secret| reads(&placed.fields.env, &secret.id))
+                .filter(|secret| {
+                    reads(&placed.fields.env, &secret.id)
+                        || placed.upstream.values().any(|handed| *handed == secret.id)
+                })
                 .map(|secret| Read {
                     name: super::named(&one.plugin, &secret.id),
                     why: &secret.why,
