@@ -324,6 +324,7 @@ fn running_inside_a_fillers_network_is_an_ask_of_that_capability() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     let manifest = written(&service(
         "tunnel",

@@ -190,3 +190,34 @@ fn an_egress_guard_an_adapter_fronts_is_installable() {
     let refused = uninstallable(&text);
     assert!(!names(&refused, &[".shape"]), "{refused:?}");
 }
+
+const INSIDE: &str = "network     = { fronted = true }\n";
+
+fn refused_inside(said: &[String]) -> bool {
+    names(
+        said,
+        &[
+            &format!("service {ADAPTER}.network.fronted"),
+            "network.egress-guard",
+            "egress-guard",
+        ],
+    )
+}
+
+#[test]
+fn an_egress_guard_adapter_may_run_inside_the_guard_it_fronts() {
+    let said = fronting(r#"["network.egress-guard@1"]"#, ASKED, INSIDE);
+    assert!(!refused_inside(&said), "{said:?}");
+}
+
+#[test]
+fn an_adapter_for_another_capability_may_not_run_inside_what_it_fronts() {
+    let said = fronting(r#"["media.serve@1"]"#, "", INSIDE);
+    assert!(refused_inside(&said), "{said:?}");
+}
+
+#[test]
+fn an_egress_guard_adapter_may_not_run_inside_an_upstream_holding_no_tunnel() {
+    let said = fronting(r#"["network.egress-guard@1"]"#, "", INSIDE);
+    assert!(refused_inside(&said), "{said:?}");
+}

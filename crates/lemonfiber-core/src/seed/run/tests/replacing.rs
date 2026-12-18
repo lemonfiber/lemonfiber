@@ -89,6 +89,7 @@ fn standing_in_for(filler: &Filler, capability: &str) -> Installed {
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     if capability == lemonfiber_contract::capabilities::library::curate::CAPABILITY {
         placed.speaks = vec![capability.to_owned() + "@1"];

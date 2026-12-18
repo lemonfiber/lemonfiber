@@ -259,12 +259,14 @@ fn only_the_egress_guard_is_a_network_to_run_inside_and_never_ones_own() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let other = Network {
         via: Some("media.serve".to_owned()),
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let provides = ["network.egress-guard".to_owned()];
     let mut inside = plain(&none);
@@ -287,12 +289,14 @@ fn a_network_is_fenced_or_via_and_never_both_or_neither() {
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let both = Network {
         via: Some("network.egress-guard".to_owned()),
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     };
     let neither = Network::default();
     let mut behind = plain(&none);
@@ -305,9 +309,50 @@ fn a_network_is_fenced_or_via_and_never_both_or_neither() {
     behind.network = Some(&neither);
     assert!(wrong(&behind)
         .iter()
-        .any(|said| said.contains("network: says none of via, fenced, internal and egress_for")));
+        .any(|said| said
+            .contains("network: says none of via, fenced, internal, egress_for and fronted")));
     let read: Result<Network, _> = toml::from_str("fenced = true");
     assert_eq!(read.ok(), Some(fenced));
+}
+
+/// An adapter runs inside the egress guard it fronts alone, answering a contract for it and
+/// holding no privilege and no other network of its own.
+#[test]
+fn an_adapter_runs_inside_the_guard_it_fronts_and_holds_nothing_more() {
+    let none = NONE;
+    let fronted = Network {
+        fronted: true,
+        ..Network::default()
+    };
+    let both = Network {
+        via: Some("network.egress-guard".to_owned()),
+        fronted: true,
+        ..Network::default()
+    };
+    let mut adapter = plain(&none);
+    adapter.network = Some(&fronted);
+    adapter.fronts = Some("wireguard");
+    adapter.listens = Some(8080);
+    adapter.reached.speaks = true;
+    assert_eq!(wrong(&adapter), Vec::<String>::new());
+    adapter.network = Some(&both);
+    assert!(wrong(&adapter)
+        .iter()
+        .any(|said| said.contains("network: says both fronted and via")));
+    adapter.network = Some(&fronted);
+    adapter.fronts = None;
+    adapter.reached.speaks = false;
+    adapter.shape = Some(Shape::EgressGuard);
+    let said = wrong(&adapter);
+    for what in ["fronts no service", "speaks no contract", "takes a shape"] {
+        assert!(
+            said.iter()
+                .any(|one| one.contains(&format!("network.fronted: {what}"))),
+            "{what}: {said:?}"
+        );
+    }
+    let read: Result<Network, _> = toml::from_str("fronted = true");
+    assert_eq!(read.ok(), Some(fronted));
 }
 
 #[test]

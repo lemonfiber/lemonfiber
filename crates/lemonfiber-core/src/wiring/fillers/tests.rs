@@ -499,6 +499,7 @@ fn a_service_inside_the_guard_the_operator_chose_is_reached_at_that_guard() {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     let rival = a_placed(
         "rival-guard",

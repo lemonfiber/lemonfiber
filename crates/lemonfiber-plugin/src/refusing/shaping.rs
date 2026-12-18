@@ -57,6 +57,41 @@ pub(super) fn critical(service: &Service, found: &mut Vec<Violation>) {
     }
 }
 
+/// Whether a service running inside the guard it fronts speaks the egress guard's contract
+/// and fronts the service taking the egress guard's shape.
+pub(super) fn inside_its_guard(
+    service: &Service,
+    services: &[Service],
+    found: &mut Vec<Violation>,
+) {
+    if !service
+        .network
+        .as_ref()
+        .is_some_and(|network| network.fronted)
+    {
+        return;
+    }
+    let guard = Shape::EgressGuard;
+    let speaks = service
+        .speaks
+        .iter()
+        .any(|spoken| lemonfiber_contract::capability_of(spoken) == Some(guard.serves()));
+    let shaped = services.iter().any(|upstream| {
+        service.fronts.as_deref() == Some(upstream.id.as_str()) && upstream.shape == Some(guard)
+    });
+    if !speaks || !shaped {
+        found.push(Violation {
+            location: format!("service {}.network.fronted", service.id),
+            message: format!(
+                "runs inside the service it fronts, which only an adapter speaking {} in front \
+                 of the service taking {} may",
+                guard.serves(),
+                guard.name()
+            ),
+        });
+    }
+}
+
 /// Who may take `shape`, as a refusal says it.
 fn refusal(shape: Shape) -> String {
     match shape {
