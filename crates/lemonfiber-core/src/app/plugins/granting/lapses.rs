@@ -28,9 +28,7 @@ pub(crate) fn lapsing(
                 .iter()
                 .filter(move |grant| {
                     fillers.service(&grant.of).is_none_or(|owner| {
-                        fillers.passed_over(owner)
-                            || fillers.credential(owner).as_deref()
-                                != Some(grant.credential.as_str())
+                        fillers.passed_over(owner) || !fillers.holds(owner, &grant.credential)
                     })
                 })
                 .map(|grant| (one.plugin.clone(), grant.clone()))

@@ -58,6 +58,9 @@ pub(crate) struct MediaServer {
     /// The service that asks for it, which is the request service — nothing where that
     /// is a service its administrator's password may not be handed to.
     pub asked_by: Option<Filler>,
+    /// The request service asking for it where its administrator's username and password
+    /// cross to it only on a grant: a third-party plugin's service, granted or not.
+    pub granting: Option<Filler>,
     /// The port the server publishes on the host, which an address handed to a person is
     /// built on.
     pub port: u16,
@@ -104,8 +107,12 @@ impl MediaServer {
     pub(crate) fn of(fillers: &Fillers) -> Option<Self> {
         let (filler, _) = fillers.filling(IDENTITY)?;
         let mut server = Self::at(fillers, filler)?;
-        server.asked_by = requesting(fillers, filler)
-            .filter(|asker| crate::wiring::crosses(filler.holder(), asker.holder()))
+        let asker = requesting(fillers, filler);
+        server.granting = asker
+            .filter(|asker| !crate::wiring::crosses(filler.holder(), asker.holder()))
+            .cloned();
+        server.asked_by = asker
+            .filter(|asker| server.granting.is_none() || server.granted_to(asker))
             .cloned();
         Some(server)
     }
@@ -122,6 +129,7 @@ impl MediaServer {
         let served = fillers.fronted_by(filler).unwrap_or(filler);
         Some(Self {
             asked_by: None,
+            granting: None,
             port: served.published?,
             setting: fillers.setting(served, crate::config::ADMIN_PASSWORD_SUFFIX)?,
             pairing: upstream_pairing(fillers, filler),
@@ -129,6 +137,22 @@ impl MediaServer {
             served: served.clone(),
             filler: filler.clone(),
         })
+    }
+
+    /// Whether the operator granted `asker`'s plugin the setting this server's
+    /// administrator's password is kept under, as this server's.
+    fn granted_to(&self, asker: &Filler) -> bool {
+        crate::wiring::granted(asker, &self.setting, &self.served)
+    }
+
+    /// The plugin of the request service its administrator's username and password are
+    /// withheld from for want of a grant: what the seed reports `not-granted`.
+    #[must_use]
+    pub(crate) fn withheld(&self) -> Option<&str> {
+        self.granting
+            .as_ref()
+            .filter(|_| self.asked_by.is_none())?
+            .brought_by()
     }
 
     /// The server's id, which names its container and the request gate's route to it.

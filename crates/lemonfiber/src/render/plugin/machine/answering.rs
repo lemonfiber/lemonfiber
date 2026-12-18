@@ -195,6 +195,14 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
 /// plugin's service that asks for it.
 fn crossing(grant: &lemonfiber_core::plugin::Grant) -> String {
     match &grant.asks {
+        Some(asks) if grant.signs_in_as_administrator() => format!(
+            "{}, the username and password of {}'s administrator, carried to {} to sign it in \
+             through {}",
+            plain(&grant.credential),
+            plain(&grant.of),
+            plain(asks),
+            plain(&grant.of),
+        ),
         Some(asks) => format!(
             "{}, {}'s, carried to {} for its ask of {}",
             plain(&grant.credential),

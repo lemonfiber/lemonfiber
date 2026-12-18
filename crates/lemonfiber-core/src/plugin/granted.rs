@@ -44,6 +44,18 @@ impl Grant {
         self.credential == credential && self.of == of
     }
 
+    /// Whether it is a media server administrator's username and password, which the
+    /// plugin's request service signs in through that server with: carried for its ask of
+    /// the identity source, and held as an administrator's password is.
+    #[must_use]
+    pub fn signs_in_as_administrator(&self) -> bool {
+        self.asks.is_some()
+            && self.serves == lemonfiber_contract::capabilities::identity::source::CAPABILITY
+            && self
+                .credential
+                .ends_with(crate::config::ADMIN_PASSWORD_SUFFIX)
+    }
+
     /// Whether it is a grant of the same credential of the same service as `other`.
     #[must_use]
     pub fn alike(&self, other: &Self) -> bool {

@@ -341,6 +341,42 @@ fn a_grant_an_ask_carries_names_the_asker_and_one_declined_names_its_grant() {
     );
 }
 
+/// **The media server's administrator a request service would be granted is named as
+/// what crosses: its username and password.** A grant the request service's ask of the
+/// identity source carries, held as an administrator's password, says so; the same setting
+/// granted for any other ask is named as a credential is.
+#[test]
+fn the_administrator_a_request_service_signs_in_as_is_named_as_its_username_and_password() {
+    let administrator = lemonfiber_core::plugin::Grant {
+        credential: "JELLYFIN_ADMIN_PASSWORD".to_owned(),
+        of: "jellyfin".to_owned(),
+        serves: "identity.source".to_owned(),
+        asks: Some("ombi".to_owned()),
+        at: None,
+    };
+    let mut would = super::super::tests::recorded("ombi", None);
+    would.granted = vec![
+        administrator.clone(),
+        lemonfiber_core::plugin::Grant {
+            serves: "library.curate".to_owned(),
+            ..administrator
+        },
+    ];
+
+    let asked = granting(&would, false).text();
+
+    assert!(
+        asked.contains(
+            "JELLYFIN_ADMIN_PASSWORD, the username and password of jellyfin's administrator, \
+             carried to ombi to sign it in through jellyfin — approve with --approve \
+             JELLYFIN_ADMIN_PASSWORD@ombi"
+        ) && asked.contains(
+            "JELLYFIN_ADMIN_PASSWORD, jellyfin's, carried to ombi for its ask of library.curate"
+        ),
+        "{asked}"
+    );
+}
+
 #[test]
 fn a_claim_recipe_is_said_to_run_once_the_part_is_claimed() {
     let claiming = Recipe {
