@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/wakes/{id}",
+    "body": false,
+    "kinds": [
+      "wake"
+    ]
+  }
+]

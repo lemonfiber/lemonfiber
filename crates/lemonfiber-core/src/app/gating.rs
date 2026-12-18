@@ -23,11 +23,25 @@ pub(crate) const SERVICE: &str = "request-gate";
 /// route in it.
 pub(crate) const EMBY_API: &str = "emby";
 
-/// The request gate, where the stack runs one.
+/// The request gate, where the stack declares one.
 pub(crate) fn service(
     services: &[lemonfiber_manifest::Service],
 ) -> Option<&lemonfiber_manifest::Service> {
     services.iter().find(|service| service.id == SERVICE)
+}
+
+/// Whether the stack runs the request gate: it declares one, and an installed plugin brought
+/// the service filling `request.gate` or the request service the gate stands in front of.
+/// Only a gate neither of which any installed plugin brought does not run; one recorded as
+/// installed, or guarding a request service that is, runs however it answers.
+pub(crate) fn runs(services: &[lemonfiber_manifest::Service], fillers: &Fillers) -> bool {
+    service(services).is_some()
+        && fillers
+            .filling(gate::CAPABILITY)
+            .map(|(filler, _)| filler)
+            .into_iter()
+            .chain(crate::app::targets::request_service(fillers))
+            .any(|filler| filler.brought_by().is_some())
 }
 
 /// The request gate as the core asks it: over `request.gate`, where its filler speaks the

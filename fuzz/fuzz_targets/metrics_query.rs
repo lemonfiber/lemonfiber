@@ -2,6 +2,8 @@
 //! A `PromQL` query arrives from whoever holds a key that reads metrics: every parse, and
 //! every evaluation of what parses over a small store, instant and ranged, is fed here.
 
+use std::collections::BTreeSet;
+
 use lemonfiber_metrics::day::Point;
 use lemonfiber_metrics::labels::Labels;
 use lemonfiber_metrics::query::{Query, Source, Stored};
@@ -33,6 +35,25 @@ impl Source for Small {
             .collect();
         let held: usize = chosen.iter().map(|series| series.points.len()).sum();
         (held <= most).then_some(chosen)
+    }
+
+    fn labelled(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        wanted: &dyn Fn(&Labels) -> bool,
+    ) -> BTreeSet<Labels> {
+        self.0
+            .iter()
+            .filter(|series| {
+                wanted(&series.labels)
+                    && series
+                        .points
+                        .iter()
+                        .any(|point| (from_ms..=to_ms).contains(&point.at_ms))
+            })
+            .map(|series| series.labels.clone())
+            .collect()
     }
 }
 

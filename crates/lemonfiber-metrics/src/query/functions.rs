@@ -300,8 +300,9 @@ fn anchored(pattern: &str) -> Result<regex::Regex, Refused> {
     })
 }
 
+/// The string `expr` is, its parentheses taken off, or nothing where it is not one.
 pub(super) fn text(expr: &Expr) -> &str {
-    let Expr::StringLiteral(text) = expr else {
+    let Expr::StringLiteral(text) = unwrapped(expr) else {
         return "";
     };
     &text.val

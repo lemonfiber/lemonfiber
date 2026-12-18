@@ -1,0 +1,10 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/walkthrough/offer",
+    "body": false,
+    "kinds": [
+      "walkthrough-offer"
+    ]
+  }
+]

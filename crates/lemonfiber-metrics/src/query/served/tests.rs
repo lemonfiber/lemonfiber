@@ -411,8 +411,15 @@ fn a_limit_is_read_as_go_reads_an_int_and_cuts_a_vector_or_a_matrix_short() {
         "{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":[{\"metric\":{},\"value\":[0,\"1\"]}]},\"warnings\":[\"results truncated due to limit\"]}"
     );
     assert_eq!(
-        message(range(&Two, Some("up or vector(1)"), Some("0"), Some("60"), Some("1m"), Some("1"))),
-        "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[{\"metric\":{},\"values\":[[0,\"1\"],[60,\"1\"]]}]},\"warnings\":[\"results truncated due to limit\"]}"
+        message(range(
+            &Two,
+            Some(r#"up or label_replace(up, "job", "a", "", "")"#),
+            Some("0"),
+            Some("60"),
+            Some("1m"),
+            Some("1")
+        )),
+        "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[{\"metric\":{\"__name__\":\"up\"},\"values\":[[0,\"1\"],[60,\"1\"]]}]},\"warnings\":[\"results truncated due to limit\"]}"
     );
     assert_eq!(
         message(instant(&Two, Some("up"), Some("x"), Some("y"), 0)),

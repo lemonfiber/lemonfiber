@@ -18,6 +18,7 @@ use super::layout::{rendered, Files};
 use super::path::INDEX;
 use super::Contract;
 use crate::events::wire::{Audience, Nature};
+use crate::routing::Route;
 
 /// Where the kinds are, inside the contract's directory.
 const KINDS: &str = "kinds";
@@ -39,8 +40,9 @@ const ACTIONS: &str = "actions";
 /// The reads the surface serves, inside the contract's directory.
 const READS: &str = "reads.json";
 
-/// Every route the surface serves, inside the contract's directory.
-const ROUTES: &str = "routes.json";
+/// Where the routes the surface serves are listed, a file per path, inside the
+/// contract's directory.
+const ROUTES: &str = "routes";
 
 /// What a member's surface may not show, inside the contract's directory.
 const HOUSEHOLD_WORDS: &str = "household-words.json";
@@ -89,8 +91,8 @@ struct Index {
     kinds: BTreeMap<String, String>,
     /// The file listing every read the surface serves.
     reads: &'static str,
-    /// The file listing every route the surface serves.
-    routes: &'static str,
+    /// Each path the surface serves a route at, to the file listing its routes.
+    routes: BTreeMap<String, String>,
     /// Each code family, to the file listing the codes of it a refusal may carry.
     refusals: BTreeMap<String, String>,
     /// Each kind and each action, to the file holding its example.
@@ -170,7 +172,7 @@ impl Contract {
 
         put(&mut files, KEY_CALLABLE, &self.key_callable);
         put(&mut files, READS, &self.reads);
-        put(&mut files, ROUTES, &self.routes);
+        let routes = self.routes_listed(&mut files, &mut faults);
         let mut refusals = BTreeMap::new();
         for (family, listed) in by_family(&self.refusals) {
             let path = format!("{REFUSALS}/{family}.json");
@@ -199,7 +201,7 @@ impl Contract {
             key_callable: KEY_CALLABLE,
             kinds,
             reads: READS,
-            routes: ROUTES,
+            routes,
             refusals,
             examples,
             household_words: self.household_words.as_ref().map(|_| HOUSEHOLD_WORDS),
@@ -215,6 +217,33 @@ impl Contract {
 }
 
 impl Contract {
+    /// Each path the surface serves a route at, to the file its routes are written in,
+    /// a file per path; two paths named alike, which one file cannot hold apart, are a
+    /// fault.
+    fn routes_listed(
+        &self,
+        files: &mut Files,
+        faults: &mut Vec<String>,
+    ) -> BTreeMap<String, String> {
+        let mut at: BTreeMap<&str, Vec<&Route>> = BTreeMap::new();
+        for route in &self.routes {
+            at.entry(route.path).or_default().push(route);
+        }
+        let mut routes = BTreeMap::new();
+        let mut named: BTreeMap<String, &str> = BTreeMap::new();
+        for (route, served) in at {
+            let path = format!("{ROUTES}/{}.json", slug(route));
+            if let Some(first) = named.insert(path.clone(), route) {
+                faults.push(format!(
+                    "{first} and {route} would both be listed in {path}"
+                ));
+            }
+            put(files, &path, &served);
+            routes.insert(route.to_owned(), path);
+        }
+        routes
+    }
+
     /// The event stream as the index lists it, each kind pointed at the file its kind is
     /// described in; a kind of event no kind describes, or describes otherwise, is a fault.
     fn events_listed(&self, kinds: &BTreeMap<String, String>, faults: &mut Vec<String>) -> Events {
@@ -255,8 +284,8 @@ fn by_family<T>(refusals: &BTreeMap<String, T>) -> BTreeMap<&str, BTreeMap<&str,
     families
 }
 
-/// A route as the name of the file its body is described in: the path past `/api/`,
-/// its segments joined by a dash.
+/// A route as the name of the files its body and its methods are described in: the
+/// path past `/api/`, its segments joined by a dash.
 fn slug(route: &str) -> String {
     route
         .trim_start_matches("/api/")
