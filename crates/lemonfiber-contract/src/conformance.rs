@@ -3,8 +3,10 @@
 //! Every operation answers inside its contract, and every adapter refuses a call made
 //! without its key.
 
+use lemonfiber_ports::service::SINCE;
 use serde_json::Value;
 
+use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, PROPERTIES, REFERENCE};
 use crate::{Capability, Operation};
 
 /// The statuses an adapter refuses a call without its key with.
@@ -37,6 +39,9 @@ const UPSTREAM: &str = "upstream:";
 
 /// What separates an earlier case from the pointer into its answer.
 const POINTER: char = '#';
+
+/// The keywords a schema lists the schemas it combines under.
+const COMBINED: [&str; 3] = [ALL_OF, ANY_OF, ONE_OF];
 
 /// A string in a case's ask that is filled before the case is posted.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -230,6 +235,83 @@ pub fn filed<'c>(capability: &'c Capability, files: &[String]) -> Vec<Case<'c>> 
                 .is_none_or(|media_type| files.iter().any(|filed| filed == media_type))
         })
         .collect()
+}
+
+/// `capability` as an adapter declaring `minor` of its major is asked it: every case
+/// posting no field its operation's schema says was added after `minor`.
+#[must_use]
+pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
+    let mut declared = capability.clone();
+    for operation in &mut declared.operations {
+        let root = operation.asked.as_value().clone();
+        operation.asks = posted_at(&operation.asks, &root, &root, minor);
+        for filed in &mut operation.filed {
+            filed.asks = posted_at(&filed.asks, &root, &root, minor);
+        }
+    }
+    declared
+}
+
+/// `asks`, which `schema` of `root` describes, without any field added after `minor`.
+fn posted_at(asks: &Value, schema: &Value, root: &Value, minor: u32) -> Value {
+    match asks {
+        Value::Object(fields) => Value::Object(
+            fields
+                .iter()
+                .filter_map(|(name, value)| match field(schema, root, name, 0) {
+                    Some(described) if added_after(described, minor) => None,
+                    Some(described) => {
+                        Some((name.clone(), posted_at(value, described, root, minor)))
+                    }
+                    None => Some((name.clone(), value.clone())),
+                })
+                .collect(),
+        ),
+        Value::Array(items) => match resolved(schema, root, 0).get(ITEMS) {
+            Some(item) => Value::Array(
+                items
+                    .iter()
+                    .map(|value| posted_at(value, item, root, minor))
+                    .collect(),
+            ),
+            None => asks.clone(),
+        },
+        _ => asks.clone(),
+    }
+}
+
+/// The schema of the member `name` of what `schema` of `root` describes, among its own
+/// properties or those of any schema it combines, having followed `followed` references.
+fn field<'s>(schema: &'s Value, root: &'s Value, name: &str, followed: usize) -> Option<&'s Value> {
+    let schema = resolved(schema, root, followed);
+    schema
+        .get(PROPERTIES)
+        .and_then(|properties| properties.get(name))
+        .or_else(|| {
+            COMBINED
+                .iter()
+                .filter_map(|combined| schema.get(*combined).and_then(Value::as_array))
+                .flatten()
+                .find_map(|variant| field(variant, root, name, followed + 1))
+        })
+}
+
+/// The schema of `root` that `schema` refers to, or `schema` itself where it refers to
+/// none or the reference is not followed.
+fn resolved<'s>(schema: &'s Value, root: &'s Value, followed: usize) -> &'s Value {
+    schema
+        .get(REFERENCE)
+        .and_then(Value::as_str)
+        .and_then(|reference| referred(root, reference, followed))
+        .unwrap_or(schema)
+}
+
+/// Whether the field `described` says it was added after `minor`.
+fn added_after(described: &Value, minor: u32) -> bool {
+    described
+        .get(SINCE)
+        .and_then(Value::as_u64)
+        .is_some_and(|since| since > u64::from(minor))
 }
 
 /// The cases asking `operation` under the key: one, or one per media type it is bound to.

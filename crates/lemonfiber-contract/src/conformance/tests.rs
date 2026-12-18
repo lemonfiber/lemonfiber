@@ -1,9 +1,11 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_ports::service::Failure;
+use lemonfiber_ports::service::{Failure, SINCE};
 
 use serde_json::Value;
 
-use super::{answers, cases, live, Expect, Placeholder, REFUSES_WITHOUT_THE_KEY};
+use super::{
+    answers, cases, declared_at, live, posted_at, Expect, Placeholder, REFUSES_WITHOUT_THE_KEY,
+};
 use crate::Contracted;
 
 #[test]
@@ -477,4 +479,75 @@ fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_f
             ),
         ]
     );
+}
+
+/// What each case of the curator contract asking `operation` posts to an adapter declaring
+/// `minor`.
+fn posted_to(minor: u32, operation: &str) -> Vec<Value> {
+    declared_at(&crate::capabilities::library::capability(), minor)
+        .operations
+        .into_iter()
+        .filter(|one| one.name == operation)
+        .flat_map(|one| {
+            std::iter::once(one.asks).chain(one.filed.into_iter().map(|filed| filed.asks))
+        })
+        .collect()
+}
+
+#[test]
+fn a_curator_below_minor_ten_is_posted_no_completed_folder_and_one_at_ten_is() {
+    for operation in ["register_download_client", "update_download_client"] {
+        let below = posted_to(9, operation);
+        let at = posted_to(10, operation);
+
+        assert!(
+            !below.is_empty()
+                && below
+                    .iter()
+                    .all(|asks| asks.pointer("/client/category").is_some()
+                        && asks.pointer("/client/completed").is_none()),
+            "{operation}: {below:?}"
+        );
+        assert!(
+            !at.is_empty()
+                && at.iter().all(|asks| asks
+                    .pointer("/client/completed")
+                    .is_some_and(Value::is_string)),
+            "{operation}: {at:?}"
+        );
+    }
+}
+
+#[test]
+fn a_case_keeps_every_field_its_schema_does_not_date_after_the_minor() {
+    let schema = serde_json::json!({
+        "$defs": {
+            "Item": { "properties": { "old": {}, "new": { SINCE: 3 } } }
+        },
+        "properties": {
+            "items": { "items": { "$ref": "#/$defs/Item" } },
+            "plain": { "type": "array" },
+            "either": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/Item" }] },
+            "name": { "type": "string" }
+        }
+    });
+    let asks = serde_json::json!({
+        "items": [{ "old": 1, "new": 2 }],
+        "plain": [{ "new": 2 }],
+        "either": { "old": 1, "new": 2 },
+        "name": "named",
+        "unknown": { "new": 2 }
+    });
+
+    assert_eq!(
+        posted_at(&asks, &schema, &schema, 2),
+        serde_json::json!({
+            "items": [{ "old": 1 }],
+            "plain": [{ "new": 2 }],
+            "either": { "old": 1 },
+            "name": "named",
+            "unknown": { "new": 2 }
+        })
+    );
+    assert_eq!(posted_at(&asks, &schema, &schema, 3), asks);
 }
