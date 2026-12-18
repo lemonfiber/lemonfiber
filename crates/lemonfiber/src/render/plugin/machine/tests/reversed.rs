@@ -406,7 +406,7 @@ fn each_kind_of_evidence_has_a_sentence_of_its_own() {
 #[test]
 fn every_shape_a_reversal_puts_back_says_what_it_did() {
     let undone = |action: Action| {
-        super::super::undone(&Undo {
+        super::super::reversal::undone(&Undo {
             target: "komga".to_owned(),
             action,
         })
@@ -510,7 +510,7 @@ fn every_shape_a_reversal_puts_back_says_what_it_did() {
 #[test]
 fn a_device_key_put_back_is_said_by_its_name() {
     let undone = |action: Action| {
-        super::super::undone(&Undo {
+        super::super::reversal::undone(&Undo {
             target: "pixel".to_owned(),
             action,
         })
@@ -614,7 +614,7 @@ fn a_device_key_put_back_is_said_by_its_name() {
 #[test]
 fn a_move_put_back_and_a_copy_kept_say_what_was_done() {
     let undone = |action: Action| {
-        super::super::undone(&Undo {
+        super::super::reversal::undone(&Undo {
             target: "komga".to_owned(),
             action,
         })
@@ -646,7 +646,7 @@ fn a_move_put_back_and_a_copy_kept_say_what_was_done() {
 #[test]
 fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
     let undone = |give: bool| {
-        super::super::undone(&Undo {
+        super::super::reversal::undone(&Undo {
             target: "SONARR_API_KEY".to_owned(),
             action: Action::Regrant {
                 plugin: "komga".to_owned(),
@@ -672,7 +672,7 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
 #[test]
 fn a_file_cleaned_out_is_said_left_as_it_is() {
     assert_eq!(
-        super::super::undone(&Undo {
+        super::super::reversal::undone(&Undo {
             target: "radarr".to_owned(),
             action: Action::LeaveCleaned {
                 path: "/data/film.mkv".to_owned(),

@@ -25,7 +25,7 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
-use refused::{another_plugin, not_installed, stuck};
+use refused::{another_plugin, installed_as, stuck, unheld};
 
 mod refused;
 
@@ -228,12 +228,7 @@ async fn recorded(
         )
     })?;
     account.install.recorded = true;
-    account.install.ended = was
-        .granted
-        .iter()
-        .filter(|held| !would.granted.iter().any(|one| one.alike(held)))
-        .map(|held| crate::credential::Ended::of(&was.plugin, held))
-        .collect();
+    account.install.ended = super::granting::unkept(was, &would.granted);
     let (lapsed, _) = super::granting::ending_now(
         ctx,
         coming.stack_manifest,
@@ -535,34 +530,4 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         guards: Vec::new(),
         unproxied: false,
     }
-}
-
-/// The version of `plugin` the record holds now, which an update replaces.
-///
-/// # Errors
-///
-/// Where the record holds no plugin by that name, so there is nothing to update.
-fn installed_as(held: &Register, plugin: &str) -> Result<Installed, Box<Problem>> {
-    held.installed()
-        .iter()
-        .find(|one| one.plugin == plugin)
-        .cloned()
-        .ok_or_else(|| Box::new(not_installed(plugin)))
-}
-
-/// Refuse the new version anything another plugin or this machine already holds.
-///
-/// `others` is every installed plugin but the version being replaced, so an update is
-/// never held to what it replaces.
-fn unheld(
-    ctx: &Ctx,
-    stack_manifest: &lemonfiber_manifest::Manifest,
-    would: &Installed,
-    others: &[Installed],
-    served: &[crate::ports::service::Route],
-) -> Result<(), Box<Problem>> {
-    super::colliding::apart(would, others)?;
-    super::forming::declared(would, stack_manifest)?;
-    super::pinning::as_trusted(would, crate::plugin::first_party::EMBEDDED)?;
-    super::occupied::unoccupied(ctx, would, others, served)
 }

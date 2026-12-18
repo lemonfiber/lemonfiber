@@ -543,3 +543,43 @@ fn a_rehearsed_replacement_that_takes_an_offer_says_how_to_answer_it() {
     assert!(text.contains("answering this offer by name:"), "{text}");
     assert!(text.contains("  --offer 1a2b3c4d"), "{text}");
 }
+
+/// **A rehearsed grant nothing reads restarts nothing and writes nothing**, and a grant
+/// given that restarts nothing says no restart at all.
+#[test]
+fn a_rehearsed_grant_nothing_reads_restarts_nothing_and_writes_nothing() {
+    let mut rehearsed = Inventory::of(Vec::new()).giving(given(false, &[]));
+    rehearsed.rehearsed = true;
+    let text = drawn(rehearsed);
+    let given = drawn(Inventory::of(Vec::new()).giving(given(true, &[])));
+
+    assert!(
+        text.contains("restart nothing, since no service of it reads it"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Nothing was written, because this was a rehearsal. To grant it"),
+        "{text}"
+    );
+    assert!(text.contains("without --dry-run"), "{text}");
+    assert!(given.contains("comics is granted"), "{given}");
+    assert!(!given.contains("Restarted"), "{given}");
+    assert!(!given.contains("did not restart"), "{given}");
+}
+
+/// **A credential a plugin waits for is listed under it as asked by that plugin.**
+#[test]
+fn a_held_credential_a_plugin_waits_for_names_the_plugin_asking() {
+    let mut inventory = Inventory::of(vec![held(State::Active, None)]);
+    inventory.grants = vec![lemonfiber_core::credential::Granted {
+        credential: "QBITTORRENT_PASSWORD".to_owned(),
+        of: "qbittorrent".to_owned(),
+        serves: "download.torrent".to_owned(),
+        ..a_waiting_grant()
+    }];
+
+    let text = drawn(inventory);
+
+    assert!(text.contains("    asked by     "), "{text}");
+    assert!(!text.contains("    granted to   "), "{text}");
+}

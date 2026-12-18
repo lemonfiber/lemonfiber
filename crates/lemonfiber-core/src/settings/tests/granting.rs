@@ -497,6 +497,53 @@ async fn a_grant_of_a_credential_not_waiting_is_refused_and_gives_nothing() {
     assert!(journalled(&machine).is_empty());
 }
 
+/// **A grant naming what the plugin does not wait for names what it does.**
+#[tokio::test]
+async fn a_grant_of_another_credential_names_the_one_the_plugin_waits_for() {
+    let machine = granting("granted-waits-named", reader(Vec::new()));
+
+    let refused = crate::app::credentials::credentials(
+        &machine.ctx,
+        crate::app::Asking::Grant {
+            plugin: "reader".to_owned(),
+            credential: "LIBRARY_CURATE_MOVIES_API_KEY".to_owned(),
+            agreement: None,
+        },
+    )
+    .await;
+
+    assert!(
+        refused.as_ref().is_err_and(|problem| problem.code
+            == crate::error::codes::plugin::NO_GRANT
+            && problem
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains(&format!("waits for {CROSSING}")))),
+        "{refused:?}"
+    );
+    assert!(recorded(&machine).is_empty());
+}
+
+/// **A grant whose service is gone is not listed as held.** A release before kept a grant
+/// of a service later removed; the listing names it neither held nor waiting.
+#[tokio::test]
+async fn a_grant_whose_service_is_gone_is_not_listed() {
+    let gone = Grant {
+        of: "gone".to_owned(),
+        ..the_grant()
+    };
+    let machine = granting("granted-gone", reader(vec![gone.clone()]));
+
+    let listed = crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read).await;
+
+    assert!(
+        listed
+            .as_ref()
+            .is_ok_and(|listed| !listed.grants.iter().any(|one| one.of == "gone")),
+        "{listed:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_revoke_asked_of_the_credentials_for_a_grant_not_held_is_refused_and_ends_nothing() {
     let machine = granting("granted-inventoried-unheld", reader(vec![the_grant()]));

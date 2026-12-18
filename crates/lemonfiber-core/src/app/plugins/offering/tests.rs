@@ -1,5 +1,5 @@
 use super::{
-    acting, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
+    acting, answered, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
 };
 
 /// An offer of five parts, as an install names one.
@@ -305,4 +305,27 @@ fn an_act_naming_no_credential_takes_no_decline() {
     let consent = answering(&["a@b"], &["SONARR_API_KEY@comics"]);
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
+}
+
+/// **A grant an install's reading names is decided by its setting and its plugin.** Declined,
+/// the install acts; left undecided, it is refused as unapproved.
+#[test]
+fn a_grant_the_reading_names_is_decided_by_its_setting_and_its_plugin() {
+    let ctx = crate::test_support::a_context().build();
+    let mut would = crate::test_support::a_crossing_reader();
+    would.granted = vec![crate::test_support::a_grant()];
+    let decline = crate::test_support::a_grant().approval(&would.plugin);
+    let answer = |declined: &[&str]| {
+        answered(
+            &ctx,
+            &answering(&[], declined),
+            &would,
+            &standing(),
+            &INSTALLING,
+        )
+        .map(|(acts, _)| acts)
+    };
+
+    assert!(matches!(answer(&[decline.as_str()]), Ok(true)));
+    assert_eq!(refused(&answer(&[])), Some("PLUGIN-26"));
 }

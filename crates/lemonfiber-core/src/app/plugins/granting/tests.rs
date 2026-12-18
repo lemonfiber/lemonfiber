@@ -1,4 +1,5 @@
-use super::{decided, lapsing, lapsing_across, renamed};
+use super::lapses::lapsing_across;
+use super::{asked, decided, lapsing, removed_with, renamed, unkept};
 use crate::instant::Instant;
 use crate::plugin::Grant;
 
@@ -214,4 +215,146 @@ fn a_grant_lapsing_before_an_act_ends_with_it_once() {
         (&chosen, &chosen)
     )
     .is_empty());
+}
+
+/// **A grant lapsed before an act ends with it though the act brings its service back.**
+/// The grant of a curator a plugin brings lapses while that plugin is not installed, and
+/// still ends with the act that installs it.
+#[test]
+fn a_grant_lapsed_before_an_act_ends_though_the_act_brings_its_service_back() {
+    let Ok(stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        return;
+    };
+    let chosen = crate::wiring::Chosen::default();
+    let ctx = crate::test_support::a_context().build();
+    let kept = crate::test_support::an_installed(
+        "kept",
+        vec![crate::test_support::a_placed(
+            "kept",
+            &["library.curate"],
+            Some(8990),
+        )],
+    );
+    let wired = crate::wiring::Fillers::of(&stack, std::slice::from_ref(&kept), &chosen, None)
+        .numbered(crate::app::targets::ordinals(&ctx));
+    let credential = wired.service("kept").and_then(|one| wired.credential(one));
+    assert!(credential.is_some());
+    let mut reader = crate::test_support::a_crossing_reader();
+    reader.granted = vec![Grant {
+        credential: credential.unwrap_or_default(),
+        of: "kept".to_owned(),
+        ..crate::test_support::a_grant()
+    }];
+    let before = vec![reader.clone()];
+    let after = vec![reader, kept];
+
+    assert_eq!(lapsing(&ctx, &stack, &before, &chosen).len(), 1);
+    assert!(lapsing(&ctx, &stack, &after, &chosen).is_empty());
+    assert_eq!(
+        lapsing_across(&ctx, &stack, (&before, &after), (&chosen, &chosen)),
+        lapsing(&ctx, &stack, &before, &chosen)
+    );
+}
+
+/// **Removing a plugin ends its own grants, as its reading states them.**
+#[test]
+fn removing_a_plugin_ends_its_own_grants() {
+    let Ok(stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        return;
+    };
+    let ctx = crate::test_support::a_context().build();
+    let mut going = crate::test_support::a_crossing_reader();
+    going.granted = vec![crate::test_support::a_grant()];
+    let mut held = crate::plugin::Register::default();
+    assert!(held.record(going.clone()).is_ok());
+
+    let (lapsing, ended) = removed_with(&ctx, &stack, &held, &going);
+
+    assert!(lapsing.is_empty(), "{lapsing:?}");
+    assert_eq!(
+        ended,
+        vec![crate::credential::Ended::of(
+            "reader",
+            &crate::test_support::a_grant()
+        )]
+    );
+}
+
+/// **An update ends each grant its new version holds nothing alike.** A grant held again,
+/// approved anew, is not ended.
+#[test]
+fn an_update_ends_each_grant_its_new_version_holds_nothing_alike() {
+    let mut was = crate::test_support::a_crossing_reader();
+    was.granted = vec![
+        a_grant(
+            "LIBRARY_CURATE_TV_API_KEY",
+            "sonarr",
+            Some("finder"),
+            Some(1),
+        ),
+        a_grant("DOWNLOAD_TORRENT_PASSWORD", "qbittorrent", None, Some(2)),
+    ];
+    let still = vec![a_grant(
+        "LIBRARY_CURATE_TV_API_KEY",
+        "sonarr",
+        Some("finder"),
+        Some(3),
+    )];
+
+    assert_eq!(
+        unkept(&was, &still),
+        vec![crate::credential::Ended::of(
+            "reader",
+            &a_grant("DOWNLOAD_TORRENT_PASSWORD", "qbittorrent", None, Some(2))
+        )]
+    );
+}
+
+/// **What a third-party plugin's ask would carry is asked for, by the service that asks.**
+/// Installing a plugin whose finder asks for a curator another plugin brings asks a grant
+/// of that curator's key for the finder's ask, unapproved. The stack's own curators, which
+/// name no API of their own to be connected in, carry nothing over this ask.
+#[test]
+fn what_an_ask_would_carry_is_asked_for_by_the_service_that_asks() {
+    let Ok(stack) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        return;
+    };
+    let ctx = crate::test_support::a_context().build();
+    let mut curator = crate::test_support::a_placed("kept", &["library.curate"], Some(8990));
+    curator.native = Some("servarr".to_owned());
+    curator.media_types = vec!["tv".to_owned()];
+    let kept = crate::test_support::an_installed("kept", vec![curator]);
+    let mut finder = crate::test_support::a_placed("finder", &[], Some(9797));
+    finder.speaks = vec![lemonfiber_contract::spoken(
+        lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY,
+        lemonfiber_contract::capabilities::subtitles::fetch::MAJOR,
+    )];
+    finder.asks = vec![crate::plugin::Asking {
+        capability: "library.curate".to_owned(),
+        each: true,
+        native: None,
+        files: None,
+        media_types: Vec::new(),
+    }];
+    let comics = crate::test_support::an_installed("comics", vec![finder]);
+    let wired = crate::wiring::Fillers::of(
+        &stack,
+        &[kept.clone(), comics.clone()],
+        &crate::wiring::Chosen::default(),
+        None,
+    )
+    .numbered(crate::app::targets::ordinals(&ctx));
+    let credential = wired.service("kept").and_then(|one| wired.credential(one));
+    assert!(credential.is_some());
+
+    assert_eq!(
+        asked(&ctx, &stack, &[kept], &comics, &[]),
+        vec![Grant {
+            credential: credential.unwrap_or_default(),
+            of: "kept".to_owned(),
+            serves: "library.curate".to_owned(),
+            asks: Some("finder".to_owned()),
+            at: None,
+        }]
+    );
 }

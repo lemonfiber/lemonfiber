@@ -360,7 +360,7 @@ fn what_a_third_party_ask_would_carry_is_named_and_reported_not_granted() {
 
     assert_eq!(
         super::super::carried(&fillers),
-        vec![super::super::Carried {
+        vec![super::super::withheld::Carried {
             plugin: "comics".to_owned(),
             asks: "finder".to_owned(),
             capability: "library.curate".to_owned(),
@@ -385,4 +385,15 @@ fn what_a_third_party_ask_would_carry_is_named_and_reported_not_granted() {
         ..stranger.clone()
     };
     assert!(super::super::carried(&asked_by(&trusted, &filler)).is_empty());
+    let its_own = crate::wiring::Filler {
+        provides: vec!["library.curate".to_owned()],
+        ..a_service(
+            "kept",
+            &Origin::Plugin {
+                named: "comics".to_owned(),
+            },
+            ApiKind::Servarr,
+        )
+    };
+    assert!(super::super::carried(&asked_by(&stranger, &its_own)).is_empty());
 }

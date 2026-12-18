@@ -70,7 +70,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
     let takes = |takers: &[&str]| takers.contains(&action);
     Arguments {
         signers: Vec::new(),
-        declined: listed(takes(TAKES_DECLINED), "SONARR_API_KEY@komga"),
+        declined: listed(takes(TAKES_DECLINED), DECLINE),
         forms: listed(takes(TAKES_FORMS), "tv"),
         services: listed(takes(TAKES_SERVICES) && !takes(TAKES_WAITING), "sonarr"),
         wait: takes(TAKES_WAITING).into(),
@@ -200,6 +200,9 @@ pub(crate) const SOURCE: &str = "./plugins/komga";
 
 /// A value a recipe would carry elsewhere, approved as the reading lists it.
 pub(crate) const APPROVAL: &str = "token@metadata.example.org";
+
+/// A grant declined in an install or update, as `setting@plugin`.
+pub(crate) const DECLINE: &str = "SONARR_API_KEY@komga";
 
 /// A value given for a recipe's input, written as its name and its value.
 pub(crate) const INPUT: &str = "claim=1234";
