@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::providing::{held_at, Provided};
 
-use super::{clients, described, login, matches, propagated, same, set, tag, unset, Set};
+use super::{clients, described, login, matches, propagated, same, set, tag, unset, Reached, Set};
 use crate::app::Ctx;
 use crate::config::{env::EnvFile, provider_login_from_env, store, Settings};
 use crate::credential::Reach;
@@ -218,16 +218,17 @@ fn a_stack(scratch: &str, http: Arc<Fake>, keyed: bool) -> Ctx {
 
 /// The shipped stack, its Usenet client moved into its plugin.
 fn fillers() -> crate::wiring::Fillers {
+    trusting(crate::plugin::first_party::EMBEDDED)
+}
+
+/// The shipped stack, its Usenet client moved into its plugin, trusting `trusted` as
+/// first-party.
+fn trusting(trusted: &[crate::plugin::first_party::FirstParty]) -> crate::wiring::Fillers {
     let Ok(manifest) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
         unreachable!("the shipped stack reads")
     };
     let installed: Vec<_> = usenet::moved().into_iter().collect();
-    crate::test_support::stack_fillers(
-        manifest.services,
-        &installed,
-        None,
-        crate::plugin::first_party::EMBEDDED,
-    )
+    crate::test_support::stack_fillers(manifest.services, &installed, None, trusted)
 }
 
 /// A Usenet client taking the login and reading back `holds`.
@@ -288,7 +289,7 @@ async fn a_client_nothing_here_can_ask_is_reported_not_updated() {
     let reached = propagated(&ctx, &fillers()).await;
 
     assert_eq!(found.len(), 1);
-    assert!(found[0].client.is_none());
+    assert!(matches!(found[0].reached, Reached::Unanswered));
     assert!(
         matches!(&reached[0].reach, Reach::Failed { detail } if detail.contains("could not be asked")),
         "{reached:?}"
@@ -339,4 +340,24 @@ async fn words_a_client_answers_with_never_carry_the_login() {
     assert!(!said.contains("the-password"), "{said}");
     assert!(!said.contains("someone"), "{said}");
     assert!(said.contains("could not log in"), "{said}");
+}
+
+#[tokio::test]
+async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_why() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("stranger", Arc::clone(&http), true);
+
+    let found = clients(&ctx, &trusting(&[])).await;
+    let reached = propagated(&ctx, &trusting(&[])).await;
+
+    assert!(
+        matches!(&found[0].reached, Reached::Withheld(plugin) if plugin == usenet::PLUGIN),
+        "{}",
+        found.len()
+    );
+    assert!(!http.asked_for(usenet::operation("set_provider")));
+    assert!(
+        matches!(&reached[0].reach, Reach::Failed { detail } if detail.contains("third-party plugin")),
+        "{reached:?}"
+    );
 }

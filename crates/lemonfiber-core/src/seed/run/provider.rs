@@ -9,7 +9,7 @@
 //! and named, since it may be one the operator still pays for.
 
 use super::Ctx;
-use crate::app::providing::{self, Set};
+use crate::app::providing::{self, Reached, Set};
 use crate::baseline::Baseline;
 use crate::ports::service::{ProviderAt, ProviderLogin, UsenetAccount, UsenetAccounts};
 use crate::seed::{State, Wiring};
@@ -37,18 +37,30 @@ pub(super) async fn seed_provider(
     let mut wirings = Vec::new();
     for one in providing::clients(ctx, fillers).await {
         let connection = format!("{} Usenet account", one.name);
-        let Some(client) = &one.client else {
-            wirings.push(Wiring::settled(
-                connection,
-                State::Skipped {
-                    reason: format!(
-                        "{} cannot be asked over download.usenet yet; a later run will \
-                         complete it",
-                        one.name
-                    ),
-                },
-            ));
-            continue;
+        let client = match &one.reached {
+            Reached::Over(client) => client,
+            Reached::Unanswered => {
+                wirings.push(Wiring::settled(
+                    connection,
+                    State::Skipped {
+                        reason: format!(
+                            "{} cannot be asked over download.usenet yet; a later run will \
+                             complete it",
+                            one.name
+                        ),
+                    },
+                ));
+                continue;
+            }
+            Reached::Withheld(plugin) => {
+                wirings.push(Wiring::settled(
+                    connection,
+                    State::Refused {
+                        reason: providing::withheld(&one.name, plugin),
+                    },
+                ));
+                continue;
+            }
         };
         let asked = Asked {
             id: &one.id,

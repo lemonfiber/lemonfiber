@@ -14,7 +14,7 @@ use crate::app::Ctx;
 use crate::config::store;
 use crate::credential::Propagation;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin, UsenetAccounts};
-use crate::wiring::Fillers;
+use crate::wiring::{crosses, Filler, Fillers, Holder};
 
 #[cfg(test)]
 mod tests;
@@ -31,14 +31,25 @@ pub(crate) fn login(ctx: &Ctx) -> Option<ProviderLogin> {
 }
 
 /// One Usenet client the wiring uses: the id it is asked under, the name the operator
-/// knows it by, and the client over `download.usenet` where it can be asked over it.
+/// knows it by, and how it can be handed the login.
 pub(crate) struct UsenetClient {
     /// The id it is asked under: its adapter's, where one fronts it.
     pub(crate) id: String,
     /// The name the operator knows it by: the service its adapter fronts, where one does.
     pub(crate) name: String,
-    /// The client, where it can be asked.
-    pub(crate) client: Option<usenet::Adapter>,
+    /// How it is reached.
+    pub(crate) reached: Reached,
+}
+
+/// How a Usenet client is reached for the login.
+pub(crate) enum Reached {
+    /// Over `download.usenet`.
+    Over(usenet::Adapter),
+    /// Not at all: it speaks the contract and cannot be asked over it now.
+    Unanswered,
+    /// Never: it is a third-party plugin's, named here, and the operator's login crosses
+    /// only to the stack's own services and first-party plugins'.
+    Withheld(String),
 }
 
 /// Every Usenet client among `fillers` the wiring uses, whether or not it can be asked.
@@ -47,17 +58,38 @@ pub(crate) async fn clients(ctx: &Ctx, fillers: &Fillers) -> Vec<UsenetClient> {
     for filler in fillers.services().filter(|one| {
         !fillers.passed_over(one) && one.contracted(usenet::CAPABILITY, usenet::MAJOR)
     }) {
-        let client = match spoken(ctx, filler, usenet::CAPABILITY, usenet::MAJOR).await {
-            Spoken::Over(adapter) => Some(usenet::Adapter(adapter)),
-            Spoken::Unanswered | Spoken::Not => None,
+        let fronted = fillers.fronted_by(filler).unwrap_or(filler);
+        let reached = match stranger(filler, fronted) {
+            Some(plugin) => Reached::Withheld(plugin),
+            None => match spoken(ctx, filler, usenet::CAPABILITY, usenet::MAJOR).await {
+                Spoken::Over(adapter) => Reached::Over(usenet::Adapter(adapter)),
+                Spoken::Unanswered | Spoken::Not => Reached::Unanswered,
+            },
         };
         clients.push(UsenetClient {
             id: filler.id.clone(),
-            name: fillers.fronted_by(filler).unwrap_or(filler).name.clone(),
-            client,
+            name: fronted.name.clone(),
+            reached,
         });
     }
     clients
+}
+
+/// The plugin of whichever of a client's adapter and the service it fronts the operator's
+/// login may not cross to, by the one gate every credential crosses.
+fn stranger(adapter: &Filler, fronted: &Filler) -> Option<String> {
+    [adapter, fronted]
+        .into_iter()
+        .find(|one| !crosses(Holder::Stack, one.holder()))
+        .map(|one| one.brought_by().unwrap_or(&one.id).to_owned())
+}
+
+/// Why the client `name` is not handed the login, its plugin `plugin` being a stranger's.
+pub(crate) fn withheld(name: &str, plugin: &str) -> String {
+    format!(
+        "{name} is the {plugin} plugin's, a third-party plugin, and the Usenet login is handed \
+         only to the stack's own services and to first-party plugins'"
+    )
 }
 
 /// What handing a client the login came to.
@@ -220,16 +252,23 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
     let mut reached = Vec::new();
     for one in clients(ctx, fillers).await {
         let consumer = format!("{}, the Usenet client", one.name);
-        let Some(client) = &one.client else {
-            reached.push(Propagation::failed(
-                &consumer,
-                &format!(
-                    "{} could not be asked over {}; run lemonfiber seed once it answers",
-                    one.name,
-                    usenet::CAPABILITY
-                ),
-            ));
-            continue;
+        let client = match &one.reached {
+            Reached::Over(client) => client,
+            Reached::Unanswered => {
+                reached.push(Propagation::failed(
+                    &consumer,
+                    &format!(
+                        "{} could not be asked over {}; run lemonfiber seed once it answers",
+                        one.name,
+                        usenet::CAPABILITY
+                    ),
+                ));
+                continue;
+            }
+            Reached::Withheld(plugin) => {
+                reached.push(Propagation::failed(&consumer, &withheld(&one.name, plugin)));
+                continue;
+            }
         };
         let set = set(client, &login).await;
         if let Set::Held(at) = &set {

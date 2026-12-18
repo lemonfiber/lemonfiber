@@ -293,3 +293,37 @@ async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
         wirings[0].state
     );
 }
+
+#[tokio::test]
+async fn a_third_party_usenet_client_is_refused_the_login() {
+    let ctx = a_stack("stranger");
+    let fillers = crate::test_support::stack_fillers(
+        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+            .map(|manifest| manifest.services)
+            .unwrap_or_default(),
+        &crate::test_support::usenet::moved()
+            .into_iter()
+            .collect::<Vec<_>>(),
+        None,
+        &[],
+    );
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    for (key, value) in [
+        ("LEMONFIBER_USENET", "on"),
+        ("USENET_HOST", AT),
+        ("USENET_PORT", "563"),
+        ("USENET_TLS", "on"),
+        ("USENET_USER", "someone"),
+    ] {
+        assert!(store::set(&env, key, value).is_ok());
+    }
+    held_secret(&env, "USENET_PASS", "the-password");
+    crate::test_support::usenet::moved_in(&ctx);
+
+    let wirings = seed_provider(&ctx, &fillers, &mut Baseline::new()).await;
+
+    assert!(
+        matches!(&wirings[0].state, State::Refused { reason } if reason.contains("third-party plugin")),
+        "{wirings:?}"
+    );
+}
