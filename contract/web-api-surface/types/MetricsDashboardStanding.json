@@ -1,5 +1,11 @@
 {
   "fields": {
+    "address": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "drifted": {
       "type": [
         "boolean"

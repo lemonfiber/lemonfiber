@@ -464,6 +464,7 @@ fn the_metrics_pipeline_succeeds_only_where_it_is_healthy_or_nothing_declares_an
             bytes: 0,
             projected_bytes: 0,
             rehearsed: false,
+            unaddressed: None,
         })
     };
     for state in [MetricsState::Healthy, MetricsState::Unconfigured] {

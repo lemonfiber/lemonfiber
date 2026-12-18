@@ -278,6 +278,7 @@ fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::mod
             title: "sonarr-exporter".to_owned(),
             empty: vec!["sonarr_gone".to_owned(), "sonarr_lost".to_owned()],
             drifted: true,
+            address: Some("https://den.local:8443/metrics/sonarr-exporter".to_owned()),
         }],
         renderer: Some(MetricsRenderer {
             service: "grafana".to_owned(),
@@ -287,6 +288,7 @@ fn metering(state: lemonfiber_core::model::MetricsState) -> lemonfiber_core::mod
         bytes: 2_048,
         projected_bytes: 61_440,
         rehearsed: false,
+        unaddressed: None,
     }
 }
 
@@ -310,12 +312,20 @@ fn the_metrics_pipeline_says_each_target_what_is_missing_and_what_to_do() {
         "  dashboard sonarr-exporter: sonarr-exporter",
         "    drawing nothing: sonarr_gone, sonarr_lost",
         "    changed by hand, and kept as it is: `lemonfiber metrics regenerate` writes it again",
+        "    opens at https://den.local:8443/metrics/sonarr-exporter",
         "  grafana draws the dashboards",
         "    holding saved not as generated: `lemonfiber metrics regenerate` hands them to it again",
         "The store holds 2.0 KiB, and 60.0 KiB over the 30 days kept",
     ] {
         assert!(said.contains(line), "{line} in {said}");
     }
+    let unaddressed = lemonfiber_core::model::MetricsReport {
+        unaddressed: Some("Nothing has served the web interface yet.".to_owned()),
+        ..metering(MetricsState::Partial)
+    };
+    assert!(beside(&Outcome::Metrics(unaddressed))
+        .text()
+        .contains("  Nothing has served the web interface yet."));
     assert_eq!(
         beside(&Outcome::Metrics(metering(MetricsState::Unconfigured))).text(),
         "Metrics are not scraped: no service in this stack declares an exporter."
