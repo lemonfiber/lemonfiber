@@ -1946,6 +1946,7 @@ version = "0.19.2"
 dependencies = [
  "async-trait",
  "lemonfiber-fixtures",
+ "lemonfiber-manifest",
  "lemonfiber-ports",
  "tokio",
  "url",
