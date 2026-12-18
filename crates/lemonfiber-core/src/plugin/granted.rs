@@ -12,9 +12,14 @@ pub struct Grant {
     pub credential: String,
     /// The service whose credential it is.
     pub of: String,
-    /// The capability of the plugin's own it was granted to fill.
+    /// The capability of the plugin's own it was granted to fill, or on a grant an ask
+    /// carries, the capability the plugin's service asks for.
     #[serde(rename = "for")]
     pub serves: String,
+    /// The plugin's service whose ask a connection carries the credential for; absent on
+    /// a grant a secret asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<String>,
     /// When the operator approved it, as the record stamps every change.
     /// Absent on an offer's account of a grant, which nobody has approved yet.
     #[serde(
@@ -31,12 +36,45 @@ impl Grant {
     pub fn approval(&self, plugin: &str) -> String {
         approval(&self.credential, plugin)
     }
+
+    /// Whether it is a grant of the credential held as `credential` by the service `of`,
+    /// which is all a grant lets cross.
+    #[must_use]
+    pub fn covers(&self, credential: &str, of: &str) -> bool {
+        self.credential == credential && self.of == of
+    }
+
+    /// Whether it is a grant of the same credential of the same service as `other`.
+    #[must_use]
+    pub fn alike(&self, other: &Self) -> bool {
+        self.covers(&other.credential, &other.of)
+    }
 }
 
 /// How a grant of `credential` to `plugin` is named in an offer and approved.
 #[must_use]
 pub fn approval(credential: &str, plugin: &str) -> String {
     format!("{credential}@{plugin}")
+}
+
+/// The command that grants a plugin a credential waiting for a grant, before the plugin and
+/// the setting it names.
+pub const GRANTING: &str = "lemonfiber credentials grant";
+
+/// The command that replaces a credential, before the setting it names: what takes back a
+/// copy a plugin kept once its grant ended.
+pub const ROTATING: &str = "lemonfiber credentials --rotate";
+
+/// The command that grants `plugin` the credential held as `credential`, where it waits.
+#[must_use]
+pub fn grant_command(plugin: &str, credential: &str) -> String {
+    format!("{GRANTING} {plugin} {credential}")
+}
+
+/// The command that replaces the credential held as `credential`.
+#[must_use]
+pub fn rotate_command(credential: &str) -> String {
+    format!("{ROTATING} {credential}")
 }
 
 /// One credential that would cross to a plugin, as the reading states it.
@@ -47,10 +85,15 @@ pub struct Granting {
     pub credential: String,
     /// The service whose credential it is.
     pub of: String,
-    /// The capability of the plugin's own it would be granted to fill.
+    /// The capability of the plugin's own it would be granted to fill, or the capability
+    /// the plugin's service asks for.
     #[serde(rename = "for")]
     pub serves: String,
-    /// What approving it is written as, apart from the offer.
+    /// The plugin's service whose ask a connection would carry it for; absent on a grant
+    /// a secret asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<String>,
+    /// What approving it, or declining it, is written as, apart from the offer.
     pub approval: String,
 }
 
@@ -65,6 +108,7 @@ pub fn granting(installed: &super::installed::Installed) -> Vec<Granting> {
             credential: grant.credential.clone(),
             of: grant.of.clone(),
             serves: grant.serves.clone(),
+            asks: grant.asks.clone(),
             approval: grant.approval(&installed.plugin),
         })
         .collect()

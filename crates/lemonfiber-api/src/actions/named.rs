@@ -136,6 +136,7 @@ pub const OFFERED: &[&str] = &[
     "plugin-prove",
     "plugin-run",
     "credentials-revoke",
+    "credentials-grant",
     "internal-certificate-replace",
     "settings-set",
     "settings-clear",

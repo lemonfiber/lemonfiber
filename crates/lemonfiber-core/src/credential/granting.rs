@@ -1,4 +1,5 @@
-//! The credentials granted to third-party plugins, and what revoking one came to.
+//! The credentials granted to third-party plugins, those waiting for a grant, and what
+//! granting, revoking or otherwise ending one came to.
 
 use serde::Serialize;
 
@@ -13,12 +14,32 @@ pub struct Granted {
     pub credential: String,
     /// The service whose credential it is.
     pub of: String,
-    /// The capability of the plugin's own it was granted to fill.
+    /// The capability of the plugin's own it was granted to fill, or the capability the
+    /// plugin's service asks for.
     #[serde(rename = "for")]
     pub serves: String,
+    /// The plugin's service whose ask a connection carries it for; absent on a grant a
+    /// secret asks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<String>,
+    /// Whether it is granted, or waits for the operator to grant it.
+    pub state: GrantState,
     /// When the operator approved it, where the record says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<crate::instant::Instant>,
+}
+
+/// Whether a credential of another service crosses to a third-party plugin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+#[schemars(rename = "CredentialGrantState")]
+pub enum GrantState {
+    /// The operator granted it, and it crosses.
+    Granted,
+    /// An ask or a secret of the plugin would carry it, and no grant lets it cross: it was
+    /// declined, or the service whose credential it is came to be reached after the
+    /// plugin's install or replaced the one its grant was given for.
+    Waiting,
 }
 
 impl Granted {
@@ -30,7 +51,19 @@ impl Granted {
             credential: grant.credential.clone(),
             of: grant.of.clone(),
             serves: grant.serves.clone(),
+            asks: grant.asks.clone(),
+            state: GrantState::Granted,
             at: grant.at,
+        }
+    }
+
+    /// `grant`, which `plugin` waits for.
+    #[must_use]
+    pub fn waiting(plugin: &str, grant: &crate::plugin::Grant) -> Self {
+        Self {
+            state: GrantState::Waiting,
+            at: None,
+            ..Self::of(plugin, grant)
         }
     }
 
@@ -42,6 +75,51 @@ impl Granted {
             .flat_map(|one| one.granted.iter().map(|grant| Self::of(&one.plugin, grant)))
             .collect()
     }
+}
+
+/// A grant that ended, with what the plugin may still hold of it.
+///
+/// lemonfiber writes the plugin's entries again without the credential, and cannot take
+/// back a copy the plugin's service already keeps in its own database or configuration;
+/// replacing the credential is what does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "CredentialGrantEnded")]
+pub struct Ended {
+    /// The grant it was.
+    pub grant: Granted,
+    /// Whether the plugin may still hold the credential, which it always may.
+    pub held: bool,
+    /// The command that replaces the credential, taking back any copy the plugin kept.
+    pub rotate: String,
+}
+
+impl Ended {
+    /// `grant`, which `plugin` held and which ended.
+    #[must_use]
+    pub fn of(plugin: &str, grant: &crate::plugin::Grant) -> Self {
+        Self {
+            grant: Granted::of(plugin, grant),
+            held: true,
+            rotate: crate::plugin::rotate_command(&grant.credential),
+        }
+    }
+}
+
+/// What granting one credential waiting for a grant came to, or would come to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "CredentialGiven")]
+pub struct Given {
+    /// The grant it gives.
+    pub grant: Granted,
+    /// The plugin's services that read the credential, restarted once it is handed over.
+    pub restarts: Vec<String>,
+    /// The name this reading goes by, which the grant takes as its yes.
+    pub agreement: String,
+    /// Whether the grant was given, rather than read or rehearsed.
+    pub given: bool,
+    /// Why its services did not restart, where they did not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unrestarted: Option<String>,
 }
 
 /// What revoking one grant came to, or would come to.
@@ -56,6 +134,10 @@ pub struct Revoked {
     pub agreement: String,
     /// Whether the grant was ended, rather than read or rehearsed.
     pub ended: bool,
+    /// Whether the plugin may still hold the credential, which it always may.
+    pub held: bool,
+    /// The command that replaces the credential, taking back any copy the plugin kept.
+    pub rotate: String,
     /// Why its services did not restart, where they did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unrestarted: Option<String>,

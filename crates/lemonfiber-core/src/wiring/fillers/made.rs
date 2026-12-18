@@ -82,7 +82,7 @@ pub(super) fn brought(
         granted: one
             .granted
             .iter()
-            .map(|grant| grant.credential.clone())
+            .map(|grant| (grant.credential.clone(), grant.of.clone()))
             .collect(),
         minted: one
             .declared

@@ -10,7 +10,9 @@
 //! operator reading this list is exactly the operator about to decide whether a copy
 //! of that file is safe to put somewhere, and the answer is longer than "yes".
 
-use lemonfiber_core::credential::{Inventory, Reach, Revealed, Revoked, Rotation, Settled};
+use lemonfiber_core::credential::{
+    Ended, Given, GrantState, Granted, Inventory, Reach, Revealed, Revoked, Rotation, Settled,
+};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_words::text::plain;
 
@@ -35,12 +37,10 @@ pub(crate) fn listing(inventory: &Inventory) -> Lines {
             .iter()
             .filter(|grant| grant.credential == held.setting)
         {
-            lines.put(format!(
-                "    granted to   the plugin {}, for {}, approved {}",
-                plain(&grant.plugin),
-                plain(&grant.serves),
-                approved(grant.at)
-            ));
+            lines.put(match grant.state {
+                GrantState::Granted => format!("    granted to   {}", granting(grant)),
+                GrantState::Waiting => format!("    asked by     {}", granting(grant)),
+            });
         }
     }
     lines.extend(granted_elsewhere(inventory));
@@ -54,6 +54,9 @@ pub(crate) fn listing(inventory: &Inventory) -> Lines {
     }
     if let Some(revoked) = &inventory.revoked {
         lines.extend(revoking(revoked, inventory.rehearsed));
+    }
+    if let Some(given) = &inventory.granted {
+        lines.extend(giving(given, inventory.rehearsed));
     }
     lines
 }
@@ -74,16 +77,127 @@ fn granted_elsewhere(inventory: &Inventory) -> Lines {
     if unlisted.is_empty() {
         return lines;
     }
-    lines.spaced("Granted to third-party plugins:");
+    lines.spaced("Granted to third-party plugins, or waiting for a grant:");
     for grant in unlisted {
         lines.put(format!(
-            "  {}, {}'s, to the plugin {}, for {}, approved {}",
+            "  {}, {}'s, {} {}",
             plain(&grant.credential),
             plain(&grant.of),
-            plain(&grant.plugin),
-            plain(&grant.serves),
-            approved(grant.at)
+            match grant.state {
+                GrantState::Granted => "granted to",
+                GrantState::Waiting => "asked by",
+            },
+            granting(grant)
         ));
+    }
+    lines
+}
+
+/// Whom a grant is for, what for, and when it was approved, or how it is granted where it
+/// waits.
+fn granting(grant: &Granted) -> String {
+    let what = whose(grant);
+    match grant.state {
+        GrantState::Granted => format!("{what}, approved {}", approved(grant.at)),
+        GrantState::Waiting => format!(
+            "{what}; {} {} {}",
+            lemonfiber_core::plugin::GRANTING,
+            plain(&grant.plugin),
+            plain(&grant.credential)
+        ),
+    }
+}
+
+/// The plugin a grant is for, and the capability it is for or its service asks for.
+fn whose(grant: &Granted) -> String {
+    let plugin = plain(&grant.plugin);
+    match &grant.asks {
+        Some(asks) => format!(
+            "the plugin {plugin}, whose {} asks for {}",
+            plain(asks),
+            plain(&grant.serves)
+        ),
+        None => format!("the plugin {plugin}, for {}", plain(&grant.serves)),
+    }
+}
+
+/// Every grant an act ended, or on a reading would end, under `indent`: each with what it
+/// was for, that the plugin may still hold the credential, and the rotation that takes the
+/// copy back.
+pub(crate) fn ended(ending: &[Ended], done: bool, indent: &str) -> Lines {
+    let mut lines = Lines::default();
+    if ending.is_empty() {
+        return lines;
+    }
+    lines.spaced(format!(
+        "{indent}{}",
+        if done {
+            "The grants it ended:"
+        } else {
+            "The grants it would end:"
+        }
+    ));
+    for one in ending {
+        let grant = &one.grant;
+        lines.put(format!(
+            "{indent}  {}, {}'s, to {}",
+            plain(&grant.credential),
+            plain(&grant.of),
+            whose(grant)
+        ));
+        if one.held {
+            lines.put(format!(
+                "{indent}    {} may still hold it; {} takes the copy back",
+                plain(&grant.plugin),
+                plain(&one.rotate)
+            ));
+        }
+    }
+    lines
+}
+
+/// What giving a grant that waits came to, or would come to, and how the reading is
+/// answered.
+fn giving(given: &Given, rehearsed: bool) -> Lines {
+    let mut lines = Lines::default();
+    let grant = &given.grant;
+    let (plugin, credential) = (plain(&grant.plugin), plain(&grant.credential));
+    let restarts = if given.restarts.is_empty() {
+        "restart nothing, since no service of it reads it".to_owned()
+    } else {
+        format!("restart {}", given.restarts.join(", "))
+    };
+    if !given.given {
+        lines.spaced(format!(
+            "Granting {plugin} {}'s {credential}, for {}, would let it cross to {plugin} and \
+             {restarts}. Nothing is given yet.",
+            plain(&grant.of),
+            plain(&grant.serves)
+        ));
+        lines.spaced(if rehearsed {
+            "Nothing was written, because this was a rehearsal. To grant it, run the same \
+             command again without --dry-run, answering this offer by name:"
+        } else {
+            "Nothing has been changed. To grant it, run the same command again, answering this \
+             offer by name:"
+        });
+        lines.put(format!("  --offer {}", plain(&given.agreement)));
+        return lines;
+    }
+    lines.spaced(format!(
+        "{plugin} is granted {credential}, {}'s: it crosses to {plugin}, and the next \
+         lemonfiber seed hands it to the connections its asks make.",
+        plain(&grant.of)
+    ));
+    match &given.unrestarted {
+        Some(why) => lines.put(format!(
+            "  Its services did not restart: {}; lemonfiber restart finishes it.",
+            plain(why)
+        )),
+        None if !given.restarts.is_empty() => {
+            lines.put(format!("  Restarted {}.", given.restarts.join(", ")));
+        }
+        None => {}
     }
     lines
 }
@@ -131,7 +245,8 @@ fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
     }
     lines.spaced(format!(
         "{plugin} may have kept the value it was handed while it held the grant. Replace it \
-         with lemonfiber credentials --rotate {credential} to take it back."
+         with {} to take it back.",
+        plain(&revoked.rotate)
     ));
     lines
 }

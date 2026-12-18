@@ -612,6 +612,7 @@ async fn an_adapter_handed_a_captured_secret_is_given_it_once_the_recipe_capture
     let consent = super::super::Consent {
         agreement: reading.ok().and_then(|one| one.agreement),
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: super::super::Inputs::of([("claim".to_owned(), "1234".to_owned())].into()),
     };
 

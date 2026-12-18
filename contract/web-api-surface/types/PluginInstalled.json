@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "declined": {
+      "type": [
+        "array[ref:PluginGrant]"
+      ],
+      "required": false
+    },
     "description": {
       "type": [
         "null|string"

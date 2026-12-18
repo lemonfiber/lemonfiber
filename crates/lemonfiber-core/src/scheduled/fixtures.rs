@@ -13,6 +13,7 @@ pub(crate) const SETTING: &str = "configarr:schedule";
 pub(crate) fn installed(services: &[(&str, Option<&str>)]) -> Vec<Installed> {
     vec![Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: "configarr".to_owned(),
         version: "1.0.0".to_owned(),
         name: None,

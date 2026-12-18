@@ -123,6 +123,12 @@ async fn substituting(
 
     let standing = offer(&substitution);
     let unvetted = crate::overlay::unvetted(ctx);
+    let (lapsing, ending) = crate::app::plugins::granting::ending(
+        ctx,
+        &manifest,
+        (installed.installed(), installed.installed()),
+        (&held, &held.recorded(&substitution.setting)),
+    );
     let reading = |applied, unran, guards| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
@@ -131,6 +137,7 @@ async fn substituting(
         unvetted: unvetted.clone(),
         unran,
         guards,
+        ended: ending.clone(),
     };
     let Some(answered) = filling.agreement.as_deref() else {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
@@ -165,28 +172,8 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
-    // The reasons are written only where they change, so a choice made with nothing
-    // said, over choices that had nothing said either, leaves no trace of a setting
-    // that holds nothing.
-    let reasons = held.reasons_with(&filling.capability, reason);
-    let before = held.reasons();
     let stamp = ctx.stamp();
-    let mut changes = super::parted(&substitution, stamp);
-    changes.push(super::recorded(
-        &substitution,
-        held.setting().as_deref(),
-        stamp,
-    ));
-    let mut writes = vec![(super::FILLS_KEY, substitution.setting.as_str())];
-    if reasons != before {
-        changes.push(super::recorded_why(
-            &substitution,
-            before.as_deref(),
-            reasons.as_deref(),
-            stamp,
-        ));
-        writes.push((super::FILLS_WHY_KEY, reasons.as_deref().unwrap_or_default()));
-    }
+    let (mut changes, writes) = changed(&substitution, &held, (&filling.capability, reason), stamp);
     crate::app::plugins::writing::unmoved(&overwrites, crate::app::plugins::writing::WIRING)?;
     changes.extend(
         overwrites
@@ -196,14 +183,16 @@ async fn substituting(
     crate::app::recover::journalled(&paths.journal(), &changes)
         .map_err(|failure| Box::new(failure.problem()))?;
     for (key, value) in writes {
-        kept(path, key, value)?;
+        kept(path, key, &value)?;
     }
     crate::app::plugins::writing::overwritten(
         ctx,
         &overwrites,
         crate::app::plugins::writing::WIRING,
     )?;
-    crate::app::project::secrets_written(ctx, &manifest, installed.installed())
+    let mut register = installed.clone();
+    crate::app::plugins::granting::ended(ctx, &mut register, &lapsing, stamp).await?;
+    crate::app::project::secrets_written(ctx, &manifest, register.installed())
         .as_ref()
         .map_err(crate::app::plugins::diagnosed)?;
 
@@ -294,6 +283,37 @@ async fn rejoined(
             })
             .collect(),
     }
+}
+
+/// Every change choosing `substitution` over `held` journals at `stamp`, and each setting it
+/// writes with its value. The reasons are written only where they change, so a choice made
+/// with nothing said, over choices that had nothing said either, leaves no trace of a
+/// setting that holds nothing.
+fn changed(
+    substitution: &crate::wiring::Substitution,
+    held: &crate::wiring::Chosen,
+    (capability, reason): (&str, Option<&str>),
+    stamp: crate::instant::Instant,
+) -> (Vec<crate::journal::Change>, Vec<(&'static str, String)>) {
+    let reasons = held.reasons_with(capability, reason);
+    let before = held.reasons();
+    let mut changes = super::parted(substitution, stamp);
+    changes.push(super::recorded(
+        substitution,
+        held.setting().as_deref(),
+        stamp,
+    ));
+    let mut writes = vec![(super::FILLS_KEY, substitution.setting.clone())];
+    if reasons != before {
+        changes.push(super::recorded_why(
+            substitution,
+            before.as_deref(),
+            reasons.as_deref(),
+            stamp,
+        ));
+        writes.push((super::FILLS_WHY_KEY, reasons.unwrap_or_default()));
+    }
+    (changes, writes)
 }
 
 /// One setting written, or the settings file's own refusal.

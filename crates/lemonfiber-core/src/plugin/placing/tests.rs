@@ -71,6 +71,7 @@ fn placed(service: &str) -> Placed {
 fn installed(plugin: &str, services: &[&str]) -> Installed {
     Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: plugin.to_owned(),
         version: "1.2.0".to_owned(),
         name: None,

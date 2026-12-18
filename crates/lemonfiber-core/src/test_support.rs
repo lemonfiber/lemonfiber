@@ -346,6 +346,7 @@ pub(crate) fn an_installed(
 ) -> crate::plugin::Installed {
     crate::plugin::Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: plugin.to_owned(),
         version: "1.0.0".to_owned(),
         name: None,

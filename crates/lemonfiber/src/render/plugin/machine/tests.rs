@@ -16,6 +16,7 @@ use lemonfiber_core::doctor::{Category, Finding, Verdict as Checked};
 pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
     Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: plugin.to_owned(),
         version: "1.2.0".to_owned(),
         name: None,
@@ -87,6 +88,7 @@ fn install(would: Installed, recorded: bool) -> Install {
         contests: Vec::new(),
         recipes_ran: Vec::new(),
         awaits: Vec::new(),
+        ended: Vec::new(),
         taking: Vec::new(),
         granting: Vec::new(),
         sharing: Vec::new(),

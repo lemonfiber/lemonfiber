@@ -25,6 +25,13 @@
         "upstream": ""
       }
     },
+    "declined": {
+      "description": "Each credential of another service the operator declined to grant it, which waits\non the credentials read until it is granted.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginGrant.json"
+      }
+    },
     "description": {
       "description": "What it does for the operator, in its author's words. Absent alike.",
       "type": [

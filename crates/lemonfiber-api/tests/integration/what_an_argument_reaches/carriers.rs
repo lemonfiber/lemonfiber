@@ -22,9 +22,9 @@ use lemonfiber_core::uninstall::Tier;
 
 mod plugins;
 use plugins::{
-    carries_approved, carries_credential, carries_inputs, carries_plugin, carries_recipe,
-    carries_signers, carries_source, give_approved, give_credential, give_inputs, give_plugin,
-    give_recipe, give_signers, give_source,
+    carries_approved, carries_credential, carries_declined, carries_inputs, carries_plugin,
+    carries_recipe, carries_signers, carries_source, give_approved, give_credential, give_declined,
+    give_inputs, give_plugin, give_recipe, give_signers, give_source,
 };
 
 mod filing;
@@ -240,14 +240,16 @@ fn carries_offer(command: &Command) -> bool {
         // silently, one nobody read the cost of.
         Command::Uninstall(asked) => asked.agreement.as_deref() == Some(OFFER),
         // And taking somebody out of the household, reverting the operator's edits,
-        // choosing what fills a capability, or ending a grant of a credential, where the
-        // offer's own name is the only yes: dropped, nothing could be done; kept silently,
-        // one nobody read the cost of.
+        // choosing what fills a capability, or giving or ending a grant of a credential,
+        // where the offer's own name is the only yes: dropped, nothing could be done; kept
+        // silently, one nobody read the cost of.
         Command::Remove { agreement, .. }
         | Command::Reset { agreement }
         | Command::Wiring(Linking::Fill(Filling { agreement, .. }))
         | Command::Credentials(
-            Asking::Revoke { agreement, .. } | Asking::Rotate { agreement, .. },
+            Asking::Revoke { agreement, .. }
+            | Asking::Grant { agreement, .. }
+            | Asking::Rotate { agreement, .. },
         ) => agreement.as_deref() == Some(OFFER),
         // And standing in place of a setup, where the offer's own name is the only yes:
         // dropped, nothing could be stopped; kept silently, what stopped is something
@@ -639,7 +641,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 74] = [
+pub(super) const SWEEPS: [Sweep; 75] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -687,6 +689,7 @@ pub(super) const SWEEPS: [Sweep; 74] = [
     ("source", give_source, carries_source),
     ("signers", give_signers, carries_signers),
     ("approved", give_approved, carries_approved),
+    ("declined", give_declined, carries_declined),
     ("inputs", give_inputs, carries_inputs),
     ("tier", give_tier, carries_tier),
     ("kept", give_kept, carries_kept),

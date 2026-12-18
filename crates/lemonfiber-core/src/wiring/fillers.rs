@@ -87,9 +87,9 @@ pub struct Filler {
     pub contracts: Vec<String>,
     /// Whether the plugin that brought it is one this build embeds as first-party.
     pub first_party: bool,
-    /// The setting of each credential of another service the operator granted the plugin
-    /// that brought it.
-    pub granted: Vec<String>,
+    /// Each credential of another service the operator granted the plugin that brought it:
+    /// the setting it is held under, and the service whose credential it is.
+    pub granted: Vec<(String, String)>,
     /// The secret lemonfiber minted as its credential, by the name the secret store holds it
     /// under, where its plugin declares one.
     pub minted: Option<String>,

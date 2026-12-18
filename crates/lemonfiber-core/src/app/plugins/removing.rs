@@ -81,6 +81,7 @@ pub(crate) async fn remove(
     // because its report arrives after the containers are already gone, and a sentence
     // about what is about to stop is no use once it has.
     let interrupts = super::offering::stopping(&going);
+    let (lapsing, ended) = super::granting::removed_with(ctx, &stack, &held, &going);
     let offer = super::offering::removing(&going, &leaves);
 
     // Judged before anything is taken, and before the answer is: the rollback layer
@@ -112,6 +113,7 @@ pub(crate) async fn remove(
                 leaves,
                 removed: false,
                 went_back,
+                ended,
             },
             offer,
         ));
@@ -169,6 +171,7 @@ pub(crate) async fn remove(
         &crate::plugin::owner(&going.plugin),
         ctx.stamp(),
     )?;
+    super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     // The credentials lemonfiber minted for its services, which go with the plugin: a
     // later plugin is somebody else, and the next service to take one of these ids would
@@ -187,6 +190,7 @@ pub(crate) async fn remove(
             leaves,
             removed: true,
             went_back,
+            ended,
         },
         offer,
     ))

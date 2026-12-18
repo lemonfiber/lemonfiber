@@ -25,14 +25,18 @@ pub fn crosses(owner: Holder<'_>, recipient: Holder<'_>) -> bool {
 
 impl Fillers {
     /// Whether `owner`'s credential may be handed to `recipient`: where [`crosses`] lets
-    /// it, or where the operator granted it to `recipient`'s plugin by the setting it is
-    /// held under.
+    /// it, or where the operator granted it to `recipient`'s plugin as `owner`'s, by the
+    /// setting it is held under. A grant given for another service's credential lets
+    /// nothing cross, under the same setting or another.
     #[must_use]
     pub fn hands(&self, owner: &Filler, recipient: &Filler) -> bool {
         crosses(owner.holder(), recipient.holder())
-            || self
-                .credential(owner)
-                .is_some_and(|credential| recipient.granted.contains(&credential))
+            || self.credential(owner).is_some_and(|credential| {
+                recipient
+                    .granted
+                    .iter()
+                    .any(|(setting, of)| *setting == credential && *of == owner.id)
+            })
     }
 
     /// The name `owner`'s credential is held under: the secret lemonfiber minted for it,

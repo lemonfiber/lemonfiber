@@ -13,6 +13,7 @@ use crate::entitled::callable_by_a_key;
 fn everything(confirm: bool) -> Arguments {
     Arguments {
         signers: Vec::new(),
+        declined: vec!["SONARR_API_KEY@komga".to_owned()],
         forms: vec!["tv".to_owned()],
         services: vec!["sonarr".to_owned()],
         wait: true.into(),
@@ -357,6 +358,65 @@ fn a_revoke_without_its_plugin_or_its_credential_is_refused_by_name() {
         super::extending::asked_for("credentials-revoke", held).err(),
         Some(missing("credential"))
     );
+}
+
+/// Granting a credential without the plugin that waits for it, or without the credential,
+/// is refused by the argument it lacks, and one naming both asks the core for that grant.
+#[test]
+fn a_grant_is_asked_by_its_plugin_and_its_credential() {
+    use lemonfiber_core::app::Asking;
+    let missing = |argument: &str| crate::actions::Refused::Missing {
+        action: "credentials-grant".to_owned(),
+        argument: argument.to_owned(),
+    };
+    let held = Arguments {
+        plugin: Some("reader".to_owned()),
+        ..Arguments::default()
+    };
+    assert_eq!(
+        super::extending::asked_for("credentials-grant", Arguments::default()).err(),
+        Some(missing("plugin"))
+    );
+    assert_eq!(
+        super::extending::asked_for("credentials-grant", held.clone()).err(),
+        Some(missing("credential"))
+    );
+    let named = Arguments {
+        credential: Some("LIBRARY_CURATE_TV_API_KEY".to_owned()),
+        ..held
+    };
+    assert!(matches!(
+        super::extending::asked_for("credentials-grant", named),
+        Ok(Command::Credentials(Asking::Grant { plugin, credential, agreement: None }))
+            if plugin == "reader" && credential == "LIBRARY_CURATE_TV_API_KEY"
+    ));
+}
+
+/// What an install or an update is told to decline reaches the core's consent beside what
+/// it is told to approve.
+#[test]
+fn a_decline_reaches_the_consent_of_an_install_and_an_update() {
+    use lemonfiber_core::app::plugins::Asked;
+    let asking = Arguments {
+        plugin: Some("reader".to_owned()),
+        source: Some("./plugins/reader".to_owned()),
+        approved: vec!["a@b".to_owned()],
+        declined: vec!["LIBRARY_CURATE_TV_API_KEY@reader".to_owned()],
+        ..Arguments::default()
+    };
+    for action in ["plugin-install", "plugin-update"] {
+        let consent = match super::extending::asked_for(action, asking.clone()) {
+            Ok(Command::Plugins(
+                Asked::Install { consent, .. } | Asked::Update { consent, .. },
+            )) => Some(consent),
+            _ => None,
+        };
+        assert!(
+            consent.is_some_and(|consent| consent.approved == ["a@b"]
+                && consent.declined == ["LIBRARY_CURATE_TV_API_KEY@reader"]),
+            "{action}"
+        );
+    }
 }
 
 /// An ask without the title or its kind is refused by the argument it lacks, a kind that
