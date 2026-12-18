@@ -46,6 +46,7 @@ mod providers;
 mod proxying;
 mod quality;
 mod recounting;
+mod rendering;
 mod reporting;
 mod requests;
 mod routing_out;
@@ -81,7 +82,7 @@ pub use clients::{
     Category, ClientProbe, Credential, Download, DownloadClient, Endpoint, FulfilmentTarget,
     Protocol, QualityProfile, Queue, QueueDepth, Queued, Queues, RegisteredClient,
     RegisteredFolder, RegisteredTarget, RootFolder, Seeded, Seeding, TargetFiling, TransferState,
-    Transfers,
+    Transfers, COMPLETED_FROM,
 };
 pub use collecting::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, CandidateState, Candidates, CuratedUnit,
@@ -137,6 +138,7 @@ pub use providers::{
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
+pub use rendering::{Dashboard, Datasource, Panel, Provisioning, Rendering};
 pub use reporting::{Played, PlayedItem, Reporting, Streaming};
 pub use requests::{
     HouseholdRequest, IdentitySource, MediaServerLink, MediaStatus, Occasion, RequestStatus,

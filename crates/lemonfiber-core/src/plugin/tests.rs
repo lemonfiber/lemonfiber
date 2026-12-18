@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    capabilities_of, points, schema, vocabulary, Ungenerated, POINTS_PATH, SCHEMA_PATH, STACK,
-    VOCABULARY_PATH,
+    capabilities_of, points, schema, shapes, vocabulary, Ungenerated, POINTS_PATH, SCHEMA_PATH,
+    SHAPES_PATH, STACK, VOCABULARY_PATH,
 };
 use crate::doctor::Category;
 use lemonfiber_bundled::{Pinned, Stage, PINNED};
@@ -53,6 +53,18 @@ fn the_committed_extension_points_still_match_the_register() {
         committed(POINTS_PATH),
         fresh,
         "the extension points are out of date — regenerate them with just extension-points"
+    );
+}
+
+/// The committed shapes and the shapes the manifest reads must agree.
+#[test]
+fn the_committed_shapes_still_match_what_lemonfiber_writes() {
+    let fresh = shapes().unwrap_or_default();
+    assert!(fresh.contains("NET_ADMIN"));
+    assert_eq!(
+        committed(SHAPES_PATH),
+        fresh,
+        "the shapes are out of date — regenerate them with just shapes"
     );
 }
 

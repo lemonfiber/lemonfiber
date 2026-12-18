@@ -282,6 +282,28 @@ fn a_revoke_carries_the_plugin_the_credential_and_the_offer_it_answers() {
     );
 }
 
+#[test]
+fn a_grant_carries_the_plugin_the_credential_and_the_offer_it_answers() {
+    assert_eq!(
+        credentials(RawCredentials {
+            reveal: None,
+            rotate: None,
+            confirm: false,
+            offer: None,
+            grant: Some(lemonfiber::cli::Granting::Grant {
+                plugin: "comics".to_owned(),
+                credential: "SONARR_API_KEY".to_owned(),
+                offer: Some("1a2b3c4d".to_owned()),
+            }),
+        }),
+        Command::Credentials(Asking::Grant {
+            plugin: "comics".to_owned(),
+            credential: "SONARR_API_KEY".to_owned(),
+            agreement: Some("1a2b3c4d".to_owned()),
+        })
+    );
+}
+
 /// Typing `migrate` to see what is here must not have taken over the stack.
 #[test]
 fn naming_nothing_surveys_and_changes_none_of_it() {
@@ -397,6 +419,7 @@ fn the_words_about_this_machine_become_commands() {
     let consent = |agreement: Option<&str>, approved: &[&str]| plugins::Consent {
         agreement: agreement.map(str::to_owned),
         approved: approved.iter().map(|pair| (*pair).to_owned()).collect(),
+        declined: Vec::new(),
         inputs: plugins::Inputs::default(),
     };
     assert_eq!(
@@ -405,12 +428,16 @@ fn the_words_about_this_machine_become_commands() {
             source: "/srv/komga".to_owned(),
             offer: Some("1a2b3c4d".to_owned()),
             approved: vec!["token@metadata.example.org".to_owned()],
+            declined: vec!["SONARR_API_KEY@komga".to_owned()],
             inputs: Vec::new(),
         }),
         Some(Command::Plugins(plugins::Asked::Install {
             signers: Vec::new(),
             source: lemonfiber_core::plugin::Source::Path(std::path::PathBuf::from("/srv/komga")),
-            consent: consent(Some("1a2b3c4d"), &["token@metadata.example.org"]),
+            consent: plugins::Consent {
+                declined: vec!["SONARR_API_KEY@komga".to_owned()],
+                ..consent(Some("1a2b3c4d"), &["token@metadata.example.org"])
+            },
         }))
     );
     assert_eq!(
@@ -470,6 +497,7 @@ fn the_words_about_this_machine_become_commands() {
             source: "https://example.org/komga@v2".to_owned(),
             offer: Some("1a2b3c4d".to_owned()),
             approved: Vec::new(),
+            declined: Vec::new(),
             inputs: Vec::new(),
         }),
         Some(Command::Plugins(plugins::Asked::Update {
@@ -491,6 +519,7 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
         source: "/srv/komga".to_owned(),
         offer: None,
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: inputs.iter().map(|one| (*one).to_owned()).collect(),
     };
     let carried = match door(install(&["claim=a=b", " code =x"])) {
@@ -516,6 +545,7 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
         source: "/srv/komga".to_owned(),
         offer: None,
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: vec!["s3cret".to_owned()],
     };
     assert!(matches!(
@@ -628,6 +658,7 @@ fn a_key_named_is_carried_as_the_pem_its_file_holds_and_an_unreadable_one_refuse
         source: "/srv/komga".to_owned(),
         offer: None,
         approved: Vec::new(),
+        declined: Vec::new(),
         inputs: Vec::new(),
     };
 

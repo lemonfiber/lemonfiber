@@ -1,0 +1,11 @@
+{
+  "capability": "metrics.render",
+  "holds": [
+    {
+      "carried": false,
+      "kind": "dashboards",
+      "said": "Dashboards the operator saved in it"
+    }
+  ],
+  "major": 1
+}

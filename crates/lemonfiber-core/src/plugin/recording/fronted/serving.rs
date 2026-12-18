@@ -20,8 +20,9 @@ use crate::ports::serving::{Bound, Serve};
 /// as install runs both as the operator, the adapter from the image a check names in place
 /// of its pin, its upstream's copy mounted where it shares its upstream's configuration and
 /// its rehearsal sibling's where it names one. An adapter that is its own upstream is the
-/// one container, run as the adapter. An upstream that runs only at the times its
-/// schedule names is never started: its adapter is the one container, reaching
+/// one container, run as the adapter. An adapter running inside the upstream it fronts
+/// has its ports published by the upstream's container. An upstream that runs only at the
+/// times its schedule names is never started: its adapter is the one container, reaching
 /// `reaching`, with the upstream's copy mounted where it shares it.
 pub(super) fn serves(
     recorder: Recorder<'_>,
@@ -92,12 +93,18 @@ pub(super) fn serves(
             &operator,
         )
     };
+    let beside = (!alone).then(|| adapting(None));
     let serve = Serve {
         reaching,
         env: settled.env.iter().chain(&prepared.env).cloned().collect(),
+        holds: beside
+            .iter()
+            .filter(|adapter| adapter.inside)
+            .flat_map(|adapter| adapter.listens.into_iter().chain(adapter.contract))
+            .collect(),
         ..settled
     };
-    (serve, (!alone).then(|| adapting(None)))
+    (serve, beside)
 }
 
 /// Whoever owns the copy holding the adapter's key, as both containers run.

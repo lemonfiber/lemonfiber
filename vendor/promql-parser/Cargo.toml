@@ -1,0 +1,70 @@
+[package]
+edition = "2021"
+name = "promql-parser"
+version = "0.11.2"
+authors = ["The GreptimeDB Project Developers"]
+build = "build.rs"
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "Parse PromQL query into AST"
+readme = "README.md"
+keywords = [
+    "prometheus",
+    "promql",
+    "parser",
+]
+categories = ["parser-implementations"]
+license = "Apache-2.0"
+repository = "https://github.com/GreptimeTeam/promql-parser"
+
+[features]
+default = []
+ser = [
+    "serde",
+    "serde_json",
+]
+
+[lib]
+name = "promql_parser"
+path = "src/lib.rs"
+
+[dependencies.cfgrammar]
+version = "0.15.0"
+
+[dependencies.jiff]
+version = "1.0"
+default-features = false
+features = ["std"]
+
+[dependencies.lazy_static]
+version = "1.4.0"
+
+[dependencies.lrlex]
+version = "0.15.0"
+
+[dependencies.lrpar]
+version = "0.15.0"
+
+[dependencies.regex]
+version = "1"
+
+[dependencies.serde]
+version = "1"
+features = ["derive"]
+optional = true
+
+[dependencies.serde_json]
+version = "1"
+optional = true
+
+[build-dependencies.cfgrammar]
+version = "0.15.0"
+
+[build-dependencies.lrlex]
+version = "0.15.0"
+
+[build-dependencies.lrpar]
+version = "0.15.0"

@@ -63,6 +63,8 @@ jobs:
       # minute rather than after a build.
       - name: The contract page names the reads we serve
         run: python3 scripts/reads_match_the_contract.py --spec .spec-canonical
+      - name: The image workflow runs each shape as lemonfiber writes it
+        run: python3 scripts/shapes_match_the_posture.py --spec .spec-canonical
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         with:
           components: rustfmt, clippy

@@ -734,6 +734,7 @@ mod egressed;
 mod exporting;
 mod fenced;
 mod fronted;
+mod fronting;
 mod inside;
 mod inward;
 mod joined;
@@ -752,6 +753,7 @@ fn inside_the_guard() -> Network {
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     }
 }
 
@@ -771,6 +773,7 @@ fn a_service_inside_a_network_an_adapter_fills_is_written_inside_the_upstream_it
         fenced: false,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     let project = project(
         &manifest,

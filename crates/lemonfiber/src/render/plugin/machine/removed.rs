@@ -38,6 +38,11 @@ pub(super) fn removal(one: &Removal) -> Lines {
         one.interrupts.join(", ")
     ));
     lines.extend(leaves(&one.leaves, one.removed));
+    lines.extend(crate::render::credentials::ended(
+        &one.ended,
+        one.removed,
+        "    ",
+    ));
     lines.extend(super::reversal(&one.went_back));
     lines
 }

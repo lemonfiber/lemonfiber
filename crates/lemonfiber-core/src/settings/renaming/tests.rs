@@ -211,6 +211,7 @@ fn a_grant_naming_a_credential_by_its_earlier_name_is_rewritten_and_journalled()
         credential: "SONARR_API_KEY".to_owned(),
         of: "sonarr".to_owned(),
         serves: "media.serve".to_owned(),
+        asks: None,
         at: Some(Instant::from_seconds(1)),
     }];
     let mut register = crate::plugin::Register::empty();
@@ -294,6 +295,7 @@ fn a_grant_the_journal_will_not_take_is_not_rewritten() {
         credential: "SONARR_API_KEY".to_owned(),
         of: "sonarr".to_owned(),
         serves: "media.serve".to_owned(),
+        asks: None,
         at: Some(Instant::from_seconds(1)),
     }];
     let mut register = crate::plugin::Register::empty();

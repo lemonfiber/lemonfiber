@@ -129,6 +129,7 @@ pub mod self_update;
 pub(crate) mod settings;
 pub mod shell;
 pub mod sign_in_codes;
+pub use automations::metrics_query;
 /// Every refusal a change to a setting answers with before it is weighed.
 pub use automations::REFUSALS as AUTOMATION_REFUSALS;
 /// Files what the environment files hold into the settings and secret stores, before

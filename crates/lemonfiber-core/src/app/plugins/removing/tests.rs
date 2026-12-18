@@ -6,6 +6,7 @@ use crate::plugin::Installed;
 fn filling(plugin: &str, provides: &[&str]) -> Installed {
     Installed {
         granted: Vec::new(),
+        declined: Vec::new(),
         plugin: plugin.to_owned(),
         version: "1.0.0".to_owned(),
         name: None,

@@ -89,14 +89,8 @@ pub(super) async fn install(
     let trusted = crate::plugin::first_party::EMBEDDED;
     let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, trusted);
     would.granted = super::granting::approved(&granting, Some(stamp));
-    let mut after = held.clone();
-    after
-        .record(would.clone())
-        .map_err(|there| Box::new(already(&there, &named)))?;
-    super::colliding::apart(&would, held.installed())?;
-    super::forming::declared(&would, &stack_manifest)?;
-    super::pinning::as_trusted(&would, trusted)?;
-    super::granting::aimed(&would, trusted)?;
+    let mut after = beside(&held, &would, &named)?;
+    admitted(&would, held.installed(), &stack_manifest, trusted)?;
 
     // Where the writes land, asked for before the branch rather than inside it. What
     // a rehearsal has to state is where every change goes, and a path is a fact about
@@ -111,6 +105,13 @@ pub(super) async fn install(
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
+    if acting {
+        (would.granted, would.declined) =
+            super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
+        after = beside(&held, &would, &named)?;
+    }
+    let (lapsing, ended) =
+        super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
     let mut stated = crate::plugin::proofs(&read.manifest);
     let (mut against, mut checked, mut secured) = (None, None, None);
@@ -184,13 +185,8 @@ pub(super) async fn install(
                 return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
             }
             recorded = true;
-            super::super::hosting::runs_placed(ctx, std::slice::from_ref(&would)).await;
-            super::super::scheduled::owe(ctx, std::slice::from_ref(&would), None);
-            super::guarding::journalled(ctx, &stack_manifest, &would)?;
-            super::kept::kept(ctx, &would, &crate::plugin::root(path));
-            let _ = super::conformance::cleared(ctx, &would.plugin);
-            crate::seed::run::reinstalled(ctx).await;
-            awaits = proving::waiting(ctx, &stack_manifest, &would, stack).await;
+            super::granting::ended(ctx, &mut after, &lapsing, stamp).await?;
+            awaits = took_up(ctx, &stack_manifest, &would, (stack, path)).await?;
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
         } else {
@@ -223,11 +219,58 @@ pub(super) async fn install(
             reversed: put_back,
             recipes_ran,
             awaits,
+            ended,
             taking,
         })),
         agreement: Some(offer),
         ..Installs::default()
     })
+}
+
+/// `held` with `would` recorded in it, refused where it already holds a plugin of that id.
+fn beside(held: &Register, would: &Installed, named: &Path) -> Result<Register, Box<Problem>> {
+    let mut after = held.clone();
+    after
+        .record(would.clone())
+        .map_err(|there| Box::new(already(&there, named)))?;
+    Ok(after)
+}
+
+/// Refuse `would` where its services collide with `others`', where it declares what it may
+/// not, where it is pinned as a plugin it is not, or where a secret of another service it
+/// declares names nothing it is for.
+fn admitted(
+    would: &Installed,
+    others: &[Installed],
+    stack: &lemonfiber_manifest::Manifest,
+    trusted: &[crate::plugin::first_party::FirstParty],
+) -> Result<(), Box<Problem>> {
+    super::colliding::apart(would, others)?;
+    super::forming::declared(would, stack)?;
+    super::pinning::as_trusted(would, trusted)?;
+    super::granting::aimed(would, trusted)
+}
+
+/// What a recorded install of `would` takes up once it holds: its runs placed and owed, its
+/// guard journalled, its source kept, its conformance cleared and the seed told; answers the
+/// forms its services wait for.
+///
+/// # Errors
+///
+/// Where the guard it moves cannot be journalled.
+async fn took_up(
+    ctx: &Ctx,
+    stack_manifest: &lemonfiber_manifest::Manifest,
+    would: &Installed,
+    (stack, path): (&Path, &Path),
+) -> Result<Vec<String>, Box<Problem>> {
+    super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
+    super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
+    super::guarding::journalled(ctx, stack_manifest, would)?;
+    super::kept::kept(ctx, would, &crate::plugin::root(path));
+    let _ = super::conformance::cleared(ctx, &would.plugin);
+    crate::seed::run::reinstalled(ctx).await;
+    Ok(proving::waiting(ctx, stack_manifest, would, stack).await)
 }
 
 /// Everything running an install's recipes reads, gathered once.

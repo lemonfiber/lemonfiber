@@ -44,6 +44,12 @@ fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
             lines.put(format!("  · {connection}   reached by nothing here"));
             lines.put(format!("      {reason}"));
         }
+        SeedState::NotGranted { credential, cure } => {
+            lines.put(format!(
+                "  · {connection}   not granted — {credential} does not cross until you grant it"
+            ));
+            lines.put(format!("      {cure}"));
+        }
         SeedState::Stale => lines.put(format!(
             "  · {connection}   yours for now — a newer default is not yet applied"
         )),

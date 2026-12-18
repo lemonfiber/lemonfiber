@@ -1,5 +1,11 @@
 {
   "fields": {
+    "asks": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "at": {
       "type": [
         "anyOf(null,ref:Instant)"

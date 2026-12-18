@@ -1,6 +1,6 @@
 //! Where each argument a plugin action takes is carried in the command it reaches.
 
-use super::super::acting::{APPROVAL, CREDENTIAL, INPUT, PLUGIN, RECIPE, SOURCE};
+use super::super::acting::{APPROVAL, CREDENTIAL, DECLINE, INPUT, PLUGIN, RECIPE, SOURCE};
 use lemonfiber_api::actions::Arguments;
 use lemonfiber_core::app::plugins::{Asked as Installing, Inputs};
 use lemonfiber_core::app::{Asking, Command};
@@ -14,15 +14,19 @@ pub(super) fn carries_plugin(command: &Command) -> bool {
                 | Installing::Remove { plugin, .. }
                 | Installing::Prove { plugin, .. }
                 | Installing::Run { plugin, .. }
-        ) | Command::Credentials(Asking::Revoke { plugin, .. }) if plugin == PLUGIN
+        ) | Command::Credentials(
+            Asking::Revoke { plugin, .. } | Asking::Grant { plugin, .. }
+        ) if plugin == PLUGIN
     )
 }
 
-/// Whether the command has the credential whose grant it ends.
+/// Whether the command has the credential whose grant it gives or ends.
 pub(super) fn carries_credential(command: &Command) -> bool {
     matches!(
         command,
-        Command::Credentials(Asking::Revoke { credential, .. }) if credential == CREDENTIAL
+        Command::Credentials(
+            Asking::Revoke { credential, .. } | Asking::Grant { credential, .. }
+        ) if credential == CREDENTIAL
     )
 }
 
@@ -97,6 +101,20 @@ pub(super) fn carries_inputs(command: &Command) -> bool {
                 | Installing::Run { consent, .. }
         ) if Some(&consent.inputs) == Inputs::written(&[INPUT.to_owned()]).as_ref()
     )
+}
+
+/// Whether the command has the grant it was told is declined, apart from the offer.
+pub(super) fn carries_declined(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Plugins(
+            Installing::Install { consent, .. } | Installing::Update { consent, .. }
+        ) if consent.declined == [DECLINE]
+    )
+}
+
+pub(super) fn give_declined(given: &mut Arguments) {
+    given.declined = vec![DECLINE.to_owned()];
 }
 
 pub(super) fn give_inputs(given: &mut Arguments) {

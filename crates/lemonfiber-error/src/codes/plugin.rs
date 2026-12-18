@@ -465,15 +465,17 @@ codes! {
             names the capability of the plugin's own it is for.",
         household: fault,
     }
-    /// Raised when a grant asked to be revoked is not one the plugin holds.
+    /// Raised when a grant asked to be revoked is not one the plugin holds, or one asked to
+    /// be given is not one it waits for.
     NO_GRANT = "PLUGIN-47" {
         severity: Error,
         status: 404,
         since: "0.18.0",
-        meaning: "The plugin holds no grant of that credential, so nothing was revoked. The \
-            message names the grants it holds.",
-        remedy: "See every grant on lemonfiber credentials, and revoke one by the plugin and the \
-            credential it names.",
+        meaning: "The plugin holds no grant of that credential to revoke, or waits for none to \
+            be given, so nothing was changed. The message names the grants it holds and those it \
+            waits for.",
+        remedy: "See every grant and every one waiting on lemonfiber credentials, and revoke or \
+            grant one by the plugin and the credential it names.",
         household: fault,
     }
     /// Raised when a plugin's setting or secret names, as the variable an earlier release

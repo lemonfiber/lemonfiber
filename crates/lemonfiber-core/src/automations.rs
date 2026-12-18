@@ -31,13 +31,18 @@ pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
+pub use metrics::querying as metrics_query;
+pub(crate) use metrics::rendering_seeded;
 pub use metrics::MetricsAction;
 pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;
 
 /// Every refusal an automation's request can be answered with.
-pub const REFUSALS: [Code; 9] = [
+pub const REFUSALS: [Code; 12] = [
     NOT_RUN,
+    codes::automation::QUERY_REFUSED,
+    codes::metrics::NO_SUCH_DASHBOARD,
+    codes::metrics::NO_SUCH_RANGE,
     codes::cleanup::NO_WATCH_DATA,
     codes::cleanup::PLAN_CHANGED,
     codes::cleanup::NO_SUCH_PLAN,
@@ -117,6 +122,13 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             kind: AutomationKind::Cleanup,
             name: crate::PRODUCT.to_owned(),
             proof: cleanup::proof(ctx),
+        });
+    }
+    if let Some(proof) = metrics::proof(ctx) {
+        automations.push(Automation {
+            kind: AutomationKind::Metrics,
+            name: crate::PRODUCT.to_owned(),
+            proof,
         });
     }
     Ok(AutomationsReport { automations })

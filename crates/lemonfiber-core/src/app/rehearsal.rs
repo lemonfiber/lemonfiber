@@ -192,6 +192,17 @@ const fn cannot(named: &'static str, why: &'static str) -> Asked {
     }
 }
 
+/// What a rehearsal of a credentials command answers: a read and a reveal read, and a
+/// revoke, a grant and a rotation each report what they would do.
+const fn credentialed(asking: &Asking) -> Asked {
+    match asking {
+        Asking::Read | Asking::Reveal { .. } => reads("credentials"),
+        Asking::Revoke { .. } => reports("credentials revoke", CREDENTIALS),
+        Asking::Grant { .. } => reports("credentials grant", CREDENTIALS),
+        Asking::Rotate { .. } => reports("credentials --rotate", CREDENTIALS),
+    }
+}
+
 /// What a member's viewing requests are: each reports, and a rehearsal of a grant or of
 /// progress writes nothing to the media server.
 const fn wished(wishing: &Wishing) -> Asked {
@@ -303,7 +314,7 @@ const fn described(command: &Command) -> Asked {
         Command::Stored => reads("stored"),
         Command::Archives => reads("archives"),
         Command::Migrate(MigrateAction::Survey) => reads("migrate"),
-        Command::Credentials(Asking::Read | Asking::Reveal { .. }) => reads("credentials"),
+        Command::Credentials(asking) => credentialed(asking),
         Command::Hosting(Keeping::Read) => reads("hosting"),
         Command::Setup(SetupAction::Where) => reads("setup --status"),
         Command::Support(Gathering { write: false, .. }) => reads("support"),
@@ -393,8 +404,6 @@ const fn described(command: &Command) -> Asked {
         // still need doing before every consumer held the new one. No replacement is
         // generated: a value minted to describe a rotation is a secret that exists
         // because somebody asked a question, and it would have to go somewhere.
-        Command::Credentials(Asking::Revoke { .. }) => reports("credentials revoke", CREDENTIALS),
-        Command::Credentials(_) => reports("credentials --rotate", CREDENTIALS),
         // What a capture would hold, how large it would be, and the exact path it
         // would be written to — read off the same room check a real capture makes
         // before it writes anything.

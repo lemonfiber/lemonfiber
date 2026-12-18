@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "drifted": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

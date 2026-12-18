@@ -167,7 +167,12 @@ fn restoring(action: &Action) -> String {
             give: true,
         } => format!("{} granted to {plugin} again", grant.credential),
         Action::Regrant { plugin, grant, .. } => {
-            format!("{plugin}'s grant of {} ended, as it was", grant.credential)
+            format!(
+                "{plugin}'s grant of {credential} ended, as it was; {plugin} may still hold it, \
+                 and {} {credential} takes the copy back",
+                lemonfiber_core::plugin::ROTATING,
+                credential = grant.credential,
+            )
         }
         Action::Leave { path } => format!("the overlay {path} left as it is"),
         Action::Unreplaced { service } => {

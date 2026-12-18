@@ -22,6 +22,12 @@ const SCRAPER: &str = "scraper.lock";
 /// Why each target's last scrape failed, where it did.
 const FAILED: &str = "failed.json";
 
+/// Each target's declared series its exporter types `counter`, as its last answer typed them.
+const COUNTERS: &str = "counters.json";
+
+/// The last proof of the pipeline.
+const PROVED: &str = "proved.json";
+
 /// What is written and taken away again to learn whether the store can be written.
 const PROBE: &str = ".probe";
 
@@ -35,7 +41,12 @@ pub(super) fn at(ctx: &Ctx) -> Option<PathBuf> {
 
 /// The file of `target`'s `day` in `store`.
 fn day_file(store: &Path, target: &str, day: Date) -> PathBuf {
-    store.join(target).join(format!("{day}.{DAY_FILE}"))
+    store.join(target).join(named(day))
+}
+
+/// The name of a target's file of `day`.
+fn named(day: Date) -> String {
+    format!("{day}.{DAY_FILE}")
 }
 
 /// The day a file is the file of, where it is one.
@@ -73,8 +84,29 @@ fn directories(store: &Path) -> Vec<PathBuf> {
 
 /// `target`'s `day` as its file holds it; an empty day where it holds none or cannot be read.
 pub(super) fn day(store: &Path, target: &str, on: Date) -> Day {
-    std::fs::read(day_file(store, target, on))
-        .map_or_else(|_| Day::default(), |bytes| Day::read(&bytes))
+    read(&day_file(store, target, on))
+}
+
+/// The day the file at `path` holds; an empty day where there is none or it cannot be read.
+fn read(path: &Path) -> Day {
+    std::fs::read(path).map_or_else(|_| Day::default(), |bytes| Day::read(&bytes))
+}
+
+/// Each day every target holds in `store` from `first` to `last`, either end open where
+/// it is none, read one at a time.
+pub(super) fn days_between(
+    store: &Path,
+    first: Option<Date>,
+    last: Option<Date>,
+) -> impl Iterator<Item = Day> {
+    directories(store).into_iter().flat_map(move |directory| {
+        days_in(&directory)
+            .into_iter()
+            .filter(move |(day, _)| {
+                first.is_none_or(|first| *day >= first) && last.is_none_or(|last| *day <= last)
+            })
+            .map(move |(day, _)| read(&directory.join(named(day))))
+    })
 }
 
 /// Whether the store can be written: a file put in it and taken away again.
@@ -99,6 +131,38 @@ pub(super) fn failed(store: &Path) -> BTreeMap<String, String> {
 /// Keep why each target's last scrape failed.
 pub(super) fn keep_failed(store: &Path, failed: &BTreeMap<String, String>) {
     let _ = crate::app::record::keep(Some(&store.join(FAILED)), failed);
+}
+
+/// Each target's declared series its exporter typed `counter` when it last answered.
+pub(super) fn counters(store: &Path) -> BTreeMap<String, std::collections::BTreeSet<String>> {
+    crate::app::record::kept(Some(&store.join(COUNTERS)))
+}
+
+/// Keep each target's declared series its exporter typed `counter`, where they changed.
+pub(super) fn keep_counters(
+    store: &Path,
+    counters: &BTreeMap<String, std::collections::BTreeSet<String>>,
+) {
+    if &self::counters(store) != counters {
+        let _ = crate::app::record::keep(Some(&store.join(COUNTERS)), counters);
+    }
+}
+
+/// The last proof of the pipeline, where one ran.
+pub(super) fn proved(store: &Path) -> Option<super::proving::Kept> {
+    crate::app::record::kept(Some(&store.join(PROVED)))
+}
+
+/// Keep the proof that ran.
+///
+/// # Errors
+///
+/// Where it cannot be written.
+pub(super) fn keep_proved(
+    store: &Path,
+    proved: &super::proving::Kept,
+) -> Result<(), Box<crate::error::Problem>> {
+    crate::app::record::keep(Some(&store.join(PROVED)), proved)
 }
 
 /// The bytes the store holds.

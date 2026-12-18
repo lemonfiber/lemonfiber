@@ -9,11 +9,13 @@ use bollard::models::{
 use lemonfiber_ports::program::LEFT_BEHIND;
 use lemonfiber_ports::serving::{Bound, Serve, Standing};
 
-use super::{body, device, left_behind, machine, named, read_off, stood, PROOF_LABEL};
+use super::{body, device, inside, left_behind, machine, named, read_off, stood, PROOF_LABEL};
 
 fn serve() -> Serve {
     Serve {
         reaching: Vec::new(),
+        holds: Vec::new(),
+        inside: false,
         image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
         env: vec!["TZ=UTC".to_owned(), "PUID=1000".to_owned()],
         command: Vec::new(),
@@ -214,6 +216,47 @@ fn a_contract_port_is_published_on_loopback_beside_its_own_and_read_off_apart() 
     let served = read_off(&ports, "c", "n", &contracted);
     assert_eq!((served.port, served.contract), (Some(49153), Some(49154)));
     assert_eq!(read_off(&ports, "c", "n", &serve()).contract, None);
+}
+
+#[test]
+fn a_container_publishes_each_port_of_those_inside_it_on_loopback_alone() {
+    let holding = Serve {
+        holds: vec![8080],
+        ..serve()
+    };
+    let asked = body(&holding, "n");
+    let mut exposed = asked.exposed_ports.clone().unwrap_or_default();
+    exposed.sort();
+    assert_eq!(exposed, vec!["8080/tcp".to_owned(), "8989/tcp".to_owned()]);
+    assert!(asked
+        .host_config
+        .and_then(|host| host.port_bindings)
+        .and_then(|bound| bound.get("8080/tcp").cloned().flatten())
+        .is_some_and(|all| all
+            .iter()
+            .all(|one| one.host_ip.as_deref() == Some("127.0.0.1"))));
+}
+
+#[test]
+fn a_container_inside_another_joins_its_namespace_with_nothing_of_its_own() {
+    let asked = inside(
+        body(
+            &Serve {
+                reaching: vec!["indexer".to_owned()],
+                inside: true,
+                ..serve()
+            },
+            "lemonfiber-record-1-2-3",
+        ),
+        "holder",
+    );
+    assert_eq!(asked.networking_config, None);
+    assert_eq!(asked.exposed_ports, None);
+    let host = asked.host_config.unwrap_or_default();
+    assert_eq!(host.network_mode.as_deref(), Some("container:holder"));
+    assert_eq!(host.port_bindings, None);
+    assert_eq!(host.extra_hosts, None);
+    assert_eq!(host.cap_drop, Some(vec!["ALL".to_owned()]));
 }
 
 fn inspected(ports: Vec<PortBinding>) -> ContainerInspectResponse {

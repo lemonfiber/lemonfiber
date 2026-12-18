@@ -153,38 +153,62 @@ fn speaking(native: Option<&str>) -> String {
 }
 
 /// Every credential of another service the plugin is granted, with the capability it is
-/// for, whose it is and, before it is granted, what approving it is written as.
+/// for or its service asks for and whose it is, before it is granted what approving and
+/// declining it are written as, and once acted on, each it was refused with its cure.
 pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
     let mut lines = Lines::default();
-    let (plugin, granted) = (would.plugin.as_str(), &would.granted);
-    if granted.is_empty() {
-        return lines;
+    let plugin = would.plugin.as_str();
+    if !would.granted.is_empty() {
+        lines.spaced(format!(
+            "    The credentials it {}, each approved or declined apart from the offer:",
+            if acted {
+                "was granted"
+            } else {
+                "would be granted"
+            }
+        ));
     }
-    lines.spaced(format!(
-        "    The credentials it {}, each approved apart from the offer:",
-        if acted {
-            "was granted"
-        } else {
-            "would be granted"
-        }
-    ));
-    for grant in granted {
+    for grant in &would.granted {
         let asked = if acted {
             String::new()
         } else {
-            format!(
-                " — approve with --approve {}",
-                plain(&grant.approval(plugin))
-            )
+            let approval = plain(&grant.approval(plugin));
+            format!(" — approve with --approve {approval}, or decline with --decline {approval}")
         };
-        lines.put(format!(
-            "      {}, {}'s, for {}{asked}",
+        lines.put(format!("      {}{asked}", crossing(grant)));
+    }
+    if acted && !would.declined.is_empty() {
+        lines.spaced("    The credentials it was not granted, which wait for a grant:");
+        for grant in &would.declined {
+            lines.put(format!("      {}", crossing(grant)));
+            lines.put(format!(
+                "        {} {plugin} {}",
+                lemonfiber_core::plugin::GRANTING,
+                plain(&grant.credential)
+            ));
+        }
+    }
+    lines
+}
+
+/// One credential that crosses or would: whose it is, and the capability it is for or the
+/// plugin's service that asks for it.
+fn crossing(grant: &lemonfiber_core::plugin::Grant) -> String {
+    match &grant.asks {
+        Some(asks) => format!(
+            "{}, {}'s, carried to {} for its ask of {}",
+            plain(&grant.credential),
+            plain(&grant.of),
+            plain(asks),
+            plain(&grant.serves),
+        ),
+        None => format!(
+            "{}, {}'s, for {}",
             plain(&grant.credential),
             plain(&grant.of),
             plain(&grant.serves),
-        ));
+        ),
     }
-    lines
 }
 
 /// How a run that changed nothing closes: that it changed nothing, and how the reading

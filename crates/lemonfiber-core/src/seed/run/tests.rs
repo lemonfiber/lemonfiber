@@ -257,6 +257,7 @@ fn curated_routes() -> Vec<(&'static str, Answer)> {
         host: host.to_owned(),
         port,
         category: None,
+        completed: None,
     };
     let probe = |id: &str| ClientProbe {
         id: id.to_owned(),
@@ -767,6 +768,7 @@ mod publishing;
 mod pulling;
 mod quality;
 mod recounting;
+mod rendering;
 mod replacing;
 mod requests;
 mod showing;

@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "labels": {
+      "type": [
+        "object{string}"
+      ],
+      "required": true
+    },
+    "points": {
+      "type": [
+        "array[ref:MetricsPoint]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -1,0 +1,22 @@
+{
+  "api_version": 1,
+  "data": {
+    "name": "stack",
+    "panels": [
+      {
+        "query": "up",
+        "series": [],
+        "title": "up"
+      },
+      {
+        "query": "scrape_duration_seconds",
+        "series": [],
+        "title": "scrape_duration_seconds"
+      }
+    ],
+    "range": 86400,
+    "step": 174,
+    "title": "Stack"
+  },
+  "kind": "metrics-dashboard"
+}

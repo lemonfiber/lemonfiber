@@ -230,6 +230,13 @@ extension-points:
     cargo run --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json.next
     mv contract/extension-points.json.next contract/extension-points.json
 
+# Rewrite the privileged shapes from the ones the manifest reads.
+shapes:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo run --quiet --example shapes -p lemonfiber-core > contract/shapes.json.next
+    mv contract/shapes.json.next contract/shapes.json
+
 # Rewrite the command reference from the declarations the binary parses with.
 reference:
     cargo run --quiet --example reference -p lemonfiber
@@ -439,6 +446,9 @@ release-workflow:
 # Every examples/ target is a third kind: each is a `print!` around a function in the
 # crate it belongs to, run by `just contract`, `just reference` and `just codes` to
 # rewrite an artefact. The function is under the gate; the redirection is not.
+#
+# vendor/promql-parser is a fourth kind: a published crate, not this workspace's code,
+# patched only as its README lists and tested by its own suite where it is published.
 #
 # Per-item exclusion would need #[coverage(off)], which is nightly-only, so
 # applicable code is instead kept coverable — see .docs/architecture/error-model.md

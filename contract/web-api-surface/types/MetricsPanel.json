@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "query": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "series": {
+      "type": [
+        "array[ref:MetricsSeries]"
+      ],
+      "required": true
+    },
+    "title": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "why": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

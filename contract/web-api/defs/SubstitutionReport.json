@@ -11,6 +11,13 @@
       "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
       "type": "boolean"
     },
+    "ended": {
+      "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
+      "type": "array",
+      "items": {
+        "$ref": "CredentialGrantEnded.json"
+      }
+    },
     "guards": {
       "description": "Each of lemonfiber's own guards this act moved onto its plugin after its own\nchange, or on a reading would move, for good and with no yes of its own; one it\ncould not move stays on offer and says why.",
       "type": "array",

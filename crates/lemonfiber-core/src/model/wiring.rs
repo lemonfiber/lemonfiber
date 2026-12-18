@@ -68,6 +68,11 @@ pub struct SubstitutionReport {
     /// could not move stays on offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<crate::update::run::Moved>,
+    /// Every grant to a third-party plugin of the credential of a service the change passes
+    /// over, ended by it or on a reading that it would end; each says the plugin may still
+    /// hold the credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<crate::credential::Ended>,
 }
 
 /// A part a substitution was to stop or start and could not.

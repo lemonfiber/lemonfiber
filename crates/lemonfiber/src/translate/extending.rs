@@ -25,12 +25,16 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             source,
             offer,
             approved,
+            declined,
             inputs,
             keys,
         } => Plugins::Install {
             source: lemonfiber_core::plugin::Source::named(&source),
             signers: signers(&keys)?,
-            consent: consented(offer, approved, &inputs)?,
+            consent: Consent {
+                declined,
+                ..consented(offer, approved, &inputs)?
+            },
         },
         PluginCommand::Installed => Plugins::Installed,
         PluginCommand::Remove { plugin, offer } => Plugins::Remove {
@@ -57,13 +61,17 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             source,
             offer,
             approved,
+            declined,
             inputs,
             keys,
         } => Plugins::Update {
             plugin,
             source: lemonfiber_core::plugin::Source::named(&source),
             signers: signers(&keys)?,
-            consent: consented(offer, approved, &inputs)?,
+            consent: Consent {
+                declined,
+                ..consented(offer, approved, &inputs)?
+            },
         },
         PluginCommand::Authoring(read) => return Ok(crate::authoring::authored(read)),
         PluginCommand::Catalogue => return Ok(Under::Dispatched(Command::PluginCatalogue)),
@@ -81,6 +89,7 @@ fn consented(
     Ok(Consent {
         agreement,
         approved,
+        declined: Vec::new(),
         inputs: given(inputs)?,
     })
 }

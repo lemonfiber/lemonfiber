@@ -109,6 +109,7 @@ async fn run(
             .map(str::to_owned)
             .collect(),
         inputs: Inputs::default(),
+        declined: Vec::new(),
     };
     let mut came = Vec::new();
     for recipe in &waiting.recipes {

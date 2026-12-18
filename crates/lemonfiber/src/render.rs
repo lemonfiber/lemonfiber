@@ -260,7 +260,8 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         | Outcome::Announce(_)
         | Outcome::PlaybackStats(_)
         | Outcome::Cleanup(_)
-        | Outcome::Metrics(_) => watcher::beside(outcome),
+        | Outcome::Metrics(_)
+        | Outcome::MetricsDashboard(_) => watcher::beside(outcome),
         Outcome::Queue(report) => queue::queue(report),
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),

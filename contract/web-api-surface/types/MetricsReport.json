@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "dashboards": {
+      "type": [
+        "array[ref:MetricsDashboardStanding]"
+      ],
+      "required": true
+    },
     "hosted": {
       "type": [
         "boolean"
@@ -24,11 +30,23 @@
       ],
       "required": true
     },
+    "proof": {
+      "type": [
+        "ref:Proof"
+      ],
+      "required": true
+    },
     "rehearsed": {
       "type": [
         "boolean"
       ],
       "required": true
+    },
+    "renderer": {
+      "type": [
+        "anyOf(null,ref:MetricsRenderer)"
+      ],
+      "required": false
     },
     "state": {
       "type": [

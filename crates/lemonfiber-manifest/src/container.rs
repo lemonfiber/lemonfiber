@@ -172,8 +172,8 @@ pub enum Posture {
     Confined,
 }
 
-/// The network a service runs inside instead of its own, its filler's or a fence's, or the
-/// sibling it carries out of the machine.
+/// The network a service runs inside instead of its own, its filler's, a fence's or the
+/// egress guard's it fronts, or the sibling it carries out of the machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "ServiceNetwork")]
@@ -193,6 +193,10 @@ pub struct Network {
     /// it is that service's egress.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub egress_for: Option<String>,
+    /// Whether it runs inside the network of the egress guard it fronts, with none of its
+    /// own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fronted: bool,
 }
 
 impl Network {

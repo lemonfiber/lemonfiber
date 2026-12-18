@@ -1,17 +1,18 @@
 //! The acts on the automations a stack runs beside its services: a cross-seed pass and its
 //! proof, an announce watcher's filters read again, a line replayed and its proof, a
 //! backfill of playback statistics asked and their proof, a library cleanup plan drawn,
-//! applied and proved, and a member's own viewing history hidden or shown again.
+//! applied and proved, the metrics dashboards written again and the pipeline proved, and a
+//! member's own viewing history hidden or shown again.
 
 use lemonfiber_core::app::{
-    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, PlaybackStatsAction,
-    WatchedAction,
+    AnnounceAction, Automating, CleanupAction, Command, CrossSeedAction, MetricsAction,
+    PlaybackStatsAction, WatchedAction,
 };
 
 use super::{Arguments, Refused};
 
 /// Every act on an automation.
-const ABOUT: [&str; 11] = [
+const ABOUT: [&str; 13] = [
     "cross-seed-search",
     "cross-seed-prove",
     "announce-reload",
@@ -22,6 +23,8 @@ const ABOUT: [&str; 11] = [
     "cleanup-plan",
     "cleanup-apply",
     "cleanup-prove",
+    "metrics-regenerate",
+    "metrics-prove",
     "watched-hide",
 ];
 
@@ -49,6 +52,8 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             id: given.id.ok_or_else(|| missing("id"))?,
         }),
         "cleanup-prove" => Automating::Cleanup(CleanupAction::Prove),
+        "metrics-regenerate" => Automating::Metrics(MetricsAction::Regenerate),
+        "metrics-prove" => Automating::Metrics(MetricsAction::Prove),
         "watched-hide" => Automating::Watched(WatchedAction::Hide {
             member: String::new(),
             hidden: given.hidden.ok_or_else(|| missing("hidden"))?,

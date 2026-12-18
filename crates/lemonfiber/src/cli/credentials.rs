@@ -29,7 +29,8 @@ pub struct RawCredentials {
     /// media server's internal certificate is read first and answered with its offer.
     #[arg(long, value_name = "OFFER", requires = "rotate")]
     pub offer: Option<String>,
-    /// End a grant of another service's credential to a third-party plugin.
+    /// End a grant of another service's credential to a third-party plugin, or give one
+    /// that waits.
     #[command(subcommand)]
     pub grant: Option<Granting>,
 }
@@ -45,6 +46,20 @@ pub enum Granting {
         /// The credential, by the setting `lemonfiber credentials` lists it under.
         credential: String,
         /// The offer the reading named, which is the yes to ending it.
+        #[arg(long, value_name = "NAME")]
+        offer: Option<String>,
+    },
+    /// Give one grant that waits: a credential the plugin was not granted, because it was
+    /// declined or its service came after the install or replaced the one granted. The
+    /// credential is written into the plugin's secrets file, its services reading it
+    /// restart, and its asks carry it from the next seed. Read first, then answered with
+    /// the offer it names.
+    Grant {
+        /// The plugin waiting for it.
+        plugin: String,
+        /// The credential, by the setting `lemonfiber credentials` lists it under.
+        credential: String,
+        /// The offer the reading named, which is the yes to giving it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
     },

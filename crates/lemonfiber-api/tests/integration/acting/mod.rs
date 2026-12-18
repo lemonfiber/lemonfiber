@@ -7,13 +7,14 @@
 pub(crate) use lemonfiber_api::actions::{
     named, Arguments, Handed, Only, Refused, TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE,
     TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE, TAKES_BACKENDS, TAKES_BUNDLING,
-    TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DEVICE,
-    TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN, TAKES_ITEM,
-    TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME,
-    TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET,
-    TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING,
-    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM,
-    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT, TAKES_CREDENTIAL, TAKES_DECLINED,
+    TAKES_DEVICE, TAKES_DISRUPTION, TAKES_DOWNLOAD, TAKES_FILTER, TAKES_FORMS, TAKES_HIDDEN,
+    TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE,
+    TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
+    TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
+    TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
+    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
+    TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -69,6 +70,7 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
     let takes = |takers: &[&str]| takers.contains(&action);
     Arguments {
         signers: Vec::new(),
+        declined: listed(takes(TAKES_DECLINED), DECLINE),
         forms: listed(takes(TAKES_FORMS), "tv"),
         services: listed(takes(TAKES_SERVICES) && !takes(TAKES_WAITING), "sonarr"),
         wait: takes(TAKES_WAITING).into(),
@@ -198,6 +200,9 @@ pub(crate) const SOURCE: &str = "./plugins/komga";
 
 /// A value a recipe would carry elsewhere, approved as the reading lists it.
 pub(crate) const APPROVAL: &str = "token@metadata.example.org";
+
+/// A grant declined in an install or update, as `setting@plugin`.
+pub(crate) const DECLINE: &str = "SONARR_API_KEY@komga";
 
 /// A value given for a recipe's input, written as its name and its value.
 pub(crate) const INPUT: &str = "claim=1234";

@@ -50,6 +50,7 @@ fn machine_declaring(
         fenced: true,
         internal: false,
         egress_for: None,
+        fronted: false,
     });
     service.fields.egress = egressed.then(|| Egress {
         hosts: vec![Host {
