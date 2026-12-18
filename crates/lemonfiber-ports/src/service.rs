@@ -81,7 +81,7 @@ pub use clients::{
     Category, ClientProbe, Credential, Download, DownloadClient, Endpoint, FulfilmentTarget,
     Protocol, QualityProfile, Queue, QueueDepth, Queued, Queues, RegisteredClient,
     RegisteredFolder, RegisteredTarget, RootFolder, Seeded, Seeding, TargetFiling, TransferState,
-    Transfers,
+    Transfers, COMPLETED_FROM,
 };
 pub use collecting::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, CandidateState, Candidates, CuratedUnit,

@@ -112,6 +112,7 @@ fn the_things_a_service_is_told_about_are_plain_data() {
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         },
+        completed: None,
     };
     assert_eq!(client.clone().port, 8080);
 

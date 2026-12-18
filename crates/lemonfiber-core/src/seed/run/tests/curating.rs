@@ -597,6 +597,7 @@ async fn the_moved_book_curator_is_seeded_its_folder_and_clients_over_its_contra
         host: host.to_owned(),
         port,
         category: category_for("books"),
+        completed: None,
     };
     let http = Fake::by_path_in_turn(vec![
         (

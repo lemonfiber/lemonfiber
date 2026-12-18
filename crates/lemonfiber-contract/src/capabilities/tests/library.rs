@@ -28,6 +28,7 @@ fn fetcher() -> DownloadClient {
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         },
+        completed: None,
     }
 }
 
