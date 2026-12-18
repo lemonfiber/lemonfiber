@@ -75,6 +75,8 @@ fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_ag
         .drifted
         .is_empty());
 
+    let notes = directory.join("notes.txt");
+    let _ = std::fs::write(&notes, "the operator's own\n");
     let edited = directory.join(format!("{SONARR}.json"));
     let _ = std::fs::write(&edited, "{\"edited\":true}\n");
     let gone = directory.join(format!("{RADARR}.json"));
@@ -85,6 +87,7 @@ fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_ag
         "{\"edited\":true}\n"
     );
     assert!(!gone.exists());
+    assert!(notes.exists());
     assert_eq!(
         dashboards::standing(&directory, &store, &fewer).drifted,
         vec![SONARR.to_owned()]
@@ -341,4 +344,37 @@ fn a_panel_whose_query_is_refused_draws_nothing_and_says_why() {
         60,
     );
     assert_eq!((held.series.len(), held.why), (0, None));
+}
+
+#[tokio::test]
+async fn a_panel_drawing_a_number_a_string_or_a_range_draws_where_the_store_holds_it() {
+    let (_project, ctx) = exporting("metrics-dashboards-constant");
+    let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
+    let mut open = store::Open::default();
+    woken(&ctx, Some(&kept), &mut open).await;
+    let panel = |query: &str| Panel {
+        title: query.to_owned(),
+        query: query.to_owned(),
+    };
+    let constant = Dashboard {
+        name: "constant".to_owned(),
+        title: "Constant".to_owned(),
+        panels: vec![
+            panel("1"),
+            panel("\"said\""),
+            panel("sonarr_queue_total[5m]"),
+            panel("sonarr_gone[5m]"),
+        ],
+    };
+
+    let empty = proving::empty_panels(
+        &Kept { store: Some(kept) },
+        &[constant],
+        super::super::milliseconds(ctx.seams.clock.now()),
+    );
+
+    assert_eq!(
+        empty,
+        BTreeMap::from([("constant".to_owned(), vec!["sonarr_gone[5m]".to_owned()])])
+    );
 }

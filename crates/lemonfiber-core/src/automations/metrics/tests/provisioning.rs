@@ -2,11 +2,9 @@
 //! store through: a key minted for it, kept only as its digest, and handed again only where
 //! what it holds or where it reads has changed.
 
-use std::sync::Mutex;
-
-use async_trait::async_trait;
+use lemonfiber_fixtures::rendering::Held;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_ports::service::{Dashboard, Failure, Handed, Panel, Provisioning, Rendering};
+use lemonfiber_ports::service::{Dashboard, Handed, Panel};
 
 use super::super::renderer::{self, Keyed, QUERY};
 use crate::app::Ctx;
@@ -17,40 +15,6 @@ use crate::ports::digest::sha256;
 
 /// The port the web surface was served on in these cases.
 const PORT: u16 = 8471;
-
-/// A renderer holding what it was last provisioned with, and every provisioning it was asked.
-#[derive(Default)]
-struct Held {
-    asked: Mutex<Vec<Provisioning>>,
-}
-
-impl Held {
-    fn asked(&self) -> Vec<Provisioning> {
-        self.asked
-            .lock()
-            .map(|asked| asked.clone())
-            .unwrap_or_default()
-    }
-}
-
-#[async_trait]
-impl Rendering for Held {
-    async fn dashboards(&self) -> Result<Vec<Dashboard>, Failure> {
-        Ok(self
-            .asked()
-            .into_iter()
-            .rfind(|provisioning| !provisioning.dry_run)
-            .map(|provisioning| provisioning.dashboards)
-            .unwrap_or_default())
-    }
-
-    async fn provision(&self, provisioning: &Provisioning) -> Result<Handed, Failure> {
-        if let Ok(mut asked) = self.asked.lock() {
-            asked.push(provisioning.clone());
-        }
-        Ok(Handed::Changed)
-    }
-}
 
 fn dashboards(query: &str) -> Vec<Dashboard> {
     vec![Dashboard {

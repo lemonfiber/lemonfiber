@@ -121,13 +121,28 @@ fn generated(ctx: &Ctx) -> Result<Vec<lemonfiber_ports::service::Dashboard>, Box
 /// cannot be written.
 async fn regenerated(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let generated = generated(ctx)?;
-    if !ctx.dry_run {
-        if let Some((directory, store)) = dashboards_at(ctx).zip(store::at(ctx)) {
-            dashboards::write(&directory, &store, &generated, true)?;
-        }
-    }
+    written(ctx, &generated, true)?;
     let _ = crate::seed::run::rerender(ctx).await;
     Ok(())
+}
+
+/// Write `generated` where the context has a layout and a store, putting back what was
+/// changed by hand where `whole`; on a rehearsal, write nothing.
+///
+/// # Errors
+///
+/// Where a dashboard's file cannot be written.
+fn written(
+    ctx: &Ctx,
+    generated: &[lemonfiber_ports::service::Dashboard],
+    whole: bool,
+) -> Result<(), Box<Problem>> {
+    match dashboards_at(ctx).zip(store::at(ctx)) {
+        Some((directory, store)) if !ctx.dry_run => {
+            dashboards::write(&directory, &store, generated, whole)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Hold `renderer` to the dashboards the stack generates, writing any not yet written, and
@@ -139,11 +154,7 @@ pub(crate) async fn rendering_seeded(
     whole: bool,
 ) -> Result<lemonfiber_ports::service::Handed, String> {
     let generated = generated(ctx).map_err(|problem| problem.summary)?;
-    if !ctx.dry_run {
-        if let Some((directory, store)) = dashboards_at(ctx).zip(store::at(ctx)) {
-            let _ = dashboards::write(&directory, &store, &generated, false);
-        }
-    }
+    let _ = written(ctx, &generated, false);
     renderer::provisioned(ctx, renderer, &generated, whole).await
 }
 

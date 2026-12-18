@@ -20,10 +20,15 @@ impl Rendering for Upstream {
     }
     async fn provision(&self, provisioning: &Provisioning) -> Result<Handed, Failure> {
         self.tell(format!("provision {provisioning:?}"));
-        Ok(if provisioning.dry_run {
-            Handed::Changed
-        } else {
-            Handed::OnRestart
-        })
+        Ok(handed(provisioning))
+    }
+}
+
+/// What provisioning comes to: a change where it is rehearsed, taken up on a restart where not.
+fn handed(provisioning: &Provisioning) -> Handed {
+    if provisioning.dry_run {
+        Handed::Changed
+    } else {
+        Handed::OnRestart
     }
 }

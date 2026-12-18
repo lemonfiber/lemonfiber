@@ -20,6 +20,7 @@ use crate::topology::{Placed, Topology};
 mod drawing;
 mod provisioning;
 mod querying;
+mod rendered;
 mod storing;
 
 /// The exporter of Sonarr's queue, answering.
@@ -57,16 +58,6 @@ fn machine(
     forwarded: &[(&str, &str, u16, u16)],
     http: Arc<Fake>,
 ) -> (Scratch, Ctx) {
-    let project = Scratch::new(name);
-    let services: Vec<&str> = exporters.iter().map(|(service, _)| *service).collect();
-    let engine =
-        Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
-    let mut ctx = crate::test_support::a_context()
-        .engine(Arc::new(engine))
-        .build()
-        .with_http(http);
-    ctx.settings.env_file = Some(project.join(".env"));
-    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let placed = exporters
         .iter()
         .map(|(service, metrics)| {
@@ -75,8 +66,39 @@ fn machine(
             placed
         })
         .collect();
+    machine_of(
+        name,
+        vec![an_installed("exporters", placed)],
+        forwarded,
+        http,
+    )
+}
+
+/// A machine holding `installed`, whose engine runs each of their services and publishes
+/// them as `forwarded`, and whose transport answers as `http` does.
+fn machine_of(
+    name: &str,
+    installed: Vec<crate::plugin::Installed>,
+    forwarded: &[(&str, &str, u16, u16)],
+    http: Arc<Fake>,
+) -> (Scratch, Ctx) {
+    let project = Scratch::new(name);
+    let services: Vec<&str> = installed
+        .iter()
+        .flat_map(|plugin| plugin.services.iter().map(|placed| placed.service.as_str()))
+        .collect();
+    let engine =
+        Reporting::holding(&services, Lifecycle::Running, Health::Healthy).forwarding(forwarded);
+    let mut ctx = crate::test_support::a_context()
+        .engine(Arc::new(engine))
+        .build()
+        .with_http(http);
+    ctx.settings.env_file = Some(project.join(".env"));
+    ctx.settings.stack_dir = Some(project.join("data").join("stack"));
     let mut register = crate::plugin::Register::empty();
-    let _ = register.record(an_installed("exporters", placed));
+    for plugin in installed {
+        let _ = register.record(plugin);
+    }
     if let Some(kept) = crate::app::plugins::kept_at(&ctx) {
         let _ = std::fs::write(kept, register.to_json().unwrap_or_default());
     }
@@ -230,7 +252,7 @@ async fn a_stack_declaring_no_exporter_is_unconfigured_and_one_never_scraped_is_
 
 #[tokio::test]
 async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
-    let (_project, ctx) = exporting("metrics-unwritable");
+    let (_project, mut ctx) = exporting("metrics-unwritable");
     let kept = store::at(&ctx).unwrap_or_else(|| unreachable!());
     let _ = std::fs::create_dir_all(kept.parent().unwrap_or(&kept));
     let _ = std::fs::write(&kept, "a file where the store goes");
@@ -241,6 +263,10 @@ async fn a_store_that_cannot_be_written_is_scraped_but_not_kept() {
         report.map(|report| report.state),
         Some(MetricsState::UnconfiguredStore)
     );
+
+    ctx.dry_run = true;
+    let rehearsed = shown(&ctx, MetricsAction::Prove).await;
+    assert_eq!(rehearsed.map(|report| report.proof.checked), Some(None));
 }
 
 #[tokio::test]
@@ -287,6 +313,8 @@ async fn a_machine_with_nowhere_to_keep_metrics_is_scraped_but_not_kept() {
         Some(MetricsState::UnconfiguredStore)
     );
     assert_eq!(report.map(|report| report.bytes), Some(0));
+    assert!(shown(&ctx, MetricsAction::Prove).await.is_some());
+    assert!(shown(&ctx, MetricsAction::Regenerate).await.is_some());
 }
 
 #[tokio::test]
