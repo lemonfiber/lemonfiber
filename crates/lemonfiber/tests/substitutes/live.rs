@@ -256,15 +256,22 @@ fn waited_every(within: Duration, every: Duration, mut done: impl FnMut() -> boo
     done()
 }
 
-/// Every service the bundle's copy of `plugin` declares.
-fn services_of(plugin: &str) -> Vec<toml::Value> {
-    let at = super::root().join(format!(
-        "assets/plugins/bundle/plugins/{plugin}/plugin.toml"
-    ));
-    super::read::<toml::Value>(&at)
+/// Where the bundle's copy of `plugin` is, which it holds where it ships or offers it.
+pub fn bundled(plugin: &str) -> std::path::PathBuf {
+    super::root().join(super::BUNDLED).join(plugin)
+}
+
+/// Every service the manifest in the plugin's directory `at` declares.
+fn services_in(at: &std::path::Path) -> Vec<toml::Value> {
+    super::read::<toml::Value>(&at.join("plugin.toml"))
         .ok()
         .and_then(|manifest| manifest.get("service")?.as_array().cloned())
         .unwrap_or_default()
+}
+
+/// Every service the bundle's copy of `plugin` declares.
+fn services_of(plugin: &str) -> Vec<toml::Value> {
+    services_in(&bundled(plugin))
 }
 
 /// What the bundle's copy of `plugin` declares for its `service` under `field`.
@@ -290,7 +297,12 @@ fn published(plugin: &str, service: &str) -> Option<u16> {
 
 /// The service of the bundle's copy of `plugin` that provides `capability`.
 fn providing(plugin: &str, capability: &str) -> Option<String> {
-    services_of(plugin)
+    provider(&services_of(plugin), capability)
+}
+
+/// The service among `services` that provides `capability`.
+fn provider(services: &[toml::Value], capability: &str) -> Option<String> {
+    services
         .iter()
         .find(|one| super::strings(one, "provides").contains(&capability))?
         .get("id")?

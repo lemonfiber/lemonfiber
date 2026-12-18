@@ -160,6 +160,12 @@ pub const VOCABULARY_PATH: &str = "contract/capability-vocabulary.json";
 /// Where the generated extension points are kept, relative to the workspace root.
 pub const POINTS_PATH: &str = "contract/extension-points.json";
 
+/// Where the generated privileged shapes are kept, relative to the workspace root.
+pub const SHAPES_PATH: &str = "contract/shapes.json";
+
+/// The version of the shapes artefact's own layout.
+const SHAPES_VERSION: u32 = 1;
+
 /// What stops the capability vocabulary being written.
 ///
 /// Four failures with nothing to do with each other: a stack description this build
@@ -231,6 +237,52 @@ pub fn extension_points() -> Points {
 #[must_use]
 pub fn points() -> Option<String> {
     rendered(&extension_points())
+}
+
+/// Every privileged shape lemonfiber writes, and what it writes for each.
+#[derive(Debug, Serialize)]
+pub struct Shapes {
+    /// The version of this layout.
+    pub shapes_version: u32,
+    /// Each shape, in the order lemonfiber lists them.
+    pub shapes: Vec<Written>,
+}
+
+/// What lemonfiber writes for one shape.
+#[derive(Debug, Serialize)]
+pub struct Written {
+    /// The name a manifest gives it.
+    pub name: &'static str,
+    /// The kernel capabilities it adds.
+    pub grants: &'static [&'static str],
+    /// The devices it passes in.
+    pub devices: &'static [&'static str],
+    /// Whether the group owning its devices on the host goes with them, written only where
+    /// the host has them.
+    pub grouped: bool,
+}
+
+/// The published shapes, from the shapes the manifest reads.
+#[must_use]
+pub fn published_shapes() -> Shapes {
+    Shapes {
+        shapes_version: SHAPES_VERSION,
+        shapes: lemonfiber_manifest::container::Shape::ALL
+            .into_iter()
+            .map(|shape| Written {
+                name: shape.name(),
+                grants: shape.grants(),
+                devices: shape.devices(),
+                grouped: shape.grouped(),
+            })
+            .collect(),
+    }
+}
+
+/// The same, as the artefact is committed.
+#[must_use]
+pub fn shapes() -> Option<String> {
+    rendered(&published_shapes())
 }
 
 /// The published capability vocabulary, against the stack this build pins.

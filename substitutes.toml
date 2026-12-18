@@ -64,6 +64,12 @@
 # standing in grabs the release through the client standing in, which the core then pauses
 # and resumes, reading it back stopped and then fetching.
 #
+# A part a household's request passes through standing in, the request service or a book or
+# music curator, is run live as a curator arm is, chosen for every capability the plugin it
+# stands in for fills once the stack is first seeded: the household member's request is
+# carried through it to a grab, and undone. One the bundle neither ships nor offers is
+# installed from the job's checkout of it.
+#
 # A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
 # stack started with the forms its part runs in, put in the place of the bundle's, or of the
 # watcher the bundle offers, installed first, once the stack is first seeded:
