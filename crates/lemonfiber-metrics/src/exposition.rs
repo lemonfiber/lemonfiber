@@ -153,6 +153,7 @@ fn sampled(line: &str) -> Result<Sample, String> {
     let mut labels = Labels::new();
     if let Some(inner) = rest.strip_prefix('{') {
         rest = labelled(inner, &mut labels)?;
+        labels.retain(|_, value| !value.is_empty());
     }
     labels.insert(NAME.to_owned(), name.to_owned());
     let mut words = rest.split_ascii_whitespace();

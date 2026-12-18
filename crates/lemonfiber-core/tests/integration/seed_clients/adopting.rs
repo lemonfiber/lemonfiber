@@ -50,6 +50,7 @@ async fn an_adopted_value_lemonfiber_also_wants_stays_adopted_not_re_recorded() 
             field: "tvCategory".to_owned(),
             value: "tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut expected = Baseline::new();
     expected.adopt(
@@ -87,6 +88,7 @@ async fn an_adopted_value_the_service_still_holds_is_kept_not_made_stale() {
             field: "tvCategory".to_owned(),
             value: "their-tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut expected = Baseline::new();
     expected.adopt(
@@ -120,6 +122,7 @@ async fn an_adopt_pass_promotes_a_drifted_value_and_records_it_as_adopted() {
             field: "tvCategory".to_owned(),
             value: "my-own-tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut expected = Baseline::new();
     expected.record(
@@ -164,6 +167,7 @@ async fn a_seed_after_an_adopt_pass_keeps_the_adopted_edit() {
             field: "tvCategory".to_owned(),
             value: "my-own-tv".to_owned(),
         }),
+        completed: None,
     }];
     let mut expected = Baseline::new();
     expected.adopt(

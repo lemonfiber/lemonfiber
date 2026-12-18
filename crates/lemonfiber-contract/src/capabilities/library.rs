@@ -186,6 +186,7 @@ fn client() -> DownloadClient {
             field: FIELD.to_owned(),
             value: NAMED.to_owned(),
         },
+        completed: None,
     }
 }
 

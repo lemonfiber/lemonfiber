@@ -121,7 +121,7 @@ const fn surfaced(asked: &Surfacing) -> &'static [Kind] {
         Surfacing::Polled(polled) => polls(polled),
         Surfacing::Told(_) => &[kind::NOTIFY_HEARD],
         Surfacing::Untune => &[kind::UNTUNED],
-        Surfacing::Fetch(_) | Surfacing::Export(_) => &[],
+        Surfacing::Fetch(_) | Surfacing::Export(_) | Surfacing::Query(_) => &[],
         Surfacing::Gather { .. } | Surfacing::Glance { .. } => &[kind::DASHBOARD],
     }
 }

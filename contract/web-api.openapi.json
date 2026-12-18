@@ -21118,7 +21118,7 @@
       },
       "ServiceNetwork": {
         "additionalProperties": false,
-        "description": "The network a service runs inside instead of its own, its filler's or a fence's, or the\nsibling it carries out of the machine.",
+        "description": "The network a service runs inside instead of its own, its filler's, a fence's or the\negress guard's it fronts, or the sibling it carries out of the machine.",
         "properties": {
           "egress_for": {
             "description": "The service of its own plugin it carries out of the machine, holding nothing, where\nit is that service's egress.",
@@ -21129,6 +21129,10 @@
           },
           "fenced": {
             "description": "Whether it fetches whatever address it is handed, and so runs inside a fence that\nrefuses every private address.",
+            "type": "boolean"
+          },
+          "fronted": {
+            "description": "Whether it runs inside the network of the egress guard it fronts, with none of its\nown.",
             "type": "boolean"
           },
           "internal": {
@@ -42180,6 +42184,150 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/kind-metrics"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/label/{name}/values": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/labels": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/query": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/query_range": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/metrics/query/api/v1/series": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": []
                 }
               }
             },

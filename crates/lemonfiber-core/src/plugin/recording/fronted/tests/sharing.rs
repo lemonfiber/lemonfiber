@@ -81,3 +81,50 @@ async fn an_adapter_and_its_upstream_are_each_recorded_with_their_further_mounts
     assert_eq!(mounted(0, "/state"), None);
     assert_eq!(mounted(1, "/cache"), None);
 }
+
+#[tokio::test]
+async fn an_adapter_inside_its_upstream_is_served_there_with_its_port_published_by_the_upstream() {
+    let inside = FRONTED
+        .replace(
+            "replaces    = \"jellyfin\"\n",
+            "replaces    = \"jellyfin\"\nshape       = \"egress-guard\"\n",
+        )
+        .replace(
+            "speaks      = [\"subtitles.fetch@1\"]",
+            "speaks      = [\"network.egress-guard@1\"]",
+        )
+        .replace(
+            "provides    = [\"subtitles.fetch\"]",
+            "provides    = [\"network.egress-guard\"]",
+        )
+        .replace(
+            "fronts      = \"jellyfin\"\n",
+            "fronts      = \"jellyfin\"\nnetwork     = { fronted = true }\n",
+        );
+    let at = source("fronted-inside", &inside);
+    let serving = engine();
+    let _ = recorded(&at, &serving, &answering(), Some(7)).await;
+    let served = serving.asked();
+    assert_eq!(
+        served.iter().map(|one| one.inside).collect::<Vec<_>>(),
+        [false, true],
+        "{served:?}"
+    );
+    assert_eq!(
+        served.first().map(|one| one.holds.clone()),
+        Some(vec![8080])
+    );
+
+    let apart = engine();
+    let _ = recorded(
+        &source("fronted-apart", FRONTED),
+        &apart,
+        &answering(),
+        Some(7),
+    )
+    .await;
+    assert!(apart
+        .asked()
+        .iter()
+        .all(|one| !one.inside && one.holds.is_empty()));
+}

@@ -1156,7 +1156,7 @@
       "required": ["from", "to"]
     },
     "ServiceNetwork": {
-      "description": "The network a service runs inside instead of its own, its filler's or a fence's, or the\nsibling it carries out of the machine.",
+      "description": "The network a service runs inside instead of its own, its filler's, a fence's or the\negress guard's it fronts, or the sibling it carries out of the machine.",
       "type": "object",
       "properties": {
         "egress_for": {
@@ -1164,6 +1164,7 @@
           "type": ["string", "null"]
         },
         "fenced": {"description": "Whether it fetches whatever address it is handed, and so runs inside a fence that\nrefuses every private address.", "type": "boolean"},
+        "fronted": {"description": "Whether it runs inside the network of the egress guard it fronts, with none of its\nown.", "type": "boolean"},
         "internal": {"description": "Whether it is held inside the stack, behind a fence passing only what is inside its\nown networks.", "type": "boolean"},
         "via": {
           "description": "The capability whose filler's network it runs inside.",

@@ -317,6 +317,12 @@
         "why": "What each exporter the stack declares answered, a directory a target holding a file a day, and why each target's last scrape failed. A day's file goes once it is older than the days metrics are kept, and the scraper hands none of it to any service."
       },
       {
+        "at": "/srv/lemonfiber/metrics-renderer.json",
+        "secret": false,
+        "what": "what the metrics renderer reads the metrics with",
+        "why": "The digest of the renderer's key, so a query of the metrics is answered only to the renderer without the key itself being kept."
+      },
+      {
         "at": "/srv/lemonfiber/expiring.json",
         "secret": false,
         "what": "how long a request may wait for a decision",
