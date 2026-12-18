@@ -603,3 +603,31 @@ async fn a_container_inside_another_the_engine_will_not_describe_is_refused_and_
     );
     engine.stop().await;
 }
+
+#[tokio::test]
+async fn a_container_inside_another_that_cannot_be_made_starts_nothing() {
+    let mut engine = fake::engine(
+        "serving-inside-no-image",
+        vec![(
+            "/containers/create",
+            fake::Reply::Body(
+                404,
+                r#"{"message":"No such image: lscr.io/linuxserver/sonarr@sha256:dffc"}"#.to_owned(),
+            ),
+        )],
+    );
+    let beside = Daemon::at(&engine.socket)
+        .beside(&served_on("lemonfiber-record-9-9-9"), &inside())
+        .await;
+    assert_eq!(
+        beside,
+        Err(Unran::NoImage {
+            image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned()
+        })
+    );
+    assert!(!engine
+        .asked_for()
+        .iter()
+        .any(|path| path.contains("/start") || path.starts_with("/containers/u1")));
+    engine.stop().await;
+}
