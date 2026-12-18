@@ -392,9 +392,7 @@ impl Outcome {
     /// # Errors
     ///
     /// Where it carries anything else, which no query of the store is answered with.
-    pub fn queried(
-        self,
-    ) -> Result<crate::automations::metrics_query::Queried, Box<crate::error::Problem>> {
+    pub fn queried(self) -> Result<super::surfacing::Queried, Box<crate::error::Problem>> {
         match self {
             Self::Surfaced(super::surfacing::Answer::Queried(queried)) => Ok(queried),
             other => Err(Box::new(not_octets(other.kind()))),

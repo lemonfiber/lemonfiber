@@ -435,7 +435,7 @@ fn ranked(
 }
 
 /// The order `topk` answers in, largest first, or `bottomk`'s, smallest first; `NaN` last.
-fn descending(top: bool, a: f64, b: f64) -> Ordering {
+pub(super) fn descending(top: bool, a: f64, b: f64) -> Ordering {
     match (a.is_nan(), b.is_nan()) {
         (true, true) => Ordering::Equal,
         (true, false) => Ordering::Greater,
@@ -453,9 +453,7 @@ fn count_values(
     let label = aggregate
         .param
         .as_deref()
-        .map_or("", |param| {
-            super::functions::text(super::functions::unwrapped(param))
-        })
+        .map_or("", |param| super::functions::text(param))
         .to_owned();
     if label.is_empty() {
         return Err(failed(format!("invalid label name {}", go_quote(&label))));

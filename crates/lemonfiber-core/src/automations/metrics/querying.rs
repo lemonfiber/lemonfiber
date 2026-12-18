@@ -99,15 +99,15 @@ pub async fn answered(ctx: &Ctx, asked: Asked) -> Result<Queried, Box<Problem>> 
         store: super::store::at(ctx),
     };
     let now_ms = super::milliseconds(ctx.seams.clock.now());
-    let stopped = Refused {
+    let stopped = served::replied::<Answer>(&Err(Refused {
         fault: Fault::Execution,
         message: "the query stopped before it was answered".to_owned(),
-    };
+    }));
     let (status, body) = tokio::task::spawn_blocking(move || {
         evaluated(&kept, asked.asking, &asked.parameters, now_ms)
     })
     .await
-    .unwrap_or_else(|_| served::replied::<Answer>(&Err(stopped)));
+    .unwrap_or(stopped);
     Ok(Queried {
         status,
         octets: Octets {

@@ -359,6 +359,17 @@ fn bytes_are_shown_as_they_are_and_an_export_says_where_it_went() {
         bytes: b"{\"a\": 1}".to_vec(),
     }));
     assert_eq!(super::super::shaped(&octets).text(), "{\"a\": 1}");
+    let queried = Outcome::Surfaced(Answer::Queried(lemonfiber_core::app::surfacing::Queried {
+        status: 200,
+        octets: lemonfiber_core::model::Octets {
+            media_type: "application/json",
+            bytes: b"{\"status\": \"success\"}".to_vec(),
+        },
+    }));
+    assert_eq!(
+        super::super::shaped(&queried).text(),
+        "{\"status\": \"success\"}"
+    );
     let exported = Outcome::Surfaced(Answer::Exported(
         lemonfiber_core::app::exporting::Exported {
             path: "lemonfiber-logs-1-1.txt".to_owned(),

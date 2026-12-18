@@ -7,6 +7,7 @@ use super::dashboarding::{self, Owes};
 use super::exporting::Exported;
 use super::standing::StackStanding;
 use super::{routed, standing, Ctx, Outcome, Surfacing};
+pub use crate::automations::metrics_query::Queried;
 use crate::dashboard::Snapshot;
 use crate::error::Problem;
 use crate::model::kind::{self, Kind};
@@ -30,7 +31,7 @@ pub enum Answer {
     /// Bytes handed over as they are, which no envelope holds.
     Octets(Octets),
     /// A query of the metrics store, answered as Prometheus' HTTP API answers one.
-    Queried(crate::automations::metrics_query::Queried),
+    Queried(Queried),
 }
 
 impl Answer {

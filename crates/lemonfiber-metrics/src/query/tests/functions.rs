@@ -253,6 +253,29 @@ fn label_replace_and_label_join_rewrite_labels() {
 }
 
 #[test]
+fn a_string_argument_is_read_through_its_parentheses_and_anything_else_is_no_text() {
+    assert_eq!(
+        at(
+            "label_replace(temperature{room=\"hall\"}, (\"floor\"), ((\"$1-up\")), (\"room\"), (\"(h).*\"))",
+            0
+        ),
+        ["{__name__=\"temperature\", floor=\"h-up\", room=\"hall\"} 18"]
+    );
+    assert_eq!(
+        at(
+            "label_join(temperature{room=\"hall\"}, (\"both\"), (\"-\"), (\"__name__\"), (\"room\"))",
+            0
+        ),
+        ["{__name__=\"temperature\", both=\"temperature-hall\", room=\"hall\"} 18"]
+    );
+    assert_eq!(
+        crate::query::functions::text(&parsed("(\"floor\")")),
+        "floor"
+    );
+    assert_eq!(crate::query::functions::text(&parsed("1")), "");
+}
+
+#[test]
 fn a_function_the_evaluator_does_not_know_is_refused_naming_it() {
     let refused = crate::query::functions::per_step("nonesuch", &[])
         .err()

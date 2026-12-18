@@ -57,6 +57,31 @@ fn an_average_past_the_float_range_is_taken_incrementally() {
 }
 
 #[test]
+fn topk_ranks_largest_first_and_bottomk_smallest_first_and_nan_last_from_either_side() {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let descending = crate::query::aggregate::descending;
+    assert_eq!(
+        [
+            descending(true, 2.0, 1.0),
+            descending(true, 1.0, 2.0),
+            descending(false, 1.0, 2.0),
+            descending(false, 2.0, 1.0),
+        ],
+        [Less, Greater, Less, Greater]
+    );
+    for top in [true, false] {
+        assert_eq!(
+            [
+                descending(top, f64::NAN, 1.0),
+                descending(top, 1.0, f64::NAN),
+                descending(top, f64::NAN, f64::NAN),
+            ],
+            [Greater, Less, Equal]
+        );
+    }
+}
+
+#[test]
 fn topk_and_bottomk_rank_within_each_group() {
     assert_eq!(
         at("topk(1, requests_total)", 60),
