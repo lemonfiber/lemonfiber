@@ -314,15 +314,10 @@ impl Serves {
     /// container beside another after it.
     fn answered_beside(&self, beside: &Served, serve: &Serve) -> Result<Served, Unran> {
         let first = Self::fenced(beside)
-            && self
-                .fencing
-                .started
-                .lock()
-                .map(|mut started| {
-                    *started += 1;
-                    *started == 1
-                })
-                .unwrap_or_default();
+            && self.fencing.started.lock().is_ok_and(|mut started| {
+                *started += 1;
+                *started == 1
+            });
         match &self.beside {
             Some(answer) if !first => {
                 self.keeping(serve);

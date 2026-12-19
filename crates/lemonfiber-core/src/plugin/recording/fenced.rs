@@ -244,6 +244,15 @@ impl<'a> Fences<'a> {
         }
     }
 
+    /// Each of `served` taken off the engine with its fence in turn, then each of `joined`,
+    /// the last started first, then every fence still on the engine and the run's network.
+    pub(super) async fn all_removed(self, served: &[&Served], joined: &[Served]) {
+        for one in served.iter().copied().chain(joined.iter().rev()) {
+            self.removed(one).await;
+        }
+        self.ended().await;
+    }
+
     /// Every fence still on the engine taken off it, then the run's network.
     pub(super) async fn ended(self) {
         let left: Vec<Served> = self
