@@ -56,7 +56,7 @@ port the engine chooses, read back from the fence's inspection. Each log is kept
 engine's default driver, so a container's last lines can be shown when it fails, a
 password it announces can be read, and each refusal its fence reports is read from the
 fence's. Its bind mounts are a throwaway copy of the starting files at the configuration
-path and, where it takes the library, a throwaway directory at `/data`. Each container is
+path, where it takes the library, a throwaway directory at `/data`, and where it reaches a stand-in its manifest's `stand_ins` names over TLS, a throwaway file holding the certificate of the authority made for the run alone, read-only, at the path its `trusts` names. Each container is
 removed with its fence whatever the recording came to, and the network after them; every
 recording first removes the networks an earlier one left, told by the label
 `app.lemonfiber.proof` and the moment in their name.

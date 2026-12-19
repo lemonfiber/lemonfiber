@@ -50,9 +50,17 @@ fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, 
 }
 
 /// A stand-in that answers nothing, standing for one the engine would answer.
-struct Answers;
+struct Answers(u16);
 
-impl Answering for Answers {}
+/// The first port a fixture's stand-in that lets the machine choose its port answers on, the
+/// next one after it the next, and so on.
+pub const CHOSEN: u16 = 49_400;
+
+impl Answering for Answers {
+    fn port(&self) -> u16 {
+        self.0
+    }
+}
 
 impl Serves {
     /// Every service is served as `served`, and stands running with no health check.
@@ -158,12 +166,20 @@ impl Serves {
     /// Keep `stand_in` as asked, and answer for it with nothing, or refuse it where this
     /// answers no stand-in.
     fn standing_in(&self, stand_in: &StandIn) -> Result<Box<dyn Answering>, Unran> {
-        if let Ok(mut held) = self.stood_in.lock() {
+        let chosen = self.stood_in.lock().map_or(CHOSEN, |mut held| {
+            let chosen = CHOSEN.saturating_add(
+                u16::try_from(held.iter().filter(|one| one.port == 0).count()).unwrap_or(u16::MAX),
+            );
             held.push(stand_in.clone());
-        }
+            chosen
+        });
         match &self.unanswering {
             Some(unran) => Err(unran.clone()),
-            None => Ok(Box::new(Answers)),
+            None => Ok(Box::new(Answers(if stand_in.port == 0 {
+                chosen
+            } else {
+                stand_in.port
+            }))),
         }
     }
 
@@ -289,12 +305,20 @@ impl Serves {
         self.answer.clone()
     }
 
-    /// `serve` kept as asked, with every file each directory it mounts held then.
+    /// `serve` kept as asked, with each file it mounts and every file each directory it
+    /// mounts holds then.
     fn keeping(&self, serve: &Serve) {
         let _ = self.asked.lock().map(|mut held| held.push(serve.clone()));
         let mut found = Vec::new();
         for bound in &serve.binds {
-            beneath(&bound.source, &bound.target, &mut found);
+            if bound.source.is_file() {
+                found.push((
+                    bound.target.clone(),
+                    std::fs::read(&bound.source).unwrap_or_default(),
+                ));
+            } else {
+                beneath(&bound.source, &bound.target, &mut found);
+            }
         }
         let _ = self.mounted.lock().map(|mut held| held.extend(found));
     }

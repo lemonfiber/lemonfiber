@@ -25,6 +25,7 @@ fn a_free_port() -> u16 {
 fn stand_in(port: u16) -> StandIn {
     StandIn {
         port,
+        tls: None,
         headers: Vec::new(),
         answers: vec![Said {
             query: Some(("mode".to_owned(), "version".to_owned())),
@@ -280,6 +281,7 @@ async fn what_one_request_says_is_answered_back_to_a_later_one() {
     let port = a_free_port();
     let keys = StandIn {
         port,
+        tls: None,
         headers: Vec::new(),
         answers: vec![
             Said::empty("POST", "/Auth/Keys"),

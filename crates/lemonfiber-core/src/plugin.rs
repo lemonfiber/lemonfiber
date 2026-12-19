@@ -52,6 +52,7 @@ mod source;
 mod placing;
 pub(crate) mod reaching;
 pub mod seeding;
+pub(crate) mod standing_in;
 // What an install says it will do, before any of it is done. Beside the placing for
 // the same reason the placing is beside the record: one module turns a decision into
 // paths, and this turns it into the account an operator agrees to.

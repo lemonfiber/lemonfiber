@@ -82,12 +82,30 @@ pub struct Network {
 /// containers it serves reach by a name in [`Serve::reaching`], and nothing else reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandIn {
-    /// The port it answers on.
+    /// The port it answers on, or `0` for one the machine chooses.
     pub port: u16,
     /// Each header every answer carries, as a name and its value.
     pub headers: Vec<(String, String)>,
     /// Each question it answers; any other is refused.
     pub answers: Vec<Said>,
+    /// The certificate it answers over TLS with, where it answers over TLS.
+    pub tls: Option<Tls>,
+}
+
+/// A certificate and its private key, as DER.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Tls {
+    /// The certificate.
+    pub certificate: Vec<u8>,
+    /// Its private key, PKCS #8.
+    pub key: Vec<u8>,
+}
+
+impl std::fmt::Debug for Tls {
+    /// Nothing but that it is one: the key is the one thing here that must not be printed.
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        into.debug_struct("Tls").finish_non_exhaustive()
+    }
 }
 
 /// One question a stand-in answers, and what it answers.
@@ -135,7 +153,10 @@ impl Said {
 }
 
 /// A stand-in answering, which stops answering when it is dropped.
-pub trait Answering: Send + Sync {}
+pub trait Answering: Send + Sync {
+    /// The port it answers on.
+    fn port(&self) -> u16;
+}
 
 /// A directory on the engine's machine, mounted at a path inside the container.
 #[derive(Debug, Clone, PartialEq, Eq)]

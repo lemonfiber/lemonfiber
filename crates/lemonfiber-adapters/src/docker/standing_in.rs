@@ -10,12 +10,16 @@ use std::sync::Arc;
 
 use bollard::Docker;
 use futures_util::{Stream, StreamExt as _};
-use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
+use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use tokio::io::{
+    AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader,
+};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Mutex;
+use tokio_rustls::TlsAcceptor;
 
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, StandIn};
+use lemonfiber_ports::serving::{Answering, StandIn, Tls};
 
 use super::program::refused;
 use super::Daemon;
@@ -33,6 +37,10 @@ const LOOPBACK_ENGINES: [&str; 2] = ["Docker Desktop", "OrbStack"];
 /// What a stand-in answers anything it was not given.
 const REFUSED: &str = r#"{"status":false,"error":"not answered here"}"#;
 
+/// The header naming what a body is, which an answer carries as JSON where the stand-in
+/// names none itself.
+const CONTENT_TYPE: &str = "Content-Type";
+
 /// What opens a value a body takes from what the stand-in heard.
 const HEARD: &str = "{query:";
 
@@ -42,14 +50,23 @@ type Heard = BTreeMap<String, String>;
 /// Each connection a stand-in is asked on, as it is taken.
 type Accepted = Pin<Box<dyn Stream<Item = std::io::Result<TcpStream>> + Send>>;
 
-/// The task answering a stand-in, stopped when it is dropped.
-struct Answered(tokio::task::JoinHandle<()>);
+/// The task answering a stand-in, stopped when it is dropped, and the port it answers on.
+struct Answered {
+    /// The task.
+    task: tokio::task::JoinHandle<()>,
+    /// The port.
+    port: u16,
+}
 
-impl Answering for Answered {}
+impl Answering for Answered {
+    fn port(&self) -> u16 {
+        self.port
+    }
+}
 
 impl Drop for Answered {
     fn drop(&mut self) {
-        self.0.abort();
+        self.task.abort();
     }
 }
 
@@ -64,32 +81,65 @@ pub(super) async fn stood_in(
         .map_err(|failure| Unran::Unreachable {
             reason: failure.to_string(),
         })?;
+    let acceptor = stand_in.tls.as_ref().map(accepting).transpose()?;
     let at = SocketAddr::new(gateway(docker).await?, stand_in.port);
-    let listener = TcpListener::bind(at)
-        .await
-        .map_err(|error| Unran::Refused {
-            reason: format!("{at} could not be taken to answer on: {error}"),
-        })?;
+    let untaken = |error: std::io::Error| Unran::Refused {
+        reason: format!("{at} could not be taken to answer on: {error}"),
+    };
+    let listener = TcpListener::bind(at).await.map_err(untaken)?;
+    let port = listener.local_addr().map_err(untaken)?.port();
     let accepted = futures_util::stream::unfold(listener, |listener| async move {
         let taken = listener.accept().await.map(|(stream, _)| stream);
         Some((taken, listener))
     });
-    Ok(Box::new(Answered(tokio::spawn(answering(
-        Box::pin(accepted),
-        Arc::new(stand_in.clone()),
-    )))))
+    Ok(Box::new(Answered {
+        task: tokio::spawn(answering(
+            Box::pin(accepted),
+            Arc::new(stand_in.clone()),
+            acceptor,
+        )),
+        port,
+    }))
 }
 
-/// Answer each connection `accepted` yields as `stand_in` says, pausing after one that
-/// could not be taken.
-async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>) {
+/// What takes a connection over TLS with `tls`.
+fn accepting(tls: &Tls) -> Result<TlsAcceptor, Unran> {
+    rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .and_then(|builder| {
+        builder.with_no_client_auth().with_single_cert(
+            vec![CertificateDer::from(tls.certificate.clone())],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(tls.key.clone())),
+        )
+    })
+    .map(|config| TlsAcceptor::from(Arc::new(config)))
+    .map_err(|error| Unran::Refused {
+        reason: format!("the certificate it answers over TLS with would not serve: {error}"),
+    })
+}
+
+/// Answer each connection `accepted` yields as `stand_in` says, over TLS where `acceptor`
+/// is given, pausing after one that could not be taken.
+async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Option<TlsAcceptor>) {
     let heard = Arc::new(Mutex::new(Heard::new()));
     while let Some(taken) = accepted.next().await {
         match taken {
             Ok(stream) => {
                 let stand_in = Arc::clone(&stand_in);
                 let heard = Arc::clone(&heard);
-                tokio::spawn(async move { answered(stream, &stand_in, &heard).await });
+                let acceptor = acceptor.clone();
+                tokio::spawn(async move {
+                    match acceptor {
+                        Some(acceptor) => {
+                            if let Ok(stream) = acceptor.accept(stream).await {
+                                answered(stream, &stand_in, &heard).await;
+                            }
+                        }
+                        None => answered(stream, &stand_in, &heard).await,
+                    }
+                });
             }
             Err(_) => tokio::time::sleep(crate::AFTER_A_FAILED_ACCEPT).await,
         }
@@ -126,7 +176,11 @@ async fn gateway(docker: &Docker) -> Result<IpAddr, Unran> {
 /// Read one request from `stream`, its headers to their end, and answer it as `stand_in`
 /// says, closing after; what cannot be read is answered as far as it was read, and a
 /// connection that cannot be written to is left.
-async fn answered(mut stream: TcpStream, stand_in: &StandIn, heard: &Mutex<Heard>) {
+async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
+    mut stream: S,
+    stand_in: &StandIn,
+    heard: &Mutex<Heard>,
+) {
     let mut reading = BufReader::new((&mut stream).take(MOST));
     let mut first = Vec::new();
     let mut header = Vec::new();
@@ -163,11 +217,14 @@ fn response(stand_in: &StandIn, method: &str, path: &str, query: &str, heard: &H
         let _ = write!(response, "{name}: {value}\r\n");
     }
     if let Some(body) = &body {
-        let _ = write!(
-            response,
-            "Content-Type: application/json\r\nContent-Length: {}\r\n",
-            body.len()
-        );
+        if !stand_in
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case(CONTENT_TYPE))
+        {
+            let _ = write!(response, "{CONTENT_TYPE}: application/json\r\n");
+        }
+        let _ = write!(response, "Content-Length: {}\r\n", body.len());
     }
     response.push_str("Connection: close\r\n\r\n");
     response.push_str(&body.unwrap_or_default());

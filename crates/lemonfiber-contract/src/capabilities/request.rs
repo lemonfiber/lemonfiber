@@ -124,6 +124,7 @@ pub fn identity_answering() -> lemonfiber_ports::serving::StandIn {
     .to_string();
     lemonfiber_ports::serving::StandIn {
         port: IDENTITY_PORT,
+        tls: None,
         headers: Vec::new(),
         answers: vec![
             Said::json(

@@ -1,0 +1,188 @@
+use std::path::Path;
+
+use lemonfiber_fixtures::serving::{Serves, CHOSEN};
+
+use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
+use super::super::Recorded;
+use crate::ports::program::Unran;
+use crate::ports::serving::Said;
+
+const TRUSTS: &str = "/etc/ssl/certs/ca-certificates.crt";
+
+const SKYHOOK: &str = r#"{
+  "port": 443,
+  "tls": true,
+  "headers": { "X-Served-By": "skyhook" },
+  "answers": [
+    { "method": "GET", "path": "/v1/tvdb/search/en/", "query": "term=dune", "status": 200, "body": [] }
+  ]
+}"#;
+
+const PLAIN: &str = r#"{ "port": 80, "tls": false, "headers": {}, "answers": [] }"#;
+
+/// [`SERVED`] with `added` in its service's table and each of `files` written beneath its
+/// source, recorded on `serving`.
+async fn standing(
+    name: &str,
+    serving: &Serves,
+    added: &str,
+    files: &[(&str, &str)],
+) -> Option<Recorded> {
+    let manifest = SERVED.replace(
+        "media_types = [\"tv\"]\n",
+        &format!("media_types = [\"tv\"]\n{added}"),
+    );
+    let at = source(name, &manifest);
+    for (file, text) in files {
+        written(at.path(), file, text);
+    }
+    recorded(
+        at.path(),
+        serving,
+        &answering("{\"page\": 1, \"records\": [], \"totalRecords\": 0}"),
+    )
+    .await
+}
+
+fn written(at: &Path, file: &str, text: &str) {
+    let path = at.join(file);
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let _ = std::fs::write(path, text);
+}
+
+#[tokio::test]
+async fn each_stand_in_answers_on_a_port_chosen_for_it_which_its_fence_carries_it_to() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-answered",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"skyhook.sonarr.tv\" = \"stand-ins/skyhook.json\", \
+             \"mirror.sonarr.tv\" = \"stand-ins/mirror.json\" }}\ntrusts      = \"{TRUSTS}\"\n"
+        ),
+        &[
+            ("stand-ins/skyhook.json", SKYHOOK),
+            ("stand-ins/mirror.json", PLAIN),
+        ],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+
+    let stood = serving.stood_in();
+    assert_eq!(stood.len(), 2, "{stood:?}");
+    assert!(stood.iter().all(|one| one.port == 0));
+    let (Some(mirror), Some(skyhook)) = (stood.first(), stood.get(1)) else {
+        return;
+    };
+    assert!(mirror.tls.is_none());
+    assert!(skyhook.tls.is_some());
+    assert_eq!(
+        skyhook.headers,
+        [("X-Served-By".to_owned(), "skyhook".to_owned())]
+    );
+    assert_eq!(
+        skyhook.answers,
+        [Said {
+            query: Some(("term".to_owned(), "dune".to_owned())),
+            ..Said::json("GET", "/v1/tvdb/search/en/", "[]".to_owned())
+        }]
+    );
+
+    let fences = serving.fences();
+    let fence = fences.first();
+    let passes = format!(
+        "LEMONFIBER_FENCE_PASSES=mirror.sonarr.tv:80:{CHOSEN},skyhook.sonarr.tv:443:{}",
+        CHOSEN + 1
+    );
+    assert!(
+        fence.is_some_and(|fence| fence.env.contains(&passes)
+            && fence.reaching == ["mirror.sonarr.tv", "skyhook.sonarr.tv"]),
+        "{fences:?}"
+    );
+    let served = serving.asked();
+    let trusted = served
+        .first()
+        .and_then(|sonarr| sonarr.binds.iter().find(|bound| bound.target == TRUSTS));
+    assert!(trusted.is_some_and(|bound| bound.read_only), "{served:?}");
+    let authority = serving
+        .mounted()
+        .into_iter()
+        .find(|(at, _)| at == TRUSTS)
+        .map(|(_, bytes)| String::from_utf8_lossy(&bytes).into_owned())
+        .unwrap_or_default();
+    assert!(
+        authority.starts_with("-----BEGIN CERTIFICATE-----") && !authority.contains("PRIVATE"),
+        "{authority}"
+    );
+    assert!(
+        trusted.is_some_and(|bound| !bound.source.exists()),
+        "the authority goes with the run"
+    );
+}
+
+#[tokio::test]
+async fn a_service_reaching_its_stand_ins_in_the_clear_trusts_nothing_new() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-clear",
+        &serving,
+        &format!("stand_ins   = {{ \"mirror.sonarr.tv\" = \"mirror.json\" }}\ntrusts      = \"{TRUSTS}\"\n"),
+        &[("mirror.json", PLAIN)],
+    )
+    .await;
+    assert!(read.is_some_and(|read| read.failed.is_empty()));
+    assert!(serving
+        .asked()
+        .iter()
+        .all(|served| served.binds.iter().all(|bound| bound.target != TRUSTS)));
+}
+
+#[tokio::test]
+async fn a_stand_in_that_cannot_answer_fails_its_service_before_anything_is_served() {
+    let serving = sonarr().unanswering(Unran::Refused {
+        reason: "no port could be taken".to_owned(),
+    });
+    let read = standing(
+        "reached-unanswered",
+        &serving,
+        "stand_ins   = { \"mirror.sonarr.tv\" = \"mirror.json\" }\n",
+        &[("mirror.json", PLAIN)],
+    )
+    .await;
+    let failed = read.as_ref().and_then(|read| read.failed.first());
+    assert!(
+        failed.is_some_and(|failed| failed.step == "hosts outside the stack"
+            && failed
+                .why
+                .contains("the stand-in for mirror.sonarr.tv did not answer")
+            && failed.why.contains("no port could be taken")),
+        "{read:?}"
+    );
+    assert!(serving.asked().is_empty() && serving.fences().is_empty());
+}
+
+#[tokio::test]
+async fn a_stand_in_that_cannot_be_read_is_refused_and_nothing_is_recorded() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-unread",
+        &serving,
+        "stand_ins   = { \"skyhook.sonarr.tv\" = \"skyhook.json\" }\n",
+        &[("skyhook.json", SKYHOOK)],
+    )
+    .await;
+    assert!(
+        read.as_ref().is_some_and(|read| read
+            .refusals
+            .iter()
+            .any(|one| one.to_string().contains("names no trusts"))),
+        "{read:?}"
+    );
+    assert!(serving.asked().is_empty());
+}

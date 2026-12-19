@@ -15,6 +15,7 @@ use super::asked::{answered, Item, Service};
 use super::fenced::Fences;
 use super::joined::{self, Copies, JOINED};
 use super::minted::{environment, known, Minting};
+use super::reached::{Reached, REACHED};
 use super::scrubbed::Scrub;
 use super::stood_in::{StandIns, STAND_INS};
 use super::{Failed, Recorder};
@@ -129,7 +130,10 @@ pub(super) async fn answers(
         .chain([&serve])
         .map(|one| one.alias.as_str())
         .collect();
-    let fences = Fences::readied(recorder, &names, &[])
+    let reached = Reached::answered(recorder, service.stood, &names)
+        .await
+        .map_err(failing(REACHED))?;
+    let fences = Fences::readied(recorder, &names, &[], &reached)
         .await
         .map_err(|(step, why)| failing(step)(why))?;
     let (served, up) =
