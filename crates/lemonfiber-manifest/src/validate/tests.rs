@@ -237,6 +237,16 @@ fn an_ordering_edge_is_refused_naming_network_via() {
     );
 }
 
+#[test]
+fn joins_on_a_service_of_the_stack_is_refused() {
+    let said = added(r#"joins = ["bazarr"]"#);
+    assert!(
+        said.iter().any(|m| m.contains("service prowlarr")
+            && m.contains("declares joins, which names siblings of one plugin")),
+        "{said:?}"
+    );
+}
+
 /// The line every service in the shipped stack has, which these cases add to.
 const AN_ID: &str = "id = \"prowlarr\"";
 

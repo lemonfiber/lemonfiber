@@ -59,12 +59,14 @@ fn guard() -> crate::plugin::Placed {
             "PRIVATE_KEY".to_owned(),
             Value::Secret(SecretOf {
                 secret: "wireguard-key".to_owned(),
+                within: None,
             }),
         ),
         (
             "ENTERED".to_owned(),
             Value::Secret(SecretOf {
                 secret: "entered".to_owned(),
+                within: None,
             }),
         ),
         ("TZ_NAME".to_owned(), Value::Constant(Constant::Flag(true))),

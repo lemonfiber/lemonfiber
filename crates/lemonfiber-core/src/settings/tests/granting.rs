@@ -677,3 +677,61 @@ fn every_grant_a_record_holds_is_kept_in_the_order_of_its_credentials() {
         .unwrap_or_default();
     assert_eq!(held, vec!["LIBRARY_CURATE_MOVIES_API_KEY", CROSSING]);
 }
+
+/// The reader, taking the curator's key inside a URL rather than whole.
+fn reader_within(granted: Vec<Grant>) -> Installed {
+    let mut reader = reader(granted);
+    for placed in &mut reader.services {
+        for value in placed.fields.env.values_mut() {
+            if let lemonfiber_manifest::container::Value::Secret(of) = value {
+                of.within = Some("http://reader:{secret}@sonarr:8989".to_owned());
+            }
+        }
+    }
+    reader
+}
+
+#[tokio::test]
+async fn a_credential_read_within_a_url_is_asked_held_and_revoked_as_one_read_whole_is() {
+    let machine = granting("granted-within", reader_within(vec![the_grant()]));
+    let Ok(manifest) = machine.ctx.stack.checked_manifest(machine.ctx.today()) else {
+        return;
+    };
+    let asked = crate::app::plugins::granting::asked(
+        &machine.ctx,
+        &manifest,
+        &[],
+        &reader_within(Vec::new()),
+        &[],
+    );
+    assert_eq!(
+        asked,
+        vec![Grant {
+            at: None,
+            ..the_grant()
+        }]
+    );
+    let holds = |installed: Installed| {
+        Resolved::of(
+            &machine.ctx,
+            Some(&manifest),
+            std::slice::from_ref(&installed),
+        )
+        .reading(|reading| (reading.crossing)("reader", "sonarr"))
+    };
+    assert_eq!(
+        holds(reader_within(Vec::new())),
+        Some(crate::plugin::Holding::Withheld)
+    );
+    assert_eq!(
+        holds(reader_within(vec![the_grant()])),
+        Some(crate::plugin::Holding::Crossing(CROSSING.to_owned()))
+    );
+
+    let read = crate::app::plugins::granting::revoke(&machine.ctx, "reader", CROSSING, None).await;
+    assert!(
+        read.as_ref()
+            .is_ok_and(|(read, _)| read.restarts == vec!["reader", "reader-worker"]),
+        "{read:?}"
+    );
+}

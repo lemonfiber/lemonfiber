@@ -1,5 +1,17 @@
 {
   "fields": {
+    "ended": {
+      "type": [
+        "array[ref:CredentialGrantEnded]"
+      ],
+      "required": false
+    },
+    "given": {
+      "type": [
+        "array[ref:CredentialGranted]"
+      ],
+      "required": false
+    },
     "left": {
       "type": [
         "array[ref:UndoLeft]"
