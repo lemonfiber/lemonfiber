@@ -8,6 +8,7 @@
       {
         "choices": null,
         "default": "7",
+        "description": "How many days an enabled announce filter may match nothing before it reads silent.",
         "environment": null,
         "name": "LEMONFIBER_ANNOUNCE_SILENCE_DAYS",
         "readers": [],
@@ -19,6 +20,7 @@
       {
         "choices": null,
         "default": "off",
+        "description": "How fast a backup writes at most, in MiB a second, or off for no limit.",
         "environment": null,
         "name": "LEMONFIBER_BACKUP_LIMIT",
         "readers": [],
@@ -30,6 +32,7 @@
       {
         "choices": null,
         "default": "off",
+        "description": "Whether a browser may be woken through its vendor's push service, which then learns when this stack woke it, never what it said.",
         "environment": null,
         "name": "LEMONFIBER_BROWSER_PUSH",
         "readers": [],
@@ -41,6 +44,7 @@
       {
         "choices": null,
         "default": "on",
+        "description": "Whether library cleanup carries out its plans (on) or holds them (held).",
         "environment": null,
         "name": "LEMONFIBER_CLEANUP",
         "readers": [],
@@ -52,6 +56,7 @@
       {
         "choices": null,
         "default": "180",
+        "description": "How many days without a play keep an item from being a cleanup candidate.",
         "environment": null,
         "name": "LEMONFIBER_CLEANUP_IDLE_DAYS",
         "readers": [],
@@ -63,6 +68,7 @@
       {
         "choices": null,
         "default": "5",
+        "description": "How many minutes a running backup or restore may write nothing before it reads stalled.",
         "environment": null,
         "name": "LEMONFIBER_COPY_STALLED_MINUTES",
         "readers": [],
@@ -74,6 +80,7 @@
       {
         "choices": null,
         "default": "https://duckduckgo.com/?q=",
+        "description": "Where the dashboard's search box sends a search: an address the words searched for are added to the end of.",
         "environment": null,
         "name": "LEMONFIBER_DASHBOARD_SEARCH",
         "readers": [],
@@ -85,6 +92,7 @@
       {
         "choices": null,
         "default": null,
+        "description": "Your own builds of the companion app, by identity, which may register a device key beside the official ones.",
         "environment": null,
         "name": "LEMONFIBER_DEVICE_KEY_APPS",
         "readers": [],
@@ -96,6 +104,7 @@
       {
         "choices": null,
         "default": null,
+        "description": "The authenticator models, by the AAGUID each carries, a browser's device key may come from; none is trusted until it is named here.",
         "environment": null,
         "name": "LEMONFIBER_DEVICE_KEY_AUTHENTICATORS",
         "readers": [],
@@ -107,6 +116,7 @@
       {
         "choices": null,
         "default": "12",
+        "description": "How many hours ahead the live TV guide shows each channel's programmes.",
         "environment": null,
         "name": "LEMONFIBER_GUIDE_HOURS",
         "readers": [],
@@ -118,6 +128,7 @@
       {
         "choices": null,
         "default": "en-US",
+        "description": "The house's language and region.",
         "environment": null,
         "name": "LEMONFIBER_LOCALE",
         "readers": [],
@@ -129,6 +140,7 @@
       {
         "choices": null,
         "default": "on",
+        "description": "Whether each member's viewing history is kept.",
         "environment": null,
         "name": "LEMONFIBER_MEMBER_HISTORY",
         "readers": [],
@@ -140,6 +152,7 @@
       {
         "choices": null,
         "default": "30",
+        "description": "How many days metrics are kept.",
         "environment": null,
         "name": "LEMONFIBER_METRICS_KEEP_DAYS",
         "readers": [],
@@ -151,6 +164,7 @@
       {
         "choices": null,
         "default": "365",
+        "description": "How many days playback statistics are kept.",
         "environment": null,
         "name": "LEMONFIBER_PLAYBACK_KEEP_DAYS",
         "readers": [],
@@ -162,6 +176,7 @@
       {
         "choices": null,
         "default": "off",
+        "description": "Whether syncing a quality preset removes each custom format a curator holds that the preset does not name.",
         "environment": null,
         "name": "LEMONFIBER_QUALITY_PRUNE",
         "readers": [],
@@ -173,6 +188,7 @@
       {
         "choices": null,
         "default": "off",
+        "description": "Whether a sign-in by a code has to be finished from the same network address that asked for the code.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_BY_ADDRESS",
         "readers": [],
@@ -184,6 +200,7 @@
       {
         "choices": null,
         "default": "15",
+        "description": "The period the codes to sign a member in by one source are counted over, in whole minutes.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_PERIOD",
         "readers": [],
@@ -195,6 +212,7 @@
       {
         "choices": null,
         "default": "10",
+        "description": "How many codes to sign a member in by one source may ask for in each period.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_PER_PERIOD",
         "readers": [],
@@ -206,6 +224,7 @@
       {
         "choices": null,
         "default": "3",
+        "description": "How many codes to sign a member in by one source may have waiting at once.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_WAITING",
         "readers": [],
@@ -217,6 +236,7 @@
       {
         "choices": null,
         "default": null,
+        "description": "The languages subtitles are found in, as two-letter codes separated by commas, the one wanted most first.",
         "environment": null,
         "name": "LEMONFIBER_SUBTITLE_LANGUAGES",
         "readers": [],
@@ -228,6 +248,7 @@
       {
         "choices": null,
         "default": null,
+        "description": "The subtitle providers needing an account that you choose to use, by name, separated by commas.",
         "environment": null,
         "name": "LEMONFIBER_SUBTITLE_PROVIDERS",
         "readers": [],
@@ -239,6 +260,7 @@
       {
         "choices": null,
         "default": "60",
+        "description": "How many minutes apart the libraries a subtitle finder watches are read, and how long an item stays missing before its subtitles are removed.",
         "environment": null,
         "name": "LEMONFIBER_SUBTITLE_SETTLE_MINUTES",
         "readers": [],
@@ -250,6 +272,7 @@
       {
         "choices": null,
         "default": "managed",
+        "description": "Which Plex account owns the request service: its own managed one (managed), yours (owner), or its own with its calls to plex.tv going to the request gate (fronted).",
         "environment": null,
         "name": "PLEX_LINK_MODE",
         "readers": [],
@@ -261,6 +284,7 @@
       {
         "choices": null,
         "default": "home.local",
+        "description": "The domain the household's names for the services are under.",
         "environment": "DOMAIN",
         "name": "domain",
         "readers": [],
@@ -691,6 +715,7 @@
       {
         "choices": null,
         "default": null,
+        "description": "The address the household reaches this machine at.",
         "environment": "HOMEPAGE_VAR_LAN_HOST",
         "name": "lan-host",
         "readers": [
