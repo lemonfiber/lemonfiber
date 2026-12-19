@@ -238,6 +238,7 @@ fn each_variable_is_written_as_its_kind_and_none_is_substituted() {
             "KEY".to_owned(),
             Value::Secret(SecretOf {
                 secret: "key".to_owned(),
+                within: None,
             }),
         ),
     ]);
@@ -526,6 +527,7 @@ fn naming_a_secret() -> Placed {
                 "KEY".to_owned(),
                 Value::Secret(SecretOf {
                     secret: "key".to_owned(),
+                    within: None,
                 }),
             ),
         ]),
@@ -602,6 +604,7 @@ fn a_secret_is_read_from_the_store_unless_its_holder_lets_it_cross() {
         [Variable {
             name: "KEY".to_owned(),
             holding: Holding::Store("komga:key".to_owned()),
+            within: None,
         }]
     );
     assert_eq!(
@@ -609,6 +612,7 @@ fn a_secret_is_read_from_the_store_unless_its_holder_lets_it_cross() {
         [Variable {
             name: "KEY".to_owned(),
             holding: Holding::Crossing("SONARR_API_KEY".to_owned()),
+            within: None,
         }]
     );
 }

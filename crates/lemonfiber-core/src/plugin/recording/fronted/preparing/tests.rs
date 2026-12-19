@@ -114,6 +114,7 @@ fn keyed_by_environment() -> crate::plugin::Placed {
             "API_KEY".to_owned(),
             Value::Secret(SecretOf {
                 secret: "upstream-key".to_owned(),
+                within: None,
             }),
         ),
         (

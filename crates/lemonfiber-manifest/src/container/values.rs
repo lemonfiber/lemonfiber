@@ -277,6 +277,10 @@ impl From<Minted> for MintedAs {
 pub struct SecretOf {
     /// The declared secret's name.
     pub secret: String,
+    /// The URL the secret is written into, at the one `{secret}` in its user or password,
+    /// where the service reads it only inside a URL.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
 }
 
 /// One environment variable's value.
