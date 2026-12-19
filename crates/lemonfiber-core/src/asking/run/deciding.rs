@@ -67,7 +67,7 @@ pub(crate) async fn deciding(
         .requests
         .requests()
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_DECIDED)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_DECIDED, &why))?;
     let waiting = still_waiting(&asked, request)
         .ok_or_else(|| Box::new(crate::asking::nothing_to_decide(decision.request)))?;
 
@@ -86,7 +86,7 @@ pub(crate) async fn deciding(
             .requests
             .decide(request, approve)
             .await
-            .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_DECIDED)))?;
+            .map_err(|why| crate::asking::unanswered(NOTHING_DECIDED, &why))?;
         // The operator's own, always: what closes a request nobody ruled on comes through
         // the same door and says whose words it carries there rather than here.
         let words = reason.map(super::passing_on::Said::Operators);

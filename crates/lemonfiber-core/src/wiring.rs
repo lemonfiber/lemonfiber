@@ -43,7 +43,7 @@ mod settling;
 
 pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
-pub use fillers::{crosses, Address, Ask, Filler, Fillers, Holder};
+pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
 pub use installing::{asked_by, contested_by};
 pub use replacing::replaced;
 pub(crate) use settling::asked_by_the_core;

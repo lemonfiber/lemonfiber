@@ -112,7 +112,7 @@ async fn everybody(
         .requests
         .asking()
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     let wanted = settled(chosen, &held)?;
     let said = format!("the household {}", now_reads(&wanted));
     let kept = kept_as_they_were(ctx, access, manifest, &held, &wanted).await;
@@ -125,7 +125,7 @@ async fn everybody(
         .requests
         .set_asking(&wanted)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     let mut written = vec![said];
     written.extend(kept);
     Ok(written)
@@ -214,7 +214,7 @@ async fn one_person(
         .requests
         .requesting(&account.id)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     let Some(held) = held else {
         return Err(Box::new(crate::asking::never_asked_here(&account.name)));
     };
@@ -222,7 +222,7 @@ async fn one_person(
         .requests
         .left(&held.id)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     let wanted = settled(chosen, &theirs(held.approves_own, headroom))?;
     let said = format!("{} {}", account.name, now_reads(&wanted));
     if ctx.dry_run {
@@ -235,12 +235,12 @@ async fn one_person(
         .requests
         .set_quota(&held.id, wanted.quota)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     access
         .requests
         .approves_own(&held.id, wanted.approves_own)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))?;
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     Ok(said)
 }
 
@@ -276,9 +276,10 @@ async fn found(
     let Some(server) = identity(ctx, manifest).await else {
         return Err(Box::new(crate::asking::unreachable(NOTHING_SET)));
     };
-    let Ok(accounts) = server.household().await else {
-        return Err(Box::new(crate::asking::unreachable(NOTHING_SET)));
-    };
+    let accounts = server
+        .household()
+        .await
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     one_named(&accounts, name).cloned().ok_or_else(|| {
         let there: Vec<String> = accounts.iter().map(|held| held.name.clone()).collect();
         Box::new(crate::asking::nobody_called(name, &there))

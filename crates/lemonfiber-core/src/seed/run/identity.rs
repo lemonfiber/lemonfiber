@@ -140,16 +140,7 @@ pub(super) async fn seed_request_identity(
         return (Vec::new(), records);
     };
     let Some(requests) = requests else {
-        let state = match administered {
-            Ok(Signing::Claimed) => return (Vec::new(), records),
-            Ok(Signing::Administrator(_)) if held => crate::seed::State::AlreadyWired,
-            Ok(Signing::Administrator(_)) => crate::seed::State::Wired,
-            Err(state) => state,
-        };
-        return (
-            vec![crate::seed::Wiring::settled(administrator(server), state)],
-            records,
-        );
+        return (unasked(server, administered, held), records);
     };
     let Some(pairing) = server.pairing.as_ref() else {
         return (vec![unpaired(server)], records);
@@ -278,6 +269,40 @@ fn unpaired(server: &MediaServer) -> crate::seed::Wiring {
             ),
         },
     )
+}
+
+/// What the media server's administrator comes to with no request service asking for the
+/// server: set up, or already, unless an owner claimed it; then the request service's
+/// sign-in withheld for want of a grant, where it is.
+fn unasked(
+    server: &MediaServer,
+    administered: Result<Signing, crate::seed::State>,
+    held: bool,
+) -> Vec<crate::seed::Wiring> {
+    let state = match administered {
+        Ok(Signing::Claimed) => None,
+        Ok(Signing::Administrator(_)) if held => Some(crate::seed::State::AlreadyWired),
+        Ok(Signing::Administrator(_)) => Some(crate::seed::State::Wired),
+        Err(state) => Some(state),
+    };
+    state
+        .map(|state| crate::seed::Wiring::settled(administrator(server), state))
+        .into_iter()
+        .chain(not_granted(server))
+        .collect()
+}
+
+/// The request service's sign-in through the media server, where its plugin is not granted
+/// the server administrator's username and password: settled until the operator grants it.
+fn not_granted(server: &MediaServer) -> Option<crate::seed::Wiring> {
+    let plugin = server.withheld()?;
+    Some(crate::seed::Wiring::settled(
+        crate::seed::IDENTITY.to_owned(),
+        crate::seed::State::NotGranted {
+            cure: crate::plugin::grant_command(plugin, &server.setting),
+            credential: server.setting.clone(),
+        },
+    ))
 }
 
 /// What the report calls the media server's administrator, set up with no request service
