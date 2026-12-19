@@ -357,7 +357,7 @@ fn handed(
             crate::fence::networks([network])
         ),
         format!("{}={}", crate::fence::NAMES, names.join(",")),
-        format!("{}={}", crate::fence::REPORTED, crate::fence::REFUSALS),
+        format!("{}={}", crate::fence::REPORTED, crate::fence::EVERY_REFUSAL),
     ];
     if !passes.is_empty() {
         handed.push(format!(
