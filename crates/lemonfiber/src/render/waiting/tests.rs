@@ -37,7 +37,8 @@ fn each_service_held_back_is_named_with_everything_it_waits_for_and_never_a_valu
          wireguard, openvpn; the setting guard:forwarding, which has no choice until the \
          settings it depends on change; the secret guard:wireguard-key\n\
          \x20 torrents waits for tunnel, which it runs through\n\
-         Give a setting with lemonfiber settings set <setting>=<value>."
+         Give a setting with lemonfiber settings set <setting>=<value>.\n\
+         Give a secret with lemonfiber settings secret <secret>."
     );
     assert_eq!(super::waiting(&[]).text(), "");
     let secret = [Waiting {
@@ -49,6 +50,7 @@ fn each_service_held_back_is_named_with_everything_it_waits_for_and_never_a_valu
     assert_eq!(
         super::waiting(&secret).text(),
         "\nHeld back until you give what they need to start:\n\
-         \x20 tunnel waits for the secret guard:wireguard-key"
+         \x20 tunnel waits for the secret guard:wireguard-key\n\
+         Give a secret with lemonfiber settings secret <secret>."
     );
 }

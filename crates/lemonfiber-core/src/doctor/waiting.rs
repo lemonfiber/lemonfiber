@@ -74,25 +74,35 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
     let services: Vec<&str> = waiting.iter().map(|one| one.service.as_str()).collect();
     let said: Vec<String> = waiting.iter().map(Waiting::said).collect();
     let many = services.len() > 1;
-    Verdict::Warn(
-        Problem::new(
-            HELD_BACK,
-            format!(
-                "{} {} held back until you give what {} to start",
-                services.join(", "),
-                if many { "are" } else { "is" },
-                if many { "they need" } else { "it needs" }
-            ),
-            format!(
-                "{}. The rest of the stack runs; each starts once the last thing it waits for \
+    let secret = waiting
+        .iter()
+        .flat_map(|one| &one.wants)
+        .any(|want| matches!(want, crate::model::Wanted::Secret { .. }));
+    let problem = Problem::new(
+        HELD_BACK,
+        format!(
+            "{} {} held back until you give what {} to start",
+            services.join(", "),
+            if many { "are" } else { "is" },
+            if many { "they need" } else { "it needs" }
+        ),
+        format!(
+            "{}. The rest of the stack runs; each starts once the last thing it waits for \
                  is given.",
-                said.join(". ")
-            ),
-            Remedy::new("Give each setting a service waits for")
-                .with_detail("lemonfiber settings set <setting>=<value>"),
-        )
-        .in_state(State::Guided),
+            said.join(". ")
+        ),
+        Remedy::new("Give each setting a service waits for")
+            .with_detail("lemonfiber settings set <setting>=<value>"),
     )
+    .in_state(State::Guided);
+    Verdict::Warn(if secret {
+        problem.or_try(
+            Remedy::new("Enter each secret a service waits for")
+                .with_detail("lemonfiber settings secret <secret>"),
+        )
+    } else {
+        problem
+    })
 }
 
 #[cfg(test)]

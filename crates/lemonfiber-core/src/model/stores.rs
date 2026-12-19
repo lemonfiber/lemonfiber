@@ -11,6 +11,10 @@ pub struct SettingsReport {
     pub secrets: Vec<SecretRead>,
     /// The change asked for, where one was.
     pub change: Option<SettingChange>,
+    /// The secret the operator entered, where this answers one entered, never with its
+    /// value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entered: Option<SecretEntered>,
     /// The services held back until the operator gives what they need to start, each
     /// with what it waits for, as status names them.
     pub waiting: Vec<Waiting>,
@@ -60,6 +64,23 @@ pub struct SecretRead {
     pub from: Option<SecretFrom>,
     /// Whether a value is held.
     pub held: bool,
+}
+
+/// A secret the operator entered for a service waiting for it, never with its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SecretEntered {
+    /// The secret, as the settings read names it.
+    pub secret: String,
+    /// Whose it is.
+    pub whose: Owner,
+    /// Whether a value is held now: false only on a rehearsal, which keeps nothing.
+    pub held: bool,
+    /// Every running service that reads it, restarted to read it.
+    pub restarts: Vec<String>,
+    /// Every service held back that it starts, having given the last thing it waited for.
+    pub starts: Vec<String>,
+    /// Why the services it restarts or starts were not, where they were not.
+    pub unrestarted: Option<String>,
 }
 
 /// Whose a setting or a secret is.

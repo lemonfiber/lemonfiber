@@ -1,0 +1,236 @@
+use lemonfiber_plugin::Manifest;
+
+use super::changing::{code, holding, journal, machine, running, Machine};
+use crate::app::Entered;
+use crate::error::Problem;
+use crate::journal::Kind;
+use crate::model::SettingsReport;
+use crate::plugin::{Installed, Register};
+
+const SECRET: &str = "tunnelled:private-key";
+
+const VALUE: &str = "a-private-key-for-the-test";
+
+const PLUGIN: &str = r#"
+schema_version = 1
+
+[plugin]
+id          = "tunnelled"
+name        = "Tunnelled"
+version     = "1.0.0"
+description = "Carries the downloads through a tunnel"
+without_it  = "Downloads over the open line"
+upstream    = "https://example.invalid"
+license     = "MIT"
+forms       = ["library"]
+
+[[service]]
+id          = "tunnel"
+name        = "Tunnel"
+image       = "example.invalid/tunnel"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "important"
+config_path = "/config"
+
+[service.env]
+PRIVATE_KEY  = { secret = "private-key" }
+CONTROL_KEY  = { secret = "control-key" }
+CAPTURED_KEY = { secret = "captured-key" }
+SHARED_KEY   = { secret = "shared-key" }
+
+[[secret]]
+id            = "private-key"
+of            = "tunnel"
+why           = "Dials the tunnel"
+recorded_with = "minted"
+
+[[secret]]
+id     = "control-key"
+of     = "tunnel"
+minted = true
+why    = "Asks the tunnel how it stands"
+
+[[secret]]
+id  = "captured-key"
+of  = "tunnel"
+why = "Signs the tunnel's console in"
+
+[[secret]]
+id  = "shared-key"
+of  = "tunnel"
+why = "Dials a provider that shares a key beside the tunnel's own"
+"#;
+
+/// A machine with the tunnelled plugin installed, its tunnel held back for its private key.
+fn tunnelled(name: &str) -> Machine {
+    holding(&format!("entering-{name}"), running(&["tunnel"]), PLUGIN)
+}
+
+/// What entering `value` as `secret` on `machine` answers.
+async fn entered(
+    machine: &Machine,
+    secret: &str,
+    value: &str,
+) -> Result<SettingsReport, Box<Problem>> {
+    super::super::entering::entered(&machine.ctx, secret, &Entered::new(value.to_owned())).await
+}
+
+/// What the secret store on `machine` holds as `secret`.
+fn kept(machine: &Machine, secret: &str) -> Option<String> {
+    crate::settings::Stores::of(&machine.ctx)
+        .secrets
+        .value(secret)
+        .map(str::to_owned)
+}
+
+/// `installed` recorded as the one plugin on `machine`.
+fn recording(machine: &Machine, installed: Installed) {
+    let mut register = Register::empty();
+    assert!(register.record(installed).is_ok());
+    assert!(std::fs::write(
+        machine.env.with_file_name(crate::config::paths::PLUGINS),
+        serde_json::to_string(&register).unwrap_or_default()
+    )
+    .is_ok());
+}
+
+#[tokio::test]
+async fn a_secret_a_service_waits_for_is_kept_journalled_by_fingerprint_and_starts_it() {
+    let machine = tunnelled("kept");
+    let report = entered(&machine, SECRET, VALUE).await;
+    let entering = report
+        .as_ref()
+        .ok()
+        .and_then(|report| report.entered.clone());
+    assert_eq!(
+        entering.as_ref().map(|one| (
+            one.secret.as_str(),
+            one.held,
+            one.starts.clone(),
+            one.unrestarted.clone()
+        )),
+        Some((SECRET, true, vec!["tunnel".to_owned()], None))
+    );
+    assert_eq!(kept(&machine, SECRET).as_deref(), Some(VALUE));
+    let journalled: Vec<(Option<String>, bool)> = journal(&machine.ctx)
+        .into_iter()
+        .filter_map(|change| match change.kind {
+            Kind::Secret {
+                name,
+                previous,
+                current,
+                ..
+            } if name == SECRET => Some((previous, current.is_some())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(journalled, vec![(None, true)]);
+    let answered = serde_json::to_string(&report.ok()).unwrap_or_default();
+    assert!(!answered.contains(VALUE));
+    let journal_text = crate::app::targets::layout(&machine.ctx)
+        .and_then(|paths| std::fs::read_to_string(paths.journal()).ok())
+        .unwrap_or_default();
+    assert!(!journal_text.is_empty());
+    assert!(!journal_text.contains(VALUE));
+}
+
+#[tokio::test]
+async fn a_rehearsal_says_what_entering_would_come_to_and_keeps_nothing() {
+    let machine = tunnelled("rehearsed");
+    let rehearsing = machine.ctx.clone().rehearsing();
+    let report =
+        super::super::entering::entered(&rehearsing, SECRET, &Entered::new(VALUE.to_owned())).await;
+    let entering = report.ok().and_then(|report| report.entered);
+    assert_eq!(
+        entering.map(|one| (one.held, one.starts)),
+        Some((false, vec!["tunnel".to_owned()]))
+    );
+    assert_eq!(kept(&machine, SECRET), None);
+    assert!(journal(&machine.ctx).is_empty());
+}
+
+#[tokio::test]
+async fn a_name_no_installed_service_declares_is_refused() {
+    let machine = tunnelled("undeclared");
+    let report = entered(&machine, "tunnelled:nothing", VALUE).await;
+    assert_eq!(code(&report), Some("SETTING-11"));
+    assert_eq!(kept(&machine, "tunnelled:nothing"), None);
+}
+
+#[tokio::test]
+async fn a_secret_lemonfiber_mints_is_refused() {
+    let machine = tunnelled("minted");
+    let report = entered(&machine, "tunnelled:control-key", VALUE).await;
+    assert_eq!(code(&report), Some("SETTING-12"));
+    assert!(report.is_err_and(|problem| problem.summary.contains("lemonfiber mints it")));
+}
+
+#[tokio::test]
+async fn a_secret_a_recipe_keeps_is_refused() {
+    let machine = tunnelled("captured");
+    let mut installed: Vec<Installed> = Manifest::from_toml(PLUGIN)
+        .iter()
+        .map(Installed::of)
+        .collect();
+    for one in &mut installed {
+        for secret in &mut one.declared.secrets {
+            secret.captured = secret.id == "captured-key";
+        }
+    }
+    if let Some(one) = installed.pop() {
+        recording(&machine, one);
+    }
+    let report = entered(&machine, "tunnelled:captured-key", VALUE).await;
+    assert_eq!(code(&report), Some("SETTING-12"));
+    assert!(report.is_err_and(|problem| problem.summary.contains("a recipe")));
+}
+
+#[tokio::test]
+async fn a_credential_granted_from_another_service_is_refused() {
+    let machine = machine("entering-granted", running(&["reader"]));
+    recording(&machine, crate::test_support::a_crossing_reader());
+    let report = entered(&machine, "reader:sonarr-key", VALUE).await;
+    assert_eq!(code(&report), Some("SETTING-12"));
+    assert!(report.is_err_and(|problem| problem.summary.contains("another service's")));
+}
+
+#[tokio::test]
+async fn a_secret_already_holding_a_value_is_refused_and_keeps_it() {
+    let machine = tunnelled("held");
+    assert!(entered(&machine, SECRET, VALUE).await.is_ok());
+    let report = entered(&machine, SECRET, "another-key").await;
+    assert_eq!(code(&report), Some("SETTING-13"));
+    assert_eq!(kept(&machine, SECRET).as_deref(), Some(VALUE));
+}
+
+#[tokio::test]
+async fn a_secret_no_service_waits_for_is_refused() {
+    let machine = tunnelled("unwaited");
+    let report = entered(&machine, "tunnelled:shared-key", VALUE).await;
+    assert_eq!(code(&report), Some("SETTING-14"));
+    assert_eq!(kept(&machine, "tunnelled:shared-key"), None);
+}
+
+#[tokio::test]
+async fn an_empty_value_or_one_spanning_lines_is_refused_without_saying_it() {
+    let machine = tunnelled("unwritable");
+    for value in ["", "first-line\nsecond-line"] {
+        let report = entered(&machine, SECRET, value).await;
+        assert_eq!(code(&report), Some("SETTING-15"), "{value:?}");
+        let said = format!("{:?}", report.err());
+        assert!(value.is_empty() || !said.contains("first-line"));
+    }
+    assert_eq!(kept(&machine, SECRET), None);
+}
+
+#[test]
+fn a_value_entered_is_never_in_what_is_debugged() {
+    let asked = crate::app::Settling::Secret {
+        secret: SECRET.to_owned(),
+        value: Entered::new(VALUE.to_owned()),
+    };
+    let debugged = format!("{asked:?}");
+    assert!(debugged.contains(SECRET));
+    assert!(!debugged.contains(VALUE));
+}

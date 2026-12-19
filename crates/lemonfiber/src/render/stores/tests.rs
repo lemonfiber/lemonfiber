@@ -67,6 +67,7 @@ fn listing() -> SettingsReport {
             held: true,
         }],
         change: None,
+        entered: None,
         rehearsed: false,
         unvetted: None,
         waiting: Vec::new(),
@@ -115,7 +116,8 @@ fn the_listing_reads_each_setting_with_its_readers_and_each_secret_without_its_v
          \n  komga:token  held, captured by a recipe  (komga's)\n\
          \x20   reads     komga as KOMGA_TOKEN\n\
          \n\
-         Change one with lemonfiber settings set <setting>=<value>; a secret is replaced \
+         Change one with lemonfiber settings set <setting>=<value>; a secret a service waits \
+         for is entered with lemonfiber settings secret <secret>, and one held is replaced \
          with lemonfiber credentials --rotate."
     );
 }
@@ -489,4 +491,34 @@ fn a_cleared_setting_whose_readers_differ_names_each_met_reader() {
          \x20 sonarr as TZ, UTC by default\n\
          \x20 radarr as TZ, empty by default"
     );
+}
+
+#[test]
+fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
+    let entered = |held: bool, rehearsed: bool| SettingsReport {
+        entered: Some(lemonfiber_core::model::SecretEntered {
+            secret: "wireguard:private-key".to_owned(),
+            whose: Owner::Namespace {
+                namespace: "wireguard".to_owned(),
+            },
+            held,
+            restarts: Vec::new(),
+            starts: vec!["wireguard".to_owned()],
+            unrestarted: None,
+        }),
+        rehearsed,
+        ..listing()
+    };
+    let text = super::settings(&entered(true, false)).text();
+    assert!(
+        text.starts_with("wireguard:private-key, wireguard's, now holds the value you entered.\n"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  restarts     no running service\n"),
+        "{text}"
+    );
+    assert!(text.contains("  starts       wireguard\n"), "{text}");
+    let rehearsed = super::settings(&entered(false, true)).text();
+    assert!(rehearsed.contains("Nothing was kept"), "{rehearsed}");
 }

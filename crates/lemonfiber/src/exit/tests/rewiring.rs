@@ -71,6 +71,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
                 waiting: Vec::new(),
                 starts: Vec::new(),
             }),
+            entered: None,
             rehearsed: false,
             unvetted: None,
             waiting: Vec::new(),
