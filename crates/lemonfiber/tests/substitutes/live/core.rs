@@ -34,6 +34,9 @@ const APPROVALS: &str = "approvals";
 /// The key an install's reading lists each privileged shape it would take under.
 const TAKING: &str = "taking";
 
+/// The key an install's reading lists each credential it would carry on a grant under.
+const GRANTING: &str = "granting";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
@@ -332,15 +335,16 @@ fn installs_in(said: &serde_json::Value) -> Vec<String> {
 }
 
 /// Every approval the installs a reading `said` offers list, and each shape an install's
-/// reading would take names, once each.
+/// reading would take and each credential it would carry on a grant names, once each.
 fn asked_in(said: &serde_json::Value) -> Vec<String> {
     let offered = offered_in(said)
         .into_iter()
         .filter_map(|one| one.get(APPROVALS).and_then(serde_json::Value::as_array))
         .flatten();
-    let taken = listed_under(said, TAKING)
+    let taken = [TAKING, GRANTING]
         .into_iter()
-        .filter_map(|shape| shape.get(APPROVAL));
+        .flat_map(|key| listed_under(said, key))
+        .filter_map(|one| one.get(APPROVAL));
     let mut asked: Vec<String> = offered
         .chain(taken)
         .filter_map(serde_json::Value::as_str)
@@ -423,4 +427,15 @@ fn every_shape_an_install_would_take_is_approved_once() {
         {"service": "emby-transcoder", "shape": "render", "approval": "render@emby"}
     ], "would": {"services": [{"shape": "render"}]}}}});
     assert_eq!(asked_in(&reading), ["render@emby"]);
+}
+
+#[test]
+fn every_credential_an_install_would_carry_on_a_grant_is_approved_once() {
+    let reading = serde_json::json!({"kind": "install", "data": {"install": {"granting": [
+        {"credential": "api-key", "of": "sabnzbd", "asks": "lazylibrarian", "for": "download.usenet",
+         "approval": "api-key@lazylibrarian"},
+        {"credential": "api-key", "of": "sabnzbd", "asks": null, "for": "download.usenet",
+         "approval": "api-key@lazylibrarian"}
+    ], "taking": []}}});
+    assert_eq!(asked_in(&reading), ["api-key@lazylibrarian"]);
 }
