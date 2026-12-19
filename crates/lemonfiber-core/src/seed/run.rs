@@ -99,7 +99,7 @@ pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
 pub(crate) use watching::{remonitor, remonitored};
-use withholding::{held_out, offered, withheld, withheld_brought};
+use withholding::{acted_on, offered};
 pub(crate) use withholding::{managed, read_managed, settled_fillers};
 
 /// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
@@ -176,12 +176,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // change here — and a record of what is installed that will not read refuses the
     // seed rather than letting it wire past a contest nobody could see.
     let register = crate::app::plugins::read(ctx)?;
-    let waiting = crate::settings::run::waiting(ctx, &manifest, register.installed());
-    wirings.extend(withheld(&mut manifest.services, &ctx.settings.unmanaged));
-    let (mut installed, kept_back) =
-        withheld_brought(register.installed(), &ctx.settings.unmanaged);
-    wirings.extend(kept_back);
-    held_out(&mut manifest.services, &mut installed, &waiting);
+    let (installed, observed) = acted_on(ctx, &mut manifest, &register);
+    wirings.extend(observed);
     let chosen = crate::app::targets::chosen_fillers(ctx);
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = crate::wiring::Fillers::of(&manifest, &installed, &chosen, project.as_deref())

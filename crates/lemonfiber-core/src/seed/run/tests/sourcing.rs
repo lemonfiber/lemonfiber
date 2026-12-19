@@ -87,7 +87,7 @@ fn beside_holding(
         })
         .collect();
     let mut services = Vec::new();
-    super::super::held_out(&mut services, &mut installed, &waiting);
+    super::super::withholding::held_out(&mut services, &mut installed, &waiting);
     fillers_trusting(services, &installed, project, &trusted)
 }
 

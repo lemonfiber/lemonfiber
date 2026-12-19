@@ -81,6 +81,23 @@ pub(super) fn held_out(
     }
 }
 
+/// What a pass acts on of `manifest` and what `register` records as installed: each less
+/// what the operator declared unmanaged and every service held back until it is given what
+/// it needs, with a settled line for each one declared unmanaged.
+pub(super) fn acted_on(
+    ctx: &crate::app::Ctx,
+    manifest: &mut lemonfiber_manifest::Manifest,
+    register: &crate::plugin::Register,
+) -> (Vec<crate::plugin::Installed>, Vec<crate::seed::Wiring>) {
+    let waiting = crate::settings::run::waiting(ctx, manifest, register.installed());
+    let mut observed = withheld(&mut manifest.services, &ctx.settings.unmanaged);
+    let (mut installed, kept_back) =
+        withheld_brought(register.installed(), &ctx.settings.unmanaged);
+    observed.extend(kept_back);
+    held_out(&mut manifest.services, &mut installed, &waiting);
+    (installed, observed)
+}
+
 /// `manifest` and `installed` less every service held back among them, as a pass offers
 /// them.
 pub(super) fn offered(
@@ -128,10 +145,7 @@ pub(crate) fn read_managed(
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
     let register = crate::app::plugins::read(ctx)?;
-    let waiting = crate::settings::run::waiting(ctx, &manifest, register.installed());
-    let _ = withheld(&mut manifest.services, &ctx.settings.unmanaged);
-    let (mut installed, _) = withheld_brought(register.installed(), &ctx.settings.unmanaged);
-    held_out(&mut manifest.services, &mut installed, &waiting);
+    let (installed, _) = acted_on(ctx, &mut manifest, &register);
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = crate::wiring::Fillers::of(
