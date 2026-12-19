@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
 
 use lemonfiber_manifest::container::Network;
+use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading, UNFENCED};
 use super::{carried, entry, environment, ports, sequence, text};
@@ -127,7 +128,13 @@ fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_ne
         text(&tracker, "network_mode"),
         "service:trackarr-tracker-fence"
     );
-    assert!(sequence(&fence, "networks").contains(&"joins__trackarr".to_owned()));
+    let joined = fence
+        .get("networks")
+        .and_then(Yaml::as_mapping)
+        .and_then(|networks| networks.get("joins__trackarr"))
+        .cloned()
+        .unwrap_or_default();
+    assert!(sequence(&joined, "aliases").contains(&"trackarr-tracker".to_owned()));
     assert_eq!(
         environment(&fence, crate::fence::NETWORKS),
         crate::fence::networks(networks.values())
