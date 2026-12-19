@@ -1,4 +1,4 @@
-//! A secret written into the URL a service reads it in (`ARCH-R931`).
+//! A secret written into the URL a service reads it in.
 
 use super::choices::Reading;
 use super::values::Value;

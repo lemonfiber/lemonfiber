@@ -35,7 +35,7 @@ pub struct Variable {
     pub name: String,
     /// Where its value is read from.
     pub holding: Holding,
-    /// The URL its value is written into, where it is not written whole (`ARCH-R931`).
+    /// The URL its value is written into, where it is not written whole.
     pub within: Option<String>,
 }
 

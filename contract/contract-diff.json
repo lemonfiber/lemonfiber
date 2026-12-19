@@ -162,6 +162,7 @@
       "SeedState",
       "ServiceFields",
       "ServiceNetwork",
+      "ServiceSecretOf",
       "StackStanding",
       "StackUpdateReport",
       "SubstitutionReport",
