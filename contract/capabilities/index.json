@@ -10,7 +10,7 @@
       ],
       "openapi": "download.usenet/v1/openapi.json",
       "operations": 12,
-      "sha256": "9a3c71a32cfd2d87088ab5c93851667e4ccb97998c640c2847e15706bdd8075f"
+      "sha256": "d6dd8c2a93f81ea2e2644fa2b959a05823f50976786810f635eeba1aaf850cf2"
     },
     {
       "capability": "download.torrent",

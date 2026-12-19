@@ -181,7 +181,7 @@ impl ProviderLogin {
 }
 
 /// How many connections an account a client adds may be given: from one to the most
-/// SABnzbd takes for a server.
+/// `SABnzbd` takes for a server.
 pub const PROVIDER_CONNECTIONS: std::ops::RangeInclusive<u32> = 1..=500;
 
 /// The Usenet accounts a download client is configured with.

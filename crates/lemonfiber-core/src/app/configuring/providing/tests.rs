@@ -237,18 +237,22 @@ fn a_stack(scratch: &str, http: Arc<Fake>, keyed: bool) -> Ctx {
 }
 
 /// The shipped stack, its Usenet client moved into its plugin.
-fn fillers() -> crate::wiring::Fillers {
-    trusting(crate::plugin::first_party::EMBEDDED)
+fn fillers(ctx: &Ctx) -> crate::wiring::Fillers {
+    trusting(ctx, crate::plugin::first_party::EMBEDDED)
 }
 
 /// The shipped stack, its Usenet client moved into its plugin, trusting `trusted` as
 /// first-party.
-fn trusting(trusted: &[crate::plugin::first_party::FirstParty]) -> crate::wiring::Fillers {
+fn trusting(
+    ctx: &Ctx,
+    trusted: &[crate::plugin::first_party::FirstParty],
+) -> crate::wiring::Fillers {
     let Ok(manifest) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
         unreachable!("the shipped stack reads")
     };
     let installed: Vec<_> = usenet::moved().into_iter().collect();
-    crate::test_support::stack_fillers(manifest.services, &installed, None, trusted)
+    let project = crate::app::project::directory(ctx);
+    crate::test_support::stack_fillers(manifest.services, &installed, project.as_deref(), trusted)
 }
 
 /// A Usenet client taking the login and reading back `holds`.
@@ -272,7 +276,7 @@ async fn the_login_the_settings_hold_reaches_the_client_and_is_reported_updated(
     let ctx = a_stack("handed", Arc::clone(&http), true);
 
     assert_eq!(login(&ctx), Some(a_login()));
-    let reached = propagated(&ctx, &fillers()).await;
+    let reached = propagated(&ctx, &fillers(&ctx)).await;
 
     assert!(http.asked_for(usenet::operation("set_provider")));
     assert!(
@@ -292,7 +296,7 @@ async fn a_client_reading_back_another_account_is_reported_not_updated() {
     };
     let ctx = a_stack("unheld", answering(&[other]), true);
 
-    let reached = propagated(&ctx, &fillers()).await;
+    let reached = propagated(&ctx, &fillers(&ctx)).await;
 
     assert!(
         matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains(":119")),
@@ -304,8 +308,8 @@ async fn a_client_reading_back_another_account_is_reported_not_updated() {
 async fn a_client_nothing_here_can_ask_is_reported_not_updated() {
     let ctx = a_stack("unkeyed", answering(&[]), false);
 
-    let found = clients(&ctx, &fillers()).await;
-    let reached = propagated(&ctx, &fillers()).await;
+    let found = clients(&ctx, &fillers(&ctx)).await;
+    let reached = propagated(&ctx, &fillers(&ctx)).await;
 
     assert!(matches!(found.as_slice(), [one] if matches!(one.reached, Reached::Unanswered)));
     assert!(
@@ -319,7 +323,7 @@ async fn no_login_reaches_no_client() {
     let ctx = a_context().build();
 
     assert_eq!(login(&ctx), None);
-    assert!(propagated(&ctx, &fillers()).await.is_empty());
+    assert!(propagated(&ctx, &fillers(&ctx)).await.is_empty());
 }
 
 #[tokio::test]
@@ -366,8 +370,8 @@ async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_w
     let http = answering(&[at(&a_login())]);
     let ctx = a_stack("stranger", Arc::clone(&http), true);
 
-    let found = clients(&ctx, &trusting(&[])).await;
-    let reached = propagated(&ctx, &trusting(&[])).await;
+    let found = clients(&ctx, &trusting(&ctx, &[])).await;
+    let reached = propagated(&ctx, &trusting(&ctx, &[])).await;
 
     assert!(
         matches!(found.first().map(|one| &one.reached), Some(Reached::Withheld(plugin)) if plugin == usenet::PLUGIN),

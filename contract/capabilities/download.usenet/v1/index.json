@@ -51,7 +51,7 @@
     },
     {
       "path": "download.usenet/v1/operations/set_provider.json",
-      "sha256": "2265d539844c330ac3b453343183ab08b0cb37a51872d68b48b482914226c736"
+      "sha256": "a149f49b14d469d05bde03a9feac55554cbc487b0e3f562605f46bacd4c57489"
     },
     {
       "path": "download.usenet/v1/holds.json",
@@ -59,7 +59,7 @@
     },
     {
       "path": "download.usenet/v1/conformance.json",
-      "sha256": "91b8d6f92f5afc3919dcca20b629ff528558381a590c90886da1bac4b9f62fb3"
+      "sha256": "0f7b41c020067965aa9524e098d0671563703617b0d8c0a0e509b5b8a21a97d6"
     }
   ],
   "major": 1

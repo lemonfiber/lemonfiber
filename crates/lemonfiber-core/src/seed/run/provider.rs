@@ -9,7 +9,7 @@
 //! and named, since it may be one the operator still pays for.
 
 use super::Ctx;
-use crate::app::providing::{self, Reached, Set};
+use crate::app::configuring::providing::{self, Reached, Set};
 use crate::baseline::Baseline;
 use crate::ports::service::{ProviderAt, ProviderLogin, UsenetAccount, UsenetAccounts};
 use crate::seed::{State, Wiring};

@@ -119,16 +119,21 @@ impl Provided {
 #[async_trait]
 impl UsenetAccounts for Provided {
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure> {
-        if self.unreadable {
-            return Err(Failure::Unavailable {
-                service: "sabnzbd".to_owned(),
-            });
-        }
-        Ok(self.holds())
+        read(self)
     }
     async fn set_provider(&self, login: &ProviderLogin, connections: u32) -> Result<(), Failure> {
         provide(self, login, connections)
     }
+}
+
+/// How `Provided` answers `accounts`.
+fn read(fake: &Provided) -> Result<Vec<UsenetAccount>, Failure> {
+    if fake.unreadable {
+        return Err(Failure::Unavailable {
+            service: "sabnzbd".to_owned(),
+        });
+    }
+    Ok(fake.holds())
 }
 
 /// How `Provided` answers `set_provider`: an account it adds is set to open `connections`.

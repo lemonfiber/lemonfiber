@@ -15,6 +15,7 @@
 mod allowed;
 mod data_root;
 mod declared;
+pub(crate) mod providing;
 mod proving;
 
 use crate::config::{env::EnvFile, port_forward_from_env, store};
@@ -204,7 +205,7 @@ async fn handed_on(ctx: &Ctx) -> Vec<crate::credential::Propagation> {
     };
     let project = super::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = super::targets::host_fillers(ctx, &manifest, project.as_deref());
-    let mut consumers = super::providing::propagated(ctx, &fillers).await;
+    let mut consumers = providing::propagated(ctx, &fillers).await;
     if !consumers.is_empty() {
         consumers.extend(crate::credential::read_by_lemonfiber(
             crate::config::PROVIDER_PASS_KEY,
