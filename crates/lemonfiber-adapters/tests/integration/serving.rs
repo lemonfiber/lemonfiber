@@ -14,6 +14,7 @@ fn serve() -> Serve {
         reaching: Vec::new(),
         holds: Vec::new(),
         inside: false,
+        dns_search: Vec::new(),
         image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
         env: vec!["TZ=UTC".to_owned()],
         command: Vec::new(),
@@ -68,6 +69,7 @@ async fn a_service_is_served_on_a_network_of_its_own_read_and_removed_with_it() 
                     r#"[{"Name":"lemonfiber-record-1-1-0"},{"Name":"bridge"}]"#.to_owned(),
                 ),
             ),
+            pooled(),
             ("/networks/", fake::Reply::Body(204, String::new())),
             (
                 "/containers/create",
@@ -247,6 +249,7 @@ async fn an_image_the_engine_does_not_hold_leaves_neither_container_nor_network(
                 fake::Reply::Body(201, r#"{"Id":"n1","Warning":""}"#.to_owned()),
             ),
             ("/networks?", fake::Reply::Body(500, r#"{"message":"no"}"#.to_owned())),
+            pooled(),
             ("/networks/", fake::Reply::Body(204, String::new())),
             (
                 "/containers/create",
@@ -296,6 +299,7 @@ async fn a_container_that_will_not_start_is_refused_and_removed_with_its_network
                 fake::Reply::Body(201, r#"{"Id":"n1","Warning":""}"#.to_owned()),
             ),
             ("/networks?", fake::Reply::Body(200, "[]".to_owned())),
+            pooled(),
             ("/networks/", fake::Reply::Body(204, String::new())),
             (
                 "/containers/create",
@@ -320,6 +324,146 @@ async fn a_container_that_will_not_start_is_refused_and_removed_with_its_network
     assert!(asked
         .iter()
         .any(|path| path.starts_with("/networks/lemonfiber-record-")));
+    engine.stop().await;
+}
+
+/// What the engine answers asked about a network it made for a recording.
+fn pooled() -> (&'static str, fake::Reply) {
+    (
+        "GET /networks/lemonfiber-record-",
+        fake::Reply::Body(
+            200,
+            r#"{"Name":"lemonfiber-record","IPAM":{"Config":[{"Subnet":"172.18.0.0/16","Gateway":"172.18.0.1"}]}}"#
+                .to_owned(),
+        ),
+    )
+}
+
+#[tokio::test]
+async fn a_network_is_made_empty_and_read_back_with_its_subnet_gateway_and_machine() {
+    let mut engine = fake::engine(
+        "serving-network",
+        vec![
+            ("/containers/json", fake::Reply::Body(200, "[]".to_owned())),
+            info(),
+            ("/networks?", fake::Reply::Body(200, "[]".to_owned())),
+            (
+                "/networks/create",
+                fake::Reply::Body(201, r#"{"Id":"n1","Warning":""}"#.to_owned()),
+            ),
+            pooled(),
+            ("DELETE /networks/", fake::Reply::Body(204, String::new())),
+        ],
+    );
+    let daemon = Daemon::at(&engine.socket);
+
+    let made = daemon.network().await;
+
+    assert!(made.is_ok(), "{made:?}");
+    let Ok(made) = made else {
+        return;
+    };
+    assert!(made.name.starts_with("lemonfiber-record-"));
+    assert_eq!(made.subnet, "172.18.0.0/16");
+    assert_eq!(made.gateway, "172.18.0.1");
+    assert_eq!(
+        made.machine.first().map(String::as_str),
+        Some("recording-host")
+    );
+    assert!(!engine
+        .asked_for()
+        .iter()
+        .any(|path| path.contains("/containers/create")));
+    daemon.network_removed(&made).await;
+    assert!(engine
+        .asked_for()
+        .iter()
+        .any(|path| path.starts_with(&format!("/networks/{}", made.name))));
+    engine.stop().await;
+}
+
+#[tokio::test]
+async fn a_network_the_engine_names_no_pool_for_or_will_not_describe_is_refused_and_removed() {
+    for (named, answer) in [
+        (
+            "serving-no-pool",
+            fake::Reply::Body(200, r#"{"Name":"n","IPAM":{"Config":[]}}"#.to_owned()),
+        ),
+        (
+            "serving-no-inspect",
+            fake::Reply::Body(500, r#"{"message":"gone"}"#.to_owned()),
+        ),
+    ] {
+        let mut engine = fake::engine(
+            named,
+            vec![
+                ("/containers/json", fake::Reply::Body(200, "[]".to_owned())),
+                info(),
+                ("/networks?", fake::Reply::Body(200, "[]".to_owned())),
+                (
+                    "/networks/create",
+                    fake::Reply::Body(201, r#"{"Id":"n1","Warning":""}"#.to_owned()),
+                ),
+                ("GET /networks/lemonfiber-record-", answer),
+                ("DELETE /networks/", fake::Reply::Body(204, String::new())),
+            ],
+        );
+
+        let made = Daemon::at(&engine.socket).network().await;
+
+        assert!(matches!(made, Err(Unran::Refused { .. })), "{made:?}");
+        let asked = engine.asked_for();
+        assert_eq!(
+            asked
+                .iter()
+                .filter(|path| path.starts_with("/networks/lemonfiber-record-"))
+                .count(),
+            2,
+            "read, then removed: {asked:?}"
+        );
+        engine.stop().await;
+    }
+}
+
+#[tokio::test]
+async fn a_container_is_served_on_a_network_already_made_and_makes_none() {
+    let mut engine = fake::engine(
+        "serving-on",
+        vec![
+            (
+                "/containers/create",
+                fake::Reply::Body(201, r#"{"Id":"s1","Warnings":[]}"#.to_owned()),
+            ),
+            (
+                "/containers/s1/start",
+                fake::Reply::Body(204, String::new()),
+            ),
+            (
+                "/containers/s1/json",
+                fake::Reply::Body(200, INSPECTED.to_owned()),
+            ),
+        ],
+    );
+    let network = lemonfiber_ports::serving::Network {
+        name: "lemonfiber-record-9-9-9".to_owned(),
+        subnet: "172.18.0.0/16".to_owned(),
+        gateway: "172.18.0.1".to_owned(),
+        machine: vec!["recording-host".to_owned()],
+    };
+
+    let served = Daemon::at(&engine.socket).on(&network, &serve()).await;
+
+    assert!(served.is_ok(), "{served:?}");
+    let Ok(served) = served else {
+        return;
+    };
+    assert_eq!(served.network, "lemonfiber-record-9-9-9");
+    assert_eq!(served.machine, vec!["recording-host".to_owned()]);
+    assert_eq!(served.port, Some(49153));
+    assert!(!engine
+        .asked_for()
+        .iter()
+        .any(|path| path.starts_with("/networks") || path.starts_with("/info")));
     engine.stop().await;
 }
 
@@ -374,6 +518,7 @@ async fn a_started_container_the_engine_will_not_describe_is_refused_and_removed
                 fake::Reply::Body(201, r#"{"Id":"n1","Warning":""}"#.to_owned()),
             ),
             ("/networks?", fake::Reply::Body(200, "[]".to_owned())),
+            pooled(),
             ("/networks/", fake::Reply::Body(204, String::new())),
             (
                 "/containers/create",

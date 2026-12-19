@@ -318,25 +318,13 @@ async fn no_container_is_started_with_a_directory_reached_through_a_link() {
     let _ = std::fs::rename(copy.path(), &aside);
     let _ = std::os::unix::fs::symlink(&aside, copy.path());
     let serving = Serves::on(49153);
-    let running = Served {
-        container: "upstream".to_owned(),
-        network: "recording".to_owned(),
-        hostname: "upstream".to_owned(),
-        addresses: Vec::new(),
-        machine: Vec::new(),
-        port: None,
-        contract: None,
-    };
 
-    let alone = super::started(&serving, &serve, None).await;
-    let beside = super::started(&serving, &serve, Some(&running)).await;
+    let refused = super::started(&serving, &serve).await;
 
-    for refused in [alone, beside] {
-        assert!(
-            refused.as_ref().is_err_and(|why| why.contains("is a link")),
-            "{refused:?}"
-        );
-    }
+    assert!(
+        refused.as_ref().is_err_and(|why| why.contains("is a link")),
+        "{refused:?}"
+    );
     assert!(serving.asked().is_empty());
 }
 

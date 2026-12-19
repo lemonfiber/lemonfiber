@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use super::{addresses, of, Unfenced};
+use super::{addresses, of, passes, refused, Pass, Unfenced};
 
 #[test]
 fn a_fence_is_named_for_its_service_and_handed_every_host_address_comma_separated() {
@@ -113,4 +113,56 @@ fn a_service_held_inside_the_stack_is_named_so_where_its_networks_are_unread() {
     let why = Unfenced::Unread.why("dashy");
     assert!(why.starts_with("dashy is held inside the stack"), "{why}");
     assert!(why.contains("subnet and gateway"), "{why}");
+}
+
+#[test]
+fn each_stand_in_is_let_through_on_its_port_and_carried_where_it_is_answered_apart() {
+    assert_eq!(
+        passes(&[
+            Pass {
+                host: "conformance-download".to_owned(),
+                port: 8080,
+                answered: None,
+            },
+            Pass {
+                host: "api.radarr.video".to_owned(),
+                port: 443,
+                answered: Some(49200),
+            },
+        ]),
+        "conformance-download:8080,api.radarr.video:443:49200"
+    );
+    assert_eq!(passes(&[]), "");
+}
+
+#[test]
+fn a_refusal_names_the_question_or_the_address_and_a_documentation_address_is_none() {
+    assert_eq!(
+        refused("fence: refused question api.radarr.video\n"),
+        Some("api.radarr.video")
+    );
+    assert_eq!(refused("fence: refused question ."), Some("."));
+    assert_eq!(
+        refused("fence: refused connection 104.16.1.2 443"),
+        Some("104.16.1.2")
+    );
+    assert_eq!(
+        refused("fence: refused connection 2606:4700::1 -"),
+        Some("2606:4700::1")
+    );
+    assert_eq!(refused("fence: refused connection ? 80"), Some("?"));
+    for documented in [
+        "192.0.2.1 51820",
+        "198.51.100.200 443",
+        "203.0.113.9 80",
+        "2001:db8::5 443",
+    ] {
+        assert_eq!(
+            refused(&format!("fence: refused connection {documented}")),
+            None,
+            "{documented}"
+        );
+    }
+    assert_eq!(refused("fence: holding the namespace"), None);
+    assert_eq!(refused("an application line"), None);
 }

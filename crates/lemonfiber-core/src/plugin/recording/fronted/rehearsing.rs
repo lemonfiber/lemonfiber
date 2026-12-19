@@ -2,7 +2,8 @@
 //! its own pin and waited on until healthy.
 
 use super::super::addressed::Addressed;
-use super::super::served::{healthy, inside, settled_as, started};
+use super::super::fenced::Fences;
+use super::super::served::{healthy, inside, settled_as};
 use super::super::Recorder;
 use super::preparing::Prepared;
 use super::serving::operator;
@@ -29,11 +30,12 @@ pub(super) fn rehearsal(
 /// The step starting the adapter's rehearsal sibling.
 pub(super) const REHEARSAL: &str = "rehearsal's container";
 
-/// The adapter's rehearsal sibling started beside `served` from `rehearsal` and waited on
-/// until healthy, where it names one: the sibling where it started, and why it is not
-/// ready where it is not.
+/// The adapter's rehearsal sibling started inside its fence beside `served` from
+/// `rehearsal` and waited on until healthy, where it names one: the sibling where it
+/// started, and why it is not ready where it is not.
 pub(super) async fn rehearsed(
     recorder: Recorder<'_>,
+    fences: &Fences<'_>,
     adapter: Fronting<'_>,
     rehearsal: Option<&Serve>,
     served: &Served,
@@ -41,7 +43,7 @@ pub(super) async fn rehearsed(
     let (Some(serve), Some((service, placed))) = (rehearsal, adapter.rehearsal) else {
         return (None, None);
     };
-    let sibling = match started(recorder.serving, serve, Some(served)).await {
+    let sibling = match fences.started(serve, Some(served)).await {
         Ok(sibling) => sibling,
         Err(why) => return (None, Some(why)),
     };

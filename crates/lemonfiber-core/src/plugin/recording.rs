@@ -6,10 +6,14 @@
 //! performs for it, asked with the credential that first run left where its probe is
 //! asked as the operator, and scrubbed of that credential and the container's identity.
 //! A service is recorded whole or not at all, and the note already at each path is kept.
+//! Every container served for a recording runs inside a fence that lets nothing out of
+//! the recording but the stand-ins the run answers, and a service whose fence refused
+//! anything is recorded not at all.
 
 mod addressed;
 mod alike;
 mod asked;
+mod fenced;
 mod fronted;
 mod joined;
 mod left;
@@ -80,6 +84,12 @@ pub struct Recorder<'a> {
     pub confined: &'a dyn crate::ports::filesystem::Confined,
     /// How long a service is given to come up and its adapter to say it answers.
     pub patience: std::time::Duration,
+    /// The fence image this build's bundle pins, which every container served for a
+    /// recording runs inside; none where it pins none, and nothing is served then.
+    pub fence: Option<&'a str>,
+    /// Whether the engine pulls the fence image first, where this machine may reach a
+    /// registry.
+    pub pull: bool,
 }
 
 /// What taking one recording came to.

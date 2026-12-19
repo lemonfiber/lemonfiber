@@ -217,6 +217,24 @@ impl lemonfiber_ports::serving::Serving for Daemon {
         serving::served(self, serve).await
     }
 
+    async fn network(
+        &self,
+    ) -> Result<lemonfiber_ports::serving::Network, lemonfiber_ports::program::Unran> {
+        serving::networked(self).await
+    }
+
+    async fn on(
+        &self,
+        network: &lemonfiber_ports::serving::Network,
+        serve: &lemonfiber_ports::serving::Serve,
+    ) -> Result<lemonfiber_ports::serving::Served, lemonfiber_ports::program::Unran> {
+        serving::on(self, network, serve).await
+    }
+
+    async fn network_removed(&self, network: &lemonfiber_ports::serving::Network) {
+        serving::network_removed(self, network).await;
+    }
+
     async fn beside(
         &self,
         served: &lemonfiber_ports::serving::Served,

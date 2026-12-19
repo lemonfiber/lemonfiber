@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use super::addressed::Addressed;
 use super::asked::{answered, Item, Service};
+use super::fenced::Fences;
 use super::joined::{self, Copies, JOINED};
 use super::minted::{environment, known, Minting};
 use super::scrubbed::Scrub;
@@ -30,6 +31,9 @@ pub(super) const POLL: Duration = crate::patience::STARTING.between;
 
 /// How many of the last lines a failed service's container wrote are shown.
 pub(super) const LOG_LINES: usize = 50;
+
+/// What waiting on a service's health is called where a fence refused something meanwhile.
+pub(super) const WAITING: &str = "waiting on its health";
 
 /// What the step that gives a service each secret its environment names is called where
 /// it fails.
@@ -119,20 +123,42 @@ pub(super) async fn answers(
         .chain(minted)
         .chain(fingerprint)
         .collect();
-    let (served, up) = joined::started_after(recorder, &siblings, &serve, &seeded)
+    let names: Vec<&str> = siblings
+        .iter()
+        .map(|(_, sibling)| sibling)
+        .chain([&serve])
+        .map(|one| one.alias.as_str())
+        .collect();
+    let fences = Fences::readied(recorder, &names, &[])
         .await
-        .map_err(|unstarted| Failed {
-            service: placed.service.clone(),
-            step: unstarted.step.to_owned(),
-            why: unstarted.why,
-            log: unstarted.log,
-        })?;
+        .map_err(|(step, why)| failing(step)(why))?;
+    let (served, up) =
+        match joined::started_after(recorder, &fences, &siblings, &serve, &seeded).await {
+            Ok(started) => started,
+            Err(unstarted) => {
+                fences.ended().await;
+                return Err(Failed {
+                    service: placed.service.clone(),
+                    step: unstarted.step.to_owned(),
+                    why: unstarted.why,
+                    log: unstarted.log,
+                });
+            }
+        };
     let mut scrub = Scrub::of(&seeded, Some(&served)).and_all(&up);
     let reaching = Reaching {
         placed,
         served: &served,
     };
-    let outcome = asked(recorder, service.health, &reaching, items, &mut scrub).await;
+    let outcome = asked(
+        recorder,
+        &fences,
+        service.health,
+        &reaching,
+        items,
+        &mut scrub,
+    )
+    .await;
     let finished = match outcome {
         Ok(answers) => Ok(answers),
         Err((step, why)) => {
@@ -145,24 +171,23 @@ pub(super) async fn answers(
             })
         }
     };
-    recorder.serving.removed(&served).await;
-    joined::removed(recorder, &up).await;
+    fences.removed(&served).await;
+    joined::removed(&fences, &up).await;
+    fences.ended().await;
     finished
 }
 
-/// The container for `serve` started, on its own network or on the one `beside` is on,
-/// where nothing it is handed is reached through a link; why not otherwise.
+/// The container for `serve` started on a network of its own, where nothing it is handed
+/// is reached through a link; why not otherwise.
 pub(in crate::plugin) async fn started(
     serving: &dyn crate::ports::serving::Serving,
     serve: &Serve,
-    beside: Option<&Served>,
 ) -> Result<Served, String> {
     crate::plugin::program::unlinked(serve.binds.iter().map(|bound| bound.source.as_path()))?;
-    match beside {
-        None => serving.serve(serve).await,
-        Some(served) => serving.beside(served, serve).await,
-    }
-    .map_err(|unran| unran.to_string())
+    serving
+        .serve(serve)
+        .await
+        .map_err(|unran| unran.to_string())
 }
 
 /// A throwaway internal certificate made out to `upstream` and written into its `copy` as
@@ -269,6 +294,7 @@ pub(in crate::plugin) fn settled_as(
     Serve {
         reaching: Vec::new(),
         holds: Vec::new(),
+        dns_search: Vec::new(),
         inside: placed
             .fields
             .network
@@ -317,6 +343,7 @@ pub(super) fn inside(placed: &Placed) -> Option<u16> {
 /// failed and why.
 async fn asked(
     recorder: Recorder<'_>,
+    fences: &Fences<'_>,
     health: Option<&Health>,
     reaching: &Reaching<'_>,
     items: &[&Item<'_>],
@@ -328,15 +355,18 @@ async fn asked(
         LOOPBACK,
         inside(reaching.placed),
     );
-    healthy(
+    let waited = healthy(
         recorder.serving,
         plain.as_ref(),
         health,
         served,
         recorder.patience,
     )
-    .await
-    .map_err(|why| ("health".to_owned(), why))?;
+    .await;
+    fences
+        .after(WAITING, waited)
+        .await
+        .map_err(|why| ("health".to_owned(), why))?;
     if let Some(operators) = items.iter().find(|item| item.keyed) {
         return Err((
             "first run".to_owned(),
@@ -357,7 +387,11 @@ async fn asked(
                 "it publishes no port, so there is nowhere to ask it".to_owned(),
             )
         })?;
-        let answer = answered(plain.as_ref(), port, item, scrub)
+        let answer = fences
+            .after(
+                &item.named,
+                answered(plain.as_ref(), port, item, scrub).await,
+            )
             .await
             .map_err(|why| (step.clone(), why))?;
         let text = serde_json::to_string(&answer).unwrap_or_default();
@@ -413,11 +447,11 @@ pub(in crate::plugin) async fn answering(
 }
 
 /// What a wait is for, as said where it ends without it.
-struct Awaited {
+pub(super) struct Awaited {
     /// The moment waited for, as said where the service exited before it.
-    passed: &'static str,
+    pub(super) passed: &'static str,
     /// The moment waited for, as said where it did not come in time.
-    unpassed: &'static str,
+    pub(super) unpassed: &'static str,
 }
 
 /// A service's health passing.
@@ -435,7 +469,7 @@ const UPSTREAM_ANSWERS: Awaited = Awaited {
 /// Wait until `now` holds of `served` as it stands, or say why it will not: it exited, it
 /// did not hold `within`, saying what was last seen, or `now` refused. `now` answers what
 /// it saw where it does not hold yet.
-async fn until<F, Holds>(
+pub(super) async fn until<F, Holds>(
     serving: &dyn crate::ports::serving::Serving,
     served: &Served,
     within: Duration,

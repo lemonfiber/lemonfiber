@@ -158,7 +158,7 @@ async fn read_through(
     http: Arc<dyn Http>,
     random: Option<u8>,
 ) -> Result<Recorded, super::super::Unreadable> {
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(&http) };
     record(
         at,
@@ -170,6 +170,8 @@ async fn read_through(
             taking: &crate::plugin::Retaking::default(),
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await
@@ -691,6 +693,25 @@ async fn a_curator_is_recorded_with_its_download_client_answered_where_its_upstr
         "{:?}",
         serving.asked()
     );
+    let fences = serving.fences();
+    assert_eq!(
+        fences.len(),
+        2,
+        "the upstream's and the adapter's: {fences:?}"
+    );
+    for fence in &fences {
+        assert_eq!(fence.reaching, vec!["conformance-download".to_owned()]);
+        assert!(
+            fence
+                .env
+                .contains(&"LEMONFIBER_FENCE_PASSES=conformance-download:8080".to_owned()),
+            "{:?}",
+            fence.env
+        );
+        assert!(fence
+            .env
+            .contains(&"LEMONFIBER_FENCE_NAMES=jellyfin,jellyfin-adapter".to_owned()));
+    }
 }
 
 #[tokio::test]
@@ -729,6 +750,14 @@ async fn an_adapter_whose_cases_name_no_party_is_recorded_with_nothing_answering
 
     assert!(serving.stood_in().is_empty());
     assert!(serving.asked().iter().all(|one| one.reaching.is_empty()));
+    assert!(serving
+        .fences()
+        .iter()
+        .all(|fence| fence.reaching.is_empty()
+            && !fence
+                .env
+                .iter()
+                .any(|one| one.starts_with("LEMONFIBER_FENCE_PASSES="))));
 }
 
 #[tokio::test]

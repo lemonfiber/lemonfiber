@@ -11,6 +11,7 @@ use super::super::Recorder;
 use super::preparing::Prepared;
 use super::speaking::contracts;
 use super::{enveloping, Faulted, Fronting};
+use crate::fence::Pass;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Operator, Throwaway};
 use crate::ports::serving::{Bound, Serve};
@@ -122,19 +123,19 @@ pub(super) fn owned_by(held: &Throwaway) -> Operator {
 }
 
 /// Every party the cases of each contract `adapter` speaks point the upstream at, by the
-/// host they name it on, each answering until it is dropped.
+/// host they name it on and the port it answers on, each answering until it is dropped.
 pub(super) async fn parties(
     recorder: Recorder<'_>,
     adapter: Fronting<'_>,
     upstream: &Placed,
     enveloped: bool,
-) -> Result<(Vec<String>, Vec<Box<dyn crate::ports::serving::Answering>>), Faulted> {
+) -> Result<(Vec<Pass>, Vec<Box<dyn crate::ports::serving::Answering>>), Faulted> {
     let asked: Vec<String> = contracts(adapter.service)
         .iter()
         .flat_map(|(_, capability)| filed(capability, &upstream.media_types))
         .map(|case| case.asks.to_string())
         .collect();
-    let mut reaching = Vec::new();
+    let mut passes = Vec::new();
     let mut answering = Vec::new();
     for party in lemonfiber_contract::capabilities::parties(&upstream.media_types) {
         if !asked.iter().any(|asks| asks.contains(party.host)) {
@@ -145,7 +146,7 @@ pub(super) async fn parties(
             .stand_in(&party.answering)
             .await
             .map_err(|unran| Faulted::new(party.named, unran.to_string(), Vec::new()))?;
-        reaching.push(party.host.to_owned());
+        passes.push(passed(party.host, &party.answering));
         answering.push(answered);
     }
     for (host, stand_in) in enveloped.then(enveloping::parties).into_iter().flatten() {
@@ -154,8 +155,18 @@ pub(super) async fn parties(
             .stand_in(&stand_in)
             .await
             .map_err(|unran| Faulted::new(host, unran.to_string(), Vec::new()))?;
-        reaching.push(host.to_owned());
+        passes.push(passed(host, &stand_in));
         answering.push(answered);
     }
-    Ok((reaching, answering))
+    Ok((passes, answering))
+}
+
+/// `stand_in`, answering as `host` on its own port, as a fence lets a connection through
+/// to it.
+fn passed(host: &str, stand_in: &crate::ports::serving::StandIn) -> Pass {
+    Pass {
+        host: host.to_owned(),
+        port: stand_in.port,
+        answered: None,
+    }
 }

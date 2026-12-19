@@ -17,9 +17,10 @@ use serde_json::Value;
 
 use super::addressed::Addressed;
 use super::asked::{answered, kept, Item, Service};
+use super::fenced::Fences;
 use super::joined;
 use super::scrubbed::Scrub;
-use super::served::{answering, healthy, started, LOG_LINES};
+use super::served::{answering, healthy, LOG_LINES, WAITING};
 use super::{Failed, Recorder};
 use crate::plugin::conforming::ASKED_WITH;
 use crate::plugin::container::LOOPBACK;
@@ -117,24 +118,50 @@ pub(super) async fn answers(
         .then(enveloping::declared)
         .transpose()
         .map_err(failing)?;
-    let (reaching, answering) = parties(recorder, adapter, upstream, envelope.is_some())
+    let (passes, answering) = parties(recorder, adapter, upstream, envelope.is_some())
         .await
         .map_err(failing)?;
+    let reaching: Vec<String> = passes.iter().map(|pass| pass.host.clone()).collect();
     let rehearsal = rehearsal(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
-    let (served, joined) =
-        joined::started_after(recorder, &prepared.siblings, &serve, &prepared.made)
-            .await
-            .map_err(|unstarted| Failed {
+    let names: Vec<&str> = prepared
+        .siblings
+        .iter()
+        .map(|(_, sibling)| sibling)
+        .chain([&serve])
+        .chain(&rehearsal)
+        .chain(&apart)
+        .map(|one| one.alias.as_str())
+        .collect();
+    let fences = Fences::readied(recorder, &names, &passes)
+        .await
+        .map_err(|(step, why)| failing(Faulted::new(step, why, Vec::new())))?;
+    let (served, joined) = match joined::started_after(
+        recorder,
+        &fences,
+        &prepared.siblings,
+        &serve,
+        &prepared.made,
+    )
+    .await
+    {
+        Ok(started) => started,
+        Err(unstarted) => {
+            fences.ended().await;
+            return Err(Failed {
                 log: unstarted.log,
                 ..failing(Faulted::new(unstarted.step, unstarted.why, Vec::new()))
-            })?;
-    let (sibling, unrehearsed) = rehearsed(recorder, adapter, rehearsal.as_ref(), &served).await;
+            });
+        }
+    };
+    let (sibling, unrehearsed) =
+        rehearsed(recorder, &fences, adapter, rehearsal.as_ref(), &served).await;
     let beside = match (unrehearsed, &apart) {
         (Some(why), _) => Err((REHEARSAL, why)),
         (None, None) => Ok(served.clone()),
-        (None, Some(apart)) => started(recorder.serving, apart, Some(&served))
+        (None, Some(apart)) => fences
+            .started(apart, Some(&served))
             .await
             .map_err(|why| (ADAPTER, why)),
     };
@@ -142,6 +169,7 @@ pub(super) async fn answers(
         Ok(fronting) => {
             Asking {
                 recorder,
+                fences: &fences,
                 upstream,
                 health,
                 served: &served,
@@ -159,7 +187,11 @@ pub(super) async fn answers(
             .asked(items)
             .await
         }
-        Err((step, why)) => Err(Faulted::new(step, why.clone(), prepared.made.clone())),
+        Err((step, why)) => Err(Faulted::new(
+            step,
+            fences.why(STARTING, why.clone()).await,
+            prepared.made.clone(),
+        )),
     };
     let finished = match outcome {
         Ok(answered) => Ok(answered),
@@ -181,16 +213,27 @@ pub(super) async fn answers(
         }
     };
     if let (Ok(fronting), false) = (&beside, alone) {
-        recorder.serving.removed(fronting).await;
+        fences.removed(fronting).await;
     }
     if let Some(sibling) = &sibling {
-        recorder.serving.removed(sibling).await;
+        fences.removed(sibling).await;
     }
-    recorder.serving.removed(&served).await;
-    joined::removed(recorder, &joined).await;
+    fences.removed(&served).await;
+    joined::removed(&fences, &joined).await;
+    fences.ended().await;
     drop(answering);
     finished
 }
+
+/// What starting the adapter and its rehearsal is called where a fence refused something
+/// meanwhile.
+const STARTING: &str = "starting the adapter";
+
+/// The step performing the first run through the adapter.
+const FIRST_RUN: &str = "first run";
+
+/// The step claiming the upstream through the adapter.
+const CLAIM: &str = "claim";
 
 /// The step starting the adapter's container.
 const ADAPTER: &str = "adapter's container";
@@ -232,6 +275,7 @@ struct Reached {
 /// Everything asking the upstream and its adapter reaches them through.
 struct Asking<'a> {
     recorder: Recorder<'a>,
+    fences: &'a Fences<'a>,
     upstream: &'a Placed,
     health: Option<&'a Health>,
     served: &'a Served,
@@ -251,12 +295,24 @@ impl Asking<'_> {
     /// Every answer, once both are healthy and the first run is done, scrubbed.
     async fn asked(&self, items: &[&Item<'_>]) -> Result<(Vec<Answer>, Vec<Case>), Faulted> {
         let mut made = self.made.to_vec();
-        let reached = self
-            .ready()
-            .await
-            .map_err(|(step, why)| Faulted::new(step, why, made.clone()))?;
+        let reached = match self.ready().await {
+            Ok(reached) => self
+                .fences
+                .after(WAITING, Ok(reached))
+                .await
+                .map_err(|why| Faulted::new("health", why, made.clone()))?,
+            Err((step, why)) => {
+                return Err(Faulted::new(
+                    step,
+                    self.fences.why(WAITING, why).await,
+                    made,
+                ))
+            }
+        };
         if let Some(declared) = self.envelope {
-            self.enveloped(&reached, declared)
+            let enveloped = self.enveloped(&reached, declared).await;
+            self.fences
+                .after(enveloping::STEP, enveloped)
                 .await
                 .map_err(|why| Faulted::new(enveloping::STEP, why, made.clone()))?;
         }
@@ -266,18 +322,22 @@ impl Asking<'_> {
             .any(|(spoken, _)| *spoken == claiming::owning());
         let mut heard = BTreeMap::new();
         if !claimed && contracts.iter().any(|(spoken, _)| *spoken == identity()) {
+            let ran = self.first_run(&reached).await;
             let (password, first) = self
-                .first_run(&reached)
+                .fences
+                .after(FIRST_RUN, ran)
                 .await
-                .map_err(|why| Faulted::new("first run", why, made.clone()))?;
+                .map_err(|why| Faulted::new(FIRST_RUN, why, made.clone()))?;
             made.push(password);
             heard = first;
         }
         if claimed && !self.claim_left() {
+            let claimed = self.claimed(&reached).await;
             heard.extend(
-                self.claimed(&reached)
+                self.fences
+                    .after(CLAIM, claimed)
                     .await
-                    .map_err(|why| Faulted::new("claim", why, made.clone()))?,
+                    .map_err(|why| Faulted::new(CLAIM, why, made.clone()))?,
             );
         }
         let scrub = Scrub::of(&made, Some(self.served))
@@ -293,7 +353,10 @@ impl Asking<'_> {
                     made.clone(),
                 )
             })?;
-            let answer = answered(reached.upstream.as_ref(), port, item, &scrub)
+            let answer = answered(reached.upstream.as_ref(), port, item, &scrub).await;
+            let answer = self
+                .fences
+                .after(&item.named, answer)
                 .await
                 .map_err(|why| Faulted::new(&step, why, made.clone()))?;
             upstream.push(answer);
