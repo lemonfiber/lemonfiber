@@ -220,8 +220,8 @@ fn a_secret_declared_neither_minted_nor_stood_in_is_handed_to_no_field_and_no_va
 
     assert_eq!(handed, Ok(Vec::new()));
     assert_eq!(env, Ok(Vec::new()));
-    assert!(made.is_empty(), "{made:?}");
-    assert!(secrets.is_empty(), "{secrets:?}");
+    assert!(made.is_empty());
+    assert!(secrets.is_empty());
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn a_stood_in_secret_handed_only_in_upstream_is_handed_its_stand_in() {
         handed,
         Ok(vec![("api_key".to_owned(), "tk_recorded".to_owned())])
     );
-    assert!(made.is_empty(), "{made:?}");
+    assert!(made.is_empty());
 }
 
 #[test]
