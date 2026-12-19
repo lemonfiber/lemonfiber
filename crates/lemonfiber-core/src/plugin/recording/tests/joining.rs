@@ -5,10 +5,11 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::serving::Serves;
 
-use super::super::{record, Recorded, Recorder, Took};
+use super::super::{record, Failed, Recorded, Recorder, Took};
 use super::asking::{answering, noted, sonarr, source, took, SERVED};
 use crate::ports::http::Http;
 use crate::ports::program::Unran;
+use crate::ports::serving::Standing;
 
 const GUARDED: &str = "recordings/sonarr/library-curate-guarded.json";
 const WANTED: &str = "recordings/sonarr/library-curate-wanted.json";
@@ -151,4 +152,42 @@ async fn a_sibling_that_cannot_start_fails_its_service_before_it_starts() {
     );
     assert_eq!(serving.asked().len(), 1);
     assert!(serving.removed().is_empty());
+}
+
+#[tokio::test]
+async fn a_sibling_that_exits_before_its_health_passes_fails_its_service_with_its_log() {
+    let at = source("joining-exited", &joining());
+    seeded(&at);
+    let serving = sonarr()
+        .standing(Standing::Exited(1))
+        .logging("redis refused 4f1c2d3e5a6b7c8d9e0f\n");
+    let read = recorded(&at, &serving).await;
+    assert_eq!(
+        read.map(|read| read.failed).unwrap_or_default(),
+        vec![Failed {
+            service: "sonarr".to_owned(),
+            step: "joined sibling".to_owned(),
+            why: "sonarr-redis: it exited 1 before its health passed".to_owned(),
+            log: vec!["redis refused <redacted>".to_owned()],
+        }]
+    );
+    assert_eq!(serving.asked().len(), 1);
+    assert_eq!(serving.removed().len(), 1);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_sibling_whose_starting_files_will_not_be_copied_fails_its_service_before_any_starts() {
+    let at = source("joining-uncopied", &joining());
+    seeded(&at);
+    let _ = std::os::unix::fs::symlink("/etc/hosts", at.join("config/sonarr-redis/linked"));
+    let serving = sonarr();
+    let read = recorded(&at, &serving).await;
+    let failed = read.map(|read| read.failed).unwrap_or_default();
+    assert!(
+        matches!(failed.as_slice(), [Failed { service, step, why, .. }]
+            if service == "sonarr" && step == "joined sibling" && why.contains("linked is a link")),
+        "{failed:?}"
+    );
+    assert!(serving.asked().is_empty());
 }
