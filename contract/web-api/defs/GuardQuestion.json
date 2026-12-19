@@ -24,6 +24,13 @@
             "null"
           ]
         },
+        "description": {
+          "description": "What it is for, where its manifest says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "setting": {
           "description": "The setting.",
           "type": "string"
@@ -42,6 +49,13 @@
         "asks": {
           "type": "string",
           "const": "value"
+        },
+        "description": {
+          "description": "What it is for, where its manifest says.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "needs": {
           "description": "The values of other settings under which it is asked.",

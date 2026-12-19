@@ -6,6 +6,12 @@
       ],
       "required": false
     },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "kind": {
       "type": [
         "const:\"secret\"",

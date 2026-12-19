@@ -28,8 +28,8 @@ config_path = "/config"
 
 [service.env]
 VPN_TYPE = { setting = "guard:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
-PROVIDER = { setting = "guard:provider", default = "mullvad", one_of = [
-    "mullvad",
+PROVIDER = { setting = "guard:provider", default = "mullvad", description = "The VPN provider the tunnel goes through.", one_of = [
+    { value = "mullvad", description = "Mullvad, over either protocol." },
     { values = ["pia"], needs = { "guard:vpn-type" = ["openvpn"] } },
 ] }
 FORWARDING = { setting = "guard:forwarding", default = "off", one_of = [
@@ -208,15 +208,22 @@ async fn the_settings_read_carries_each_choice_with_its_needs_and_each_reference
                 value: "mullvad".to_owned(),
                 needs: std::collections::BTreeMap::new(),
                 open: true,
+                description: Some("Mullvad, over either protocol.".to_owned()),
             },
             crate::model::Choosable {
                 value: "pia".to_owned(),
                 needs: [(TYPE.to_owned(), vec!["openvpn".to_owned()])].into(),
                 open,
+                description: None,
             },
         ])
     };
     assert_eq!(read(PROVIDER).and_then(|one| one.choices), provider(false));
+    assert_eq!(
+        read(PROVIDER).and_then(|one| one.description),
+        Some("The VPN provider the tunnel goes through.".to_owned())
+    );
+    assert_eq!(read(TYPE).and_then(|one| one.description), None);
     let port = |met: bool| {
         Some(vec![(
             [(

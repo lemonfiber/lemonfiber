@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::values::{Constant, Secret, Value};
+use super::values::{Constant, Secret, Setting, Value};
+use super::{undescribed, PUBLISHED};
 
 /// The values of other settings under which a reference is written, or a secret asked for
 /// and held: each setting by name, with the values it has to hold one of.
@@ -20,6 +21,23 @@ pub enum Choice {
     Always(Constant),
     /// Values that are choices only where `needs` is met.
     Needing(Needing),
+    /// One value that says what it is for.
+    Described(Described),
+}
+
+/// One value that says what it is for, a choice only where `needs` is met where it names
+/// any setting.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "SettingChoiceDescribed")]
+pub struct Described {
+    /// The value.
+    pub value: Constant,
+    /// What choosing it means, in the operator's words.
+    pub description: String,
+    /// What it is a choice under; nothing where it always is.
+    #[serde(default, skip_serializing_if = "Needs::is_empty")]
+    pub needs: Needs,
 }
 
 /// Values that are choices only where the other settings `needs` names hold one of the
@@ -41,6 +59,16 @@ impl Choice {
         match self {
             Self::Always(value) => std::slice::from_ref(value),
             Self::Needing(needing) => &needing.values,
+            Self::Described(described) => std::slice::from_ref(&described.value),
+        }
+    }
+
+    /// What choosing it means, where it says.
+    #[must_use]
+    pub fn description(&self) -> Option<&str> {
+        match self {
+            Self::Described(described) => Some(&described.description),
+            Self::Always(_) | Self::Needing(_) => None,
         }
     }
 
@@ -50,6 +78,7 @@ impl Choice {
         match self {
             Self::Always(_) => None,
             Self::Needing(needing) => Some(&needing.needs),
+            Self::Described(described) => (!described.needs.is_empty()).then_some(&described.needs),
         }
     }
 }
@@ -122,13 +151,15 @@ struct Declared<'a> {
     one_of: &'a [Choice],
 }
 
-/// Every rule what `services` declare about choices and needs breaks, each as where and
-/// what: choices declared empty, with a value twice or on two references to one setting;
-/// a default outside its setting's values; and needs naming a setting the service does
-/// not read, the setting needing it, or a value outside that setting's choices.
+/// Every rule what `services` declare about choices, needs and descriptions breaks, each
+/// as where and what: choices declared empty, with a value twice or on two references to
+/// one setting; a default outside its setting's values; needs naming a setting the service
+/// does not read, the setting needing it, or a value outside that setting's choices; and a
+/// description that is no description, of a setting the core publishes, or of a setting
+/// another reference describes already.
 #[must_use]
 pub fn broken(services: &[Reading<'_>]) -> Vec<(String, String)> {
-    let mut found = Vec::new();
+    let mut found = described(services);
     let mut declared: BTreeMap<&str, Declared<'_>> = BTreeMap::new();
     for (at, setting) in references(services) {
         let Some(one_of) = setting.one_of.as_deref() else {
@@ -201,6 +232,61 @@ pub fn broken(services: &[Reading<'_>]) -> Vec<(String, String)> {
         }
     }
     found
+}
+
+/// Every description `services` declare that breaks a rule: one that is no description,
+/// one of a setting the core publishes, and a second of one setting.
+fn described(services: &[Reading<'_>]) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let mut first: BTreeMap<&str, String> = BTreeMap::new();
+    for (at, setting) in references(services) {
+        let choices = setting
+            .one_of
+            .iter()
+            .flatten()
+            .filter_map(Choice::description);
+        found.extend(choices.filter_map(undescribed).map(|why| {
+            (
+                format!("{at}.one_of"),
+                format!("describes a choice that {why}"),
+            )
+        }));
+        let Some(description) = &setting.description else {
+            continue;
+        };
+        let place = format!("{at}.description");
+        found.extend(undescribed(description).map(|why| (place.clone(), why)));
+        found.extend(published(&place, setting));
+        match first.get(setting.setting.as_str()) {
+            Some(earlier) => found.push((
+                place,
+                format!(
+                    "describes setting {}, which {earlier} describes already; describe it on \
+                     one reference and leave the other without",
+                    setting.setting
+                ),
+            )),
+            None => {
+                first.insert(&setting.setting, at);
+            }
+        }
+    }
+    found
+}
+
+/// What is wrong with `setting` describing itself at `at`, where it is one the core
+/// publishes and so describes itself.
+fn published(at: &str, setting: &Setting) -> Option<(String, String)> {
+    PUBLISHED.contains(&setting.setting.as_str()).then(|| {
+        (
+            at.to_owned(),
+            format!(
+                "describes setting {}, which the core publishes and describes itself; leave \
+                 the description out",
+                setting.setting
+            ),
+        )
+    })
 }
 
 /// Every setting reference `services` hold, each with where it is.
