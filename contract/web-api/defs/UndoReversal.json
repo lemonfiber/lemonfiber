@@ -3,6 +3,20 @@
   "description": "What putting a run back came to.\n\nA report rather than a bare list, because it is what an envelope carries and an\nenvelope carries a document. Two lists, and the second is the one that matters when\nit is not empty: what went back, and what did not with the reason it did not.",
   "type": "object",
   "properties": {
+    "ended": {
+      "description": "Every grant to a third-party plugin putting these changes back ended, or would end;\neach says the plugin may still hold the credential.",
+      "type": "array",
+      "items": {
+        "$ref": "CredentialGrantEnded.json"
+      }
+    },
+    "given": {
+      "description": "Every grant to a third-party plugin putting these changes back gave again, or would\ngive again.",
+      "type": "array",
+      "items": {
+        "$ref": "CredentialGranted.json"
+      }
+    },
     "left": {
       "description": "What was not put back, each with the reason it was not.\n\nA reversal an operator asked for by name has to say what it did *not* do. Five\nchanges asked back and three carried out is a machine in a state nobody has been\ntold about, and \"some of it worked\" is the sentence that makes somebody go\nlooking by hand. Empty where everything went back, which is the common case.\n\nOn a run that only said what it would do, this is what it cannot promise: a\nchange that goes back through the service that made it goes back only where that\nservice is answering, and a rehearsal has not asked one.",
       "type": "array",

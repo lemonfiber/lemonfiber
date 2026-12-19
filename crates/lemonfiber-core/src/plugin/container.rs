@@ -35,6 +35,8 @@ pub struct Variable {
     pub name: String,
     /// Where its value is read from.
     pub holding: Holding,
+    /// The URL its value is written into, where it is not written whole.
+    pub within: Option<String>,
 }
 
 /// Where a secret's value is read from.
@@ -187,6 +189,7 @@ pub(crate) fn variables(
                 Some(Variable {
                     name: name.clone(),
                     holding: holding(installed, &secret.secret, reading),
+                    within: secret.within.clone(),
                 })
             }
             _ => None,

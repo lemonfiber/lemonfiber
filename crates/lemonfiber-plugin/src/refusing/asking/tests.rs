@@ -96,6 +96,34 @@ fn an_ask_for_a_core_shaped_name_nothing_carries_is_refused_with_what_is_carried
 }
 
 #[test]
+fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_refused_nothing_here() {
+    let said =
+        asking("[[ask]]\ncapability = \"indexer.source\"\nnative = \"torznab\"\neach = true\n");
+    assert!(!names(&said, &["indexer.source"]), "got: {said:?}");
+}
+
+#[test]
+fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_named_for_the_caller_to_refuse() {
+    let read = crate::Manifest::from_toml(&format!(
+        "{INSTALLABLE}\n[[ask]]\ncapability = \"indexer.source\"\neach = true\n"
+    ));
+    assert!(read.is_ok(), "{read:?}");
+    let named: Vec<String> = read
+        .map(|manifest| crate::claiming::awaited(&manifest))
+        .unwrap_or_default()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "ask #1.capability: indexer.source awaits its bundled declarer, and until one is \
+             bundled only a first-party plugin may ask for it"
+        ]
+    );
+}
+
+#[test]
 fn a_service_asking_for_one_capability_twice_is_refused() {
     let said = asking(
         "[[ask]]\ncapability = \"library.curate\"\n\n[[ask]]\nservice = \"komga\"\ncapability = \"library.curate\"\neach = true\n",
