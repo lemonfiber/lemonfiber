@@ -73,21 +73,25 @@ pub(crate) struct MediaServer {
 }
 
 /// The request service among the services asking `filler` for an identity: the one
-/// asked, itself or through the adapter in front of it, over `request.intake`.
+/// asked, itself or through the adapter in front of it, over `request.intake`; where
+/// several are, the one `request.intake` settles on.
 fn requesting<'a>(fillers: &'a Fillers, filler: &Filler) -> Option<&'a Filler> {
-    fillers
+    let answering = |asker: &'a Filler| fillers.fronting(asker).unwrap_or(asker);
+    let askers: Vec<&Filler> = fillers
         .asks()
         .iter()
         .filter(|ask| {
             ask.capability == IDENTITY && ask.fillers.iter().any(|one| one.id == filler.id)
         })
         .filter_map(|ask| fillers.service(&ask.by))
-        .find(|asker| {
-            fillers
-                .fronting(asker)
-                .unwrap_or(asker)
-                .contracted(intake::CAPABILITY, intake::MAJOR)
-        })
+        .filter(|asker| answering(*asker).contracted(intake::CAPABILITY, intake::MAJOR))
+        .collect();
+    let settled = super::opening::request_service(fillers);
+    askers
+        .iter()
+        .copied()
+        .find(|asker| settled.is_some_and(|one| one.id == answering(*asker).id))
+        .or_else(|| askers.first().copied())
 }
 
 impl MediaServer {

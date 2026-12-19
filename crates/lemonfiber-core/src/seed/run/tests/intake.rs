@@ -438,3 +438,66 @@ fn a_third_party_request_service_is_granted_the_administrator_as_any_credential(
         1
     );
 }
+
+/// Where two request services ask the media server for an identity, the one
+/// `request.intake` settles on is what signs in through it, whichever is declared first:
+/// a third-party one chosen behind a first-party one is carried the administrator and
+/// asked a grant for it, and neither is once the first-party one is chosen.
+#[test]
+fn the_request_service_chosen_among_several_is_the_one_signing_in() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("identity-contracted-chosen");
+    let held = the_administrator_granted(&project, None);
+    let mut first = contracted("first", "first-requests", "request.intake");
+    for placed in &mut first.services {
+        placed.asks = vec![crate::plugin::Asking {
+            native: None,
+            capability: crate::app::targets::IDENTITY.to_owned(),
+            each: false,
+            files: None,
+            media_types: Vec::new(),
+        }];
+    }
+    let carried = |chosen: &str, first_declared: bool| {
+        contracted_requests_stack(&[])
+            .map(|(manifest, mut installed)| {
+                if first_declared {
+                    let at = installed.len().saturating_sub(1);
+                    installed.insert(at, first.clone());
+                } else {
+                    installed.push(first.clone());
+                }
+                let trusted: Vec<_> = crate::test_support::first_party("first")
+                    .into_iter()
+                    .chain(crate::plugin::first_party::EMBEDDED.iter().copied())
+                    .collect();
+                let fillers = crate::wiring::Fillers::trusting(
+                    &manifest,
+                    &installed,
+                    &crate::wiring::Chosen::read(Some(&format!("request.intake={chosen}"))),
+                    Some(&*project),
+                    &trusted,
+                );
+                crate::seed::run::carried(&fillers)
+                    .into_iter()
+                    .filter(|one| one.capability == crate::app::targets::IDENTITY)
+                    .map(|one| (one.plugin, one.asks, one.credential))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+    };
+    for first_declared in [true, false] {
+        assert_eq!(
+            carried(CONTRACTED_REQUESTS, first_declared),
+            vec![(
+                "intake".to_owned(),
+                CONTRACTED_REQUESTS.to_owned(),
+                held.credential.clone()
+            )],
+            "first declared: {first_declared}"
+        );
+        assert!(
+            carried("first-requests", first_declared).is_empty(),
+            "first declared: {first_declared}"
+        );
+    }
+}
