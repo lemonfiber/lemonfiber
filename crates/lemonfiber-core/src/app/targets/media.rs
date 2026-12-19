@@ -84,13 +84,13 @@ fn requesting<'a>(fillers: &'a Fillers, filler: &Filler) -> Option<&'a Filler> {
             ask.capability == IDENTITY && ask.fillers.iter().any(|one| one.id == filler.id)
         })
         .filter_map(|ask| fillers.service(&ask.by))
-        .filter(|asker| answering(*asker).contracted(intake::CAPABILITY, intake::MAJOR))
+        .filter(|asker| answering(asker).contracted(intake::CAPABILITY, intake::MAJOR))
         .collect();
     let settled = super::opening::request_service(fillers);
     askers
         .iter()
         .copied()
-        .find(|asker| settled.is_some_and(|one| one.id == answering(*asker).id))
+        .find(|asker| settled.is_some_and(|one| one.id == answering(asker).id))
         .or_else(|| askers.first().copied())
 }
 
