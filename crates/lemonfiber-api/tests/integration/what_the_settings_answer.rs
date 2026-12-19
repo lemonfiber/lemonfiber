@@ -1,8 +1,8 @@
 //! What the settings answer over the web, and to whom.
 //!
 //! Only the operator is answered, by the per-run token or an operator session. A
-//! member, a key scoped to one, and a `read` or an `act` key are each refused the read
-//! and both changes alike.
+//! member, a key scoped to one, and a `read` or an `act` key are each refused the read,
+//! both changes and a secret entered alike.
 
 use std::sync::Arc;
 
@@ -389,4 +389,49 @@ async fn each_write_refuses_a_name_the_other_takes_naming_the_command_that_does(
             "{action}"
         );
     }
+}
+
+/// A secret is entered over the whole surface only by a request from this surface: one
+/// naming another address, or sent from another page, carrying the operator's own token,
+/// is refused by the guard before the action is read, and no answer carries the value.
+#[tokio::test]
+async fn a_secret_entered_from_another_address_or_page_is_refused_before_it_is_read() {
+    use lemonfiber_api::guard::TOKEN_HEADER;
+    use lemonfiber_api::refusal::Refusal;
+    let (router, token) =
+        crate::what_a_push_endpoint_is::housed("settings-secret-guard", Chance::turning(1));
+    let (_, path, body) = ASKED[3];
+    let host = |at: &str| ("host", at.to_owned());
+    let asking = |pairs: Vec<(&'static str, String)>| {
+        let router = router.clone();
+        let mut carrying = vec![(TOKEN_HEADER, token.clone())];
+        carrying.extend(pairs);
+        async move { crate::door::asked(router, "POST", path, &carrying, body).await }
+    };
+    let elsewhere = Refusal::Elsewhere.code();
+    for pairs in [
+        vec![host("example.com:8471")],
+        vec![
+            host("127.0.0.1:8471"),
+            ("origin", "http://elsewhere.example:8471".to_owned()),
+        ],
+        Vec::new(),
+    ] {
+        let answer = asking(pairs.clone()).await;
+        assert_eq!(answer.status, 403, "{pairs:?}: {}", answer.body);
+        assert!(
+            answer.body.contains(elsewhere.as_str()),
+            "{pairs:?}: {}",
+            answer.body
+        );
+        assert!(!answer.body.contains(ENTERED), "{pairs:?}");
+    }
+    let here = asking(crate::door::from_here()).await;
+    assert!(!here.body.contains(elsewhere.as_str()), "{}", here.body);
+    assert!(
+        !here.body.contains(Refusal::NotAdmitted.code().as_str()),
+        "{}",
+        here.body
+    );
+    assert!(!here.body.contains(ENTERED), "{}", here.body);
 }
