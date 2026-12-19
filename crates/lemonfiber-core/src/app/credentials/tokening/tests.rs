@@ -77,6 +77,7 @@ fn service(id: &str, name: &str, port: u16) -> lemonfiber_manifest::Service {
         listens: None,
         shares_config: None,
         rehearsal: None,
+        joins: Vec::new(),
         rebuilt: Vec::new(),
     }
 }

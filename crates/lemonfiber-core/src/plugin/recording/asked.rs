@@ -10,6 +10,7 @@ use lemonfiber_plugin::{Manifest, Request};
 use tokio::time::Instant;
 
 use super::fronted::{self, Fronting};
+use super::joined::{self, Sibling};
 use super::scrubbed::Scrub;
 use super::served::{answers, POLL};
 use super::stood_in;
@@ -142,12 +143,17 @@ pub(super) async fn taken(
         if mine.is_empty() && fronting.is_none() {
             continue;
         }
+        let siblings = joined::named(
+            &pairs,
+            std::iter::once(*placed).chain(fronting.map(|fronting| fronting.placed)),
+        );
         let ask = Service {
             placed,
             health: service.health.as_ref(),
             fronting,
             secrets: &manifest.secrets,
             built: recorder.taking.built_for(&manifest.plugin.id, placed),
+            siblings: &siblings,
         };
         let took = match recorded(root, recorder, ask, &mine).await {
             Ok((written, cases)) => {
@@ -209,17 +215,19 @@ const fn unrecorded(item: &Item<'_>) -> &'static str {
 
 /// One service whose recordings are taken together.
 #[derive(Clone, Copy)]
-struct Service<'a> {
+pub(super) struct Service<'a> {
     /// How installing it places it.
-    placed: &'a Placed,
+    pub(super) placed: &'a Placed,
     /// The health its manifest declares.
-    health: Option<&'a lemonfiber_plugin::Health>,
+    pub(super) health: Option<&'a lemonfiber_plugin::Health>,
     /// The adapter of the plugin that fronts it, where one does.
-    fronting: Option<Fronting<'a>>,
+    pub(super) fronting: Option<Fronting<'a>>,
     /// The secrets the plugin declares.
-    secrets: &'a [Secret],
+    pub(super) secrets: &'a [Secret],
     /// The image it is started from in place of its pin, where one is named for it.
-    built: Option<&'a str>,
+    pub(super) built: Option<&'a str>,
+    /// Each sibling it or its adapter names in `joins`, started before it.
+    pub(super) siblings: &'a [Sibling<'a>],
 }
 
 /// One service's request recordings and the conformance cases of the adapter fronting
@@ -249,31 +257,8 @@ async fn recorded(
         })?;
     }
     let (answered, cases) = match service.fronting {
-        Some(fronting) => {
-            fronted::answers(
-                recorder,
-                root,
-                placed,
-                service.health,
-                fronting,
-                mine,
-                service.secrets,
-            )
-            .await?
-        }
-        None => (
-            answers(
-                recorder,
-                root,
-                placed,
-                service.health,
-                mine,
-                service.secrets,
-                service.built,
-            )
-            .await?,
-            Vec::new(),
-        ),
+        Some(fronting) => fronted::answers(recorder, root, service, fronting, mine).await?,
+        None => (answers(recorder, root, service, mine).await?, Vec::new()),
     };
     let pinned = crate::plugin::program::pinned(placed);
     let stood_in = stood_in::named(placed, service.secrets);

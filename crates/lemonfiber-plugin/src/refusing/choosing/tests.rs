@@ -57,3 +57,29 @@ fn a_secrets_needs_are_judged_in_the_service_that_reads_it() {
         "{found:?}"
     );
 }
+
+#[test]
+fn a_secret_written_into_a_url_anywhere_but_its_user_or_password_is_refused_naming_the_variable() {
+    let reading = |within: &str| {
+        said(&format!(
+            "{}\n[[secret]]\nid = \"db-password\"\nof = \"komga\"\nwhy = \"Signs in to the \
+             database.\"\n",
+            with(&format!(
+                "[service.env]\nDATABASE_URL = {{ secret = \"db-password\", within = \"{within}\" }}\n"
+            ))
+        ))
+    };
+    let found = reading("postgres://komga:pw@{secret}:5432/komga");
+    assert!(
+        names(
+            &found,
+            &[
+                "service komga.env.DATABASE_URL.within",
+                "outside the URL's user and password"
+            ]
+        ),
+        "{found:?}"
+    );
+    let fine = reading("postgres://komga:{secret}@db:5432/komga");
+    assert!(!fine.iter().any(|line| line.contains("within")), "{fine:?}");
+}

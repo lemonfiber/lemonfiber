@@ -85,13 +85,54 @@ pub struct Member<'a> {
     /// Whether it reaches outside the machine only through the egress written beside it,
     /// which leaves it no route off the host whatever its posture.
     pub egressed: bool,
+    /// Where it stands on its plugin's one network of joined siblings.
+    pub joins: Joins<'a>,
 }
 
 impl Member<'_> {
     /// Whether the network carrying its ports translates its addresses off the host: an
-    /// egress's does, and an unconfined service's unless it declares egress.
+    /// egress's does, and an unconfined service's unless it declares egress or is a joined
+    /// sibling.
     const fn translated(&self) -> bool {
-        (!self.confined && !self.egressed) || self.egress_for.is_some()
+        (!self.confined && !self.egressed && !self.joins.joined()) || self.egress_for.is_some()
+    }
+}
+
+/// Where a service stands on its plugin's one network of joined siblings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Joins<'a> {
+    /// It is on no such network.
+    Apart,
+    /// It declares `joins`, and is on the network of this plugin.
+    Joining(&'a str),
+    /// A sibling names it in `joins`: it is on the network of this plugin alone, with no
+    /// network of its own and no route off the host whatever its posture.
+    Joined(&'a str),
+}
+
+impl<'a> Joins<'a> {
+    /// Where a service of `plugin` stands, where it is on that plugin's network of joined
+    /// siblings, `joined` where a sibling names it.
+    #[must_use]
+    pub const fn of(plugin: Option<&'a str>, joined: bool) -> Self {
+        match (plugin, joined) {
+            (None, _) => Self::Apart,
+            (Some(plugin), false) => Self::Joining(plugin),
+            (Some(plugin), true) => Self::Joined(plugin),
+        }
+    }
+
+    /// The plugin whose network it is on, where it is on one.
+    const fn plugin(self) -> Option<&'a str> {
+        match self {
+            Self::Apart => None,
+            Self::Joining(plugin) | Self::Joined(plugin) => Some(plugin),
+        }
+    }
+
+    /// Whether a sibling names it in `joins`.
+    const fn joined(self) -> bool {
+        matches!(self, Self::Joined(_))
     }
 }
 
@@ -224,6 +265,17 @@ impl Topology {
     }
 }
 
+/// The service whose network `id` runs on among `members`: the one it runs inside where it
+/// takes `via`, and itself otherwise.
+fn host_of(members: &[Member<'_>], id: &str) -> String {
+    members
+        .iter()
+        .find(|member| member.id == id)
+        .and_then(|member| member.inside)
+        .unwrap_or(id)
+        .to_owned()
+}
+
 /// The networks `members` need for `asks` and `links`, `guard` being the service that
 /// fills `stream.guard` and `pass` whether the pass service runs beside it.
 #[must_use]
@@ -234,14 +286,7 @@ pub fn derived(
     guard: Option<&str>,
     pass: bool,
 ) -> Topology {
-    let host = |id: &str| -> String {
-        members
-            .iter()
-            .find(|member| member.id == id)
-            .and_then(|member| member.inside)
-            .unwrap_or(id)
-            .to_owned()
-    };
+    let host = |id: &str| host_of(members, id);
     let mut networks = BTreeMap::new();
     let mut on: BTreeMap<String, BTreeMap<String, Option<Ipv4Addr>>> = BTreeMap::new();
     let mut join = |network: &str, id: &str, address: Option<Ipv4Addr>| {
@@ -250,7 +295,7 @@ pub fn derived(
             .insert(network.to_owned(), address);
     };
     for member in members.iter().filter(|member| member.inside.is_none()) {
-        if member.publishes || member.translated() {
+        if !member.joins.joined() && (member.publishes || member.translated()) {
             let name = named(&["own", member.id]);
             networks.insert(
                 name.clone(),
@@ -275,6 +320,14 @@ pub fn derived(
             join(&name, member.id, None);
             join(&name, &host(upstream), None);
         }
+    }
+    for (plugin, id) in members
+        .iter()
+        .filter_map(|member| member.joins.plugin().map(|plugin| (plugin, member.id)))
+    {
+        let name = named(&["joins", plugin]);
+        networks.insert(name.clone(), internal(None));
+        join(&name, &host(id), None);
     }
     let guard = guard.map(&host);
     let settled: BTreeSet<(String, &str, String)> = asks
@@ -316,6 +369,18 @@ pub fn derived(
         join(&name, &by, None);
         join(&name, &to, None);
     }
+    subnets::assigned(&mut networks, &BTreeMap::new());
+    Topology {
+        networks,
+        placed: placed_of(members, on),
+    }
+}
+
+/// Where each member runs: on the networks it joins, inside another's, or on none.
+fn placed_of(
+    members: &[Member<'_>],
+    on: BTreeMap<String, BTreeMap<String, Option<Ipv4Addr>>>,
+) -> BTreeMap<String, Placed> {
     let mut placed: BTreeMap<String, Placed> = on
         .into_iter()
         .map(|(id, on)| (id, Placed::On(on)))
@@ -332,8 +397,7 @@ pub fn derived(
             }
         }
     }
-    subnets::assigned(&mut networks, &BTreeMap::new());
-    Topology { networks, placed }
+    placed
 }
 
 /// The upstream of the adapter `ask` reaches, where the same asker's ask of the same

@@ -21,6 +21,10 @@ pub(crate) fn text(ctx: &Ctx, variables: &[Variable]) -> Result<String, Failure>
                 Holding::Crossing(setting) => crate::app::targets::recorded_secret(ctx, setting),
                 Holding::Withheld => None,
             }?;
+            let value = match &variable.within {
+                Some(within) => lemonfiber_manifest::container::within::written(within, &value),
+                None => value,
+            };
             crate::config::env::is_one_line(&value)
                 .then(|| format!("{}={}\n", variable.name, quoted::written(&value)))
         })
@@ -224,6 +228,7 @@ pub(crate) fn of_stack_service(service: &Service, resolved: &Resolved) -> Vec<Va
             Value::Secret(secret) => Some(Variable {
                 name: name.clone(),
                 holding: stack_holding(service, &secret.secret, resolved),
+                within: secret.within.clone(),
             }),
             _ => None,
         })

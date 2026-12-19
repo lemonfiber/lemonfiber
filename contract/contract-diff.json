@@ -165,6 +165,7 @@
       "SeedState",
       "ServiceFields",
       "ServiceNetwork",
+      "ServiceSecretOf",
       "ServiceSetting",
       "SettingChoice",
       "SettingRead",

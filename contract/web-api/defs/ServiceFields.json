@@ -54,6 +54,13 @@
         "$ref": "ServiceValue.json"
       }
     },
+    "joins": {
+      "description": "The other services of its plugin it shares the plugin's one network with.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "mem_limit_mib": {
       "description": "Its memory ceiling.",
       "type": [
