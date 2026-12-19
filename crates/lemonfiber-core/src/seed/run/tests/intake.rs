@@ -22,7 +22,7 @@ fn contracted_requests_stack(
             media_types: Vec::new(),
         }];
     }
-    let mut manifest = crate::test_support::stack().manifest()?;
+    let mut manifest = crate::test_support::stack().manifest().ok()?;
     manifest.services = vec![media_server_svc()];
     manifest
         .wirings
