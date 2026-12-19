@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "environment": {
       "type": [
         "null|string"

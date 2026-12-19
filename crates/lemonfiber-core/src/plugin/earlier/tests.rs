@@ -13,6 +13,7 @@ fn keeping(plugin: &str, setting: &str, was: &str, secret: Option<&str>) -> supe
             was: Some(was.to_owned()),
             needs: lemonfiber_manifest::container::choices::Needs::new(),
             one_of: None,
+            description: None,
         }),
     );
     let mut installed = an_installed(plugin, vec![placed]);

@@ -3,6 +3,13 @@
   "description": "One value a setting accepts.",
   "type": "object",
   "properties": {
+    "description": {
+      "description": "What choosing it means, where its manifest, or the core for one of its own, says.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "needs": {
       "description": "The values of other settings under which it is a choice: each setting with the\nvalues it has to hold one of, and none where it always is.",
       "type": "object",

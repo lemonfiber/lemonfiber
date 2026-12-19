@@ -88,7 +88,7 @@ fn with_nothing_declared_or_nobody_met_there_is_no_default() {
 
 #[test]
 fn a_core_setting_falls_back_to_the_cores_own_default() {
-    let declared = crate::settings::own::CORE.iter().find_map(|(name, _)| {
+    let declared = crate::settings::own::CORE.iter().find_map(|(name, ..)| {
         crate::settings::own::unset(name)
             .and_then(crate::settings::own::Unset::written)
             .map(|default| (*name, default))

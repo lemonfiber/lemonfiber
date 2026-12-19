@@ -54,6 +54,9 @@ pub struct Setting {
     /// The values of other settings under which it is written.
     #[serde(default, skip_serializing_if = "Needs::is_empty")]
     pub needs: Needs,
+    /// What the setting is for, in the operator's words, where this reference says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// What a recording gives a service in the operator's place: a constant reaching no third
