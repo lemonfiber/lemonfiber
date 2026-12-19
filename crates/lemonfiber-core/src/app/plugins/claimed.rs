@@ -187,7 +187,7 @@ pub(super) async fn recorded(
 /// Where the baseline is there and cannot be read, whether one already held is not known,
 /// so none is run and each is said as skipped.
 pub(crate) async fn seeded(ctx: &Ctx) -> Vec<Wiring> {
-    let Some((services, installed, _)) = crate::seed::run::offered_managed(ctx) else {
+    let Some((services, installed, _)) = crate::seed::run::managed(ctx) else {
         return Vec::new();
     };
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();

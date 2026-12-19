@@ -100,7 +100,7 @@ pub(crate) use subtitles::{
 };
 pub(crate) use watching::{remonitor, remonitored};
 use withholding::{acted_on, filled, offered};
-pub(crate) use withholding::{managed, offered_managed, read_managed, settled_fillers};
+pub(crate) use withholding::{managed, read_managed, read_watched, settled_fillers, watched};
 
 /// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
 /// installing, updating or removing a plugin owes both.
@@ -176,10 +176,11 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // change here — and a record of what is installed that will not read refuses the
     // seed rather than letting it wire past a contest nobody could see.
     let register = crate::app::plugins::read(ctx)?;
-    let (installed, observed) = acted_on(ctx, &mut manifest, &register);
+    let (installed, watched, observed) = acted_on(ctx, &mut manifest, &register);
     wirings.extend(observed);
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let (fillers, held) = reading(ctx, &manifest, &installed, project.as_deref()).await;
+    let fillers = filled(ctx, &manifest, &installed, project.as_deref());
+    let held = held(ctx, &fillers);
 
     // Root folders and download clients for each curator, and the
     // pairs that come to no connection at all, said rather than left out.
@@ -291,7 +292,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
     );
     wirings.extend(showing::seed_dashboard(ctx, &manifest.services, &installed, &fillers).await);
-    wirings.extend(watching::seed_watcher(ctx, &manifest.services, &installed, &fillers).await);
+    wirings.extend(watching::seed_watcher(ctx, &watched.0, &watched.1, &fillers).await);
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);

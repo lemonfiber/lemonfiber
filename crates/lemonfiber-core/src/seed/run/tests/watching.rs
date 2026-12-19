@@ -415,14 +415,14 @@ async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
         services.iter().any(|service| service.id == WAITING)
     };
     assert!(
-        crate::seed::run::read_managed(&ctx).is_ok_and(
+        crate::seed::run::read_watched(&ctx).is_ok_and(
             |(services, _, fillers)| names(&services) && fillers.service(WAITING).is_none()
         ),
-        "{WAITING} is managed and fills nothing"
+        "{WAITING} is watched and fills nothing"
     );
     assert!(
-        crate::seed::run::offered_managed(&ctx).is_some_and(|(services, _, _)| !names(&services)),
-        "{WAITING} is offered to nothing"
+        crate::seed::run::managed(&ctx).is_some_and(|(services, _, _)| !names(&services)),
+        "{WAITING} is managed while it waits"
     );
 
     assert_eq!(remonitor(&ctx).await, Some(State::Wired));

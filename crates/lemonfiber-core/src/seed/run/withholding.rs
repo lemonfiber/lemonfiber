@@ -83,17 +83,35 @@ pub(super) fn held_out(
     }
 }
 
+/// The stack's services and what is installed here.
+type Listed = (
+    Vec<lemonfiber_manifest::Service>,
+    Vec<crate::plugin::Installed>,
+);
+
 /// What a pass acts on of `manifest` and what `register` records as installed: each less
-/// what the operator declared unmanaged, with a settled line for each one so declared.
+/// what the operator declared unmanaged and every service held back until it is given what
+/// it needs, with a settled line for each one declared unmanaged; and the same with every
+/// service held back kept, which only the outside watcher and the metrics targets are read
+/// over, so a service that waits is watched and measured and is routed, shown, fronted and
+/// asked nowhere.
 pub(super) fn acted_on(
     ctx: &crate::app::Ctx,
     manifest: &mut lemonfiber_manifest::Manifest,
     register: &crate::plugin::Register,
-) -> (Vec<crate::plugin::Installed>, Vec<crate::seed::Wiring>) {
+) -> (
+    Vec<crate::plugin::Installed>,
+    Listed,
+    Vec<crate::seed::Wiring>,
+) {
     let mut observed = withheld(&mut manifest.services, &ctx.settings.unmanaged);
-    let (installed, kept_back) = withheld_brought(register.installed(), &ctx.settings.unmanaged);
+    let (mut installed, kept_back) =
+        withheld_brought(register.installed(), &ctx.settings.unmanaged);
     observed.extend(kept_back);
-    (installed, observed)
+    let watched = (manifest.services.clone(), installed.clone());
+    let waiting = crate::settings::run::waiting(ctx, manifest, &installed);
+    held_out(&mut manifest.services, &mut installed, &waiting);
+    (installed, watched, observed)
 }
 
 /// `manifest` and `installed` less every service held back among them, as a pass offers
@@ -127,39 +145,31 @@ pub(super) fn filled(
     .numbered(crate::app::targets::ordinals(ctx))
 }
 
-/// The pair of the stack's manifest and what is installed here.
-type Managed = (lemonfiber_manifest::Manifest, Vec<crate::plugin::Installed>);
-
-/// The stack's manifest and what is installed here, each less what the operator declared
-/// unmanaged; the same less every service held back among them; and who fills each ask
-/// among those offered.
+/// What [`acted_on`] takes of the stack and what is installed here, and who fills each ask
+/// among what it offers.
 ///
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read.
 fn read(
     ctx: &crate::app::Ctx,
-) -> Result<(Managed, Managed, crate::wiring::Fillers), Box<crate::error::Problem>> {
+) -> Result<(Listed, Listed, crate::wiring::Fillers), Box<crate::error::Problem>> {
     let mut manifest = ctx
         .stack
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
     let register = crate::app::plugins::read(ctx)?;
-    let (installed, _) = acted_on(ctx, &mut manifest, &register);
-    let (offering, offered_installed) = offered(ctx, &manifest, &installed);
+    let (installed, watched, _) = acted_on(ctx, &mut manifest, &register);
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = filled(ctx, &offering, &offered_installed, project.as_deref());
-    Ok((
-        (manifest, installed),
-        (offering, offered_installed),
-        fillers,
-    ))
+    let fillers = filled(ctx, &manifest, &installed, project.as_deref());
+    Ok(((manifest.services, installed), watched, fillers))
 }
 
 /// The stack's services and what is installed here, each less what the operator declared
-/// unmanaged, and who fills each ask among them, as a pass reads them: nothing where the
-/// stack or the record of what is installed cannot be read.
+/// unmanaged and every service held back until it is given what it needs, and who fills
+/// each ask among them, as a pass reads them: nothing where the stack or the record of what
+/// is installed cannot be read.
 pub(crate) fn managed(
     ctx: &crate::app::Ctx,
 ) -> Option<(
@@ -171,9 +181,6 @@ pub(crate) fn managed(
 }
 
 /// [`managed`], or why the stack or the record of what is installed cannot be read.
-///
-/// A service held back until it is given what it needs is among the services, so it is
-/// watched and measured while it waits, and fills no ask.
 ///
 /// # Errors
 ///
@@ -188,21 +195,40 @@ pub(crate) fn read_managed(
     ),
     Box<crate::error::Problem>,
 > {
-    let ((manifest, installed), _, fillers) = read(ctx)?;
-    Ok((manifest.services, installed, fillers))
+    let ((services, installed), _, fillers) = read(ctx)?;
+    Ok((services, installed, fillers))
 }
 
-/// [`managed`], less every service held back until it is given what it needs, for what
-/// asks a service itself and so must not ask one that waits.
-pub(crate) fn offered_managed(
+/// [`managed`] with every service held back kept among the services and what is installed,
+/// for the outside watcher and the metrics targets alone: a service that waits is watched,
+/// shown down, and measured, and fills no ask.
+pub(crate) fn watched(
     ctx: &crate::app::Ctx,
 ) -> Option<(
     Vec<lemonfiber_manifest::Service>,
     Vec<crate::plugin::Installed>,
     crate::wiring::Fillers,
 )> {
-    let (_, (manifest, installed), fillers) = read(ctx).ok()?;
-    Some((manifest.services, installed, fillers))
+    read_watched(ctx).ok()
+}
+
+/// [`watched`], or why the stack or the record of what is installed cannot be read.
+///
+/// # Errors
+///
+/// Where the stack or the record of what is installed cannot be read.
+pub(crate) fn read_watched(
+    ctx: &crate::app::Ctx,
+) -> Result<
+    (
+        Vec<lemonfiber_manifest::Service>,
+        Vec<crate::plugin::Installed>,
+        crate::wiring::Fillers,
+    ),
+    Box<crate::error::Problem>,
+> {
+    let (_, (services, installed), fillers) = read(ctx)?;
+    Ok((services, installed, fillers))
 }
 
 /// Who fills each ask as a seed pass settles it, less every service the operator keeps
