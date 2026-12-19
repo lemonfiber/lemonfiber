@@ -91,7 +91,12 @@ fn a_command_on_any_other_kind_is_refused_naming_the_health() {
     });
 
     assert_eq!(named(&found), ["service jellyfin.health.command"]);
-    assert!(found[0].1.contains("kind = \"command\""), "{found:?}");
+    assert!(
+        found
+            .iter()
+            .all(|(_, why)| why.contains("kind = \"command\"")),
+        "{found:?}"
+    );
 }
 
 #[test]
