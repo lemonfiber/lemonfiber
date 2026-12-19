@@ -85,7 +85,7 @@ pub(super) async fn entered(
         &manifest,
         &register,
         &crate::app::targets::chosen_fillers(ctx),
-        &Resolved::of(ctx, Some(&manifest), installed).entering(secret),
+        &resolved.entering(secret),
     )?;
     let reading_services: Vec<String> = reading
         .iter()
