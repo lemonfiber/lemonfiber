@@ -346,10 +346,18 @@ impl Prompt for Terminal {
                 setting,
                 offered,
                 default,
+                description,
+                meanings,
             } => {
                 say!("\n{setting}:");
+                if let Some(description) = description {
+                    say!("{description}");
+                }
                 for (at, value) in offered.iter().enumerate() {
-                    say!("  {}) {value}", at + 1);
+                    match meanings.iter().find(|(meant, _)| meant == value) {
+                        Some((_, meaning)) => say!("  {}) {value}  {meaning}", at + 1),
+                        None => say!("  {}) {value}", at + 1),
+                    }
                 }
                 let typed = self.answers.ask(&format!(
                     "Choose [{}]:",
@@ -361,7 +369,15 @@ impl Prompt for Terminal {
                     .and_then(|at| offered.get(at.checked_sub(1)?).cloned())
                     .unwrap_or(typed)
             }
-            Asking::Value { setting } => self.answers.ask(&format!("\n{setting}:")),
+            Asking::Value {
+                setting,
+                description,
+            } => {
+                if let Some(description) = description {
+                    say!("\n{description}");
+                }
+                self.answers.ask(&format!("\n{setting}:"))
+            }
             Asking::Secret { secret, why } => {
                 say!("\n{why}.");
                 self.answers.secret(&format!("{secret}:"))

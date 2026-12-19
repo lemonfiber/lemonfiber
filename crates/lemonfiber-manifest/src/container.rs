@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 mod apis;
 mod certified;
 pub mod choices;
+mod described;
 pub mod earlier;
 pub mod egressed;
 mod metered;
@@ -27,6 +28,7 @@ mod words;
 
 pub use apis::Apis;
 pub use certified::{Certificate, MOST_NAMES};
+pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
 pub use metered::{is_series_name, Metrics};
 pub use named::is_label;
 use paths::target;

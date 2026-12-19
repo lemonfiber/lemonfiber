@@ -323,7 +323,7 @@ impl Prompt for Flags {
     }
     fn guard(&self, asking: &Asking<'_>) -> Option<String> {
         match asking {
-            Asking::Choice { setting, .. } | Asking::Value { setting } => {
+            Asking::Choice { setting, .. } | Asking::Value { setting, .. } => {
                 self.flags.guarded.settings.get(*setting)
             }
             Asking::Secret { secret, .. } => self.flags.guarded.secrets.get(*secret),

@@ -346,6 +346,9 @@ pub enum GuardQuestion {
         default: Option<String>,
         /// Every value it accepts, each with what it is a choice under.
         choices: Vec<crate::model::Choosable>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A setting's value, which only the operator holds.
     Value {
@@ -353,6 +356,9 @@ pub enum GuardQuestion {
         setting: String,
         /// The values of other settings under which it is asked.
         needs: BTreeMap<String, Vec<String>>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A secret, entered without being shown.
     Secret {
