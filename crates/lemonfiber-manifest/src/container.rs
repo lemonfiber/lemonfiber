@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 mod apis;
 mod certified;
+mod checked;
 pub mod choices;
 pub mod earlier;
 pub mod egressed;
@@ -27,6 +28,7 @@ mod words;
 
 pub use apis::Apis;
 pub use certified::{Certificate, MOST_NAMES};
+pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
 pub use metered::{is_series_name, Metrics};
 pub use named::is_label;
 use paths::target;
@@ -292,6 +294,8 @@ pub struct Container<'a> {
     pub reached: Reached,
     /// The arguments handed to its image's own entrypoint, where it declares them.
     pub args: Option<&'a [String]>,
+    /// How it is told up, where it declares it.
+    pub health: Option<Checking<'a>>,
     /// When it runs, where it is a run-and-exit service.
     pub schedule: Option<&'a crate::schedule::Schedule>,
     /// The exporter it is scraped through, where it declares one.
@@ -328,6 +332,7 @@ impl Container<'_> {
         self.egressed(&mut found);
         self.retired(&mut found);
         self.started(&mut found);
+        self.checked(&mut found);
         self.timed(&mut found);
         self.metered(&mut found);
         if let Some(wrong) = self.hostname.and_then(named::wrong) {
@@ -369,6 +374,13 @@ impl Container<'_> {
                 || started::FIELD.to_owned(),
                 |at| format!("{}[{at}]", started::FIELD),
             );
+            found.push((self.at(&field), what));
+        }
+    }
+
+    /// Each rule its health breaks.
+    fn checked(&self, found: &mut Vec<(String, String)>) {
+        for (field, what) in self.health.iter().flat_map(Checking::unfit) {
             found.push((self.at(&field), what));
         }
     }

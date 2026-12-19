@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use bollard::container::LogOutput;
 use bollard::models::{
-    ContainerCreateBody, ContainerInspectResponse, DeviceMapping, EndpointSettings,
+    ContainerCreateBody, ContainerInspectResponse, DeviceMapping, EndpointSettings, HealthConfig,
     HealthStatusEnum, HostConfig, Mount, MountType, NetworkCreateRequest, NetworkingConfig,
     PortBinding, SystemInfo,
 };
@@ -18,7 +18,7 @@ use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::program::{Unran, LEFT_BEHIND};
-use lemonfiber_ports::serving::{Serve, Served, Standing};
+use lemonfiber_ports::serving::{Checked, Serve, Served, Standing, INTERVAL_S, RETRIES, RUN_S};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
@@ -31,6 +31,13 @@ const LOOPBACK: &str = "127.0.0.1";
 
 /// What the engine resolves to the machine it runs containers for.
 const HOST_GATEWAY: &str = "host-gateway";
+
+/// The word in front of a health check's command saying the engine runs it as written,
+/// with no shell.
+const EXEC: &str = "CMD";
+
+/// How many nanoseconds the engine counts in a second.
+const NANOS_A_SECOND: i64 = 1_000_000_000;
 
 /// Told apart across the networks one process makes.
 static COUNTED: AtomicU64 = AtomicU64::new(0);
@@ -164,6 +171,54 @@ pub(super) async fn standing(daemon: &Daemon, served: &Served) -> Result<Standin
     Ok(stood(&inspected))
 }
 
+/// What the last run of the container's own health check wrote.
+pub(super) async fn checked(daemon: &Daemon, served: &Served) -> String {
+    let Ok(docker) = engine(daemon).await else {
+        return String::new();
+    };
+    docker
+        .inspect_container(&served.container, None)
+        .await
+        .map(|inspected| last_checked(&inspected))
+        .unwrap_or_default()
+}
+
+/// What the last run of an inspected container's own health check wrote, with how it
+/// exited.
+pub(super) fn last_checked(inspected: &ContainerInspectResponse) -> String {
+    let last = inspected
+        .state
+        .as_ref()
+        .and_then(|state| state.health.as_ref())
+        .and_then(|health| health.log.as_ref())
+        .and_then(|log| log.last());
+    let Some(last) = last else {
+        return String::new();
+    };
+    let output = last.output.as_deref().unwrap_or_default().trim_end();
+    match last.exit_code {
+        Some(code) => format!("exited {code}: {output}"),
+        None => output.to_owned(),
+    }
+}
+
+/// The engine's own health check for `checked`: its command run as written, with no shell.
+pub(super) fn health_check(checked: &Checked) -> HealthConfig {
+    let nanos = |seconds: u32| i64::from(seconds) * NANOS_A_SECOND;
+    HealthConfig {
+        test: Some(
+            std::iter::once(EXEC.to_owned())
+                .chain(checked.command.iter().cloned())
+                .collect(),
+        ),
+        interval: Some(nanos(INTERVAL_S)),
+        timeout: Some(nanos(RUN_S)),
+        retries: Some(i64::from(RETRIES)),
+        start_period: Some(nanos(checked.start_s)),
+        start_interval: None,
+    }
+}
+
 /// The last `lines` lines the container wrote, both streams together.
 pub(super) async fn logged(daemon: &Daemon, served: &Served, lines: usize) -> String {
     let Ok(docker) = engine(daemon).await else {
@@ -256,6 +311,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
         image: Some(serve.image.clone()),
         env: Some(serve.env.clone()),
         cmd: (!serve.command.is_empty()).then(|| serve.command.clone()),
+        healthcheck: serve.checked.as_ref().map(health_check),
         user: serve.user.clone(),
         attach_stdin: Some(false),
         tty: Some(false),

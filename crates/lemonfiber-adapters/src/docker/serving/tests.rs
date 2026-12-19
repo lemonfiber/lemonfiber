@@ -4,12 +4,14 @@ use std::time::{Duration, SystemTime};
 
 use bollard::models::{
     ContainerConfig, ContainerInspectResponse, ContainerState, EndpointSettings, Health,
-    HealthStatusEnum, MountType, NetworkSettings, PortBinding, SystemInfo,
+    HealthStatusEnum, HealthcheckResult, MountType, NetworkSettings, PortBinding, SystemInfo,
 };
 use lemonfiber_ports::program::LEFT_BEHIND;
-use lemonfiber_ports::serving::{Bound, Serve, Standing};
+use lemonfiber_ports::serving::{Bound, Checked, Serve, Standing};
 
-use super::{body, device, inside, left_behind, machine, named, read_off, stood, PROOF_LABEL};
+use super::{
+    body, device, inside, last_checked, left_behind, machine, named, read_off, stood, PROOF_LABEL,
+};
 
 fn serve() -> Serve {
     Serve {
@@ -43,6 +45,7 @@ fn serve() -> Serve {
         contract: None,
         alias: "sonarr".to_owned(),
         devices: Vec::new(),
+        checked: None,
     }
 }
 
@@ -449,4 +452,77 @@ fn a_container_is_given_each_device_written_as_the_engine_maps_it() {
             .collect::<Vec<_>>(),
         vec![(Some("/dev/net/tun"), Some("/dev/net/tun"))]
     );
+}
+
+#[test]
+fn a_command_health_is_the_containers_own_check_run_as_written_with_nothing_added() {
+    let plain = body(&serve(), "lemonfiber-record-1-2-3");
+    assert_eq!(plain.healthcheck, None);
+    let checked = Serve {
+        checked: Some(Checked {
+            command: vec![
+                "pg_isready".to_owned(),
+                "-U".to_owned(),
+                "trackarr".to_owned(),
+            ],
+            start_s: 120,
+        }),
+        ..serve()
+    };
+    let asked = body(&checked, "lemonfiber-record-1-2-3");
+    let check = asked.healthcheck.clone().unwrap_or_default();
+
+    assert_eq!(
+        check.test,
+        Some(vec![
+            "CMD".to_owned(),
+            "pg_isready".to_owned(),
+            "-U".to_owned(),
+            "trackarr".to_owned(),
+        ]),
+        "exec form: the engine starts the program itself, no shell"
+    );
+    assert_eq!(check.interval, Some(2_000_000_000));
+    assert_eq!(check.timeout, Some(5_000_000_000));
+    assert_eq!(check.retries, Some(3));
+    assert_eq!(check.start_period, Some(120_000_000_000));
+    assert_eq!(asked.env, plain.env, "the check is handed no environment");
+    assert_eq!(asked.user, plain.user);
+    assert_eq!(asked.cmd, plain.cmd);
+}
+
+fn checked_with(log: Option<Vec<HealthcheckResult>>) -> ContainerInspectResponse {
+    ContainerInspectResponse {
+        state: Some(ContainerState {
+            running: Some(true),
+            health: Some(Health {
+                status: Some(HealthStatusEnum::UNHEALTHY),
+                log,
+                ..Health::default()
+            }),
+            ..ContainerState::default()
+        }),
+        ..ContainerInspectResponse::default()
+    }
+}
+
+#[test]
+fn what_the_last_run_of_its_own_check_wrote_is_said_with_how_it_exited() {
+    let run = |exit_code: i64, output: &str| HealthcheckResult {
+        exit_code: Some(exit_code),
+        output: Some(output.to_owned()),
+        ..HealthcheckResult::default()
+    };
+    let log = vec![
+        run(2, "/var/run/postgresql:5432 - no response\n"),
+        run(1, "/var/run/postgresql:5432 - rejecting connections\n"),
+    ];
+
+    assert_eq!(
+        last_checked(&checked_with(Some(log))),
+        "exited 1: /var/run/postgresql:5432 - rejecting connections"
+    );
+    assert_eq!(last_checked(&checked_with(None)), "");
+    assert_eq!(last_checked(&checked_with(Some(Vec::new()))), "");
+    assert_eq!(last_checked(&ContainerInspectResponse::default()), "");
 }

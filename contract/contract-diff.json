@@ -103,6 +103,7 @@
       "ScoreExplained",
       "ScoreStanding",
       "Searched",
+      "ServiceChecked",
       "ServiceEgress",
       "ServiceEgressHost",
       "ServiceEgressOpens",

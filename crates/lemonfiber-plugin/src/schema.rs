@@ -326,6 +326,7 @@ impl Service {
                 loopback: self.bind == Some(Bind::Loopback),
             },
             args: self.args.as_deref(),
+            health: self.health.as_ref().map(Health::checking),
             schedule: self.schedule.as_ref(),
             metrics: self.metrics.as_ref(),
             grants: &self.grants,

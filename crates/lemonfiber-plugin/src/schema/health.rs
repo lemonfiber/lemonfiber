@@ -12,6 +12,9 @@ pub struct Health {
     /// HTTP path, for `http` probes.
     #[serde(default)]
     pub path: Option<String>,
+    /// The program inside the image, then each argument, for `command` probes.
+    #[serde(default)]
+    pub command: Option<Vec<String>>,
     /// How long to wait before calling it unhealthy.
     #[serde(default)]
     pub timeout_s: Option<u32>,
@@ -28,4 +31,19 @@ pub enum HealthKind {
     Tcp,
     /// Trust the container's own reported state.
     Container,
+    /// Run a program inside the container, as the container's own health check.
+    Command,
+}
+
+impl Health {
+    /// How it is held, as every service's health is.
+    #[must_use]
+    pub fn checking(&self) -> lemonfiber_manifest::container::Checking<'_> {
+        lemonfiber_manifest::container::Checking {
+            commanded: self.kind == HealthKind::Command,
+            path: self.path.as_deref(),
+            command: self.command.as_deref(),
+            timeout_s: self.timeout_s,
+        }
+    }
 }

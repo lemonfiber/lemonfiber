@@ -236,6 +236,10 @@ impl lemonfiber_ports::serving::Serving for Daemon {
         serving::logged(self, served, lines).await
     }
 
+    async fn checked(&self, served: &lemonfiber_ports::serving::Served) -> String {
+        serving::checked(self, served).await
+    }
+
     async fn removed(&self, served: &lemonfiber_ports::serving::Served) {
         serving::removed(self, served).await;
     }

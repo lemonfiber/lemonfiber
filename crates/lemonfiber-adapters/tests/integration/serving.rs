@@ -30,6 +30,7 @@ fn serve() -> Serve {
         contract: None,
         alias: "sonarr".to_owned(),
         devices: Vec::new(),
+        checked: None,
     }
 }
 

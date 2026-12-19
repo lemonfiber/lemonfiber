@@ -40,6 +40,7 @@ impl Service {
                 loopback: self.port.is_some() && self.bind != Some(crate::Bind::Lan),
             },
             args: self.args.as_deref(),
+            health: self.health.as_ref().map(crate::Health::checking),
             schedule: self.schedule.as_ref(),
             metrics: self.metrics.as_ref(),
             grants: &self.grants,

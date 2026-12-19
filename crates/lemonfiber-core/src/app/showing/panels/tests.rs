@@ -224,6 +224,7 @@ fn a_service_answering_its_health_over_http_is_checked_where_the_stack_reaches_i
         one.health = Some(lemonfiber_manifest::Health {
             kind: lemonfiber_manifest::HealthKind::Http,
             path: Some("/ping".to_owned()),
+            command: None,
             timeout_s: None,
         });
     });
@@ -231,6 +232,7 @@ fn a_service_answering_its_health_over_http_is_checked_where_the_stack_reaches_i
         one.health = Some(lemonfiber_manifest::Health {
             kind: lemonfiber_manifest::HealthKind::Tcp,
             path: None,
+            command: None,
             timeout_s: None,
         });
     });

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The command the engine runs inside a service's container to say it is up, and how\nlong a failing run does not count against it once it starts.",
+  "type": "object",
+  "properties": {
+    "command": {
+      "description": "The program inside its image, then each argument, each a literal.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "start_s": {
+      "description": "How long, in seconds, a failing run does not count against it once it starts.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "command",
+    "start_s"
+  ]
+}

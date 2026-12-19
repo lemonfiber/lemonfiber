@@ -11,6 +11,8 @@ use async_trait::async_trait;
 
 use crate::program::Unran;
 
+pub use lemonfiber_manifest::container::{Checked, INTERVAL_S, RETRIES, RUN_S};
+
 /// One service, as the caller settled it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Serve {
@@ -59,6 +61,9 @@ pub struct Serve {
     /// Whether, served beside another, it runs inside that one's network namespace with
     /// none of its own, its ports published by that one.
     pub inside: bool,
+    /// The command the engine runs inside it as its own health check, as written and with
+    /// no shell, where its health is one.
+    pub checked: Option<Checked>,
 }
 
 /// What lemonfiber answers itself while it serves, at a port on its own machine that the
@@ -198,6 +203,9 @@ pub trait Serving: Send + Sync {
     /// or nothing where the engine will not say.
     async fn log(&self, served: &Served, lines: usize) -> String;
 
+    /// What the last run of its own health check wrote, or nothing where it has none or
+    /// the engine will not say.
+    async fn checked(&self, served: &Served) -> String;
     /// Take the container off the engine, and its network once nothing else is on it.
     async fn removed(&self, served: &Served);
 

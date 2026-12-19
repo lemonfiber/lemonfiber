@@ -200,6 +200,7 @@ pub fn generated(
     units.extend(fences);
     units.extend(egresses);
     egressing.carry(&mut units);
+    started_together(&mut units);
     let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
         if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
@@ -374,6 +375,20 @@ fn waiting_for<'a>(mut unit: Unit<'a>, waiting: &[String]) -> Unit<'a> {
     unit
 }
 
+/// Each of `units` waiting only on the siblings written in its own profile, so none waits
+/// on a sibling the stack does not start beside it.
+fn started_together(units: &mut [Unit<'_>]) {
+    let profiles: BTreeMap<String, String> = units
+        .iter()
+        .map(|unit| (unit.id.to_owned(), unit.profile.clone()))
+        .collect();
+    for unit in units {
+        let profile = &unit.profile;
+        unit.waits
+            .retain(|sibling| profiles.get(sibling) == Some(profile));
+    }
+}
+
 /// `unit`, written under [`REPLACED`] where it is one of the parts a choice of filler
 /// `replaced`.
 fn replaced_by<'a>(mut unit: Unit<'a>, replaced: &[String]) -> Unit<'a> {
@@ -420,6 +435,8 @@ fn pass_unit<'a>(
         shape: None,
         secrets_file: None,
         command: crate::pass::command(at),
+        checked: None,
+        waits: Vec::new(),
         dns_search: &[],
         hostname: None,
         granted: &[],
@@ -486,6 +503,11 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
             .then(|| (reading.secrets_file)(&service.id))
             .flatten(),
         command: service.args.clone().unwrap_or_default(),
+        checked: service
+            .health
+            .as_ref()
+            .and_then(|health| health.checking().checked()),
+        waits: Vec::new(),
         dns_search: &[],
         hostname: service.container_hostname.as_deref(),
         granted: &[],
