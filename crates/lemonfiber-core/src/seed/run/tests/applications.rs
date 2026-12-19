@@ -476,7 +476,7 @@ fn said_with_a_grant(
             if one.services.iter().any(|placed| placed.service == asking) {
                 one.granted.push(crate::plugin::Grant {
                     credential: credential.clone(),
-                    of: granted.to_owned(),
+                    owner: crate::plugin::Owner::Service(granted.to_owned()),
                     serves: "indexer.search".to_owned(),
                     asks: None,
                     at: None,

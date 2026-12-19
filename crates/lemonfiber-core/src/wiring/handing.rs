@@ -32,10 +32,9 @@ impl Fillers {
     pub fn hands(&self, owner: &Filler, recipient: &Filler) -> bool {
         crosses(owner.holder(), recipient.holder())
             || self.credential(owner).is_some_and(|credential| {
-                recipient
-                    .granted
-                    .iter()
-                    .any(|(setting, of)| *setting == credential && *of == owner.id)
+                recipient.granted.iter().any(|(setting, of)| {
+                    *setting == credential && of.service() == Some(owner.id.as_str())
+                })
             })
     }
 

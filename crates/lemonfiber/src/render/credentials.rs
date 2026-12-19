@@ -80,9 +80,9 @@ fn granted_elsewhere(inventory: &Inventory) -> Lines {
     lines.spaced("Granted to third-party plugins, or waiting for a grant:");
     for grant in unlisted {
         lines.put(format!(
-            "  {}, {}'s, {} {}",
+            "  {}, {}, {} {}",
             plain(&grant.credential),
-            plain(&grant.of),
+            owned(grant.of.as_deref()),
             match grant.state {
                 GrantState::Granted => "granted to",
                 GrantState::Waiting => "asked by",
@@ -108,10 +108,22 @@ fn granting(grant: &Granted) -> String {
     }
 }
 
-/// The plugin a grant is for, and the capability it is for or its service asks for.
+/// Whose a grant's credential is, standing alone: the service's that `of` names, or the
+/// operator's own where it names none.
+pub(crate) fn owned(of: Option<&str>) -> String {
+    of.map_or_else(|| "yours".to_owned(), |of| format!("{}'s", plain(of)))
+}
+
+/// The plugin a grant is for, and the capability it is for, its service asks for, or its
+/// service fills where the credential is the operator's own.
 fn whose(grant: &Granted) -> String {
     let plugin = plain(&grant.plugin);
     match &grant.asks {
+        Some(fills) if grant.owner == lemonfiber_core::plugin::Whose::Operator => format!(
+            "the plugin {plugin}, whose {} fills {}",
+            plain(fills),
+            plain(&grant.serves)
+        ),
         Some(asks) => format!(
             "the plugin {plugin}, whose {} asks for {}",
             plain(asks),
@@ -140,9 +152,9 @@ pub(crate) fn ended(ending: &[Ended], done: bool, indent: &str) -> Lines {
     for one in ending {
         let grant = &one.grant;
         lines.put(format!(
-            "{indent}  {}, {}'s, to {}",
+            "{indent}  {}, {}, to {}",
             plain(&grant.credential),
-            plain(&grant.of),
+            owned(grant.of.as_deref()),
             whose(grant)
         ));
         if one.held {
@@ -169,9 +181,9 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
     };
     if !given.given {
         lines.spaced(format!(
-            "Granting {plugin} {}'s {credential}, for {}, would let it cross to {plugin} and \
+            "Granting {plugin} {credential}, {}, for {}, would let it cross to {plugin} and \
              {restarts}. Nothing is given yet.",
-            plain(&grant.of),
+            owned(grant.of.as_deref()),
             plain(&grant.serves)
         ));
         lines.spaced(if rehearsed {
@@ -184,11 +196,18 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
         lines.put(format!("  --offer {}", plain(&given.agreement)));
         return lines;
     }
-    lines.spaced(format!(
-        "{plugin} is granted {credential}, {}'s: it crosses to {plugin}, and the next \
-         lemonfiber seed hands it to the connections its asks make.",
-        plain(&grant.of)
-    ));
+    lines.spaced(match grant.of.as_deref() {
+        Some(of) => format!(
+            "{plugin} is granted {credential}, {}'s: it crosses to {plugin}, and the next \
+             lemonfiber seed hands it to the connections its asks make.",
+            plain(of)
+        ),
+        None => format!(
+            "{plugin} is granted {credential}, yours: the next lemonfiber seed hands it to \
+             {plugin}'s {}.",
+            plain(&grant.serves)
+        ),
+    });
     match &given.unrestarted {
         Some(why) => lines.put(format!(
             "  Its services did not restart: {}; lemonfiber restart finishes it.",
@@ -213,11 +232,18 @@ fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
         format!("restart {}", revoked.restarts.join(", "))
     };
     if !revoked.ended {
-        lines.spaced(format!(
-            "Revoking {plugin}'s grant of {credential}, for {}, would write it out of \
-             {plugin}'s secrets file and {restarts}.",
-            plain(&grant.serves)
-        ));
+        lines.spaced(match grant.of {
+            Some(_) => format!(
+                "Revoking {plugin}'s grant of {credential}, for {}, would write it out of \
+                 {plugin}'s secrets file and {restarts}.",
+                plain(&grant.serves)
+            ),
+            None => format!(
+                "Revoking {plugin}'s grant of {credential}, yours, for {}, would stop lemonfiber \
+                 handing it to {plugin}.",
+                plain(&grant.serves)
+            ),
+        });
         lines.spaced(if rehearsed {
             "Nothing was written, because this was a rehearsal. To revoke it, run the same \
              command again without --dry-run, answering this offer by name:"

@@ -8,7 +8,7 @@ use crate::plugin::Grant;
 fn a_grant(credential: &str, of: &str, asks: Option<&str>, at: Option<u64>) -> Grant {
     Grant {
         credential: credential.to_owned(),
-        of: of.to_owned(),
+        owner: crate::plugin::Owner::Service(of.to_owned()),
         serves: "library.curate".to_owned(),
         asks: asks.map(str::to_owned),
         at: at.map(Instant::from_seconds),
@@ -159,7 +159,7 @@ fn holding(of: &[&str]) -> Vec<crate::plugin::Installed> {
     reader.granted = of
         .iter()
         .map(|service| Grant {
-            of: (*service).to_owned(),
+            owner: crate::plugin::Owner::Service((*service).to_owned()),
             ..crate::test_support::a_grant()
         })
         .collect();
@@ -184,7 +184,7 @@ fn a_grant_lapses_where_its_service_is_gone() {
         vec![(
             "reader".to_owned(),
             Grant {
-                of: "gone".to_owned(),
+                owner: crate::plugin::Owner::Service("gone".to_owned()),
                 ..crate::test_support::a_grant()
             }
         )]
@@ -242,7 +242,7 @@ fn a_grant_lapsed_before_an_act_ends_though_the_act_brings_its_service_back() {
     let mut reader = crate::test_support::a_crossing_reader();
     reader.granted = vec![Grant {
         credential: credential.unwrap_or_default(),
-        of: "kept".to_owned(),
+        owner: crate::plugin::Owner::Service("kept".to_owned()),
         ..crate::test_support::a_grant()
     }];
     let before = vec![reader.clone()];
@@ -351,10 +351,86 @@ fn what_an_ask_would_carry_is_asked_for_by_the_service_that_asks() {
         asked(&ctx, &stack, &[kept], &comics, &[]),
         vec![Grant {
             credential: credential.unwrap_or_default(),
-            of: "kept".to_owned(),
+            owner: crate::plugin::Owner::Service("kept".to_owned()),
             serves: "library.curate".to_owned(),
             asks: Some("finder".to_owned()),
             at: None,
         }]
     );
+}
+
+/// The operator's Usenet login granted to the Usenet client's plugin, approved at `at`.
+fn the_login_granted(at: Option<u64>) -> Grant {
+    Grant {
+        credential: crate::config::PROVIDER_PASS_KEY.to_owned(),
+        owner: crate::plugin::Owner::Operator,
+        serves: lemonfiber_contract::capabilities::download::usenet::CAPABILITY.to_owned(),
+        asks: Some(crate::test_support::usenet::PLUGIN.to_owned()),
+        at: at.map(Instant::from_seconds),
+    }
+}
+
+/// **A third-party Usenet client asks for the operator's login by name.** Installing a
+/// plugin whose service would fill `download.usenet` names `USENET_PASS@<plugin>` as the
+/// operator's own, for the client it would be handed to, whether or not a login is held;
+/// the same plugin trusted as first-party asks nothing.
+#[test]
+fn a_third_party_usenet_client_asks_for_the_operators_login() {
+    let (Ok(stack), Some(client)) = (
+        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK),
+        crate::test_support::usenet::moved(),
+    ) else {
+        return;
+    };
+    let ctx = crate::test_support::a_context().build();
+
+    let asking = asked(&ctx, &stack, &[], &client, &[]);
+
+    assert!(asking.contains(&the_login_granted(None)), "{asking:?}");
+    assert_eq!(
+        the_login_granted(None).approval(crate::test_support::usenet::PLUGIN),
+        "USENET_PASS@sabnzbd"
+    );
+    assert!(asked(
+        &ctx,
+        &stack,
+        &[],
+        &client,
+        crate::plugin::first_party::EMBEDDED
+    )
+    .is_empty());
+}
+
+/// **An operator's grant ends once its plugin fills nothing it is handed for.** The
+/// login granted to the Usenet client's plugin holds while that plugin's client fills
+/// `download.usenet`, and lapses on a plugin with no Usenet client.
+#[test]
+fn an_operators_grant_lapses_once_its_plugin_fills_nothing_it_is_handed_for() {
+    let (Ok(stack), Some(mut client)) = (
+        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK),
+        crate::test_support::usenet::moved(),
+    ) else {
+        return;
+    };
+    let chosen = crate::wiring::Chosen::default();
+    let ctx = crate::test_support::a_context().build();
+    client.granted = vec![the_login_granted(Some(1))];
+    let mut reader = crate::test_support::a_crossing_reader();
+    reader.granted = vec![the_login_granted(Some(1))];
+
+    assert!(lapsing(&ctx, &stack, &[client], &chosen).is_empty());
+    assert_eq!(
+        lapsing(&ctx, &stack, &[reader], &chosen),
+        vec![("reader".to_owned(), the_login_granted(Some(1)))]
+    );
+}
+
+/// **An update keeps an operator's grant it still covers.** The login granted before is
+/// kept as it was approved, not named again.
+#[test]
+fn an_update_keeps_the_operators_grant_it_still_covers() {
+    let (named, kept) = renamed(vec![the_login_granted(None)], &[the_login_granted(Some(4))]);
+
+    assert!(named.is_empty(), "{named:?}");
+    assert_eq!(kept, vec![the_login_granted(Some(4))]);
 }

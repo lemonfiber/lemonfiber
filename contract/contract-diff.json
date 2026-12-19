@@ -66,6 +66,7 @@
       "FilterRead",
       "FormatContribution",
       "GrabCap",
+      "GrantOwner",
       "HeldBecause",
       "HeldMatch",
       "HistoryState",

@@ -352,7 +352,7 @@ async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
 }
 
 #[tokio::test]
-async fn a_third_party_usenet_client_is_refused_the_login() {
+async fn an_unapproved_third_party_usenet_client_is_not_granted_the_login_with_the_cure() {
     let ctx = a_stack("stranger");
     holding_the_login(&ctx);
     usenet::moved_in(&ctx);
@@ -360,7 +360,9 @@ async fn a_third_party_usenet_client_is_refused_the_login() {
     let wirings = seed_provider(&ctx, &shipped(&ctx, &[]), &mut Baseline::new()).await;
 
     assert!(
-        matches!(wirings.first().map(|one| &one.state), Some(State::Refused { reason }) if reason.contains("third-party plugin")),
+        matches!(wirings.first().map(|one| &one.state), Some(State::NotGranted { credential, cure })
+            if credential == "USENET_PASS"
+                && cure == "lemonfiber credentials grant sabnzbd USENET_PASS"),
         "{wirings:?}"
     );
 }
