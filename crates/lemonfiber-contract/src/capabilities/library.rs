@@ -186,7 +186,7 @@ fn client() -> DownloadClient {
             field: FIELD.to_owned(),
             value: NAMED.to_owned(),
         },
-        completed: None,
+        completed: Some(format!("{CLIENT_FINISHED}/{NAMED}")),
     }
 }
 

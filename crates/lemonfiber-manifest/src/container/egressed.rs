@@ -123,7 +123,8 @@ const SPECIAL_USE: [&str; 11] = [
 ];
 
 /// The special-use name `host` is or is under, where it is either.
-fn special_use(host: &str) -> Option<&'static str> {
+#[must_use]
+pub fn special_use(host: &str) -> Option<&'static str> {
     SPECIAL_USE.into_iter().find(|name| {
         host.strip_suffix(name)
             .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))

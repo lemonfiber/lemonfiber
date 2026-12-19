@@ -11252,6 +11252,13 @@
       "MetricsDashboardStanding": {
         "description": "One dashboard generated from the stack, as it stands.",
         "properties": {
+          "address": {
+            "description": "Where the web surface draws it, opened as it is: the address pairing material\ncarries, then `/metrics/<name>`. Absent where the surface has not been served\nencrypted on the household network.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "drifted": {
             "description": "Whether its file was changed by hand, or is gone, since it was last written.",
             "type": "boolean"
@@ -11414,6 +11421,13 @@
               "$ref": "#/components/schemas/MetricsTarget"
             },
             "type": "array"
+          },
+          "unaddressed": {
+            "description": "Why no dashboard carries an address, and how to serve the web surface so each does.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -42562,7 +42576,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/kind-metrics"
+                  "$ref": "#/components/schemas/kind-metrics-dashboard"
                 }
               }
             },

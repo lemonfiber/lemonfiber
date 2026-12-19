@@ -6,8 +6,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 
 use super::{
-    answers_to, comparable, encrypted, no_address, no_certificate, not_served, nowhere, paired,
-    served, unnamed, Material,
+    answers_to, comparable, encrypted, network_address, no_address, no_certificate, not_served,
+    nowhere, paired, served, unnamed, Material,
 };
 use crate::app::Ctx;
 use crate::certificate;
@@ -373,4 +373,34 @@ async fn reaching_a_machine_keeping_nowhere_says_how_to_serve_it() {
     let reaching = super::reaching(&machine(None, Some("den"), None)).await;
     assert!(reaching.address.is_none() && reaching.pin.is_none());
     assert!(reaching.caution.is_some());
+}
+
+/// The network address is the one pairing names, and nothing where the surface was not
+/// served encrypted on the network or there is nowhere to keep what was served.
+#[tokio::test]
+async fn the_network_address_is_the_one_pairing_names() {
+    let at = served_from("companion-network-address", 8443);
+    assert_eq!(
+        network_address(&machine(Some(at.to_path_buf()), Some("den"), None))
+            .await
+            .as_deref(),
+        Some("https://den.local:8443")
+    );
+    let plain = Scratch::new("companion-network-plain");
+    let _ = served::record(
+        &plain,
+        served::Served {
+            port: 8080,
+            encrypted: false,
+            network: true,
+        },
+    );
+    assert_eq!(
+        network_address(&machine(Some(plain.to_path_buf()), Some("den"), None)).await,
+        None
+    );
+    assert_eq!(
+        network_address(&machine(None, Some("den"), None)).await,
+        None
+    );
 }

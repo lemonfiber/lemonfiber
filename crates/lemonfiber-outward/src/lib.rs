@@ -17,6 +17,10 @@
 //! reads it as an address too, and a spelling this did not recognise would pass as a
 //! name.
 //!
+//! A caller with no way to ask a resolver, an adapter held inside the stack, reads what a
+//! name alone tells with [`local`] and leaves what it stands for to the fence its
+//! upstream runs inside.
+//!
 //! [`resolve::Lookup`] is the operating system's resolver, for a caller with nothing
 //! standing in for it.
 
@@ -24,6 +28,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use url::Url;
 
+use lemonfiber_manifest::container::egressed::special_use;
 use lemonfiber_ports::http::Request;
 use lemonfiber_ports::resolve::Resolver;
 
@@ -76,6 +81,28 @@ pub async fn outward(
         Some(address) => Err(Inward::Internal(*address)),
         None => Ok(addresses),
     }
+}
+
+/// Why a name stands for nowhere out on the internet, read from the name alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Local {
+    /// The name is one label, which only this machine's own networks answer.
+    Unqualified,
+    /// The name is this special-use name or under it, which names nothing outside the
+    /// machine.
+    SpecialUse(&'static str),
+}
+
+/// Why `host`, a name, stands for nowhere out on the internet, where it does: told from
+/// the name alone, in any case and with or without the dot that ends it, and no resolver
+/// asked.
+#[must_use]
+pub fn local(host: &str) -> Option<Local> {
+    let name = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+    if !name.contains('.') {
+        return Some(Local::Unqualified);
+    }
+    special_use(&name).map(Local::SpecialUse)
 }
 
 /// The request, held to the addresses its host was just checked against.

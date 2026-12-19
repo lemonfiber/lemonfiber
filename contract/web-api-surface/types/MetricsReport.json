@@ -59,6 +59,12 @@
         "array[ref:MetricsTarget]"
       ],
       "required": true
+    },
+    "unaddressed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

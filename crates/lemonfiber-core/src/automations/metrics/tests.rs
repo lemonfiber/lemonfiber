@@ -9,7 +9,10 @@ use lemonfiber_manifest::container::Metrics;
 use lemonfiber_metrics::labels::Labels;
 
 use super::targets::{derived, Target, Targets};
-use super::{answered, latest, scraping, standing, state, store, woken, MetricsAction, WAKE};
+use super::{
+    answered, drawn_at, latest, scraping, standing, state, store, woken, MetricsAction,
+    UNADDRESSED, WAKE,
+};
 use crate::app::{Ctx, Outcome};
 use crate::instant::{Instant, DAY};
 use crate::model::{MetricsReport, MetricsState, MetricsTarget, TargetState};
@@ -195,6 +198,8 @@ async fn a_wake_scrapes_each_target_and_the_read_names_each_up_down_or_unmonitor
         .unwrap_or_else(|| unreachable!());
     assert_eq!(report.state, MetricsState::Partial);
     assert!(!report.hosted);
+    assert_eq!(report.unaddressed.as_deref(), Some(UNADDRESSED));
+    assert!(report.dashboards.iter().all(|one| one.address.is_none()));
     assert_eq!(report.keep_days, 30);
     assert!(report.bytes > 0);
     assert_eq!(report.projected_bytes, report.bytes * 30);
@@ -485,4 +490,20 @@ fn a_moment_before_the_epoch_is_a_negative_count_of_milliseconds() {
         super::milliseconds(std::time::UNIX_EPOCH + std::time::Duration::from_millis(7)),
         7
     );
+}
+
+/// A dashboard is drawn under the address the surface was served at encrypted on the
+/// network, its name one path segment, and has no address where the surface has none.
+#[test]
+fn a_dashboard_is_drawn_at_metrics_and_its_name_under_the_network_address() {
+    assert_eq!(
+        drawn_at(Some("https://den.local:8443"), "stack").as_deref(),
+        Some("https://den.local:8443/metrics/stack")
+    );
+    assert_eq!(
+        drawn_at(Some("https://den.local:8443/"), "a b/c").as_deref(),
+        Some("https://den.local:8443/metrics/a%20b%2Fc")
+    );
+    assert_eq!(drawn_at(None, "stack"), None);
+    assert_eq!(drawn_at(Some("not an address"), "stack"), None);
 }
