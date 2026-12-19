@@ -33,6 +33,9 @@ pub struct MetricsReport {
     pub projected_bytes: u64,
     /// Whether this was a rehearsal: a scrape asked for scrapes nothing.
     pub rehearsed: bool,
+    /// Why no dashboard carries an address, and how to serve the web surface so each does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unaddressed: Option<String>,
 }
 
 /// Where the metrics pipeline stands.
@@ -95,6 +98,11 @@ pub struct MetricsDashboardStanding {
     pub empty: Vec<String>,
     /// Whether its file was changed by hand, or is gone, since it was last written.
     pub drifted: bool,
+    /// Where the web surface draws it, opened as it is: the address pairing material
+    /// carries, then `/metrics/<name>`. Absent where the surface has not been served
+    /// encrypted on the household network.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
 }
 
 /// The renderer settled in the stack.

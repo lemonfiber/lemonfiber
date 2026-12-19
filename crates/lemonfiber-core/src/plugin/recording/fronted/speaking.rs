@@ -1,7 +1,7 @@
 //! What an adapter is asked: every contract it speaks in the order its cases are asked,
 //! and what names each case and where its recording sits.
 
-use lemonfiber_contract::conformance::{cases, filed, Placeholder};
+use lemonfiber_contract::conformance::{cases, declared_at, filed, Placeholder};
 use serde_json::Value;
 
 use crate::plugin::conforming::RECORDINGS;
@@ -33,8 +33,9 @@ pub(in crate::plugin::recording) fn fixtures(
         .collect()
 }
 
-/// Every contract `adapter` speaks, in the order it lists them, except that each comes
-/// after every contract whose answers its cases' placeholders read.
+/// Every contract `adapter` speaks, each as the minor it declares is asked it, in the order
+/// it lists them, except that each comes after every contract whose answers its cases'
+/// placeholders read.
 pub(super) fn contracts(
     adapter: &lemonfiber_plugin::Service,
 ) -> Vec<(String, lemonfiber_contract::Capability)> {
@@ -50,7 +51,7 @@ pub(super) fn contracts(
                 .map(|one| {
                     (
                         lemonfiber_contract::spoken(one.name, one.major),
-                        one.clone(),
+                        declared_at(one, named.minor),
                     )
                 })
         })

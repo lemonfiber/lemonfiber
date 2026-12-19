@@ -21,6 +21,7 @@ mod declare;
 pub mod documents;
 pub mod instants;
 pub mod released;
+mod schema;
 
 use std::future::Future;
 use std::pin::Pin;

@@ -37,6 +37,9 @@ pub(super) fn metrics(report: &MetricsReport) -> Lines {
     for dashboard in &report.dashboards {
         drawn(&mut lines, dashboard);
     }
+    if let Some(why) = &report.unaddressed {
+        lines.put(format!("  {why}"));
+    }
     rendered(&mut lines, report.renderer.as_ref());
     lines.put(format!(
         "The store holds {}, and {} over the {} days kept at the last seven days' rate.",
@@ -84,8 +87,8 @@ fn said(lines: &mut Lines, target: &MetricsTarget) {
     }
 }
 
-/// One dashboard's line, each panel that draws nothing, and what to do where it was changed
-/// by hand.
+/// One dashboard's line, each panel that draws nothing, what to do where it was changed by
+/// hand, and where another device opens it.
 fn drawn(lines: &mut Lines, dashboard: &MetricsDashboardStanding) {
     lines.put(format!(
         "  dashboard {}: {}",
@@ -101,6 +104,9 @@ fn drawn(lines: &mut Lines, dashboard: &MetricsDashboardStanding) {
         lines.put(
             "    changed by hand, and kept as it is: `lemonfiber metrics regenerate` writes it again",
         );
+    }
+    if let Some(address) = &dashboard.address {
+        lines.put(format!("    opens at {address}"));
     }
 }
 
