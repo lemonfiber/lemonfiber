@@ -9,10 +9,16 @@
         "service": "bindery"
       },
       {
+        "service": "gluetun"
+      },
+      {
         "service": "lidarr"
       },
       {
         "service": "prowlarr"
+      },
+      {
+        "service": "qbittorrent"
       },
       {
         "service": "radarr"
