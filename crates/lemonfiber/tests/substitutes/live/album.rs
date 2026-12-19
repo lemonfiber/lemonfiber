@@ -6,6 +6,7 @@ use super::news::Posted;
 
 /// One track: its title, its MusicBrainz recording and release-track ids, and its length
 /// in milliseconds.
+#[derive(Debug)]
 pub struct Track {
     title: &'static str,
     recording: &'static str,
@@ -14,6 +15,7 @@ pub struct Track {
 }
 
 /// One MusicBrainz release, and its tracks in order.
+#[derive(Debug)]
 pub struct Album {
     /// The artist, as MusicBrainz credits it.
     artist: &'static str,
