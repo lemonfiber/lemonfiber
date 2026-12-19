@@ -82,6 +82,7 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         listens: port,
         shares_config: None,
         rehearsal: None,
+        joins: Vec::new(),
         rebuilt: Vec::new(),
     }
 }

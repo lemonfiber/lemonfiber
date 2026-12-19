@@ -729,6 +729,7 @@ fn sequence(entry: &Yaml, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+mod awaiting;
 mod egressed;
 mod exporting;
 mod fenced;
@@ -736,6 +737,7 @@ mod fronted;
 mod fronting;
 mod inside;
 mod inward;
+mod joined;
 mod narrowed;
 mod pass;
 mod proxied;

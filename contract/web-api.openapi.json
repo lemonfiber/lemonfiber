@@ -21143,6 +21143,13 @@
             "description": "Its environment.",
             "type": "object"
           },
+          "joins": {
+            "description": "The other services of its plugin it shares the plugin's one network with.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "mem_limit_mib": {
             "description": "Its memory ceiling.",
             "format": "uint32",
@@ -21469,6 +21476,13 @@
           "secret": {
             "description": "The declared secret's name.",
             "type": "string"
+          },
+          "within": {
+            "description": "The URL the secret is written into, at the one `{secret}` in its user or password,\nwhere the service reads it only inside a URL.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

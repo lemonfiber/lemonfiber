@@ -15,7 +15,7 @@ use crate::ports::serving::{Serve, Served};
 /// whatever the upstream reaches.
 pub(super) fn rehearsal(
     adapter: Fronting<'_>,
-    prepared: &Prepared,
+    prepared: &Prepared<'_>,
     reaching: &[String],
 ) -> Option<Serve> {
     let (_, sibling) = adapter.rehearsal?;

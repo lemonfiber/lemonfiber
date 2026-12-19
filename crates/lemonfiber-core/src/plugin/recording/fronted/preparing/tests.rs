@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::Chance;
 use super::super::filling::handed_over;
 use std::collections::BTreeMap;
 
-use super::{environment, handed, written, Minting, StandIns};
+use super::{environment, handed, written, Copies, Minting, StandIns};
 use crate::plugin::program::{Starting, Throwaway};
 
 /// An adapter handing `api_key` the plugin's `upstream-key`, and `other` its `other-key`.
@@ -54,7 +54,7 @@ fn the_adapter_is_handed_the_value_its_upstream_was_seeded_with_or_one_minted_an
     let (Some(copy), Some(held)) = (copy, held) else {
         return;
     };
-    let mut secrets = written(&copy, Some(&held), &StandIns::default());
+    let mut secrets = written(&copy, Some(&held), &Copies::default(), &StandIns::default());
     assert_eq!(
         secrets.clone().into_iter().collect::<Vec<_>>(),
         vec![(
@@ -121,6 +121,7 @@ fn keyed_by_environment() -> crate::plugin::Placed {
             "API_KEY".to_owned(),
             Value::Secret(SecretOf {
                 secret: "upstream-key".to_owned(),
+                within: None,
             }),
         ),
         (

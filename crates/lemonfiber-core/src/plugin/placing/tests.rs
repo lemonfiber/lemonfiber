@@ -288,6 +288,7 @@ fn a_service_naming_a_secret_has_its_file_written_before_the_document_naming_it(
             lemonfiber_manifest::container::Value::Secret(
                 lemonfiber_manifest::container::SecretOf {
                     secret: "key".to_owned(),
+                    within: None,
                 },
             ),
         );

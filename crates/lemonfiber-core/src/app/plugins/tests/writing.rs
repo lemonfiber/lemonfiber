@@ -404,6 +404,7 @@ fn a_secrets_file_is_written_owner_only_and_refused_where_the_store_does_not_rea
         lands: Lands::Secrets(vec![Variable {
             name: "KEY".to_owned(),
             holding: Holding::Store("komga:key".to_owned()),
+            within: None,
         }]),
     }];
     assert!(

@@ -12,6 +12,7 @@ pub(crate) fn a_crossing_reader() -> crate::plugin::Installed {
             lemonfiber_manifest::container::Value::Secret(
                 lemonfiber_manifest::container::SecretOf {
                     secret: "sonarr-key".to_owned(),
+                    within: None,
                 },
             ),
         );
@@ -90,6 +91,7 @@ why = "w"
             lemonfiber_manifest::container::Value::Secret(
                 lemonfiber_manifest::container::SecretOf {
                     secret: secret.to_owned(),
+                    within: None,
                 },
             ),
         );

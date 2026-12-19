@@ -9,13 +9,16 @@ use lemonfiber_manifest::container::Secret;
 
 use lemonfiber_contract::adapter::KEY_FILE;
 
+use super::super::joined::{Copies, Sibling, JOINED};
 use super::super::left;
 use super::super::minted::{environment, known, valued, Minting};
 use super::super::stood_in::{StandIns, STAND_INS};
+use super::serving::owned_by;
 use super::{refused, Faulted, Fronting, Placed, Recorder, Starting, Throwaway};
+use crate::ports::serving::Serve;
 
-/// What both containers are given before either starts.
-pub(super) struct Prepared {
+/// What both containers and each joined sibling are given before any starts.
+pub(super) struct Prepared<'a> {
     /// The throwaway copy of the upstream's starting files.
     pub(super) copy: Throwaway,
     /// Its throwaway library, where it takes one.
@@ -36,18 +39,25 @@ pub(super) struct Prepared {
     /// Where the upstream's container holds the throwaway internal certificate, and its
     /// SHA-256, where the adapter speaks the contract that hands it one.
     pub(super) certificate: Option<(String, String)>,
+    /// The throwaway copy of each joined sibling's starting files.
+    _siblings: Copies<'a>,
+    /// Each joined sibling's container, its secrets the values every other container of
+    /// the run is given.
+    pub(super) siblings: Vec<(Sibling<'a>, Serve)>,
 }
 
-/// Each secret either copy's files name, with the value written for it, then each stand-in
+/// Each secret any copy's files name, with the value written for it, then each stand-in
 /// nothing wrote.
 fn written(
     copy: &Throwaway,
     held: Option<&Throwaway>,
+    siblings: &Copies<'_>,
     stand_ins: &StandIns,
 ) -> BTreeMap<String, String> {
     known(
         held.into_iter()
             .flat_map(Throwaway::written)
+            .chain(siblings.written())
             .chain(copy.written()),
         stand_ins,
     )
@@ -70,20 +80,51 @@ fn handed(
     Ok(handed)
 }
 
-impl Prepared {
+/// The rehearsal's copy of its starting files, beside the upstream's, where the adapter
+/// runs apart and names a rehearsal.
+fn rehearsing(
+    recorder: Recorder<'_>,
+    root: &Path,
+    adapter: Fronting<'_>,
+    apart: bool,
+    copy: &Throwaway,
+) -> Result<Option<Throwaway>, Faulted> {
+    adapter
+        .rehearsal
+        .filter(|_| apart)
+        .map(|(_, sibling)| {
+            Throwaway::alongside(
+                Starting {
+                    root,
+                    service: &sibling.service,
+                },
+                recorder.random,
+                copy,
+            )
+            .and_then(|rehearsing| {
+                super::super::served::mountable(sibling, &rehearsing).map(|()| rehearsing)
+            })
+        })
+        .transpose()
+        .map_err(refused("rehearsal's starting files"))
+}
+
+impl<'a> Prepared<'a> {
     /// The copy that holds the adapter's key: its own, or its upstream's where it is its
     /// own upstream.
     pub(super) fn held(&self) -> &Throwaway {
         self.apart.as_ref().unwrap_or(&self.copy)
     }
 
-    /// Both copies and the adapter's key, or why one could not be made.
+    /// Both copies, each joined sibling's and the adapter's key, or why one could not be
+    /// made.
     pub(super) fn of(
         recorder: Recorder<'_>,
         root: &Path,
         upstream: &Placed,
         adapter: Fronting<'_>,
         declared: &[Secret],
+        siblings: &[Sibling<'a>],
     ) -> Result<Self, Faulted> {
         let mut stand_ins = StandIns::of(declared, recorder.random).map_err(refused(STAND_INS))?;
         let stood = stand_ins
@@ -122,24 +163,8 @@ impl Prepared {
             })
             .transpose()
             .map_err(refused("adapter's starting files"))?;
-        let rehearsal = adapter
-            .rehearsal
-            .filter(|_| apart.is_some())
-            .map(|(_, sibling)| {
-                Throwaway::alongside(
-                    Starting {
-                        root,
-                        service: &sibling.service,
-                    },
-                    recorder.random,
-                    &copy,
-                )
-                .and_then(|rehearsing| {
-                    super::super::served::mountable(sibling, &rehearsing).map(|()| rehearsing)
-                })
-            })
-            .transpose()
-            .map_err(refused("rehearsal's starting files"))?;
+        let rehearsal = rehearsing(recorder, root, adapter, apart.is_some(), &copy)?;
+        let joined = Copies::of(siblings, root, recorder.random).map_err(refused(JOINED))?;
         let held = apart.as_ref().unwrap_or(&copy);
         if let Some(apart) = &apart {
             super::super::served::mountable(adapter.placed, apart)
@@ -159,12 +184,22 @@ impl Prepared {
                     .flat_map(Throwaway::made)
                     .map(str::to_owned),
             )
+            .chain(joined.made().map(str::to_owned))
             .chain(stand_ins.made.iter().cloned())
             .chain(fingerprint)
             .chain(internal.as_ref().map(|(_, pinned)| pinned.clone()))
             .collect();
-        let mut secrets = written(&copy, apart.as_ref(), &stand_ins);
+        let mut secrets = written(&copy, apart.as_ref(), &joined, &stand_ins);
         let minting = Minting::at(root, recorder.random);
+        let siblings = joined
+            .serves(
+                &minting,
+                &mut secrets,
+                &mut stand_ins,
+                &owned_by(held),
+                &mut made,
+            )
+            .map_err(refused(JOINED))?;
         let mut env = environment(&minting, &mut secrets, upstream, &mut made)
             .map_err(refused("upstream's environment"))?;
         env.extend(stood);
@@ -183,6 +218,8 @@ impl Prepared {
             made,
             env,
             certificate: internal,
+            _siblings: joined,
+            siblings,
         })
     }
 }
