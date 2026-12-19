@@ -219,6 +219,7 @@ fn each_variable_is_written_as_its_kind_and_none_is_substituted() {
                 was: None,
                 needs: lemonfiber_manifest::container::choices::Needs::new(),
                 one_of: None,
+                description: None,
             }),
         ),
         (
@@ -230,6 +231,7 @@ fn each_variable_is_written_as_its_kind_and_none_is_substituted() {
                 was: None,
                 needs: lemonfiber_manifest::container::choices::Needs::new(),
                 one_of: None,
+                description: None,
             }),
         ),
         ("INDEXER".to_owned(), url("indexer.search")),
@@ -521,6 +523,7 @@ fn naming_a_secret() -> Placed {
                     was: None,
                     needs: lemonfiber_manifest::container::choices::Needs::new(),
                     one_of: None,
+                    description: None,
                 }),
             ),
             (

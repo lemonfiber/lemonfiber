@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "description": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "needs": {
+      "type": [
+        "object{array[ref:ServiceConstant]}"
+      ],
+      "required": false
+    },
+    "value": {
+      "type": [
+        "ref:ServiceConstant"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

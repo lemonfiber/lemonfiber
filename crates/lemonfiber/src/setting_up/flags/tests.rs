@@ -364,12 +364,15 @@ fn the_guards_questions_are_answered_from_the_vpn_flags_alone() {
             setting: "guard:vpn-type",
             offered: Vec::new(),
             default: None,
+            description: None,
+            meanings: Vec::new(),
         }),
         Some("openvpn".to_owned())
     );
     assert_eq!(
         asked(&Asking::Value {
-            setting: "guard:account"
+            setting: "guard:account",
+            description: None,
         }),
         None
     );
