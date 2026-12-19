@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::container::{choices, earlier};
+use crate::container::{choices, earlier, within};
 use crate::{Date, Manifest, Protocol, Service};
 
 mod proxied;
@@ -258,6 +258,7 @@ fn check_services(
     found.extend(
         choices::broken(&readings)
             .into_iter()
+            .chain(within::broken(&readings))
             .map(|(location, message)| Violation { location, message }),
     );
 }

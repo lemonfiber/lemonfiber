@@ -48,6 +48,7 @@ fn reading(mut installed: Installed, id: &str, of: &str) -> Installed {
             lemonfiber_manifest::container::Value::Secret(
                 lemonfiber_manifest::container::SecretOf {
                     secret: id.to_owned(),
+                    within: None,
                 },
             ),
         );
@@ -195,6 +196,7 @@ fn a_stack_service_reading_a_key_is_said_and_one_of_nothing_here_is_not() {
                         lemonfiber_manifest::container::Value::Secret(
                             lemonfiber_manifest::container::SecretOf {
                                 secret: id.to_owned(),
+                                within: None,
                             },
                         ),
                     );
