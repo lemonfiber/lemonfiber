@@ -156,6 +156,7 @@ fn a_refusal_names_the_question_or_the_address_and_a_documentation_address_is_no
         "198.51.100.200 443",
         "203.0.113.9 80",
         "2001:db8::5 443",
+        "3fff::1 443",
     ] {
         assert_eq!(
             refused(&format!("fence: refused connection {documented}")),

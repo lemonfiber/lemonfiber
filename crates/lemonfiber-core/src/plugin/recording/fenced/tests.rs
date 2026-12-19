@@ -8,9 +8,10 @@ use lemonfiber_fixtures::support::FixedRandom;
 use super::super::tests::asking::{answering, sonarr, source, SERVED};
 use super::super::tests::FENCE_IMAGE;
 use super::super::{record, Failed, Recorded, Recorder, Took};
+use super::Fences;
 use crate::ports::http::Http;
 use crate::ports::program::{Program, Unran};
-use crate::ports::serving::{Network, Standing};
+use crate::ports::serving::{Network, Serve, Served, Standing};
 
 /// The answers every test's service gives.
 const WANTED: &str = "{\"page\": 1, \"records\": [], \"totalRecords\": 0}";
@@ -322,6 +323,89 @@ async fn a_network_the_engine_will_not_make_or_describe_serves_nothing() {
     );
     assert_eq!(unread.networks_removed().len(), 1);
     assert!(unread.fences().is_empty());
+}
+
+/// A service for `alias` listening on 8989, inside another's network namespace where
+/// `inside`.
+fn serve(alias: &str, inside: bool) -> Serve {
+    Serve {
+        reaching: Vec::new(),
+        holds: Vec::new(),
+        inside,
+        dns_search: Vec::new(),
+        image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
+        env: Vec::new(),
+        command: Vec::new(),
+        user: None,
+        security_opt: Vec::new(),
+        cap_drop: Vec::new(),
+        cap_add: Vec::new(),
+        pids_limit: 1024,
+        read_only: false,
+        memory: None,
+        binds: Vec::new(),
+        tmpfs: Vec::new(),
+        listens: (!inside).then_some(8989),
+        contract: None,
+        alias: alias.to_owned(),
+        devices: Vec::new(),
+    }
+}
+
+#[tokio::test]
+async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_have() {
+    let adapter = Served {
+        container: "adapter".to_owned(),
+        network: "lemonfiber-record-1-1-0".to_owned(),
+        hostname: "adapter".to_owned(),
+        addresses: Vec::new(),
+        machine: Vec::new(),
+        port: None,
+        contract: None,
+    };
+    let serving = sonarr().besides(Ok(adapter));
+    let program = Proving::fencing();
+    let http = answering(WANTED);
+    let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
+    let recorder = Recorder {
+        program: program.as_ref(),
+        serving: &serving,
+        transport: &shared,
+        random: &FixedRandom(Some(vec![7; 32])),
+        taking: &crate::plugin::Retaking::default(),
+        confined: &lemonfiber_adapters::Disk,
+        patience: std::time::Duration::from_secs(2),
+        fence: Some(FENCE_IMAGE),
+        pull: false,
+    };
+    let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[]).await;
+    assert!(fences.is_ok());
+    let Ok(fences) = fences else {
+        return;
+    };
+    let upstream = fences.started(&serve("sonarr", false), None).await;
+    assert!(upstream.is_ok(), "{upstream:?}");
+    let Ok(upstream) = upstream else {
+        return;
+    };
+    let inside = fences
+        .started(&serve("adapter", true), Some(&upstream))
+        .await;
+    assert_eq!(inside.map(|one| one.container), Ok("adapter".to_owned()));
+    assert_eq!(
+        serving.fences().len(),
+        1,
+        "the adapter runs inside sonarr's fence"
+    );
+
+    fences.removed(&upstream).await;
+    assert!(
+        serving.unfenced().is_empty(),
+        "the adapter still runs inside it"
+    );
+    fences.ended().await;
+    assert_eq!(serving.unfenced().len(), 1);
+    assert_eq!(serving.networks_removed().len(), 1);
 }
 
 #[test]

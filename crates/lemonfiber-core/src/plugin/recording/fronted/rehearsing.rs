@@ -3,7 +3,8 @@
 
 use super::super::addressed::Addressed;
 use super::super::fenced::Fences;
-use super::super::served::{healthy, inside, settled_as};
+use super::super::served::healthy;
+use super::super::settled::{inside, settled_as};
 use super::super::Recorder;
 use super::preparing::Prepared;
 use super::serving::operator;

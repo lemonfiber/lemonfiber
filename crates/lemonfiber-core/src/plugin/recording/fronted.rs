@@ -15,26 +15,23 @@ use lemonfiber_manifest::container::Secret;
 use lemonfiber_plugin::Health;
 use serde_json::Value;
 
-use super::addressed::Addressed;
 use super::asked::{answered, kept, Item, Service};
 use super::fenced::Fences;
-use super::joined;
 use super::scrubbed::Scrub;
-use super::served::{answering, healthy, LOG_LINES, WAITING};
+use super::served::{LOG_LINES, WAITING};
 use super::{Failed, Recorder};
-use crate::fence::Pass;
 use crate::plugin::conforming::ASKED_WITH;
-use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Starting, Throwaway};
 use crate::plugin::recorded::{Answer, Asked};
 use crate::ports::http::{Http, Method, Request, Response, JSON};
-use crate::ports::serving::{Serve, Served};
+use crate::ports::serving::Served;
 use filling::Filling;
 use preparing::Prepared;
-use rehearsing::{rehearsal, rehearsed, REHEARSAL};
+use rehearsing::rehearsal;
 use serving::{parties, serves};
 use speaking::{contracts, fixture, named};
+use started::{came_up, fenced, Reached};
 use tapped::Tapped;
 
 mod claiming;
@@ -46,6 +43,7 @@ mod rehearsing;
 mod replaying;
 mod serving;
 mod speaking;
+mod started;
 mod tapped;
 
 pub(in crate::plugin) use filling::handed_over;
@@ -203,64 +201,6 @@ pub(super) async fn answers(
     finished
 }
 
-/// The run's fences readied for each of `prepared`'s siblings, `serve`, its rehearsal and
-/// the adapter served apart from it, letting through to `passes`, and `serve` started
-/// inside its own after the siblings: the fences, `serve` and each sibling; or the fault
-/// and the last lines a sibling wrote, with every fence and the run's network removed.
-async fn fenced<'a>(
-    recorder: Recorder<'a>,
-    prepared: &Prepared<'_>,
-    (serve, rehearsal, apart): (&Serve, Option<&Serve>, Option<&Serve>),
-    passes: &[Pass],
-) -> Result<(Fences<'a>, Served, Vec<Served>), (Faulted, Vec<String>)> {
-    let names: Vec<&str> = prepared
-        .siblings
-        .iter()
-        .map(|(_, sibling)| sibling)
-        .chain([serve])
-        .chain(rehearsal)
-        .chain(apart)
-        .map(|one| one.alias.as_str())
-        .collect();
-    let fences = Fences::readied(recorder, &names, passes)
-        .await
-        .map_err(|(step, why)| (Faulted::new(step, why, Vec::new()), Vec::new()))?;
-    match joined::started_after(recorder, &fences, &prepared.siblings, serve, &prepared.made).await
-    {
-        Ok((served, joined)) => Ok((fences, served, joined)),
-        Err(unstarted) => {
-            fences.ended().await;
-            Err((
-                Faulted::new(unstarted.step, unstarted.why, Vec::new()),
-                unstarted.log,
-            ))
-        }
-    }
-}
-
-/// The adapter's rehearsal sibling started beside `served` from `rehearsal`, and the
-/// container the adapter answers in: `served` itself, or `apart` started beside it where
-/// the adapter is served apart from its upstream; the step and why where either did not
-/// come up.
-async fn came_up(
-    recorder: Recorder<'_>,
-    fences: &Fences<'_>,
-    adapter: Fronting<'_>,
-    (rehearsal, apart): (Option<&Serve>, Option<&Serve>),
-    served: &Served,
-) -> (Option<Served>, Result<Served, (&'static str, String)>) {
-    let (sibling, unrehearsed) = rehearsed(recorder, fences, adapter, rehearsal, served).await;
-    let beside = match (unrehearsed, apart) {
-        (Some(why), _) => Err((REHEARSAL, why)),
-        (None, None) => Ok(served.clone()),
-        (None, Some(apart)) => fences
-            .started(apart, Some(served))
-            .await
-            .map_err(|why| (ADAPTER, why)),
-    };
-    (sibling, beside)
-}
-
 /// What starting the adapter and its rehearsal is called where a fence refused something
 /// meanwhile.
 const STARTING: &str = "starting the adapter";
@@ -270,9 +210,6 @@ const FIRST_RUN: &str = "first run";
 
 /// The step claiming the upstream through the adapter.
 const CLAIM: &str = "claim";
-
-/// The step starting the adapter's container.
-const ADAPTER: &str = "adapter's container";
 
 /// A step that failed, why, and every credential the run had made by then.
 struct Faulted {
@@ -294,18 +231,6 @@ impl Faulted {
 /// What turns why `step` failed into its fault, before anything was made.
 fn refused(step: &'static str) -> impl Fn(String) -> Faulted {
     move |why| Faulted::new(step, why, Vec::new())
-}
-
-/// Where the adapter is asked, and through what.
-struct Reached {
-    /// The adapter's address on the loopback interface.
-    base: String,
-    /// A transport to it.
-    adapter: Arc<dyn Http>,
-    /// It, asked over its contracts under the plugin's key.
-    asked: Contracted,
-    /// A transport to the upstream, addressed as the stack addresses it.
-    upstream: Arc<dyn Http>,
 }
 
 /// Everything asking the upstream and its adapter reaches them through.
@@ -430,49 +355,6 @@ impl Asking<'_> {
     /// The adapter at `base` through `http`, asked over its contracts under the plugin's key.
     fn contracted(&self, http: Arc<dyn Http>, base: &str) -> Contracted {
         Contracted::new(http, base, &self.adapter.placed.service, self.key)
-    }
-
-    /// The upstream healthy and the adapter ready, and where each is asked; or the step
-    /// that failed and why. An upstream that runs only at the times its schedule names is
-    /// not running, so its health is not waited on.
-    async fn ready(&self) -> Result<Reached, (&'static str, String)> {
-        let upstream = Addressed::to(
-            self.recorder.transport.opened(),
-            LOOPBACK,
-            super::served::inside(self.upstream),
-        );
-        let serving = self.recorder.serving;
-        if self.upstream.fields.schedule.is_none() {
-            healthy(
-                serving,
-                upstream.as_ref(),
-                self.health,
-                self.served,
-                self.recorder.patience,
-            )
-            .await
-            .map_err(|why| ("health", why))?;
-        }
-        let adapter = self.recorder.transport.opened();
-        let base = self
-            .fronting
-            .contract
-            .or(self.fronting.port)
-            .map(|port| format!("http://{LOOPBACK}:{port}"))
-            .ok_or((
-                "adapter's health",
-                "it publishes no port, so nothing can ask it".to_owned(),
-            ))?;
-        let asked = self.contracted(Arc::clone(&adapter), &base);
-        answering(serving, &asked, self.fronting, self.recorder.patience)
-            .await
-            .map_err(|why| ("adapter's health", why))?;
-        Ok(Reached {
-            base,
-            adapter,
-            asked,
-            upstream,
-        })
     }
 
     /// One case and what the adapter answered it: what the first run heard where it asked

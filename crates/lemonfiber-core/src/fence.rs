@@ -44,18 +44,6 @@ const REFUSED_QUESTION: &str = "fence: refused question ";
 /// What a reported refusal of a connection opens with, before its address and port.
 const REFUSED_CONNECTION: &str = "fence: refused connection ";
 
-/// Each range of addresses reserved for documentation, which reaches nothing anywhere, as
-/// its first address and how many leading bits name it.
-const DOCUMENTATION: [(IpAddr, u8); 4] = [
-    (IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 0)), 24),
-    (IpAddr::V4(std::net::Ipv4Addr::new(198, 51, 100, 0)), 24),
-    (IpAddr::V4(std::net::Ipv4Addr::new(203, 0, 113, 0)), 24),
-    (
-        IpAddr::V6(std::net::Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 0)),
-        32,
-    ),
-];
-
 /// One host a fence lets a new connection through to, named in its own hosts file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pass {
@@ -94,11 +82,9 @@ pub fn refused(line: &str) -> Option<&str> {
     }
     let rest = line.strip_prefix(REFUSED_CONNECTION)?;
     let address = rest.split(' ').next().unwrap_or(rest);
-    let documented = address.parse::<IpAddr>().is_ok_and(|one| {
-        DOCUMENTATION
-            .iter()
-            .any(|(first, prefix)| masked(one, *prefix) == Some(*first))
-    });
+    let documented = address
+        .parse::<IpAddr>()
+        .is_ok_and(lemonfiber_outward::documentation);
     (!documented).then_some(address)
 }
 

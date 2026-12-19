@@ -133,6 +133,24 @@ impl Serves {
         served.container.starts_with(FENCE)
     }
 
+    /// How `served` stands: a fence as its standings are given in turn, healthy once they
+    /// run out; any other container as every one stands.
+    fn standing_of(&self, served: &Served) -> Result<Standing, Unran> {
+        if Self::fenced(served) {
+            return in_turn(&self.fencing.standing).unwrap_or(Ok(Standing::Healthy));
+        }
+        self.standing.clone()
+    }
+
+    /// What `served`'s log reads: a fence's as its logs are given in turn, empty once they
+    /// run out; any other container's as every one's reads.
+    fn log_of(&self, served: &Served) -> String {
+        if Self::fenced(served) {
+            return in_turn(&self.fencing.log).unwrap_or_default();
+        }
+        self.log.clone()
+    }
+
     /// The fence for `serve` started on `network`, kept as asked.
     fn fence(&self, network: &Network, serve: &Serve) -> Served {
         let at = self
@@ -390,17 +408,11 @@ impl Serving for Serves {
     }
 
     async fn standing(&self, served: &Served) -> Result<Standing, Unran> {
-        if Self::fenced(served) {
-            return in_turn(&self.fencing.standing).unwrap_or(Ok(Standing::Healthy));
-        }
-        self.standing.clone()
+        self.standing_of(served)
     }
 
     async fn log(&self, served: &Served, _lines: usize) -> String {
-        if Self::fenced(served) {
-            return in_turn(&self.fencing.log).unwrap_or_default();
-        }
-        self.log.clone()
+        self.log_of(served)
     }
 
     async fn removed(&self, served: &Served) {

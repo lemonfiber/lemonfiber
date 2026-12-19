@@ -6,7 +6,7 @@ use std::path::Path;
 
 use lemonfiber_contract::conformance::filed;
 
-use super::super::served::settled_as;
+use super::super::settled::settled_as;
 use super::super::Recorder;
 use super::preparing::Prepared;
 use super::speaking::contracts;
