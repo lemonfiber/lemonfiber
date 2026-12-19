@@ -8,7 +8,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use lemonfiber_manifest::container::Network;
 
 use super::super::{generated, Project, Reading, UNFENCED};
-use super::{carried, entry, environment, sequence, text};
+use super::{carried, entry, environment, ports, sequence, text};
 use crate::fence::{Answered, Unfenced};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
@@ -84,6 +84,66 @@ fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving
     assert_eq!(
         environment(&fence, crate::fence::HOST_ADDRESSES),
         "203.0.113.7"
+    );
+}
+
+/// A plugin whose tracker is held inside the stack and joins the database and the cache
+/// its application joins too.
+fn sealed_tracker() -> Installed {
+    let mut app = a_placed("trackarr", &[], Some(3000));
+    app.fields.joins = vec!["trackarr-postgres".to_owned(), "trackarr-redis".to_owned()];
+    let mut tracker = a_placed("trackarr-tracker", &[], Some(8080));
+    tracker.fields.joins = app.fields.joins.clone();
+    tracker.fields.network = Some(Network {
+        internal: true,
+        ..Network::default()
+    });
+    an_installed(
+        "trackarr",
+        vec![
+            app,
+            tracker,
+            a_placed("trackarr-postgres", &[], None),
+            a_placed("trackarr-redis", &[], None),
+        ],
+    )
+}
+
+#[test]
+fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_network_passing_their_names(
+) {
+    let installed = [sealed_tracker()];
+    let networks = answered(
+        &written(&installed, &BTreeMap::new()),
+        "trackarr-tracker-fence",
+    );
+    assert!(networks.contains_key("joins__trackarr"), "{networks:?}");
+    let project = written(&installed, &networks);
+    let tracker = entry(&project, "trackarr-tracker");
+    let fence = entry(&project, "trackarr-tracker-fence");
+
+    assert!(project.unfenced.is_empty());
+    assert_eq!(
+        text(&tracker, "network_mode"),
+        "service:trackarr-tracker-fence"
+    );
+    assert!(sequence(&fence, "networks").contains(&"joins__trackarr".to_owned()));
+    assert_eq!(
+        environment(&fence, crate::fence::NETWORKS),
+        crate::fence::networks(networks.values())
+    );
+    let names = environment(&fence, crate::fence::NAMES);
+    let names: Vec<&str> = names.split(',').collect();
+    for sibling in ["trackarr", "trackarr-postgres", "trackarr-redis"] {
+        assert!(names.contains(&sibling), "{sibling} in {names:?}");
+    }
+    assert!(ports(&tracker).is_empty());
+    assert!(
+        ports(&fence)
+            .iter()
+            .any(|written| written.ends_with(":8080")),
+        "{:?}",
+        ports(&fence)
     );
 }
 
