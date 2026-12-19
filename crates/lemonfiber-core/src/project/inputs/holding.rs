@@ -1,0 +1,84 @@
+//! The fence and the egress written beside each service that declares one.
+
+use super::{Egressed, Fenced, Standing};
+
+/// A fence beside each of `members` that declares one, holding the networks and the
+/// ports it would have held, with the member placed inside it: each such member with its
+/// fence, or with none where another member already holds the fence's id.
+pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
+    let ids: std::collections::BTreeSet<String> =
+        members.iter().map(|standing| standing.id.clone()).collect();
+    let mut fenced = Vec::new();
+    let mut written = Vec::new();
+    for standing in members.iter_mut() {
+        let Some(rules) = standing.fence else {
+            continue;
+        };
+        let fence = crate::fence::of(&standing.id);
+        if ids.contains(&fence) {
+            fenced.push(Fenced {
+                service: standing.id.clone(),
+                rules,
+                fence: None,
+            });
+            continue;
+        }
+        written.push(Standing {
+            id: fence.clone(),
+            confined: standing.confined,
+            publishes: false,
+            inside: None,
+            fronts: standing.fronts.clone(),
+            fence: None,
+            egress_for: None,
+            egress: None,
+            siblings: None,
+            joined: false,
+        });
+        standing.inside = Some(fence.clone());
+        fenced.push(Fenced {
+            service: standing.id.clone(),
+            rules,
+            fence: Some(fence),
+        });
+    }
+    members.extend(written);
+    fenced
+}
+
+/// An egress member for each of `members` declaring egress whose egress's id no other
+/// member holds, and each declaring one with its egress, or none where that id is held.
+pub(super) fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
+    let ids: std::collections::BTreeSet<String> =
+        members.iter().map(|standing| standing.id.clone()).collect();
+    let mut egressed = Vec::new();
+    let mut written = Vec::new();
+    for standing in members.iter() {
+        let Some(egress) = &standing.egress else {
+            continue;
+        };
+        let id = crate::egress::of(&standing.id);
+        let taken = ids.contains(&id);
+        if !taken {
+            written.push(Standing {
+                id: id.clone(),
+                confined: true,
+                publishes: false,
+                inside: None,
+                fronts: None,
+                fence: None,
+                egress_for: Some(standing.id.clone()),
+                egress: None,
+                siblings: None,
+                joined: false,
+            });
+        }
+        egressed.push(Egressed {
+            service: standing.id.clone(),
+            egress: egress.clone(),
+            written: (!taken).then_some(id),
+        });
+    }
+    members.extend(written);
+    egressed
+}

@@ -23,6 +23,7 @@ fn named_id_variables_are_two_different_variables_lemonfiber_alone_writes() {
         "PLEX_UID".to_owned(),
         Value::Secret(SecretOf {
             secret: "admin-key".to_owned(),
+            within: None,
         }),
     )]);
     let cases = [

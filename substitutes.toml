@@ -192,7 +192,7 @@ arm           = "indexer-proxy"
 capability    = "indexer.proxy"
 plugin        = "byparr"
 origin        = "https://github.com/lemonfiber-plugins/byparr"
-revision      = "a964a164cb3c962a139e1a8b8ceaaef7bfd950a0"
+revision      = "91a3914271f749c4a238228e60f5dfcb2264f5e1"
 stands_in_for = "flaresolverr"
 claimed       = true
 

@@ -16,7 +16,8 @@ use lemonfiber_plugin::Health;
 use serde_json::Value;
 
 use super::addressed::Addressed;
-use super::asked::{answered, kept, Item};
+use super::asked::{answered, kept, Item, Service};
+use super::joined;
 use super::scrubbed::Scrub;
 use super::served::{answering, healthy, started, LOG_LINES};
 use super::{Failed, Recorder};
@@ -99,19 +100,19 @@ pub(super) struct Fronting<'a> {
 pub(super) async fn answers(
     recorder: Recorder<'_>,
     root: &Path,
-    upstream: &Placed,
-    health: Option<&Health>,
+    service: Service<'_>,
     adapter: Fronting<'_>,
     items: &[&Item<'_>],
-    secrets: &[Secret],
 ) -> Result<(Vec<Answer>, Vec<Case>), Failed> {
+    let (upstream, health, secrets) = (service.placed, service.health, service.secrets);
     let failing = |fault: Faulted| Failed {
         service: upstream.service.clone(),
         step: fault.step,
         why: crate::text::plain(&fault.why),
         log: Vec::new(),
     };
-    let prepared = Prepared::of(recorder, root, upstream, adapter, secrets).map_err(failing)?;
+    let prepared = Prepared::of(recorder, root, upstream, adapter, secrets, service.siblings)
+        .map_err(failing)?;
     let envelope = enveloping::guards(adapter.placed)
         .then(enveloping::declared)
         .transpose()
@@ -122,9 +123,13 @@ pub(super) async fn answers(
     let rehearsal = rehearsal(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
-    let served = started(recorder.serving, &serve, None)
-        .await
-        .map_err(|why| failing(Faulted::new("container", why, Vec::new())))?;
+    let (served, joined) =
+        joined::started_after(recorder, &prepared.siblings, &serve, &prepared.made)
+            .await
+            .map_err(|unstarted| Failed {
+                log: unstarted.log,
+                ..failing(Faulted::new(unstarted.step, unstarted.why, Vec::new()))
+            })?;
     let (sibling, unrehearsed) = rehearsed(recorder, adapter, rehearsal.as_ref(), &served).await;
     let beside = match (unrehearsed, &apart) {
         (Some(why), _) => Err((REHEARSAL, why)),
@@ -149,6 +154,7 @@ pub(super) async fn answers(
                 certificate: prepared.certificate.as_ref(),
                 root,
                 secrets,
+                joined: &joined,
             }
             .asked(items)
             .await
@@ -159,7 +165,7 @@ pub(super) async fn answers(
         Ok(answered) => Ok(answered),
         Err(fault) => {
             let log = recorder.serving.log(&served, LOG_LINES).await;
-            let scrub = Scrub::of(&fault.made, Some(&served));
+            let scrub = Scrub::of(&fault.made, Some(&served)).and_all(&joined);
             let scrub = match &beside {
                 Ok(fronting) => scrub.and_served(fronting),
                 Err(_) => scrub,
@@ -181,6 +187,7 @@ pub(super) async fn answers(
         recorder.serving.removed(sibling).await;
     }
     recorder.serving.removed(&served).await;
+    joined::removed(recorder, &joined).await;
     drop(answering);
     finished
 }
@@ -237,6 +244,7 @@ struct Asking<'a> {
     certificate: Option<&'a (String, String)>,
     root: &'a Path,
     secrets: &'a [Secret],
+    joined: &'a [Served],
 }
 
 impl Asking<'_> {
@@ -272,7 +280,9 @@ impl Asking<'_> {
                     .map_err(|why| Faulted::new("claim", why, made.clone()))?,
             );
         }
-        let scrub = Scrub::of(&made, Some(self.served)).and_served(self.fronting);
+        let scrub = Scrub::of(&made, Some(self.served))
+            .and_served(self.fronting)
+            .and_all(self.joined);
         let mut upstream = Vec::new();
         for item in items {
             let step = format!("asking {}", item.named);
@@ -458,6 +468,7 @@ impl Asking<'_> {
     ) -> Result<(Vec<Answer>, Vec<Case>), Faulted> {
         let scrub = Scrub::of(&made, Some(self.served))
             .and_served(self.fronting)
+            .and_all(self.joined)
             .and_hashed(hashed);
         let upstream: Vec<Answer> = upstream
             .into_iter()

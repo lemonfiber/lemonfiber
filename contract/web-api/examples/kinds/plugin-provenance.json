@@ -11,11 +11,11 @@
         "why": "ghcr.io/flaresolverr/flaresolverr offers no signature for sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767; its publisher has made no claim about it, which is not the same as one that did not hold"
       },
       {
-        "digest": "sha256:bfac6b630fbc415ad658dfdacc057e2b5be48e5a941e110ef071ff74d5d42bde",
-        "image": "ghcr.io/lemonfiber/flaresolverr-adapter",
+        "digest": "sha256:daf2a71bdb7fe85f32c349a34a74dd1d34512b61c362e7351e92fc0add31c389",
+        "image": "ghcr.io/lemonfiber-plugins/flaresolverr",
         "provenance": "unproven",
         "service": "flaresolverr-adapter",
-        "why": "ghcr.io/lemonfiber/flaresolverr-adapter offers no signature for sha256:bfac6b630fbc415ad658dfdacc057e2b5be48e5a941e110ef071ff74d5d42bde; its publisher has made no claim about it, which is not the same as one that did not hold"
+        "why": "ghcr.io/lemonfiber-plugins/flaresolverr offers no signature for sha256:daf2a71bdb7fe85f32c349a34a74dd1d34512b61c362e7351e92fc0add31c389; its publisher has made no claim about it, which is not the same as one that did not hold"
       }
     ],
     "installable": true

@@ -1,0 +1,77 @@
+//! A reversal says each grant it ends or gives again in the shape every grant is said in.
+
+use super::{would_reverse, Reversal};
+use crate::credential::{Ended, Granted};
+use crate::journal::{Action, Undo};
+use crate::plugin::Grant;
+
+/// The grant of Sonarr's API key to the plugin `tdarr`, for what its service asks.
+fn sonarr_key() -> Grant {
+    Grant {
+        credential: "SONARR_API_KEY".to_owned(),
+        of: "sonarr".to_owned(),
+        serves: "media.library".to_owned(),
+        asks: Some("tdarr".to_owned()),
+        at: None,
+    }
+}
+
+/// Putting `grant` back for `plugin`: giving it again where `give`, ending it otherwise.
+fn regrant(plugin: &str, grant: &Grant, give: bool) -> Undo {
+    Undo {
+        target: grant.credential.clone(),
+        action: Action::Regrant {
+            plugin: plugin.to_owned(),
+            grant: grant.clone(),
+            give,
+        },
+    }
+}
+
+/// An environment setting put back, which no grant is.
+fn restored() -> Undo {
+    Undo {
+        target: ".env".to_owned(),
+        action: Action::Restore {
+            key: "PORT".to_owned(),
+            value: Some("8080".to_owned()),
+            wrote: "6881".to_owned(),
+        },
+    }
+}
+
+#[test]
+fn a_reversal_says_each_grant_it_ends_and_each_it_gives_again() {
+    let grant = sonarr_key();
+    let crossed = Reversal {
+        reversed: vec![
+            restored(),
+            regrant("tdarr", &grant, false),
+            regrant("bazarr", &grant, true),
+        ],
+        ..Reversal::default()
+    }
+    .crossing();
+    assert_eq!(crossed.ended, vec![Ended::of("tdarr", &grant)]);
+    assert!(crossed.ended.iter().all(|one| one.held));
+    assert_eq!(crossed.given, vec![Granted::of("bazarr", &grant)]);
+}
+
+#[test]
+fn a_reversal_ending_no_grant_says_none() {
+    let crossed = Reversal {
+        reversed: vec![restored()],
+        ..Reversal::default()
+    }
+    .crossing();
+    assert!(crossed.ended.is_empty());
+    assert!(crossed.given.is_empty());
+}
+
+#[test]
+fn a_rehearsal_says_each_grant_it_would_end() {
+    let grant = sonarr_key();
+    let would = would_reverse(vec![regrant("tdarr", &grant, false)]);
+    assert!(would.rehearsed);
+    assert_eq!(would.ended, vec![Ended::of("tdarr", &grant)]);
+}

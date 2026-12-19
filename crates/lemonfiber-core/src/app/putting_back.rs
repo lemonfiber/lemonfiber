@@ -28,6 +28,8 @@ use super::Ctx;
 // What a reversal that cannot go ahead says, and why.
 mod refused;
 use refused::{cannot_succeed, more_than_one, no_such_run, nowhere_to_look};
+#[cfg(test)]
+mod tests;
 
 mod recorded;
 use recorded::recording;
@@ -73,6 +75,45 @@ pub struct Reversal {
     /// either way and a caller reading them should read one document. What changes is
     /// the tense a surface says them in.
     pub rehearsed: bool,
+    /// Every grant to a third-party plugin putting these changes back ended, or would end;
+    /// each says the plugin may still hold the credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ended: Vec<crate::credential::Ended>,
+    /// Every grant to a third-party plugin putting these changes back gave again, or would
+    /// give again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<crate::credential::Granted>,
+}
+
+impl Reversal {
+    /// This reversal, with every grant what it put back ended or gave again said in the
+    /// shape every other grant is said in.
+    #[must_use]
+    pub(crate) fn crossing(self) -> Self {
+        let regranted = |give: bool| {
+            self.reversed
+                .iter()
+                .filter_map(move |undo| match &undo.action {
+                    crate::journal::Action::Regrant {
+                        plugin,
+                        grant,
+                        give: given,
+                    } if *given == give => Some((plugin.as_str(), grant)),
+                    _ => None,
+                })
+        };
+        let ended = regranted(false)
+            .map(|(plugin, grant)| crate::credential::Ended::of(plugin, grant))
+            .collect();
+        let given = regranted(true)
+            .map(|(plugin, grant)| crate::credential::Granted::of(plugin, grant))
+            .collect();
+        Self {
+            ended,
+            given,
+            ..self
+        }
+    }
 }
 
 /// One change a reversal did not put back, and why it did not.
@@ -305,7 +346,9 @@ async fn carried_out(
         left,
         noted,
         rehearsed: false,
-    })
+        ..Reversal::default()
+    }
+    .crossing())
 }
 
 /// What a run of changes would come to, with none of it coming to that.
@@ -339,7 +382,9 @@ pub(crate) fn would_reverse(undos: Vec<Undo>) -> Reversal {
         // the change it came from.
         noted: Vec::new(),
         rehearsed: true,
+        ..Reversal::default()
     }
+    .crossing()
 }
 
 /// The one operation a stamp names, refusing where it names none or several.

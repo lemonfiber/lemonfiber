@@ -222,12 +222,14 @@ fn an_address_names_a_core_capability_and_a_secret_one_declared() {
             "KEY",
             Value::Secret(SecretOf {
                 secret: "admin-key".to_owned(),
+                within: None,
             }),
         ),
         (
             "OTHER",
             Value::Secret(SecretOf {
                 secret: "other".to_owned(),
+                within: None,
             }),
         ),
     ]);

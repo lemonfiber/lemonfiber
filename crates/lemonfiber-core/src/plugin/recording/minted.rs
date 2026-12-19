@@ -77,10 +77,12 @@ pub(super) fn environment(
     let mut env = Vec::new();
     for (name, value) in &placed.fields.env {
         if let Value::Secret(of) = value {
-            env.push(format!(
-                "{name}={}",
-                valued(minting, secrets, &of.secret, made)?
-            ));
+            let value = valued(minting, secrets, &of.secret, made)?;
+            let value = match &of.within {
+                Some(within) => lemonfiber_manifest::container::within::written(within, &value),
+                None => value,
+            };
+            env.push(format!("{name}={value}"));
         }
     }
     Ok(env)
