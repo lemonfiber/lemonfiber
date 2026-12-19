@@ -177,6 +177,24 @@ async fn a_fence_that_exits_while_its_service_runs_fails_it_naming_its_last_line
 }
 
 #[tokio::test]
+async fn a_fence_whose_rules_are_taken_away_while_its_service_runs_fails_it() {
+    let serving = sonarr()
+        .fences_standing(vec![Ok(Standing::Healthy), Ok(Standing::Unhealthy)])
+        .fences_logging(&["fence: the table lemonfiber_fence is not in force\n"]);
+    let read = fenced("fenced-unheld-later", &serving).await;
+    assert_eq!(
+        failed(read.as_ref()),
+        Some((
+            "health".to_owned(),
+            "waiting on its health ended with the fence sonarr runs inside no longer holding \
+             its rules, last writing fence: the table lemonfiber_fence is not in force"
+                .to_owned()
+        ))
+    );
+    assert_eq!(serving.unfenced().len(), 1);
+}
+
+#[tokio::test]
 async fn a_fence_the_engine_will_not_describe_fails_its_service() {
     let serving = sonarr().fences_standing(vec![
         Ok(Standing::Healthy),

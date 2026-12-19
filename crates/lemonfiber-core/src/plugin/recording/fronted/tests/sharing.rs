@@ -114,6 +114,12 @@ async fn an_adapter_inside_its_upstream_runs_inside_the_upstream_s_fence_which_p
             .collect::<Vec<_>>(),
         ["jellyfin", "jellyfin-adapter"]
     );
+    assert!(
+        served
+            .first()
+            .is_some_and(|guard| guard.cap_add.contains(&"NET_ADMIN".to_owned())),
+        "the guard its shape grants NET_ADMIN runs inside a fence too: {served:?}"
+    );
     let fences = serving.fences();
     assert_eq!(
         fences
