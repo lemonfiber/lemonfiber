@@ -8,7 +8,7 @@
       {
         "choices": null,
         "default": "7",
-        "description": "How many days an announce filter that is on may match nothing before it reads silent.",
+        "description": "How many days an enabled announce filter may match nothing before it reads silent.",
         "environment": null,
         "name": "LEMONFIBER_ANNOUNCE_SILENCE_DAYS",
         "readers": [],
@@ -56,7 +56,7 @@
       {
         "choices": null,
         "default": "180",
-        "description": "How many days without a play keep an item from being suggested for cleanup.",
+        "description": "How many days without a play keep an item from being a cleanup candidate.",
         "environment": null,
         "name": "LEMONFIBER_CLEANUP_IDLE_DAYS",
         "readers": [],
@@ -200,7 +200,7 @@
       {
         "choices": null,
         "default": "15",
-        "description": "How long that period is, in minutes.",
+        "description": "The period the codes to sign a member in by one source are counted over, in whole minutes.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_PERIOD",
         "readers": [],
@@ -212,7 +212,7 @@
       {
         "choices": null,
         "default": "10",
-        "description": "How many codes to sign a member in one session or network may ask for in each period.",
+        "description": "How many codes to sign a member in by one source may ask for in each period.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_PER_PERIOD",
         "readers": [],
@@ -224,7 +224,7 @@
       {
         "choices": null,
         "default": "3",
-        "description": "How many codes to sign a member in one session or network may have waiting at once.",
+        "description": "How many codes to sign a member in by one source may have waiting at once.",
         "environment": null,
         "name": "LEMONFIBER_SIGN_IN_CODES_WAITING",
         "readers": [],
@@ -260,7 +260,7 @@
       {
         "choices": null,
         "default": "60",
-        "description": "How many minutes apart the libraries are read for subtitles, and how long an item stays missing before its subtitles are removed.",
+        "description": "How many minutes apart the libraries a subtitle finder watches are read, and how long an item stays missing before its subtitles are removed.",
         "environment": null,
         "name": "LEMONFIBER_SUBTITLE_SETTLE_MINUTES",
         "readers": [],
