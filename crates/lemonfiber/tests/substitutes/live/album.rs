@@ -1,33 +1,34 @@
-//! The album a music arm's release is made of: each track of one MusicBrainz release as a
-//! FLAC file of silence as long as the track, tagged with the release's and the track's
-//! MusicBrainz ids, so a curator matching what it downloaded against MusicBrainz knows it.
+//! The album a music arm's release is made of: each track of one `MusicBrainz` release as
+//! a FLAC file of silence as long as the track, tagged with the release's and the track's
+//! `MusicBrainz` ids, so a curator matching what it downloaded against `MusicBrainz` knows
+//! it.
 
 use super::news::Posted;
 
-/// One track: its title, its MusicBrainz recording and release-track ids, and its length
-/// in milliseconds.
+/// One track: its title, its `MusicBrainz` recording id, the id the release lists it
+/// under, and its length in milliseconds.
 #[derive(Debug)]
 pub struct Track {
     title: &'static str,
     recording: &'static str,
-    release_track: &'static str,
+    listed: &'static str,
     milliseconds: u64,
 }
 
-/// One MusicBrainz release, and its tracks in order.
+/// One `MusicBrainz` release, and its tracks in order.
 #[derive(Debug)]
 pub struct Album {
-    /// The artist, as MusicBrainz credits it.
+    /// The artist, as `MusicBrainz` credits it.
     artist: &'static str,
     /// The title.
     title: &'static str,
     /// The year it came out.
     year: &'static str,
-    /// The MusicBrainz release id.
+    /// The `MusicBrainz` release id.
     release: &'static str,
-    /// The MusicBrainz release group id.
+    /// The `MusicBrainz` release group id.
     group: &'static str,
-    /// The MusicBrainz artist id.
+    /// The `MusicBrainz` artist id.
     artist_id: &'static str,
     /// Its tracks.
     tracks: &'static [Track],
@@ -45,61 +46,61 @@ pub const THE_SLIP: Album = Album {
         Track {
             title: "999,999",
             recording: "30f3f33e-8d0c-4e69-8539-cbd701d18f28",
-            release_track: "e08f1dac-2fc3-4384-ae1b-c988d808a655",
+            listed: "e08f1dac-2fc3-4384-ae1b-c988d808a655",
             milliseconds: 85_159,
         },
         Track {
             title: "1,000,000",
             recording: "99244237-850b-4a93-904d-57305bcadb4e",
-            release_track: "77fb178a-1496-4566-9325-ea5d278bbde9",
+            listed: "77fb178a-1496-4566-9325-ea5d278bbde9",
             milliseconds: 236_197,
         },
         Track {
             title: "Letting You",
             recording: "b4a88e68-f66e-4155-8ef4-9f9f46944767",
-            release_track: "9e994cff-68f5-44e6-bb21-dd1e223bb779",
+            listed: "9e994cff-68f5-44e6-bb21-dd1e223bb779",
             milliseconds: 229_510,
         },
         Track {
             title: "Discipline",
             recording: "a58a2b13-70b5-44c2-9fd5-67f93db17de7",
-            release_track: "62bc9d58-9b42-49da-954f-09f9ddd6fb5f",
+            listed: "62bc9d58-9b42-49da-954f-09f9ddd6fb5f",
             milliseconds: 259_183,
         },
         Track {
             title: "Echoplex",
             recording: "52646e3f-1fc0-4a1d-a089-08ac33a30973",
-            release_track: "a61feac9-c407-4b1e-8611-0c73f8768497",
+            listed: "a61feac9-c407-4b1e-8611-0c73f8768497",
             milliseconds: 285_238,
         },
         Track {
             title: "Head Down",
             recording: "b4f9917f-4514-4e3e-aea3-3f901a9c69a7",
-            release_track: "bdee816b-8f83-42df-beae-131a80bccc4a",
+            listed: "bdee816b-8f83-42df-beae-131a80bccc4a",
             milliseconds: 295_459,
         },
         Track {
             title: "Lights in the Sky",
             recording: "d7d5eb38-bb10-4cd8-9542-f489e9f16e73",
-            release_track: "aa466363-96bf-46ec-9a7c-48a41d98a863",
+            listed: "aa466363-96bf-46ec-9a7c-48a41d98a863",
             milliseconds: 209_637,
         },
         Track {
             title: "Corona Radiata",
             recording: "3c55ef28-626b-4cb2-81a6-acc37b189a3f",
-            release_track: "3a282d9f-9ece-4fb4-a610-156ab441e1e0",
+            listed: "3a282d9f-9ece-4fb4-a610-156ab441e1e0",
             milliseconds: 453_698,
         },
         Track {
             title: "The Four of Us Are Dying",
             recording: "d7cbbdd6-96da-4da5-b01f-53eb72e73d16",
-            release_track: "2f584195-0d68-4b01-8ea6-695043335434",
+            listed: "2f584195-0d68-4b01-8ea6-695043335434",
             milliseconds: 277_628,
         },
         Track {
             title: "Demon Seed",
             recording: "9f06df64-a373-492e-9a23-6a14a3fde97e",
-            release_track: "ab101f9b-87fd-4ba2-960a-944546d7e0e5",
+            listed: "ab101f9b-87fd-4ba2-960a-944546d7e0e5",
             milliseconds: 299_408,
         },
     ],
@@ -180,7 +181,7 @@ impl Album {
             ("MUSICBRAINZ_ARTISTID", self.artist_id.to_owned()),
             ("MUSICBRAINZ_ALBUMARTISTID", self.artist_id.to_owned()),
             ("MUSICBRAINZ_TRACKID", track.recording.to_owned()),
-            ("MUSICBRAINZ_RELEASETRACKID", track.release_track.to_owned()),
+            ("MUSICBRAINZ_RELEASETRACKID", track.listed.to_owned()),
         ];
         let mut file = MARKER.to_vec();
         file.extend(block(STREAMINFO, &streaminfo(samples), false));
@@ -220,7 +221,7 @@ fn streaminfo(samples: u64) -> Vec<u8> {
     info
 }
 
-/// A VORBIS_COMMENT body holding `tags`.
+/// A `VORBIS_COMMENT` body holding `tags`.
 fn comments(tags: &[(&str, String)]) -> Vec<u8> {
     let length = |text: &str| u32::try_from(text.len()).unwrap_or_default().to_le_bytes();
     let mut body = length(VENDOR).to_vec();
