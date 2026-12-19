@@ -1,7 +1,8 @@
 use lemonfiber_manifest::container::Checked;
 use serde_norway::Value as Yaml;
 
-use super::super::{started_together, WAITING};
+use super::super::profiled::started_together;
+use super::super::WAITING;
 use super::{carried, entry, ports, project, sequence, text};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};

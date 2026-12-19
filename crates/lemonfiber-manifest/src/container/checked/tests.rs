@@ -74,7 +74,7 @@ fn a_command_health_without_a_command_or_with_a_path_is_refused_naming_the_healt
     );
     assert_eq!(
         named(&broken(commanded(Some(&[]), None))),
-        ["service jellyfin.health.command"]
+        ["service jellyfin.health.run"]
     );
     assert_eq!(
         named(&broken(commanded(Some(&words), Some("/health")))),
@@ -90,7 +90,7 @@ fn a_command_on_any_other_kind_is_refused_naming_the_health() {
         ..commanded(Some(&words), None)
     });
 
-    assert_eq!(named(&found), ["service jellyfin.health.command"]);
+    assert_eq!(named(&found), ["service jellyfin.health.run"]);
     assert!(
         found
             .iter()
@@ -107,10 +107,10 @@ fn each_entry_is_held_as_an_argument_is_a_literal_with_no_substitution() {
     assert_eq!(
         named(&found),
         [
-            "service jellyfin.health.command[2]",
-            "service jellyfin.health.command[3]",
-            "service jellyfin.health.command[4]",
-            "service jellyfin.health.command[5]",
+            "service jellyfin.health.run[2]",
+            "service jellyfin.health.run[3]",
+            "service jellyfin.health.run[4]",
+            "service jellyfin.health.run[5]",
         ]
     );
 }
@@ -123,6 +123,6 @@ fn more_entries_than_a_service_is_started_with_are_refused() {
 
     assert_eq!(
         named(&broken(commanded(Some(&words), None))),
-        ["service jellyfin.health.command"]
+        ["service jellyfin.health.run"]
     );
 }

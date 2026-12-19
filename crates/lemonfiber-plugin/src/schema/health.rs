@@ -14,7 +14,7 @@ pub struct Health {
     pub path: Option<String>,
     /// The program inside the image, then each argument, for `command` probes.
     #[serde(default)]
-    pub command: Option<Vec<String>>,
+    pub run: Option<Vec<String>>,
     /// How long to wait before calling it unhealthy.
     #[serde(default)]
     pub timeout_s: Option<u32>,
@@ -42,7 +42,7 @@ impl Health {
         lemonfiber_manifest::container::Checking {
             commanded: self.kind == HealthKind::Command,
             path: self.path.as_deref(),
-            command: self.command.as_deref(),
+            command: self.run.as_deref(),
             timeout_s: self.timeout_s,
         }
     }

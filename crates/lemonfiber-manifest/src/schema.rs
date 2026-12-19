@@ -505,50 +505,6 @@ pub enum Criticality {
     Optional,
 }
 
-/// How to tell a service has started.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Health {
-    /// Which kind of probe to use.
-    pub kind: HealthKind,
-    /// HTTP path, for `http` probes.
-    #[serde(default)]
-    pub path: Option<String>,
-    /// The program inside the image, then each argument, for `command` probes.
-    #[serde(default)]
-    pub command: Option<Vec<String>>,
-    /// How long to wait before calling it unhealthy.
-    #[serde(default)]
-    pub timeout_s: Option<u32>,
-}
-
-/// The kinds of health probe a service can declare.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum HealthKind {
-    /// Fetch a path on the service's port.
-    Http,
-    /// Open a connection to the service's port.
-    Tcp,
-    /// Trust the container's own reported state.
-    Container,
-    /// Run a program inside the container, as the container's own health check.
-    Command,
-}
-
-impl Health {
-    /// How it is held, as every service's health is.
-    #[must_use]
-    pub fn checking(&self) -> crate::container::Checking<'_> {
-        crate::container::Checking {
-            commanded: self.kind == HealthKind::Command,
-            path: self.path.as_deref(),
-            command: self.command.as_deref(),
-            timeout_s: self.timeout_s,
-        }
-    }
-}
-
 /// `composable` defaults to true; serde needs a function to say so.
 fn yes() -> bool {
     true
@@ -557,8 +513,10 @@ fn yes() -> bool {
 mod api;
 mod claimed;
 mod contained;
+mod health;
 #[cfg(test)]
 mod tests;
 
 pub use api::ApiKind;
 pub use claimed::{Claimed, CLAIM};
+pub use health::{Health, HealthKind};

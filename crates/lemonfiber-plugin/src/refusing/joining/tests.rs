@@ -91,7 +91,7 @@ fn a_sibling_reached_by_anything_but_its_plugin_is_refused() {
 fn a_sibling_told_up_by_a_command_is_held_to_what_a_command_health_takes() {
     let health =
         |declared: &str| joining("[\"komga-db\"]", &format!("health      = {declared}\n"), "");
-    let fit = health(r#"{ kind = "command", command = ["pg_isready", "-U", "komga"] }"#);
+    let fit = health(r#"{ kind = "command", run = ["pg_isready", "-U", "komga"] }"#);
     assert!(
         !fit.iter()
             .any(|one| one.contains("service komga-db.health")),
@@ -100,16 +100,16 @@ fn a_sibling_told_up_by_a_command_is_held_to_what_a_command_health_takes() {
     for (declared, at) in [
         (r#"{ kind = "command" }"#, "service komga-db.health: "),
         (
-            r#"{ kind = "command", command = ["pg_isready"], path = "/" }"#,
+            r#"{ kind = "command", run = ["pg_isready"], path = "/" }"#,
             "service komga-db.health.path: ",
         ),
         (
-            r#"{ kind = "tcp", command = ["pg_isready"] }"#,
-            "service komga-db.health.command: ",
+            r#"{ kind = "tcp", run = ["pg_isready"] }"#,
+            "service komga-db.health.run: ",
         ),
         (
-            r#"{ kind = "command", command = ["pg_isready", "$POSTGRES_USER"] }"#,
-            "service komga-db.health.command[1]: ",
+            r#"{ kind = "command", run = ["pg_isready", "$POSTGRES_USER"] }"#,
+            "service komga-db.health.run[1]: ",
         ),
     ] {
         let said = health(declared);

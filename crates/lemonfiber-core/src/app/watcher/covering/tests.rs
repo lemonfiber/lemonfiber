@@ -95,7 +95,7 @@ fn watched_every_way(sonarr: &mut Service) {
     sonarr.health = Some(Health {
         kind: HealthKind::Http,
         path: None,
-        command: None,
+        run: None,
         timeout_s: None,
     });
     assert_eq!(
@@ -108,7 +108,7 @@ fn watched_every_way(sonarr: &mut Service) {
         Some(Health {
             kind: HealthKind::Tcp,
             path: None,
-            command: None,
+            run: None,
             timeout_s: None,
         }),
     ] {
@@ -127,7 +127,7 @@ fn watched_every_way(sonarr: &mut Service) {
         sonarr.health = Some(Health {
             kind,
             path: None,
-            command,
+            run: command,
             timeout_s: None,
         });
         let docker = watched("stack", sonarr, &fillers).provision;

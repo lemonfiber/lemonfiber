@@ -12,6 +12,7 @@ mod fencing;
 mod fronting;
 mod inputs;
 pub mod overlay;
+mod profiled;
 mod proxying;
 
 use std::collections::BTreeMap;
@@ -33,6 +34,7 @@ use entry::{configuration, entry, literal, ports, Unit, Values};
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
+use profiled::{replaced_by, started_together, waiting_for};
 
 /// The file the project is written to, beneath the project directory.
 pub const FILE: &str = "compose.generated.yml";
@@ -365,37 +367,6 @@ pub(crate) fn profile_of(manifest: &Manifest, installed: &[Installed], id: &str)
                 .find(|one| one.services.iter().any(|placed| placed.service == id))
                 .map(plugin::profile_of)
         })
-}
-
-/// `unit`, written under [`WAITING`] where it is one of the services `waiting` holds back.
-fn waiting_for<'a>(mut unit: Unit<'a>, waiting: &[String]) -> Unit<'a> {
-    if waiting.iter().any(|held| held == unit.id) {
-        WAITING.clone_into(&mut unit.profile);
-    }
-    unit
-}
-
-/// Each of `units` waiting only on the siblings written in its own profile, so none waits
-/// on a sibling the stack does not start beside it.
-fn started_together(units: &mut [Unit<'_>]) {
-    let profiles: BTreeMap<String, String> = units
-        .iter()
-        .map(|unit| (unit.id.to_owned(), unit.profile.clone()))
-        .collect();
-    for unit in units {
-        let profile = &unit.profile;
-        unit.waits
-            .retain(|sibling| profiles.get(sibling) == Some(profile));
-    }
-}
-
-/// `unit`, written under [`REPLACED`] where it is one of the parts a choice of filler
-/// `replaced`.
-fn replaced_by<'a>(mut unit: Unit<'a>, replaced: &[String]) -> Unit<'a> {
-    if replaced.iter().any(|part| part == unit.id) {
-        REPLACED.clone_into(&mut unit.profile);
-    }
-    unit
 }
 
 /// Nothing in the environment of the pass service, which reads only its own files.

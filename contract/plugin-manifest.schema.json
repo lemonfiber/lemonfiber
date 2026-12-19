@@ -469,7 +469,7 @@
           "type": ["string", "null"],
           "default": null
         },
-        "command": {
+        "run": {
           "description": "The program inside the image, then each argument, for `command` probes.",
           "type": ["array", "null"],
           "default": null,

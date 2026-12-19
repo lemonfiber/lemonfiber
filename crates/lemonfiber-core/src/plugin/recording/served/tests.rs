@@ -198,7 +198,7 @@ fn health(kind: HealthKind, path: Option<&str>) -> Health {
     Health {
         kind,
         path: path.map(str::to_owned),
-        command: None,
+        run: None,
         timeout_s: Some(1),
     }
 }
@@ -378,7 +378,7 @@ async fn a_command_health_is_waited_on_as_the_engine_reports_its_own_check() {
     let silent = Fake::always(Answer::Silent);
     let http: &Fake = &silent;
     let commanded = Health {
-        command: Some(vec!["pg_isready".to_owned()]),
+        run: Some(vec!["pg_isready".to_owned()]),
         ..health(HealthKind::Command, None)
     };
     let waited = |standing: Standing, checked: &'static str| {

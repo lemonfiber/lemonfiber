@@ -61,11 +61,11 @@ impl Checking<'_> {
     /// Each rule it breaks, as the part of it named, where one is, and what.
     pub(super) fn unfit(&self) -> Vec<(String, String)> {
         let mut found = Vec::new();
-        let command = format!("{FIELD}.command");
+        let command = format!("{FIELD}.run");
         match (self.commanded, self.command) {
             (true, None) => found.push((
                 FIELD.to_owned(),
-                "is a command health naming no command; it takes command = [\"<program>\", \
+                "is a command health naming nothing to run; it takes run = [\"<program>\", \
                  \"<argument>\", …]"
                     .to_owned(),
             )),
