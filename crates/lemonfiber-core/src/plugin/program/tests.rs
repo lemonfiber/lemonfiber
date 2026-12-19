@@ -63,6 +63,13 @@ pub(crate) fn declaring_a_password() -> String {
            minted = \"password\"\nwhy    = \"Its administrator's password\"\n"
 }
 
+/// [`RUNNING`] declaring `api-key` minted as a key.
+pub(crate) fn declaring_a_key() -> String {
+    RUNNING.to_owned()
+        + "\n[[secret]]\nid     = \"api-key\"\nof     = \"qualitysync\"\n\
+           minted = true\nwhy    = \"Its API key\"\n"
+}
+
 pub(in crate::plugin) fn placed(text: &str) -> Option<Placed> {
     let manifest = Manifest::from_toml(text);
     assert!(manifest.is_ok(), "the fixture reads: {manifest:?}");

@@ -9,9 +9,10 @@ const DECLARED: &str = r#"
 API_KEY = { secret = "api-key" }
 
 [[secret]]
-id  = "api-key"
-of  = "sonarr"
-why = "Lets the stack ask Sonarr what it wants"
+id     = "api-key"
+of     = "sonarr"
+minted = true
+why    = "Lets the stack ask Sonarr what it wants"
 "#;
 
 fn minting() -> String {

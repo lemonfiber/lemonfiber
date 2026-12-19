@@ -53,7 +53,8 @@ fn written(
     )
 }
 
-/// Each field of the adapter's `upstream`, holding the value its upstream was given.
+/// Each field of the adapter's `upstream` whose secret holds a value for the run, holding
+/// the value its upstream was given.
 fn handed(
     minting: &Minting<'_>,
     secrets: &mut BTreeMap<String, String>,
@@ -62,7 +63,9 @@ fn handed(
 ) -> Result<Vec<(String, String)>, String> {
     let mut handed = Vec::new();
     for (field, secret) in &adapter.upstream {
-        handed.push((field.clone(), valued(minting, secrets, secret, made)?));
+        if let Some(held) = valued(minting, secrets, secret, made)? {
+            handed.push((field.clone(), held));
+        }
     }
     Ok(handed)
 }

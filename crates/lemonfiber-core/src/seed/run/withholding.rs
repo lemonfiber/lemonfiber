@@ -66,6 +66,52 @@ pub(super) fn withheld_brought(
     (kept, observed)
 }
 
+/// Take every service held back until the operator gives what it needs out of a pass,
+/// the stack's and each plugin's, saying nothing of it: it fills no capability while it
+/// waits, and status, the doctor and each rehearsal name it with what it waits for.
+pub(super) fn held_out(
+    services: &mut Vec<lemonfiber_manifest::Service>,
+    installed: &mut [crate::plugin::Installed],
+    waiting: &[crate::model::Waiting],
+) {
+    let held = |id: &str| waiting.iter().any(|one| one.service == id);
+    services.retain(|service| !held(&service.id));
+    for one in installed {
+        one.services.retain(|placed| !held(&placed.service));
+    }
+}
+
+/// What a pass acts on of `manifest` and what `register` records as installed: each less
+/// what the operator declared unmanaged and every service held back until it is given what
+/// it needs, with a settled line for each one declared unmanaged.
+pub(super) fn acted_on(
+    ctx: &crate::app::Ctx,
+    manifest: &mut lemonfiber_manifest::Manifest,
+    register: &crate::plugin::Register,
+) -> (Vec<crate::plugin::Installed>, Vec<crate::seed::Wiring>) {
+    let waiting = crate::settings::run::waiting(ctx, manifest, register.installed());
+    let mut observed = withheld(&mut manifest.services, &ctx.settings.unmanaged);
+    let (mut installed, kept_back) =
+        withheld_brought(register.installed(), &ctx.settings.unmanaged);
+    observed.extend(kept_back);
+    held_out(&mut manifest.services, &mut installed, &waiting);
+    (installed, observed)
+}
+
+/// `manifest` and `installed` less every service held back among them, as a pass offers
+/// them.
+pub(super) fn offered(
+    ctx: &crate::app::Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[crate::plugin::Installed],
+) -> (lemonfiber_manifest::Manifest, Vec<crate::plugin::Installed>) {
+    let waiting = crate::settings::run::waiting(ctx, manifest, installed);
+    let mut manifest = manifest.clone();
+    let mut installed = installed.to_vec();
+    held_out(&mut manifest.services, &mut installed, &waiting);
+    (manifest, installed)
+}
+
 /// The stack's services and what is installed here, each less what the operator declared
 /// unmanaged, and who fills each ask among them, as a pass reads them: nothing where the
 /// stack or the record of what is installed cannot be read.
@@ -98,9 +144,8 @@ pub(crate) fn read_managed(
         .stack
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
-    let _ = withheld(&mut manifest.services, &ctx.settings.unmanaged);
     let register = crate::app::plugins::read(ctx)?;
-    let (installed, _) = withheld_brought(register.installed(), &ctx.settings.unmanaged);
+    let (installed, _) = acted_on(ctx, &mut manifest, &register);
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = crate::wiring::Fillers::of(

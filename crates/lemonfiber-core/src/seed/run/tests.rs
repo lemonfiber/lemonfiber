@@ -5,7 +5,7 @@ use super::applications::application_kind;
 use super::baseline::escalate_broken_roots;
 use super::clients::{category_for, Held};
 use super::curating::curators;
-use super::{withheld, withheld_brought};
+use super::withholding::{withheld, withheld_brought};
 use crate::app::targets::{project_directory, recorded_secret};
 use crate::app::{dispatch, Command, Ctx, Outcome};
 use crate::config::{store, Settings};

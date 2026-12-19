@@ -17,6 +17,7 @@ mod credentials;
 mod files;
 mod filing;
 mod granting;
+mod offering;
 mod own;
 mod plex_link;
 mod reaching;
