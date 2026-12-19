@@ -167,6 +167,7 @@
       "StackUpdateReport",
       "SubstitutionReport",
       "SupervisionReport",
+      "UndoReversal",
       "UpInstallOffered",
       "Wired",
       "WizardReport"

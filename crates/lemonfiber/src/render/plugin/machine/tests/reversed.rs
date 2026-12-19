@@ -130,6 +130,8 @@ fn taking(
                 left,
                 noted: Vec::new(),
                 rehearsed: !removed,
+                ended: Vec::new(),
+                given: Vec::new(),
             },
         }),
         update: None,
@@ -299,6 +301,8 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
                 left: Vec::new(),
                 noted: Vec::new(),
                 rehearsed: false,
+                ended: Vec::new(),
+                given: Vec::new(),
             }),
             ..install(one, false)
         })),
@@ -356,6 +360,8 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
                 }],
                 noted: Vec::new(),
                 rehearsed: false,
+                ended: Vec::new(),
+                given: Vec::new(),
             }),
             ..install(one, false)
         })),

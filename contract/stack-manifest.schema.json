@@ -522,6 +522,12 @@
         "host_managed": {"description": "True where the OS owns the lifecycle rather than Compose.", "type": "boolean", "default": false},
         "id": {"description": "Unique, and matches the Compose service name.", "type": "string"},
         "image": {"description": "Image reference without a tag.", "type": "string"},
+        "joins": {
+          "description": "The other services of its plugin it shares the plugin's one network with,\neach a joined sibling.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
         "last_release": {"description": "The latest release upstream has published, `YYYY-MM-DD`.", "type": "string"},
         "license": {"description": "SPDX identifier.", "type": "string"},
         "listens": {

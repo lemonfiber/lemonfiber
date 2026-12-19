@@ -12,7 +12,7 @@ use super::preparing::Prepared;
 use super::speaking::contracts;
 use super::{enveloping, Faulted, Fronting};
 use crate::plugin::installed::Placed;
-use crate::plugin::program::Operator;
+use crate::plugin::program::{Operator, Throwaway};
 use crate::ports::serving::{Bound, Serve};
 
 /// The upstream's container reaching `reaching`, and the adapter's beside it where it is
@@ -28,7 +28,7 @@ pub(super) fn serves(
     recorder: Recorder<'_>,
     upstream: &Placed,
     adapter: Fronting<'_>,
-    prepared: &Prepared,
+    prepared: &Prepared<'_>,
     reaching: Vec<String>,
 ) -> (Serve, Option<Serve>) {
     let operator = operator(prepared);
@@ -108,10 +108,13 @@ pub(super) fn serves(
 }
 
 /// Whoever owns the copy holding the adapter's key, as both containers run.
-pub(super) fn operator(prepared: &Prepared) -> Operator {
-    prepared
-        .held()
-        .owner()
+pub(super) fn operator(prepared: &Prepared<'_>) -> Operator {
+    owned_by(prepared.held())
+}
+
+/// Whoever owns `held`, as every container of a recording beside its adapter runs.
+pub(super) fn owned_by(held: &Throwaway) -> Operator {
+    held.owner()
         .map_or_else(Operator::recording, |(uid, gid)| Operator {
             ids: (uid.to_string(), gid.to_string()),
             ..Operator::recording()

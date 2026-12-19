@@ -178,12 +178,14 @@ fn metrics() -> lemonfiber_core::model::MetricsReport {
                 title: "Stack".to_owned(),
                 empty: Vec::new(),
                 drifted: false,
+                address: Some("https://den.local:8443/metrics/stack".to_owned()),
             },
             MetricsDashboardStanding {
                 name: "sonarr-exporter".to_owned(),
                 title: "sonarr-exporter".to_owned(),
                 empty: vec!["sonarr_queue_total".to_owned()],
                 drifted: true,
+                address: Some("https://den.local:8443/metrics/sonarr-exporter".to_owned()),
             },
         ],
         renderer: Some(MetricsRenderer {
@@ -194,6 +196,7 @@ fn metrics() -> lemonfiber_core::model::MetricsReport {
         bytes: 41_943_040,
         projected_bytes: 125_829_120,
         rehearsed: false,
+        unaddressed: None,
     }
 }
 

@@ -61,6 +61,13 @@
       "items": {
         "$ref": "MetricsTarget.json"
       }
+    },
+    "unaddressed": {
+      "description": "Why no dashboard carries an address, and how to serve the web surface so each does.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
