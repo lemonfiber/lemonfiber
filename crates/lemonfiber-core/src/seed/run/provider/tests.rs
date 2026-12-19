@@ -84,6 +84,46 @@ async fn a_client_holding_no_account_at_the_host_is_handed_one_and_it_is_kept() 
 }
 
 #[tokio::test]
+async fn an_added_account_opens_the_connections_the_setting_holds_and_a_held_one_keeps_its_own() {
+    let ctx = a_stack("connections");
+    let fresh = Provided::default();
+    let _ = handed(&ctx, &fresh, &a_login(), &mut Baseline::new()).await;
+    let settings = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name(crate::config::paths::SETTINGS))
+        .unwrap_or_default();
+    let recorded = crate::settings::store::recorded(
+        &settings,
+        &[(crate::settings::own::USENET_CONNECTIONS.0, Some("20"))].into(),
+    );
+    let another = Provided::default();
+    let _ = handed(&ctx, &another, &a_login(), &mut Baseline::new()).await;
+    let held = Provided::with(vec![held_at(
+        "the operator's",
+        ProviderAt {
+            port: 119,
+            ..a_login().at()
+        },
+    )]);
+    let _ = handed(&ctx, &held, &a_login(), &mut Baseline::new()).await;
+
+    let opens = |client: &Provided| {
+        client
+            .holds()
+            .first()
+            .and_then(|account| account.standing.as_ref())
+            .map(|standing| standing.configured)
+    };
+    assert!(recorded.is_ok());
+    assert_eq!(opens(&fresh), Some(8));
+    assert_eq!(opens(&another), Some(20));
+    assert_eq!(opens(&held), None);
+    assert_eq!(held.told(), vec![a_login()]);
+}
+
+#[tokio::test]
 async fn a_client_still_holding_what_was_set_is_written_nothing() {
     let ctx = a_stack("held");
     let client = Provided::default();
@@ -142,8 +182,11 @@ async fn an_account_set_up_by_hand_before_lemonfiber_is_taken_over_in_place() {
     let wiring = handed(&ctx, &client, &a_login(), &mut Baseline::new()).await;
 
     assert_eq!(wiring.state, State::Wired);
-    assert_eq!(client.holds().len(), 1);
-    assert_eq!(client.holds()[0].name, "theirs");
+    let holds = client.holds();
+    assert!(
+        matches!(holds.as_slice(), [one] if one.name == "theirs"),
+        "{holds:?}"
+    );
 }
 
 #[tokio::test]
@@ -286,11 +329,9 @@ async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
 
     let wirings = seed_provider(&ctx, &fillers, &mut Baseline::new()).await;
 
-    assert_eq!(wirings.len(), 1, "{wirings:?}");
     assert!(
-        matches!(&wirings[0].state, State::Skipped { reason } if reason.contains("cannot be asked")),
-        "{:?}",
-        wirings[0].state
+        matches!(wirings.as_slice(), [one] if matches!(&one.state, State::Skipped { reason } if reason.contains("cannot be asked"))),
+        "{wirings:?}"
     );
 }
 
@@ -323,7 +364,7 @@ async fn a_third_party_usenet_client_is_refused_the_login() {
     let wirings = seed_provider(&ctx, &fillers, &mut Baseline::new()).await;
 
     assert!(
-        matches!(&wirings[0].state, State::Refused { reason } if reason.contains("third-party plugin")),
+        matches!(wirings.first().map(|one| &one.state), Some(State::Refused { reason }) if reason.contains("third-party plugin")),
         "{wirings:?}"
     );
 }

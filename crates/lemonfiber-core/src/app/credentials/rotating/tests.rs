@@ -24,12 +24,12 @@ fn rehearsed(rotation: &Rotation) -> Option<(String, Vec<String>)> {
 fn the_usenet_client_is_never_said_to_hold_a_password_nothing_handed_it() {
     let consumers = reached(config::PROVIDER_PASS_KEY);
 
-    assert_eq!(consumers.len(), 2, "{consumers:?}");
     assert!(
-        matches!(&consumers[0].reach, Reach::Pending { detail } if detail.contains("config set USENET_PASS")),
+        matches!(consumers.as_slice(), [client, check]
+            if matches!(&client.reach, Reach::Pending { detail } if detail.contains("config set USENET_PASS"))
+                && check.reach == Reach::Updated),
         "{consumers:?}"
     );
-    assert_eq!(consumers[1].reach, Reach::Updated, "{consumers:?}");
 }
 
 #[test]

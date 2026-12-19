@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::service::{
     Download, Failure, Fetching, Filed, Filing, Metering, Moved, Peering, ProviderLogin, Pulling,
     Rates, Seeded, Seeding, Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts,
-    Wanted,
+    Wanted, PROVIDER_CONNECTIONS,
 };
 
 /// A download client that answers every question with something recognisable.
@@ -156,18 +156,26 @@ impl UsenetAccounts for Downloader {
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure> {
         Ok(Vec::new())
     }
-    async fn set_provider(&self, login: &ProviderLogin) -> Result<(), Failure> {
-        set_provider(login)
+    async fn set_provider(&self, login: &ProviderLogin, connections: u32) -> Result<(), Failure> {
+        set_provider(login, connections)
     }
 }
 
 /// How `Downloader` answers `set_provider`.
-fn set_provider(login: &ProviderLogin) -> Result<(), Failure> {
-    if login.host.is_empty() {
-        return Err(Failure::Refused {
-            service: "upstream".to_owned(),
-            detail: "the login names no host".to_owned(),
-        });
-    }
-    Ok(())
+fn set_provider(login: &ProviderLogin, connections: u32) -> Result<(), Failure> {
+    let refused = if login.host.is_empty() {
+        "the login names no host".to_owned()
+    } else if !PROVIDER_CONNECTIONS.contains(&connections) {
+        format!(
+            "connections is {connections}, outside {} to {}",
+            PROVIDER_CONNECTIONS.start(),
+            PROVIDER_CONNECTIONS.end()
+        )
+    } else {
+        return Ok(());
+    };
+    Err(Failure::Refused {
+        service: "upstream".to_owned(),
+        detail: refused,
+    })
 }

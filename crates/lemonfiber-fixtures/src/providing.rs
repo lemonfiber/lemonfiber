@@ -7,7 +7,8 @@ use async_trait::async_trait;
 use std::sync::{Mutex, PoisonError};
 
 use lemonfiber_ports::service::{
-    Failure, IndexerUse, Indexers, ProviderAt, ProviderLogin, UsenetAccount, UsenetAccounts,
+    Failure, IndexerUse, Indexers, ProviderAt, ProviderLogin, Standing, UsenetAccount,
+    UsenetAccounts,
 };
 
 /// A download client answering with the accounts it was given, or as one not answering
@@ -27,7 +28,7 @@ impl UsenetAccounts for Accounts {
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure> {
         accounts(self)
     }
-    async fn set_provider(&self, _login: &ProviderLogin) -> Result<(), Failure> {
+    async fn set_provider(&self, _login: &ProviderLogin, _connections: u32) -> Result<(), Failure> {
         accounts(self).map(|_| ())
     }
 }
@@ -125,13 +126,13 @@ impl UsenetAccounts for Provided {
         }
         Ok(self.holds())
     }
-    async fn set_provider(&self, login: &ProviderLogin) -> Result<(), Failure> {
-        provide(self, login)
+    async fn set_provider(&self, login: &ProviderLogin, connections: u32) -> Result<(), Failure> {
+        provide(self, login, connections)
     }
 }
 
-/// How `Provided` answers `set_provider`.
-fn provide(fake: &Provided, login: &ProviderLogin) -> Result<(), Failure> {
+/// How `Provided` answers `set_provider`: an account it adds is set to open `connections`.
+fn provide(fake: &Provided, login: &ProviderLogin, connections: u32) -> Result<(), Failure> {
     if let Some(failure) = fake.failing {
         return Err(failure());
     }
@@ -148,7 +149,15 @@ fn provide(fake: &Provided, login: &ProviderLogin) -> Result<(), Failure> {
         .find(|account| account.at.as_ref().is_some_and(|at| at.is_at(&login.host)))
     {
         Some(account) => account.at = Some(login.at()),
-        None => held.push(held_at(&login.host, login.at())),
+        None => held.push(UsenetAccount {
+            standing: Some(Standing {
+                ready: 0,
+                configured: u64::from(connections),
+                serving: true,
+                trouble: None,
+            }),
+            ..held_at(&login.host, login.at())
+        }),
     }
     Ok(())
 }

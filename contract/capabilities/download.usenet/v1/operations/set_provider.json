@@ -48,13 +48,20 @@
             "additionalProperties": false,
             "description": "What the operation is asked with.",
             "properties": {
+              "connections": {
+                "description": "The port's `connections`.",
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
               "login": {
                 "$ref": "#/$defs/ProviderLogin",
                 "description": "The port's `login`."
               }
             },
             "required": [
-              "login"
+              "login",
+              "connections"
             ],
             "title": "Asked",
             "type": "object"

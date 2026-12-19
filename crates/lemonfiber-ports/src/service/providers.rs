@@ -180,6 +180,10 @@ impl ProviderLogin {
     }
 }
 
+/// How many connections an account a client adds may be given: from one to the most
+/// SABnzbd takes for a server.
+pub const PROVIDER_CONNECTIONS: std::ops::RangeInclusive<u32> = 1..=500;
+
 /// The Usenet accounts a download client is configured with.
 #[async_trait]
 pub trait UsenetAccounts: Send + Sync {
@@ -191,14 +195,16 @@ pub trait UsenetAccounts: Send + Sync {
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure>;
 
     /// Hold `login` as the account at its host: that account's host, port, TLS, username
-    /// and password replaced and everything else it holds kept, or one added, enabled,
-    /// where none is held there; every account at another host left as it is.
+    /// and password replaced and everything else it holds kept, its connections among
+    /// them, or one added, enabled, with `connections` connections, where none is held
+    /// there; every account at another host left as it is.
     ///
     /// # Errors
     ///
     /// Returns [`Failure::Unsupported`] where the client cannot be given one, and
-    /// [`Failure`] where it is unreachable or refuses.
-    async fn set_provider(&self, login: &ProviderLogin) -> Result<(), Failure>;
+    /// [`Failure`] where it is unreachable or refuses, `connections` outside
+    /// [`PROVIDER_CONNECTIONS`] among what it refuses.
+    async fn set_provider(&self, login: &ProviderLogin, connections: u32) -> Result<(), Failure>;
 }
 
 /// What an indexer allows, as the aggregator was told it.

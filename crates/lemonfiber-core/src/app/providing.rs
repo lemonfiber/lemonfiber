@@ -4,8 +4,10 @@
 //! `download.usenet`'s `set_provider`, at the account the client holds at the provider's
 //! host, and read back with `accounts` before anything is said to have taken it. The
 //! seed sets it where it finds it changed; `config set` of one of its halves sets it at
-//! once and reports each client as it stands. The password goes to the client and
-//! nowhere else: none of what this answers carries it, and neither does the username.
+//! once and reports each client as it stands. An account a client adds opens the
+//! connections `LEMONFIBER_USENET_CONNECTIONS` holds; one it holds keeps its own. The
+//! password goes to the client and nowhere else: none of what this answers carries it,
+//! and neither does the username.
 
 use lemonfiber_contract::capabilities::download::usenet;
 
@@ -105,10 +107,15 @@ pub(crate) enum Set {
     Unheld(Option<ProviderAt>),
 }
 
-/// Hand `client` the login, and read back what it holds at its host.
-pub(crate) async fn set(client: &dyn UsenetAccounts, login: &ProviderLogin) -> Set {
+/// Hand `client` the login, with the connections an account it adds opens, and read back
+/// what it holds at its host.
+pub(crate) async fn set(
+    client: &dyn UsenetAccounts,
+    login: &ProviderLogin,
+    connections: u32,
+) -> Set {
     match client
-        .set_provider(login)
+        .set_provider(login, connections)
         .await
         .map_err(|failure| scrubbed(failure, login))
     {
@@ -249,6 +256,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
     };
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let tag = tag(ctx, &login, true);
+    let connections = crate::settings::usenet_connections(ctx);
     let mut reached = Vec::new();
     for one in clients(ctx, fillers).await {
         let consumer = format!("{}, the Usenet client", one.name);
@@ -270,7 +278,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
                 continue;
             }
         };
-        let set = set(client, &login).await;
+        let set = set(client, &login, connections).await;
         if let Set::Held(at) = &set {
             crate::seed::run::provider::remember(ctx, &mut baseline, &one.id, at, tag.as_deref());
         }

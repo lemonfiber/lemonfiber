@@ -40,6 +40,9 @@ pub fn provider_login() -> ProviderLogin {
     }
 }
 
+/// How many connections the conformance cases have a client give an account it adds.
+pub const CONNECTIONS: u32 = 8;
+
 /// A torrent no client holds.
 const TORRENT: &str = "conformance-torrent";
 
@@ -97,7 +100,7 @@ crate::contract! {
             /// The provider accounts it downloads through.
             fn accounts() -> Vec<UsenetAccount> where asks = Asked {};
             /// Hold the login as the account at its host.
-            fn set_provider(refer login: &ProviderLogin as ProviderLogin) -> () where since = 1, asks = Asked { login: provider_login() };
+            fn set_provider(refer login: &ProviderLogin as ProviderLogin, value connections: u32) -> () where since = 1, asks = Asked { login: provider_login(), connections: CONNECTIONS };
         }
     }
 }

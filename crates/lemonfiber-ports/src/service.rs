@@ -134,7 +134,7 @@ pub use ownership::{Claim, Owner, Ownership};
 pub use peering::Peering;
 pub use providers::{
     Feeding, IndexerUse, Indexers, Limits, ProviderAt, ProviderLogin, Recorded, Standing,
-    UsenetAccount, UsenetAccounts,
+    UsenetAccount, UsenetAccounts, PROVIDER_CONNECTIONS,
 };
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};

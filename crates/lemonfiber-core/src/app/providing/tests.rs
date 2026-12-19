@@ -13,6 +13,9 @@ use crate::test_support::{a_context, env_without_password, held_secret, json, us
 /// The provider's host the tests name.
 const HOST: &str = "news.provider.test";
 
+/// The connections the tests have an account a client adds open.
+const ADDED: u32 = 12;
+
 /// The login the tests hand a client.
 fn a_login() -> ProviderLogin {
     ProviderLogin {
@@ -88,13 +91,21 @@ fn neither_half_of_a_login_that_identifies_the_account_is_debug_printed() {
 async fn a_client_handed_the_login_holds_it_as_it_reads_back() {
     let client = Provided::default();
 
-    let outcome = set(&client, &a_login()).await;
+    let outcome = set(&client, &a_login(), ADDED).await;
 
     assert!(
         matches!(&outcome, Set::Held(held) if same(held, &a_login())),
         "{outcome:?}"
     );
     assert_eq!(client.told(), vec![a_login()]);
+    assert_eq!(
+        client
+            .holds()
+            .first()
+            .and_then(|account| account.standing.as_ref())
+            .map(|standing| standing.configured),
+        Some(u64::from(ADDED))
+    );
 }
 
 #[tokio::test]
@@ -113,12 +124,15 @@ async fn an_account_held_at_the_host_is_taken_over_and_one_elsewhere_left_alone(
         held_at("a block", elsewhere.clone()),
     ]);
 
-    let outcome = set(&client, &a_login()).await;
+    let outcome = set(&client, &a_login(), ADDED).await;
 
     assert!(matches!(outcome, Set::Held(_)), "{outcome:?}");
     let holds = client.holds();
-    assert_eq!(holds.len(), 2);
-    assert_eq!(holds[1].at.as_ref(), Some(&elsewhere));
+    assert!(
+        matches!(holds.as_slice(), [taken, left] if taken.standing.is_none()
+            && left.at.as_ref() == Some(&elsewhere)),
+        "{holds:?}"
+    );
 }
 
 #[tokio::test]
@@ -129,6 +143,7 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
             detail: "an older adapter".to_owned(),
         }),
         &a_login(),
+        ADDED,
     )
     .await;
     let refused = set(
@@ -137,10 +152,11 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
             detail: "no".to_owned(),
         }),
         &a_login(),
+        ADDED,
     )
     .await;
-    let unread = set(&Provided::default().unreadable(), &a_login()).await;
-    let ignored = set(&Provided::default().ignoring(), &a_login()).await;
+    let unread = set(&Provided::default().unreadable(), &a_login(), ADDED).await;
+    let ignored = set(&Provided::default().ignoring(), &a_login(), ADDED).await;
     let other = ProviderAt {
         port: 119,
         ..at(&a_login())
@@ -148,6 +164,7 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
     let elsewhere = set(
         &Provided::with(vec![held_at("old", other)]).ignoring(),
         &a_login(),
+        ADDED,
     )
     .await;
 
@@ -160,11 +177,14 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
         .into_iter()
         .filter_map(|outcome| unset("SABnzbd", outcome))
         .collect();
-    assert_eq!(said.len(), 5);
-    assert!(said[0].contains("update its plugin"), "{said:?}");
-    assert!(said[1].contains("could not be handed"), "{said:?}");
-    assert!(said[3].contains("no account at its host"), "{said:?}");
-    assert!(said[4].contains(":119 over TLS"), "{said:?}");
+    assert!(
+        matches!(said.as_slice(), [older, refusing, _, empty, other]
+            if older.contains("update its plugin")
+                && refusing.contains("could not be handed")
+                && empty.contains("no account at its host")
+                && other.contains(":119 over TLS")),
+        "{said:?}"
+    );
     assert!(said.iter().all(|one| !one.contains("someone")), "{said:?}");
     assert_eq!(unset("SABnzbd", &Set::Held(at(&a_login()))), None);
 }
@@ -255,10 +275,9 @@ async fn the_login_the_settings_hold_reaches_the_client_and_is_reported_updated(
     let reached = propagated(&ctx, &fillers()).await;
 
     assert!(http.asked_for(usenet::operation("set_provider")));
-    assert_eq!(reached.len(), 1, "{reached:?}");
-    assert_eq!(reached[0].reach, Reach::Updated);
     assert!(
-        reached[0].consumer.contains("the Usenet client"),
+        matches!(reached.as_slice(), [one] if one.reach == Reach::Updated
+            && one.consumer.contains("the Usenet client")),
         "{reached:?}"
     );
     let kept = crate::seed::run::load_baseline(&ctx).starting().0;
@@ -276,7 +295,7 @@ async fn a_client_reading_back_another_account_is_reported_not_updated() {
     let reached = propagated(&ctx, &fillers()).await;
 
     assert!(
-        matches!(&reached[0].reach, Reach::Failed { detail } if detail.contains(":119")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains(":119")),
         "{reached:?}"
     );
 }
@@ -288,10 +307,9 @@ async fn a_client_nothing_here_can_ask_is_reported_not_updated() {
     let found = clients(&ctx, &fillers()).await;
     let reached = propagated(&ctx, &fillers()).await;
 
-    assert_eq!(found.len(), 1);
-    assert!(matches!(found[0].reached, Reached::Unanswered));
+    assert!(matches!(found.as_slice(), [one] if matches!(one.reached, Reached::Unanswered)));
     assert!(
-        matches!(&reached[0].reach, Reach::Failed { detail } if detail.contains("could not be asked")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains("could not be asked")),
         "{reached:?}"
     );
 }
@@ -333,6 +351,7 @@ async fn words_a_client_answers_with_never_carry_the_login() {
             detail: "someone could not log in with the-password".to_owned(),
         }),
         &a_login(),
+        ADDED,
     )
     .await;
 
@@ -351,13 +370,13 @@ async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_w
     let reached = propagated(&ctx, &trusting(&[])).await;
 
     assert!(
-        matches!(&found[0].reached, Reached::Withheld(plugin) if plugin == usenet::PLUGIN),
+        matches!(found.first().map(|one| &one.reached), Some(Reached::Withheld(plugin)) if plugin == usenet::PLUGIN),
         "{}",
         found.len()
     );
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(
-        matches!(&reached[0].reach, Reach::Failed { detail } if detail.contains("third-party plugin")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains("third-party plugin")),
         "{reached:?}"
     );
 }

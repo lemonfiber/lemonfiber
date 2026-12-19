@@ -100,6 +100,7 @@ fn a_setting_refused_by_name_is_a_validation_failure() {
             rehearsed: false,
             consequence: None,
             review,
+            consumers: Vec::new(),
         })
     };
     let consent = Consent {

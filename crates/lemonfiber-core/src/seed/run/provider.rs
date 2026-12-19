@@ -106,7 +106,8 @@ pub(super) async fn provided(
             ours: Some(providing::described(&login.at())),
         },
         _ => {
-            let outcome = providing::set(client, login).await;
+            let connections = crate::settings::usenet_connections(ctx);
+            let outcome = providing::set(client, login, connections).await;
             let before = Before { accounts, tag };
             return settled(ctx, asked, connection, &outcome, before, baseline);
         }
