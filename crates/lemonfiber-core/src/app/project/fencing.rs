@@ -22,6 +22,7 @@ use crate::plugin::program::MEBIBYTE;
 use crate::plugin::Installed;
 use crate::ports::program::{Ended, Joined};
 
+#[cfg(test)]
 pub(crate) use crate::fence::asking::{ASKED, PROBED};
 
 /// The argument the fence image asks a service from inside its network namespace under.
