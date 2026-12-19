@@ -13,9 +13,8 @@ use tokio::time::Instant;
 use super::addressed::Addressed;
 use super::asked::{answered, Item, Service};
 use super::fenced::Fences;
-use super::joined::{self, Copies, JOINED};
+use super::joined::{self, Copies, Sibling, JOINED};
 use super::minted::{environment, known, Minting};
-use super::reached::{Reached, REACHED};
 use super::scrubbed::Scrub;
 use super::stood_in::{StandIns, STAND_INS};
 use super::{Failed, Recorder};
@@ -124,32 +123,48 @@ pub(super) async fn answers(
         .chain(minted)
         .chain(fingerprint)
         .collect();
+    fenced(recorder, service, (&siblings, &serve), &seeded, items).await
+}
+
+/// What `serve`, started after each of `siblings` inside the fences of the run, answered
+/// each of `items`, scrubbed of `seeded`: every container, its fence and the run's network
+/// removed after, and why the service failed where it did.
+async fn fenced(
+    recorder: Recorder<'_>,
+    service: Service<'_>,
+    (siblings, serve): (&[(Sibling<'_>, Serve)], &Serve),
+    seeded: &[String],
+    items: &[&Item<'_>],
+) -> Result<Vec<Answer>, Failed> {
+    let placed = service.placed;
     let names: Vec<&str> = siblings
         .iter()
         .map(|(_, sibling)| sibling)
-        .chain([&serve])
+        .chain([serve])
         .map(|one| one.alias.as_str())
         .collect();
-    let reached = Reached::answered(recorder, service.stood, &names)
+    let fences = Fences::readied(recorder, &names, &[], service.stood)
         .await
-        .map_err(failing(REACHED))?;
-    let fences = Fences::readied(recorder, &names, &[], &reached)
-        .await
-        .map_err(|(step, why)| failing(step)(why))?;
-    let (served, up) =
-        match joined::started_after(recorder, &fences, &siblings, &serve, &seeded).await {
-            Ok(started) => started,
-            Err(unstarted) => {
-                fences.ended().await;
-                return Err(Failed {
-                    service: placed.service.clone(),
-                    step: unstarted.step.to_owned(),
-                    why: unstarted.why,
-                    log: unstarted.log,
-                });
-            }
-        };
-    let mut scrub = Scrub::of(&seeded, Some(&served)).and_all(&up);
+        .map_err(|(step, why)| Failed {
+            service: placed.service.clone(),
+            step: step.to_owned(),
+            why: crate::text::plain(&why),
+            log: Vec::new(),
+        })?;
+    let (served, up) = match joined::started_after(recorder, &fences, siblings, serve, seeded).await
+    {
+        Ok(started) => started,
+        Err(unstarted) => {
+            fences.ended().await;
+            return Err(Failed {
+                service: placed.service.clone(),
+                step: unstarted.step.to_owned(),
+                why: unstarted.why,
+                log: unstarted.log,
+            });
+        }
+    };
+    let mut scrub = Scrub::of(seeded, Some(&served)).and_all(&up);
     let reaching = Reaching {
         placed,
         served: &served,
@@ -175,9 +190,7 @@ pub(super) async fn answers(
             })
         }
     };
-    fences.removed(&served).await;
-    joined::removed(&fences, &up).await;
-    fences.ended().await;
+    fences.all_removed(&[&served], &up).await;
     finished
 }
 

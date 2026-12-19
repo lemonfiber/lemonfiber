@@ -19,17 +19,18 @@ use super::addressed::Addressed;
 use super::asked::{answered, kept, Item, Service};
 use super::fenced::Fences;
 use super::joined;
-use super::reached::{Reached, REACHED};
 use super::scrubbed::Scrub;
 use super::served::{answering, healthy, LOG_LINES, WAITING};
 use super::{Failed, Recorder};
+use crate::fence::Pass;
 use crate::plugin::conforming::ASKED_WITH;
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Starting, Throwaway};
 use crate::plugin::recorded::{Answer, Asked};
+use crate::plugin::standing_in::Stood;
 use crate::ports::http::{Http, Method, Request, Response, JSON};
-use crate::ports::serving::Served;
+use crate::ports::serving::{Serve, Served};
 use filling::Filling;
 use preparing::Prepared;
 use rehearsing::{rehearsal, rehearsed, REHEARSAL};
@@ -126,49 +127,25 @@ pub(super) async fn answers(
     let rehearsal = rehearsal(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
-    let names: Vec<&str> = prepared
-        .siblings
-        .iter()
-        .map(|(_, sibling)| sibling)
-        .chain([&serve])
-        .chain(&rehearsal)
-        .chain(&apart)
-        .map(|one| one.alias.as_str())
-        .collect();
-    let reached = Reached::answered(recorder, service.stood, &names)
-        .await
-        .map_err(|why| failing(Faulted::new(REACHED, why, Vec::new())))?;
-    let fences = Fences::readied(recorder, &names, &passes, &reached)
-        .await
-        .map_err(|(step, why)| failing(Faulted::new(step, why, Vec::new())))?;
-    let (served, joined) = match joined::started_after(
+    let (fences, served, joined) = fenced(
         recorder,
-        &fences,
-        &prepared.siblings,
-        &serve,
-        &prepared.made,
+        &prepared,
+        (&serve, rehearsal.as_ref(), apart.as_ref()),
+        (&passes, service.stood),
     )
     .await
-    {
-        Ok(started) => started,
-        Err(unstarted) => {
-            fences.ended().await;
-            return Err(Failed {
-                log: unstarted.log,
-                ..failing(Faulted::new(unstarted.step, unstarted.why, Vec::new()))
-            });
-        }
-    };
-    let (sibling, unrehearsed) =
-        rehearsed(recorder, &fences, adapter, rehearsal.as_ref(), &served).await;
-    let beside = match (unrehearsed, &apart) {
-        (Some(why), _) => Err((REHEARSAL, why)),
-        (None, None) => Ok(served.clone()),
-        (None, Some(apart)) => fences
-            .started(apart, Some(&served))
-            .await
-            .map_err(|why| (ADAPTER, why)),
-    };
+    .map_err(|(fault, log)| Failed {
+        log,
+        ..failing(fault)
+    })?;
+    let (sibling, beside) = came_up(
+        recorder,
+        &fences,
+        adapter,
+        (rehearsal.as_ref(), apart.as_ref()),
+        &served,
+    )
+    .await;
     let outcome = match &beside {
         Ok(fronting) => {
             Asking {
@@ -216,17 +193,74 @@ pub(super) async fn answers(
             })
         }
     };
-    if let (Ok(fronting), false) = (&beside, alone) {
-        fences.removed(fronting).await;
-    }
-    if let Some(sibling) = &sibling {
-        fences.removed(sibling).await;
-    }
-    fences.removed(&served).await;
-    joined::removed(&fences, &joined).await;
-    fences.ended().await;
+    let fronting = beside.as_ref().ok().filter(|_| !alone);
+    let done: Vec<&Served> = fronting
+        .into_iter()
+        .chain(&sibling)
+        .chain([&served])
+        .collect();
+    fences.all_removed(&done, &joined).await;
     drop(answering);
     finished
+}
+
+/// The run's fences readied for each of `prepared`'s siblings, `serve`, its rehearsal and
+/// the adapter served apart from it, letting through to `passes` and each of `stood` they
+/// reach, and `serve` started
+/// inside its own after the siblings: the fences, `serve` and each sibling; or the fault
+/// and the last lines a sibling wrote, with every fence and the run's network removed.
+async fn fenced<'a>(
+    recorder: Recorder<'a>,
+    prepared: &Prepared<'_>,
+    (serve, rehearsal, apart): (&Serve, Option<&Serve>, Option<&Serve>),
+    (passes, stood): (&[Pass], &[Stood]),
+) -> Result<(Fences<'a>, Served, Vec<Served>), (Faulted, Vec<String>)> {
+    let names: Vec<&str> = prepared
+        .siblings
+        .iter()
+        .map(|(_, sibling)| sibling)
+        .chain([serve])
+        .chain(rehearsal)
+        .chain(apart)
+        .map(|one| one.alias.as_str())
+        .collect();
+    let fences = Fences::readied(recorder, &names, passes, stood)
+        .await
+        .map_err(|(step, why)| (Faulted::new(step, why, Vec::new()), Vec::new()))?;
+    match joined::started_after(recorder, &fences, &prepared.siblings, serve, &prepared.made).await
+    {
+        Ok((served, joined)) => Ok((fences, served, joined)),
+        Err(unstarted) => {
+            fences.ended().await;
+            Err((
+                Faulted::new(unstarted.step, unstarted.why, Vec::new()),
+                unstarted.log,
+            ))
+        }
+    }
+}
+
+/// The adapter's rehearsal sibling started beside `served` from `rehearsal`, and the
+/// container the adapter answers in: `served` itself, or `apart` started beside it where
+/// the adapter is served apart from its upstream; the step and why where either did not
+/// come up.
+async fn came_up(
+    recorder: Recorder<'_>,
+    fences: &Fences<'_>,
+    adapter: Fronting<'_>,
+    (rehearsal, apart): (Option<&Serve>, Option<&Serve>),
+    served: &Served,
+) -> (Option<Served>, Result<Served, (&'static str, String)>) {
+    let (sibling, unrehearsed) = rehearsed(recorder, fences, adapter, rehearsal, served).await;
+    let beside = match (unrehearsed, apart) {
+        (Some(why), _) => Err((REHEARSAL, why)),
+        (None, None) => Ok(served.clone()),
+        (None, Some(apart)) => fences
+            .started(apart, Some(served))
+            .await
+            .map_err(|why| (ADAPTER, why)),
+    };
+    (sibling, beside)
 }
 
 /// What starting the adapter and its rehearsal is called where a fence refused something

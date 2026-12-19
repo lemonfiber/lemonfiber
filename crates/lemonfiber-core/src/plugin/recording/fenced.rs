@@ -11,10 +11,11 @@ use std::sync::Mutex;
 use crate::fence::asking::{asked, probed, Engine, REPORTING};
 use crate::fence::{Answered, Pass};
 use crate::plugin::program::MEBIBYTE;
-use crate::ports::serving::{Bound, Network, Serve, Served, Serving, Standing};
+use crate::plugin::standing_in::Stood;
+use crate::ports::serving::{Network, Serve, Served, Serving, Standing};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
-use super::reached::Reached;
+use super::reached::{Reached, REACHED};
 use super::served::{until, Awaited};
 use super::Recorder;
 
@@ -53,29 +54,33 @@ pub(super) struct Fences<'a> {
     network: Network,
     fence: Serve,
     held: Mutex<Vec<Held>>,
-    trusted: Vec<(String, Bound)>,
+    reached: Reached,
 }
 
 impl<'a> Fences<'a> {
     /// The run's network, made once the engine has shown its containers hold the rules a
     /// fence installs with its let-throughs and its refusals reported and has said its
     /// host's addresses, and the fence each of its containers runs inside: answering for
-    /// `names` alone and letting through to `passes` and each stand-in `reached` answers
-    /// alone, each container `reached` names trusting the authority its stand-ins answer
-    /// under. The step and why, otherwise.
+    /// `names` alone and letting through to `passes` and to each stand-in among `stood`
+    /// that one of `names` reaches, answering until the fences are ended, each container
+    /// reaching one over TLS trusting the authority its stand-ins answer under. The step and
+    /// why, otherwise.
     pub(super) async fn readied(
         recorder: Recorder<'a>,
         names: &[&str],
         passes: &[Pass],
-        reached: &Reached,
+        stood: &[Stood],
     ) -> Result<Self, (&'static str, String)> {
-        let passes: Vec<Pass> = passes.iter().chain(&reached.passes).cloned().collect();
         let image = recorder.fence.ok_or_else(|| {
             (
                 FENCE,
                 "this build's bundle pins no fence image to hold the recording inside".to_owned(),
             )
         })?;
+        let reached = Reached::answered(recorder, stood, names)
+            .await
+            .map_err(|why| (REACHED, why))?;
+        let passes: Vec<Pass> = passes.iter().chain(&reached.passes).cloned().collect();
         let engine = Engine {
             program: recorder.program,
             pull: recorder.pull,
@@ -129,14 +134,7 @@ impl<'a> Fences<'a> {
             network,
             fence,
             held: Mutex::new(Vec::new()),
-            trusted: names
-                .iter()
-                .filter_map(|name| {
-                    reached
-                        .trusted(name)
-                        .map(|bound| ((*name).to_owned(), bound))
-                })
-                .collect(),
+            reached,
         })
     }
 
@@ -153,13 +151,8 @@ impl<'a> Fences<'a> {
             binds: serve
                 .binds
                 .iter()
-                .chain(
-                    self.trusted
-                        .iter()
-                        .filter(|(alias, _)| *alias == serve.alias)
-                        .map(|(_, bound)| bound),
-                )
                 .cloned()
+                .chain(self.reached.trusted(&serve.alias))
                 .collect(),
             ..serve.clone()
         };
@@ -270,6 +263,15 @@ impl<'a> Fences<'a> {
         if let Some(fence) = emptied {
             self.serving.removed(&fence).await;
         }
+    }
+
+    /// Each of `served` taken off the engine with its fence in turn, then each of `joined`,
+    /// the last started first, then every fence still on the engine and the run's network.
+    pub(super) async fn all_removed(self, served: &[&Served], joined: &[Served]) {
+        for one in served.iter().copied().chain(joined.iter().rev()) {
+            self.removed(one).await;
+        }
+        self.ended().await;
     }
 
     /// Every fence still on the engine taken off it, then the run's network.
