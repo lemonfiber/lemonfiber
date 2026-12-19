@@ -22,12 +22,14 @@ mod ran;
 mod reached;
 mod scrubbed;
 mod served;
+mod settled;
 mod stood_in;
 mod unasked;
 mod written;
 
 pub(super) use fronted::handed_over;
-pub(super) use served::{answering, mountable, settled_as, started};
+pub(super) use served::{answering, started};
+pub(super) use settled::{mountable, settled_as};
 
 use std::path::Path;
 
