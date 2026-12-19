@@ -48,7 +48,7 @@ async fn every_core_setting_is_read_with_what_the_core_reads_while_none_is_recor
     };
 
     let unset = read(&machine);
-    for (name, declared) in CORE {
+    for (name, declared, _) in CORE {
         let default = declared.written();
         assert!(
             default.is_some()
@@ -108,4 +108,50 @@ async fn changing_the_device_key_apps_tells_the_operator_of_each_identity_gained
     assert!(told.contains(&format!(
         "The app {identity} may no longer register device keys"
     )));
+}
+
+#[tokio::test]
+async fn every_core_setting_and_every_one_the_core_publishes_says_what_it_is_for() {
+    use lemonfiber_manifest::container::{undescribed, PUBLISHED};
+
+    use crate::settings::own::{described, CORE};
+    let machine = machine("core-described", running(&[]));
+    let listed = crate::settings::run::listing(&machine.ctx)
+        .map(|report| report.settings)
+        .unwrap_or_default();
+
+    for (name, ..) in CORE {
+        let description = described(name);
+        assert!(
+            description
+                .as_deref()
+                .is_some_and(|text| undescribed(text).is_none() && text.ends_with('.')),
+            "{name}"
+        );
+        assert_eq!(
+            listed
+                .iter()
+                .find(|one| one.name == name)
+                .and_then(|one| one.description.clone()),
+            description,
+            "{name}"
+        );
+    }
+    for name in PUBLISHED {
+        let description = described(name);
+        assert!(
+            description
+                .as_deref()
+                .is_some_and(|text| undescribed(text).is_none()),
+            "{name}"
+        );
+    }
+    for (value, description) in crate::outbound::behalf::CHOSEN {
+        assert_eq!(undescribed(description), None, "{value}");
+    }
+    assert_eq!(
+        described(crate::settings::own::METRICS_KEEP.0),
+        Some("How many days metrics are kept.".to_owned())
+    );
+    assert_eq!(described("guard:provider"), None);
 }

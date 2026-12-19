@@ -17,7 +17,7 @@ use crate::error::{Problem, Remedy, State};
 use crate::model::GuardQuestion;
 use crate::plugin::Installed;
 use crate::settings::choosing::{self, Outside};
-use crate::settings::readers::{choosable, texts};
+use crate::settings::readers::{choosable, described, description, texts};
 use crate::wizard::Guarded;
 
 /// The service filling `network.egress-guard`: its environment and the secrets it reads.
@@ -27,6 +27,8 @@ pub struct Guard {
     env: BTreeMap<String, Value>,
     /// Every secret it reads.
     secrets: Vec<Secret>,
+    /// What each setting a service describes is for.
+    described: BTreeMap<String, String>,
 }
 
 /// One secret the guard reads.
@@ -54,11 +56,17 @@ pub enum Asking<'a> {
         offered: Vec<String>,
         /// What it holds where it is left unanswered.
         default: Option<String>,
+        /// What it is for, where its manifest says.
+        description: Option<&'a str>,
+        /// What choosing each value it may hold now means, where its manifest says.
+        meanings: Vec<(&'a str, &'a str)>,
     },
     /// A setting's value, which only the operator holds.
     Value {
         /// The setting.
         setting: &'a str,
+        /// What it is for, where its manifest says.
+        description: Option<&'a str>,
     },
     /// A secret, entered without being shown.
     Secret {
@@ -83,10 +91,13 @@ struct Walked {
 impl Guard {
     /// The guard `service`, as `manifest` or one of `installed` declares it.
     pub(crate) fn of(manifest: &Manifest, installed: &[Installed], service: &str) -> Option<Self> {
-        crate::settings::waiting::readings(manifest, installed)
+        let readings = crate::settings::waiting::readings(manifest, installed);
+        let described = described(readings.iter().map(|reading| reading.env));
+        readings
             .into_iter()
             .find(|reading| reading.service == service)
             .map(|reading| Self {
+                described,
                 env: reading.env.clone(),
                 secrets: reading
                     .secrets
@@ -112,6 +123,7 @@ impl Guard {
                 setting: setting.to_owned(),
                 default: defaulted(setting),
                 choices: choosable(one_of, &defaulted),
+                description: description(setting, &self.described),
             });
         let values = self
             .valued()
@@ -119,6 +131,7 @@ impl Guard {
             .map(|(setting, needs)| GuardQuestion::Value {
                 setting: setting.to_owned(),
                 needs: texts(needs),
+                description: description(setting, &self.described),
             });
         let secrets = self.needed().map(|secret| GuardQuestion::Secret {
             secret: secret.name.clone(),
@@ -140,7 +153,7 @@ impl Guard {
     pub(crate) fn taken(&self, given: &Guarded) -> Result<Guarded, Box<Problem>> {
         let walked = self.walked(&mut |asking| {
             match asking {
-                Asking::Choice { setting, .. } | Asking::Value { setting } => {
+                Asking::Choice { setting, .. } | Asking::Value { setting, .. } => {
                     given.settings.get(*setting)
                 }
                 Asking::Secret { secret, .. } => given.secrets.get(*secret),
@@ -337,16 +350,25 @@ fn walk(
                 setting,
                 default,
                 choices,
+                description,
             } => {
-                let offered: Vec<String> = choices
+                let open: Vec<&crate::model::Choosable> = choices
                     .iter()
                     .filter(|choice| met(&choice.needs, &held))
-                    .map(|choice| choice.value.clone())
+                    .collect();
+                let offered: Vec<String> = open.iter().map(|choice| choice.value.clone()).collect();
+                let meanings = open
+                    .iter()
+                    .filter_map(|choice| {
+                        Some((choice.value.as_str(), choice.description.as_deref()?))
+                    })
                     .collect();
                 let answer = answering(&Asking::Choice {
                     setting,
                     offered: offered.clone(),
                     default: default.clone(),
+                    description: description.as_deref(),
+                    meanings,
                 })
                 .filter(|answer| !answer.is_empty());
                 match (answer, default) {
@@ -364,11 +386,19 @@ fn walk(
                     (None, _) => walked.missing.push(setting.clone()),
                 }
             }
-            GuardQuestion::Value { setting, needs } => {
+            GuardQuestion::Value {
+                setting,
+                needs,
+                description,
+            } => {
                 if !met(needs, &held) {
                     continue;
                 }
-                match answering(&Asking::Value { setting }).filter(|answer| !answer.is_empty()) {
+                let asking = Asking::Value {
+                    setting,
+                    description: description.as_deref(),
+                };
+                match answering(&asking).filter(|answer| !answer.is_empty()) {
                     Some(value) => {
                         walked.given.settings.insert(setting.clone(), value);
                     }

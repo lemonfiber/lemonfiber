@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One value that says what it is for, a choice only where `needs` is met where it names\nany setting.",
+  "type": "object",
+  "properties": {
+    "description": {
+      "description": "What choosing it means, in the operator's words.",
+      "type": "string"
+    },
+    "needs": {
+      "description": "What it is a choice under; nothing where it always is.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "ServiceConstant.json"
+        }
+      }
+    },
+    "value": {
+      "description": "The value.",
+      "$ref": "ServiceConstant.json"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "value",
+    "description"
+  ]
+}
