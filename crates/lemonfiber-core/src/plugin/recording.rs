@@ -11,6 +11,7 @@ mod addressed;
 mod alike;
 mod asked;
 mod fronted;
+mod joined;
 mod left;
 mod minted;
 mod ran;

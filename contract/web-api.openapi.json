@@ -21143,6 +21143,13 @@
             "description": "Its environment.",
             "type": "object"
           },
+          "joins": {
+            "description": "The other services of its plugin it shares the plugin's one network with.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "mem_limit_mib": {
             "description": "Its memory ceiling.",
             "format": "uint32",
