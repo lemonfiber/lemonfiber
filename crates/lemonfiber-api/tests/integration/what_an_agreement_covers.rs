@@ -13,7 +13,7 @@
 //! Driven from outside the crate, because what a caller can reach is the thing worth
 //! holding still.
 
-use lemonfiber_api::actions::{named, Arguments, Refused, TAKES_AGREEMENT};
+use lemonfiber_api::actions::{named, Arguments, Handed, Refused, TAKES_AGREEMENT};
 use lemonfiber_core::app::restore::{self, Kept};
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{Command, Gathering, LettingGo, QualityAction, Restoring};
@@ -57,7 +57,7 @@ fn every_action_the_table_names_accepts_the_agreement_it_names_them_for() {
             // this holds is the agreement rather than the missing one.
             preset: (*action == "quality-set").then(|| Preset::Balanced.label().to_owned()),
             key: (*action == "config-set").then(|| "DATA_ROOT".to_owned()),
-            value: (*action == "config-set").then(|| "/srv/media".to_owned()),
+            value: (*action == "config-set").then(|| Handed("/srv/media".to_owned())),
             archive: (*action == "restore").then(|| "a-backup.tar.gz".to_owned()),
             name: ["remove", "invite"]
                 .contains(action)

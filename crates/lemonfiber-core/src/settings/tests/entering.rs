@@ -1,6 +1,7 @@
+use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_plugin::Manifest;
 
-use super::changing::{code, holding, journal, machine, running, Machine};
+use super::changing::{code, holding, journal, machine, running, upped, Machine};
 use crate::app::Entered;
 use crate::error::Problem;
 use crate::journal::Kind;
@@ -34,16 +35,31 @@ criticality = "important"
 config_path = "/config"
 
 [service.env]
+DIAL         = { setting = "tunnelled:dial", default = "tunnel" }
 PRIVATE_KEY  = { secret = "private-key" }
 CONTROL_KEY  = { secret = "control-key" }
 CAPTURED_KEY = { secret = "captured-key" }
 SHARED_KEY   = { secret = "shared-key" }
+
+[[service]]
+id          = "console"
+name        = "Console"
+image       = "example.invalid/tunnel"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "important"
+config_path = "/config"
+
+[service.env]
+DIAL        = { setting = "tunnelled:dial", default = "direct" }
+PRIVATE_KEY = { secret = "private-key" }
 
 [[secret]]
 id            = "private-key"
 of            = "tunnel"
 why           = "Dials the tunnel"
 recorded_with = "minted"
+needs         = { "tunnelled:dial" = ["tunnel"] }
 
 [[secret]]
 id     = "control-key"
@@ -62,9 +78,16 @@ of  = "tunnel"
 why = "Dials a provider that shares a key beside the tunnel's own"
 "#;
 
-/// A machine with the tunnelled plugin installed, its tunnel held back for its private key.
+/// A machine with the tunnelled plugin installed and `engine` reporting its services, its
+/// tunnel held back for its private key while its console, dialling direct, reads it
+/// without waiting.
+fn tunnelled_over(name: &str, engine: Reporting) -> Machine {
+    holding(&format!("entering-{name}"), engine, PLUGIN)
+}
+
+/// [`tunnelled_over`] with only the tunnel running.
 fn tunnelled(name: &str) -> Machine {
-    holding(&format!("entering-{name}"), running(&["tunnel"]), PLUGIN)
+    tunnelled_over(name, running(&["tunnel"]))
 }
 
 /// What entering `value` as `secret` on `machine` answers.
@@ -133,6 +156,22 @@ async fn a_secret_a_service_waits_for_is_kept_journalled_by_fingerprint_and_star
         .unwrap_or_default();
     assert!(!journal_text.is_empty());
     assert!(!journal_text.contains(VALUE));
+}
+
+#[tokio::test]
+async fn a_running_service_reading_the_secret_restarts_beside_the_one_it_releases() {
+    let machine = tunnelled_over("restarted", running(&["tunnel", "console"]));
+    let entering = entered(&machine, SECRET, VALUE)
+        .await
+        .ok()
+        .and_then(|report| report.entered);
+    assert_eq!(
+        entering.map(|one| (one.restarts, one.starts, one.unrestarted)),
+        Some((vec!["console".to_owned()], vec!["tunnel".to_owned()], None))
+    );
+    let argv = upped(&machine.runner).concat();
+    assert!(argv.iter().any(|word| word == "console"), "{argv:?}");
+    assert!(argv.iter().any(|word| word == "tunnel"), "{argv:?}");
 }
 
 #[tokio::test]
