@@ -45,6 +45,9 @@ pub struct SettingRead {
     pub environment: Option<String>,
     /// Every value it accepts, where its manifest declares them.
     pub choices: Option<Vec<Choosable>>,
+    /// What it is for, where its manifest, or the core for one of its own, says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// One secret, without its value.
@@ -116,6 +119,9 @@ pub struct Choosable {
     pub needs: BTreeMap<String, Vec<String>>,
     /// Whether it is a choice now.
     pub open: bool,
+    /// What choosing it means, where its manifest, or the core for one of its own, says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// A change to one or more settings, made in one act.
@@ -234,6 +240,9 @@ pub enum Wanted {
         setting: String,
         /// The values it accepts, where it declares choices.
         choices: Option<Vec<String>>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A secret nobody has entered.
     Secret {
@@ -255,6 +264,7 @@ impl Wanted {
             Self::Setting {
                 setting,
                 choices: Some(choices),
+                ..
             } if choices.is_empty() => format!(
                 "the setting {setting}, which has no choice until the settings it depends on \
                  change"
@@ -262,10 +272,12 @@ impl Wanted {
             Self::Setting {
                 setting,
                 choices: Some(choices),
+                ..
             } => format!("the setting {setting}, one of {}", choices.join(", ")),
             Self::Setting {
                 setting,
                 choices: None,
+                ..
             } => format!("the setting {setting}"),
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),

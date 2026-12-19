@@ -53,6 +53,7 @@ async fn each_service_held_back_is_warned_of_with_what_it_waits_for() {
             vec![Wanted::Setting {
                 setting: "guard:account".to_owned(),
                 choices: None,
+                description: None,
             }],
         ),
         held(

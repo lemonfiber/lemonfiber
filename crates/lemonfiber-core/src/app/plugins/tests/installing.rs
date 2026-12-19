@@ -91,6 +91,7 @@ async fn a_rehearsed_install_names_each_service_that_would_wait_and_for_what() {
             wants: vec![crate::model::Wanted::Setting {
                 setting: "komga:token".to_owned(),
                 choices: None,
+                description: None,
             }],
         }])
     );

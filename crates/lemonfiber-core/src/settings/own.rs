@@ -43,7 +43,13 @@ pub(crate) const CODE_COUNTS: [(&str, &str, std::ops::RangeInclusive<u32>, u32);
         1..=1000,
         10,
     ),
-    (CODES_PERIOD, "that period in whole minutes", 1..=1440, 15),
+    (
+        CODES_PERIOD,
+        "the period the codes to sign a member in by one source are counted over, in whole \
+         minutes",
+        1..=1440,
+        15,
+    ),
 ];
 
 /// How fast a backup writes at most, in MiB a second, or `off`.
@@ -206,49 +212,13 @@ impl Unset {
     }
 }
 
-/// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 25] = [
-    (DEVICE_KEY_APPS, Unset::Nothing),
-    (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
-    (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
-    (GUIDE_HOURS, Unset::Number(DEFAULT_GUIDE_HOURS)),
-    (CODE_COUNTS[0].0, Unset::Number(CODE_COUNTS[0].3)),
-    (CODE_COUNTS[1].0, Unset::Number(CODE_COUNTS[1].3)),
-    (CODE_COUNTS[2].0, Unset::Number(CODE_COUNTS[2].3)),
-    (CODES_BY_ADDRESS, Unset::Switch(DEFAULT_BY_ADDRESS)),
-    (QUALITY_PRUNE, Unset::Switch(DEFAULT_QUALITY_PRUNE)),
-    (BROWSER_PUSH, Unset::Switch(DEFAULT_BROWSER_PUSH)),
-    (SUBTITLE_LANGUAGES, Unset::Nothing),
-    (SUBTITLE_PROVIDERS, Unset::Nothing),
-    (SUBTITLE_SETTLE.0, Unset::Number(SUBTITLE_SETTLE.3)),
-    (ANNOUNCE_SILENCE.0, Unset::Number(ANNOUNCE_SILENCE.3)),
-    (PLAYBACK_KEEP.0, Unset::Number(PLAYBACK_KEEP.3)),
-    (METRICS_KEEP.0, Unset::Number(METRICS_KEEP.3)),
-    (USENET_CONNECTIONS.0, Unset::Number(USENET_CONNECTIONS.3)),
-    (MEMBER_HISTORY, Unset::Switch(DEFAULT_MEMBER_HISTORY)),
-    (CLEANUP_IDLE.0, Unset::Number(CLEANUP_IDLE.3)),
-    (CLEANUP, Unset::Text(CLEANUP_ON)),
-    (BACKUP_LIMIT, Unset::Text(UNLIMITED)),
-    (COPY_STALLED.0, Unset::Number(COPY_STALLED.3)),
-    (DOMAIN, Unset::Text(DEFAULT_DOMAIN)),
-    (LOCALE, Unset::Text(crate::locale::DEFAULT)),
-    (
-        crate::plex_link::SETTING,
-        Unset::Text(crate::plex_link::Mode::UNSET.word()),
-    ),
-];
+mod listed;
+pub(crate) use listed::{described, unset, CORE};
 
 const OWN_PREFIX: &str = "LEMONFIBER_";
 
 pub(crate) fn is_core(name: &str) -> bool {
     unset(name).is_some()
-}
-
-/// What the core's own setting `name` holds where nothing is recorded, where it is one.
-pub(crate) fn unset(name: &str) -> Option<Unset> {
-    CORE.iter()
-        .find(|(core, _)| *core == name)
-        .map(|(_, unset)| *unset)
 }
 
 pub(crate) fn is_configs(name: &str) -> bool {
