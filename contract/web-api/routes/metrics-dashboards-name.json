@@ -4,7 +4,7 @@
     "path": "/api/metrics/dashboards/{name}",
     "body": false,
     "kinds": [
-      "metrics"
+      "metrics-dashboard"
     ]
   }
 ]

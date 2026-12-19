@@ -6,11 +6,10 @@ use serde_json::{Map, Value};
 
 use lemonfiber_ports::Instant;
 
+use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, PROPERTIES, REFERENCE};
+
 /// The members of a schema that annotate or carry it rather than say what it admits.
 const ANNOTATING: [&str; 3] = ["$schema", "title", "$defs"];
-
-/// How many references a walk follows at one place of the answer.
-const REFERRED_MOST: usize = 32;
 
 /// Each place `answer` holds an instant `schema` types as one, as a JSON pointer, in order
 /// and once.
@@ -59,12 +58,12 @@ impl<'s> Walk<'s> {
             }
             return;
         }
-        if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
+        if let Some(reference) = schema.get(REFERENCE).and_then(Value::as_str) {
             if let Some(resolved) = self.resolved(reference, referred) {
                 self.at(resolved, value, place, referred + 1);
             }
         }
-        for (keyword, every) in [("allOf", true), ("anyOf", false), ("oneOf", false)] {
+        for (keyword, every) in [(ALL_OF, true), (ANY_OF, false), (ONE_OF, false)] {
             for branch in schema
                 .get(keyword)
                 .and_then(Value::as_array)
@@ -83,7 +82,7 @@ impl<'s> Walk<'s> {
                 for (index, entry) in entries.iter().enumerate() {
                     let sub = prefix
                         .and_then(|prefix| prefix.get(index))
-                        .or_else(|| schema.get("items"));
+                        .or_else(|| schema.get(ITEMS));
                     if let Some(sub) = sub {
                         self.at(sub, entry, &format!("{place}/{index}"), 0);
                     }
@@ -100,7 +99,7 @@ impl<'s> Walk<'s> {
         members: &Map<String, Value>,
         place: &str,
     ) {
-        let named = schema.get("properties").and_then(Value::as_object);
+        let named = schema.get(PROPERTIES).and_then(Value::as_object);
         let extra = schema
             .get("additionalProperties")
             .filter(|extra| extra.is_object());
@@ -122,13 +121,9 @@ impl<'s> Walk<'s> {
             && admitting.all(|(name, said)| self.instant.get(name) == Some(said))
     }
 
-    /// The definition `reference` points to, where it is one of the root's and fewer than
-    /// [`REFERRED_MOST`] were followed to reach it.
-    fn resolved(&self, reference: &str, referred: usize) -> Option<&'s Value> {
-        (referred < REFERRED_MOST)
-            .then(|| reference.strip_prefix('#'))
-            .flatten()
-            .and_then(|pointer| self.root.pointer(pointer))
+    /// The definition `reference` points to, where [`referred`] follows it.
+    fn resolved(&self, reference: &str, followed: usize) -> Option<&'s Value> {
+        referred(self.root, reference, followed)
     }
 
     /// Whether `branch` of an `anyOf` or `oneOf` may be the one `value` is: its type, a
@@ -136,7 +131,7 @@ impl<'s> Walk<'s> {
     fn admits(&self, branch: &'s Value, value: &Value, referred: usize) -> bool {
         let mut branch = branch;
         let mut followed = referred;
-        while let Some(reference) = branch.get("$ref").and_then(Value::as_str) {
+        while let Some(reference) = branch.get(REFERENCE).and_then(Value::as_str) {
             match self.resolved(reference, followed) {
                 Some(resolved) => branch = resolved,
                 None => return false,
@@ -191,7 +186,7 @@ fn named_alike(branch: &Map<String, Value>, value: &Value) -> bool {
         .filter_map(Value::as_str)
         .all(|name| members.contains_key(name));
     let constant = branch
-        .get("properties")
+        .get(PROPERTIES)
         .and_then(Value::as_object)
         .into_iter()
         .flatten()

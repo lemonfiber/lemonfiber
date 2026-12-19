@@ -2,7 +2,9 @@
 //! writes them, and the answer of an adapter built before an operation was added.
 
 use lemonfiber_fixtures::http::Answer;
+use serde_json::Value;
 
+use super::super::speaking::contracts;
 use super::{answering, engine, posted, recorded, source, FRONTED, PROVED};
 
 /// The path every operation of the contract the adapter speaks is posted beneath.
@@ -68,4 +70,47 @@ async fn each_case_is_asked_within_its_operations_deadline() {
         .collect();
     assert_eq!(asked.len(), cases().len());
     assert_eq!(asked, declared);
+}
+
+/// What the case registering a download client posts to the adapter of [`FRONTED`] when
+/// it speaks `spoken`.
+fn registering(spoken: &str) -> Option<Value> {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(
+        &FRONTED
+            .replace("\"subtitles.fetch@1\"", &format!("\"{spoken}\""))
+            .replace("\"subtitles.fetch\"", "\"library.curate\""),
+    );
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let manifest = manifest.ok()?;
+    let adapter = manifest
+        .services
+        .iter()
+        .find(|service| !service.speaks.is_empty())?;
+    contracts(adapter).into_iter().find_map(|(_, capability)| {
+        capability
+            .operations
+            .into_iter()
+            .find(|operation| operation.name == "register_download_client")
+            .map(|operation| operation.asks)
+    })
+}
+
+#[test]
+fn a_curator_is_posted_the_completed_folder_from_the_minor_that_added_it() {
+    let below = registering("library.curate@1.9");
+    let at = registering("library.curate@1.10");
+
+    assert!(
+        below
+            .as_ref()
+            .is_some_and(|asks| asks.pointer("/client/category").is_some()
+                && asks.pointer("/client/completed").is_none()),
+        "{below:?}"
+    );
+    assert!(
+        at.as_ref()
+            .and_then(|asks| asks.pointer("/client/completed"))
+            .is_some_and(Value::is_string),
+        "{at:?}"
+    );
 }
