@@ -56,6 +56,12 @@ impl Scrub {
         Self::ordered(spellings)
     }
 
+    /// The same, with every spelling of the identity of each container of `served`
+    /// besides.
+    pub(super) fn and_all(self, served: &[Served]) -> Self {
+        served.iter().fold(self, Self::and_served)
+    }
+
     /// The same, with each hash in `hashed` written as [`MINTED_HASH`].
     pub(super) fn and_hashed(self, hashed: &[String]) -> Self {
         let mut spellings = self.spellings;

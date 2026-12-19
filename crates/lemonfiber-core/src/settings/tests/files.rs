@@ -19,6 +19,7 @@ fn variable(name: &str, holding: Holding) -> Variable {
     Variable {
         name: name.to_owned(),
         holding,
+        within: None,
     }
 }
 
@@ -184,5 +185,32 @@ OPENVPN_USER = { secret = "openvpn-user" }
     assert_eq!(
         named(&resolved.changed(&[("guard:vpn-type", Some("openvpn"))].into())),
         ["OPENVPN_USER"]
+    );
+}
+
+#[test]
+fn a_secret_written_within_a_url_lands_in_its_place_with_every_reserved_byte_encoded() {
+    let ctx = machine("within");
+    kept(&ctx, "trackarr:db-password", "p@ss:w/rd $x");
+    let text = crate::settings::text(
+        &ctx,
+        &[Variable {
+            name: "DATABASE_URL".to_owned(),
+            holding: Holding::Store("trackarr:db-password".to_owned()),
+            within: Some("postgres://trackarr:{secret}@trackarr-postgres:5432/trackarr".to_owned()),
+        }],
+    )
+    .unwrap_or_default();
+    let read: Vec<(String, String)> = text
+        .lines()
+        .filter_map(|line| line.split_once('='))
+        .map(|(name, raw)| (name.to_owned(), quoted::read(raw)))
+        .collect();
+    assert_eq!(
+        read,
+        [(
+            "DATABASE_URL".to_owned(),
+            "postgres://trackarr:p%40ss%3Aw%2Frd%20%24x@trackarr-postgres:5432/trackarr".to_owned()
+        )]
     );
 }

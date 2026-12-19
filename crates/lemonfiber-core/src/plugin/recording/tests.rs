@@ -12,6 +12,7 @@ use crate::ports::program::{Program, Unran};
 
 pub(super) mod asking;
 mod building;
+mod joining;
 mod minting;
 mod standing_in;
 

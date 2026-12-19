@@ -42,6 +42,12 @@
       ],
       "required": false
     },
+    "joins": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "mem_limit_mib": {
       "type": [
         "integer|null/uint32"

@@ -317,6 +317,7 @@ fn put_back(name: &str) -> (Machine, crate::app::recover::Carried) {
         "TOKEN".to_owned(),
         Value::Secret(SecretOf {
             secret: "token".to_owned(),
+            within: None,
         }),
     );
     let mut adapter = crate::test_support::a_placed("komga-adapter", &[], None);
@@ -413,6 +414,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
         "WG".to_owned(),
         Value::Secret(SecretOf {
             secret: "wireguard-key".to_owned(),
+            within: None,
         }),
     );
     registered(

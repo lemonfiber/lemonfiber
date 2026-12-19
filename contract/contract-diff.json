@@ -162,10 +162,12 @@
       "SeedState",
       "ServiceFields",
       "ServiceNetwork",
+      "ServiceSecretOf",
       "StackStanding",
       "StackUpdateReport",
       "SubstitutionReport",
       "SupervisionReport",
+      "UndoReversal",
       "UpInstallOffered",
       "Wired",
       "WizardReport"

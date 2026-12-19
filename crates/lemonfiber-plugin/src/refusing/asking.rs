@@ -18,7 +18,9 @@ pub(super) fn asked(manifest: &Manifest, found: &mut Vec<Violation>) {
             .map_or_else(|| format!("ask #{}", at + 1), |id| format!("ask {id}"));
         let named = format!("{location}.capability");
         if vocabulary::is_core_name(&ask.capability) {
-            claiming::core(&ask.capability, &named, vocabulary::removed(), found);
+            if !claiming::awaiting(&ask.capability) {
+                claiming::core(&ask.capability, &named, vocabulary::removed(), found);
+            }
         } else {
             found.push(Violation {
                 location: named,

@@ -31,6 +31,9 @@ pub struct Fields {
     /// sibling's configuration directory lands in it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rehearsal: Option<Rehearsal>,
+    /// The other services of its plugin it shares the plugin's one network with.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joins: Vec<String>,
     /// The paths beneath its configuration directory it rebuilds when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,

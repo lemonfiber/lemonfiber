@@ -2,6 +2,7 @@
 //! and secret is read under, held to the rules every manifest is.
 
 use lemonfiber_manifest::container::choices::{self, Reading};
+use lemonfiber_manifest::container::within;
 use lemonfiber_manifest::container::Value;
 
 use crate::schema::Manifest;
@@ -39,6 +40,7 @@ pub(super) fn chosen(manifest: &Manifest, found: &mut Vec<Violation>) {
     found.extend(
         choices::broken(&readings)
             .into_iter()
+            .chain(within::broken(&readings))
             .map(|(location, message)| Violation { location, message }),
     );
 }
