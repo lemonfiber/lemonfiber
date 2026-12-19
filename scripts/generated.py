@@ -45,6 +45,23 @@ REGISTRY = (
         ),
     ),
     Generated(
+        recipe="just stack-schema",
+        paths=(
+            "contract/stack-manifest.schema.json",
+            "contract/stack-service.schema.json",
+        ),
+        sources=(
+            "crates/lemonfiber-manifest/src/assembly.rs",
+            "crates/lemonfiber-manifest/src/schema.rs",
+            "crates/lemonfiber-manifest/src/container.rs",
+            "crates/lemonfiber-manifest/src/container/values.rs",
+            "crates/lemonfiber-manifest/src/container/choices.rs",
+            "crates/lemonfiber-plugin/src/schema.rs",
+            "crates/lemonfiber-core/src/stack/schema.rs",
+            "crates/lemonfiber-core/examples/stack_schema.rs",
+        ),
+    ),
+    Generated(
         recipe="just contract",
         paths=("contract/web-api.openapi.json", "contract/contract-diff.json"),
         sources=(

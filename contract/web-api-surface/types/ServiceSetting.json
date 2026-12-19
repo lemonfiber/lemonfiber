@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "needs": {
       "type": [
         "object{array[ref:ServiceConstant]}"

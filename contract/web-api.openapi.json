@@ -3310,6 +3310,13 @@
       "Choosable": {
         "description": "One value a setting accepts.",
         "properties": {
+          "description": {
+            "description": "What choosing it means, where its manifest, or the core for one of its own, says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "needs": {
             "additionalProperties": {
               "items": {
@@ -7665,6 +7672,13 @@
                   "null"
                 ]
               },
+              "description": {
+                "description": "What it is for, where its manifest says.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "setting": {
                 "description": "The setting.",
                 "type": "string"
@@ -7683,6 +7697,13 @@
               "asks": {
                 "const": "value",
                 "type": "string"
+              },
+              "description": {
+                "description": "What it is for, where its manifest says.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "needs": {
                 "additionalProperties": {
@@ -21491,6 +21512,13 @@
             "$ref": "#/components/schemas/ServiceConstant",
             "description": "What is written while the operator has recorded no value."
           },
+          "description": {
+            "description": "What the setting is for, in the operator's words, where this reference says.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "needs": {
             "additionalProperties": {
               "items": {
@@ -21795,9 +21823,42 @@
           {
             "$ref": "#/components/schemas/SettingChoiceNeeding",
             "description": "Values that are choices only where `needs` is met."
+          },
+          {
+            "$ref": "#/components/schemas/SettingChoiceDescribed",
+            "description": "One value that says what it is for."
           }
         ],
         "description": "One value a setting accepts."
+      },
+      "SettingChoiceDescribed": {
+        "additionalProperties": false,
+        "description": "One value that says what it is for, a choice only where `needs` is met where it names\nany setting.",
+        "properties": {
+          "description": {
+            "description": "What choosing it means, in the operator's words.",
+            "type": "string"
+          },
+          "needs": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/ServiceConstant"
+              },
+              "type": "array"
+            },
+            "description": "What it is a choice under; nothing where it always is.",
+            "type": "object"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ServiceConstant",
+            "description": "The value."
+          }
+        },
+        "required": [
+          "value",
+          "description"
+        ],
+        "type": "object"
       },
       "SettingChoiceNeeding": {
         "additionalProperties": false,
@@ -21956,6 +22017,13 @@
           },
           "default": {
             "description": "What the core reads while no value is recorded, for one of the core's own settings\nthat holds anything then; a service's setting has its manifest's on each reader.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "description": "What it is for, where its manifest, or the core for one of its own, says.",
             "type": [
               "string",
               "null"
@@ -27732,6 +27800,13 @@
                 },
                 "type": [
                   "array",
+                  "null"
+                ]
+              },
+              "description": {
+                "description": "What it is for, where its manifest says.",
+                "type": [
+                  "string",
                   "null"
                 ]
               },

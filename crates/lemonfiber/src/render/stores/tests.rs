@@ -26,6 +26,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "gluetun:provider".to_owned(),
@@ -37,6 +38,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: None,
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "LEMONFIBER_DEVICE_KEY_APPS".to_owned(),
@@ -46,6 +48,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: None,
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -55,6 +58,7 @@ fn listing() -> SettingsReport {
                 default: Some("12".to_owned()),
                 environment: None,
                 choices: None,
+                description: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -351,18 +355,22 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
                 value: "mullvad".to_owned(),
                 needs: std::collections::BTreeMap::new(),
                 open: true,
+                description: None,
             },
             Choosable {
                 value: "pia".to_owned(),
                 needs: [("gluetun:vpn-type".to_owned(), vec!["openvpn".to_owned()])].into(),
                 open: false,
+                description: None,
             },
             Choosable {
                 value: "proton".to_owned(),
                 needs: [("gluetun:vpn-type".to_owned(), vec!["wireguard".to_owned()])].into(),
                 open: true,
+                description: None,
             },
         ]),
+        description: None,
     }];
     let text = super::settings(&report).text();
     assert!(
@@ -386,6 +394,48 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
         ),
         "{text}"
     );
+}
+
+#[test]
+fn a_described_setting_says_what_it_is_for_and_each_described_choice_what_it_means() {
+    let mut report = listing();
+    let choice = |value: &str, description: Option<&str>| Choosable {
+        value: value.to_owned(),
+        needs: std::collections::BTreeMap::new(),
+        open: true,
+        description: description.map(str::to_owned),
+    };
+    report.settings = vec![SettingRead {
+        name: "gluetun:provider".to_owned(),
+        whose: Owner::Namespace {
+            namespace: "gluetun".to_owned(),
+        },
+        readers: vec![reader("gluetun", "VPN_SERVICE_PROVIDER", Some("mullvad"))],
+        value: None,
+        default: None,
+        environment: None,
+        choices: Some(vec![
+            choice("mullvad", None),
+            choice("airvpn", Some("WireGuard only.")),
+        ]),
+        description: Some("The VPN provider the tunnel goes through.".to_owned()),
+    }];
+    let text = super::settings(&report).text();
+    assert!(
+        text.contains(
+            "  gluetun:provider  at its default  (gluetun's)\n\
+             \x20   for       The VPN provider the tunnel goes through.\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "    choice    mullvad\n\
+             \x20   choice    airvpn: WireGuard only.\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("choices   "), "{text}");
 }
 
 fn moving(value: Option<&str>, was: Option<&str>, default: SettingDefault) -> SettingChange {

@@ -47,6 +47,9 @@ fn setting_lines(setting: &SettingRead) -> Lines {
         setting.name,
         whose(&setting.whose)
     ));
+    if let Some(description) = &setting.description {
+        lines.put(format!("    for       {description}"));
+    }
     if setting.readers.is_empty() {
         lines.put("    reads     nothing in the stack; the core reads it");
     }
@@ -57,9 +60,17 @@ fn setting_lines(setting: &SettingRead) -> Lines {
             written_where(reader)
         ));
     }
-    if let Some(choices) = &setting.choices {
-        let listed: Vec<String> = choices.iter().map(choosable).collect();
-        lines.put(format!("    choices   {}", listed.join(", ")));
+    match &setting.choices {
+        Some(choices) if choices.iter().any(|choice| choice.description.is_some()) => {
+            for choice in choices {
+                lines.put(format!("    choice    {}", described(choice)));
+            }
+        }
+        Some(choices) => {
+            let listed: Vec<String> = choices.iter().map(choosable).collect();
+            lines.put(format!("    choices   {}", listed.join(", ")));
+        }
+        None => {}
     }
     if let Some(key) = &setting.environment {
         lines.put(format!("    held      in the environment file as {key}"));
@@ -121,6 +132,15 @@ fn choosable(choice: &Choosable) -> String {
         needing(&choice.needs),
         if choice.open { "" } else { "; not now" }
     )
+}
+
+/// One value a setting accepts, as [`choosable`] says it, with what choosing it means
+/// where its manifest says.
+fn described(choice: &Choosable) -> String {
+    match &choice.description {
+        Some(description) => format!("{}: {description}", choosable(choice)),
+        None => choosable(choice),
+    }
 }
 
 /// What `needs` asks of the other settings, as a clause.
