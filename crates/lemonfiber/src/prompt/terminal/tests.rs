@@ -416,6 +416,8 @@ fn the_guards_questions_take_a_number_a_value_a_default_or_a_hidden_secret() {
         setting: "guard:vpn-type",
         offered: vec!["wireguard".to_owned(), "openvpn".to_owned()],
         default: Some("wireguard".to_owned()),
+        description: Some("The protocol the tunnel speaks."),
+        meanings: vec![("openvpn", "Signs in with an account.")],
     };
 
     assert_eq!(
@@ -433,14 +435,24 @@ fn the_guards_questions_take_a_number_a_value_a_default_or_a_hidden_secret() {
             setting: "guard:provider",
             offered: Vec::new(),
             default: None,
+            description: None,
+            meanings: Vec::new(),
         }),
         None
     );
     assert_eq!(
         answered(&["account-7"]).guard(&Asking::Value {
-            setting: "guard:account"
+            setting: "guard:account",
+            description: None,
         }),
         Some("account-7".to_owned())
+    );
+    assert_eq!(
+        answered(&["account-8"]).guard(&Asking::Value {
+            setting: "guard:account",
+            description: Some("The account the provider knows you by."),
+        }),
+        Some("account-8".to_owned())
     );
     assert_eq!(
         answered(&["a-key"]).guard(&Asking::Secret {

@@ -11,6 +11,7 @@ fn reading(setting: &str, was: Option<&str>) -> Value {
         was: was.map(str::to_owned),
         needs: crate::container::choices::Needs::new(),
         one_of: None,
+        description: None,
     })
 }
 

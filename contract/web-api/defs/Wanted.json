@@ -16,6 +16,13 @@
             "type": "string"
           }
         },
+        "description": {
+          "description": "What it is for, where its manifest says.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kind": {
           "type": "string",
           "const": "setting"

@@ -9,6 +9,10 @@
     {
       "description": "Values that are choices only where `needs` is met.",
       "$ref": "SettingChoiceNeeding.json"
+    },
+    {
+      "description": "One value that says what it is for.",
+      "$ref": "SettingChoiceDescribed.json"
     }
   ]
 }

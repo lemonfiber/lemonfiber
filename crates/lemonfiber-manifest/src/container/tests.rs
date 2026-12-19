@@ -167,6 +167,7 @@ fn a_setting_is_published_or_the_services_own() {
             was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
+            description: None,
         })
     };
     let named = env(vec![
@@ -191,6 +192,7 @@ fn a_setting_named_as_a_declared_secret_is_refused() {
             was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
+            description: None,
         }),
     )]);
     assert_eq!(
@@ -400,6 +402,7 @@ fn a_value_holding_a_control_character_is_refused_and_a_dollar_is_not() {
                 was: None,
                 needs: crate::container::choices::Needs::new(),
                 one_of: None,
+                description: None,
             }),
         ),
         (
@@ -411,6 +414,7 @@ fn a_value_holding_a_control_character_is_refused_and_a_dollar_is_not() {
                 was: None,
                 needs: crate::container::choices::Needs::new(),
                 one_of: None,
+                description: None,
             }),
         ),
         ("PRICE", Value::Constant(Constant::Text("$5".to_owned()))),
@@ -592,6 +596,7 @@ fn a_stand_in_reads_minted_as_one_made_for_the_run_and_anything_else_as_a_consta
             was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
+            description: None,
         })
     };
     let declared = read(
@@ -639,6 +644,7 @@ fn a_stand_in_holding_a_control_character_is_refused_and_one_made_for_the_run_is
             was: None,
             needs: crate::container::choices::Needs::new(),
             one_of: None,
+            description: None,
         })
     };
     let named = env(vec![

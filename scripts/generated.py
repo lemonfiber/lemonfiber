@@ -58,6 +58,7 @@ REGISTRY = (
             "crates/lemonfiber-manifest/src/assembly.rs",
             "crates/lemonfiber-manifest/src/container.rs",
             "crates/lemonfiber-manifest/src/container/values.rs",
+            "crates/lemonfiber-manifest/src/container/choices.rs",
             "crates/lemonfiber-plugin/src/schema.rs",
             "crates/lemonfiber-core/examples/stack_schema.rs",
             "crates/lemonfiber-core/src/stack/schema.rs",
