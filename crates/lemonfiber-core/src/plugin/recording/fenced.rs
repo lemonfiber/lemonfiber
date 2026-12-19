@@ -323,13 +323,20 @@ impl<'a> Fences<'a> {
                         self.last(fence).await
                     ));
                 }
+                Ok(Standing::Unhealthy) => {
+                    return Some(format!(
+                        "{what} ended with the fence {alias} runs inside no longer holding its \
+                         rules{}",
+                        self.last(fence).await
+                    ));
+                }
                 Err(unran) => {
                     return Some(format!(
                         "{what} ended with the engine unable to say whether the fence {alias} \
                          runs inside holds its rules: {unran}"
                     ));
                 }
-                Ok(_) => {}
+                Ok(Standing::Starting | Standing::Healthy | Standing::Running) => {}
             }
             let log = self.serving.log(fence, FENCE_LINES).await;
             let mut hosts: Vec<&str> = Vec::new();
@@ -378,7 +385,7 @@ fn handed(
             crate::fence::networks([network])
         ),
         format!("{}={}", crate::fence::NAMES, names.join(",")),
-        format!("{}={}", crate::fence::REPORTED, crate::fence::REFUSALS),
+        format!("{}={}", crate::fence::REPORTED, crate::fence::EVERY_REFUSAL),
     ];
     if !passes.is_empty() {
         handed.push(format!(

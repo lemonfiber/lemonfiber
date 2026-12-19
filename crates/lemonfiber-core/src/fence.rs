@@ -36,7 +36,7 @@ pub const PASSES: &str = "LEMONFIBER_FENCE_PASSES";
 pub const REPORTED: &str = "LEMONFIBER_FENCE_REPORTED";
 
 /// What [`REPORTED`] holds to have every refusal reported.
-pub const REFUSALS: &str = "refusals";
+pub const EVERY_REFUSAL: &str = "refusals";
 
 /// What a reported refusal of a question opens with, before the name asked for.
 const REFUSED_QUESTION: &str = "fence: refused question ";
