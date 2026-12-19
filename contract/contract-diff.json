@@ -134,6 +134,7 @@
       "Action",
       "Askable",
       "CertificateReport",
+      "ConfigReport",
       "CredentialGranted",
       "CredentialRevoked",
       "DeviceKeyAttestation",

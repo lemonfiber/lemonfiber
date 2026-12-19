@@ -4053,6 +4053,13 @@
               "null"
             ]
           },
+          "consumers": {
+            "description": "Every consumer of the credential a landed change replaced, and how far the change\nreached it. Empty where the change replaced no credential that is handed on.",
+            "items": {
+              "$ref": "#/components/schemas/Propagation"
+            },
+            "type": "array"
+          },
           "decisions": {
             "description": "Every answer setup writes, in the catalogue's order, whether or not anything holds\nit. Never a value: a value is read where it is held, withheld there as it is.",
             "items": {

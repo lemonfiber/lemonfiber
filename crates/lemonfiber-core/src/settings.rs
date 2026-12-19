@@ -225,6 +225,11 @@ pub(crate) fn member_history(ctx: &Ctx) -> bool {
         .unwrap_or(own::DEFAULT_MEMBER_HISTORY)
 }
 
+/// How many connections a Usenet account lemonfiber adds to a download client opens.
+pub(crate) fn usenet_connections(ctx: &Ctx) -> u32 {
+    counted(ctx, &own::USENET_CONNECTIONS)
+}
+
 /// The whole number `setting` records, or its default where none is or what is recorded is
 /// not one.
 fn counted(ctx: &Ctx, setting: &(&str, &str, std::ops::RangeInclusive<u32>, u32)) -> u32 {

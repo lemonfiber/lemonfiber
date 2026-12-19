@@ -126,6 +126,10 @@ pub struct ConfigReport {
     /// or nothing to do. Absent for a read, which proposes nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<crate::reconfigure::Review>,
+    /// Every consumer of the credential a landed change replaced, and how far the change
+    /// reached it. Empty where the change replaced no credential that is handed on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consumers: Vec<crate::credential::Propagation>,
 }
 
 /// One answer setup writes, as it can be changed afterwards.

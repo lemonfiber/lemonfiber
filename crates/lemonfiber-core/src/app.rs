@@ -83,6 +83,7 @@ pub(crate) mod playing;
 pub mod plugins;
 pub(crate) mod preflight;
 pub(crate) mod project;
+pub(crate) mod providing;
 pub mod putting_back;
 pub(crate) mod quiesced;
 pub(crate) mod reconfiguring;

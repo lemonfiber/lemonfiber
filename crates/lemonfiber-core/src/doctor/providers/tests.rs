@@ -24,6 +24,7 @@ fn account() -> UsenetAccount {
         daily: Vec::new(),
         expires_on: None,
         standing: None,
+        at: None,
     }
 }
 

@@ -141,6 +141,14 @@ pub(crate) const METRICS_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32) 
     30,
 );
 
+/// How many connections a Usenet account lemonfiber adds to a download client opens.
+pub(crate) const USENET_CONNECTIONS: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_USENET_CONNECTIONS",
+    "how many connections a Usenet account lemonfiber adds to a download client opens",
+    crate::ports::service::PROVIDER_CONNECTIONS,
+    8,
+);
+
 /// Whether each member's viewing history is kept.
 pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 
@@ -199,7 +207,7 @@ impl Unset {
 }
 
 /// The core's own settings, each with what it holds where nothing is recorded.
-pub(crate) const CORE: [(&str, Unset); 24] = [
+pub(crate) const CORE: [(&str, Unset); 25] = [
     (DEVICE_KEY_APPS, Unset::Nothing),
     (DEVICE_KEY_AUTHENTICATORS, Unset::Nothing),
     (DASHBOARD_SEARCH, Unset::Text(DEFAULT_SEARCH)),
@@ -216,6 +224,7 @@ pub(crate) const CORE: [(&str, Unset); 24] = [
     (ANNOUNCE_SILENCE.0, Unset::Number(ANNOUNCE_SILENCE.3)),
     (PLAYBACK_KEEP.0, Unset::Number(PLAYBACK_KEEP.3)),
     (METRICS_KEEP.0, Unset::Number(METRICS_KEEP.3)),
+    (USENET_CONNECTIONS.0, Unset::Number(USENET_CONNECTIONS.3)),
     (MEMBER_HISTORY, Unset::Switch(DEFAULT_MEMBER_HISTORY)),
     (CLEANUP_IDLE.0, Unset::Number(CLEANUP_IDLE.3)),
     (CLEANUP, Unset::Text(CLEANUP_ON)),
@@ -305,6 +314,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
         PLAYBACK_KEEP,
         CLEANUP_IDLE,
         METRICS_KEEP,
+        USENET_CONNECTIONS,
     ]
     .iter()
     .find(|(counted, ..)| *counted == name)

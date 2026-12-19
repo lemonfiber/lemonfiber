@@ -15,9 +15,11 @@ use super::reaching::offline;
 use super::Indexer;
 use super::{
     DATA_ROOT_KEY, DEFAULT_IP_ECHO, DOMAIN_KEY, EXPOSED_KEY, FRONT_DOOR_KEY, HOUSEHOLD_HOST_KEY,
-    INDEXER_APIKEY_KEY, INDEXER_URL_KEY, IP_ECHO_KEY, PGID_KEY, PROVIDER_HOST_KEY, PUID_KEY,
+    INDEXER_APIKEY_KEY, INDEXER_URL_KEY, IP_ECHO_KEY, PGID_KEY, PROVIDER_HOST_KEY,
+    PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PUID_KEY,
     SECOND_IP_ECHO, UNMANAGED_KEY, VPN_KEY, VPN_PORT_FORWARDING_KEY, VPN_PROVIDER_KEY,
 };
+use crate::ports::service::ProviderLogin;
 
 pub(crate) use lemonfiber_words::setting::{bare, reads_as_off, reads_as_on, unquoted};
 
@@ -72,6 +74,30 @@ pub fn provider_host_from_env(file: &env::EnvFile) -> Option<String> {
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+/// The Usenet login the operator gave, where the stack downloads over Usenet and every
+/// half of it is recorded: a blank half, or a port that is not one, is no login.
+#[must_use]
+pub fn provider_login_from_env(file: &env::EnvFile) -> Option<ProviderLogin> {
+    if !super::Protocols::from_env(file).usenet {
+        return None;
+    }
+    let half = |key: &str| {
+        file.get(key)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+    };
+    Some(ProviderLogin {
+        host: half(PROVIDER_HOST_KEY)?.to_owned(),
+        port: half(PROVIDER_PORT_KEY)?.parse().ok()?,
+        tls: file.get(PROVIDER_TLS_KEY).is_some_and(reads_as_on),
+        username: half(PROVIDER_USER_KEY)?.to_owned(),
+        password: file
+            .get(PROVIDER_PASS_KEY)
+            .filter(|value| !value.trim().is_empty())?
+            .to_owned(),
+    })
 }
 
 /// The hours the operator does not want waking for, where they have said.

@@ -6,8 +6,8 @@
 //! a torrent client's seeding and the port it takes peers on.
 
 use lemonfiber_ports::service::{
-    Download, Fetching, Filed, Filing, Metering, Moved, Peering, Pulling, Rates, Seeded, Seeding,
-    Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts, Wanted,
+    Download, Fetching, Filed, Filing, Metering, Moved, Peering, ProviderLogin, Pulling, Rates,
+    Seeded, Seeding, Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts, Wanted,
 };
 
 /// The rate, in bytes a second, the conformance cases hold a client to while active.
@@ -26,6 +26,22 @@ fn filed() -> Vec<Filed> {
         folder: format!("{}/complete/{}", super::FOLDER, super::NAMED),
     }]
 }
+
+/// The Usenet login the conformance cases hand a client: a test login at a host no
+/// provider answers at, never a real account.
+#[must_use]
+pub fn provider_login() -> ProviderLogin {
+    ProviderLogin {
+        host: "news.conformance.invalid".to_owned(),
+        port: 563,
+        tls: true,
+        username: "conformance".to_owned(),
+        password: "conformance-login".to_owned(),
+    }
+}
+
+/// How many connections the conformance cases have a client give an account it adds.
+pub const CONNECTIONS: u32 = 8;
 
 /// A torrent no client holds.
 const TORRENT: &str = "conformance-torrent";
@@ -83,6 +99,8 @@ crate::contract! {
         impl UsenetAccounts {
             /// The provider accounts it downloads through.
             fn accounts() -> Vec<UsenetAccount> where asks = Asked {};
+            /// Hold the login as the account at its host.
+            fn set_provider(refer login: &ProviderLogin as ProviderLogin, value connections: u32) -> () where since = 1, asks = Asked { login: provider_login(), connections: CONNECTIONS };
         }
     }
 }
