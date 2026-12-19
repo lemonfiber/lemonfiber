@@ -93,4 +93,17 @@ codes! {
             deliberate, answer it once with lemonfiber doctor --accept vpn.unprotected.",
         household: fault,
     }
+    /// Raised when the egress guard answers that its tunnel is down.
+    TUNNEL_DOWN = "VPN-9" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The egress guard answered over its contract that its tunnel carries no \
+            traffic. Nothing routes through a tunnel that is down, so torrents cannot \
+            transfer; whether anything leaks around it was not compared, because a tunnel \
+            carrying nothing has no exit to compare against.",
+        remedy: "Check the VPN's endpoint and credentials, then read the guard's logs: \
+            lemonfiber logs <guard>.",
+        household: fault,
+    }
 }

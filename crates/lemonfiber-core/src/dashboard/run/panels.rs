@@ -12,7 +12,7 @@ use crate::app::Ctx;
 use crate::condition::Conditions;
 use crate::dashboard::{eta, Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn};
 use crate::docker::{survey_beside, Service};
-use crate::doctor::vpn::{read_vpn, Grant, VpnReading};
+use crate::doctor::vpn::{read_vpn, Grant, Told, Up, VpnReading};
 use crate::error::Diagnose;
 use crate::health::{observed, Egress, Reach, Summary};
 use crate::model::FrontDoorReport;
@@ -258,7 +258,8 @@ pub(super) async fn transfers(
 /// country and forwarded port, and the egress-match that proves the client's
 /// traffic leaves through it, or the reason none of that could be read. Reuses the
 /// leak check's own containers and exec-reads ([`read_vpn`]) so the panel and the
-/// diagnostic cannot disagree about what the tunnel is doing.
+/// diagnostic cannot disagree about what the tunnel is doing, and asks the egress guard
+/// whether its tunnel is up before anything else, as the check does.
 pub(super) async fn vpn(
     ctx: &Ctx,
     manifest: Result<&Manifest, &String>,
@@ -269,33 +270,35 @@ pub(super) async fn vpn(
         Err(reason) => return Some(Panel::unavailable(reason.clone())),
     };
     let supported = ctx.settings.supported();
-    let forwarded = if ctx.settings.port_forward.enabled && supported.tunnelled() {
-        Grant::of(crate::app::forwarding::forwarded(ctx, manifest, project).await).port()
+    let up = if supported.tunnelled() {
+        Some(crate::app::forwarding::up(ctx, manifest, project).await)
     } else {
         None
     };
+    let forwarded =
+        if ctx.settings.port_forward.enabled && matches!(up, Some(Up::Up | Up::Unasked(_))) {
+            Grant::of(crate::app::forwarding::forwarded(ctx, manifest, project).await).port()
+        } else {
+            None
+        };
     let reading = read_vpn(
         ctx.seams.engine.as_ref(),
         &ctx.settings.project,
         manifest,
         supported,
         ctx.settings.ip_echo.clone(),
-        forwarded,
+        Told { up, forwarded },
     )
     .await;
     match reading {
         VpnReading::NotApplicable => None,
         VpnReading::Unavailable(reason) => Some(Panel::unavailable(reason)),
-        VpnReading::Ready {
-            exit_ip,
-            country,
-            forwarded_port,
-            egress_matches,
-        } => Some(Panel::Ready(Vpn {
-            exit_ip,
-            country: country.unwrap_or_default(),
-            forwarded_port,
-            egress_matches,
+        VpnReading::Ready(tunnel) => Some(Panel::Ready(Vpn {
+            exit_ip: tunnel.exit_ip,
+            country: tunnel.country.unwrap_or_default(),
+            forwarded_port: tunnel.forwarded_port,
+            egress_matches: tunnel.egress_matches,
+            guard_unasked: tunnel.guard_unasked,
         })),
     }
 }
