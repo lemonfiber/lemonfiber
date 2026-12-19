@@ -29,7 +29,7 @@ criticality = "important"
 config_path = "/config"
 
 [service.env]
-VPN_TYPE      = { setting = "guard:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
+VPN_TYPE      = { setting = "guard:vpn-type", default = "wireguard", description = "The protocol the tunnel speaks.", one_of = ["wireguard", "openvpn"] }
 ACCOUNT       = { setting = "guard:account", default = "", recorded_with = "0000" }
 WIREGUARD_KEY = { secret = "wireguard-key" }
 OPENVPN_USER  = { secret = "openvpn-user" }
@@ -98,6 +98,7 @@ fn a_service_waits_for_what_only_the_operator_holds_where_its_needs_are_met() {
             Wanted::Setting {
                 setting: "guard:account".to_owned(),
                 choices: None,
+                description: None,
             },
             Wanted::Secret {
                 secret: "guard:wireguard-key".to_owned(),
@@ -110,6 +111,7 @@ fn a_service_waits_for_what_only_the_operator_holds_where_its_needs_are_met() {
             Wanted::Setting {
                 setting: "guard:account".to_owned(),
                 choices: None,
+                description: None,
             },
             Wanted::Secret {
                 secret: "guard:openvpn-user".to_owned(),
@@ -132,6 +134,7 @@ fn a_setting_holding_a_value_outside_its_choices_is_waited_for_with_them() {
         tunnel(vec![Wanted::Setting {
             setting: "guard:vpn-type".to_owned(),
             choices: Some(vec!["wireguard".to_owned(), "openvpn".to_owned()]),
+            description: Some("The protocol the tunnel speaks.".to_owned()),
         }])
     );
 }
@@ -196,6 +199,7 @@ async fn status_names_each_service_held_back_beside_the_services_and_not_among_t
             Wanted::Setting {
                 setting: "guard:account".to_owned(),
                 choices: None,
+                description: None,
             },
             Wanted::Secret {
                 secret: "guard:wireguard-key".to_owned(),

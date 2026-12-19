@@ -16,6 +16,7 @@ pub(crate) struct Readers {
     pub(crate) settings: BTreeMap<String, Vec<Reader>>,
     pub(crate) secrets: BTreeMap<String, Vec<Reader>>,
     pub(crate) choices: BTreeMap<String, Vec<Choosable>>,
+    pub(crate) descriptions: BTreeMap<String, String>,
 }
 
 impl Readers {
@@ -40,6 +41,9 @@ impl Readers {
         recorded: &dyn Fn(&str) -> Option<String>,
     ) {
         let held = |name: &str| recorded(name).or_else(|| choices::defaulted(env, name));
+        for (setting, description) in described([env]) {
+            self.descriptions.entry(setting).or_insert(description);
+        }
         for (variable, value) in env {
             let (into, name, default, needs) = match value {
                 Value::Setting(setting) => {
@@ -86,9 +90,33 @@ pub(crate) fn choosable(
                 value: value.text(),
                 needs: choice.needs().map(texts).unwrap_or_default(),
                 open: choice.needs().is_none_or(|needs| choices::met(needs, held)),
+                description: choice.description().map(str::to_owned),
             })
         })
         .collect()
+}
+
+/// What the setting `name` is for: the core's word for one of its own, else the first
+/// description `described` holds of it.
+pub(crate) fn description(name: &str, described: &BTreeMap<String, String>) -> Option<String> {
+    super::own::described(name).or_else(|| described.get(name).cloned())
+}
+
+/// The first description each setting a reference in `envs` describes is given.
+pub(crate) fn described<'a>(
+    envs: impl IntoIterator<Item = &'a BTreeMap<String, Value>>,
+) -> BTreeMap<String, String> {
+    let mut found = BTreeMap::new();
+    for value in envs.into_iter().flat_map(BTreeMap::values) {
+        if let Value::Setting(setting) = value {
+            if let Some(description) = &setting.description {
+                found
+                    .entry(setting.setting.clone())
+                    .or_insert_with(|| description.clone());
+            }
+        }
+    }
+    found
 }
 
 /// `needs`, each value as the text a variable holds.
@@ -126,12 +154,13 @@ pub(crate) fn readers(
     for switch in crate::outbound::behalf::switches(&manifest.services, installed) {
         readers.settings.entry(switch.clone()).or_default();
         readers.choices.entry(switch).or_insert_with(|| {
-            crate::outbound::behalf::CHOICES
+            crate::outbound::behalf::CHOSEN
                 .iter()
-                .map(|value| Choosable {
+                .map(|(value, description)| Choosable {
                     value: (*value).to_owned(),
                     needs: BTreeMap::new(),
                     open: true,
+                    description: Some((*description).to_owned()),
                 })
                 .collect()
         });

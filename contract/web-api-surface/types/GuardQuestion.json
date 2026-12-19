@@ -20,6 +20,12 @@
       ],
       "required": false
     },
+    "description": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "needs": {
       "type": [
         "object{array[string]}"
