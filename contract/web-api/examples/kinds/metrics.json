@@ -66,11 +66,6 @@
       },
       {
         "dropped": 0,
-        "service": "gluetun",
-        "state": "unmonitored"
-      },
-      {
-        "dropped": 0,
         "service": "homepage",
         "state": "unmonitored"
       },
@@ -97,11 +92,6 @@
       {
         "dropped": 0,
         "service": "prowlarr",
-        "state": "unmonitored"
-      },
-      {
-        "dropped": 0,
-        "service": "qbittorrent",
         "state": "unmonitored"
       },
       {
