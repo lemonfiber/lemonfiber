@@ -10,8 +10,8 @@ fn a_service_owed_a_proof_is_held_out_of_what_a_pass_asks_and_restarts() {
     owed.owed = vec![crate::plugin::speaking("tunnel-adapter").proof];
     let mut paid = owed.clone();
     paid.owed.clear();
+    paid.plugin = "paid".to_owned();
     let mut installed = vec![owed, paid];
-    installed[1].plugin = "paid".to_owned();
     let mut services = Vec::new();
 
     super::super::withholding::held_out(&mut services, &mut installed, &[]);
