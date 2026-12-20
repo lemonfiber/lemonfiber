@@ -118,11 +118,11 @@ pub use crate::automations::{
 };
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,
-    Diagnosing, Doorway, Downloading, Exporting, Fetching, Filling, Gathering, Halting, Hostable,
-    Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled, QualityAction,
-    Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Selecting, Setting,
-    Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom, Wishing,
-    HOSTABLE,
+    Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering, Halting,
+    Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled,
+    QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Selecting,
+    Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom,
+    Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};

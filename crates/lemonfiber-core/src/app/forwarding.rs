@@ -1,4 +1,5 @@
-//! Passing the egress guard's forwarded port to every torrent client inside it.
+//! Passing the egress guard's forwarded port to every torrent client inside it, and
+//! asking the guard whether its tunnel is up.
 //!
 //! The guard's filler is asked over `network.egress-guard`, and each client is set over
 //! `download.torrent`, so the port crosses through the core and nothing is mounted into
@@ -161,6 +162,16 @@ pub(crate) async fn forwarded(
     project: Option<&Path>,
 ) -> Option<Option<u16>> {
     asked(ctx, &host_fillers(ctx, manifest, project)).await
+}
+
+/// Whether the guard filling the stack's egress says its tunnel is up, asked over
+/// `network.egress-guard`, or why it could not be asked.
+pub(crate) async fn up(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    project: Option<&Path>,
+) -> crate::doctor::vpn::Up {
+    reaching::up(ctx, &host_fillers(ctx, manifest, project)).await
 }
 
 /// What the guard among `fillers` answers its `forwarded`.

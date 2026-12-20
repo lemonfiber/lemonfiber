@@ -252,6 +252,11 @@ fn operating() -> Vec<(&'static str, About, Value)> {
             Stack,
             json!({ "settings": ["gluetun:countries"] }),
         ),
+        (
+            "settings-secret",
+            Stack,
+            json!({ "secret": "gluetun:wireguard-key", "value": "an-example-key" }),
+        ),
     ]
 }
 

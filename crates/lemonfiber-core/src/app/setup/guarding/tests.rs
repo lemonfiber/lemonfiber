@@ -33,13 +33,13 @@ config_path = "/config"
 provides    = ["network.egress-guard"]
 
 [service.env]
-PROVIDER      = { setting = "guard:provider", default = "mullvad", one_of = [
-  "mullvad",
+PROVIDER      = { setting = "guard:provider", description = "The VPN provider the tunnel goes through.", default = "mullvad", one_of = [
+  { value = "mullvad", description = "Mullvad, over either protocol." },
   { values = ["ivpn"], needs = { "guard:vpn-type" = ["wireguard"] } },
 ] }
 VPN_TYPE      = { setting = "guard:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
 COUNTRY       = { setting = "guard:country", default = "Netherlands" }
-ACCOUNT       = { setting = "guard:account", default = "", recorded_with = "0000", needs = { "guard:vpn-type" = ["openvpn"] } }
+ACCOUNT       = { setting = "guard:account", default = "", recorded_with = "0000", description = "The account the provider knows you by.", needs = { "guard:vpn-type" = ["openvpn"] } }
 WIREGUARD_KEY = { secret = "wireguard-key" }
 OPENVPN_USER  = { secret = "openvpn-user" }
 CERTIFICATE   = { secret = "certificate" }
@@ -144,6 +144,7 @@ fn each_choice_is_asked_after_what_its_values_need_then_what_the_guard_needs_to_
                 setting,
                 default,
                 choices,
+                ..
             } if setting == "guard:provider" => Some((default, choices)),
             _ => None,
         });
@@ -353,10 +354,62 @@ impl Asking<'_> {
     /// The setting or the secret this asks for.
     fn into_owned_name(self) -> String {
         match self {
-            Self::Choice { setting, .. } | Self::Value { setting } => setting.to_owned(),
+            Self::Choice { setting, .. } | Self::Value { setting, .. } => setting.to_owned(),
             Self::Secret { secret, .. } => secret.to_owned(),
         }
     }
+}
+
+#[test]
+fn a_question_and_each_choice_it_offers_say_what_they_are_for_where_the_manifest_says() {
+    let mut said: Vec<(String, Option<String>, Vec<String>)> = Vec::new();
+    let _ = super::Guarded::asked(&guard().questions(), &mut |asking| match asking {
+        Asking::Choice {
+            setting,
+            description,
+            meanings,
+            ..
+        } => {
+            said.push((
+                (*setting).to_owned(),
+                description.map(str::to_owned),
+                meanings
+                    .iter()
+                    .map(|(value, meaning)| format!("{value}: {meaning}"))
+                    .collect(),
+            ));
+            (*setting == "guard:vpn-type").then(|| "openvpn".to_owned())
+        }
+        Asking::Value {
+            setting,
+            description,
+        } => {
+            said.push((
+                (*setting).to_owned(),
+                description.map(str::to_owned),
+                Vec::new(),
+            ));
+            None
+        }
+        Asking::Secret { .. } => None,
+    });
+
+    assert_eq!(
+        said,
+        vec![
+            ("guard:vpn-type".to_owned(), None, Vec::new()),
+            (
+                "guard:provider".to_owned(),
+                Some("The VPN provider the tunnel goes through.".to_owned()),
+                vec!["mullvad: Mullvad, over either protocol.".to_owned()]
+            ),
+            (
+                "guard:account".to_owned(),
+                Some("The account the provider knows you by.".to_owned()),
+                Vec::new()
+            ),
+        ]
+    );
 }
 
 mod answered;

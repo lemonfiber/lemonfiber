@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
-use axum::http::HeaderMap;
+use axum::http::{HeaderMap, Uri};
 use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::restore::Consent as RestoreConsent;
@@ -71,9 +71,9 @@ pub use asked::{
     TAKES_HIDDEN, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE,
     TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS, TAKES_PASSWORD,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
-    TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS,
-    TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER,
-    TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
+    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
+    TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use named::carried as reached;
 pub use named::{named, ByAKey, KEY_CALLABLE, OFFERED};
@@ -186,8 +186,12 @@ async fn taken(
     Path(action): Path<String>,
     arrived: Option<Extension<Arrived>>,
     headers: HeaderMap,
+    uri: Uri,
     given: Result<Json<Arguments>, JsonRejection>,
 ) -> Response {
+    if let Some(refused) = queried(&action, &uri) {
+        return refused;
+    }
     let key = match Key::carried(&headers) {
         Ok(key) => key,
         Err(why) => return why.answered(),
@@ -255,6 +259,20 @@ async fn taken(
         Claim::Otherwise => return Refusal::IdempotencyKeyReused.answered(),
     };
     slot.wait().await.reply()
+}
+
+/// The refusal of an action taking a secret's value that was asked with a query, which is
+/// not read: the value is taken from the request's body alone, so it never sits in an
+/// address something on the way may keep.
+fn queried(action: &str, uri: &Uri) -> Option<Response> {
+    if !TAKES_SECRET.contains(&action) || uri.query().is_none() {
+        return None;
+    }
+    let why = Refusal::NotArguments;
+    Some(why.answer(why.problem(why.said()).with_detail(
+        "This action reads a secret's value from the request's body alone, so a request \
+         asking it with a query is refused before the query is read.",
+    )))
 }
 
 /// `command`, asked from `from` where a password it carries is counted against it.

@@ -36,6 +36,7 @@ fn only_a_health_asked_over_http_keeps_its_path() {
                 service.health = Some(lemonfiber_plugin::Health {
                     kind,
                     path: path.map(str::to_owned),
+                    run: None,
                     timeout_s: None,
                 });
             });

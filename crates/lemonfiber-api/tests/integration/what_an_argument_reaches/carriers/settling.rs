@@ -1,8 +1,8 @@
-//! Where each argument a change to a key or a setting takes is carried in the command it
-//! reaches.
+//! Where each argument a change to a key, a setting or a secret takes is carried in the
+//! command it reaches.
 
 use super::super::acting::OFFER;
-use lemonfiber_api::actions::Arguments;
+use lemonfiber_api::actions::{Arguments, Handed};
 use lemonfiber_core::app::{Command, Setting, Settling};
 
 /// The value given, apart from what an action is handed by default.
@@ -20,13 +20,29 @@ pub(super) fn give_key(given: &mut Arguments) {
     given.key = Some("DATA_ROOT".to_owned());
 }
 
-/// Whether the command has the value it was given for a key in it.
+/// The secret given, apart from what an action is handed by default.
+const SECRET: &str = "wireguard:private-key";
+
+/// Whether the command has the value it was given for a key, or for a secret, in it.
 pub(super) fn carries_value(command: &Command) -> bool {
-    matches!(command, Command::ConfigSet(Setting { value, .. }) if value == VALUE)
+    match command {
+        Command::ConfigSet(Setting { value, .. }) => value == VALUE,
+        Command::Settings(Settling::Secret { value, .. }) => value.as_str() == VALUE,
+        _ => false,
+    }
+}
+
+/// Whether the command has the secret it was given in it.
+pub(super) fn carries_secret(command: &Command) -> bool {
+    matches!(command, Command::Settings(Settling::Secret { secret, .. }) if secret == SECRET)
+}
+
+pub(super) fn give_secret(given: &mut Arguments) {
+    given.secret = Some(SECRET.to_owned());
 }
 
 pub(super) fn give_value(given: &mut Arguments) {
-    given.value = Some(VALUE.to_owned());
+    given.value = Some(Handed(VALUE.to_owned()));
 }
 
 /// Whether the command has each setting it was given in it, with the value it was given.
@@ -60,6 +76,6 @@ pub(super) fn agreed(settling: &Settling) -> bool {
         Settling::Set { agreement, .. } | Settling::Clear { agreement, .. } => {
             agreement.as_deref() == Some(OFFER)
         }
-        Settling::Read => false,
+        Settling::Read | Settling::Secret { .. } => false,
     }
 }

@@ -39,8 +39,8 @@ pub use reading::{
     data_root_from_env, data_root_refused, events_address_from_env, exposed_from_env,
     front_door_from_env, household_domain_from_env, household_host_from_env, indexer_from_env,
     ip_echo_from_env, nfs_from_env, port_forward_from_env, project_from_env,
-    provider_host_from_env, quiet_from_env, service_user_from_env, unmanaged_from_env,
-    vpn_declined_from_env, PortForward,
+    provider_host_from_env, provider_login_from_env, quiet_from_env, service_user_from_env,
+    unmanaged_from_env, vpn_declined_from_env, PortForward,
 };
 pub(crate) use reading::{reads_as_off, reads_as_on};
 

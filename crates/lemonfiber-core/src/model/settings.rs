@@ -126,6 +126,10 @@ pub struct ConfigReport {
     /// or nothing to do. Absent for a read, which proposes nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<crate::reconfigure::Review>,
+    /// Every consumer of the credential a landed change replaced, and how far the change
+    /// reached it. Empty where the change replaced no credential that is handed on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub consumers: Vec<crate::credential::Propagation>,
 }
 
 /// One answer setup writes, as it can be changed afterwards.
@@ -346,6 +350,9 @@ pub enum GuardQuestion {
         default: Option<String>,
         /// Every value it accepts, each with what it is a choice under.
         choices: Vec<crate::model::Choosable>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A setting's value, which only the operator holds.
     Value {
@@ -353,6 +360,9 @@ pub enum GuardQuestion {
         setting: String,
         /// The values of other settings under which it is asked.
         needs: BTreeMap<String, Vec<String>>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A secret, entered without being shown.
     Secret {

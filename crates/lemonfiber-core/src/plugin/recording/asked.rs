@@ -19,6 +19,7 @@ use super::{Failed, Recorder, Taken, Took};
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::{Installed, Placed};
 use crate::plugin::recorded::{Answer, Asked, Of};
+use crate::plugin::standing_in::Stood;
 use crate::ports::http::{Http, Response};
 
 /// How long one request may take to be answered in a settled form.
@@ -109,6 +110,7 @@ pub(super) async fn taken(
     manifest: &Manifest,
     root: &Path,
     recorder: Recorder<'_>,
+    stood: &[Stood],
 ) -> (Vec<Taken>, Vec<Failed>) {
     let items = items(manifest);
     let placements = Installed::of(manifest).services;
@@ -154,6 +156,7 @@ pub(super) async fn taken(
             secrets: &manifest.secrets,
             built: recorder.taking.built_for(&manifest.plugin.id, placed),
             siblings: &siblings,
+            stood,
         };
         let took = match recorded(root, recorder, ask, &mine).await {
             Ok((written, cases)) => {
@@ -228,6 +231,8 @@ pub(super) struct Service<'a> {
     pub(super) built: Option<&'a str>,
     /// Each sibling it or its adapter names in `joins`, started before it.
     pub(super) siblings: &'a [Sibling<'a>],
+    /// Each stand-in the plugin's services name for a host outside the stack.
+    pub(super) stood: &'a [Stood],
 }
 
 /// One service's request recordings and the conformance cases of the adapter fronting

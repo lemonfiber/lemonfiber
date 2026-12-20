@@ -547,10 +547,11 @@ fn only_the_operator_reads_where_the_services_on_this_machine_keep_their_files()
 }
 
 /// The settings are the operator's alone: a member, a key scoped to one, and a `read` or
-/// an `act` key are refused the read and both changes, and the operator is given them.
+/// an `act` key are refused the read, both changes and a secret entered, and the operator
+/// is given them.
 #[test]
 fn only_the_operator_reads_or_changes_the_settings() {
-    use lemonfiber_core::app::Settling;
+    use lemonfiber_core::app::{Entered, Settling};
     use lemonfiber_core::keys::Scope;
     let set = Settling::Set {
         values: [("gluetun:countries".to_owned(), "Netherlands".to_owned())].into(),
@@ -560,9 +561,13 @@ fn only_the_operator_reads_or_changes_the_settings() {
         settings: vec!["gluetun:countries".to_owned()],
         agreement: None,
     };
+    let secret = Settling::Secret {
+        secret: "wireguard:private-key".to_owned(),
+        value: Entered::new("a-key".to_owned()),
+    };
     for caller in [Caller::Machine, Caller::Operator] {
         for door in [Door::Reading, Door::Acting] {
-            for settling in [Settling::Read, set.clone(), clear.clone()] {
+            for settling in [Settling::Read, set.clone(), clear.clone(), secret.clone()] {
                 let command = Command::Settings(settling);
                 assert_eq!(
                     may(&caller, door, command.clone()),
@@ -581,7 +586,7 @@ fn only_the_operator_reads_or_changes_the_settings() {
             Permitted::Nothing,
             "{caller:?}"
         );
-        for settling in [set.clone(), clear.clone()] {
+        for settling in [set.clone(), clear.clone(), secret.clone()] {
             assert_ne!(
                 may(&caller, Door::Acting, Command::Settings(settling.clone())),
                 Permitted::This(Command::Settings(settling)),

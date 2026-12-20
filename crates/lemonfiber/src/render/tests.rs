@@ -61,6 +61,7 @@ fn listing(settings: Vec<(&str, Origin)>) -> ConfigReport {
         consequence: None,
         rehearsed: false,
         review: None,
+        consumers: Vec::new(),
     }
 }
 
@@ -128,6 +129,7 @@ fn every_outcome() -> Vec<Outcome> {
         settings: Vec::new(),
         secrets: Vec::new(),
         change: None,
+        entered: None,
         rehearsed: false,
         unvetted: None,
         waiting: Vec::new(),

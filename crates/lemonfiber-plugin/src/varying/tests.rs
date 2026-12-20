@@ -21,6 +21,19 @@ fn a_shape_matches_a_whole_string_and_nothing_else() {
 }
 
 #[test]
+fn a_number_is_held_by_its_json_text_and_no_other_kind_of_value_is_held() {
+    let whole = "^[0-9]+$";
+    assert!(held(whole, Some(&json!(1))));
+    assert!(held(whole, Some(&json!(2))));
+    assert!(!held(whole, Some(&json!(1.5))));
+    assert!(!held(whole, Some(&json!(-1))));
+    assert!(held("-?[0-9]+\\.[0-9]+", Some(&json!(1.5))));
+    for unheld in [json!(true), json!(null), json!([1]), json!({ "at": 1 })] {
+        assert!(!held(".*", Some(&unheld)), "{unheld}");
+    }
+}
+
+#[test]
 fn a_shape_that_is_too_long_or_not_a_pattern_is_refused() {
     assert!(shape("[0-9a-f]{40}").is_ok());
     assert!(shape("(").is_err_and(|why| why.contains("not a pattern this build compiles")));

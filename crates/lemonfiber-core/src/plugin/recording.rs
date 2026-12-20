@@ -6,23 +6,30 @@
 //! performs for it, asked with the credential that first run left where its probe is
 //! asked as the operator, and scrubbed of that credential and the container's identity.
 //! A service is recorded whole or not at all, and the note already at each path is kept.
+//! Every container served for a recording runs inside a fence that lets nothing out of
+//! the recording but the stand-ins the run answers, and a service whose fence refused
+//! anything is recorded not at all.
 
 mod addressed;
 mod alike;
 mod asked;
+mod fenced;
 mod fronted;
 mod joined;
 mod left;
 mod minted;
 mod ran;
+mod reached;
 mod scrubbed;
 mod served;
+mod settled;
 mod stood_in;
 mod unasked;
 mod written;
 
 pub(super) use fronted::handed_over;
-pub(super) use served::{answering, mountable, settled_as, started};
+pub(super) use served::{answering, started};
+pub(super) use settled::{mountable, settled_as};
 
 use std::path::Path;
 
@@ -80,6 +87,12 @@ pub struct Recorder<'a> {
     pub confined: &'a dyn crate::ports::filesystem::Confined,
     /// How long a service is given to come up and its adapter to say it answers.
     pub patience: std::time::Duration,
+    /// The fence image this build's bundle pins, which every container served for a
+    /// recording runs inside; none where it pins none, and nothing is served then.
+    pub fence: Option<&'a str>,
+    /// Whether the engine pulls the fence image first, where this machine may reach a
+    /// registry.
+    pub pull: bool,
 }
 
 /// What taking one recording came to.
@@ -169,7 +182,12 @@ pub struct Recorded {
 /// [`Unreadable`] where there is no manifest at the path, or this build cannot read it.
 pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unreadable> {
     let (root, manifest) = sourced(path)?;
-    let refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    let stood = crate::plugin::standing_in::stood(&manifest, &root, recorder.confined)
+        .unwrap_or_else(|unread| {
+            refusals.extend(unread);
+            Vec::new()
+        });
     let mut recordings = Vec::new();
     let mut failed: Vec<Failed> = unbuildable(&manifest, recorder.taking)
         .into_iter()
@@ -178,7 +196,7 @@ pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unr
         for running in ran::runs(&manifest) {
             recordings.push(ran::taken(&manifest, running, &root, recorder).await);
         }
-        let (asked, unfailed) = asked::taken(&manifest, &root, recorder).await;
+        let (asked, unfailed) = asked::taken(&manifest, &root, recorder, &stood).await;
         recordings.extend(asked);
         failed = unfailed;
         if failed.is_empty() {

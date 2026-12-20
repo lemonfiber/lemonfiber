@@ -63,7 +63,8 @@ fn written(
     )
 }
 
-/// Each field of the adapter's `upstream`, holding the value its upstream was given.
+/// Each field of the adapter's `upstream` whose secret holds a value for the run, holding
+/// the value its upstream was given.
 fn handed(
     minting: &Minting<'_>,
     secrets: &mut BTreeMap<String, String>,
@@ -72,7 +73,9 @@ fn handed(
 ) -> Result<Vec<(String, String)>, String> {
     let mut handed = Vec::new();
     for (field, secret) in &adapter.upstream {
-        handed.push((field.clone(), valued(minting, secrets, secret, made)?));
+        if let Some(held) = valued(minting, secrets, secret, made)? {
+            handed.push((field.clone(), held));
+        }
     }
     Ok(handed)
 }
@@ -99,7 +102,7 @@ fn rehearsing(
                 copy,
             )
             .and_then(|rehearsing| {
-                super::super::served::mountable(sibling, &rehearsing).map(|()| rehearsing)
+                super::super::settled::mountable(sibling, &rehearsing).map(|()| rehearsing)
             })
         })
         .transpose()
@@ -140,13 +143,13 @@ impl<'a> Prepared<'a> {
             let left = left::read(root, &upstream.service).map_err(refused(left::LEFT))?;
             copy.laid(&left).map_err(refused(left::LEFT))?;
         }
-        let data = super::super::served::library(upstream, &copy).map_err(refused("data"))?;
+        let data = super::super::settled::library(upstream, &copy).map_err(refused("data"))?;
         let fingerprint = crate::plugin::program::certified(upstream, &copy, recorder.confined)
             .map_err(refused("certificate"))?;
-        super::super::served::mountable(upstream, &copy)
-            .map_err(refused(super::super::served::MOUNTS))?;
+        super::super::settled::mountable(upstream, &copy)
+            .map_err(refused(super::super::settled::MOUNTS))?;
         let internal =
-            super::super::served::internal(upstream, adapter.placed, &copy, recorder.confined)
+            super::super::settled::internal(upstream, adapter.placed, &copy, recorder.confined)
                 .map_err(refused("internal certificate"))?;
         let apart = (adapter.placed.service != upstream.service)
             .then(|| {
@@ -164,7 +167,7 @@ impl<'a> Prepared<'a> {
         let joined = Copies::of(siblings, root, recorder.random).map_err(refused(JOINED))?;
         let held = apart.as_ref().unwrap_or(&copy);
         if let Some(apart) = &apart {
-            super::super::served::mountable(adapter.placed, apart)
+            super::super::settled::mountable(adapter.placed, apart)
                 .map_err(refused("adapter's mounts"))?;
         }
         let key = crate::secret::generate(recorder.random).ok_or_else(|| {

@@ -25,6 +25,7 @@ fn a_free_port() -> u16 {
 fn stand_in(port: u16) -> StandIn {
     StandIn {
         port,
+        tls: None,
         headers: Vec::new(),
         answers: vec![Said {
             query: Some(("mode".to_owned(), "version".to_owned())),
@@ -89,6 +90,7 @@ async fn under_docker_desktop_it_answers_on_loopback_what_it_was_given_until_dro
     let answering = Daemon::at(&engine.socket).stand_in(&stand_in(port)).await;
 
     assert!(answering.is_ok(), "{:?}", answering.as_ref().err());
+    assert_eq!(answering.as_ref().ok().map(|one| one.port()), Some(port));
     let given = asked(port, "/api?apikey=k&mode=version&output=json")
         .await
         .unwrap_or_default();
@@ -280,6 +282,7 @@ async fn what_one_request_says_is_answered_back_to_a_later_one() {
     let port = a_free_port();
     let keys = StandIn {
         port,
+        tls: None,
         headers: Vec::new(),
         answers: vec![
             Said::empty("POST", "/Auth/Keys"),

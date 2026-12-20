@@ -61,7 +61,10 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 .declared
                 .secrets
                 .iter()
-                .filter(|secret| reads(&placed.fields.env, &secret.id))
+                .filter(|secret| {
+                    reads(&placed.fields.env, &secret.id)
+                        || placed.upstream.values().any(|handed| *handed == secret.id)
+                })
                 .map(|secret| Read {
                     name: super::named(&one.plugin, &secret.id),
                     why: &secret.why,
@@ -88,10 +91,12 @@ pub(crate) fn waiting(
     recorded: &dyn Fn(&str) -> Option<String>,
     held: &dyn Fn(&str) -> bool,
 ) -> Vec<Waiting> {
-    readings(manifest, installed)
+    let readings = readings(manifest, installed);
+    let described = super::readers::described(readings.iter().map(|reading| reading.env));
+    readings
         .into_iter()
         .filter_map(|reading| {
-            let wants = wanted(reading.env, &reading.secrets, recorded, held);
+            let wants = wanted(reading.env, &reading.secrets, &described, recorded, held);
             (!wants.is_empty()).then(|| Waiting {
                 service: reading.service.to_owned(),
                 wants,
@@ -106,10 +111,12 @@ fn reads(env: &BTreeMap<String, Value>, id: &str) -> bool {
         .any(|value| matches!(value, Value::Secret(read) if read.secret == id))
 }
 
-/// What a service whose environment is `env` and whose secrets are `secrets` waits for.
+/// What a service whose environment is `env` and whose secrets are `secrets` waits for,
+/// each setting with what `described` says it is for.
 fn wanted(
     env: &BTreeMap<String, Value>,
     secrets: &[Read<'_>],
+    described: &BTreeMap<String, String>,
     recorded: &dyn Fn(&str) -> Option<String>,
     held: &dyn Fn(&str) -> bool,
 ) -> Vec<Wanted> {
@@ -127,6 +134,7 @@ fn wanted(
         let want = Wanted::Setting {
             setting: read.setting.clone(),
             choices: offered,
+            description: super::readers::description(&read.setting, described),
         };
         if held_back && !wants.contains(&want) {
             wants.push(want);

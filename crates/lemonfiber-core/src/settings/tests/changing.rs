@@ -212,7 +212,7 @@ pub(super) fn recorded(machine: &Machine, name: &str) -> Option<String> {
         .and_then(|settings| settings.value(name).map(str::to_owned))
 }
 
-fn upped(runner: &Recording) -> Vec<Vec<String>> {
+pub(super) fn upped(runner: &Recording) -> Vec<Vec<String>> {
     runner
         .seen()
         .into_iter()

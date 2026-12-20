@@ -38,7 +38,7 @@ pub(super) fn unfit_args(args: &[String]) -> Vec<(Option<usize>, String)> {
 }
 
 /// Why `arg` cannot be handed to an image as a constant, where it cannot.
-fn unfit(arg: &str) -> Option<String> {
+pub(super) fn unfit(arg: &str) -> Option<String> {
     if arg.is_empty() {
         return Some("is empty".to_owned());
     }

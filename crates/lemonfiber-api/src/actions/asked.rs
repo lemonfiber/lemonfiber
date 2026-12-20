@@ -21,9 +21,9 @@ pub use takers::{
     TAKES_FORMS, TAKES_HIDDEN, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE,
     TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASS,
     TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON,
-    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
-    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
-    TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM, TAKES_TERM,
+    TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use unwanted::{unwanted, TAKEN};
 
@@ -80,8 +80,13 @@ pub struct Arguments {
     pub unrated: Option<String>,
     /// The configuration key to change.
     pub key: Option<String>,
-    /// What to change the key to, written as exactly itself.
-    pub value: Option<String>,
+    /// The secret a value is entered for, as the settings read and a service held back
+    /// name it.
+    pub secret: Option<String>,
+    /// What to change the key to, or the value a secret is entered with, written as
+    /// exactly itself and never where it is debugged.
+    #[schemars(with = "Option<String>", extend("default" = null))]
+    pub value: Option<Handed>,
     /// Each setting to change, by the name the settings read lists it under, with the
     /// value it is to hold, written as exactly itself.
     pub values: BTreeMap<String, String>,
@@ -310,7 +315,8 @@ impl Arguments {
             age_limit: Some(12),
             unrated: Some("allow".to_owned()),
             key: Some("DATA_ROOT".to_owned()),
-            value: Some("/srv".to_owned()),
+            secret: Some("vpn:private-key".to_owned()),
+            value: Some(Handed("/srv".to_owned())),
             values: [("vpn:countries".to_owned(), "Belgium".to_owned())].into(),
             settings: vec!["vpn:countries".to_owned()],
             credential: Some("API_KEY".to_owned()),

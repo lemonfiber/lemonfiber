@@ -95,6 +95,7 @@ fn watched_every_way(sonarr: &mut Service) {
     sonarr.health = Some(Health {
         kind: HealthKind::Http,
         path: None,
+        run: None,
         timeout_s: None,
     });
     assert_eq!(
@@ -107,6 +108,7 @@ fn watched_every_way(sonarr: &mut Service) {
         Some(Health {
             kind: HealthKind::Tcp,
             path: None,
+            run: None,
             timeout_s: None,
         }),
     ] {
@@ -118,16 +120,22 @@ fn watched_every_way(sonarr: &mut Service) {
         );
     }
 
-    sonarr.health = Some(Health {
-        kind: HealthKind::Container,
-        path: None,
-        timeout_s: None,
-    });
-    let docker = watched("stack", sonarr, &fillers).provision;
-    assert_eq!(
-        (docker.kind, docker.target),
-        (MonitorKind::Docker, "stack-sonarr-1".to_owned())
-    );
+    for (kind, command) in [
+        (HealthKind::Container, None),
+        (HealthKind::Command, Some(vec!["pg_isready".to_owned()])),
+    ] {
+        sonarr.health = Some(Health {
+            kind,
+            path: None,
+            run: command,
+            timeout_s: None,
+        });
+        let docker = watched("stack", sonarr, &fillers).provision;
+        assert_eq!(
+            (docker.kind, docker.target),
+            (MonitorKind::Docker, "stack-sonarr-1".to_owned())
+        );
+    }
 
     sonarr.id = "nowhere-at-all".to_owned();
     let unaddressed = watched("stack", sonarr, &fillers).provision;

@@ -168,6 +168,7 @@ fn each_way_of_reaching_a_consumer_carries_what_it_takes_to_get_there() {
     let at = Consumer::at_the_service("the service itself");
     let from = Consumer::from_its_environment("a container", "lemonfiber restart torrent");
     let read = Consumer::read_by_lemonfiber("lemonfiber's own check");
+    let handed = Consumer::handed_over("a client", "lemonfiber config set A_KEY");
 
     assert_eq!(at.reached().reach, Reach::Updated);
     assert_eq!(read.reached().reach, Reach::Updated);
@@ -178,6 +179,12 @@ fn each_way_of_reaching_a_consumer_carries_what_it_takes_to_get_there() {
         }
     );
     assert_eq!(at.reached().consumer, "the service itself");
+    assert_eq!(
+        handed.reached().reach,
+        Reach::Pending {
+            detail: "lemonfiber config set A_KEY".to_owned()
+        }
+    );
 }
 
 #[test]

@@ -12,6 +12,10 @@ pub(crate) fn secret(name: &str) -> Problem {
         Remedy::new("Replace it at the terminal")
             .with_detail(format!("lemonfiber credentials --rotate {name}")),
     )
+    .or_try(
+        Remedy::new("Enter it where a service waits for it")
+            .with_detail(format!("lemonfiber settings secret {name}")),
+    )
 }
 
 pub(crate) fn settings_takes(name: &str, read: bool) -> Result<(), Box<Problem>> {

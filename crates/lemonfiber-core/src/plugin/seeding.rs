@@ -13,7 +13,7 @@ use std::path::Path;
 
 use base64::Engine as _;
 use lemonfiber_contract::adapter::{MINTED_DOMAIN, MINTED_HEX};
-use lemonfiber_manifest::container::Minted;
+use lemonfiber_manifest::container::{Minted, RecordedWith, RECORDED_MINTED};
 use lemonfiber_plugin::seeding::{filled, placeholders, Form, MOST_PLACEHOLDERS};
 use lemonfiber_plugin::{Manifest, Violation};
 use lemonfiber_ports::random::Random;
@@ -281,6 +281,8 @@ pub(crate) struct Shapes {
     plugin: String,
     /// Each secret's shape, by its id.
     of: BTreeMap<String, Minted>,
+    /// Each secret's stand-in, by its id, where it declares one.
+    recorded: BTreeMap<String, RecordedWith>,
 }
 
 impl Shapes {
@@ -292,6 +294,18 @@ impl Shapes {
             .copied()
             .filter(|shape| shape.is())
             .unwrap_or(Minted::Key)
+    }
+
+    /// Whether `secret` is declared minted.
+    #[must_use]
+    pub(crate) fn mints(&self, secret: &str) -> bool {
+        self.of.get(secret).is_some_and(|shape| shape.is())
+    }
+
+    /// The stand-in `secret` declares, where it declares one.
+    #[must_use]
+    pub(crate) fn stood_in(&self, secret: &str) -> Option<&RecordedWith> {
+        self.recorded.get(secret)
     }
 
     /// A value of `secret` minted in its shape from `random`.
@@ -309,6 +323,7 @@ impl Shapes {
                 .iter()
                 .map(|(id, shape)| ((*id).to_owned(), *shape))
                 .collect(),
+            recorded: BTreeMap::new(),
         }
     }
 }
@@ -322,6 +337,11 @@ pub(crate) fn shapes(root: &Path) -> Shapes {
         .and_then(|text| Manifest::from_toml(&text).ok())
         .map(|manifest| Shapes {
             plugin: manifest.plugin.id,
+            recorded: manifest
+                .secrets
+                .iter()
+                .filter_map(|secret| Some((secret.id.clone(), secret.recorded_with.clone()?)))
+                .collect(),
             of: manifest
                 .secrets
                 .into_iter()
@@ -329,6 +349,18 @@ pub(crate) fn shapes(root: &Path) -> Shapes {
                 .collect(),
         })
         .unwrap_or_default()
+}
+
+/// What `recorded` stands in as for one run: its constant, or [`RECORDED_MINTED`] bytes
+/// from `random` in base64; nothing where no random bytes could be had.
+#[must_use]
+pub(crate) fn stand_in(random: &dyn Random, recorded: &RecordedWith) -> Option<String> {
+    match recorded {
+        RecordedWith::Constant(constant) => Some(constant.text()),
+        RecordedWith::Minted => random
+            .bytes(RECORDED_MINTED)
+            .map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes)),
+    }
 }
 
 /// `value` as a service keeping only a hash of its password reads it: PBKDF2-HMAC-SHA512

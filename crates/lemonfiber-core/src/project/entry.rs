@@ -8,14 +8,16 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use lemonfiber_manifest::container::choices;
-use lemonfiber_manifest::container::{Mount, Posture, Shape, UrlOf, UserMode, Value};
+use lemonfiber_manifest::container::{Checked, Mount, Posture, Shape, UrlOf, UserMode, Value};
 use serde::Serialize;
 
 use crate::config::storage::Export;
 use crate::config::{DEFAULT_ZONE, ZONE_KEY};
 use crate::topology::Placed;
+use checking::Healthcheck;
 use joined::Joined;
 
+mod checking;
 mod joined;
 mod mounting;
 mod publishing;
@@ -88,7 +90,8 @@ pub(crate) const PROCESSES: u32 = 1024;
 /// The network a service on no network of its own is held to: none at all.
 const NO_NETWORK: &str = "none";
 
-/// The condition a service running inside another's network waits for.
+/// The condition a service running inside another's network, or joining a sibling
+/// checked by a command, waits for.
 const HEALTHY: &str = "service_healthy";
 
 /// The directory beneath the project holding each service's own configuration, the one
@@ -147,6 +150,10 @@ pub struct Unit<'a> {
     pub secrets_file: Option<PathBuf>,
     /// The arguments its image's program is run with, where not the image's own.
     pub command: Vec<String>,
+    /// The command the engine runs inside it to say it is up, where its health is one.
+    pub checked: Option<Checked>,
+    /// Each sibling it starts only once that sibling is healthy.
+    pub waits: Vec<String>,
     /// The DNS search domains it is written with, where not the engine's host's.
     pub dns_search: &'static [&'static str],
     /// The name its container knows itself by, where not the engine's own.
@@ -214,6 +221,9 @@ pub struct Entry {
     /// The arguments its image's program is run with, where not the image's own.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     command: Vec<String>,
+    /// The command the engine runs inside it to say it is up, where its health is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    healthcheck: Option<Healthcheck>,
     /// The DNS search domains it is written with, where not the engine's host's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     dns_search: Vec<String>,
@@ -303,7 +313,7 @@ struct Waiting {
 pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
     let confined = unit.posture == Posture::Confined;
     let (render_devices, render_groups) = rendered(unit.shape, values.render_group);
-    let (networks, network_mode, depends_on) = match placed {
+    let (networks, network_mode, mut depends_on) = match placed {
         Placed::On(on) => (on.clone(), None, BTreeMap::new()),
         Placed::Inside(host) => (
             BTreeMap::new(),
@@ -323,6 +333,15 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             BTreeMap::new(),
         ),
     };
+    depends_on.extend(unit.waits.iter().map(|sibling| {
+        (
+            literal(sibling),
+            Waiting {
+                condition: HEALTHY,
+                restart: false,
+            },
+        )
+    }));
     Entry {
         image: unit.image.clone(),
         profiles: vec![unit.profile.clone()],
@@ -343,6 +362,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             .into_iter()
             .collect(),
         command: unit.command.iter().map(|word| literal(word)).collect(),
+        healthcheck: unit.checked.as_ref().map(Healthcheck::of),
         dns_search: unit
             .dns_search
             .iter()

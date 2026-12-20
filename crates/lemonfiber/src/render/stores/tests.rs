@@ -26,6 +26,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "gluetun:provider".to_owned(),
@@ -37,6 +38,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: None,
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "LEMONFIBER_DEVICE_KEY_APPS".to_owned(),
@@ -46,6 +48,7 @@ fn listing() -> SettingsReport {
                 default: None,
                 environment: None,
                 choices: None,
+                description: None,
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -55,6 +58,7 @@ fn listing() -> SettingsReport {
                 default: Some("12".to_owned()),
                 environment: None,
                 choices: None,
+                description: None,
             },
         ],
         secrets: vec![SecretRead {
@@ -67,6 +71,7 @@ fn listing() -> SettingsReport {
             held: true,
         }],
         change: None,
+        entered: None,
         rehearsed: false,
         unvetted: None,
         waiting: Vec::new(),
@@ -115,7 +120,8 @@ fn the_listing_reads_each_setting_with_its_readers_and_each_secret_without_its_v
          \n  komga:token  held, captured by a recipe  (komga's)\n\
          \x20   reads     komga as KOMGA_TOKEN\n\
          \n\
-         Change one with lemonfiber settings set <setting>=<value>; a secret is replaced \
+         Change one with lemonfiber settings set <setting>=<value>; a secret a service waits \
+         for is entered with lemonfiber settings secret <secret>, and one held is replaced \
          with lemonfiber credentials --rotate."
     );
 }
@@ -351,18 +357,22 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
                 value: "mullvad".to_owned(),
                 needs: std::collections::BTreeMap::new(),
                 open: true,
+                description: None,
             },
             Choosable {
                 value: "pia".to_owned(),
                 needs: [("gluetun:vpn-type".to_owned(), vec!["openvpn".to_owned()])].into(),
                 open: false,
+                description: None,
             },
             Choosable {
                 value: "proton".to_owned(),
                 needs: [("gluetun:vpn-type".to_owned(), vec!["wireguard".to_owned()])].into(),
                 open: true,
+                description: None,
             },
         ]),
+        description: None,
     }];
     let text = super::settings(&report).text();
     assert!(
@@ -386,6 +396,48 @@ fn a_setting_with_choices_lists_each_and_a_reference_says_what_it_is_written_bes
         ),
         "{text}"
     );
+}
+
+#[test]
+fn a_described_setting_says_what_it_is_for_and_each_described_choice_what_it_means() {
+    let mut report = listing();
+    let choice = |value: &str, description: Option<&str>| Choosable {
+        value: value.to_owned(),
+        needs: std::collections::BTreeMap::new(),
+        open: true,
+        description: description.map(str::to_owned),
+    };
+    report.settings = vec![SettingRead {
+        name: "gluetun:provider".to_owned(),
+        whose: Owner::Namespace {
+            namespace: "gluetun".to_owned(),
+        },
+        readers: vec![reader("gluetun", "VPN_SERVICE_PROVIDER", Some("mullvad"))],
+        value: None,
+        default: None,
+        environment: None,
+        choices: Some(vec![
+            choice("mullvad", None),
+            choice("airvpn", Some("WireGuard only.")),
+        ]),
+        description: Some("The VPN provider the tunnel goes through.".to_owned()),
+    }];
+    let text = super::settings(&report).text();
+    assert!(
+        text.contains(
+            "  gluetun:provider  at its default  (gluetun's)\n\
+             \x20   for       The VPN provider the tunnel goes through.\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "    choice    mullvad\n\
+             \x20   choice    airvpn: WireGuard only.\n"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("choices   "), "{text}");
 }
 
 fn moving(value: Option<&str>, was: Option<&str>, default: SettingDefault) -> SettingChange {
@@ -488,5 +540,53 @@ fn a_cleared_setting_whose_readers_differ_names_each_met_reader() {
          \x20 was          Europe/Amsterdam\n\
          \x20 sonarr as TZ, UTC by default\n\
          \x20 radarr as TZ, empty by default"
+    );
+}
+
+#[test]
+fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
+    let entered = |held: bool, rehearsed: bool, unrestarted: Option<&str>| SettingsReport {
+        entered: Some(lemonfiber_core::model::SecretEntered {
+            secret: "wireguard:private-key".to_owned(),
+            whose: Owner::Namespace {
+                namespace: "wireguard".to_owned(),
+            },
+            held,
+            restarts: Vec::new(),
+            starts: vec!["wireguard".to_owned()],
+            unrestarted: unrestarted.map(str::to_owned),
+        }),
+        rehearsed,
+        ..listing()
+    };
+    let said = |report: &SettingsReport| -> Vec<String> {
+        super::settings(report)
+            .text()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        said(&entered(true, false, None)),
+        [
+            "wireguard:private-key, wireguard's, now holds the value you entered.",
+            "  restarts     no running service",
+            "  starts       wireguard",
+        ]
+    );
+    assert_eq!(
+        said(&entered(false, true, None))
+            .first()
+            .map(String::as_str),
+        Some(
+            "wireguard:private-key, wireguard's, would hold the value you entered. Nothing was \
+             kept, because this was a rehearsal."
+        )
+    );
+    assert_eq!(
+        said(&entered(true, false, Some("the engine did not answer")))
+            .last()
+            .map(String::as_str),
+        Some("The value is kept, and what reads it was not restarted: the engine did not answer")
     );
 }

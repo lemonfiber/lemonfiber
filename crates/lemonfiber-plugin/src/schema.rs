@@ -12,6 +12,7 @@
 
 mod asking;
 mod built;
+mod criticality;
 mod evidence;
 mod health;
 mod reach;
@@ -25,6 +26,7 @@ use crate::{is_compatible, Failure, SUPPORTED_SCHEMA_VERSIONS};
 
 pub use asking::Ask;
 pub use built::BuiltOn;
+pub use criticality::Criticality;
 pub use evidence::{
     Claim, ClaimProbe, Contribution, Declaration, Declared, Expect, Expected, ExpectedKind, Proof,
     Request, Run, LONGEST_ARG, MOST_ARGS, NAMED_HEADERS, RUN_TIMEOUT,
@@ -252,6 +254,19 @@ pub struct Service {
     /// case as recorded rather than reaching the host, and still requires its recording.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub outside: std::collections::BTreeMap<String, String>,
+    /// Each host outside the stack it reaches, a DNS name, to the JSON file beneath the
+    /// plugin's source standing in for it while `plugin record` takes its recordings.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stand_ins: std::collections::BTreeMap<String, String>,
+    /// The absolute path in the container of the certificate bundle its image trusts, where
+    /// `plugin record` mounts one holding only the authority its TLS stand-ins answer under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trusts: Option<String>,
+    /// Each environment variable `plugin record` sets to the address of a stand-in, to the
+    /// host that stand-in answers for, named in the `stand_ins` of this service or of the
+    /// service it fronts.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stand_in_env: std::collections::BTreeMap<String, String>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret
     /// it holds.
     #[serde(default)]
@@ -326,6 +341,7 @@ impl Service {
                 loopback: self.bind == Some(Bind::Loopback),
             },
             args: self.args.as_deref(),
+            health: self.health.as_ref().map(Health::checking),
             schedule: self.schedule.as_ref(),
             metrics: self.metrics.as_ref(),
             grants: &self.grants,
@@ -495,44 +511,6 @@ impl Bind {
     #[must_use]
     pub const fn routed(self) -> bool {
         matches!(self, Self::Lan | Self::Proxied)
-    }
-}
-
-/// How much a plugin's service costs when it is absent.
-///
-/// `critical` means *its failure has consequences outside the machine*, which is the
-/// egress guard's alone: a service declares it only with `shape = "egress-guard"`, and
-/// one that declares it without is refused naming the shape and the four it may declare.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-#[schemars(rename = "PluginCriticality")]
-pub enum Criticality {
-    /// Its failure has consequences outside the machine.
-    Critical,
-    /// The form does not work without it.
-    Core,
-    /// The form works, badly.
-    Important,
-    /// Makes things better.
-    Enhancing,
-    /// Nice to have.
-    Optional,
-}
-
-impl Criticality {
-    /// The criticalities a service may declare without the egress guard's shape.
-    pub const UNSHAPED: [Self; 4] = [Self::Core, Self::Important, Self::Enhancing, Self::Optional];
-
-    /// The name a manifest gives it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Critical => "critical",
-            Self::Core => "core",
-            Self::Important => "important",
-            Self::Enhancing => "enhancing",
-            Self::Optional => "optional",
-        }
     }
 }
 

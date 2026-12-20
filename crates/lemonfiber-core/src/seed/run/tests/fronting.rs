@@ -203,6 +203,34 @@ async fn nothing_is_said_where_nothing_speaks_proxy_front() {
     assert!(http.requests().is_empty());
 }
 
+/// A context reaching the proxy over `http`, chosen to fill `proxy.front`, with `installed`
+/// recorded as installed beside the stack.
+fn proxied_beside(
+    project: &std::path::Path,
+    http: Arc<Fake>,
+    installed: Vec<crate::plugin::Installed>,
+) -> Ctx {
+    let ctx = contracted_ctx(project, "proxy", true, http);
+    let stack =
+        project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref()).unwrap_or_default();
+    let key = crate::plugin::key_file(&stack, "proxy");
+    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
+    let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
+    assert!(crate::config::store::set(
+        ctx.settings.env_file.as_deref().unwrap_or(project),
+        crate::wiring::FILLS_KEY,
+        "proxy.front=proxy",
+    )
+    .is_ok());
+    let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
+    let mut register = crate::plugin::Register::empty();
+    for one in installed {
+        assert!(register.record(one).is_ok());
+    }
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    ctx
+}
+
 #[tokio::test]
 async fn the_proxy_is_applied_again_over_what_is_installed_and_read_back() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-refronted");
@@ -210,24 +238,7 @@ async fn the_proxy_is_applied_again_over_what_is_installed_and_read_back() {
         vec![Answer::reply(200, table(vec![comics_route()]))],
         Answer::reply(204, ""),
     );
-    let ctx = contracted_ctx(&project, "proxy", true, http.clone());
-    let stack =
-        project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref()).unwrap_or_default();
-    let key = crate::plugin::key_file(&stack, "proxy");
-    let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
-    let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
-    assert!(crate::config::store::set(
-        ctx.settings.env_file.as_deref().unwrap_or(project.as_ref()),
-        crate::wiring::FILLS_KEY,
-        "proxy.front=proxy",
-    )
-    .is_ok());
-    let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
-    let mut register = crate::plugin::Register::empty();
-    for one in installed(true) {
-        assert!(register.record(one).is_ok());
-    }
-    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    let ctx = proxied_beside(&project, http.clone(), installed(true));
 
     assert_eq!(refront(&ctx).await, Some(State::Wired));
     assert!(applied(&http)
@@ -336,4 +347,113 @@ async fn a_part_not_yet_the_households_has_no_route_until_its_claim_is_recorded_
         };
         assert_eq!(routes, expected, "{name}: {state:?}");
     }
+}
+
+/// A plugin whose one service the household reaches at `waiting` once the operator gives it
+/// the key it waits for.
+const WAITING: &str = r#"
+schema_version = 1
+
+[plugin]
+id          = "waiting"
+name        = "Waiting"
+version     = "1.0.0"
+description = "Serves the household a page once it is given its key"
+without_it  = "The page stays away"
+upstream    = "https://example.invalid"
+license     = "MIT"
+forms       = ["library"]
+
+[[service]]
+id          = "waiter"
+name        = "Waiter"
+image       = "example.invalid/waiter"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "optional"
+listens     = 8080
+
+[service.env]
+KEY = { secret = "key" }
+
+[[secret]]
+id            = "key"
+of            = "waiter"
+why           = "The key copied from the waiter"
+recorded_with = "recorded"
+"#;
+
+/// [`WAITING`] as installed, its service reached by the household at `waiting`.
+fn the_waiting() -> Vec<crate::plugin::Installed> {
+    lemonfiber_plugin::Manifest::from_toml(WAITING)
+        .iter()
+        .map(crate::plugin::Installed::of)
+        .map(|mut installed| {
+            for placed in &mut installed.services {
+                placed.reached = Some(crate::plugin::Reached::Household {
+                    port: 8080,
+                    hostname: "waiting".to_owned(),
+                    group: None,
+                });
+            }
+            installed
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_until_it_is_given_it()
+{
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-waiting");
+    let http = proxying(
+        vec![Answer::reply(200, table(Vec::new()))],
+        Answer::reply(204, ""),
+    );
+    let waiting = the_waiting();
+    assert_eq!(waiting.len(), 1, "the waiting plugin reads");
+    let ctx = proxied_beside(
+        &project,
+        http.clone(),
+        installed(true).into_iter().chain(waiting).collect(),
+    );
+    let routed = |http: &Fake| {
+        applied(http)
+            .iter()
+            .any(|table| table.routes.iter().any(|route| route.host == "waiter"))
+    };
+    let places = |installed: &[crate::plugin::Installed]| {
+        installed
+            .iter()
+            .any(|one| one.services.iter().any(|placed| placed.service == "waiter"))
+    };
+    assert!(
+        crate::seed::run::read_watched(&ctx).is_ok_and(|(watched, _)| places(&watched.installed)),
+        "the waiter is watched"
+    );
+    assert!(
+        crate::seed::run::managed(&ctx).is_some_and(|(_, installed, _)| !places(&installed)),
+        "the waiter is managed while it waits"
+    );
+
+    assert_eq!(refront(&ctx).await, Some(State::Wired));
+    assert!(!applied(&http).is_empty());
+    assert!(!routed(&http), "{:?}", applied(&http));
+
+    let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    let name = crate::settings::named("waiting", "key");
+    assert!(crate::settings::kept(
+        &at,
+        &[crate::settings::Keeping {
+            name: &name,
+            value: "given",
+            from: crate::settings::Source::Operator,
+            at: 1,
+        }],
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+        &|_| Ok(())
+    )
+    .is_ok());
+
+    assert_eq!(refront(&ctx).await, Some(State::Wired));
+    assert!(routed(&http), "{:?}", applied(&http));
 }

@@ -180,8 +180,9 @@ pub(super) async fn recorded(
 }
 
 /// Run every claim recipe a seed finds waiting, among the plugins the record holds less
-/// what the operator declared unmanaged, and say what each came to; on a run that only
-/// says what it would do, say each that would run.
+/// what the operator declared unmanaged and every service held back until it is given what
+/// it needs, and say what each came to; on a run that only says what it would do, say each
+/// that would run.
 ///
 /// Where the baseline is there and cannot be read, whether one already held is not known,
 /// so none is run and each is said as skipped.
@@ -213,9 +214,11 @@ pub(crate) async fn seeded(ctx: &Ctx) -> Vec<Wiring> {
 
 /// One plugin a seed runs the claim recipes of.
 struct Seeding<'a> {
-    /// The plugin as the record holds it, less what the operator declared unmanaged.
+    /// The plugin as the record holds it, less what the operator declared unmanaged and
+    /// every service held back.
     installed: &'a Installed,
-    /// Every service of the stack's, less what the operator declared unmanaged.
+    /// Every service of the stack's, less what the operator declared unmanaged and every
+    /// service held back.
     services: &'a [lemonfiber_manifest::Service],
     /// Whether the baseline is there and cannot be read.
     lost: bool,

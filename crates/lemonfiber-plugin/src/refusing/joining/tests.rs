@@ -87,6 +87,39 @@ fn a_sibling_reached_by_anything_but_its_plugin_is_refused() {
     }
 }
 
+#[test]
+fn a_sibling_told_up_by_a_command_is_held_to_what_a_command_health_takes() {
+    let health =
+        |declared: &str| joining("[\"komga-db\"]", &format!("health      = {declared}\n"), "");
+    let fit = health(r#"{ kind = "command", run = ["pg_isready", "-U", "komga"] }"#);
+    assert!(
+        !fit.iter()
+            .any(|one| one.contains("service komga-db.health")),
+        "{fit:?}"
+    );
+    for (declared, at) in [
+        (r#"{ kind = "command" }"#, "service komga-db.health: "),
+        (
+            r#"{ kind = "command", run = ["pg_isready"], path = "/" }"#,
+            "service komga-db.health.path: ",
+        ),
+        (
+            r#"{ kind = "tcp", run = ["pg_isready"] }"#,
+            "service komga-db.health.run: ",
+        ),
+        (
+            r#"{ kind = "command", run = ["pg_isready", "$POSTGRES_USER"] }"#,
+            "service komga-db.health.run[1]: ",
+        ),
+    ] {
+        let said = health(declared);
+        assert!(
+            said.iter().any(|one| one.starts_with(at)),
+            "{declared}: {said:?}"
+        );
+    }
+}
+
 /// The fixture with its service declaring `joins` of `komga-db` and `added`, beside that
 /// sibling.
 fn sharing(added: &str) -> String {

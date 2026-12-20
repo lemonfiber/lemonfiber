@@ -35,7 +35,7 @@ fn an_action_reaching_the_engine_is_answered_with_a_name_for_the_work() {
 fn an_action_confined_to_our_own_files_is_answered_with_its_outcome() {
     let setting = Arguments {
         key: Some("DATA_ROOT".to_owned()),
-        value: Some("/srv".to_owned()),
+        value: Some(Handed("/srv".to_owned())),
         ..Arguments::default()
     };
     let Some(config) = command("config-set", setting) else {
@@ -56,7 +56,7 @@ fn a_change_asked_to_wait_for_the_downloads_is_answered_with_a_name_for_the_work
     // rule for them.
     let waiting = Arguments {
         key: Some("LEMONFIBER_TORRENT".to_owned()),
-        value: Some("off".to_owned()),
+        value: Some(Handed("off".to_owned())),
         wait: Waiting::ForTheDownloads,
         ..Arguments::default()
     };
@@ -73,7 +73,7 @@ fn a_change_carries_both_words_a_refused_one_is_answered_with() {
     // refusal a browser is shown is one it has no way to answer.
     let answered = Arguments {
         key: Some("DATA_ROOT".to_owned()),
-        value: Some("/srv".to_owned()),
+        value: Some(Handed("/srv".to_owned())),
         confirm: true,
         wait: Waiting::ForTheDownloads,
         ..Arguments::default()

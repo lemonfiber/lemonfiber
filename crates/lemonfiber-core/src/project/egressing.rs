@@ -198,6 +198,8 @@ impl Written {
             shape: None,
             secrets_file: None,
             command: Vec::new(),
+            checked: None,
+            waits: Vec::new(),
             dns_search: &[],
             hostname: None,
             granted: &[],

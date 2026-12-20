@@ -34,6 +34,8 @@ use lemonfiber_ports::docker::{
     Container, Destination, Engine, ExecOutput, Failure, Image, Images, Lifecycle, Locations,
     LogLine, LogQuery, Mount, Presence, Reach, Stats, Stream, Target,
 };
+use lemonfiber_ports::program::Unran;
+use lemonfiber_ports::serving::{Answering, Network, Serve, Served, Serving, StandIn, Standing};
 
 pub mod context;
 mod exec;
@@ -203,48 +205,50 @@ impl lemonfiber_ports::program::Program for Daemon {
     async fn run(
         &self,
         run: &lemonfiber_ports::program::Run,
-    ) -> Result<lemonfiber_ports::program::Ran, lemonfiber_ports::program::Unran> {
+    ) -> Result<lemonfiber_ports::program::Ran, Unran> {
         program::ran(self, run).await
     }
 }
 
 #[async_trait]
-impl lemonfiber_ports::serving::Serving for Daemon {
-    async fn serve(
-        &self,
-        serve: &lemonfiber_ports::serving::Serve,
-    ) -> Result<lemonfiber_ports::serving::Served, lemonfiber_ports::program::Unran> {
+impl Serving for Daemon {
+    async fn serve(&self, serve: &Serve) -> Result<Served, Unran> {
         serving::served(self, serve).await
     }
 
-    async fn beside(
-        &self,
-        served: &lemonfiber_ports::serving::Served,
-        serve: &lemonfiber_ports::serving::Serve,
-    ) -> Result<lemonfiber_ports::serving::Served, lemonfiber_ports::program::Unran> {
+    async fn network(&self) -> Result<Network, Unran> {
+        serving::networked(self).await
+    }
+
+    async fn on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+        serving::on(self, network, serve).await
+    }
+
+    async fn network_removed(&self, network: &Network) {
+        serving::network_removed(self, network).await;
+    }
+
+    async fn beside(&self, served: &Served, serve: &Serve) -> Result<Served, Unran> {
         serving::beside(self, served, serve).await
     }
 
-    async fn standing(
-        &self,
-        served: &lemonfiber_ports::serving::Served,
-    ) -> Result<lemonfiber_ports::serving::Standing, lemonfiber_ports::program::Unran> {
+    async fn standing(&self, served: &Served) -> Result<Standing, Unran> {
         serving::standing(self, served).await
     }
 
-    async fn log(&self, served: &lemonfiber_ports::serving::Served, lines: usize) -> String {
+    async fn log(&self, served: &Served, lines: usize) -> String {
         serving::logged(self, served, lines).await
     }
 
-    async fn removed(&self, served: &lemonfiber_ports::serving::Served) {
+    async fn checked(&self, served: &Served) -> String {
+        serving::checked(self, served).await
+    }
+
+    async fn removed(&self, served: &Served) {
         serving::removed(self, served).await;
     }
 
-    async fn stand_in(
-        &self,
-        stand_in: &lemonfiber_ports::serving::StandIn,
-    ) -> Result<Box<dyn lemonfiber_ports::serving::Answering>, lemonfiber_ports::program::Unran>
-    {
+    async fn stand_in(&self, stand_in: &StandIn) -> Result<Box<dyn Answering>, Unran> {
         standing_in::stood_in(self, stand_in).await
     }
 }

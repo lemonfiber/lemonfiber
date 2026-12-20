@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 
 mod apis;
 mod certified;
+mod checked;
 pub mod choices;
+mod described;
 pub mod earlier;
 pub mod egressed;
 mod metered;
@@ -27,6 +29,8 @@ mod words;
 
 pub use apis::Apis;
 pub use certified::{Certificate, MOST_NAMES};
+pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
+pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
 pub use metered::{is_series_name, Metrics};
 pub use named::is_label;
 use paths::target;
@@ -41,8 +45,7 @@ pub use values::{
     CarriedFrom, Constant, Format, Minted, MintedAs, RecordedWith, Secret, SecretOf, Setting,
     UrlOf, Value, MINTED_STAND_IN, RECORDED_MINTED,
 };
-pub use words::is_api_name;
-use words::is_variable;
+pub use words::{is_api_name, is_variable, UNVARIABLE};
 
 /// Where a service's configuration directory lands when it names nowhere.
 pub const CONFIGURATION: &str = "/config";
@@ -292,6 +295,8 @@ pub struct Container<'a> {
     pub reached: Reached,
     /// The arguments handed to its image's own entrypoint, where it declares them.
     pub args: Option<&'a [String]>,
+    /// How it is told up, where it declares it.
+    pub health: Option<Checking<'a>>,
     /// When it runs, where it is a run-and-exit service.
     pub schedule: Option<&'a crate::schedule::Schedule>,
     /// The exporter it is scraped through, where it declares one.
@@ -328,6 +333,7 @@ impl Container<'_> {
         self.egressed(&mut found);
         self.retired(&mut found);
         self.started(&mut found);
+        self.checked(&mut found);
         self.timed(&mut found);
         self.metered(&mut found);
         if let Some(wrong) = self.hostname.and_then(named::wrong) {
@@ -369,6 +375,13 @@ impl Container<'_> {
                 || started::FIELD.to_owned(),
                 |at| format!("{}[{at}]", started::FIELD),
             );
+            found.push((self.at(&field), what));
+        }
+    }
+
+    /// Each rule its health breaks.
+    fn checked(&self, found: &mut Vec<(String, String)>) {
+        for (field, what) in self.health.iter().flat_map(Checking::unfit) {
             found.push((self.at(&field), what));
         }
     }
@@ -417,11 +430,7 @@ impl Container<'_> {
         for (name, value) in self.env {
             let at = self.at(&format!("env.{name}"));
             if !is_variable(name) {
-                found.push((
-                    at.clone(),
-                    "is not upper-case letters, digits and \"_\", starting with a letter or \"_\""
-                        .to_owned(),
-                ));
+                found.push((at.clone(), UNVARIABLE.to_owned()));
             }
             if RESERVED.contains(&name.as_str()) {
                 found.push((at.clone(), format!("{name} is lemonfiber's to write")));

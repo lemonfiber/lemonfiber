@@ -108,6 +108,8 @@ pub(crate) fn unit<'a>(
         shape: placed.shape,
         secrets_file: secrets_file(placed, reading),
         command: fields.args.clone(),
+        checked: fields.checked.clone(),
+        waits: waits(installed, placed),
         dns_search: &[],
         hostname: fields.container_hostname.as_deref(),
         granted: &[],
@@ -115,6 +117,23 @@ pub(crate) fn unit<'a>(
         schedule: fields.schedule.as_ref(),
         carried: None,
     }
+}
+
+/// Each sibling of `installed` that `placed` joins and that a command tells up, which it
+/// starts only once healthy.
+fn waits(installed: &Installed, placed: &Placed) -> Vec<String> {
+    placed
+        .fields
+        .joins
+        .iter()
+        .filter(|sibling| {
+            installed
+                .services
+                .iter()
+                .any(|one| one.service == **sibling && one.fields.checked.is_some())
+        })
+        .cloned()
+        .collect()
 }
 
 /// Whether `placed` speaks `metrics.render`, or is the upstream a service of `installed`

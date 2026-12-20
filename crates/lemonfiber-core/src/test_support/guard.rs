@@ -45,6 +45,12 @@ pub fn forwarding(port: Option<u16>) -> (&'static str, Answer) {
     (operation("forwarded"), answered(&port))
 }
 
+/// The route answering the guard's `up` with `up`.
+#[must_use]
+pub fn up(up: bool) -> (&'static str, Answer) {
+    (operation("up"), answered(&up))
+}
+
 /// The engine's account of the guard's adapter running healthy, published on its port.
 #[must_use]
 pub fn running() -> Reporting {

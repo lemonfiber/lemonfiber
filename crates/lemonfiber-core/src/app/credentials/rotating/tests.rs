@@ -21,12 +21,13 @@ fn rehearsed(rotation: &Rotation) -> Option<(String, Vec<String>)> {
 }
 
 #[test]
-fn the_usenet_password_reaches_its_service_and_lemonfibers_own_check_at_once() {
+fn the_usenet_client_is_never_said_to_hold_a_password_nothing_handed_it() {
     let consumers = reached(config::PROVIDER_PASS_KEY);
 
-    assert_eq!(consumers.len(), 2, "{consumers:?}");
     assert!(
-        consumers.iter().all(|one| one.reach == Reach::Updated),
+        matches!(consumers.as_slice(), [client, check]
+            if matches!(&client.reach, Reach::Pending { detail } if detail.contains("config set USENET_PASS"))
+                && check.reach == Reach::Updated),
         "{consumers:?}"
     );
 }
@@ -113,8 +114,8 @@ fn what_a_rehearsed_rotation_reports_is_a_place_and_a_list_of_steps() {
 #[test]
 fn a_rehearsal_leaves_out_every_consumer_a_rotation_reaches_by_itself() {
     let held = crate::credential::Held {
-        name: "Usenet password".to_owned(),
-        setting: config::PROVIDER_PASS_KEY.to_owned(),
+        name: "Indexer API key".to_owned(),
+        setting: config::INDEXER_APIKEY_KEY.to_owned(),
         consumers: Vec::new(),
         location: "the environment file".to_owned(),
         origin: crate::credential::Origin::Operator,
@@ -456,4 +457,12 @@ async fn a_replacement_the_adapter_cannot_settle_is_kept_pending_as_it_was_sent(
         ))]
     );
     assert!(over.handed.is_empty());
+}
+
+#[test]
+fn the_usenet_password_is_recorded_where_it_is_also_handed_to_every_client() {
+    let said = super::elsewhere(config::PROVIDER_PASS_KEY);
+
+    assert!(said.contains("lemonfiber config set USENET_PASS"), "{said}");
+    assert!(said.contains("sets it on every Usenet client"), "{said}");
 }

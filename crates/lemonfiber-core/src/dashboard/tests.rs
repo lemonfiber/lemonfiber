@@ -168,6 +168,7 @@ fn a_whole_snapshot_serialises_with_each_panel_filled_or_marked() {
             country: "Netherlands".to_owned(),
             forwarded_port: Some(51413),
             egress_matches: true,
+            guard_unasked: None,
         })),
         transfers: Panel::Ready(vec![Transfer {
             name: "Some.Release".to_owned(),
