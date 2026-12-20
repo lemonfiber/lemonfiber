@@ -81,21 +81,20 @@ pub fn waiting(ctx: &Ctx) {
         "needed_to_start": true,
     }));
     assert!(secret.is_ok(), "the secret only the operator holds reads");
-    let (Some(mut installed), Ok(secret)) = (installed, secret) else {
-        return;
-    };
-    installed.declared.secrets.push(secret);
-    for placed in installed
-        .services
-        .iter_mut()
-        .filter(|placed| placed.service == ADAPTER)
-    {
-        placed.upstream.insert(
-            HELD_BY_THE_OPERATOR.to_owned(),
-            HELD_BY_THE_OPERATOR.to_owned(),
-        );
+    if let (Some(mut installed), Ok(secret)) = (installed, secret) {
+        installed.declared.secrets.push(secret);
+        for placed in installed
+            .services
+            .iter_mut()
+            .filter(|placed| placed.service == ADAPTER)
+        {
+            placed.upstream.insert(
+                HELD_BY_THE_OPERATOR.to_owned(),
+                HELD_BY_THE_OPERATOR.to_owned(),
+            );
+        }
+        MOVED.moved_in_as(ctx, installed);
     }
-    MOVED.moved_in_as(ctx, installed);
 }
 
 /// [`moved`] recorded beside the env file `ctx`'s settings name, with [`ADAPTER`] keyed

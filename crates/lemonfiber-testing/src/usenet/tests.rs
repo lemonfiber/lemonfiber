@@ -10,7 +10,7 @@ use lemonfiber_core::stack::Source;
 
 use super::{
     carrying, keyed, moved, moved_in, operation, reaching_beside_torrents, transfers, unkeyed,
-    ADAPTER, CARRIED, PLUGIN,
+    waiting, ADAPTER, CARRIED, HELD_BY_THE_OPERATOR, PLUGIN,
 };
 
 #[test]
@@ -137,4 +137,38 @@ fn both_clients_reached_beside_each_other_are_recorded_and_keyed_where_the_stack
     for adapter in [ADAPTER, super::super::torrent::ADAPTER] {
         assert!(lemonfiber_core::plugin::key_file(&directory, adapter).exists());
     }
+}
+
+#[test]
+fn a_waiting_client_is_recorded_once_in_its_place_needing_what_only_the_operator_holds() {
+    let directory = Scratch::new("usenet-waiting");
+    let mut ctx = a_context()
+        .over(Source::External(directory.leaked()))
+        .build();
+    ctx.settings.env_file = Some(directory.join(".env"));
+    moved_in(&ctx);
+
+    waiting(&ctx);
+
+    let kept = std::fs::read_to_string(directory.join(lemonfiber_core::config::paths::PLUGINS))
+        .unwrap_or_default();
+    let register = Register::parse(&kept).unwrap_or_else(|_| Register::empty());
+    let recorded = register.installed();
+    assert_eq!(
+        recorded
+            .iter()
+            .map(|one| one.plugin.as_str())
+            .collect::<Vec<_>>(),
+        vec![PLUGIN]
+    );
+    assert!(recorded.iter().all(|one| {
+        one.declared
+            .secrets
+            .iter()
+            .any(|secret| secret.id == HELD_BY_THE_OPERATOR)
+            && one.services.iter().any(|placed| {
+                placed.service == ADAPTER && placed.upstream.contains_key(HELD_BY_THE_OPERATOR)
+            })
+    }));
+    assert!(lemonfiber_core::plugin::key_file(&directory, ADAPTER).exists());
 }
