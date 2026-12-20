@@ -594,6 +594,7 @@ mod offline;
 mod proving;
 mod pulling;
 mod reaching;
+mod recording_only;
 mod regenerating;
 mod removing;
 mod reproving;

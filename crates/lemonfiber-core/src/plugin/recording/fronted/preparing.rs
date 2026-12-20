@@ -5,10 +5,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use lemonfiber_manifest::container::Secret;
-
 use lemonfiber_contract::adapter::KEY_FILE;
 
+use super::super::asked::Service;
 use super::super::joined::{Copies, Sibling, JOINED};
 use super::super::left;
 use super::super::minted::{environment, known, valued, Minting};
@@ -81,6 +80,29 @@ fn handed(
     Ok(handed)
 }
 
+/// The adapter's own copy of its starting files, where it is not its own upstream, laid
+/// with the files it is recorded over and mountable.
+fn adapting(
+    recorder: Recorder<'_>,
+    root: &Path,
+    adapter: Fronting<'_>,
+) -> Result<Throwaway, Faulted> {
+    let apart = Throwaway::of(
+        Some(Starting {
+            root,
+            service: &adapter.placed.service,
+        }),
+        recorder.random,
+    )
+    .map_err(refused("adapter's starting files"))?;
+    apart
+        .recorded(root, &adapter.service.recorded_files)
+        .map_err(refused(RECORDED))?;
+    super::super::settled::mountable(adapter.placed, &apart)
+        .map_err(refused("adapter's mounts"))?;
+    Ok(apart)
+}
+
 /// The rehearsal's copy of its starting files, beside the upstream's, where the adapter
 /// runs apart and names a rehearsal.
 fn rehearsing(
@@ -125,12 +147,11 @@ impl<'a> Prepared<'a> {
     pub(super) fn of(
         recorder: Recorder<'_>,
         root: &Path,
-        upstream: (&lemonfiber_plugin::Service, &Placed),
+        service: Service<'a>,
         adapter: Fronting<'_>,
-        declared: &[Secret],
-        siblings: &[Sibling<'a>],
     ) -> Result<Self, Faulted> {
-        let (manifested, upstream) = upstream;
+        let (manifested, upstream) = (service.declared, service.placed);
+        let (declared, siblings) = (service.secrets, service.siblings);
         let mut stand_ins = StandIns::of(declared, recorder.random).map_err(refused(STAND_INS))?;
         let stood = stand_ins
             .settings(upstream, recorder.random)
@@ -159,29 +180,11 @@ impl<'a> Prepared<'a> {
             super::super::settled::internal(upstream, adapter.placed, &copy, recorder.confined)
                 .map_err(refused("internal certificate"))?;
         let apart = (adapter.placed.service != upstream.service)
-            .then(|| {
-                Throwaway::of(
-                    Some(Starting {
-                        root,
-                        service: &adapter.placed.service,
-                    }),
-                    recorder.random,
-                )
-            })
-            .transpose()
-            .map_err(refused("adapter's starting files"))?;
-        if let Some(apart) = &apart {
-            apart
-                .recorded(root, &adapter.service.recorded_files)
-                .map_err(refused(RECORDED))?;
-        }
+            .then(|| adapting(recorder, root, adapter))
+            .transpose()?;
         let rehearsal = rehearsing(recorder, root, adapter, apart.is_some(), &copy)?;
         let joined = Copies::of(siblings, root, recorder.random).map_err(refused(JOINED))?;
         let held = apart.as_ref().unwrap_or(&copy);
-        if let Some(apart) = &apart {
-            super::super::settled::mountable(adapter.placed, apart)
-                .map_err(refused("adapter's mounts"))?;
-        }
         let key = crate::secret::generate(recorder.random).ok_or_else(|| {
             refused("adapter's key")(crate::secret::NO_RANDOMNESS_FOR_PASSWORD.to_owned())
         })?;

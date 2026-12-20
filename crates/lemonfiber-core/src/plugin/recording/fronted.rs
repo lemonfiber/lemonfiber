@@ -111,15 +111,7 @@ pub(super) async fn answers(
         why: crate::text::plain(&fault.why),
         log: Vec::new(),
     };
-    let prepared = Prepared::of(
-        recorder,
-        root,
-        (service.declared, upstream),
-        adapter,
-        secrets,
-        service.siblings,
-    )
-    .map_err(failing)?;
+    let prepared = Prepared::of(recorder, root, service, adapter).map_err(failing)?;
     let envelope = enveloping::guards(adapter.placed)
         .then(enveloping::declared)
         .transpose()
