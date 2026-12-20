@@ -196,14 +196,11 @@ const MINTING: &[(&str, &str)] = &[
         "the credential a plugin's upstream answers to, minted at install for that one service, \
          and the salt its hashed form is written with. Held in the secret store and written into \
          the service's own files and its adapter's on this machine, and sent nowhere else; a \
-         reinstall elsewhere mints another",
-    ),
-    (
-        "crates/lemonfiber-core/src/plugin/recording/stood_in.rs",
-        "the stand-in a recording gives a throwaway service for a value only the operator \
-         holds, made for that one run. It reaches only the throwaway container, every answer is \
-         scrubbed of it before a recording is written, and the next run makes another, so it \
-         outlives nothing that could identify this installation",
+         reinstall elsewhere mints another. Also the stand-in a recording, a proof or a lent \
+         adapter gives a throwaway service for a value only the operator holds, made for that \
+         one run: it reaches only the throwaway container, every answer is scrubbed of it before \
+         a recording is written, and the next run makes another, so it outlives nothing that \
+         could identify this installation",
     ),
     (
         "crates/lemonfiber-core/src/screening/door.rs",
