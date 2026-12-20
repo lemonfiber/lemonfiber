@@ -163,6 +163,7 @@ pub fn client_answering(media_types: &[String]) -> lemonfiber_ports::serving::St
     ];
     lemonfiber_ports::serving::StandIn {
         port: CLIENT_PORT,
+        tls: None,
         headers: Vec::new(),
         answers: answers
             .into_iter()

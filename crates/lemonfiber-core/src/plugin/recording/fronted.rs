@@ -128,7 +128,7 @@ pub(super) async fn answers(
         recorder,
         &prepared,
         (&serve, rehearsal.as_ref(), apart.as_ref()),
-        &passes,
+        (&passes, service.stood),
     )
     .await
     .map_err(|(fault, log)| Failed {

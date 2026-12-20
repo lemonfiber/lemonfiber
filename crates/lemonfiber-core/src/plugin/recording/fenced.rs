@@ -11,9 +11,11 @@ use std::sync::Mutex;
 use crate::fence::asking::{asked, probed, Engine, REPORTING};
 use crate::fence::{Answered, Pass};
 use crate::plugin::program::MEBIBYTE;
+use crate::plugin::standing_in::Stood;
 use crate::ports::serving::{Network, Serve, Served, Serving, Standing};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
+use super::reached::{Reached, REACHED};
 use super::served::{until, Awaited};
 use super::Recorder;
 
@@ -52,17 +54,22 @@ pub(super) struct Fences<'a> {
     network: Network,
     fence: Serve,
     held: Mutex<Vec<Held>>,
+    reached: Reached,
 }
 
 impl<'a> Fences<'a> {
     /// The run's network, made once the engine has shown its containers hold the rules a
     /// fence installs with its let-throughs and its refusals reported and has said its
     /// host's addresses, and the fence each of its containers runs inside: answering for
-    /// `names` alone and letting through to `passes` alone. The step and why, otherwise.
+    /// `names` alone and letting through to `passes` and to each stand-in among `stood`
+    /// that one of `names` reaches, answering until the fences are ended, each container
+    /// reaching one over TLS trusting the authority its stand-ins answer under. The step and
+    /// why, otherwise.
     pub(super) async fn readied(
         recorder: Recorder<'a>,
         names: &[&str],
         passes: &[Pass],
+        stood: &[Stood],
     ) -> Result<Self, (&'static str, String)> {
         let image = recorder.fence.ok_or_else(|| {
             (
@@ -70,6 +77,10 @@ impl<'a> Fences<'a> {
                 "this build's bundle pins no fence image to hold the recording inside".to_owned(),
             )
         })?;
+        let reached = Reached::answered(recorder, stood, names)
+            .await
+            .map_err(|why| (REACHED, why))?;
+        let passes: Vec<Pass> = passes.iter().chain(&reached.passes).cloned().collect();
         let engine = Engine {
             program: recorder.program,
             pull: recorder.pull,
@@ -97,7 +108,7 @@ impl<'a> Fences<'a> {
         };
         let fence = Serve {
             image: image.to_owned(),
-            env: handed(&host, &answered, names, passes),
+            env: handed(&host, &answered, names, &passes),
             command: crate::fence::STACK.map(str::to_owned).to_vec(),
             user: None,
             security_opt: SECURITY.map(str::to_owned).to_vec(),
@@ -123,6 +134,7 @@ impl<'a> Fences<'a> {
             network,
             fence,
             held: Mutex::new(Vec::new()),
+            reached,
         })
     }
 
@@ -135,6 +147,15 @@ impl<'a> Fences<'a> {
         serve: &Serve,
         beside: Option<&Served>,
     ) -> Result<Served, String> {
+        let serve = &Serve {
+            binds: serve
+                .binds
+                .iter()
+                .cloned()
+                .chain(self.reached.trusted(&serve.alias))
+                .collect(),
+            ..serve.clone()
+        };
         crate::plugin::program::unlinked(serve.binds.iter().map(|bound| bound.source.as_path()))?;
         if let Some(holder) = beside
             .filter(|_| serve.inside)

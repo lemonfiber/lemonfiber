@@ -15,6 +15,7 @@ use super::rehearsing::{rehearsed, REHEARSAL};
 use super::{Asking, Faulted, Fronting};
 use crate::fence::Pass;
 use crate::plugin::container::LOOPBACK;
+use crate::plugin::standing_in::Stood;
 use crate::ports::http::Http;
 use crate::ports::serving::{Serve, Served};
 
@@ -22,14 +23,14 @@ use crate::ports::serving::{Serve, Served};
 const ADAPTER: &str = "adapter's container";
 
 /// The run's fences readied for each of `prepared`'s siblings, `serve`, its rehearsal and
-/// the adapter served apart from it, letting through to `passes`, and `serve` started
-/// inside its own after the siblings: the fences, `serve` and each sibling; or the fault
+/// the adapter served apart from it, letting through to `passes` and each of `stood` they
+/// reach, and `serve` started inside its own after the siblings: the fences, `serve` and each sibling; or the fault
 /// and the last lines a sibling wrote, with every fence and the run's network removed.
 pub(super) async fn fenced<'a>(
     recorder: Recorder<'a>,
     prepared: &Prepared<'_>,
     (serve, rehearsal, apart): (&Serve, Option<&Serve>, Option<&Serve>),
-    passes: &[Pass],
+    (passes, stood): (&[Pass], &[Stood]),
 ) -> Result<(Fences<'a>, Served, Vec<Served>), (Faulted, Vec<String>)> {
     let names: Vec<&str> = prepared
         .siblings
@@ -40,7 +41,7 @@ pub(super) async fn fenced<'a>(
         .chain(apart)
         .map(|one| one.alias.as_str())
         .collect();
-    let fences = Fences::readied(recorder, &names, passes)
+    let fences = Fences::readied(recorder, &names, passes, stood)
         .await
         .map_err(|(step, why)| (Faulted::new(step, why, Vec::new()), Vec::new()))?;
     match joined::started_after(recorder, &fences, &prepared.siblings, serve, &prepared.made).await

@@ -70,20 +70,35 @@ fn listed(dir: &Path) -> std::io::Result<Vec<(PathBuf, std::fs::Metadata)>> {
     })
 }
 
-/// Refuse where a directory a container is handed does not lie where throwaway copies are
-/// made, or is reached from there through a link.
+/// Refuse where a directory or a file a container is handed does not lie where throwaway
+/// copies are made, is reached from there through a link, or is itself a link or a device.
 pub(crate) fn unlinked<'a>(sources: impl IntoIterator<Item = &'a Path>) -> Result<(), String> {
+    sources.into_iter().try_for_each(handed)
+}
+
+/// Refuse `source` as [`unlinked`] refuses one of its sources.
+fn handed(source: &Path) -> Result<(), String> {
     let temp = std::env::temp_dir();
-    sources.into_iter().try_for_each(|source| {
-        if !source.starts_with(&temp) {
-            return Err(format!(
-                "{} does not lie where lemonfiber makes its throwaway copies, so no container \
-                 was started",
-                source.display()
-            ));
-        }
-        linkless(&temp, source, &MOUNTED).map(drop)
-    })
+    if !source.starts_with(&temp) {
+        return Err(format!(
+            "{} does not lie where lemonfiber makes its throwaway copies, so no container was \
+             started",
+            source.display()
+        ));
+    }
+    let above = source
+        .parent()
+        .filter(|above| above.starts_with(&temp))
+        .unwrap_or(source);
+    if linkless(&temp, above, &MOUNTED)? == Reached::Absent {
+        return Ok(());
+    }
+    match std::fs::symlink_metadata(source) {
+        Ok(kind) if kind.is_dir() || kind.is_file() => Ok(()),
+        Ok(_) => Err(unmounted(&source.display().to_string())),
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(why) => Err(unlooked(source, &why)),
+    }
 }
 
 /// Whether the directory `top` is there, every step to it from `root` a directory of its

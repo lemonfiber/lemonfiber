@@ -52,6 +52,7 @@ mod rehearsing;
 mod replacing;
 mod shaping;
 mod speaking;
+mod standing_in;
 mod stopping;
 
 pub use installing::uninstallable;
@@ -214,6 +215,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         leaving::stated(service, found);
         fronting::native(service, &manifest.services, found);
         fronting::outside(service, found);
+        standing_in::stood(manifest, service, found);
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
         egress::declared(manifest, service, found);

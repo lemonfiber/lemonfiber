@@ -86,6 +86,7 @@ pub fn site_answering() -> lemonfiber_ports::serving::StandIn {
     use lemonfiber_ports::serving::Said;
     lemonfiber_ports::serving::StandIn {
         port: SITE_PORT,
+        tls: None,
         headers: Vec::new(),
         answers: vec![Said::json(
             "GET",
@@ -103,6 +104,7 @@ pub fn solver_answering() -> lemonfiber_ports::serving::StandIn {
     use lemonfiber_ports::serving::Said;
     lemonfiber_ports::serving::StandIn {
         port: SOLVER_PORT,
+        tls: None,
         headers: Vec::new(),
         answers: vec![Said::json(
             "POST",
