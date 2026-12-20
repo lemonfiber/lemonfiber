@@ -226,10 +226,10 @@ fn the_arm_the_job_runs_is_the_substitute_its_checkout_holds() {
                 one.plugin
             );
         }
-        for secret in &one.minted {
+        for id in &one.minted {
             assert!(
-                held_by_the_operator(&manifest, secret),
-                "{arm}: {} declares no secret {secret} only the operator holds",
+                held_by_the_operator(&manifest, id),
+                "{arm}: {} declares no secret {id} only the operator holds",
                 one.plugin
             );
         }
