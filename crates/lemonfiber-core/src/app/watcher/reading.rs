@@ -26,16 +26,10 @@ const UNSAID: &str = "it says it does not answer";
 /// Where the stack, the record of what is installed or the record of the monitors
 /// lemonfiber provisioned cannot be read, which is never answered as nothing watched.
 pub(crate) async fn watcher(ctx: &Ctx) -> Result<WatcherReport, Box<Problem>> {
-    let (watched, fillers) = crate::seed::run::read_watched(ctx)?;
+    let (stack, fillers) = crate::seed::run::read_watched(ctx)?;
     let record = read(ctx)?;
     let read_at = ctx.seconds();
-    let should = wanted(
-        ctx,
-        &watched.services,
-        &watched.installed,
-        &watched.addressed,
-    )
-    .await;
+    let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
     let covering = should
         .iter()
         .map(|one| one.covers.clone())

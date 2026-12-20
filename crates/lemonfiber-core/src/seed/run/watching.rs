@@ -16,21 +16,11 @@ use crate::wiring::Fillers;
 pub(super) const CONNECTION: &str = "The outside watcher's monitors";
 
 /// Hold the watcher, as `fillers` settle who fills `status.watch`, to the monitors the
-/// `watched` services, plugins and this machine's hosted jobs owe it, each at its address
+/// `stack`'s services, plugins and this machine's hosted jobs owe it, each at its address
 /// among them all: nothing where nothing fills `status.watch`.
-pub(super) async fn seed_watcher(
-    ctx: &Ctx,
-    watched: &Watched,
-    fillers: &Fillers,
-) -> Option<Wiring> {
+pub(super) async fn seed_watcher(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Wiring> {
     let watcher = crate::app::watcher::asked(ctx, fillers).await?;
-    let should = wanted(
-        ctx,
-        &watched.services,
-        &watched.installed,
-        &watched.addressed,
-    )
-    .await;
+    let should = wanted(ctx, &stack.services, &stack.installed, &stack.addressed).await;
     let held = kept::held(ctx);
     let monitors = match watcher.monitors().await {
         Ok(monitors) => monitors,
@@ -136,8 +126,8 @@ fn said(count: usize) -> String {
 /// pass does it, and say how that came out: nothing where the stack or the record of what
 /// is installed cannot be read, or nothing fills `status.watch`.
 pub(crate) async fn remonitor(ctx: &Ctx) -> Option<State> {
-    let (watched, fillers) = super::watched(ctx)?;
-    seed_watcher(ctx, &watched, &fillers)
+    let (stack, fillers) = super::watched(ctx)?;
+    seed_watcher(ctx, &stack, &fillers)
         .await
         .map(|wiring| wiring.state)
 }
