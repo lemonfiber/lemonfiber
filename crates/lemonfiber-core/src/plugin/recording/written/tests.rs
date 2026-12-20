@@ -77,7 +77,7 @@ fn a_declared_place_varies_within_its_shape_and_is_taken_again() {
 }
 
 /// A health answer holding how long its database took to answer, in milliseconds.
-fn latency(milliseconds: Value) -> Value {
+fn latency(milliseconds: &Value) -> Value {
     json!({ "checks": { "postgres": { "status": "up", "latency": milliseconds } } })
 }
 
@@ -85,11 +85,11 @@ fn latency(milliseconds: Value) -> Value {
 fn a_declared_place_holding_a_number_is_held_by_its_json_text() {
     let declared = [(LATENCY, "^[0-9]+$")];
     assert_eq!(
-        held_to(&latency(json!(1)), latency(json!(2)), &declared),
+        held_to(&latency(&json!(1)), latency(&json!(2)), &declared),
         Took::Reproduced
     );
     for taken in [json!(1.5), json!(true), json!(null)] {
-        let took = held_to(&latency(json!(1)), latency(taken.clone()), &declared);
+        let took = held_to(&latency(&json!(1)), latency(&taken), &declared);
         assert!(
             matches!(took, Took::Unreproduced { .. }),
             "{taken}: {took:?}"
@@ -98,8 +98,8 @@ fn a_declared_place_holding_a_number_is_held_by_its_json_text() {
     let varies: BTreeMap<String, String> = [(LATENCY.to_owned(), "^[0-9]+$".to_owned())].into();
     assert_eq!(
         unsettled(
-            &gave(200, latency(json!(1))),
-            &gave(200, latency(json!(2))),
+            &gave(200, latency(&json!(1))),
+            &gave(200, latency(&json!(2))),
             Varying::declared(&varies),
         ),
         None
