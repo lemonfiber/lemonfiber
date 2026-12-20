@@ -4,10 +4,9 @@
 
 use std::path::Path;
 
-use lemonfiber_conformance::Speaker;
 pub use lemonfiber_conformance::{Judged, Verdict as CaseVerdict};
 pub(crate) use lemonfiber_conformance::{ASKED_WITH, RECORDINGS};
-use lemonfiber_plugin::{Manifest, Violation};
+use lemonfiber_plugin::Violation;
 
 use super::claimed::{sourced, Unreadable};
 use crate::doctor::BUNDLED_CHECKS;
@@ -50,7 +49,7 @@ async fn conformed_to(
 ) -> Result<Conformed, Unreadable> {
     let (root, manifest) = sourced(path)?;
     let refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
-    let cases = lemonfiber_conformance::judged(&root, &speakers(&manifest), published).await;
+    let cases = lemonfiber_conformance::judged(&root, &manifest.speakers(), published).await;
     let conforms =
         refusals.is_empty() && cases.iter().all(|one| one.verdict == CaseVerdict::Passed);
     Ok(Conformed {
@@ -59,27 +58,6 @@ async fn conformed_to(
         cases,
         conforms,
     })
-}
-
-/// Each service of `manifest` that speaks a contract, as the judge asks of it: what it
-/// speaks, and what the upstream it answers for is pinned at and files.
-pub(crate) fn speakers(manifest: &Manifest) -> Vec<Speaker> {
-    manifest
-        .services
-        .iter()
-        .filter(|service| !service.speaks.is_empty())
-        .map(|service| {
-            let upstream = manifest.upstream_of(service);
-            Speaker {
-                service: service.id.clone(),
-                speaks: service.speaks.clone(),
-                pinned: upstream.map(|one| format!("{}@{}", one.image, one.digest)),
-                files: upstream
-                    .map(|one| one.media_types.clone())
-                    .unwrap_or_default(),
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

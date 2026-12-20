@@ -18,7 +18,7 @@ pub(crate) fn recordings_owed(root: &Path) {
     let speakers = std::fs::read_to_string(root.join(lemonfiber_bundle::MANIFEST))
         .ok()
         .and_then(|text| lemonfiber_plugin::Manifest::from_toml(&text).ok())
-        .map(|manifest| crate::plugin::conforming::speakers(&manifest))
+        .map(|manifest| manifest.speakers())
         .unwrap_or_default();
     for one in owed(&speakers, &published) {
         let at = root.join(&one.recording);

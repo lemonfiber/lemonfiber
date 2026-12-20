@@ -239,7 +239,16 @@ async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_ju
         "speaks      = [\"subtitles.fetch@9\"]",
     );
     let read = judged(&source("unspoken", &unspoken, &conforming())).await;
-    assert!(!read.conforms && read.cases.is_empty() && !read.refusals.is_empty());
+    assert!(!read.conforms && !read.refusals.is_empty());
+    assert!(
+        read.cases.len() == conforming().len()
+            && read.cases.iter().all(|one| matches!(
+                &one.verdict,
+                Verdict::Unproven { why } if why.contains("answers no case")
+            )),
+        "a recording of a contract no adapter speaks answers no case: {:?}",
+        read.cases
+    );
 
     assert!(conformed(&Scratch::named("conforming-nothing-here"))
         .await

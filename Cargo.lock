@@ -2068,7 +2068,9 @@ dependencies = [
 name = "lemonfiber-plugin"
 version = "0.19.2"
 dependencies = [
+ "lemonfiber-bundle",
  "lemonfiber-bundled",
+ "lemonfiber-conformance",
  "lemonfiber-contract",
  "lemonfiber-manifest",
  "regex",
