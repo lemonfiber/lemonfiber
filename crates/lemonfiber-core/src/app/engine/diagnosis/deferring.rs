@@ -22,7 +22,7 @@ use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
-use crate::doctor::vpn::{budget_for, VpnCheck};
+use crate::doctor::vpn::{budget_for, Up, VpnCheck};
 use crate::doctor::wiring::WiringCheck;
 use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
@@ -347,9 +347,11 @@ pub(super) fn seasons(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> De
 /// Built apart from the assembly for the same reason the other three built apart from
 /// it are: asking this question takes more lines than any of the checks beside it, and
 /// an assembly longer than a reader holds in one go is one somebody adds a check to
-/// twice. What it needs that a check may not reach for itself — the port a client says
-/// it is listening on, and the port the egress guard says it was forwarded — is read
-/// here, because this check speaks to containers and those are a service's own business.
+/// twice. What it needs that a check may not reach for itself — whether the egress guard
+/// says its tunnel is up, asked before anything else, the port a client says it is
+/// listening on, and the port the guard says it was forwarded — is read here, because
+/// this check speaks to containers and those are a service's own business. A guard
+/// reporting its tunnel down is asked nothing more.
 async fn tunnelled(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -357,13 +359,17 @@ async fn tunnelled(
     disruptive: bool,
 ) -> VpnCheck {
     let supported = ctx.settings.supported();
-    let (listening, forwarded) = if supported.unguarded() {
-        (None, None)
+    let up = if supported.unguarded() {
+        None
     } else {
-        (
+        Some(crate::app::forwarding::up(ctx, manifest, project).await)
+    };
+    let (listening, forwarded) = match up {
+        None | Some(Up::Down(_)) => (None, None),
+        Some(Up::Up | Up::Unasked(_)) => (
             crate::app::forwarding::listening_port(ctx, manifest, project).await,
             crate::app::forwarding::forwarded(ctx, manifest, project).await,
-        )
+        ),
     };
     VpnCheck::new(
         ctx.seams.engine.clone(),
@@ -374,6 +380,7 @@ async fn tunnelled(
             echo: ctx.settings.ip_echo.clone(),
             listening,
             granted: crate::doctor::vpn::Grant::of(forwarded),
+            up,
             port_forward: ctx.settings.port_forward.clone(),
             disruptive,
         },

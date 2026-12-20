@@ -15,8 +15,79 @@ async fn the_vpn_panel_shows_the_tunnel_when_it_answers() {
             if v.exit_ip == "203.0.113.7"
                 && v.country == "NL"
                 && v.forwarded_port == Some(51413)
-                && v.egress_matches),
+                && v.egress_matches
+                && v.guard_unasked.is_none()),
         "the tunnel's exit, country, forwarded port, and a matching egress"
+    );
+}
+
+/// The VPN panel over a healthy tunnel, the egress guard answering what `routes` script
+/// and leak detection on where `echoing`.
+async fn guarded_panel(routes: Vec<(&'static str, Answer)>, echoing: bool) -> Option<Panel<Vpn>> {
+    let echo = if echoing {
+        vec!["https://echo".to_owned()]
+    } else {
+        Vec::new()
+    };
+    let ctx = guarded_vpn_ctx(
+        tunnel_engine(true, Some(healthy_tunnel())),
+        (echo, forwarding(), Protocols::both()),
+        routes,
+    );
+    vpn_panel(&ctx).await
+}
+
+/// What the panel says where the guard could not be asked, with nothing after it.
+const UNASKED: &str = "the egress guard could not be asked whether its tunnel is up: ";
+
+#[tokio::test]
+async fn a_guard_reporting_its_tunnel_down_leaves_the_panel_unavailable_naming_it() {
+    let panel = guarded_panel(vec![guard::up(false), guard::forwarding(Some(51413))], true).await;
+    assert!(
+        matches!(&panel, Some(Panel::Unavailable { reason })
+            if reason == "Gluetun reports its tunnel down"),
+        "{panel:?}"
+    );
+}
+
+/// Whether `panel` read the healthy tunnel's exit with `forwarded`, saying the guard
+/// could not be asked.
+fn read_unasked(panel: Option<&Panel<Vpn>>, forwarded: Option<u16>) -> bool {
+    matches!(panel, Some(Panel::Ready(v))
+        if v.exit_ip == "203.0.113.7"
+            && v.egress_matches
+            && v.forwarded_port == forwarded
+            && v.guard_unasked.as_deref().is_some_and(|why| why.starts_with(UNASKED)
+                && why.contains("Gluetun")))
+}
+
+#[tokio::test]
+async fn a_guard_that_cannot_be_asked_leaves_the_exit_read_and_says_so() {
+    let panel = guarded_panel(vec![guard::forwarding(Some(51413))], true).await;
+    assert!(read_unasked(panel.as_ref(), Some(51413)), "{panel:?}");
+}
+
+#[tokio::test]
+async fn a_guard_answering_up_outside_its_contract_is_said_and_asked_nothing_more_over_it() {
+    let panel = guarded_panel(
+        vec![
+            (guard::operation("up"), Answer::reply(200, "\"yes\"")),
+            guard::forwarding(Some(51413)),
+        ],
+        true,
+    )
+    .await;
+    assert!(read_unasked(panel.as_ref(), None), "{panel:?}");
+}
+
+#[tokio::test]
+async fn a_panel_unavailable_for_another_reason_still_says_the_guard_was_not_asked() {
+    let panel = guarded_panel(vec![guard::forwarding(Some(51413))], false).await;
+    assert!(
+        matches!(&panel, Some(Panel::Unavailable { reason })
+            if reason.starts_with("leak detection is switched off")
+                && reason.contains(&format!("; {UNASKED}"))),
+        "{panel:?}"
     );
 }
 
@@ -186,7 +257,7 @@ async fn a_provider_that_granted_no_port_reads_none() {
             forwarding(),
             Protocols::both(),
         ),
-        None,
+        vec![guard::up(true), guard::forwarding(None)],
     );
     assert!(matches!(vpn_panel(&ctx).await, Some(Panel::Ready(v)) if v.forwarded_port.is_none()));
 }
@@ -230,7 +301,7 @@ async fn a_stack_that_cannot_be_read_leaves_the_vpn_panel_unavailable() {
 
 #[tokio::test]
 async fn a_torrent_stack_with_no_vpn_pair_does_not_apply() {
-    use crate::doctor::vpn::{read_vpn, VpnReading};
+    use crate::doctor::vpn::{read_vpn, Told, Up, VpnReading};
     let manifest = lemonfiber_manifest::Manifest {
         schema_version: 1,
         stack_version: String::new(),
@@ -248,7 +319,10 @@ async fn a_torrent_stack_with_no_vpn_pair_does_not_apply() {
         &manifest,
         Protocols::both().into(),
         vec!["https://echo".to_owned()],
-        Some(51413),
+        Told {
+            up: Some(Up::Up),
+            forwarded: Some(51413),
+        },
     )
     .await;
     assert!(matches!(reading, VpnReading::NotApplicable));

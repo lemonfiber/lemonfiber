@@ -252,6 +252,7 @@ fn the_vpn_panel_leads_with_whether_traffic_is_actually_inside_the_tunnel() {
         country: "nl".to_owned(),
         forwarded_port: None,
         egress_matches: false,
+        guard_unasked: None,
     });
     let lines = said(&vpn(Some(&leaking), WIDE));
     assert!(lines
@@ -264,10 +265,35 @@ fn the_vpn_panel_leads_with_whether_traffic_is_actually_inside_the_tunnel() {
         country: "nl".to_owned(),
         forwarded_port: Some(51413),
         egress_matches: true,
+        guard_unasked: None,
     });
     let lines = said(&vpn(Some(&behind), WIDE));
     assert!(lines.iter().any(|line| line.contains("leaves through")));
     assert!(lines.iter().any(|line| line.contains("port 51413")));
+}
+
+#[test]
+fn a_vpn_panel_read_without_the_guards_answer_says_so_and_one_with_it_says_nothing_more() {
+    let read = |guard_unasked: Option<&str>| {
+        Panel::Ready(Vpn {
+            exit_ip: "203.0.113.7".to_owned(),
+            country: "nl".to_owned(),
+            forwarded_port: Some(51413),
+            egress_matches: true,
+            guard_unasked: guard_unasked.map(str::to_owned),
+        })
+    };
+    let unasked = said(&vpn(
+        Some(&read(Some(
+            "the egress guard could not be asked whether its tunnel is up: Gluetun did not answer",
+        ))),
+        WIDE,
+    ));
+    assert_eq!(unasked.len(), 4, "{unasked:?}");
+    assert!(unasked
+        .last()
+        .is_some_and(|line| line.contains("could not be asked whether its tunnel is up")));
+    assert_eq!(said(&vpn(Some(&read(None)), WIDE)).len(), 3);
 }
 
 #[test]
@@ -651,12 +677,14 @@ fn no_panel_writes_a_line_longer_than_its_narrowest_place() {
         country: "nl".to_owned(),
         forwarded_port: None,
         egress_matches: false,
+        guard_unasked: None,
     });
     let vpn_in = Panel::Ready(Vpn {
         exit_ip: "203.0.113.7".to_owned(),
         country: "nl".to_owned(),
         forwarded_port: Some(51413),
         egress_matches: true,
+        guard_unasked: None,
     });
 
     let mut found: Vec<String> = Vec::new();

@@ -116,7 +116,7 @@ pub(super) fn vpn(panel: Option<&Panel<Vpn>>, room: usize) -> Vec<Line<'static>>
     // values on one row, and the first of them is the one being checked.
     let exit = shortened(&vpn.exit_ip, room);
     let country = shortened(&vpn.country, room.saturating_sub(exit.chars().count() + 2));
-    vec![
+    let mut lines = vec![
         Line::from(vec![Span::raw(exit), Span::raw("  "), Span::raw(country)]),
         Line::from(vec![
             // The one line that matters: a tunnel being up says nothing about
@@ -128,7 +128,13 @@ pub(super) fn vpn(panel: Option<&Panel<Vpn>>, room: usize) -> Vec<Line<'static>>
             },
         ]),
         Line::from(vec![port]),
-    ]
+    ];
+    lines.extend(
+        vpn.guard_unasked
+            .as_deref()
+            .map(|why| Line::styled(shortened(why, room), quiet())),
+    );
+    lines
 }
 
 /// The transfers panel: what is arriving, how fast, and when it lands.
