@@ -139,7 +139,8 @@ impl<'a> Fences<'a> {
         })
     }
 
-    /// The container for `serve` started inside the fence of `beside`, where it runs
+    /// The container for `serve`, told each stand-in's address in the variable its
+    /// `stand_in_env` names for it, started inside the fence of `beside`, where it runs
     /// inside another's network namespace and `beside` is held inside one, and inside a
     /// fence of its own on the run's network otherwise, holding its ports, which starts
     /// only once its fence says it holds its rules; why not otherwise.
@@ -149,6 +150,12 @@ impl<'a> Fences<'a> {
         beside: Option<&Served>,
     ) -> Result<Served, String> {
         let serve = &Serve {
+            env: serve
+                .env
+                .iter()
+                .cloned()
+                .chain(self.reached.told(&serve.alias))
+                .collect(),
             binds: serve
                 .binds
                 .iter()

@@ -18,6 +18,50 @@ pub(crate) struct Stood {
     pub(crate) stand_in: StoodFor,
     /// Where the service's image trusts the certificate bundle it reads, where it says.
     pub(crate) trusts: Option<String>,
+    /// Each variable a service is told its address in, as its `stand_in_env` names it.
+    pub(crate) told: Vec<Told>,
+}
+
+/// One variable a service is told a stand-in's address in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Told {
+    /// The service told it.
+    pub(crate) service: String,
+    /// The variable.
+    pub(crate) name: String,
+}
+
+/// The scheme of the address a stand-in answering over TLS is told by.
+const SECURE: &str = "https";
+
+/// The scheme of the address a stand-in answering in the clear is told by.
+const CLEAR: &str = "http";
+
+impl Stood {
+    /// Where the service reaches the stand-in, as `<scheme>://<host>:<port>`.
+    pub(crate) fn address(&self) -> String {
+        let scheme = if self.stand_in.tls { SECURE } else { CLEAR };
+        format!("{scheme}://{}:{}", self.host, self.stand_in.port)
+    }
+}
+
+/// Each variable a service of `manifest` is told the address of `service`'s stand-in for
+/// `host` in: its own `stand_in_env`, and that of each service fronting it.
+fn told(manifest: &Manifest, service: &str, host: &str) -> Vec<Told> {
+    manifest
+        .services
+        .iter()
+        .filter(|one| one.id == service || one.fronts.as_deref() == Some(service))
+        .flat_map(|one| {
+            one.stand_in_env
+                .iter()
+                .filter(|(_, named)| *named == host)
+                .map(|(name, _)| Told {
+                    service: one.id.clone(),
+                    name: name.clone(),
+                })
+        })
+        .collect()
 }
 
 /// Each stand-in the services of `manifest` name, read from beneath `root`; a file the
@@ -61,6 +105,7 @@ pub(crate) fn stood(
                     host: host.clone(),
                     stand_in: one,
                     trusts: service.trusts.clone(),
+                    told: told(manifest, &service.id, host),
                 }),
                 Err(message) => refused.push(Violation {
                     location: location.clone(),

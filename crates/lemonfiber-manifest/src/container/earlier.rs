@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::values::{Secret, Value};
-use super::words::is_variable;
+use super::words::{is_variable, UNVARIABLE};
 use super::NAMESPACED;
 
 /// One variable an earlier release kept a value under, and what names it in `was`.
@@ -122,10 +122,7 @@ pub fn broken(earlier: &[Earlier]) -> Vec<(String, String)> {
         .map(|one| {
             (
                 format!("{}.was", one.named()),
-                format!(
-                "{} is not upper-case letters, digits and \"_\", starting with a letter or \"_\"",
-                one.key
-            ),
+                format!("{} {UNVARIABLE}", one.key),
             )
         });
     let twice = named_twice(earlier).into_iter().map(|(one, other)| {
