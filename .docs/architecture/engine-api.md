@@ -48,7 +48,9 @@ service's recording joins a bridge network made for that run alone, named
 namespace of a fence of its own on that network (`NetworkMode: container:<fence>`): the
 bundle's fence image run as `fence stack`, with `NET_ADMIN` alone, a read-only root, `.`
 as its only DNS search domain, and the network's subnet and gateway, the names of the
-run's containers, each stand-in it lets through and `LEMONFIBER_FENCE_REPORTED=refusals`
+run's containers, each stand-in it lets through (every host reached on one port carried to
+one port of this machine, whose stand-in tells the hosts apart by the name a TLS connection
+is opened for or a request's `Host` header) and `LEMONFIBER_FENCE_REPORTED=refusals`
 in its environment; the container starts once the engine reports the fence healthy, and
 an adapter running inside its upstream runs inside the upstream's fence. The fence answers
 to the service's id on the network and publishes its `listens` port on `127.0.0.1` at a

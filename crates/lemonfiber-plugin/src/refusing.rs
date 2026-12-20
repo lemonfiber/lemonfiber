@@ -216,6 +216,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         fronting::native(service, &manifest.services, found);
         fronting::outside(service, found);
         standing_in::stood(manifest, service, found);
+        standing_in::told(manifest, service, found);
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
         egress::declared(manifest, service, found);

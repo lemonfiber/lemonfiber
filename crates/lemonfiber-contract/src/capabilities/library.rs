@@ -15,7 +15,7 @@ use lemonfiber_ports::service::{
     Queues, Record, Recounting, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder,
     Scored, StuckItem, TitleRequest, TraceEvent,
 };
-use lemonfiber_ports::serving::Said;
+use lemonfiber_ports::serving::{Host, Hosts, Said};
 use lemonfiber_ports::Client;
 use serde_json::Value;
 
@@ -164,14 +164,16 @@ pub fn client_answering(media_types: &[String]) -> lemonfiber_ports::serving::St
     lemonfiber_ports::serving::StandIn {
         port: CLIENT_PORT,
         tls: None,
-        headers: Vec::new(),
-        answers: answers
-            .into_iter()
-            .map(|(mode, said)| Said {
-                query: Some((ASKED_BY.to_owned(), mode.to_owned())),
-                ..Said::json("GET", CLIENT_API, said.to_string())
-            })
-            .collect(),
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: answers
+                .into_iter()
+                .map(|(mode, said)| Said {
+                    query: Some((ASKED_BY.to_owned(), mode.to_owned())),
+                    ..Said::json("GET", CLIENT_API, said.to_string())
+                })
+                .collect(),
+        }),
     }
 }
 
