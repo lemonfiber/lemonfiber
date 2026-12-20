@@ -26,6 +26,31 @@ fn an_id_a_lower_minor_answered_as_an_integer_is_asked_back_as_that_integer(
 }
 
 #[test]
+fn an_id_named_as_a_curator_answered_integer_is_that_integer() -> Result<(), serde_json::Error> {
+    let id = CuratorId::integer(42);
+    assert!(id.answered_as_integer());
+    assert!(!CuratorId::from(42).answered_as_integer());
+    assert_eq!(id, CuratorId::from(42));
+    assert_eq!(serde_json::to_value(&id)?, json!(42));
+    Ok(())
+}
+
+#[test]
+fn the_subtitle_schema_takes_text_from_its_own_minor() -> Result<(), serde_json::Error> {
+    let schema = serde_json::to_value(schemars::schema_for!(
+        super::TextFrom<{ super::SUBTITLE_TEXT_IDS }>
+    ))?;
+    assert_eq!(
+        schema
+            .pointer("/anyOf/0")
+            .and_then(|text| text.get(crate::service::SINCE))
+            .cloned(),
+        Some(json!(super::SUBTITLE_TEXT_IDS))
+    );
+    Ok(())
+}
+
+#[test]
 fn an_id_made_here_is_written_as_text() -> Result<(), serde_json::Error> {
     assert_eq!(serde_json::to_value(CuratorId::from(42))?, json!("42"));
     assert_eq!(serde_json::to_value(CuratorId::from(ALBUM))?, json!(ALBUM));

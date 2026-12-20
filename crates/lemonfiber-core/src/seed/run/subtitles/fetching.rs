@@ -122,8 +122,9 @@ async fn as_answered(
 /// Why an item the finder cannot be handed the id of is not fetched.
 fn untaken(item: &SubtitledItem) -> String {
     format!(
-        "the finder takes only ids a curator answered as integers before subtitles.fetch minor \
-         {SUBTITLE_TEXT_IDS}, and no curator it watches holds {} item {} so",
+        "the finder speaks subtitles.fetch below minor {SUBTITLE_TEXT_IDS}, which takes only an \
+         id a curator answered as an integer, and no curator it watches answers {} item {} as \
+         one",
         item.which.media_type(),
         item.id
     )
