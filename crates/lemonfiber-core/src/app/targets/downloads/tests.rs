@@ -114,6 +114,7 @@ fn an_unreadable_register_leaves_the_stacks_own_services() {
             ..Settings::default()
         })
         .build();
+    crate::test_support::guard::tunnelled(&ctx);
 
     let manifests: Vec<_> = ctx.stack.manifest().into_iter().collect();
     let fillers: Vec<_> = manifests

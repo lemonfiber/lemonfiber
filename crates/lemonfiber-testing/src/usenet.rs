@@ -66,6 +66,10 @@ pub const HELD_BY_THE_OPERATOR: &str = "operator-key";
 
 /// [`moved_in`] with [`ADAPTER`] handed [`HELD_BY_THE_OPERATOR`] in its `upstream`, which it
 /// needs to start: a Usenet client held back until the operator gives it.
+///
+/// # Panics
+///
+/// Where the bundle's copy of the plugin does not read.
 #[track_caller]
 pub fn waiting(ctx: &Ctx) {
     let installed = moved();
