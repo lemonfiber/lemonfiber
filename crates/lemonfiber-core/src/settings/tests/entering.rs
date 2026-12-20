@@ -331,3 +331,22 @@ fn a_secret_of_the_stacks_own_is_held_by_lemonfiber_only_where_it_mints_it() {
     );
     assert_eq!(held(Minted::Not), None);
 }
+
+#[tokio::test]
+async fn a_stack_that_cannot_be_read_refuses_the_entry() {
+    let mut machine = tunnelled("unread-stack");
+    machine.ctx.stack = crate::test_support::nowhere();
+    assert!(entered(&machine, SECRET, VALUE).await.is_err());
+    assert_eq!(kept(&machine, SECRET), None);
+}
+
+#[tokio::test]
+async fn a_store_that_cannot_take_the_value_refuses_it_and_leaves_the_project() {
+    let machine = tunnelled("unstored");
+    let before = std::fs::read_to_string(&machine.document).ok();
+    assert!(
+        std::fs::create_dir_all(machine.env.with_file_name(crate::config::paths::SECRETS)).is_ok()
+    );
+    assert!(entered(&machine, SECRET, VALUE).await.is_err());
+    assert_eq!(std::fs::read_to_string(&machine.document).ok(), before);
+}
