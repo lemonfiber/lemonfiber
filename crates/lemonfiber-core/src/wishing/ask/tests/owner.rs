@@ -13,16 +13,10 @@ fn links_nobody() -> Answer {
 /// What the household may ask for where nobody chose otherwise: asks that arrive unseen,
 /// three a week.
 fn trusted() -> Route {
-    call(
-        "asking",
-        answered(&Asking {
-            approves_own: true,
-            quota: Some(Quota {
-                requests: 3,
-                days: 7,
-            }),
-        }),
-    )
+    trusting(Some(Quota {
+        requests: 3,
+        days: 7,
+    }))
 }
 
 #[tokio::test]
@@ -346,6 +340,34 @@ async fn approving_an_ask_kept_for_approval_files_it_as_the_owner_and_keeps_it_b
     assert_eq!(
         waiting(&ctx),
         [("movies-1".to_owned(), Vec::new(), Standing::Sent)]
+    );
+    let filed: Vec<(i64, String)> = crate::household::run::as_owner::kept(&ctx)
+        .requests
+        .iter()
+        .map(|one| (one.request, one.member.clone()))
+        .collect();
+    assert_eq!(filed, [(7, "a7f3".to_owned())]);
+}
+
+#[tokio::test]
+async fn approving_the_kept_ask_of_a_member_with_an_account_files_it_as_the_owner_beside_them() {
+    let transport = titled(vec![call("ask", filing(false))]);
+    let ctx = ctx_over(Arc::clone(&transport), "ask-kept-account-approved");
+    let kept = report(asked(&ctx, "Ada", Kind::Movies, "603", &[]).await);
+    let before = filed(&transport);
+
+    let decided = ruled(&ctx, 1, None).await;
+
+    assert_eq!(kept.map(|report| report.outcome), Some(Became::Waiting));
+    assert!(before.is_empty());
+    assert_eq!(
+        decided.ok().as_deref(),
+        Some("what Ada asked for was approved and is being fetched")
+    );
+    assert_eq!(filed(&transport), vec![the_film("603")]);
+    assert_eq!(
+        told::<Option<String>>(&transport.requests(), "ask", "member"),
+        vec![None]
     );
     let filed: Vec<(i64, String)> = crate::household::run::as_owner::kept(&ctx)
         .requests
