@@ -154,7 +154,7 @@ jobs:
       - name: What every container said, where the arm failed, anything token-like withheld
         if: failure()
         env:
-          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\w+/$1<withheld>/g; s/(?=\w*\d)\w{20,}/<withheld>/g'
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
         run: |
           docker ps -a
           for container in $(docker ps -aq); do
