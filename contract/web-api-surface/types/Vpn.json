@@ -23,6 +23,12 @@
         "integer|null/uint16"
       ],
       "required": false
+    },
+    "guard_unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

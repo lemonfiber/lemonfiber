@@ -1,6 +1,7 @@
 use lemonfiber_manifest::container::Network;
 
-use super::{guard, inside};
+use super::{guard, inside, up};
+use crate::doctor::vpn::Up;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use crate::test_support::{
@@ -139,4 +140,42 @@ async fn a_guard_speaking_its_contract_is_asked_over_it_and_one_that_cannot_be_i
     assert!(guard(&ctx, &fillers).await.is_some());
     let (_unkeyed, ctx, fillers) = contracted_guard("forwarding-unkeyed", false);
     assert!(guard(&ctx, &fillers).await.is_none());
+}
+
+/// Why `up` could not ask the guard among `fillers`, where it could not.
+async fn unasked(ctx: &crate::app::Ctx, fillers: &Fillers) -> Option<String> {
+    match up(ctx, fillers).await {
+        Up::Unasked(why) => Some(why),
+        Up::Up | Up::Down(_) => None,
+    }
+}
+
+#[tokio::test]
+async fn a_guard_that_cannot_be_asked_up_is_said_why() {
+    let ctx = ctx("up-why");
+    let none = stack()
+        .manifest()
+        .map(|mut manifest| {
+            manifest
+                .services
+                .retain(|service| !service.provides.iter().any(|named| named == GUARD));
+            Fillers::of(&manifest, &[], &Chosen::default(), None)
+        })
+        .unwrap_or_default();
+    assert_eq!(
+        unasked(&ctx, &none).await.as_deref(),
+        Some("no one service fills network.egress-guard")
+    );
+    assert!(unasked(&ctx, &fillers(&[]))
+        .await
+        .is_some_and(|why| why.ends_with("speaks no contract for network.egress-guard")));
+
+    let (_unkeyed, ctx, fillers) = contracted_guard("forwarding-up-unkeyed", false);
+    assert!(unasked(&ctx, &fillers)
+        .await
+        .is_some_and(|why| why.contains("cannot be reached over its contract")));
+    let (_kept, ctx, fillers) = contracted_guard("forwarding-up-unanswered", true);
+    assert!(unasked(&ctx, &fillers)
+        .await
+        .is_some_and(|why| why.contains("gave no answer within its contract: ")));
 }

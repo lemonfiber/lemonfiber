@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use lemonfiber_core::config::{PortForward, Protocols, Supported};
 use lemonfiber_core::doctor::vpn::VpnCheck;
-use lemonfiber_core::doctor::vpn::{Asked, Grant};
+use lemonfiber_core::doctor::vpn::{Asked, Grant, Up};
 use lemonfiber_core::doctor::{Finding, Verdict};
 use lemonfiber_core::error::Problem;
 pub use lemonfiber_fixtures::tunnelled::{Behavior, Fake, Link, Restore};
@@ -65,6 +65,7 @@ pub fn asking_engine(engine: Arc<Fake>) -> Asking {
             echo: vec!["https://ifconfig.me".to_owned()],
             listening: None,
             granted: Grant::Unreadable,
+            up: Some(Up::Up),
             port_forward: PortForward::default(),
             disruptive: false,
         },
@@ -110,6 +111,14 @@ impl Asking {
     #[must_use]
     pub const fn granted(mut self, granted: Grant) -> Self {
         self.asked.granted = granted;
+        self
+    }
+
+    /// What the egress guard answered asked whether its tunnel is up, which the caller
+    /// asks over `network.egress-guard` before anything else.
+    #[must_use]
+    pub fn up(mut self, up: Up) -> Self {
+        self.asked.up = Some(up);
         self
     }
 
