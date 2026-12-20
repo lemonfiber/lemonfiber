@@ -658,6 +658,11 @@ that it is a fault of the stack.
 | `SETTING-8` | `HELD_BACK` | warning | 1 | 409 | 0.18.0 | Raised where a service is held back until the operator gives what it needs to start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-9` | `OWNER_SET_UP` | error | 5 | 409 | 0.18.0 | Raised where `PLEX_LINK_MODE` would enter or leave `owner` for a request service already set up. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-10` | `OWNER_HELD` | warning | 1 | 409 | 0.18.0 | Raised on every diagnosis while `PLEX_LINK_MODE` is `owner`, as a standing notice. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-11` | `NO_SUCH_SECRET` | error | 5 | 404 | 0.20.0 | Raised where no installed service's environment names a secret by the name given. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-12` | `NOT_ENTERED` | error | 5 | 400 | 0.20.0 | Raised where the secret named is not one the operator enters: lemonfiber mints it, a recipe keeps it, or it is a credential granted from another service. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-13` | `SECRET_HELD` | error | 5 | 409 | 0.20.0 | Raised where the secret named already holds a value. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-14` | `NOT_WAITED_FOR` | error | 5 | 409 | 0.20.0 | Raised where no service waits for the secret named. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-15` | `UNWRITABLE_SECRET` | error | 5 | 400 | 0.20.0 | Raised where a secret's value entered is empty or spans more than one line. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETUP` — the first run
 
