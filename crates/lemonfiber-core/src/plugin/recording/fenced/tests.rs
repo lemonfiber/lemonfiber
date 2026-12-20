@@ -353,6 +353,21 @@ fn serve(alias: &str, inside: bool) -> Serve {
 }
 
 #[tokio::test]
+async fn a_fence_the_engine_will_not_start_fails_its_service_and_starts_nothing_inside_it() {
+    let serving = sonarr().unfencing(Unran::Refused {
+        reason: "no room".to_owned(),
+    });
+    let read = fenced("fenced-unstarted", &serving).await;
+    assert!(
+        failed(read.as_ref()).is_some_and(|(_, why)| why
+            .contains("its fence was not started: the container engine refused the run: no room")),
+        "{read:?}"
+    );
+    assert!(serving.fences().is_empty());
+    assert!(serving.asked().is_empty(), "nothing starts unfenced");
+}
+
+#[tokio::test]
 async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_have() {
     let adapter = Served {
         container: "adapter".to_owned(),

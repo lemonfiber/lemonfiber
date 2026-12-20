@@ -30,6 +30,7 @@ struct Fencing {
     fences: Mutex<Vec<Serve>>,
     unfenced: Mutex<Vec<Served>>,
     unnetworked: Mutex<Vec<Network>>,
+    unstarted: Option<Unran>,
 }
 
 /// What every fence a test holds a container inside is known by, before its place among them.
@@ -106,6 +107,18 @@ impl Serves {
         }
     }
 
+    /// No fence can be started, for `unran`.
+    #[must_use]
+    pub fn unfencing(self, unran: Unran) -> Self {
+        Self {
+            fencing: Fencing {
+                unstarted: Some(unran),
+                ..self.fencing
+            },
+            ..self
+        }
+    }
+
     /// Every network made is answered as `network`.
     #[must_use]
     pub fn networking(self, network: Result<Network, Unran>) -> Self {
@@ -157,6 +170,14 @@ impl Serves {
             return in_turn(&self.fencing.log).unwrap_or_default();
         }
         self.log.clone()
+    }
+
+    /// The fence for `serve` started on `network`, or refused where no fence can be.
+    fn fenced_on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+        self.fencing
+            .unstarted
+            .clone()
+            .map_or_else(|| Ok(self.fence(network, serve)), Err)
     }
 
     /// The fence for `serve` started on `network`, kept as asked.
@@ -416,7 +437,7 @@ impl Serving for Serves {
     }
 
     async fn on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran> {
-        Ok(self.fence(network, serve))
+        self.fenced_on(network, serve)
     }
 
     async fn network_removed(&self, network: &Network) {
