@@ -59,11 +59,8 @@ fn a_third_party_client_without_a_grant_is_withheld_the_login_naming_the_cure() 
         "lemonfiber credentials grant sabnzbd USENET_PASS"
     );
     let said = withheld.reason("SABnzbd");
-    assert!(said.contains("third-party plugin"), "{said}");
-    assert!(
-        said.contains("lemonfiber credentials grant sabnzbd USENET_PASS"),
-        "{said}"
-    );
+    assert!(said.contains("third-party plugin"));
+    assert!(said.contains("lemonfiber credentials grant sabnzbd USENET_PASS"));
 }
 
 /// **Only the operator's grant of the login lets it through.** The same setting granted as
