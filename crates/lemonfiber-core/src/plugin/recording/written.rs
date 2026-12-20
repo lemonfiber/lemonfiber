@@ -392,8 +392,8 @@ const STATUS: &str = "/response/status";
 const SUCCEEDED: std::ops::Range<u64> = 200..300;
 
 /// `recording` with the value at each place `varying` names taken out, where each is a
-/// string its declared shape matches whole or a whole number of seconds where an answer
-/// that succeeded holds an instant, and each place an instant was taken out at.
+/// string or a number its declared shape matches whole, or a whole number of seconds where
+/// an answer that succeeded holds an instant, and each place an instant was taken out at.
 ///
 /// # Errors
 ///

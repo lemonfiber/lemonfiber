@@ -2,8 +2,8 @@
 //! and held to a shape there alone.
 //!
 //! A request's `varies` maps a JSON Pointer into its answer to an RE2 pattern the whole
-//! value there matches. A recording taken again holds that one place to that shape, and
-//! every other value to exactly what was recorded.
+//! value there matches: a string, or a number's JSON text. A recording taken again holds
+//! that one place to that shape, and every other value to exactly what was recorded.
 
 use serde_json::Value;
 
@@ -60,11 +60,18 @@ pub fn place(place: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `value` is a string the whole of which `shape` matches.
+/// Whether `value` is a string the whole of which `shape` matches, or a number whose JSON
+/// text it matches whole.
 #[must_use]
 pub fn held(shape: &str, value: Option<&Value>) -> bool {
-    let compiled = self::shape(shape);
-    matches!((compiled, value), (Ok(compiled), Some(Value::String(text))) if compiled.is_match(text))
+    let Ok(compiled) = self::shape(shape) else {
+        return false;
+    };
+    match value {
+        Some(Value::String(text)) => compiled.is_match(text),
+        Some(Value::Number(number)) => compiled.is_match(&number.to_string()),
+        _ => false,
+    }
 }
 
 #[cfg(test)]

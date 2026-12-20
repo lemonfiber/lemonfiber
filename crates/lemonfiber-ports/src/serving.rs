@@ -89,12 +89,49 @@ pub struct Network {
 pub struct StandIn {
     /// The port it answers on, or `0` for one the machine chooses.
     pub port: u16,
+    /// The certificate it answers over TLS with, where it answers over TLS.
+    pub tls: Option<Tls>,
+    /// What it answers, as one host whatever name it is asked by, or as each of several
+    /// hosts sharing its port by the name it is asked by.
+    pub hosts: Hosts,
+}
+
+impl StandIn {
+    /// The host answering a question asked for `name`: the one host whatever it is asked
+    /// by, or the named host whose name is `name`, matched without regard to case, and
+    /// none where no name is asked or no host is named so.
+    #[must_use]
+    pub fn answering(&self, name: Option<&str>) -> Option<&Host> {
+        match &self.hosts {
+            Hosts::Any(host) => Some(host),
+            Hosts::Named(named) => name.and_then(|name| {
+                named
+                    .iter()
+                    .find(|(named, _)| named.eq_ignore_ascii_case(name))
+                    .map(|(_, host)| host)
+            }),
+        }
+    }
+}
+
+/// Whom a stand-in answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hosts {
+    /// One host, whatever name it is asked by.
+    Any(Host),
+    /// Each host sharing the port, by the name it is asked by: over TLS the name the
+    /// connection is opened for, otherwise the request's `Host` header. A question asked
+    /// for a name none of them holds is answered by none.
+    Named(Vec<(String, Host)>),
+}
+
+/// What one host a stand-in answers says.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Host {
     /// Each header every answer carries, as a name and its value.
     pub headers: Vec<(String, String)>,
     /// Each question it answers; any other is refused.
     pub answers: Vec<Said>,
-    /// The certificate it answers over TLS with, where it answers over TLS.
-    pub tls: Option<Tls>,
 }
 
 /// A certificate and its private key, as DER.
