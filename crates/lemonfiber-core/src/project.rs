@@ -10,6 +10,7 @@ mod egressing;
 pub mod entry;
 mod fencing;
 mod fronting;
+mod held;
 mod inputs;
 pub mod overlay;
 mod profiled;
@@ -43,9 +44,9 @@ pub const FILE: &str = "compose.generated.yml";
 /// written under: one no start activates, and no form or plugin can be named.
 pub const WAITING: &str = "lemonfiber.waiting";
 
-/// Every refusal a start answers with for a service held back under [`WAITING`]: one it
-/// names.
-pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_WAITING];
+/// Every refusal a start or a restart answers with for a service held back under
+/// [`WAITING`] until a proof owed it holds: one it names.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_OWED];
 
 /// The profile a part a choice of filler replaced is written under, its configuration and
 /// data kept where they are: one no start activates, and no form or plugin can be named.
@@ -147,35 +148,9 @@ pub struct Project {
     pub unrendered: Vec<String>,
     /// The way out of the machine handed to each service an egress is written beside, by id.
     pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
-    /// Each service held back under [`WAITING`]: one waiting for what only the operator
-    /// gives, one a proof its plugin owes is asked of, and each placed inside either.
-    pub waiting: Vec<String>,
-}
-
-/// Each service of `manifest`'s and `installed`'s held back under [`WAITING`], as
-/// `reading` and `topology` settle it: each waiting for a value only the operator gives,
-/// each a proof its plugin still owes is asked of, which is started only by the act that
-/// asks that proof and kept from every other start until it holds, and each placed inside
-/// either.
-fn waiting(
-    manifest: &Manifest,
-    installed: &[Installed],
-    reading: &Reading<'_>,
-    topology: &Topology,
-) -> Vec<String> {
-    let owing = installed
-        .iter()
-        .flat_map(Installed::owing)
-        .map(|service| crate::model::Waiting {
-            service,
-            wants: Vec::new(),
-        });
-    let valued =
-        crate::settings::held_back(manifest, installed, reading.setting, reading.held, topology);
-    crate::settings::waiting::through(valued.into_iter().chain(owing).collect(), topology)
-        .into_iter()
-        .map(|held| held.service)
-        .collect()
+    /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
+    /// of it and did not hold, and each placed inside one: started by no start that names it.
+    pub owing: Vec<String>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -189,7 +164,8 @@ pub fn generated(
 ) -> Project {
     let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
     let topology = inputs.topology();
-    let waiting = waiting(manifest, installed, reading, &topology);
+    let owing = held::owing(installed, &topology);
+    let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -277,7 +253,7 @@ pub fn generated(
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
         unrendered,
-        waiting,
+        owing: owing.into_iter().map(|one| one.service).collect(),
     }
 }
 

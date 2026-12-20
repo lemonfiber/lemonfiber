@@ -8,9 +8,7 @@ fn a_service_owed_a_proof_is_held_out_of_what_a_pass_asks_and_restarts() {
     adapter.speaks = vec!["network.egress-guard@1".to_owned()];
     let mut owed = an_installed("tunnelled", vec![a_placed("tunnel", &[], None), adapter]);
     owed.owed = vec![crate::plugin::speaking("tunnel-adapter").proof];
-    let mut paid = owed.clone();
-    paid.owed.clear();
-    paid.plugin = "paid".to_owned();
+    let paid = an_installed("paid", vec![a_placed("relay", &[], None)]);
     let mut installed = vec![owed, paid];
     let mut services = Vec::new();
 
@@ -22,9 +20,6 @@ fn a_service_owed_a_proof_is_held_out_of_what_a_pass_asks_and_restarts() {
         .collect();
     assert_eq!(
         kept,
-        vec![
-            ("tunnelled", vec!["tunnel"]),
-            ("paid", vec!["tunnel", "tunnel-adapter"]),
-        ]
+        vec![("tunnelled", vec!["tunnel"]), ("paid", vec!["relay"])]
     );
 }

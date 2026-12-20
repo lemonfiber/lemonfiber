@@ -27,6 +27,7 @@ use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
 use refused::{another_plugin, installed_as, stuck, unheld};
 
+mod owing;
 mod refused;
 
 /// Replace the installed version of a plugin with the one at this path, or say what
@@ -155,7 +156,7 @@ pub(crate) async fn update(
     // the old one back rewrites read in the history as the one run they are.
     let coming = Coming {
         manifest: &read.manifest,
-        waiting: &owing(&mut would, &account.install),
+        waiting: &owing::owing(&mut would, &account.install),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -187,14 +188,6 @@ pub(crate) async fn update(
     account.install.reversed = Some(super::reversing(ctx, &would, stack, stamp).await);
     account.restored = Some(restored(ctx, &was, stack, stamp).await);
     Ok(answering(held.installed().to_vec(), account, offer))
-}
-
-/// Each of `would`'s services held back until the operator gives what it needs, with each
-/// proof `install` states that is asked of one of them recorded in `would` as owed.
-fn owing(would: &mut Installed, install: &Install) -> Vec<String> {
-    let waiting = proving::held_back(&install.waiting, would);
-    would.owed = proving::owed(&install.proofs, &waiting);
-    waiting
 }
 
 /// Whether `change` kept a value in the secret store or wrote one into a starting file,
@@ -516,14 +509,9 @@ async fn restored(ctx: &Ctx, was: &Installed, stack: &Path, stamp: Instant) -> R
         }))
         .await
         .unwrap_or(false);
-    let held = manifest.as_ref().map_or_else(Vec::new, |manifest| {
-        let others = super::read(ctx).map_or_else(|_| Vec::new(), |held| held.installed().to_vec());
-        [
-            proving::held_back(&super::standing::waiting(ctx, manifest, &others, was), was),
-            was.owing(),
-        ]
-        .concat()
-    });
+    let held = manifest
+        .as_ref()
+        .map_or_else(Vec::new, |manifest| owing::held(ctx, manifest, was));
     let startable = networked && super::planned::fenced(ctx, was, &asked).is_ok();
     let placed = super::writing::unlinked(ctx, was, stack).is_ok()
         && super::planned::writes(ctx, was, stack, None)

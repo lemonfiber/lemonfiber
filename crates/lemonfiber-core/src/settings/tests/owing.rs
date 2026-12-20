@@ -83,9 +83,9 @@ fn owed(machine: &Machine) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// What the entering of the key reported of the owed proofs: each with its outcome, and
-/// what it stopped again.
-async fn entered(machine: &Machine) -> Option<(Vec<(String, bool)>, Vec<String>)> {
+/// What the entering of the key reported of the owed proofs: each with what it came to,
+/// and what it stopped again.
+async fn entered(machine: &Machine) -> Option<(Vec<(String, Option<Verdict>)>, Vec<String>)> {
     super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
         .await
         .ok()
@@ -94,7 +94,7 @@ async fn entered(machine: &Machine) -> Option<(Vec<(String, bool)>, Vec<String>)
             (
                 one.proved
                     .into_iter()
-                    .map(|proof| (proof.proof, matches!(proof.came_to, Some(Verdict::Passed))))
+                    .map(|proof| (proof.proof, proof.came_to))
                     .collect(),
                 one.stopped,
             )
@@ -119,7 +119,10 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
     let machine = owing("held", 200);
     assert_eq!(
         entered(&machine).await,
-        Some((vec![("answers".to_owned(), true)], Vec::new()))
+        Some((
+            vec![("answers".to_owned(), Some(Verdict::Passed))],
+            Vec::new()
+        ))
     );
     assert!(owed(&machine).is_empty());
     assert!(!machine.runner.ran("stop"));
@@ -129,13 +132,12 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
 #[tokio::test]
 async fn an_owed_proof_that_does_not_hold_stops_the_service_again_and_stays_owed() {
     let machine = owing("refused", 503);
-    assert_eq!(
-        entered(&machine).await,
-        Some((
-            vec![("answers".to_owned(), false)],
-            vec!["answering".to_owned()]
-        ))
+    let (proved, stopped) = entered(&machine).await.unwrap_or_default();
+    assert!(
+        matches!(proved.as_slice(), [(proof, Some(Verdict::Failed { .. }))] if proof == "answers"),
+        "{proved:?}"
     );
+    assert_eq!(stopped, vec!["answering".to_owned()]);
     assert_eq!(owed(&machine), vec!["answers".to_owned()]);
     assert!(machine.runner.ran("stop"));
     assert!(crate::settings::Stores::of(&machine.ctx)
@@ -163,7 +165,7 @@ async fn a_service_whose_owed_proof_did_not_hold_is_started_by_no_up_start_or_re
         let refused = crate::app::engine::lifecycle(&machine.ctx, &[], &action).await;
         assert_eq!(
             refused.err().map(|problem| problem.code),
-            Some(crate::error::codes::stack::SERVICE_WAITING),
+            Some(crate::error::codes::stack::SERVICE_OWED),
             "{action:?}"
         );
     }
@@ -192,9 +194,9 @@ async fn changing_what_a_service_owed_a_proof_reads_starts_it_and_asks_that_proo
         made.map(|one| one
             .proved
             .into_iter()
-            .map(|proof| (proof.proof, matches!(proof.came_to, Some(Verdict::Passed))))
+            .map(|proof| (proof.proof, proof.came_to))
             .collect::<Vec<_>>()),
-        Some(vec![("answers".to_owned(), true)])
+        Some(vec![("answers".to_owned(), Some(Verdict::Passed))])
     );
     assert!(owed(&machine).is_empty());
     assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));

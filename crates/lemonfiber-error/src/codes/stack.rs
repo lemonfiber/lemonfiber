@@ -214,16 +214,16 @@ codes! {
             the egress's name, remove that service, then start again.",
         household: fault,
     }
-    /// Raised where a start names a service held back until it is given what it needs or a
-    /// proof owed it holds.
-    SERVICE_WAITING = "STACK-19" {
+    /// Raised where a start or a restart names a service held back until a proof owed it
+    /// holds.
+    SERVICE_OWED = "STACK-19" {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "The service is held back: it waits for a value only the operator gives, or \
-            a proof its plugin owes was asked of it and did not hold. It is started only by an \
-            act that gives what it waits for or changes what it reads, which asks every proof \
-            owed it and stops it again where one does not hold, so it was not started.",
+        meaning: "The service is held back: a proof its plugin owes was asked of it and did \
+            not hold. It is started only by an act that gives what it waits for or changes what \
+            it reads, which asks every proof owed it and stops it again where one does not hold, \
+            so it was not started.",
         remedy: "The message names the service. Give it what it waits for with lemonfiber \
             settings secret, or change what it reads with lemonfiber settings set: either starts \
             it and asks every proof owed it again.",

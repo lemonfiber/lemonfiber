@@ -24,11 +24,14 @@ mod asking;
 mod declaring;
 mod healthy;
 mod inside;
+mod owed;
 mod restarting;
 mod waiting;
 
 pub(super) use asking::answering;
 pub(super) use healthy::passed;
+pub(super) use inside::asked_inside;
+pub(crate) use owed::{held_back, held_but_owed, owed};
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -77,12 +80,7 @@ pub(crate) async fn started(
     (stamp, displaced): (Instant, &[String]),
     held: &[String],
 ) -> Result<(), Box<Problem>> {
-    let services: Vec<String> = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .filter(|service| !held.contains(service))
-        .collect();
+    let services = owed::unheld_services(installed, held);
     if services.is_empty() {
         return Ok(());
     }
@@ -125,12 +123,7 @@ pub(crate) async fn up(
     stack: &Path,
     held: &[String],
 ) -> Option<String> {
-    let services: Vec<String> = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .filter(|service| !held.contains(service))
-        .collect();
+    let services = owed::unheld_services(installed, held);
     if services.is_empty() {
         return None;
     }
@@ -260,15 +253,7 @@ pub(crate) async fn asked(
     stated: &mut [Proving],
 ) -> Option<String> {
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let unheld = Installed {
-        services: installed
-            .services
-            .iter()
-            .filter(|placed| !held.contains(&placed.service))
-            .cloned()
-            .collect(),
-        ..installed.clone()
-    };
+    let unheld = owed::unheld(installed, held);
     let secured = crate::seed::run::securing_installed(ctx, &unheld, deadline)
         .await
         .as_ref()
@@ -294,7 +279,7 @@ pub(crate) async fn asked(
         .proofs
         .iter()
         .zip(stated.iter_mut())
-        .filter(|(_, stated)| !owing(stated, held));
+        .filter(|(_, stated)| !owed::owing(stated, held));
     for (proof, stated) in asking {
         let placed = stated
             .of
@@ -320,21 +305,6 @@ pub(crate) async fn asked(
         });
     }
     secured
-}
-
-/// What asking `placed` `request` from inside its own network came to, held to `expect`.
-pub(super) async fn asked_inside(
-    ctx: &Ctx,
-    placed: &crate::plugin::Placed,
-    (request, expect): (&lemonfiber_plugin::Request, &lemonfiber_plugin::Expect),
-    deadline: std::time::SystemTime,
-) -> Verdict {
-    let asked = inside::Asked {
-        request,
-        expect,
-        image: lemonfiber_bundled::FENCE,
-    };
-    inside::answering(ctx, placed, &asked, deadline).await
 }
 
 /// What asking an adapter what it speaks came to: whether it speaks exactly the
@@ -551,46 +521,6 @@ pub(crate) fn held(proofs: &[Proving]) -> bool {
     proofs
         .iter()
         .all(|one| matches!(one.came_to, Some(Verdict::Passed | Verdict::Open { .. })))
-}
-
-/// Each of `installed`'s services `waiting` holds back until the operator gives what it
-/// needs.
-pub(crate) fn held_back(waiting: &[crate::model::Waiting], installed: &Installed) -> Vec<String> {
-    waiting
-        .iter()
-        .map(|one| one.service.clone())
-        .filter(|service| {
-            installed
-                .services
-                .iter()
-                .any(|placed| &placed.service == service)
-        })
-        .collect()
-}
-
-/// Whether every one of `proofs` but those `owed` held, as [`held`] says.
-pub(crate) fn held_but_owed(proofs: &[Proving], owed: &[String]) -> bool {
-    let asked: Vec<Proving> = proofs
-        .iter()
-        .filter(|one| !owed.contains(&one.proof))
-        .cloned()
-        .collect();
-    held(&asked)
-}
-
-/// Each of `proofs` asked of one of `held`, held back until the operator gives what it
-/// needs, by its id: owed until the act that gives the last of that starts it.
-pub(crate) fn owed(proofs: &[Proving], held: &[String]) -> Vec<String> {
-    proofs
-        .iter()
-        .filter(|one| owing(one, held))
-        .map(|one| one.proof.clone())
-        .collect()
-}
-
-/// Whether `proof` is asked of one of `held`.
-fn owing(proof: &Proving, held: &[String]) -> bool {
-    proof.of.as_ref().is_some_and(|of| held.contains(of))
 }
 
 /// What the verdicts on this run were reached against.
