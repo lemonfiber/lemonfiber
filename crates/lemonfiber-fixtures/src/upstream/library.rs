@@ -187,7 +187,7 @@ impl Catalogue for Upstream {
     ) -> Result<Added, Failure> {
         self.tell(format!("add {kind:?} {entry:?} {plan:?}"));
         Ok(Added {
-            id: CuratorId::from(entry.reference),
+            id: CuratorId::integer(entry.reference),
             title: entry.title.clone(),
         })
     }
@@ -305,8 +305,8 @@ fn stuck_items(fake: &Upstream, kind: TitleKind) -> Result<Vec<StuckItem>, Failu
     Ok(vec![StuckItem {
         title: "The Office".to_owned(),
         stage: Stage::Downloading,
-        queued: Some(CuratorId::from(41)),
-        title_id: Some(CuratorId::from(9)),
+        queued: Some(CuratorId::integer(41)),
+        title_id: Some(CuratorId::integer(9)),
         release: Some(FINGERPRINT.to_owned()),
     }])
 }
@@ -315,7 +315,7 @@ fn stuck_items(fake: &Upstream, kind: TitleKind) -> Result<Vec<StuckItem>, Failu
 fn held(reference: i64, id: Option<i64>) -> CuratedTitle {
     CuratedTitle {
         reference,
-        id: id.map(CuratorId::from),
+        id: id.map(CuratorId::integer),
         title: "The Office".to_owned(),
         year: Some(2005),
         monitored: true,
@@ -385,14 +385,14 @@ impl Fulfilling for Upstream {
     async fn downloading(&self, kind: TitleKind) -> Result<Vec<Downloading>, Failure> {
         self.tell(format!("downloading {kind:?}"));
         Ok(vec![Downloading {
-            title_id: CuratorId::from(9),
+            title_id: CuratorId::integer(9),
             release: "The.Office.S01E02".to_owned(),
             bytes: 1000,
             left: 250,
             expected: Some(1_800_000_000),
             state: DownloadState::Downloading,
             download_id: Some("SABnzbd_nzo_1".to_owned()),
-            queued: Some(CuratorId::from(4)),
+            queued: Some(CuratorId::integer(4)),
             episode: Some(DownloadedEpisode {
                 season: 1,
                 number: 2,

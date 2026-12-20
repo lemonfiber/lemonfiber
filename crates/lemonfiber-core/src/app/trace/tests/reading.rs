@@ -170,7 +170,10 @@ async fn an_item_a_curator_answered_by_an_integer_is_asked_after_by_that_integer
         nothing_queued(),
     );
     let http = fake.transport();
-    let context = curators::reaching(unmoved(&fake).with_http(Arc::clone(&http)), &curators::ALL);
+    let context = curators::reaching(
+        unmoved(&fake).with_http(Arc::<Transport>::clone(&http)),
+        &curators::ALL,
+    );
 
     let report = trace(&context, "expanse", None, false)
         .await
@@ -190,7 +193,7 @@ async fn an_item_a_curator_answered_by_an_integer_is_asked_after_by_that_integer
             posted.get("id").cloned()
         })
         .collect();
-    assert_eq!(ids, [serde_json::json!(1); 3]);
+    assert_eq!(ids, vec![serde_json::json!(1); 3]);
 }
 
 #[tokio::test]

@@ -15,9 +15,8 @@
       ]
     },
     "id": {
-      "description": "The curator's own id for it.",
-      "type": "integer",
-      "format": "int64"
+      "description": "The curator's own id for it, as text from minor 3.",
+      "$ref": "CuratorIdFrom3.json"
     },
     "which": {
       "description": "The kind of video it is filed as.",

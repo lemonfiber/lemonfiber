@@ -21,6 +21,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorIdFrom3": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 3
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 3, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "EpisodeNumbers": {
                   "additionalProperties": false,
                   "description": "Where one episode falls in its series.",
@@ -98,9 +112,8 @@
                       "x-lemonfiber-since": 2
                     },
                     "id": {
-                      "description": "The curator's own id for it.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorIdFrom3",
+                      "description": "The curator's own id for it, as text from minor 3."
                     },
                     "which": {
                       "$ref": "#/$defs/MediaKind",

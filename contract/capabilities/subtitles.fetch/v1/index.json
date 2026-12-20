@@ -31,23 +31,23 @@
     },
     {
       "path": "subtitles.fetch/v1/operations/fetch.json",
-      "sha256": "5e32da37558d1cd6a4b3e3e5803e0c666e80412cbb8c32ebf28f3c7d43b83ea9"
+      "sha256": "2aec11f2489aa0fce9b32da77328aff2d1eff63f4bc1320e688efa6d48f4bc53"
     },
     {
       "path": "subtitles.fetch/v1/operations/missing.json",
-      "sha256": "c66d84144fad67b8b90b16f3beaf63ddee1e442017d2e9718190259cfbd61b08"
+      "sha256": "907bed933ccd92d90f0d73c4fb20c0ee11bf9de7d1f23c2a30cdaf7f8d77b9a1"
     },
     {
       "path": "subtitles.fetch/v1/operations/placed.json",
-      "sha256": "230aedcfcf475881e3b700631f97b620e84c297866a0b8222480ffb6b31adeaf"
+      "sha256": "e1241023c5a795d97f6b737ab5f06fff07cac7f99f6b8b1612d9a98a7b42eade"
     },
     {
       "path": "subtitles.fetch/v1/operations/flag.json",
-      "sha256": "1f2bb25d0f311b5677144dd4f8cc69132c43ed73a7ac54cd599628e3bb2e40c2"
+      "sha256": "a70a86e88007af2badaee537898e88506d035c2602a11f3e8ed021e2f9e2c000"
     },
     {
       "path": "subtitles.fetch/v1/operations/forget.json",
-      "sha256": "68c001c1542c015f80722793d569dff75d8e48741d083b84382e70986d80b9fa"
+      "sha256": "eb7f5d2a7e988883b3a9186c6850e9183fd0f7ca0eefef018f688f2b0cd8c36f"
     },
     {
       "path": "subtitles.fetch/v1/holds.json",
@@ -55,7 +55,7 @@
     },
     {
       "path": "subtitles.fetch/v1/conformance.json",
-      "sha256": "f4306bab7c231873e9238a67585c25ba3e446af0b473df1a1d7270366f302427"
+      "sha256": "8e466706dd4fef0c9df6cba4304d5e94b443756d0c360d3d5217af97f2adc25b"
     }
   ],
   "major": 1

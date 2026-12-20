@@ -6,11 +6,20 @@
   "answered": {
     "api_version": 1,
     "data": {
-      "flagged": "looking",
-      "id": "0123456789abcdef0123456789abcdef",
-      "language": "en",
-      "rehearsed": false
+      "cause": null,
+      "code": "PLAY-21",
+      "detail": null,
+      "meaning": "That subtitle can't be flagged right now.",
+      "remedies": [
+        {
+          "action": "Try again later, and tell whoever runs the house if it keeps happening.",
+          "detail": null
+        }
+      ],
+      "severity": "error",
+      "state": "guided",
+      "summary": "That subtitle can't be flagged right now."
     },
-    "kind": "subtitle-flag"
+    "kind": "error"
   }
 }

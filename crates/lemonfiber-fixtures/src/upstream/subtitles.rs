@@ -61,7 +61,7 @@ impl Finding for Upstream {
         Ok(vec![MissingSubtitles {
             item: SubtitledItem {
                 which: Kind::Movies,
-                id: lemonfiber_ports::service::CuratorId::from(7),
+                id: lemonfiber_ports::service::CuratorId::integer(7),
                 episode: None,
             },
             languages: vec![UNFOUND_LANGUAGE.to_owned()],

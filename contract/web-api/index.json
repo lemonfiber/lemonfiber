@@ -579,7 +579,6 @@
       "stored": "examples/kinds/stored.json",
       "stuck": "examples/kinds/stuck.json",
       "substitution": "examples/kinds/substitution.json",
-      "subtitle-flag": "examples/kinds/subtitle-flag.json",
       "subtitle-languages": "examples/kinds/subtitle-languages.json",
       "subtitles": "examples/kinds/subtitles.json",
       "title": "examples/kinds/title.json",
