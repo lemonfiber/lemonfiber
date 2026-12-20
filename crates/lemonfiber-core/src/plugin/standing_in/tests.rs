@@ -79,7 +79,7 @@ fn each_stand_in_is_read_from_beneath_the_source_for_the_service_naming_it() {
     let read: Vec<(String, String, u16, bool)> = read
         .unwrap_or_default()
         .into_iter()
-        .map(|one| (one.service, one.host, one.stood.port, one.stood.tls))
+        .map(|one| (one.service, one.host, one.stand_in.port, one.stand_in.tls))
         .collect();
     assert_eq!(
         read,

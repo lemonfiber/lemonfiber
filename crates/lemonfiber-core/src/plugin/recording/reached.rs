@@ -46,7 +46,7 @@ impl Reached {
             .collect();
         let encrypted: Vec<&str> = mine
             .iter()
-            .filter(|one| one.stood.tls)
+            .filter(|one| one.stand_in.tls)
             .map(|one| one.host.as_str())
             .collect();
         let mut reached = Self::default();
@@ -64,9 +64,9 @@ impl Reached {
         for one in mine {
             let stand_in = StandIn {
                 port: 0,
-                headers: one.stood.headers.clone().into_iter().collect(),
-                answers: one.stood.answers.iter().map(said).collect(),
-                tls: made.clone().filter(|_| one.stood.tls),
+                headers: one.stand_in.headers.clone().into_iter().collect(),
+                answers: one.stand_in.answers.iter().map(said).collect(),
+                tls: made.clone().filter(|_| one.stand_in.tls),
             };
             let answering = recorder
                 .serving
@@ -77,11 +77,11 @@ impl Reached {
                 })?;
             reached.passes.push(Pass {
                 host: one.host.clone(),
-                port: one.stood.port,
+                port: one.stand_in.port,
                 answered: Some(answering.port()),
             });
             reached.answering.push(answering);
-            if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stood.tls) {
+            if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls) {
                 if !reached
                     .trusting
                     .iter()

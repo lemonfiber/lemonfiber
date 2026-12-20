@@ -10,7 +10,6 @@ use std::sync::Arc;
 
 use bollard::Docker;
 use futures_util::{Stream, StreamExt as _};
-use rustls_pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, BufReader,
 };
@@ -104,20 +103,11 @@ pub(super) async fn stood_in(
 
 /// What takes a connection over TLS with `tls`.
 fn accepting(tls: &Tls) -> Result<TlsAcceptor, Unran> {
-    rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::aws_lc_rs::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .and_then(|builder| {
-        builder.with_no_client_auth().with_single_cert(
-            vec![CertificateDer::from(tls.certificate.clone())],
-            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(tls.key.clone())),
-        )
-    })
-    .map(|config| TlsAcceptor::from(Arc::new(config)))
-    .map_err(|error| Unran::Refused {
-        reason: format!("the certificate it answers over TLS with would not serve: {error}"),
-    })
+    crate::tls::serving(tls.certificate.clone(), tls.key.clone())
+        .map(|config| TlsAcceptor::from(Arc::new(config)))
+        .map_err(|error| Unran::Refused {
+            reason: format!("the certificate it answers over TLS with would not serve: {error}"),
+        })
 }
 
 /// Answer each connection `accepted` yields as `stand_in` says, over TLS where `acceptor`

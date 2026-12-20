@@ -252,14 +252,12 @@ pub struct Service {
     /// case as recorded rather than reaching the host, and still requires its recording.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub outside: std::collections::BTreeMap<String, String>,
-    /// Each host outside the stack the service reaches, a DNS name, to the JSON file beneath
-    /// the plugin's source that stands in for it while `lemonfiber plugin record` takes its
-    /// recordings. No service lemonfiber installs is written with it.
+    /// Each host outside the stack it reaches, a DNS name, to the JSON file beneath the
+    /// plugin's source standing in for it while `plugin record` takes its recordings.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub stand_ins: std::collections::BTreeMap<String, String>,
-    /// The absolute path inside the container of the certificate bundle its image trusts,
-    /// where `lemonfiber plugin record` mounts one holding only the authority its TLS
-    /// stand-ins answer under. No service lemonfiber installs is written with it.
+    /// The absolute path in the container of the certificate bundle its image trusts, where
+    /// `plugin record` mounts one holding only the authority its TLS stand-ins answer under.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trusts: Option<String>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret

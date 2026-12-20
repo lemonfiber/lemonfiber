@@ -15,7 +15,7 @@ pub(crate) struct Stood {
     /// The host.
     pub(crate) host: String,
     /// What stands in for it.
-    pub(crate) stood: StoodFor,
+    pub(crate) stand_in: StoodFor,
     /// Where the service's image trusts the certificate bundle it reads, where it says.
     pub(crate) trusts: Option<String>,
 }
@@ -59,7 +59,7 @@ pub(crate) fn stood(
                 Ok(one) => stood.push(Stood {
                     service: service.id.clone(),
                     host: host.clone(),
-                    stood: one,
+                    stand_in: one,
                     trusts: service.trusts.clone(),
                 }),
                 Err(message) => refused.push(Violation {

@@ -818,7 +818,7 @@
           "items": {"type": "string"}
         },
         "stand_ins": {
-          "description": "Each host outside the stack the service reaches, a DNS name, to the JSON file beneath\nthe plugin's source that stands in for it while `lemonfiber plugin record` takes its\nrecordings. No service lemonfiber installs is written with it.",
+          "description": "Each host outside the stack it reaches, a DNS name, to the JSON file beneath the\nplugin's source standing in for it while `plugin record` takes its recordings.",
           "type": "object",
           "additionalProperties": {"type": "string"}
         },
@@ -831,7 +831,7 @@
           "items": {"type": "string"}
         },
         "trusts": {
-          "description": "The absolute path inside the container of the certificate bundle its image trusts,\nwhere `lemonfiber plugin record` mounts one holding only the authority its TLS\nstand-ins answer under. No service lemonfiber installs is written with it.",
+          "description": "The absolute path in the container of the certificate bundle its image trusts, where\n`plugin record` mounts one holding only the authority its TLS stand-ins answer under.",
           "type": ["string", "null"]
         },
         "upstream": {
