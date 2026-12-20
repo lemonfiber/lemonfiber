@@ -90,6 +90,7 @@ async fn under_docker_desktop_it_answers_on_loopback_what_it_was_given_until_dro
     let answering = Daemon::at(&engine.socket).stand_in(&stand_in(port)).await;
 
     assert!(answering.is_ok(), "{:?}", answering.as_ref().err());
+    assert_eq!(answering.as_ref().ok().map(|one| one.port()), Some(port));
     let given = asked(port, "/api?apikey=k&mode=version&output=json")
         .await
         .unwrap_or_default();

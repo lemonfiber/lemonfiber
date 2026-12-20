@@ -2,6 +2,7 @@
 //! this machine on a port it chooses, and the authority its TLS stand-ins answer under,
 //! mounted where each service reaching one over TLS trusts it.
 
+use crate::certificate::stood_in;
 use crate::fence::Pass;
 use crate::plugin::program::Throwaway;
 use crate::plugin::standing_in::Stood;
@@ -53,8 +54,7 @@ impl Reached {
         let made = if encrypted.is_empty() {
             None
         } else {
-            let made = crate::certificate::stood_in::made(&encrypted)
-                .map_err(|unkept| format!("no authority could be made for the run: {unkept}"))?;
+            let made = stood_in::made(&encrypted).map_err(unmade)?;
             let held = Throwaway::of(None, recorder.random)?;
             held.hold(AUTHORITY, &made.authority)?;
             held.readable(AUTHORITY)?;
@@ -107,6 +107,11 @@ impl Reached {
                 read_only: true,
             })
     }
+}
+
+/// Why a run fails where the authority its TLS stand-ins answer under could not be made.
+fn unmade(why: impl std::fmt::Display) -> String {
+    format!("no authority could be made for the run: {why}")
 }
 
 /// `answer` as a stand-in answers it.

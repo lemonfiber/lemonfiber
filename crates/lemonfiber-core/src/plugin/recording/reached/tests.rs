@@ -4,6 +4,7 @@ use lemonfiber_fixtures::serving::{Serves, CHOSEN};
 
 use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
 use super::super::Recorded;
+use crate::certificate::Unkept;
 use crate::ports::program::Unran;
 use crate::ports::serving::Said;
 
@@ -127,6 +128,36 @@ async fn each_stand_in_answers_on_a_port_chosen_for_it_which_its_fence_carries_i
 }
 
 #[tokio::test]
+async fn a_service_reaching_two_hosts_over_tls_is_handed_the_authority_once() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-twice",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"skyhook.sonarr.tv\" = \"skyhook.json\", \
+             \"services.sonarr.tv\" = \"skyhook.json\" }}\ntrusts      = \"{TRUSTS}\"\n"
+        ),
+        &[("skyhook.json", SKYHOOK)],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    assert_eq!(serving.stood_in().len(), 2);
+    let served = serving.asked();
+    let trusted = served.first().map(|sonarr| {
+        sonarr
+            .binds
+            .iter()
+            .filter(|bound| bound.target == TRUSTS)
+            .count()
+    });
+    assert_eq!(trusted, Some(1), "{served:?}");
+}
+
+#[tokio::test]
 async fn a_service_reaching_its_stand_ins_in_the_clear_trusts_nothing_new() {
     let serving = sonarr();
     let read = standing(
@@ -185,4 +216,12 @@ async fn a_stand_in_that_cannot_be_read_is_refused_and_nothing_is_recorded() {
         "{read:?}"
     );
     assert!(serving.asked().is_empty());
+}
+
+#[test]
+fn an_authority_that_cannot_be_made_is_named_as_the_run_s() {
+    assert_eq!(
+        super::unmade(Unkept::Unmade("no key".to_owned())),
+        "no authority could be made for the run: no key"
+    );
 }

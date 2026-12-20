@@ -562,8 +562,10 @@ fn a_directory_a_container_is_handed_is_reached_through_no_link() {
     assert!(outside.contains("does not lie where"), "{outside}");
 
     let long = scratch.path().join("x".repeat(300));
-    let unlooked = unlinked([long.as_path()]).err().unwrap_or_default();
-    assert!(unlooked.contains("could not be looked at"), "{unlooked}");
+    for unread in [long.clone(), long.join("authority.pem")] {
+        let unlooked = unlinked([unread.as_path()]).err().unwrap_or_default();
+        assert!(unlooked.contains("could not be looked at"), "{unlooked}");
+    }
 }
 
 #[cfg(unix)]
