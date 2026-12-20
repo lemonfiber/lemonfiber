@@ -611,6 +611,15 @@ async fn an_engine_that_cannot_be_reached_serves_nothing_says_nothing_and_remove
     ));
     assert_eq!(daemon.log(&somebody, 50).await, "");
     daemon.removed(&somebody).await;
+    let network = lemonfiber_ports::serving::Network {
+        name: "n".to_owned(),
+        subnet: "172.18.0.0/16".to_owned(),
+        gateway: "172.18.0.1".to_owned(),
+        machine: Vec::new(),
+    };
+    let on = daemon.on(&network, &serve()).await;
+    assert!(matches!(on, Err(Unran::Unreachable { .. })), "{on:?}");
+    daemon.network_removed(&network).await;
 }
 
 const HOLDER: &str = r#"{

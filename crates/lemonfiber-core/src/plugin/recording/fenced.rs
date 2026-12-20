@@ -217,14 +217,11 @@ impl<'a> Fences<'a> {
 
     /// `served` kept among the containers inside `fence`.
     fn holding(&self, fence: &Served, served: &Served) {
-        if let Ok(mut held) = self.held.lock() {
-            if let Some(one) = held
-                .iter_mut()
-                .find(|one| one.fence.container == fence.container)
-            {
-                one.inside.push(served.container.clone());
-            }
-        }
+        let _ = self.held.lock().map(|mut held| {
+            held.iter_mut()
+                .filter(|one| one.fence.container == fence.container)
+                .for_each(|one| one.inside.push(served.container.clone()));
+        });
     }
 
     /// `served` taken off the engine, and the fence it ran inside once nothing else runs
