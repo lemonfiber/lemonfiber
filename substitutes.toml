@@ -257,7 +257,7 @@ arm           = "subtitles-fetch"
 capability    = "subtitles.fetch"
 plugin        = "sublarr"
 origin        = "https://github.com/lemonfiber-plugins/sublarr"
-revision      = "3615f6bea9c287159ef911bd57614c41337af02e"
+revision      = "da2974289f25971096278b72074481c7cf4510f7"
 stands_in_for = "bazarr"
 claimed       = true
 
