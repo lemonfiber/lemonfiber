@@ -93,9 +93,10 @@ impl Substitution {
 
     /// Set each of [`Self::configured`], install the plugin it stands in for where
     /// [`Self::after_what_it_stands_in_for`] says and then it, each where the stack's own
-    /// forms did not, choose it for its capability and each of
-    /// [`Self::also`], give it its settings and enter each of [`Self::secrets`], each step
-    /// held to succeeding.
+    /// forms did not, choose it for its capability and each of [`Self::also`], and give it
+    /// what [`Self::given`] gives, each step held to succeeding. Where it waits for a
+    /// secret, it is given that before it is chosen: a choice starts what fills the
+    /// capability, and a service held back for a value cannot answer until it has it.
     ///
     /// # Errors
     ///
@@ -123,9 +124,26 @@ impl Substitution {
                 )?;
             }
         }
+        let waiting = !self.secrets.is_empty();
+        if waiting {
+            self.given(core)?;
+        }
         for capability in std::iter::once(&self.capability).chain(&self.also) {
             self.chosen_for(core, capability)?;
         }
+        if !waiting {
+            self.given(core)?;
+        }
+        Ok(())
+    }
+
+    /// Give it its settings and enter each of [`Self::secrets`], each step held to
+    /// succeeding.
+    ///
+    /// # Errors
+    ///
+    /// The first step that did not, with what was said.
+    fn given(&self, core: &Core) -> Result<(), String> {
         for (setting, value) in &self.settings {
             let set = core.agreed(&["settings", "set", &format!("{setting}={value}")]);
             held(&set, setting)?;
