@@ -3,8 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use base64::Engine as _;
-use lemonfiber_manifest::container::{RecordedWith, Secret, Value, RECORDED_MINTED};
+use lemonfiber_manifest::container::{RecordedWith, Secret, Value};
 
 use crate::plugin::installed::Placed;
 use crate::ports::random::Random;
@@ -65,17 +64,12 @@ impl StandIns {
 
     /// What `recorded` stands in as for this run.
     fn standing(&mut self, recorded: &RecordedWith, random: &dyn Random) -> Result<String, String> {
-        match recorded {
-            RecordedWith::Constant(constant) => Ok(constant.text()),
-            RecordedWith::Minted => {
-                let bytes = random
-                    .bytes(RECORDED_MINTED)
-                    .ok_or_else(|| UNMADE.to_owned())?;
-                let made = base64::engine::general_purpose::STANDARD.encode(bytes);
-                self.made.push(made.clone());
-                Ok(made)
-            }
+        let value =
+            crate::plugin::seeding::stand_in(random, recorded).ok_or_else(|| UNMADE.to_owned())?;
+        if matches!(recorded, RecordedWith::Minted) {
+            self.made.push(value.clone());
         }
+        Ok(value)
     }
 }
 

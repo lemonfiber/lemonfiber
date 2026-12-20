@@ -24,6 +24,13 @@ fn adapter() -> crate::plugin::Placed {
 fn seeded(root: &Path) -> Option<Throwaway> {
     std::fs::create_dir_all(root.join("config/komga")).ok()?;
     std::fs::write(
+        root.join(lemonfiber_bundle::MANIFEST),
+        crate::plugin::program::tests::RUNNING.to_owned()
+            + "\n[[secret]]\nid     = \"upstream-key\"\nof     = \"qualitysync\"\n\
+               minted = true\nwhy    = \"Komga's key\"\n",
+    )
+    .ok()?;
+    std::fs::write(
         root.join("config/komga/application.yml"),
         "api-key: {{secret:upstream-key}}\n",
     )
@@ -176,12 +183,62 @@ fn an_upstream_json_that_is_not_an_object_is_not_written_over() {
     );
 }
 
-/// Minting from `random`, every secret declared a key.
+/// Minting from `random`, `upstream-key` and `other-key` declared keys.
 fn keyed(random: &Chance) -> Minting<'_> {
+    Minting {
+        random,
+        shapes: crate::plugin::seeding::Shapes::declaring(
+            "komga",
+            &[
+                ("upstream-key", lemonfiber_manifest::container::Minted::Key),
+                ("other-key", lemonfiber_manifest::container::Minted::Key),
+            ],
+        ),
+    }
+}
+
+/// Minting from `random`, nothing declared minted.
+fn unsourced(random: &Chance) -> Minting<'_> {
     Minting {
         random,
         shapes: crate::plugin::seeding::Shapes::default(),
     }
+}
+
+#[test]
+fn a_secret_declared_neither_minted_nor_stood_in_is_handed_to_no_field_and_no_variable() {
+    let random = Chance::exactly(Some(vec![0x44; 16]));
+    let mut secrets = BTreeMap::new();
+    let mut made = Vec::new();
+
+    let handed = handed(&unsourced(&random), &mut secrets, &adapter(), &mut made);
+    let env = environment(
+        &unsourced(&random),
+        &mut secrets,
+        &keyed_by_environment(),
+        &mut made,
+    );
+
+    assert_eq!(handed, Ok(Vec::new()));
+    assert_eq!(env, Ok(Vec::new()));
+    assert!(made.is_empty());
+    assert!(secrets.is_empty());
+}
+
+#[test]
+fn a_stood_in_secret_handed_only_in_upstream_is_handed_its_stand_in() {
+    let random = Chance::exactly(Some(vec![0x55; 16]));
+    let mut secrets: BTreeMap<String, String> =
+        [("upstream-key".to_owned(), "tk_recorded".to_owned())].into();
+    let mut made = Vec::new();
+
+    let handed = handed(&unsourced(&random), &mut secrets, &adapter(), &mut made);
+
+    assert_eq!(
+        handed,
+        Ok(vec![("api_key".to_owned(), "tk_recorded".to_owned())])
+    );
+    assert!(made.is_empty());
 }
 
 #[test]

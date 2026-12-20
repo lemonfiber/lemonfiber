@@ -1,11 +1,15 @@
-use lemonfiber_ports::serving::StandIn;
+use lemonfiber_ports::serving::{Host, StandIn};
 use serde_json::Value;
 
 use crate::capabilities::indexer::solver_answering;
 use crate::capabilities::{curator_answering, parties, request::identity_answering};
 
+fn host(stand_in: &StandIn) -> Host {
+    stand_in.answering(None).cloned().unwrap_or_default()
+}
+
 fn said(stand_in: &StandIn, method: &str, path: &str) -> Option<Value> {
-    stand_in
+    host(stand_in)
         .answers
         .iter()
         .find(|said| said.method == method && said.path == path)
@@ -88,7 +92,7 @@ fn the_identity_source_signs_in_the_owner_and_holds_the_member_the_cases_link() 
             .and_then(|keys| keys.pointer("/Items/0/AppName")),
         Some(&Value::from("{query:App}"))
     );
-    assert!(identity
+    assert!(host(&identity)
         .answers
         .iter()
         .any(|said| said.method == "POST" && said.path == "/Auth/Keys" && said.status == 204));
@@ -102,7 +106,7 @@ fn the_curator_answers_what_an_upstream_tests_a_curator_with_and_says_its_releas
 
     assert_eq!(curator.port, 58989);
     assert_eq!(
-        curator.headers,
+        host(&curator).headers,
         vec![("X-Application-Version".to_owned(), "4.0.15.2941".to_owned())]
     );
     assert_eq!(
@@ -205,7 +209,7 @@ fn the_challenge_solver_answers_the_request_an_indexer_tests_it_with_in_its_own_
 
     let answered = said(&solver, "POST", "/v1");
 
-    assert_eq!(solver.answers.len(), 1);
+    assert_eq!(host(&solver).answers.len(), 1);
     assert_eq!(
         answered.as_ref().and_then(|answer| answer.get("status")),
         Some(&Value::from("ok"))

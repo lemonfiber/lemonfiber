@@ -100,8 +100,10 @@ pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
 pub(crate) use watching::{remonitor, remonitored};
-pub(crate) use withholding::{managed, read_managed, settled_fillers};
-use withholding::{withheld, withheld_brought};
+use withholding::{acted_on, filled, offered};
+pub(crate) use withholding::{
+    managed, read_managed, read_watched, settled_fillers, watched, Watched,
+};
 
 /// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
 /// installing, updating or removing a plugin owes both.
@@ -183,8 +185,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
 
     let mut wirings = Vec::new();
 
-    wirings.extend(withheld(&mut manifest.services, &ctx.settings.unmanaged));
-
     // What each of the stack's asks comes to, settled once for the whole pass and after
     // withholding. The connections below reach *whatever fills* what they ask for, a
     // plugin's service on the same terms as the stack's, which is what makes standing
@@ -192,13 +192,10 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // change here — and a record of what is installed that will not read refuses the
     // seed rather than letting it wire past a contest nobody could see.
     let register = crate::app::plugins::read(ctx)?;
-    let (installed, kept_back) = withheld_brought(register.installed(), &ctx.settings.unmanaged);
-    wirings.extend(kept_back);
-    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let (installed, watched, observed) = acted_on(ctx, &mut manifest, &register);
+    wirings.extend(observed);
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = crate::wiring::Fillers::of(&manifest, &installed, &chosen, project.as_deref())
-        .numbered(crate::app::targets::ordinals(ctx));
-
+    let fillers = filled(ctx, &manifest, &installed, project.as_deref());
     let held = held(ctx, &fillers);
 
     // Root folders and download clients for each curator, and the
@@ -309,7 +306,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
     );
     wirings.extend(showing::seed_dashboard(ctx, &manifest.services, &installed, &fillers).await);
-    wirings.extend(watching::seed_watcher(ctx, &manifest.services, &installed, &fillers).await);
+    let watched = withholding::watching(ctx, watched, project.as_deref());
+    wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
@@ -446,9 +444,8 @@ async fn reading(
     installed: &[crate::plugin::Installed],
     project: Option<&Path>,
 ) -> (crate::wiring::Fillers, Held) {
-    let chosen = crate::app::targets::chosen_fillers(ctx);
-    let fillers = crate::wiring::Fillers::of(manifest, installed, &chosen, project)
-        .numbered(crate::app::targets::ordinals(ctx));
+    let (manifest, installed) = offered(ctx, manifest, installed);
+    let fillers = filled(ctx, &manifest, &installed, project);
     let held = held(ctx, &fillers);
     (fillers, held)
 }
@@ -478,9 +475,10 @@ fn every_beside(
         .cloned()
         .collect();
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let (manifest, offering) = offered(ctx, &manifest, &every);
     let fillers = crate::wiring::Fillers::of(
         &manifest,
-        &every,
+        &offering,
         &crate::app::targets::chosen_fillers(ctx),
         project.as_deref(),
     );

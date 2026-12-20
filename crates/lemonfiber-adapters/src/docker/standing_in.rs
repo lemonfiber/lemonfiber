@@ -1,5 +1,6 @@
 //! What lemonfiber answers itself while it serves: a stand-in on the one address the
-//! containers it serves reach this machine by, answering what it was given and refusing
+//! containers it serves reach this machine by, answering what it was given, as each host
+//! sharing its port by the name it is asked by where it names them, and refusing
 //! everything else.
 
 use std::collections::BTreeMap;
@@ -18,7 +19,7 @@ use tokio::sync::Mutex;
 use tokio_rustls::TlsAcceptor;
 
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, StandIn, Tls};
+use lemonfiber_ports::serving::{Answering, Host, Hosts, StandIn, Tls};
 
 use super::program::refused;
 use super::Daemon;
@@ -43,8 +44,15 @@ const CONTENT_TYPE: &str = "Content-Type";
 /// What opens a value a body takes from what the stand-in heard.
 const HEARD: &str = "{query:";
 
-/// The value each query parameter held the last time a request carried it.
+/// The header naming the host a request over plain HTTP asks for.
+const HOST: &str = "host";
+
+/// The value each query parameter held the last time a request to one host carried it.
 type Heard = BTreeMap<String, String>;
+
+/// What each host a stand-in answers heard, by the name it answers as, lowercased, or by
+/// none where it answers one host whatever name it is asked by.
+type HeardBy = BTreeMap<Option<String>, Heard>;
 
 /// Each connection a stand-in is asked on, as it is taken.
 type Accepted = Pin<Box<dyn Stream<Item = std::io::Result<TcpStream>> + Send>>;
@@ -113,7 +121,7 @@ fn accepting(tls: &Tls) -> Result<TlsAcceptor, Unran> {
 /// Answer each connection `accepted` yields as `stand_in` says, over TLS where `acceptor`
 /// is given, pausing after one that could not be taken.
 async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Option<TlsAcceptor>) {
-    let heard = Arc::new(Mutex::new(Heard::new()));
+    let heard = Arc::new(Mutex::new(HeardBy::new()));
     while let Some(taken) = accepted.next().await {
         match taken {
             Ok(stream) => {
@@ -124,10 +132,11 @@ async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Opt
                     match acceptor {
                         Some(acceptor) => {
                             if let Ok(stream) = acceptor.accept(stream).await {
-                                answered(stream, &stand_in, &heard).await;
+                                let opened = stream.get_ref().1.server_name().map(str::to_owned);
+                                answered(stream, &stand_in, |_| opened, &heard).await;
                             }
                         }
-                        None => answered(stream, &stand_in, &heard).await,
+                        None => answered(stream, &stand_in, std::convert::identity, &heard).await,
                     }
                 });
             }
@@ -163,17 +172,21 @@ async fn gateway(docker: &Docker) -> Result<IpAddr, Unran> {
         })
 }
 
-/// Read one request from `stream`, its headers to their end, and answer it as `stand_in`
-/// says, closing after; what cannot be read is answered as far as it was read, and a
-/// connection that cannot be written to is left.
+/// Read one request from `stream`, its headers to their end, and answer it as the host of
+/// `stand_in` it asks for says, closing after: the host `naming` makes of the request's
+/// `Host` header, which over TLS is the name the connection was opened for. What cannot be
+/// read is answered as far as it was read, a question for a host the stand-in does not
+/// answer is closed unanswered, and a connection that cannot be written to is left.
 async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     stand_in: &StandIn,
-    heard: &Mutex<Heard>,
+    naming: impl FnOnce(Option<String>) -> Option<String>,
+    heard: &Mutex<HeardBy>,
 ) {
     let mut reading = BufReader::new((&mut stream).take(MOST));
     let mut first = Vec::new();
     let mut header = Vec::new();
+    let mut named = None;
     let _ = reading.read_until(b'\n', &mut first).await;
     while reading
         .read_until(b'\n', &mut header)
@@ -181,33 +194,60 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
         .is_ok_and(|read| read > 0)
         && !header.trim_ascii().is_empty()
     {
+        named = named.or_else(|| host_of(&header));
         header.clear();
     }
+    let name = naming(named);
+    let Some(host) = stand_in.answering(name.as_deref()) else {
+        let _ = stream.shutdown().await;
+        return;
+    };
     let first = String::from_utf8_lossy(&first);
     let mut asked = first.split(' ');
     let method = asked.next().unwrap_or_default();
     let target = asked.next().unwrap_or_default();
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let by = match &stand_in.hosts {
+        Hosts::Any(_) => None,
+        Hosts::Named(_) => name.map(|name| name.to_ascii_lowercase()),
+    };
     let response = {
         let mut heard = heard.lock().await;
+        let heard = heard.entry(by).or_default();
         heard.extend(pairs(query).map(|(name, value)| (name.to_owned(), value.to_owned())));
-        response(stand_in, method, path, query, &heard)
+        response(host, method, path, query, heard)
     };
     let _ = stream.write_all(response.as_bytes()).await;
     let _ = stream.shutdown().await;
 }
 
-/// The whole answer `stand_in` gives `method` at `path` asked with `query`, its headers and
+/// The host a request's header line `line` asks for, without its port, where it is the
+/// `Host` header.
+fn host_of(line: &[u8]) -> Option<String> {
+    let line = String::from_utf8_lossy(line);
+    let (name, value) = line.split_once(':')?;
+    if !name.trim().eq_ignore_ascii_case(HOST) {
+        return None;
+    }
+    let value = value.trim();
+    let host = value
+        .rsplit_once(':')
+        .filter(|(_, port)| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()))
+        .map_or(value, |(host, _)| host);
+    Some(host.to_owned())
+}
+
+/// The whole answer `host` gives `method` at `path` asked with `query`, its headers and
 /// body included, each value a body takes from `heard` filled in.
-fn response(stand_in: &StandIn, method: &str, path: &str, query: &str, heard: &Heard) -> String {
-    let (status, body) = answer(stand_in, method, path, query);
+fn response(host: &Host, method: &str, path: &str, query: &str, heard: &Heard) -> String {
+    let (status, body) = answer(host, method, path, query);
     let body = body.map(|body| filled(body, heard));
     let mut response = format!("HTTP/1.1 {status} \r\n");
-    for (name, value) in &stand_in.headers {
+    for (name, value) in &host.headers {
         let _ = write!(response, "{name}: {value}\r\n");
     }
     if let Some(body) = &body {
-        if !stand_in
+        if !host
             .headers
             .iter()
             .any(|(name, _)| name.eq_ignore_ascii_case(CONTENT_TYPE))
@@ -250,16 +290,10 @@ fn filled(body: &str, heard: &Heard) -> String {
     written
 }
 
-/// The status and body `stand_in` answers `method` at `path` asked with `query` with.
-fn answer<'a>(
-    stand_in: &'a StandIn,
-    method: &str,
-    path: &str,
-    query: &str,
-) -> (u16, Option<&'a str>) {
+/// The status and body `host` answers `method` at `path` asked with `query` with.
+fn answer<'a>(host: &'a Host, method: &str, path: &str, query: &str) -> (u16, Option<&'a str>) {
     let held = |name: &str, value: &str| pairs(query).any(|pair| pair == (name, value));
-    stand_in
-        .answers
+    host.answers
         .iter()
         .find(|said| {
             said.method == method

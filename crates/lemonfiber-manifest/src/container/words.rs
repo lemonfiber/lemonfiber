@@ -1,8 +1,13 @@
 //! The words a service's fields are written in.
 
+/// What is said of a name [`is_variable`] does not hold for.
+pub const UNVARIABLE: &str =
+    "is not upper-case letters, digits and \"_\", starting with a letter or \"_\"";
+
 /// Whether `name` is an environment variable's name: upper-case letters, digits and `_`,
 /// not starting with a digit.
-pub(super) fn is_variable(name: &str) -> bool {
+#[must_use]
+pub fn is_variable(name: &str) -> bool {
     name.chars()
         .next()
         .is_some_and(|first| first.is_ascii_uppercase() || first == '_')
