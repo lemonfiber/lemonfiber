@@ -13,6 +13,7 @@ mod refusals;
 mod released;
 mod routes;
 mod samples;
+mod secrets;
 mod split;
 mod surface;
 mod witnessed;

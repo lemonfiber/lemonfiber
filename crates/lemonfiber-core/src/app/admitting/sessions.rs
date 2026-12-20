@@ -26,6 +26,7 @@ pub const LASTS: Duration = Duration::from_secs(12 * 60 * 60);
 #[derive(Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Admitted {
     /// The secret this session is carried by, sent in the header the per-run token is.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub token: String,
     /// When it stops being one.
     pub until: Instant,

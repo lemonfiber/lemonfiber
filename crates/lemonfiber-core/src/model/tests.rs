@@ -119,3 +119,28 @@ fn a_back_end_kind_is_named_as_the_contract_spells_it() {
         );
     }
 }
+
+#[test]
+fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
+    use super::{Invitation, InvitationStanding, Linked};
+    let invitation = Invitation {
+        name: "ana".to_owned(),
+        address: "https://media.home.arpa".to_owned(),
+        decline: Some("https://decline.home.arpa/a-decline-token".to_owned()),
+        join: Some("lemonfiber://join?claim=a-claim-token".to_owned()),
+        unjoinable: None,
+        caution: None,
+        hours: 72,
+        withdrawn: Vec::new(),
+        suspended: Vec::new(),
+        rehearsed: false,
+        standing: InvitationStanding::Made,
+        applied: None,
+        linked: Linked::Made,
+    };
+    let debugged = format!("{invitation:?}");
+
+    assert!(debugged.contains("ana"), "{debugged}");
+    assert!(!debugged.contains("a-decline-token"), "{debugged}");
+    assert!(!debugged.contains("a-claim-token"), "{debugged}");
+}

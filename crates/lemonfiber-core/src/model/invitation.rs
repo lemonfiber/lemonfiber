@@ -118,7 +118,7 @@ pub struct Applied {
 /// the address to sign in at, the link the app opens, the address that declines it, and
 /// how long it stands. The address is the media server's, where a first password is set
 /// in a browser; the link sets it through the core instead.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub struct Invitation {
     /// The name they sign in as.
@@ -137,11 +137,13 @@ pub struct Invitation {
     /// alone: offering the same person again mints a new one, and the old address stops
     /// declining anything. Absent on a rehearsal, for somebody already in the household,
     /// and where the stack runs no decline service.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub decline: Option<String>,
     /// The link the companion app opens this invitation at, `lemonfiber://join` with the
     /// address, certificate fingerprint and identifier pairing names, the name to sign in
     /// as, when it lapses in seconds since the Unix epoch, and a claim token where there is
     /// an account to claim. Absent on a rehearsal, and where `unjoinable` says why.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub join: Option<String>,
     /// Why there is no join link, in words every surface can show. Absent where there is
     /// one, and on a rehearsal.
@@ -189,6 +191,25 @@ pub struct Invitation {
     /// two can disagree — an account made while the request service was unreachable
     /// is `Made` and `NotYet` — and that disagreement is the state this reports.
     pub linked: Linked,
+}
+
+impl std::fmt::Debug for Invitation {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Invitation")
+            .field("name", &self.name)
+            .field("address", &self.address)
+            .field("unjoinable", &self.unjoinable)
+            .field("caution", &self.caution)
+            .field("hours", &self.hours)
+            .field("withdrawn", &self.withdrawn)
+            .field("suspended", &self.suspended)
+            .field("rehearsed", &self.rehearsed)
+            .field("standing", &self.standing)
+            .field("applied", &self.applied)
+            .field("linked", &self.linked)
+            .finish_non_exhaustive()
+    }
 }
 
 /// How far a removal got, across the two services a household member exists on.

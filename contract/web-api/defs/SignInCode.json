@@ -15,7 +15,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "lapses_at": {
       "description": "When the code lapses.",
@@ -23,7 +24,8 @@
     },
     "waiting": {
       "description": "The handle that finishes signing in by the code.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     }
   },
   "required": [

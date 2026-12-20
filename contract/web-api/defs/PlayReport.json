@@ -29,7 +29,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "unlocated": {
       "description": "Why nothing is located, where nothing is.",

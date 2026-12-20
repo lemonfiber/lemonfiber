@@ -10,7 +10,8 @@
         "string",
         "null"
       ],
-      "default": null
+      "default": null,
+      "x-lemonfiber-secret": true
     },
     "name": {
       "description": "Who they say they are, where they say so. Absent from an operator signing in\nwith the machine's own password, which is nobody's name.",
@@ -22,7 +23,8 @@
     },
     "password": {
       "description": "What was typed: at a claim, the password they chose.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     }
   },
   "required": [

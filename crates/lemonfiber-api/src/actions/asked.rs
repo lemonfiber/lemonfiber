@@ -86,6 +86,7 @@ pub struct Arguments {
     /// What to change the key to, or the value a secret is entered with, written as
     /// exactly itself and never where it is debugged.
     #[schemars(with = "Option<String>", extend("default" = null))]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub value: Option<Handed>,
     /// Each setting to change, by the name the settings read lists it under, with the
     /// value it is to hold, written as exactly itself.
@@ -196,7 +197,8 @@ pub struct Arguments {
     pub declined: Vec<String>,
     /// Every value the operator supplies for an input a recipe asks for, as `name=value`.
     /// What follows the `=` may be a secret, and is never repeated back.
-    pub inputs: Vec<String>,
+    #[schemars(with = "Vec<String>", extend("default" = []), transform = lemonfiber_error::withheld::secret)]
+    pub inputs: Vec<Handed>,
     /// Which of the four removals an uninstall was asked for.
     ///
     /// A word rather than a level, for the reason `policy` is a word: they are four
@@ -257,9 +259,11 @@ pub struct Arguments {
     pub hidden: Option<bool>,
     /// The pass a browser holds, handed back for a new one around the same session.
     #[schemars(with = "Option<String>", extend("default" = null))]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub pass: Option<Handed>,
     /// The operator password, given again with a yes that asks for it.
     #[schemars(with = "Option<String>", extend("default" = null))]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub password: Option<Handed>,
     /// Whether the title asked for is a series, a film, music or books, as a page of a
     /// member's search names it: `tv`, `movies`, `music` or `books`.
@@ -285,6 +289,7 @@ pub struct Arguments {
     /// The code another device's own app shows, which a member approves for their own
     /// account.
     #[schemars(with = "Option<String>", extend("default" = null))]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub code: Option<Handed>,
     /// Whether to say what the action would do and do none of it.
     ///
@@ -362,7 +367,7 @@ impl Arguments {
             recipe: Some("rescan".to_owned()),
             source: Some("komga".to_owned()),
             approved: vec!["api_key@komga".to_owned()],
-            inputs: vec!["claim=1234".to_owned()],
+            inputs: vec![Handed("claim=1234".to_owned())],
             device: Some("a-phone-0123".to_owned()),
             id: Some("0123456789abcdef0123456789abcdef".to_owned()),
             position: Some(1),

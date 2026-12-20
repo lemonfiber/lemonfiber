@@ -17,10 +17,11 @@ use crate::ports::service::Failure;
 use crate::sign_in_codes::{self, Asker, NotKept};
 
 /// A code to sign in by, or the sign-in by a code still waiting.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct SignInCode {
     /// The code the member enters where they approve it, where one was just asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub code: Option<String>,
     /// Where the member approves the code, where one was just asked for.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -28,7 +29,18 @@ pub struct SignInCode {
     /// When the code lapses.
     pub lapses_at: Instant,
     /// The handle that finishes signing in by the code.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub waiting: String,
+}
+
+impl std::fmt::Debug for SignInCode {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("SignInCode")
+            .field("approve_at", &self.approve_at)
+            .field("lapses_at", &self.lapses_at)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A code asked for, or a sign-in by one finished.

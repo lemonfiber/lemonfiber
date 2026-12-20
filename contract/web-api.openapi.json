@@ -890,7 +890,8 @@
           },
           "token": {
             "description": "The secret this session is carried by, sent in the header the per-run token is.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "until": {
             "$ref": "#/components/schemas/Instant",
@@ -7623,7 +7624,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -9010,7 +9012,8 @@
         "properties": {
           "key": {
             "description": "The API key it authenticates with.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "url": {
             "description": "The indexer's API base URL.",
@@ -9292,7 +9295,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "hours": {
             "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
@@ -9304,7 +9308,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "linked": {
             "$ref": "#/components/schemas/Linked",
@@ -11693,7 +11698,8 @@
           },
           "secret": {
             "$ref": "#/components/schemas/Secret",
-            "description": "The secret, sent in `X-Lemonfiber-Token`. It is not shown again."
+            "description": "The secret, sent in `X-Lemonfiber-Token`. It is not shown again.",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -14200,7 +14206,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "unlocated": {
             "anyOf": [
@@ -17483,7 +17490,8 @@
           },
           "pass": {
             "description": "The account password.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "port": {
             "description": "The port it answers NNTP on.",
@@ -22463,7 +22471,8 @@
             },
             "default": {},
             "description": "Each of its secrets given, by the name the secret store holds it under, with its\nvalue.",
-            "type": "object"
+            "type": "object",
+            "x-lemonfiber-secret": true
           },
           "settings": {
             "additionalProperties": {
@@ -22797,7 +22806,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "lapses_at": {
             "$ref": "#/components/schemas/Instant",
@@ -22805,7 +22815,8 @@
           },
           "waiting": {
             "description": "The handle that finishes signing in by the code.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -25878,7 +25889,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "fingerprint": {
             "description": "SHA-256 over the certificate the door presents, lower-case hex, which a client\npins.",
@@ -25916,7 +25928,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "unlocated": {
             "anyOf": [
@@ -28825,7 +28838,8 @@
           },
           "password": {
             "description": "The operator's password, given again.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "public_key": {
             "default": null,
@@ -28853,7 +28867,8 @@
           },
           "password": {
             "description": "The operator's password, given again.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -28922,7 +28937,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "purpose": {
             "description": "What it is for: `home-assistant`, `mcp` or `other`.",
@@ -29024,7 +29040,8 @@
         "properties": {
           "auth": {
             "description": "The phone's `WebPush` secret, in base64url.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "endpoint": {
             "description": "The `https` address the phone's `UnifiedPush` distributor gave.",
@@ -29070,7 +29087,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "name": {
             "default": null,
@@ -29082,7 +29100,8 @@
           },
           "password": {
             "description": "What was typed: at a claim, the password they chose.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -35863,7 +35882,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -35977,7 +35997,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   },
                   "wait": {
                     "default": false,
@@ -36271,7 +36292,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -37656,7 +37678,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -37819,7 +37842,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -38032,7 +38056,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -38127,7 +38152,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -39179,7 +39205,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"

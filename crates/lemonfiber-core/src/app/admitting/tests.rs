@@ -136,3 +136,18 @@ async fn a_session_is_debugged_without_its_secrets_and_woken_by_its_own_wake_alo
     assert!(sessions.woken_for(&format!("{wake}0"), now).await.is_none());
     assert!(sessions.woken_for(&token, now).await.is_none());
 }
+
+#[test]
+fn a_code_to_sign_in_by_is_debugged_without_the_code_or_its_handle() {
+    let code = super::SignInCode {
+        code: Some("a-sign-in-code".to_owned()),
+        approve_at: Some("https://example.com/link".to_owned()),
+        lapses_at: crate::instant::Instant::EPOCH,
+        waiting: "a-waiting-handle".to_owned(),
+    };
+    let debugged = format!("{code:?}");
+
+    assert!(debugged.contains("example.com/link"), "{debugged}");
+    assert!(!debugged.contains("a-sign-in-code"), "{debugged}");
+    assert!(!debugged.contains("a-waiting-handle"), "{debugged}");
+}

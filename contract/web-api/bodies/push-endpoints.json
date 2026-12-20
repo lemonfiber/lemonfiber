@@ -6,7 +6,8 @@
   "properties": {
     "auth": {
       "description": "The phone's `WebPush` secret, in base64url.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     },
     "endpoint": {
       "description": "The `https` address the phone's `UnifiedPush` distributor gave.",

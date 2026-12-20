@@ -62,6 +62,7 @@ pub struct Indexer {
     /// The indexer's API base URL.
     pub url: String,
     /// The API key it authenticates with.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub key: String,
     /// Whether a live test proved the key before it was kept.
     ///
@@ -113,6 +114,7 @@ pub struct Guarded {
     /// Each of its secrets given, by the name the secret store holds it under, with its
     /// value.
     #[serde(default)]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub secrets: BTreeMap<String, String>,
 }
 
@@ -223,6 +225,7 @@ pub struct Provider {
     /// The account username.
     pub user: String,
     /// The account password.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub pass: String,
     /// Whether to connect over TLS, as it must be to carry the password.
     pub tls: bool,
