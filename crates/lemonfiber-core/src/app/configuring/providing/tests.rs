@@ -402,8 +402,8 @@ impl Validator for Proving {
     }
 }
 
-/// What `config set` of a new password at `ctx` reports reaching.
-async fn password_set(ctx: Ctx) -> Vec<crate::credential::Propagation> {
+/// What `config set` of a new `USENET_PASS` at `ctx` reports reaching.
+async fn set_through_config(ctx: Ctx) -> Vec<crate::credential::Propagation> {
     crate::app::configuring::set(
         &ctx.with_validator(Arc::new(Proving)),
         Setting::to(PROVIDER_PASS_KEY, "a-new-password").agreed(true),
@@ -418,7 +418,7 @@ async fn a_password_set_through_config_reaches_the_client_beside_lemonfiber_s_ow
     let http = answering(&[at(&a_login())]);
     let ctx = a_stack("config-set", Arc::clone(&http), true);
 
-    let consumers = password_set(ctx).await;
+    let consumers = set_through_config(ctx).await;
 
     assert!(http.asked_for(usenet::operation("set_provider")));
     assert!(
@@ -436,7 +436,7 @@ async fn a_password_set_where_the_stack_cannot_be_read_reaches_no_client() {
     let mut ctx = a_stack("config-unread", Arc::clone(&http), true);
     ctx.stack = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
 
-    let consumers = password_set(ctx).await;
+    let consumers = set_through_config(ctx).await;
 
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(consumers.is_empty(), "{consumers:?}");

@@ -36,9 +36,13 @@ pub fn provider_login() -> ProviderLogin {
         port: 563,
         tls: true,
         username: "conformance".to_owned(),
-        password: "conformance-login".to_owned(),
+        password: LOGIN_WORD.to_owned(),
     }
 }
+
+/// What the conformance login is given as its password: public, and opening no account at
+/// any provider.
+const LOGIN_WORD: &str = "conformance-login";
 
 /// How many connections the conformance cases have a client give an account it adds.
 pub const CONNECTIONS: u32 = 8;
