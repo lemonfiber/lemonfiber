@@ -439,20 +439,7 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
     assert!(!applied(&http).is_empty());
     assert!(!routed(&http), "{:?}", applied(&http));
 
-    let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
-    let name = crate::settings::named("waiting", "key");
-    assert!(crate::settings::kept(
-        &at,
-        &[crate::settings::Keeping {
-            name: &name,
-            value: "given",
-            from: crate::settings::Source::Operator,
-            at: 1,
-        }],
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    crate::test_support::given_secret(&ctx, "waiting", "key");
 
     assert_eq!(refront(&ctx).await, Some(State::Wired));
     assert!(routed(&http), "{:?}", applied(&http));

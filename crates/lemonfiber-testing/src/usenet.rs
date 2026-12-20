@@ -61,6 +61,38 @@ pub fn moved_in(ctx: &Ctx) {
     MOVED.moved_in(ctx);
 }
 
+/// The secret [`waiting`] hands [`ADAPTER`], which only the operator holds.
+pub const HELD_BY_THE_OPERATOR: &str = "operator-key";
+
+/// [`moved_in`] with [`ADAPTER`] handed [`HELD_BY_THE_OPERATOR`] in its `upstream`, which it
+/// needs to start: a Usenet client held back until the operator gives it. Nothing where the
+/// bundle's copy of the plugin does not read.
+pub fn waiting(ctx: &Ctx) {
+    let Some(mut installed) = moved() else {
+        return;
+    };
+    let Ok(secret) = serde_json::from_value(serde_json::json!({
+        "id": HELD_BY_THE_OPERATOR,
+        "of": ADAPTER,
+        "why": "The key only the operator holds",
+        "needed_to_start": true,
+    })) else {
+        return;
+    };
+    installed.declared.secrets.push(secret);
+    for placed in installed
+        .services
+        .iter_mut()
+        .filter(|placed| placed.service == ADAPTER)
+    {
+        placed.upstream.insert(
+            HELD_BY_THE_OPERATOR.to_owned(),
+            HELD_BY_THE_OPERATOR.to_owned(),
+        );
+    }
+    MOVED.moved_in_as(ctx, installed);
+}
+
 /// [`moved`] recorded beside the env file `ctx`'s settings name, with [`ADAPTER`] keyed
 /// nowhere yet: a client still on its first start.
 pub fn unkeyed(ctx: &Ctx) {

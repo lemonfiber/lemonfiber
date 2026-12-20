@@ -441,3 +441,25 @@ async fn a_password_set_where_the_stack_cannot_be_read_reaches_no_client() {
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(consumers.is_empty(), "{consumers:?}");
 }
+
+#[tokio::test]
+async fn a_usenet_client_waiting_for_its_setup_is_handed_no_login_until_it_is_given_it() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("config-waiting", Arc::clone(&http), true);
+    usenet::waiting(&ctx);
+
+    let consumers = set_through_config(ctx.clone()).await;
+
+    assert!(!http.asked_for(usenet::operation("set_provider")));
+    assert!(consumers.is_empty(), "{consumers:?}");
+
+    crate::test_support::given_secret(&ctx, usenet::PLUGIN, usenet::HELD_BY_THE_OPERATOR);
+
+    let consumers = set_through_config(ctx).await;
+
+    assert!(http.asked_for(usenet::operation("set_provider")));
+    assert!(
+        matches!(consumers.first(), Some(client) if client.consumer.contains("the Usenet client")),
+        "{consumers:?}"
+    );
+}

@@ -15,7 +15,6 @@ use crate::ports::service::Download;
 use crate::wiring::{Filler, Fillers};
 
 use super::filled::{spoken, Spoken};
-use super::secrets::chosen_fillers;
 use crate::dashboard::Protocol;
 
 /// A download client the host reads: which service it is, the protocol its transfers
@@ -75,7 +74,9 @@ impl DownloadTarget {
 }
 
 /// Every service on this machine as a read from the host reaches it: the stack's, and
-/// each installed plugin's where the record of what is installed reads.
+/// each installed plugin's where the record of what is installed reads, less every service
+/// held back until it is given what it needs, which is asked over no contract while it
+/// waits.
 ///
 /// A record that will not read narrows the answer to the stack's own services rather
 /// than failing the read: what these reads report is made from what could be read, and
@@ -83,13 +84,8 @@ impl DownloadTarget {
 pub(crate) fn host_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path>) -> Fillers {
     let register =
         crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-    Fillers::of(
-        manifest,
-        register.installed(),
-        &chosen_fillers(ctx),
-        project,
-    )
-    .numbered(super::ordinals(ctx))
+    let (manifest, installed) = crate::seed::run::offered(ctx, manifest, register.installed());
+    crate::seed::run::filled(ctx, &manifest, &installed, project)
 }
 
 /// The download clients among `fillers`, in the order they are declared, each asked over
