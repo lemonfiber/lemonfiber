@@ -257,3 +257,18 @@ fn a_host_two_services_stand_in_for_on_one_port_is_refused_only_where_they_diffe
         ]
     );
 }
+
+#[test]
+fn one_host_stood_in_for_on_two_ports_over_tls_on_one_and_in_the_clear_on_the_other_is_held() {
+    let apart = [
+        standing("plex", "plex.tv", ENCRYPTED),
+        standing("plex-adapter", "plex.tv", PLAIN),
+    ];
+    assert!(
+        apart.iter().all(Option::is_some),
+        "the fixtures read as stand-ins"
+    );
+    let apart: Vec<Stood> = apart.into_iter().flatten().collect();
+
+    assert!(unshared(&apart).is_empty(), "{:?}", unshared(&apart));
+}

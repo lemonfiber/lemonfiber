@@ -324,3 +324,40 @@ fn a_host_two_services_name_on_one_port_is_answered_once_and_other_ports_apart()
         ]
     );
 }
+
+#[test]
+fn one_host_reached_on_two_ports_is_stood_in_for_on_each_apart() {
+    let stood = |service: &str, file: &str| {
+        lemonfiber_plugin::standing_in::read(file.as_bytes())
+            .ok()
+            .map(|stand_in| crate::plugin::standing_in::Stood {
+                service: service.to_owned(),
+                host: "plex.tv".to_owned(),
+                stand_in,
+                trusts: None,
+            })
+    };
+    let named = [stood("plex", SKYHOOK), stood("plex-adapter", PLAIN)];
+    assert!(named.iter().all(Option::is_some), "the fixtures read");
+    let named: Vec<_> = named.into_iter().flatten().collect();
+    let mine: Vec<_> = named.iter().collect();
+
+    let ports: Vec<(u16, Vec<(&str, bool)>)> = super::by_port(&mine)
+        .into_iter()
+        .map(|(port, sharing)| {
+            let hosts = sharing
+                .iter()
+                .map(|one| (one.service.as_str(), one.stand_in.tls))
+                .collect();
+            (port, hosts)
+        })
+        .collect();
+
+    assert_eq!(
+        ports,
+        [
+            (80, vec![("plex-adapter", false)]),
+            (443, vec![("plex", true)])
+        ]
+    );
+}

@@ -49,16 +49,19 @@ impl Reached {
             .iter()
             .filter(|one| services.contains(&one.service.as_str()))
             .collect();
-        let encrypted: Vec<&str> = mine
+        let encrypted: Vec<String> = mine
             .iter()
             .filter(|one| one.stand_in.tls)
-            .map(|one| one.host.as_str())
+            .map(|one| one.host.to_ascii_lowercase())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
             .collect();
         let mut reached = Self::default();
         let made = if encrypted.is_empty() {
             None
         } else {
-            let made = stood_in::made(&encrypted).map_err(unmade)?;
+            let named: Vec<&str> = encrypted.iter().map(String::as_str).collect();
+            let made = stood_in::made(&named).map_err(unmade)?;
             let held = Throwaway::of(None, recorder.random)?;
             held.hold(AUTHORITY, &made.authority)?;
             held.readable(AUTHORITY)?;
