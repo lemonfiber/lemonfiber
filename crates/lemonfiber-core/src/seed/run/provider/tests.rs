@@ -375,7 +375,8 @@ async fn a_client_asked_over_its_contract_is_set_and_read_back_as_wired() {
             Answer::reply(200, json(&accounts)),
         ),
     ]);
-    let mut ctx = a_stack("asked").with_http(Arc::clone(&http));
+    let transport: Arc<Fake> = Arc::clone(&http);
+    let mut ctx = a_stack("asked").with_http(transport);
     ctx.seams.engine = Arc::new(usenet::running());
     holding_the_login(&ctx);
     usenet::moved_in(&ctx);
