@@ -1,9 +1,8 @@
 use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    CuratorId,
-    AppKeys, Catalogued, Clearing, CustomFormats, Deletion, IdentitySource, MediaServer, Profiled,
-    Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
+    AppKeys, Catalogued, Clearing, CuratorId, CustomFormats, Deletion, IdentitySource, MediaServer,
+    Profiled, Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
     TargetFiling, Watched,
 };
 
@@ -233,7 +232,7 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         episode: None,
     };
     let flag = SubtitleFlag {
-        item,
+        item: item.clone(),
         placement: SubtitlePlacement {
             language: "en".to_owned(),
             provider: subtitles::FREE_PROVIDER.to_owned(),
@@ -275,7 +274,7 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         WatchingNothing.flag(&flag).await,
         Ok(SubtitleFlagged::Unreplaced { why }) if why == subtitles::NOTHING_PLACED
     ));
-    assert!(WatchingNothing.forget(item.clone()).await.is_ok());
+    assert!(WatchingNothing.forget(item).await.is_ok());
 }
 
 #[tokio::test]
