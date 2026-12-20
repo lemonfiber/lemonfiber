@@ -43,6 +43,10 @@ pub struct Substitution {
     /// Each secret of its plugin it waits for that only the operator holds, by its id
     /// among the plugin's secrets, with the value entered for it.
     pub secrets: Vec<(String, String)>,
+    /// Whether the plugin it stands in for is installed before it where the stack's own
+    /// forms did not install it: not where that plugin would only wait for what nobody
+    /// gives it.
+    pub after_what_it_stands_in_for: bool,
 }
 
 impl std::fmt::Debug for Substitution {
@@ -62,6 +66,10 @@ impl std::fmt::Debug for Substitution {
             .field("tree", &self.tree)
             .field("configured", &self.configured)
             .field("secrets", &withheld(&self.secrets))
+            .field(
+                "after_what_it_stands_in_for",
+                &self.after_what_it_stands_in_for,
+            )
             .finish()
     }
 }
@@ -83,8 +91,9 @@ impl Substitution {
             .collect()
     }
 
-    /// Set each of [`Self::configured`], install the plugin it stands in for and then it,
-    /// each where the stack's own forms did not, choose it for its capability and each of
+    /// Set each of [`Self::configured`], install the plugin it stands in for where
+    /// [`Self::after_what_it_stands_in_for`] says and then it, each where the stack's own
+    /// forms did not, choose it for its capability and each of
     /// [`Self::also`], give it its settings and enter each of [`Self::secrets`], each step
     /// held to succeeding.
     ///
@@ -103,10 +112,10 @@ impl Substitution {
             .tree
             .as_ref()
             .map_or_else(|| self.plugin.clone(), |tree| tree.display().to_string());
-        for (plugin, source) in [
-            (&self.stands_in_for, &self.stands_in_for),
-            (&self.plugin, &from),
-        ] {
+        let before = self
+            .after_what_it_stands_in_for
+            .then_some((&self.stands_in_for, &self.stands_in_for));
+        for (plugin, source) in before.into_iter().chain([(&self.plugin, &from)]) {
             if !installed.contains(plugin) {
                 held(
                     &core.approved_installs(&["plugin", "install", source]),

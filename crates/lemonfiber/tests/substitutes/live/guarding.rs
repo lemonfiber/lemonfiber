@@ -1,6 +1,7 @@
 //! An egress guard standing in, run live. A WireGuard peer is started on this machine
 //! before the stack, minting the key it knows the guard by. Once the stack is first seeded
-//! the VPN is turned on and the guard put in the place of the bundle's, given its address
+//! the VPN is turned on and the guard put in the place of the bundle's, which a stack set up
+//! declining the VPN never installed and is not installed first, given its address
 //! in the tunnel, the peer's key, where it dials the peer and the resolver it asks, and the
 //! key minted for it entered as the operator enters it. A household's request is carried
 //! to the torrent client behind it, and the guard is held to what it promises: the core
@@ -378,6 +379,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
             .iter()
             .map(|secret| (secret.clone(), peer.minted.clone()))
             .collect(),
+        after_what_it_stands_in_for: false,
         ..substitution.clone()
     };
     let substitutions = std::slice::from_ref(&substitution);

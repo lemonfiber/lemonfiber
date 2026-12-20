@@ -175,6 +175,7 @@ impl Substitute {
                 .flatten(),
             configured: Vec::new(),
             secrets: Vec::new(),
+            after_what_it_stands_in_for: true,
         }
     }
 }

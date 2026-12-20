@@ -86,7 +86,8 @@
 # An egress guard standing in is run live as a download client standing in is, through the
 # torrent client behind it. A WireGuard peer is started on the job's machine first, minting
 # the key it knows the guard by. Once the stack is first seeded the VPN is turned on and the
-# guard put in the place of the bundle's, given its address in the tunnel, the peer's key,
+# guard put in the place of the bundle's, which a stack set up declining the VPN never
+# installed and is not installed first, given its address in the tunnel, the peer's key,
 # the peer's address and port and the resolver it asks, and the minted key entered. Once the
 # grab reaches the client, the core reads the guard's tunnel up, the client runs in the
 # guard's network namespace, what it sends to the machine's own address arrives through the

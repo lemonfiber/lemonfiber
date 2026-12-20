@@ -149,6 +149,17 @@ pub struct Placed {
 }
 
 impl Placed {
+    /// The egress guard it fronts, where it runs inside it.
+    #[must_use]
+    pub fn inside(&self) -> Option<&str> {
+        self.fields
+            .network
+            .as_ref()
+            .is_some_and(|network| network.fronted)
+            .then_some(self.fronts.as_deref())
+            .flatten()
+    }
+
     /// Every capability it asks for: each its record keeps, then each its container fields
     /// ask that none of those already asks.
     #[must_use]
