@@ -7,7 +7,7 @@ use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
 use super::entry::{literal, Carried, Unit};
 use super::inputs::Inputs;
-use super::{Reading, UNEGRESSED};
+use super::{Project, Reading, UNEGRESSED};
 use crate::egress::Unegressed;
 use crate::ports::service::RouteOut;
 use crate::topology::{Placed, Topology};
@@ -33,6 +33,18 @@ struct Written {
     /// Its environment: the hosts it carries its service to, and the addresses of the
     /// engine's host it carries it to none of.
     handed: BTreeMap<String, Value>,
+}
+
+impl Project {
+    /// The id of the egress written beside each of `services` declaring egress.
+    #[must_use]
+    pub fn egresses_of(&self, services: &[String]) -> Vec<String> {
+        services
+            .iter()
+            .filter(|service| self.routes_out.contains_key(*service))
+            .map(|service| crate::egress::of(service))
+            .collect()
+    }
 }
 
 impl<'a> Egressing<'a> {
