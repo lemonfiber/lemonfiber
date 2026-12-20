@@ -271,3 +271,68 @@ async fn nothing_is_lent_where_no_key_can_be_made_for_it() {
     );
     assert!(serves.asked().is_empty());
 }
+
+/// Sonarr's plugin as the bundle pins it, with its curator standing in for a mirror it
+/// reaches and its adapter told the mirror's address in `MIRROR_URL` while it is recorded,
+/// and that adapter.
+fn told() -> Option<(crate::plugin::Installed, crate::plugin::Placed)> {
+    let copy = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == TELEVISION.plugin)?
+        .copy
+        .replacen(
+            "[[service]]\nid          = \"sonarr\"\n",
+            "[[service]]\nid          = \"sonarr\"\nstand_ins   = { \"mirror.sonarr.tv\" = \"mirror.json\" }\n",
+            1,
+        )
+        .replacen(
+            "fronts      = \"sonarr\"\n",
+            "fronts      = \"sonarr\"\nstand_in_env = { MIRROR_URL = \"mirror.sonarr.tv\" }\n",
+            1,
+        );
+    let manifest = lemonfiber_plugin::Manifest::from_toml(&copy).ok()?;
+    let (bundled, _) = sonarr();
+    let mut installed = crate::plugin::Installed::of(&manifest);
+    installed.manifest = bundled.manifest;
+    installed.tree = bundled.tree;
+    let adapter = installed
+        .services
+        .iter()
+        .find(|placed| placed.service == TELEVISION.adapter)
+        .cloned()?;
+    Some((installed, adapter))
+}
+
+#[tokio::test]
+async fn a_lent_adapter_is_told_no_stand_in_s_address_its_manifest_names() {
+    let serves = Arc::new(Serves::on(PUBLISHED));
+    let ready = Fake::by_path(vec![(
+        "/lemonfiber/adapter/v1/ready",
+        Answer::reply(200, "true"),
+    )]);
+    let ctx = lending("told", &serves, ready);
+    let told = told();
+    assert!(
+        told.is_some(),
+        "the bundle's Sonarr reads with what it is told"
+    );
+    let Some((installed, adapter)) = told else {
+        return;
+    };
+    assert_eq!(Some(&adapter), Some(&sonarr().1));
+
+    let lent = lent(&ctx, &borrowing(&installed, &adapter)).await;
+
+    assert!(lent.is_ok(), "{:?}", lent.as_ref().err());
+    let asked = serves.asked();
+    assert_eq!(asked.len(), 1);
+    assert!(
+        asked
+            .iter()
+            .all(|served| !served.env.iter().any(|one| one.starts_with("MIRROR_URL="))),
+        "{asked:?}"
+    );
+    if let Ok(lent) = lent {
+        lent.returned(&ctx).await;
+    }
+}
