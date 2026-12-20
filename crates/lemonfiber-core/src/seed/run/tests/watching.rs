@@ -54,7 +54,7 @@ fn watching(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
 }
 
 /// The carried stack watched as `fillers` settle it, nothing installed.
-fn carried_over(fillers: Fillers) -> crate::seed::run::Watched {
+fn carried_over(fillers: crate::wiring::Fillers) -> crate::seed::run::Watched {
     crate::seed::run::Watched {
         services: carried(),
         installed: Vec::new(),
