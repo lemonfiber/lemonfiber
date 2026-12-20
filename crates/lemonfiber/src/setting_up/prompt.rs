@@ -65,7 +65,7 @@ pub trait Prompt {
 }
 
 /// A Usenet provider login as the operator enters it, before it is proven.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ProviderEntry {
     /// The provider's hostname.
     pub host: String,
@@ -77,6 +77,18 @@ pub struct ProviderEntry {
     pub pass: String,
     /// Whether to connect over TLS.
     pub tls: bool,
+}
+
+impl std::fmt::Debug for ProviderEntry {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ProviderEntry")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("tls", &self.tls)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What the operator does about a credential that was refused.

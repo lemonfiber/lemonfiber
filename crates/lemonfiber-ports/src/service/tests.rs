@@ -293,3 +293,115 @@ fn a_candidate_answered_without_approximate_is_held_as_itself_and_written_withou
         .and_then(serde_json::to_value)
         .is_ok_and(|written| written.get("approximate") == Some(&derived)));
 }
+
+#[test]
+fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
+    use super::{
+        Aggregator, AggregatorAt, Cookie, Endpoint, FulfilmentTarget, MediaServerLink, Profiled,
+        QualityProfile, RegisteredTarget, Watched,
+    };
+    use crate::media::preset::Preset;
+    use crate::media::Kind;
+
+    let at = || Endpoint {
+        host: "radarr".to_owned(),
+        port: 7878,
+        base: String::new(),
+    };
+    let key = || "key-secret".to_owned();
+    let rendered = [
+        format!(
+            "{:?}",
+            Application {
+                name: "Sonarr".to_owned(),
+                kind: ApplicationKind::Tv,
+                indexer_url: "http://prowlarr:9696".to_owned(),
+                base_url: "http://sonarr:8989".to_owned(),
+                api_key: key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            Watched {
+                which: Kind::Movies,
+                host: "radarr".to_owned(),
+                port: 7878,
+                api_key: key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            MediaServerLink {
+                at: at(),
+                key: key()
+            }
+        ),
+        format!(
+            "{:?}",
+            Profiled {
+                which: Kind::Movies,
+                host: "radarr".to_owned(),
+                port: 7878,
+                api_key: key(),
+                preset: Preset::Balanced,
+            }
+        ),
+        format!(
+            "{:?}",
+            FulfilmentTarget {
+                name: "Radarr".to_owned(),
+                at: at(),
+                moved_from: None,
+                key: key(),
+                kind: Kind::Movies,
+                profile: QualityProfile {
+                    id: 1,
+                    name: "Any".to_owned(),
+                },
+                folder: "/media/movies".to_owned(),
+            }
+        ),
+        format!(
+            "{:?}",
+            RegisteredTarget {
+                id: "3".to_owned(),
+                at: at(),
+                key: key(),
+                kind: Kind::Movies,
+            }
+        ),
+        format!(
+            "{:?}",
+            Aggregator {
+                name: "Prowlarr".to_owned(),
+                url: "http://prowlarr:9696".to_owned(),
+                key: key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            AggregatorAt {
+                name: "Prowlarr".to_owned(),
+                url: "http://prowlarr:9696".to_owned(),
+                protocol: Protocol("torznab".to_owned()),
+                key: key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            Cookie {
+                name: "cf_clearance".to_owned(),
+                value: "cookie-secret".to_owned(),
+                domain: "tracker.example".to_owned(),
+            }
+        ),
+    ];
+    assert!(
+        rendered.iter().all(|one| !one.contains("secret")),
+        "{rendered:?}"
+    );
+    assert!(
+        rendered.iter().all(|one| one.contains("..")),
+        "{rendered:?}"
+    );
+}

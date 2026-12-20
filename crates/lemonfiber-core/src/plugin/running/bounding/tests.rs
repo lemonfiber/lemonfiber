@@ -242,3 +242,15 @@ fn a_hold_only_grows_stronger_when_a_value_is_captured_again() {
         .withheld("bought", "v", "komga", false)
         .is_some_and(|why| why.contains("traded for the credential lemonfiber holds for sonarr")));
 }
+
+/// What a run's bounds are debugged as names no credential they hold.
+#[test]
+fn the_credentials_held_never_reach_what_is_debugged() {
+    let recipe = recipe();
+    let credentials = [("sonarr".to_owned(), "credential-secret".to_owned())];
+    let said = format!("{:?}", Bounds::of(&recipe, &[], &credentials));
+    assert!(
+        said.contains("sonarr") && !said.contains("secret"),
+        "{said}"
+    );
+}

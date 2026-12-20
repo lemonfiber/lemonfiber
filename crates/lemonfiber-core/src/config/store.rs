@@ -197,12 +197,10 @@ pub(crate) fn write(path: &Path, text: &str) -> Result<(), Failure> {
     write_bytes(path, text.as_bytes())
 }
 
-/// Write `bytes` whole at `path`, owner-only, as [`write`] writes text.
-///
-/// The directory it lands in is then flushed, so the rename survives a power cut and not
-/// only the bytes it moved. A flush that fails is not the write's failure: the record is
-/// in place and reads back whole, and reporting it as unsaved would send an operator to
-/// repeat a change that was made.
+/// Write `bytes` whole at `path`, owner-only, as [`write`] writes text: staged beside it
+/// and moved into place by [`fs::write_owner_only`], so every record here, read back as
+/// the only copy of what it holds, is the old one or the new one and never a part of
+/// either.
 ///
 /// # Errors
 ///
@@ -216,70 +214,10 @@ pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     if let Err(err) = fs::private_directory(parent, true) {
         return Err(unwritable(path, &err));
     }
-    if let Err(err) = write_owner_only(path, bytes) {
+    if let Err(err) = fs::write_owner_only(path, bytes) {
         return Err(unwritable(path, &err));
     }
-    let _ = fs::sync_directory(parent);
     Ok(())
-}
-
-/// Write `text` whole beside `path` and move it into place, or leave `path` as it was.
-///
-/// Never written in place. Every record here is read back as the only copy of what
-/// it holds — the settings, the journal, the credential, the register of plugins —
-/// and a file truncated and then refused the rest of its bytes by a full disk or a
-/// stop part-way is that record gone. So the text goes to a staging file beside the
-/// file, is flushed to the disk, and only then renamed over the file, which the
-/// filesystem does in one step: a reader sees the old record or the new one and
-/// never a part of either. A write that fails removes its staging file and leaves the
-/// record untouched, which is what the refusal says happened.
-///
-/// Some of these records sit in a directory a container can write, so nothing here goes
-/// through a name somebody else could have put something at. Whatever is at the staging
-/// name is unlinked first, which removes a link rather than following it, and the staging
-/// file is then created new, which the kernel refuses through a link or over anything
-/// already there. It is made owner-only through its own handle rather than by its name,
-/// so a secret is never even briefly world-readable and no mode change lands on whatever
-/// a name points at. The rename replaces what was at `path` rather than writing through
-/// it, so a link there is replaced by the record rather than followed to wherever it
-/// pointed.
-///
-/// The staging name is the record's own with `.writing` after it. A container that can
-/// write the directory can therefore make its own record's write fail, by keeping
-/// something at that name that will not be unlinked or by putting a link back between the
-/// unlink and the create; and nothing outside the directory is ever followed, emptied or
-/// changed.
-fn write_owner_only(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
-    let (staging, mut file) = staged(path)?;
-    let moved = file
-        .write_all(bytes)
-        .and_then(|()| fs::set_mode(&file, fs::OWNER_FILE))
-        .and_then(|()| file.sync_all())
-        .and_then(|()| std::fs::rename(&staging, path));
-    if moved.is_err() {
-        let _ = std::fs::remove_file(&staging);
-    }
-    moved
-}
-
-/// The staging file beside `path`: its name cleared of whatever was there, and a file
-/// created new under it.
-///
-/// Beside the record rather than in a temporary directory, because a rename is one step
-/// only within one filesystem.
-fn staged(path: &Path) -> std::io::Result<(PathBuf, std::fs::File)> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".writing");
-    let staging = path.with_file_name(name);
-    let _ = std::fs::remove_file(&staging);
-    created(&staging).map(|file| (staging, file))
-}
-
-/// A file made new at `path`, owner-only from the moment it exists where the platform
-/// tracks a file mode.
-fn created(path: &Path) -> std::io::Result<std::fs::File> {
-    fs::owner_only(std::fs::OpenOptions::new().write(true).create_new(true)).open(path)
 }
 
 /// The failure for a location that would not take what was written to it.

@@ -529,36 +529,6 @@ fn the_refusal_names_the_version_that_wrote_it_and_the_one_refusing() {
     let _ = std::fs::remove_dir_all(path.parent().unwrap_or(Path::new("/")));
 }
 
-/// A record is replaced whole and never written in place.
-///
-/// Asked through a handle opened on the record before the write: a record truncated
-/// and rewritten in place would show that handle the new bytes or none, and one
-/// moved into place leaves it the record it opened. A stop part-way through the
-/// write is the case this stands in for — whatever a reader holds is a whole record.
-#[cfg(unix)]
-#[test]
-fn a_record_is_replaced_whole_and_never_written_in_place() {
-    use std::io::Read as _;
-
-    let path = scratch("replaced");
-    assert!(crate::config::store::write(&path, "before\n").is_ok());
-    let held = std::fs::File::open(&*path);
-    assert!(held.is_ok(), "the record opens: {held:?}");
-
-    assert!(crate::config::store::write(&path, "after\n").is_ok());
-
-    let mut seen = String::new();
-    let read = held.and_then(|mut file| file.read_to_string(&mut seen));
-    assert!(read.is_ok(), "{read:?}");
-    assert_eq!(seen, "before\n", "what a reader held was left whole");
-    assert_eq!(
-        std::fs::read_to_string(&*path).ok().as_deref(),
-        Some("after\n")
-    );
-    let staging = path.with_file_name(".env.writing");
-    assert!(!staging.exists(), "nothing is left beside it");
-}
-
 /// A write that cannot be moved into place leaves what was there, and nothing beside it.
 #[test]
 fn a_write_that_cannot_be_moved_into_place_leaves_no_staging_file() {
@@ -579,92 +549,6 @@ fn a_write_that_cannot_be_moved_into_place_leaves_no_staging_file() {
     assert!(
         !path.with_file_name(".env.writing").exists(),
         "and the staging file went with the failure"
-    );
-}
-
-/// A link planted at the staging name is never written through, so a container that can
-/// write the directory cannot have a record's bytes or its owner-only mode land on a
-/// file of the operator's.
-#[cfg(unix)]
-#[test]
-fn a_link_planted_at_the_staging_name_is_never_followed() {
-    use std::os::unix::fs::PermissionsExt as _;
-
-    let path = scratch("planted");
-    assert!(std::fs::create_dir_all(path.parent().unwrap_or(&path)).is_ok());
-    let operator = path.with_file_name("operator.env");
-    assert!(std::fs::write(&operator, "SECRET=kept\n").is_ok());
-    assert!(std::fs::set_permissions(&operator, std::fs::Permissions::from_mode(0o644)).is_ok());
-    let planted = path.with_file_name(".env.writing");
-    assert!(std::os::unix::fs::symlink(&operator, &planted).is_ok());
-
-    assert!(crate::config::store::write(&path, "minted\n").is_ok());
-
-    assert_eq!(
-        std::fs::read_to_string(&operator).ok().as_deref(),
-        Some("SECRET=kept\n")
-    );
-    let mode = std::fs::metadata(&operator).map(|meta| meta.permissions().mode() & 0o777);
-    assert_eq!(mode.ok(), Some(0o644), "the operator's file kept its mode");
-    assert_eq!(
-        std::fs::read_to_string(&*path).ok().as_deref(),
-        Some("minted\n")
-    );
-}
-
-/// A link where a record goes is replaced by the record rather than written through.
-#[cfg(unix)]
-#[test]
-fn a_link_where_a_record_goes_is_replaced_rather_than_followed() {
-    let path = scratch("linked");
-    let elsewhere = path.with_file_name("elsewhere");
-    assert!(crate::config::store::write(&elsewhere, "theirs\n").is_ok());
-    assert!(std::os::unix::fs::symlink(&elsewhere, &*path).is_ok());
-
-    assert!(crate::config::store::write(&path, "ours\n").is_ok());
-
-    assert_eq!(
-        std::fs::read_to_string(&elsewhere).ok().as_deref(),
-        Some("theirs\n"),
-        "what the link pointed at is untouched"
-    );
-    assert!(
-        std::fs::symlink_metadata(&*path).is_ok_and(|meta| meta.is_file()),
-        "the record is a file of its own"
-    );
-    assert_eq!(
-        std::fs::read_to_string(&*path).ok().as_deref(),
-        Some("ours\n")
-    );
-}
-
-/// A link put back at the staging name after it was cleared is not created through: the
-/// create is refused, so the write is, and the file the link points at is untouched.
-///
-/// Asked of the create directly, because the moment between the clearing and the create
-/// cannot be staged from outside.
-#[cfg(unix)]
-#[test]
-fn a_link_at_the_staging_name_is_never_created_through() {
-    let path = scratch("relinked");
-    assert!(std::fs::create_dir_all(path.parent().unwrap_or(&path)).is_ok());
-    let operator = path.with_file_name("operator.env");
-    assert!(std::fs::write(&operator, "SECRET=kept\n").is_ok());
-    let staging = path.with_file_name(".env.writing");
-    assert!(std::os::unix::fs::symlink(&operator, &staging).is_ok());
-    let dangling = path.with_file_name(".gone.writing");
-    let nowhere = path.with_file_name("made-by-a-link");
-    assert!(std::os::unix::fs::symlink(&nowhere, &dangling).is_ok());
-
-    assert!(super::created(&staging).is_err());
-    assert!(super::created(&dangling).is_err());
-    assert_eq!(
-        std::fs::read_to_string(&operator).ok().as_deref(),
-        Some("SECRET=kept\n")
-    );
-    assert!(
-        !nowhere.exists(),
-        "a dangling link made nothing where it pointed"
     );
 }
 

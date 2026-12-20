@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::providing::{held_at, Provided};
 
-use super::{clients, described, login, matches, propagated, same, set, tag, unset, Reached, Set};
+use super::{clients, described, login, propagated, same, set, tag, unset, Reached, Set};
 use crate::app::{Ctx, Setting};
 use crate::config::{env::EnvFile, provider_login_from_env, store, Settings, PROVIDER_PASS_KEY};
 use crate::credential::Reach;
@@ -204,13 +204,6 @@ fn an_account_is_described_by_where_it_is_and_never_as_whom() {
         "news.provider.test:563 over TLS"
     );
     assert_eq!(described(&plain), "news.provider.test:119 without TLS");
-}
-
-#[test]
-fn tags_match_only_when_every_character_does() {
-    assert!(matches("abcd", "abcd"));
-    assert!(!matches("abcd", "abce"));
-    assert!(!matches("abcd", "abc"));
 }
 
 /// A context over an env file of its own holding a whole login, the password in the secret

@@ -13,9 +13,7 @@ use async_trait::async_trait;
 ///
 /// The host is a name on the stack's own network rather than an address: the finder
 /// is a container beside them, so `127.0.0.1` there is the finder itself.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Watched {
     /// What it files, selecting the settings it is filed under. Only video carries
@@ -27,6 +25,17 @@ pub struct Watched {
     pub port: u16,
     /// The curator's own key, which is what lets the finder read what it has.
     pub api_key: String,
+}
+
+impl std::fmt::Debug for Watched {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Watched")
+            .field("which", &self.which)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a subtitle finder already holds for one curator.

@@ -537,3 +537,26 @@ async fn a_directory_that_cannot_be_made_is_said_in_the_platforms_words() {
     assert!(refused.is_err_and(|fault| fault.message.contains("was not made")));
     assert!(long.is_err_and(|fault| fault.message.contains("was not made")));
 }
+
+/// A record is replaced whole rather than truncated and written in place, so a stop
+/// part-way through leaves the old record or the new one: a handle opened before the
+/// write still reads the old bytes, and nothing is left beside it.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_record_is_replaced_whole_and_never_written_in_place() {
+    use std::io::Read as _;
+    let dir = scratch();
+    let record = dir.join("state").join("record.json");
+    Disk.write(&record, "before").await;
+    let held = std::fs::File::open(&record);
+
+    Disk.write(&record, "after").await;
+
+    let mut seen = String::new();
+    let read = held.and_then(|mut file| file.read_to_string(&mut seen));
+    assert!(read.is_ok(), "{read:?}");
+    assert_eq!(seen, "before");
+    assert_eq!(Disk.read(&record).await.as_deref(), Some("after"));
+    assert!(!dir.join("state").join("record.json.writing").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -68,7 +68,7 @@ pub(super) fn vouches(
     crate::settings::secrets_at(ctx)
         .and_then(|path| crate::settings::Secrets::at(&path).ok())
         .and_then(|secrets| secrets.signed(PURPOSE, &message(member, kind, id, at)))
-        .is_some_and(|expected| crate::keys::same(&expected, signed))
+        .is_some_and(|expected| crate::ports::digest::same(&expected, signed))
 }
 
 /// What `first` looked up comes to: what it found, or where it found nothing and the title

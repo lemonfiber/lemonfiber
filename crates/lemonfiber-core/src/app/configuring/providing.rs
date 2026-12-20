@@ -210,17 +210,6 @@ pub(crate) fn tag(ctx: &Ctx, login: &ProviderLogin, minting: bool) -> Option<Str
     }
 }
 
-/// Whether two tags are the same, compared in time that does not depend on where they
-/// first differ.
-pub(crate) fn matches(kept: &str, now: &str) -> bool {
-    kept.len() == now.len()
-        && kept
-            .bytes()
-            .zip(now.bytes())
-            .fold(0_u8, |differs, (one, other)| differs | (one ^ other))
-            == 0
-}
-
 /// What a client's plugin owes before it can be handed the login.
 pub(crate) fn unsupported(name: &str, detail: &str) -> String {
     format!(

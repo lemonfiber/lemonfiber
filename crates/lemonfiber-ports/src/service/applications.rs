@@ -46,9 +46,7 @@ impl ApplicationKind {
 
 /// A media-filing curator, as an indexer manager needs to be told about it so it syncs that
 /// curator its indexers.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Application {
     /// The name the operator will see in the indexer manager's own interface.
@@ -63,6 +61,18 @@ pub struct Application {
     /// The curator's own API key, which is what lets the indexer manager write indexers into
     /// it.
     pub api_key: String,
+}
+
+impl std::fmt::Debug for Application {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Application")
+            .field("name", &self.name)
+            .field("kind", &self.kind)
+            .field("indexer_url", &self.indexer_url)
+            .field("base_url", &self.base_url)
+            .finish_non_exhaustive()
+    }
 }
 
 /// An application the indexer manager already holds, with the identifier it gave it.

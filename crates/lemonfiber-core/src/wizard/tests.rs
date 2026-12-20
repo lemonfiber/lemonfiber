@@ -62,3 +62,33 @@ mod recovering;
 mod walking;
 
 mod answering;
+
+#[test]
+fn an_answered_indexer_and_provider_are_debugged_without_their_secrets() {
+    let said = [
+        format!(
+            "{:?}",
+            super::Indexer {
+                url: "http://prowlarr:9696/1/api".to_owned(),
+                key: "key-secret".to_owned(),
+                validated: true,
+            }
+        ),
+        format!(
+            "{:?}",
+            super::Provider {
+                host: "news.example".to_owned(),
+                port: 563,
+                user: "ana".to_owned(),
+                pass: "pass-secret".to_owned(),
+                tls: true,
+                validated: true,
+            }
+        ),
+    ];
+    assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
+    assert!(
+        said[0].contains("prowlarr") && said[1].contains("ana"),
+        "{said:?}"
+    );
+}

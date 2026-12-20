@@ -102,20 +102,11 @@ impl Token {
 
     /// Whether the request carried this token.
     ///
-    /// The comparison looks at every byte whatever it finds, so how long it
-    /// takes says nothing about how much of a guess was right.
+    /// How long the comparison takes says nothing about how much of a guess was
+    /// right, nor whether it was as long as the token.
     #[must_use]
     pub fn carried_by(&self, offered: Option<&str>) -> bool {
-        let Some(offered) = offered else {
-            return false;
-        };
-        let (mine, theirs) = (self.0.as_bytes(), offered.as_bytes());
-        mine.len() == theirs.len()
-            && mine
-                .iter()
-                .zip(theirs)
-                .fold(0u8, |seen, (a, b)| seen | (a ^ b))
-                == 0
+        offered.is_some_and(|offered| lemonfiber_ports::digest::same(&self.0, offered))
     }
 }
 

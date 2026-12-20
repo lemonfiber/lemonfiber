@@ -8,6 +8,7 @@ use tokio::sync::Mutex;
 
 use crate::admission::Credential;
 use crate::instant::Instant;
+use crate::ports::digest::same;
 use crate::ports::random::Random;
 use crate::ports::service::Signed;
 
@@ -22,7 +23,7 @@ pub const LASTS: Duration = Duration::from_secs(12 * 60 * 60);
 /// The ending is carried rather than left for a client to work out, because a client
 /// that guessed would be a second opinion about who is admitted — and the two would
 /// disagree on the day somebody's clock is wrong.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Admitted {
     /// The secret this session is carried by, sent in the header the per-run token is.
     pub token: String,
@@ -43,6 +44,17 @@ pub struct Admitted {
     #[serde(skip)]
     #[schemars(skip)]
     pub wake: String,
+}
+
+impl std::fmt::Debug for Admitted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Admitted")
+            .field("until", &self.until)
+            .field("member", &self.member)
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What signing out came to.
@@ -145,7 +157,7 @@ impl Sessions {
         let mut held = self.held.lock().await;
         held.retain(|_, session| session.until > now);
         held.values()
-            .find(|session| session.wake == offered)
+            .find(|session| same(&session.wake, offered))
             .map(|session| session.who.clone())
     }
 

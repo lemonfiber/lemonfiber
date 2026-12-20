@@ -12,7 +12,7 @@ use std::path::PathBuf;
 /// This is also the command line's own declaration of them, flattened into the
 /// subcommand: one list of flags rather than a definition here and a copy there,
 /// which is a copy that only ever falls out of step in one direction.
-#[derive(Debug, Default, clap::Args)]
+#[derive(Default, clap::Args)]
 pub struct RawSetup {
     /// Report where setup stands and ask nothing. Takes precedence over the
     /// answers below, so a run that asks where it is never also answers.
@@ -79,4 +79,29 @@ pub struct RawSetup {
     /// one the host's `LANG` names where it is not given.
     #[arg(long, value_name = "TAG")]
     pub locale: Option<String>,
+}
+
+impl std::fmt::Debug for RawSetup {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RawSetup")
+            .field("status", &self.status)
+            .field("yes", &self.yes)
+            .field("protocols", &self.protocols)
+            .field("data_location", &self.data_location)
+            .field("indexer_url", &self.indexer_url)
+            .field("usenet_host", &self.usenet_host)
+            .field("usenet_port", &self.usenet_port)
+            .field("usenet_user", &self.usenet_user)
+            .field("usenet_tls", &self.usenet_tls)
+            .field("library", &self.library)
+            .field("service_user", &self.service_user)
+            .field("vpn", &self.vpn)
+            .field("vpn_settings", &self.vpn_settings)
+            .field("household", &self.household)
+            .field("notifications", &self.notifications)
+            .field("autostart", &self.autostart)
+            .field("locale", &self.locale)
+            .finish_non_exhaustive()
+    }
 }

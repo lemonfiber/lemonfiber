@@ -30,7 +30,7 @@ use crate::ports::nntp::{Endpoint, Nntp};
 
 /// A credential the operator supplies, to be proven against the live service it
 /// authenticates to.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Credential {
     /// A Torznab or Newznab indexer: the API base URL, and the key it takes.
     Indexer {
@@ -52,6 +52,30 @@ pub enum Credential {
         /// The account password.
         pass: String,
     },
+}
+
+impl std::fmt::Debug for Credential {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Indexer { url, .. } => formatter
+                .debug_struct("Indexer")
+                .field("url", url)
+                .finish_non_exhaustive(),
+            Self::Usenet {
+                host,
+                port,
+                secure,
+                user,
+                ..
+            } => formatter
+                .debug_struct("Usenet")
+                .field("host", host)
+                .field("port", port)
+                .field("secure", secure)
+                .field("user", user)
+                .finish_non_exhaustive(),
+        }
+    }
 }
 
 /// A pasted credential with the whitespace around it removed.

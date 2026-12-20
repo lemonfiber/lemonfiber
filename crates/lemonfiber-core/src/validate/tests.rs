@@ -522,3 +522,31 @@ async fn the_search_carries_the_key_and_keeps_an_existing_query_intact() {
         "an existing query is joined with & not a second ?"
     );
 }
+
+#[test]
+fn a_credential_to_prove_is_debugged_without_its_key_or_password() {
+    let said = [
+        format!(
+            "{:?}",
+            Credential::Indexer {
+                url: "http://prowlarr:9696/1/api".to_owned(),
+                key: "key-secret".to_owned(),
+            }
+        ),
+        format!(
+            "{:?}",
+            Credential::Usenet {
+                host: "news.example".to_owned(),
+                port: 563,
+                secure: true,
+                user: "ana".to_owned(),
+                pass: "pass-secret".to_owned(),
+            }
+        ),
+    ];
+    assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
+    assert!(
+        said[0].contains("prowlarr") && said[1].contains("ana"),
+        "{said:?}"
+    );
+}

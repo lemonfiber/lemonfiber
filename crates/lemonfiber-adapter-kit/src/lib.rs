@@ -273,18 +273,11 @@ fn offered(headers: &HeaderMap) -> &str {
         .unwrap_or_default()
 }
 
-/// Whether `offered` is the secret `mine`, compared in a time that does not depend on
-/// where the two differ, and never where `mine` is empty.
+/// Whether `offered` is the secret `mine`, compared in a time that depends on neither
+/// where the two differ nor whether their lengths match, and never where `mine` is empty.
 #[must_use]
 pub fn same_secret(mine: &str, offered: &str) -> bool {
-    let (mine, offered) = (mine.as_bytes(), offered.as_bytes());
-    !mine.is_empty()
-        && mine.len() == offered.len()
-        && mine
-            .iter()
-            .zip(offered)
-            .fold(0, |differs, (one, other)| differs | (one ^ other))
-            == 0
+    !mine.is_empty() && lemonfiber_ports::digest::same(mine, offered)
 }
 
 /// A request without the plugin's key.

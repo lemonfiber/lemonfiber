@@ -22,7 +22,7 @@ const KEPT_MOST: u64 = 16 * 1024;
 const OWNER_ONLY: u32 = 0o600;
 
 /// What a recounter keeps.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Kept {
     /// The core's address events are sent to.
@@ -38,6 +38,19 @@ pub(crate) struct Kept {
     /// The secret the upstream pushes at, where it pushes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secret: Option<String>,
+}
+
+impl std::fmt::Debug for Kept {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Kept")
+            .field("address", &self.address)
+            .field("pin", &self.pin)
+            .field("every", &self.every)
+            .field("hearing", &self.hearing)
+            .field("cursor", &self.cursor)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Kept {

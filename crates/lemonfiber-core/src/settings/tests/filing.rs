@@ -253,3 +253,17 @@ fn a_rehearsal_reads_a_plugins_captured_secret_as_filing_would_keep_it_and_files
     assert_eq!(line(&ctx).as_deref(), Some("s3cr$t"));
     assert!(!filed_marker(&ctx));
 }
+
+#[test]
+fn a_filing_plan_is_debugged_without_the_secrets_it_would_keep() {
+    let plan = crate::settings::filing::Plan {
+        settings: vec![("komga:port".to_owned(), "25600".to_owned())],
+        secrets: vec![(
+            "komga:api-key".to_owned(),
+            "key-secret".to_owned(),
+            crate::settings::Source::Operator,
+        )],
+    };
+    let said = format!("{plan:?}");
+    assert!(said.contains("25600") && !said.contains("secret"), "{said}");
+}
