@@ -23,6 +23,7 @@ pub mod pointing;
 pub mod refusing;
 mod schema;
 pub mod seeding;
+pub mod standing_in;
 pub mod varying;
 pub mod vocabulary;
 

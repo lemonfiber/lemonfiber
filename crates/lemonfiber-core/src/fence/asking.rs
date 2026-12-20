@@ -1,0 +1,203 @@
+//! What the fence image answers about the engine it runs on, each answer from one
+//! throwaway container of its own, removed once it ends.
+//!
+//! Whether the engine's containers can hold the rules a fence installs: `fence nftables`,
+//! run on no network, holding no capability but `NET_ADMIN`, with a read-only root
+//! filesystem and no mount. The addresses of the engine's host: `fence addresses`, run on
+//! the host's network with every capability dropped, a read-only root filesystem and no
+//! mount.
+
+use std::net::IpAddr;
+use std::time::Duration;
+
+use super::{GRANTED, HOLDS};
+use crate::plugin::program::MEBIBYTE;
+use crate::ports::program::{Bound, Ended, Joined, Program, Ran, Run};
+use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
+
+/// The argument the fence image answers its host's addresses under.
+pub(crate) const ASKED: &str = "addresses";
+
+/// The argument the fence image answers under whether the container it runs in can hold
+/// the rules a fence installs.
+pub(crate) const PROBED: &str = "nftables";
+
+/// The argument after [`PROBED`] asking whether it can hold them with a let-through, a
+/// carried port and its refusals reported.
+pub(crate) const REPORTING: &str = "reported";
+
+/// What the engine is asked when it is asked whether its containers hold the rules.
+const PROBING: &str = "whether its containers can hold nftables rules";
+
+/// The exit the fence image answers `fence nftables` with where the container it ran in
+/// could not hold the rules, having written why.
+const UNHELD: i64 = 1;
+
+/// How long the engine is given to run it.
+const WITHIN: Duration = Duration::from_secs(60);
+
+/// The most of what it writes that is read.
+const READ_AT_MOST: usize = 256 * 1024;
+
+/// The memory it is held to, in bytes.
+const MEMORY: i64 = 64 * MEBIBYTE;
+
+/// The engine the fence image is run on, and whether it pulls the image first.
+#[derive(Clone, Copy)]
+pub(crate) struct Engine<'a> {
+    /// Runs the image once.
+    pub(crate) program: &'a dyn Program,
+    /// Whether the engine pulls the image first, where this machine may reach a registry.
+    pub(crate) pull: bool,
+}
+
+/// What `image` answers, run as `fence addresses` on the host's network.
+///
+/// # Errors
+///
+/// Why the engine's host answered nothing that can be read.
+pub(crate) async fn asked(engine: Engine<'_>, image: &str) -> Result<Vec<IpAddr>, String> {
+    let said = answered(engine, image, ASKED, (Joined::Host, None), "its addresses").await?;
+    let held = super::kept(&said);
+    if held.is_empty() {
+        return Err("the engine's host answered no address that can be read".to_owned());
+    }
+    Ok(held)
+}
+
+/// Whether the engine's containers hold the rules a fence installs, as `image` answers,
+/// run as `fence nftables` followed by `reaching`, on no network holding no capability
+/// but `NET_ADMIN`.
+///
+/// # Errors
+///
+/// Why they were not shown to hold them.
+pub(crate) async fn probed(
+    engine: Engine<'_>,
+    image: &str,
+    reaching: &[&str],
+) -> Result<(), String> {
+    let args: Vec<&str> = std::iter::once(PROBED)
+        .chain(reaching.iter().copied())
+        .collect();
+    let ran = ran(
+        engine,
+        image,
+        &args,
+        (Joined::Nothing, None),
+        (&GRANTED, MEMORY),
+        PROBING,
+    )
+    .await?;
+    match ran.ended {
+        Ended::Exited(0) => {
+            let said = text(ran.stdout)?;
+            if super::holds(&said) {
+                return Ok(());
+            }
+            Err(format!(
+                "asked {PROBING}, the engine answered {:?} rather than {HOLDS:?}",
+                said.trim()
+            ))
+        }
+        Ended::Exited(UNHELD) => Err(format!(
+            "the engine's containers cannot hold the nftables rules a fence installs: {}",
+            text(ran.stdout)?.trim()
+        )),
+        ended => Err(unanswered(ended, PROBING)),
+    }
+}
+
+/// What the fence `image` writes, run once as `fence <command>` on `network` with `bound`
+/// mounted where it is given, every capability dropped and a read-only root filesystem,
+/// and removed once it ends.
+///
+/// # Errors
+///
+/// Why the engine's host, asked for `what`, answered nothing that can be read.
+pub(crate) async fn answered(
+    engine: Engine<'_>,
+    image: &str,
+    command: &str,
+    (network, bound): (Joined, Option<Bound>),
+    what: &str,
+) -> Result<String, String> {
+    let ran = ran(
+        engine,
+        image,
+        &[command],
+        (network, bound),
+        (&[], MEMORY),
+        what,
+    )
+    .await?;
+    match ran.ended {
+        Ended::Exited(0) => text(ran.stdout),
+        ended => Err(unanswered(ended, what)),
+    }
+}
+
+/// How the fence `image` ended and what it wrote, run once as `fence` with `args` on
+/// `network` with `bound` mounted where it is given, every capability dropped but
+/// `granted`, held to `memory` bytes with a read-only root filesystem, and removed once it
+/// ends.
+///
+/// # Errors
+///
+/// Why the engine, asked for `what`, was not asked or answered more than is read.
+pub(crate) async fn ran(
+    engine: Engine<'_>,
+    image: &str,
+    args: &[&str],
+    (network, bound): (Joined, Option<Bound>),
+    (granted, memory): (&[&str], i64),
+    what: &str,
+) -> Result<Ran, String> {
+    let run = Run {
+        image: image.to_owned(),
+        args: args.iter().map(|one| (*one).to_owned()).collect(),
+        env: Vec::new(),
+        user: None,
+        security_opt: SECURITY.map(str::to_owned).to_vec(),
+        cap_drop: DROPPED.map(str::to_owned).to_vec(),
+        cap_add: granted.iter().map(|one| (*one).to_owned()).collect(),
+        pids_limit: i64::from(PROCESSES),
+        read_only: true,
+        memory: Some(memory),
+        bound,
+        within: WITHIN,
+        read_at_most: READ_AT_MOST,
+        network,
+        pull: engine.pull,
+    };
+    let ran = engine
+        .program
+        .run(&run)
+        .await
+        .map_err(|unran| format!("the engine's host was not asked {what}: {unran}"))?;
+    if ran.stdout.len() >= READ_AT_MOST {
+        return Err(format!(
+            "the engine's host answered more than the {READ_AT_MOST} bytes read, so what \
+             follows them is not known"
+        ));
+    }
+    Ok(ran)
+}
+
+/// Why the engine, asked for `what`, answered nothing, as it `ended`.
+pub(crate) fn unanswered(ended: Ended, what: &str) -> String {
+    match ended {
+        Ended::Exited(status) => {
+            format!("asked {what}, the engine's host exited {status} rather than answering")
+        }
+        Ended::Overran => format!(
+            "asked {what}, the engine's host had not answered within {} seconds",
+            WITHIN.as_secs()
+        ),
+    }
+}
+
+/// `stdout` as text, or why it is not.
+fn text(stdout: Vec<u8>) -> Result<String, String> {
+    String::from_utf8(stdout).map_err(|_| "the engine's host answered what is not text".to_owned())
+}

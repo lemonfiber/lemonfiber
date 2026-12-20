@@ -8,7 +8,8 @@ use lemonfiber_manifest::container::{Shape, RENDER_DEVICE};
 use lemonfiber_manifest::Service;
 
 use super::super::Ctx;
-use super::fencing::{answered, kept};
+use super::fencing::{engine, kept};
+use crate::fence::asking::answered;
 use crate::fence::RENDER_HELD;
 use crate::plugin::Installed;
 use crate::ports::program::{Bound, Joined};
@@ -77,7 +78,7 @@ async fn asked(ctx: &Ctx, image: &str) -> Result<Option<u32>, String> {
         read_only: true,
     };
     let said = answered(
-        ctx,
+        engine(ctx),
         image,
         ASKED,
         (Joined::Nothing, Some(devices)),

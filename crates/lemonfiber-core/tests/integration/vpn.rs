@@ -12,10 +12,10 @@ use common::tunnel::*;
 
 use crate::common;
 use lemonfiber_core::config::{PortForward, Protocols, Supported};
-use lemonfiber_core::doctor::vpn::{VpnCheck, CLIENT_ISOLATED};
+use lemonfiber_core::doctor::vpn::{Guard, Up, VpnCheck, CLIENT_ISOLATED, TUNNEL_UP};
 use lemonfiber_core::doctor::{examine, Category, Check, Narrowing, Verdict};
-use lemonfiber_core::error::codes::vpn::LEAKING;
 use lemonfiber_core::error::codes::vpn::VPN_CONTAINER_DOWN;
+use lemonfiber_core::error::codes::vpn::{LEAKING, TUNNEL_DOWN};
 use lemonfiber_core::error::Severity;
 
 #[tokio::test]
@@ -652,4 +652,101 @@ async fn torrents_chosen_without_a_vpn_report_it_not_configured_and_check_no_tun
             Some(Verdict::Skipped { reason }) if reason.contains("no VPN is configured")
         ));
     }
+}
+
+/// The guard holding the stack's tunnel, as the stack names it.
+fn gluetun() -> Guard {
+    Guard {
+        id: "gluetun".to_owned(),
+        name: "Gluetun".to_owned(),
+    }
+}
+
+/// What the check says where the guard could not be asked, with nothing after it.
+const UNASKED: &str = "the egress guard could not be asked whether its tunnel is up: ";
+
+#[tokio::test]
+async fn a_guard_reporting_its_tunnel_down_is_the_whole_report_and_no_address_is_compared() {
+    let mut unreachable = Fake::new(contained());
+    unreachable.reachable = false;
+    for engine in [Fake::new(contained()), unreachable] {
+        let findings = asking(engine)
+            .up(Up::Down(gluetun()))
+            .disruptive()
+            .check()
+            .run()
+            .await;
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        let down = failure(&findings, TUNNEL_UP);
+        assert_eq!(
+            down.as_ref().map(|problem| problem.summary.as_str()),
+            Some("Gluetun reports its tunnel down")
+        );
+        assert_eq!(
+            down.as_ref().map(|problem| problem.code.as_str()),
+            Some(TUNNEL_DOWN.as_str())
+        );
+        assert_eq!(
+            finding(&findings, TUNNEL_UP).and_then(|one| one.service.as_deref()),
+            Some("gluetun")
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_guard_reporting_its_tunnel_up_adds_nothing_to_the_comparison() {
+    let said = asking(Fake::new(contained())).check().run().await;
+    assert!(finding(&said, TUNNEL_UP).is_none(), "{said:?}");
+    assert!(matches!(
+        verdict(&said, "vpn.egress-match"),
+        Some(Verdict::Pass { .. })
+    ));
+}
+
+#[tokio::test]
+async fn a_guard_that_cannot_be_asked_leaves_the_comparison_standing_and_says_so() {
+    let findings = asking(Fake::new(contained()))
+        .up(Up::Unasked("Gluetun did not answer".to_owned()))
+        .check()
+        .run()
+        .await;
+    assert!(matches!(
+        verdict(&findings, "vpn.egress-match"),
+        Some(Verdict::Pass { .. })
+    ));
+    assert_eq!(
+        unverified_reason(&findings, TUNNEL_UP),
+        Some(format!("{UNASKED}Gluetun did not answer"))
+    );
+}
+
+#[tokio::test]
+async fn a_guard_that_cannot_be_asked_is_said_beside_an_unreachable_engine_too() {
+    let mut engine = Fake::new(vec![]);
+    engine.reachable = false;
+    let findings = asking(engine)
+        .up(Up::Unasked("Gluetun did not answer".to_owned()))
+        .check()
+        .run()
+        .await;
+    assert!(matches!(
+        verdict(&findings, "vpn.tunnel"),
+        Some(Verdict::Unverified { .. })
+    ));
+    assert!(unverified_reason(&findings, TUNNEL_UP).is_some_and(|why| why.starts_with(UNASKED)));
+}
+
+#[tokio::test]
+async fn a_stopped_stack_says_it_is_stopped_and_that_the_guard_could_not_be_asked() {
+    let findings = asking(Fake::new(vec![]))
+        .up(Up::Unasked("Gluetun did not answer".to_owned()))
+        .check()
+        .run()
+        .await;
+    assert_eq!(findings.len(), 2, "{findings:?}");
+    assert!(matches!(
+        verdict(&findings, "vpn"),
+        Some(Verdict::Skipped { .. })
+    ));
+    assert!(unverified_reason(&findings, TUNNEL_UP).is_some_and(|why| why.starts_with(UNASKED)));
 }

@@ -1,7 +1,12 @@
 use lemonfiber::cli::SettingsCommand;
-use lemonfiber_core::app::{Command, Settling};
+use lemonfiber_core::app::{Command, Entered, Settling};
 
-pub(crate) fn settings(change: Option<SettingsCommand>) -> Command {
+/// What a settings command asks for, a secret's value read through `entered`, which is
+/// asked with the secret's name.
+pub(crate) fn settings(
+    change: Option<SettingsCommand>,
+    entered: &dyn Fn(&str) -> String,
+) -> Command {
     Command::Settings(match change {
         None => Settling::Read,
         Some(SettingsCommand::Set { values, offer }) => Settling::Set {
@@ -11,6 +16,10 @@ pub(crate) fn settings(change: Option<SettingsCommand>) -> Command {
         Some(SettingsCommand::Clear { settings, offer }) => Settling::Clear {
             settings,
             agreement: offer,
+        },
+        Some(SettingsCommand::Secret { secret }) => Settling::Secret {
+            value: Entered::new(entered(&secret)),
+            secret,
         },
     })
 }

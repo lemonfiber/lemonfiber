@@ -27,6 +27,19 @@ pub fn switch(plugin: &str, host: &str) -> String {
     format!("{PLUGIN}{plugin}{REACH}{host}")
 }
 
+/// What the setting refusing a plugin's reach, `name`, is for, where it is one.
+pub(crate) fn described(name: &str) -> Option<String> {
+    switched(name).map(|(plugin, host)| {
+        format!("Whether the plugin {plugin} may reach {host}, outside the stack.")
+    })
+}
+
+/// What each value a setting refusing a plugin's reach takes means.
+pub(crate) const CHOSEN: [(&str, &str); 2] = [
+    (CHOICES[0], "The plugin may reach the host."),
+    (CHOICES[1], "The plugin is refused the host."),
+];
+
 /// The plugin and the host a setting refusing a plugin's reach names, where `name` is one.
 #[must_use]
 pub(crate) fn switched(name: &str) -> Option<(&str, &str)> {

@@ -15,6 +15,16 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     lines.spaced("Held back until you give what they need to start:");
     for one in held {
         lines.put(format!("  {}", plain(&one.said())));
+        for (setting, description) in one.wants.iter().filter_map(|want| match want {
+            Wanted::Setting {
+                setting,
+                description: Some(description),
+                ..
+            } => Some((setting, description)),
+            _ => None,
+        }) {
+            lines.put(format!("    {setting}: {description}"));
+        }
     }
     if held
         .iter()
@@ -22,6 +32,13 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
         .any(|want| matches!(want, Wanted::Setting { .. }))
     {
         lines.put("Give a setting with lemonfiber settings set <setting>=<value>.");
+    }
+    if held
+        .iter()
+        .flat_map(|one| &one.wants)
+        .any(|want| matches!(want, Wanted::Secret { .. }))
+    {
+        lines.put("Give a secret with lemonfiber settings secret <secret>.");
     }
     lines
 }

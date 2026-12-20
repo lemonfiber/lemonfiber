@@ -49,6 +49,22 @@ impl Proving {
         }))
     }
 
+    /// The fence image's `fence nftables` answered `held` and its `fence addresses` with
+    /// one address of the engine's host, as an engine whose containers hold its rules
+    /// answers them, and every other run as no engine answers.
+    #[must_use]
+    pub fn fencing() -> Arc<Self> {
+        Self::commanded(
+            vec![
+                ("nftables", Self::exited(0, "held\n")),
+                ("addresses", Self::exited(0, "192.168.65.254\n")),
+            ],
+            Err(Unran::Unreachable {
+                reason: "no engine in a test".to_owned(),
+            }),
+        )
+    }
+
     /// Every run answered with `answer`.
     #[must_use]
     pub fn answering(answer: Result<Ran, Unran>) -> Arc<Self> {

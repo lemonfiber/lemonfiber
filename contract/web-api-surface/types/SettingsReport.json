@@ -6,6 +6,12 @@
       ],
       "required": false
     },
+    "entered": {
+      "type": [
+        "anyOf(null,ref:SecretEntered)"
+      ],
+      "required": false
+    },
     "guards": {
       "type": [
         "array[ref:StackMoveTaken]"

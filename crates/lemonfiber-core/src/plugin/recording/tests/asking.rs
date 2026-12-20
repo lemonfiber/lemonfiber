@@ -97,17 +97,17 @@ const PINNED: &str = "lscr.io/linuxserver/sonarr@sha256:dffc730adcb8b4f4342792fb
 const GUARDED: &str = "recordings/sonarr/library-curate-guarded.json";
 const WANTED: &str = "recordings/sonarr/library-curate-wanted.json";
 
-pub(super) fn source(name: &str, manifest: &str) -> Scratch {
+pub(in crate::plugin::recording) fn source(name: &str, manifest: &str) -> Scratch {
     let at = Scratch::new(name);
     let _ = std::fs::write(at.join("plugin.toml"), manifest);
     at
 }
 
-pub(super) fn sonarr() -> Serves {
+pub(in crate::plugin::recording) fn sonarr() -> Serves {
     Serves::on(49153)
 }
 
-pub(super) fn answering(wanted: &str) -> Arc<Fake> {
+pub(in crate::plugin::recording) fn answering(wanted: &str) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         ("/ping", vec![Answer::reply(200, "pong")]),
         (
@@ -121,8 +121,12 @@ pub(super) fn answering(wanted: &str) -> Arc<Fake> {
     ])
 }
 
-pub(super) async fn recorded(at: &Path, serving: &Serves, http: &Arc<Fake>) -> Option<Recorded> {
-    let program = Proving::unreachable();
+pub(in crate::plugin::recording) async fn recorded(
+    at: &Path,
+    serving: &Serves,
+    http: &Arc<Fake>,
+) -> Option<Recorded> {
+    let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(http) as Arc<dyn Http> };
     record(
         at,
@@ -134,6 +138,8 @@ pub(super) async fn recorded(at: &Path, serving: &Serves, http: &Arc<Fake>) -> O
             taking: &crate::plugin::Retaking::default(),
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await

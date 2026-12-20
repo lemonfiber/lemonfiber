@@ -11,6 +11,10 @@ pub struct SettingsReport {
     pub secrets: Vec<SecretRead>,
     /// The change asked for, where one was.
     pub change: Option<SettingChange>,
+    /// The secret the operator entered, where this answers one entered, never with its
+    /// value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entered: Option<SecretEntered>,
     /// The services held back until the operator gives what they need to start, each
     /// with what it waits for, as status names them.
     pub waiting: Vec<Waiting>,
@@ -45,6 +49,9 @@ pub struct SettingRead {
     pub environment: Option<String>,
     /// Every value it accepts, where its manifest declares them.
     pub choices: Option<Vec<Choosable>>,
+    /// What it is for, where its manifest, or the core for one of its own, says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// One secret, without its value.
@@ -60,6 +67,23 @@ pub struct SecretRead {
     pub from: Option<SecretFrom>,
     /// Whether a value is held.
     pub held: bool,
+}
+
+/// A secret the operator entered for a service waiting for it, never with its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct SecretEntered {
+    /// The secret, as the settings read names it.
+    pub secret: String,
+    /// Whose it is.
+    pub whose: Owner,
+    /// Whether a value is held now: false only on a rehearsal, which keeps nothing.
+    pub held: bool,
+    /// Every running service that reads it, restarted to read it.
+    pub restarts: Vec<String>,
+    /// Every service held back that it starts, having given the last thing it waited for.
+    pub starts: Vec<String>,
+    /// Why the services it restarts or starts were not, where they were not.
+    pub unrestarted: Option<String>,
 }
 
 /// Whose a setting or a secret is.
@@ -116,6 +140,9 @@ pub struct Choosable {
     pub needs: BTreeMap<String, Vec<String>>,
     /// Whether it is a choice now.
     pub open: bool,
+    /// What choosing it means, where its manifest, or the core for one of its own, says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// A change to one or more settings, made in one act.
@@ -234,6 +261,9 @@ pub enum Wanted {
         setting: String,
         /// The values it accepts, where it declares choices.
         choices: Option<Vec<String>>,
+        /// What it is for, where its manifest says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// A secret nobody has entered.
     Secret {
@@ -255,6 +285,7 @@ impl Wanted {
             Self::Setting {
                 setting,
                 choices: Some(choices),
+                ..
             } if choices.is_empty() => format!(
                 "the setting {setting}, which has no choice until the settings it depends on \
                  change"
@@ -262,10 +293,12 @@ impl Wanted {
             Self::Setting {
                 setting,
                 choices: Some(choices),
+                ..
             } => format!("the setting {setting}, one of {}", choices.join(", ")),
             Self::Setting {
                 setting,
                 choices: None,
+                ..
             } => format!("the setting {setting}"),
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),

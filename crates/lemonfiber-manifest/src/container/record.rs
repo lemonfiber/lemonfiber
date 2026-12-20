@@ -68,6 +68,9 @@ pub struct Fields {
     /// The arguments its image's own entrypoint is handed, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
+    /// The command the engine runs inside it to say it is up, where its health is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked: Option<super::Checked>,
     /// When it runs, where it runs to completion on a schedule rather than for good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schedule: Option<crate::schedule::Schedule>,

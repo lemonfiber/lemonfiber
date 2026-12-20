@@ -121,7 +121,7 @@ fn only_an_adapter_speaking_media_serve_has_its_upstream_handed_one() {
         unreachable!("the fixture places an upstream and its adapter");
     };
     assert_eq!(
-        super::super::super::served::internal(
+        super::super::super::settled::internal(
             upstream,
             subtitling,
             &copy,
@@ -135,7 +135,7 @@ fn only_an_adapter_speaking_media_serve_has_its_upstream_handed_one() {
     );
     let mut serving = subtitling.clone();
     serving.speaks = vec!["media.serve@1".to_owned()];
-    let handed = super::super::super::served::internal(
+    let handed = super::super::super::settled::internal(
         upstream,
         &serving,
         &copy,
@@ -160,7 +160,7 @@ fn only_an_adapter_speaking_media_serve_has_its_upstream_handed_one() {
             unreachable!("a copy is made");
         };
         let _ = std::fs::set_permissions(locked.path(), std::fs::Permissions::from_mode(0o500));
-        let refused = super::super::super::served::internal(
+        let refused = super::super::super::settled::internal(
             upstream,
             &serving,
             &locked,

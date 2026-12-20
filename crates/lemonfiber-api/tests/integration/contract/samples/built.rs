@@ -268,6 +268,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 default: None,
                 environment: Some("VPN_COUNTRIES".to_owned()),
                 choices: None,
+                description: Some("The countries the tunnel's server is picked from.".to_owned()),
             },
             SettingRead {
                 name: "LEMONFIBER_GUIDE_HOURS".to_owned(),
@@ -277,6 +278,10 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 default: Some("12".to_owned()),
                 environment: None,
                 choices: None,
+                description: Some(
+                    "How many hours ahead the live TV guide shows each channel's programmes."
+                        .to_owned(),
+                ),
             },
         ],
         secrets: vec![SecretRead {
@@ -304,6 +309,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
             waiting: Vec::new(),
             starts: Vec::new(),
         }),
+        entered: None,
         rehearsed: false,
         unvetted: None,
         waiting: Vec::new(),
@@ -572,11 +578,14 @@ fn a_guards_questions() -> Vec<lemonfiber_core::model::GuardQuestion> {
                 value: "openvpn".to_owned(),
                 needs: std::collections::BTreeMap::new(),
                 open: true,
+                description: Some("Speaks OpenVPN, signing in with an account.".to_owned()),
             }],
+            description: Some("The protocol the tunnel speaks.".to_owned()),
         },
         GuardQuestion::Value {
             setting: "gluetun:account".to_owned(),
             needs: needs(),
+            description: Some("The account the VPN provider knows you by.".to_owned()),
         },
         GuardQuestion::Secret {
             secret: "gluetun:openvpn-user".to_owned(),

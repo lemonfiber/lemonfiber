@@ -36,8 +36,26 @@ fn each_host_an_installed_plugin_reaches_outside_the_stack_is_a_setting_with_two
             && !read.settings.contains_key("plugin.comics.reach.sonarr")));
     assert_eq!(
         read.and_then(|read| read.choices.get(SWITCH).cloned())
-            .map(|choices| choices.into_iter().map(|one| one.value).collect::<Vec<_>>()),
-        Some(vec!["on".to_owned(), "off".to_owned()])
+            .map(|choices| {
+                choices
+                    .into_iter()
+                    .map(|one| (one.value, one.description))
+                    .collect::<Vec<_>>()
+            }),
+        Some(vec![
+            (
+                "on".to_owned(),
+                Some("The plugin may reach the host.".to_owned())
+            ),
+            (
+                "off".to_owned(),
+                Some("The plugin is refused the host.".to_owned())
+            ),
+        ])
+    );
+    assert_eq!(
+        crate::settings::own::described(SWITCH),
+        Some("Whether the plugin comics may reach metadata.example, outside the stack.".to_owned())
     );
 }
 

@@ -10,8 +10,8 @@ use lemonfiber_fixtures::upstream::downloading::Downloader;
 use lemonfiber_fixtures::upstream::{Upstream, SERVICE};
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::{
-    Failure, Fetching, Filed, Filing, Metering, Peering, Pulling, Rates, Seeding, Throttling,
-    Transfers, UsenetAccounts, Wanted,
+    Failure, Fetching, Filed, Filing, Metering, Peering, ProviderLogin, Pulling, Rates, Seeding,
+    Throttling, Transfers, UsenetAccounts, Wanted,
 };
 
 use super::archive::extract;
@@ -216,6 +216,34 @@ async fn a_usenet_client_answers_its_accounts_and_not_seeding_or_a_peer_port() {
             }])
             .await,
         Err(Failure::Refused { detail, .. }) if detail.contains("tv")
+    ));
+    assert_eq!(
+        asked
+            .set_provider(
+                &super::download::provider_login(),
+                super::download::CONNECTIONS
+            )
+            .await
+            .ok(),
+        Some(())
+    );
+    assert!(matches!(
+        asked
+            .set_provider(
+                &ProviderLogin {
+                    host: String::new(),
+                    ..super::download::provider_login()
+                },
+                super::download::CONNECTIONS
+            )
+            .await,
+        Err(Failure::Refused { detail, .. }) if detail.contains("host")
+    ));
+    assert!(matches!(
+        asked
+            .set_provider(&super::download::provider_login(), 0)
+            .await,
+        Err(Failure::Refused { detail, .. }) if detail.contains("connections")
     ));
     for operation in ["seeding", "peer_port", "set_peer_port"] {
         let unserved = usenet::dispatch(&Downloader, operation, b"{}").await;

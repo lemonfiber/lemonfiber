@@ -13,9 +13,10 @@ Each setting with whose it is, every service that reads it and the variable it i
 Usage: lemonfiber settings [OPTIONS] [COMMAND]
 
 Commands:
-  set    Record a value for one or more settings at once, regenerating every entry that reads them
-  clear  Take your value away from one or more settings, so each declared default is written again
-  help   Print this message or the help of the given subcommand(s)
+  set     Record a value for one or more settings at once, regenerating every entry that reads them
+  clear   Take your value away from one or more settings, so each declared default is written again
+  secret  Enter the value of a secret only you hold, which a service is held back waiting for, read from standard input and never from an argument
+  help    Print this message or the help of the given subcommand(s)
 
 Options:
       --json
@@ -98,6 +99,42 @@ Options:
 
       --offer <NAME>
           The offer being answered, as the run that made it printed it
+
+      --dry-run
+          Say what would happen, and change nothing
+
+      --force
+          Take the stack from a run that claimed it and did not give it back
+
+      --stack-dir <PATH>
+          Operate a stack directory of your own instead of the built-in one
+
+      --config-dir <PATH>
+          Keep lemonfiber's own configuration under a directory of your own
+
+      --data-dir <PATH>
+          Keep lemonfiber's own data under a directory of your own
+
+  -h, --help
+          Print help (see a summary with '-h')
+```
+
+## `lemonfiber settings secret`
+
+```text
+Enter the value of a secret only you hold, which a service is held back waiting for, read from standard input and never from an argument.
+
+At a terminal it is asked for without being shown as it is typed; otherwise one line is read from standard input. Only a secret a service waits for and that holds no value is taken, so this replaces nothing.
+
+Usage: lemonfiber settings secret [OPTIONS] <SECRET>
+
+Arguments:
+  <SECRET>
+          The secret, as `lemonfiber settings` and the service held back name it, such as `wireguard:private-key`
+
+Options:
+      --json
+          Print machine-readable output
 
       --dry-run
           Say what would happen, and change nothing

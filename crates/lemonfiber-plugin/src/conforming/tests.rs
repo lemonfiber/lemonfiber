@@ -482,9 +482,11 @@ fn a_plugins_service_declares_exactly_the_fields_the_contract_permits() {
         "shape",
         "shares_config",
         "speaks",
+        "stand_ins",
         "tag",
         "takes_data",
         "tmpfs",
+        "trusts",
         "upstream",
         "user_mode",
     ];

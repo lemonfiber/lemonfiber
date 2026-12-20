@@ -33,6 +33,16 @@ pub(super) fn settings(report: &ConfigReport) -> Lines {
         // over it: the operator reads whether it landed first and why second.
         lines.extend(reconfigure::found(&review.findings));
     }
+    if !report.consumers.is_empty() {
+        lines.spaced("Everything that authenticates with it:");
+        for one in &report.consumers {
+            lines.put(format!(
+                "  {} — {}",
+                one.consumer,
+                super::credentials::reached(&one.reach)
+            ));
+        }
+    }
     // Said at the moment the choice is being made, and only then — the checks
     // deliberately do not raise it again on every run afterwards.
     if let Some(consequence) = &report.consequence {

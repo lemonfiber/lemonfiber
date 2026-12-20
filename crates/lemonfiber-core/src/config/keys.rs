@@ -259,6 +259,15 @@ pub const PROVIDER_PASS_KEY: &str = "USENET_PASS";
 /// Whether the Usenet connection uses TLS.
 pub(crate) const PROVIDER_TLS_KEY: &str = "USENET_TLS";
 
+/// The five settings the Usenet login is made of.
+pub(crate) const PROVIDER_LOGIN_KEYS: [&str; 5] = [
+    PROVIDER_HOST_KEY,
+    PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY,
+    PROVIDER_USER_KEY,
+    PROVIDER_PASS_KEY,
+];
+
 /// Whether the Usenet login was proven before it was kept — off records one the
 /// operator chose to proceed with unverified.
 pub(crate) const PROVIDER_VALIDATED_KEY: &str = "USENET_VALIDATED";

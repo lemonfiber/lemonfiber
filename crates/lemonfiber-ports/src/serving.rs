@@ -11,6 +11,8 @@ use async_trait::async_trait;
 
 use crate::program::Unran;
 
+pub use lemonfiber_manifest::container::{Checked, INTERVAL_S, RETRIES, RUN_S};
+
 /// One service, as the caller settled it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Serve {
@@ -59,18 +61,56 @@ pub struct Serve {
     /// Whether, served beside another, it runs inside that one's network namespace with
     /// none of its own, its ports published by that one.
     pub inside: bool,
+    /// The command the engine runs inside it as its own health check, as written and with
+    /// no shell, where its health is one.
+    pub checked: Option<Checked>,
+    /// Each DNS search domain a name it asks for is resolved under, or the engine's own
+    /// where none is named.
+    pub dns_search: Vec<String>,
+}
+
+/// A network made for one recording, with nothing on it yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network {
+    /// Its name.
+    pub name: String,
+    /// Its subnet, as an address and a prefix length joined by `/`.
+    pub subnet: String,
+    /// The address the engine routes it through.
+    pub gateway: String,
+    /// The name, kernel version and operating system the engine reports for the machine
+    /// it runs on.
+    pub machine: Vec<String>,
 }
 
 /// What lemonfiber answers itself while it serves, at a port on its own machine that the
 /// containers it serves reach by a name in [`Serve::reaching`], and nothing else reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandIn {
-    /// The port it answers on.
+    /// The port it answers on, or `0` for one the machine chooses.
     pub port: u16,
     /// Each header every answer carries, as a name and its value.
     pub headers: Vec<(String, String)>,
     /// Each question it answers; any other is refused.
     pub answers: Vec<Said>,
+    /// The certificate it answers over TLS with, where it answers over TLS.
+    pub tls: Option<Tls>,
+}
+
+/// A certificate and its private key, as DER.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Tls {
+    /// The certificate.
+    pub certificate: Vec<u8>,
+    /// Its private key, PKCS #8.
+    pub key: Vec<u8>,
+}
+
+impl std::fmt::Debug for Tls {
+    /// Nothing but that it is one: the key is the one thing here that must not be printed.
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        into.debug_struct("Tls").finish_non_exhaustive()
+    }
 }
 
 /// One question a stand-in answers, and what it answers.
@@ -118,7 +158,10 @@ impl Said {
 }
 
 /// A stand-in answering, which stops answering when it is dropped.
-pub trait Answering: Send + Sync {}
+pub trait Answering: Send + Sync {
+    /// The port it answers on.
+    fn port(&self) -> u16;
+}
 
 /// A directory on the engine's machine, mounted at a path inside the container.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,6 +222,26 @@ pub trait Serving: Send + Sync {
     /// left behind in any of them.
     async fn serve(&self, serve: &Serve) -> Result<Served, Unran>;
 
+    /// Create a network of its own, with nothing on it, and say what the engine made it.
+    ///
+    /// # Errors
+    ///
+    /// [`Unran`] where the engine cannot be reached, will not say what machine it runs
+    /// on, refuses the network or names no subnet and gateway for it; nothing is left
+    /// behind.
+    async fn network(&self) -> Result<Network, Unran>;
+
+    /// Create a container for `serve` on `network`, and start it.
+    ///
+    /// # Errors
+    ///
+    /// [`Unran`] where the engine cannot be reached, does not hold the image, or refuses
+    /// the container; no container is left behind.
+    async fn on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran>;
+
+    /// Take `network` off the engine, once nothing is on it.
+    async fn network_removed(&self, network: &Network);
+
     /// Create a container for `serve` on the network `served` is on, and start it.
     ///
     /// # Errors
@@ -197,6 +260,10 @@ pub trait Serving: Send + Sync {
     /// The last `lines` lines it wrote, standard output and standard error together,
     /// or nothing where the engine will not say.
     async fn log(&self, served: &Served, lines: usize) -> String;
+
+    /// What the last run of its own health check wrote, or nothing where it has none or
+    /// the engine will not say.
+    async fn checked(&self, served: &Served) -> String;
 
     /// Take the container off the engine, and its network once nothing else is on it.
     async fn removed(&self, served: &Served);

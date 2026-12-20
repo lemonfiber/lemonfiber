@@ -75,6 +75,7 @@ fn proposing(stance: Stance) -> ConfigReport {
         consequence: None,
         rehearsed: false,
         review: Some(proposal(stance)),
+        consumers: Vec::new(),
     }
 }
 
@@ -317,4 +318,29 @@ fn an_explanation_carries_no_footnote_about_the_word_it_explains() {
     )
     .text();
     assert!(!listed.contains("Words used here:"), "{listed}");
+}
+
+#[test]
+fn a_replaced_usenet_login_names_each_client_as_it_stands() {
+    let report = ConfigReport {
+        consumers: vec![
+            lemonfiber_core::credential::Propagation::updated("SABnzbd, the Usenet client"),
+            lemonfiber_core::credential::Propagation::failed(
+                "NZBGet, the Usenet client",
+                "NZBGet cannot be handed the Usenet login",
+            ),
+        ],
+        ..proposing(Stance::Applied)
+    };
+
+    let text = settings(&report).text();
+
+    assert!(
+        text.contains("SABnzbd, the Usenet client — has it"),
+        "{text}"
+    );
+    assert!(
+        text.contains("NZBGet, the Usenet client — could not be given it"),
+        "{text}"
+    );
 }

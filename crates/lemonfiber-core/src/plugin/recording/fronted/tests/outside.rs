@@ -88,7 +88,7 @@ fn refused() -> Answer {
 }
 
 async fn checked(at: &Path, http: &Arc<Fake>) -> Recorded {
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(http) as Arc<dyn Http> };
     let taking = Retaking {
         check: true,
@@ -105,6 +105,8 @@ async fn checked(at: &Path, http: &Arc<Fake>) -> Recorded {
             taking: &taking,
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await;

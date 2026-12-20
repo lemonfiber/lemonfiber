@@ -352,7 +352,7 @@ fn owed(lines: &mut Lines, afterwards: &[String]) {
 }
 
 /// How far the replacement reached one consumer, in one clause.
-fn reached(reach: &Reach) -> String {
+pub(super) fn reached(reach: &Reach) -> String {
     match reach {
         Reach::Updated => "has it".to_owned(),
         Reach::Pending { detail } => format!("still to be given it: run `{detail}`"),

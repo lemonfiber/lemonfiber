@@ -1,11 +1,16 @@
 use lemonfiber_core::model::{
-    Choosable, Owner, Reader, ReaderDefault, SecretFrom, SecretRead, SettingChange, SettingDefault,
-    SettingMove, SettingRead, SettingsReport,
+    Choosable, Owner, Reader, ReaderDefault, SecretEntered, SecretFrom, SecretRead, SettingChange,
+    SettingDefault, SettingMove, SettingRead, SettingsReport,
 };
 
 use super::Lines;
 
 pub(crate) fn settings(report: &SettingsReport) -> Lines {
+    if let Some(entered) = &report.entered {
+        let mut lines = entering(entered, report.rehearsed);
+        lines.extend(super::waiting::waiting(&report.waiting));
+        return lines;
+    }
     match &report.change {
         Some(change) => {
             let mut lines = changed(change, report.rehearsed);
@@ -31,7 +36,7 @@ fn listed(report: &SettingsReport) -> Lines {
         lines.extend(secret_lines(secret));
     }
     lines.extend(super::waiting::waiting(&report.waiting));
-    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret is replaced with lemonfiber credentials --rotate.");
+    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret a service waits for is entered with lemonfiber settings secret <secret>, and one held is replaced with lemonfiber credentials --rotate.");
     lines
 }
 
@@ -47,6 +52,9 @@ fn setting_lines(setting: &SettingRead) -> Lines {
         setting.name,
         whose(&setting.whose)
     ));
+    if let Some(description) = &setting.description {
+        lines.put(format!("    for       {description}"));
+    }
     if setting.readers.is_empty() {
         lines.put("    reads     nothing in the stack; the core reads it");
     }
@@ -57,9 +65,17 @@ fn setting_lines(setting: &SettingRead) -> Lines {
             written_where(reader)
         ));
     }
-    if let Some(choices) = &setting.choices {
-        let listed: Vec<String> = choices.iter().map(choosable).collect();
-        lines.put(format!("    choices   {}", listed.join(", ")));
+    match &setting.choices {
+        Some(choices) if choices.iter().any(|choice| choice.description.is_some()) => {
+            for choice in choices {
+                lines.put(format!("    choice    {}", described(choice)));
+            }
+        }
+        Some(choices) => {
+            let listed: Vec<String> = choices.iter().map(choosable).collect();
+            lines.put(format!("    choices   {}", listed.join(", ")));
+        }
+        None => {}
     }
     if let Some(key) = &setting.environment {
         lines.put(format!("    held      in the environment file as {key}"));
@@ -123,6 +139,15 @@ fn choosable(choice: &Choosable) -> String {
     )
 }
 
+/// One value a setting accepts, as [`choosable`] says it, with what choosing it means
+/// where its manifest says.
+fn described(choice: &Choosable) -> String {
+    match &choice.description {
+        Some(description) => format!("{}: {description}", choosable(choice)),
+        None => choosable(choice),
+    }
+}
+
 /// What `needs` asks of the other settings, as a clause.
 fn needing(needs: &std::collections::BTreeMap<String, Vec<String>>) -> String {
     needs
@@ -133,6 +158,38 @@ fn needing(needs: &std::collections::BTreeMap<String, Vec<String>>) -> String {
         })
         .collect::<Vec<_>>()
         .join(" and ")
+}
+
+/// A secret entered, never with its value: whose it is, that a value is held, and each
+/// service restarted or started to read it.
+fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
+    let mut lines = Lines::default();
+    let owner = whose(&entered.whose);
+    if entered.held {
+        lines.put(format!(
+            "{}, {owner}, now holds the value you entered.",
+            entered.secret
+        ));
+    } else if rehearsed {
+        lines.put(format!(
+            "{}, {owner}, would hold the value you entered. Nothing was kept, because this \
+             was a rehearsal.",
+            entered.secret
+        ));
+    }
+    lines.put(format!(
+        "  restarts     {}",
+        listed_or(&entered.restarts, "no running service")
+    ));
+    if !entered.starts.is_empty() {
+        lines.put(format!("  starts       {}", entered.starts.join(", ")));
+    }
+    if let Some(why) = &entered.unrestarted {
+        lines.put(format!(
+            "The value is kept, and what reads it was not restarted: {why}"
+        ));
+    }
+    lines
 }
 
 fn whose(whose: &Owner) -> String {

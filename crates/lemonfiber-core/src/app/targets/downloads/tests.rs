@@ -298,6 +298,7 @@ async fn a_usenet_client_speaking_its_contract_is_read_over_it_with_its_own_key(
         daily: Vec::new(),
         expires_on: None,
         standing: None,
+        at: None,
     };
     let http = Fake::by_path(vec![
         (

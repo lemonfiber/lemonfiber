@@ -4,6 +4,31 @@
     "status": 404,
     "description": "Raised where nothing in this stack reads a setting by the name given."
   },
+  "SETTING-11": {
+    "name": "NO_SUCH_SECRET",
+    "status": 404,
+    "description": "Raised where no installed service's environment names a secret by the name given."
+  },
+  "SETTING-12": {
+    "name": "NOT_ENTERED",
+    "status": 400,
+    "description": "Raised where the secret named is not one the operator enters: lemonfiber mints it, a recipe keeps it, or it is a credential granted from another service."
+  },
+  "SETTING-13": {
+    "name": "SECRET_HELD",
+    "status": 409,
+    "description": "Raised where the secret named already holds a value."
+  },
+  "SETTING-14": {
+    "name": "NOT_WAITED_FOR",
+    "status": 409,
+    "description": "Raised where no service waits for the secret named."
+  },
+  "SETTING-15": {
+    "name": "UNWRITABLE_SECRET",
+    "status": 400,
+    "description": "Raised where a secret's value entered is empty or spans more than one line."
+  },
   "SETTING-2": {
     "name": "A_SECRET",
     "status": 400,
