@@ -572,4 +572,12 @@ fn what_the_last_run_of_its_own_check_wrote_is_said_with_how_it_exited() {
     assert_eq!(last_checked(&checked_with(None)), "");
     assert_eq!(last_checked(&checked_with(Some(Vec::new()))), "");
     assert_eq!(last_checked(&ContainerInspectResponse::default()), "");
+    let unexited = HealthcheckResult {
+        output: Some("timed out\n".to_owned()),
+        ..HealthcheckResult::default()
+    };
+    assert_eq!(
+        last_checked(&checked_with(Some(vec![unexited]))),
+        "timed out"
+    );
 }

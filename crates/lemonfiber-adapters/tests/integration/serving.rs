@@ -38,7 +38,7 @@ fn serve() -> Serve {
 const INSPECTED: &str = r#"{
     "Id": "s1",
     "Config": {"Hostname": "s1short"},
-    "State": {"Running": true, "ExitCode": 0, "Health": {"Status": "healthy"}},
+    "State": {"Running": true, "ExitCode": 0, "Health": {"Status": "healthy", "Log": [{"ExitCode": 0, "Output": "accepting connections\n"}]}},
     "NetworkSettings": {
         "Ports": {"8989/tcp": [{"HostIp": "127.0.0.1", "HostPort": "49153"}]},
         "Networks": {"lemonfiber-record": {"IPAddress": "172.18.0.2", "MacAddress": "02:42:ac:12:00:02"}}
@@ -120,6 +120,10 @@ async fn a_service_is_served_on_a_network_of_its_own_read_and_removed_with_it() 
     );
     assert_eq!(daemon.standing(&served).await, Ok(Standing::Healthy));
     assert_eq!(daemon.log(&served, 50).await, "started\na warning\n");
+    assert_eq!(
+        daemon.checked(&served).await,
+        "exited 0: accepting connections"
+    );
     daemon.removed(&served).await;
 
     let asked = engine.asked_for();
@@ -611,6 +615,7 @@ async fn an_engine_that_cannot_be_reached_serves_nothing_says_nothing_and_remove
         Err(Unran::Unreachable { .. })
     ));
     assert_eq!(daemon.log(&somebody, 50).await, "");
+    assert_eq!(daemon.checked(&somebody).await, "");
     daemon.removed(&somebody).await;
     let network = lemonfiber_ports::serving::Network {
         name: "n".to_owned(),
