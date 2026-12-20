@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::serving::Serves;
+use lemonfiber_fixtures::serving::{Serves, CHOSEN};
 use lemonfiber_fixtures::support::FixedRandom;
 use serde_json::{json, Value};
 
@@ -684,7 +684,7 @@ async fn a_curator_is_recorded_with_its_download_client_answered_where_its_upstr
     let _ = read(&at, &serving, &answering(), Some(7)).await;
 
     let stood: Vec<u16> = serving.stood_in().iter().map(|one| one.port).collect();
-    assert_eq!(stood, vec![8080]);
+    assert_eq!(stood, vec![0], "on a port chosen for it, never 8080 itself");
     assert!(
         serving
             .asked()
@@ -702,9 +702,9 @@ async fn a_curator_is_recorded_with_its_download_client_answered_where_its_upstr
     for fence in &fences {
         assert_eq!(fence.reaching, vec!["conformance-download".to_owned()]);
         assert!(
-            fence
-                .env
-                .contains(&"LEMONFIBER_FENCE_PASSES=conformance-download:8080".to_owned()),
+            fence.env.contains(&format!(
+                "LEMONFIBER_FENCE_PASSES=conformance-download:8080:{CHOSEN}"
+            )),
             "{:?}",
             fence.env
         );
@@ -721,7 +721,12 @@ async fn an_adapter_whose_cases_hand_its_upstream_a_curator_is_recorded_with_one
     let _ = recorded(&at, &serving, &answering(), Some(7)).await;
 
     let stood: Vec<u16> = serving.stood_in().iter().map(|one| one.port).collect();
-    assert_eq!(stood, vec![58989]);
+    assert_eq!(stood, vec![0]);
+    let fences = serving.fences();
+    assert!(!fences.is_empty());
+    assert!(fences.iter().all(|fence| fence.env.contains(&format!(
+        "LEMONFIBER_FENCE_PASSES=conformance-curator:58989:{CHOSEN}"
+    ))));
     assert_eq!(
         serving
             .asked()
