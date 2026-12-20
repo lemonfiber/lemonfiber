@@ -17,6 +17,7 @@ fn every_vpn_problem_has_its_own_code() {
         crate::error::codes::vpn::LEAKING,
         crate::error::codes::vpn::VPN_CONTAINER_DOWN,
         crate::error::codes::vpn::CLIENT_ISOLATED,
+        crate::error::codes::vpn::TUNNEL_DOWN,
     ];
     let mut distinct: Vec<&str> = codes.iter().map(|code| code.as_str()).collect();
     distinct.sort_unstable();

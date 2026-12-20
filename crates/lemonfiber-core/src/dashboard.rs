@@ -256,6 +256,9 @@ pub struct Vpn {
     /// Whether the download client's own egress address matches the tunnel's —
     /// the one thing that proves traffic is genuinely leaving through it.
     pub egress_matches: bool,
+    /// Why the egress guard could not be asked whether its tunnel is up, where it could
+    /// not: the exit above was then read without its answer.
+    pub guard_unasked: Option<String>,
 }
 
 /// How the screen itself is doing, which is a different question from how the
