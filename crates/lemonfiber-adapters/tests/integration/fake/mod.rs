@@ -185,6 +185,16 @@ async fn request(socket: &mut UnixStream) -> Option<(String, String)> {
     Some((method, path))
 }
 
+/// `path` without the API version this engine claims, which the client asks every path
+/// under, so a route and an assertion name the path beneath it.
+fn unversioned(path: &str) -> String {
+    let at = format!("/v{CLAIMED_VERSION}/");
+    match path.strip_prefix(at.as_str()) {
+        Some(rest) => format!("/{rest}"),
+        None => path.to_owned(),
+    }
+}
+
 /// An engine listening on a socket of its own.
 pub struct Engine {
     /// Where it is listening.
@@ -197,13 +207,9 @@ pub struct Engine {
 impl Engine {
     /// Every route this engine was asked for, in order, without the API version it was asked at.
     pub fn asked_for(&mut self) -> Vec<String> {
-        let at = format!("/v{CLAIMED_VERSION}/");
         self.asked_as_sent()
-            .into_iter()
-            .map(|path| match path.strip_prefix(at.as_str()) {
-                Some(rest) => format!("/{rest}"),
-                None => path,
-            })
+            .iter()
+            .map(|path| unversioned(path))
             .collect()
     }
 
@@ -286,7 +292,7 @@ async fn answer(
                 tokio::spawn(async move {
                     if let Some((method, path)) = request(&mut socket).await {
                         let _ = asked.send(path.clone());
-                        let line = format!("{method} {path}");
+                        let line = format!("{method} {}", unversioned(&path));
 
                         let found = table
                             .iter()

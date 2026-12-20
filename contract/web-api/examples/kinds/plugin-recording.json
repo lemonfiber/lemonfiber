@@ -5,8 +5,8 @@
       {
         "log": [],
         "service": "flaresolverr",
-        "step": "container",
-        "why": "the container engine could not be reached: no engine in a test"
+        "step": "fence",
+        "why": "the engine's host was not asked whether its containers can hold nftables rules: the container engine could not be reached: no engine in a test"
       }
     ],
     "holds": false,
@@ -17,7 +17,7 @@
         "named": "proof flaresolverr.identifies",
         "took": {
           "outcome": "unrecorded",
-          "why": "flaresolverr was not recorded: it failed at container"
+          "why": "flaresolverr was not recorded: it failed at fence"
         }
       },
       {
@@ -25,7 +25,7 @@
         "named": "conformance indexer.proxy@1/refuses-without-the-key",
         "took": {
           "outcome": "unrecorded",
-          "why": "flaresolverr was not recorded: it failed at container"
+          "why": "flaresolverr was not recorded: it failed at fence"
         }
       },
       {
@@ -33,7 +33,7 @@
         "named": "conformance indexer.proxy@1/solve-refuses",
         "took": {
           "outcome": "unrecorded",
-          "why": "flaresolverr was not recorded: it failed at container"
+          "why": "flaresolverr was not recorded: it failed at fence"
         }
       },
       {
@@ -41,7 +41,7 @@
         "named": "conformance indexer.proxy@1/answers-answers",
         "took": {
           "outcome": "unrecorded",
-          "why": "flaresolverr was not recorded: it failed at container"
+          "why": "flaresolverr was not recorded: it failed at fence"
         }
       }
     ],

@@ -58,8 +58,10 @@ impl Asking<'_> {
                 continue;
             }
             let step = named(spoken, &case.case);
+            let one = self.case(reached, filling, spoken, &case, heard).await;
             let one = self
-                .case(reached, filling, spoken, &case, heard)
+                .fences
+                .after(&step, one)
                 .await
                 .map_err(|why| Faulted::new(&step, why, filling.made.clone()))?;
             asked.push(one);

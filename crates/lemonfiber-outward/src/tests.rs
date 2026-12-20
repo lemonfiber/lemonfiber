@@ -4,12 +4,40 @@ use std::net::IpAddr;
 
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::{checked, host_of, internal, literal, local, outward, Inward, Local};
+use super::{checked, documentation, host_of, internal, literal, local, outward, Inward, Local};
 use lemonfiber_ports::http::{Method, Request};
 
 /// The address written, read as one.
 fn ip(written: &str) -> IpAddr {
     written.parse().unwrap_or(IpAddr::from([0, 0, 0, 0]))
+}
+
+/// Each documentation range, at its first and last address, is documentation and the
+/// address just outside it is not, nor an IPv6 address carrying a documentation one.
+#[test]
+fn a_documentation_address_is_one_at_both_edges_of_its_range_and_nothing_beside_it() {
+    for (inside, outside) in [
+        (["192.0.2.0", "192.0.2.255"], "192.0.3.0"),
+        (["198.51.100.0", "198.51.100.255"], "198.51.101.0"),
+        (["203.0.113.0", "203.0.113.255"], "203.0.114.0"),
+        (
+            ["2001:db8::", "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff"],
+            "2001:db9::",
+        ),
+        (
+            ["3fff::", "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff"],
+            "3fff:1000::",
+        ),
+    ] {
+        for written in inside {
+            assert!(documentation(ip(written)), "{written} is documentation");
+        }
+        assert!(
+            !documentation(ip(outside)),
+            "{outside} is not documentation"
+        );
+    }
+    assert!(!documentation(ip("::ffff:192.0.2.1")));
 }
 
 /// Every IPv4 class, each at its first and last address, beside the address just

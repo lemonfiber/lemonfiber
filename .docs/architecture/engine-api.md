@@ -19,7 +19,7 @@ page is about the adapter: `adapters::docker::Daemon`, on `bollard`.
 | `located` | `POST /containers/create` | See below — there is no route that stats a host path |
 | `Program::run` | `POST /containers/create`, `/attach`, `/start`, `/wait`, `DELETE /containers/{id}` | A proof's container belongs to no Compose project (ADR-0048) |
 | `Networks::networks`, `created`, `removed` | `GET /networks`, `POST /networks/create`, `GET /networks/{name}`, `POST /networks/{name}/disconnect`, `DELETE /networks/{name}` | Every network of the project is created by the core and named external in the project, so one model of the networks serves every engine (ARCH-R439) |
-| `Serving::serve`, `standing`, `log`, `removed` | `GET /info`, `POST /networks/create`, `POST /containers/create`, `/start`, `GET /containers/{id}/json`, `/logs`, `DELETE /containers/{id}`, `DELETE /networks/{name}` | A recording's container and network belong to no Compose project (ADR-0049) |
+| `Serving::serve`, `network`, `on`, `beside`, `standing`, `log`, `removed`, `network_removed` | `GET /info`, `POST /networks/create`, `GET /networks/{name}`, `POST /containers/create`, `/start`, `GET /containers/{id}/json`, `/logs`, `DELETE /containers/{id}`, `DELETE /networks/{name}` | A recording's container and network belong to no Compose project (ADR-0049) |
 
 ### A proof's container
 
@@ -41,15 +41,23 @@ does not hold is a `404` at creation, reported rather than pulled.
 `lemonfiber plugin record` serves each service whose requests it records in a container
 of its own, made the same way as a proof's: from the pinned digest, with the service's
 capabilities, user, read-only root and memory limit, and the entry's constants, `TZ`,
-`PUID` and `PGID` as its environment. It differs in three ways. It joins a bridge network
-made for it alone, named `lemonfiber-record-<seconds>-<process>-<count>`, which reaches
-the internet and which nothing else joins. Its `listens` port is published on
-`127.0.0.1` at a port the engine chooses, read back from the inspection. Its log is kept
-by the engine's default driver, so its last lines can be shown when it fails and a
-password it announces can be read. Its bind mounts are a throwaway copy of the starting
-files at the configuration path and, where it takes the library, a throwaway directory
-at `/data`. The container and its network are removed whatever the recording came to;
-the network goes too when the container cannot be created or started, and every
+`PUID` and `PGID` as its environment. It differs in four ways. Every container of one
+service's recording joins a bridge network made for that run alone, named
+`lemonfiber-record-<seconds>-<process>-<count>`, made empty first and read back with
+`GET /networks/{name}` for its subnet and gateway. Each container runs inside the network
+namespace of a fence of its own on that network (`NetworkMode: container:<fence>`): the
+bundle's fence image run as `fence stack`, with `NET_ADMIN` alone, a read-only root, `.`
+as its only DNS search domain, and the network's subnet and gateway, the names of the
+run's containers, each stand-in it lets through and `LEMONFIBER_FENCE_REPORTED=refusals`
+in its environment; the container starts once the engine reports the fence healthy, and
+an adapter running inside its upstream runs inside the upstream's fence. The fence answers
+to the service's id on the network and publishes its `listens` port on `127.0.0.1` at a
+port the engine chooses, read back from the fence's inspection. Each log is kept by the
+engine's default driver, so a container's last lines can be shown when it fails, a
+password it announces can be read, and each refusal its fence reports is read from the
+fence's. Its bind mounts are a throwaway copy of the starting files at the configuration
+path and, where it takes the library, a throwaway directory at `/data`. Each container is
+removed with its fence whatever the recording came to, and the network after them; every
 recording first removes the networks an earlier one left, told by the label
 `app.lemonfiber.proof` and the moment in their name.
 

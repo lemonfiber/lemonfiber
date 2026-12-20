@@ -47,7 +47,7 @@ mod wishing;
 
 pub use keyed::{ByAKey, KEY_CALLABLE};
 
-use super::asked::{unwanted, Arguments, Disturbing};
+use super::asked::{unwanted, Arguments, Disturbing, Handed};
 use super::reading::{consent, diagnosing, following, listing, spacing, widening};
 use super::Refused;
 
@@ -142,6 +142,7 @@ pub const OFFERED: &[&str] = &[
     "internal-certificate-replace",
     "settings-set",
     "settings-clear",
+    "settings-secret",
 ];
 
 /// The actions that must be told what to act on.

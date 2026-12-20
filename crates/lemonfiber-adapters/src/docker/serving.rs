@@ -18,7 +18,7 @@ use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::program::{Unran, LEFT_BEHIND};
-use lemonfiber_ports::serving::{Serve, Served, Standing};
+use lemonfiber_ports::serving::{Network, Serve, Served, Standing};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
@@ -37,6 +37,17 @@ static COUNTED: AtomicU64 = AtomicU64::new(0);
 
 /// Make a network and serve `serve` on it, removing both where the container cannot start.
 pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unran> {
+    let network = networked(daemon).await?;
+    let started = on(daemon, &network, serve).await;
+    if started.is_err() {
+        network_removed(daemon, &network).await;
+    }
+    started
+}
+
+/// Make a network of its own, with nothing on it, read back as the engine made it, or
+/// removed again where the engine names no subnet and gateway for it.
+pub(super) async fn networked(daemon: &Daemon) -> Result<Network, Unran> {
     let docker = engine(daemon).await?;
     let machine = docker
         .info()
@@ -45,10 +56,10 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
         .map_err(|error| refused(&error))?;
     super::program::swept(docker).await;
     swept(docker, SystemTime::now()).await;
-    let network = named(SystemTime::now());
+    let name = named(SystemTime::now());
     docker
         .create_network(NetworkCreateRequest {
-            name: network.clone(),
+            name: name.clone(),
             driver: Some("bridge".to_owned()),
             internal: Some(false),
             attachable: Some(false),
@@ -57,11 +68,58 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
         })
         .await
         .map_err(|error| refused(&error))?;
-    let started = started(docker, serve, &network, machine).await;
-    if started.is_err() {
-        let _ = docker.remove_network(&network).await;
+    let addressed = docker
+        .inspect_network(&name, None)
+        .await
+        .map_err(|error| refused(&error))
+        .and_then(|inspected| {
+            pool(&inspected).ok_or_else(|| Unran::Refused {
+                reason: format!("the engine named no subnet and gateway for network {name}"),
+            })
+        });
+    match addressed {
+        Ok((subnet, gateway)) => Ok(Network {
+            name,
+            subnet,
+            gateway,
+            machine,
+        }),
+        Err(unran) => {
+            let _ = docker.remove_network(&name).await;
+            Err(unran)
+        }
     }
-    started
+}
+
+/// The subnet and gateway of the first address pool the engine names for `inspected`,
+/// where it names both.
+pub(super) fn pool(inspected: &bollard::models::NetworkInspect) -> Option<(String, String)> {
+    inspected
+        .ipam
+        .as_ref()
+        .and_then(|ipam| ipam.config.as_ref())
+        .into_iter()
+        .flatten()
+        .find_map(|config| {
+            config
+                .subnet
+                .clone()
+                .zip(config.gateway.clone())
+                .filter(|(subnet, gateway)| !subnet.is_empty() && !gateway.is_empty())
+        })
+}
+
+/// Serve `serve` on `network`, made by [`networked`].
+pub(super) async fn on(daemon: &Daemon, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+    let docker = engine(daemon).await?;
+    started(docker, serve, &network.name, network.machine.clone()).await
+}
+
+/// Take `network` off the engine, once nothing is on it.
+pub(super) async fn network_removed(daemon: &Daemon, network: &Network) {
+    if let Ok(docker) = engine(daemon).await {
+        let _ = docker.remove_network(&network.name).await;
+    }
 }
 
 /// Serve `serve` on the network `served` is on, or inside `served`'s network namespace
@@ -116,6 +174,7 @@ pub(super) fn inside(body: ContainerCreateBody, holder: &str) -> ContainerCreate
             network_mode: Some(format!("container:{holder}")),
             port_bindings: None,
             extra_hosts: None,
+            dns_search: None,
             ..host
         }),
         ..body
@@ -272,6 +331,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
                     .map(|name| format!("{name}:{HOST_GATEWAY}"))
                     .collect()
             }),
+            dns_search: (!serve.dns_search.is_empty()).then(|| serve.dns_search.clone()),
             security_opt: Some(serve.security_opt.clone()),
             cap_drop: Some(serve.cap_drop.clone()),
             cap_add: Some(serve.cap_add.clone()),

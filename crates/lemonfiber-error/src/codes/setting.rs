@@ -19,7 +19,8 @@ codes! {
         since: "0.18.0",
         meaning: "That name is a secret's. A secret is entered where it is first needed and \
             replaced at the terminal, never written as a setting, so nothing was changed.",
-        remedy: "Replace it at the terminal with lemonfiber credentials --rotate.",
+        remedy: "Enter one a service waits for with lemonfiber settings secret <secret>, or \
+            replace one at the terminal with lemonfiber credentials --rotate.",
         household: fault,
     }
     /// Raised where the name given belongs to the other of the two commands that write
@@ -91,8 +92,9 @@ codes! {
             setting only the operator holds, a secret nobody has entered, or a setting holding \
             a value outside its choices. The rest of the stack runs, and so does nothing that \
             runs through the service; the message names each service and what it waits for.",
-        remedy: "Give each setting the message names with lemonfiber settings set; the act that \
-            gives the last thing a service waits for starts it.",
+        remedy: "Give each setting the message names with lemonfiber settings set, and each \
+            secret with lemonfiber settings secret; the act that gives the last thing a service \
+            waits for starts it.",
         household: fault,
     }
     /// Raised where `PLEX_LINK_MODE` would enter or leave `owner` for a request service already
@@ -123,6 +125,67 @@ codes! {
         remedy: "Signing the request service's device out at plex.tv takes the token back. \
             Only before the request service is set up can the mode move to managed or \
             fronted, which hold no token of yours.",
+        household: fault,
+    }
+    /// Raised where no installed service's environment names a secret by the name given.
+    NO_SUCH_SECRET = "SETTING-11" {
+        severity: Error,
+        status: 404,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "No installed service's environment names a secret by that name, so a value \
+            entered for it would be read by nothing. Nothing was changed.",
+        remedy: "List the secrets and the services held back for one with lemonfiber \
+            settings.",
+        household: fault,
+    }
+    /// Raised where the secret named is not one the operator enters: lemonfiber mints it, a
+    /// recipe keeps it, or it is a credential granted from another service.
+    NOT_ENTERED = "SETTING-12" {
+        severity: Error,
+        status: 400,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "That secret is not one the operator enters. lemonfiber mints it, a plugin's \
+            recipe keeps it, or it is another service's credential granted to cross; the \
+            message says which. Nothing was changed.",
+        remedy: "Leave it to what holds it. A credential granted from another service is given \
+            with lemonfiber credentials grant.",
+        household: fault,
+    }
+    /// Raised where the secret named already holds a value.
+    SECRET_HELD = "SETTING-13" {
+        severity: Error,
+        status: 409,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "That secret already holds a value. Entering one takes only what is missing \
+            and replaces nothing, so nothing was changed.",
+        remedy: "Replace it at the terminal with lemonfiber credentials --rotate.",
+        household: fault,
+    }
+    /// Raised where no service waits for the secret named.
+    NOT_WAITED_FOR = "SETTING-14" {
+        severity: Error,
+        status: 409,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "No service is waiting for that secret now: none needs it to start, or the \
+            settings it is asked under do not hold what it needs. A value is entered only for \
+            a secret a service waits for, so nothing was changed.",
+        remedy: "List the services held back, and what each waits for, with lemonfiber \
+            settings.",
+        household: fault,
+    }
+    /// Raised where a secret's value entered is empty or spans more than one line.
+    UNWRITABLE_SECRET = "SETTING-15" {
+        severity: Error,
+        status: 400,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "The value entered is empty or spans more than one line, which no secret is \
+            held as. Nothing was changed.",
+        remedy: "Enter the value again, on one line.",
         household: fault,
     }
 }

@@ -16,6 +16,10 @@ mod joining;
 mod minting;
 mod standing_in;
 
+/// The fence image every recording in a test is held inside.
+pub(super) const FENCE_IMAGE: &str =
+    "ghcr.io/lemonfiber/fence@sha256:283da301c4fefae3bd195dedbd090ab5e1f0da7d0ba44db5f5b4e101b5f614eb";
+
 const PINNED: &str = "ghcr.io/recyclarr/recyclarr@sha256:9c6c74d52cfc6f740a5a3624aa83867e171bb70b90453ddb7a4048b8c80445f9";
 const FIXTURE: &str = "recordings/recyclarr/runs-version.json";
 
@@ -68,6 +72,8 @@ async fn ran(
             taking: &crate::plugin::Retaking::default(),
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await
@@ -338,6 +344,8 @@ async fn a_claim_probe_that_runs_is_recorded_by_running_it() {
         taking: &crate::plugin::Retaking::default(),
         confined: &lemonfiber_adapters::Disk,
         patience: std::time::Duration::from_secs(2),
+        fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+        pull: false,
     };
     let mut took = Vec::new();
     for running in runs {

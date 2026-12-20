@@ -8,6 +8,8 @@
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
+pub(crate) mod asking;
+
 /// Every refusal a start answers with for a fenced service: one it names that no fence can
 /// be written for.
 pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_UNFENCED];
@@ -24,6 +26,67 @@ pub const NETWORKS: &str = "LEMONFIBER_FENCE_NETWORKS";
 /// The variable a fence holding its service inside the stack reads the names of the
 /// stack's services a question may ask for from.
 pub const NAMES: &str = "LEMONFIBER_FENCE_NAMES";
+
+/// The variable a fence holding its service inside the stack reads each stand-in it lets a
+/// new connection through to from.
+pub const PASSES: &str = "LEMONFIBER_FENCE_PASSES";
+
+/// The variable asking a fence holding its service inside the stack to report each
+/// question and connection it refuses.
+pub const REPORTED: &str = "LEMONFIBER_FENCE_REPORTED";
+
+/// What [`REPORTED`] holds to have every refusal reported.
+pub const EVERY_REFUSAL: &str = "refusals";
+
+/// What a reported refusal of a question opens with, before the name asked for.
+const REFUSED_QUESTION: &str = "fence: refused question ";
+
+/// What a reported refusal of a connection opens with, before its address and port.
+const REFUSED_CONNECTION: &str = "fence: refused connection ";
+
+/// One host a fence lets a new connection through to, named in its own hosts file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pass {
+    /// The name the hosts file gives its address under.
+    pub host: String,
+    /// The one port a connection to it is let through on.
+    pub port: u16,
+    /// The port on the same address such a connection is carried to, where it is not
+    /// [`Self::port`].
+    pub answered: Option<u16>,
+}
+
+/// `passes` as the fence reads them from [`PASSES`]: each host, its port and the port it is
+/// carried to where there is one, joined by `:`, separated by a comma.
+#[must_use]
+pub fn passes(passes: &[Pass]) -> String {
+    passes
+        .iter()
+        .map(|pass| match pass.answered {
+            Some(answered) => format!("{}:{}:{answered}", pass.host, pass.port),
+            None => format!("{}:{}", pass.host, pass.port),
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// What `line`, written by a fence reporting its refusals, says it refused: the name a
+/// question asked for, or the address a connection was opened to, written as the fence
+/// wrote it; nothing where the line reports no refusal, or a connection to an address
+/// reserved for documentation, which reaches nothing anywhere.
+#[must_use]
+pub fn refused(line: &str) -> Option<&str> {
+    let line = line.trim_end();
+    if let Some(name) = line.strip_prefix(REFUSED_QUESTION) {
+        return Some(name);
+    }
+    let rest = line.strip_prefix(REFUSED_CONNECTION)?;
+    let address = rest.split(' ').next().unwrap_or(rest);
+    let documented = address
+        .parse::<IpAddr>()
+        .is_ok_and(lemonfiber_outward::documentation);
+    (!documented).then_some(address)
+}
 
 /// What separates a network's subnet from its gateway in [`NETWORKS`].
 const GATEWAY_AFTER: char = '=';

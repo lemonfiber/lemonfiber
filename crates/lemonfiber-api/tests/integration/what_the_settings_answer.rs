@@ -1,15 +1,15 @@
 //! What the settings answer over the web, and to whom.
 //!
 //! Only the operator is answered, by the per-run token or an operator session. A
-//! member, a key scoped to one, and a `read` or an `act` key are each refused the read
-//! and both changes alike.
+//! member, a key scoped to one, and a `read` or an `act` key are each refused the read,
+//! both changes and a secret entered alike.
 
 use std::sync::Arc;
 
 use axum::body::to_bytes;
 use axum::http::header;
 use axum::Extension;
-use lemonfiber_api::actions::{self, named, Arguments, Refused};
+use lemonfiber_api::actions::{self, named, Arguments, Handed, Refused};
 use lemonfiber_api::admission::{Caller, Keyed};
 use lemonfiber_api::events::live::Live;
 use lemonfiber_api::guard::Token;
@@ -105,8 +105,11 @@ fn not_the_operator() -> [Caller; 4] {
     ]
 }
 
-/// The three requests the settings are asked through, each as a method, a path and a body.
-const ASKED: [(&str, &str, &str); 3] = [
+/// The secret's value the requests below enter, which no answer may carry.
+const ENTERED: &str = "an-entered-key-value";
+
+/// The four requests the settings are asked through, each as a method, a path and a body.
+const ASKED: [(&str, &str, &str); 4] = [
     ("GET", table::SETTINGS, ""),
     (
         "POST",
@@ -117,6 +120,11 @@ const ASKED: [(&str, &str, &str); 3] = [
         "POST",
         "/api/actions/settings-clear",
         r#"{"settings":["gluetun:countries"]}"#,
+    ),
+    (
+        "POST",
+        "/api/actions/settings-secret",
+        r#"{"secret":"gluetun:wireguard-key","value":"an-entered-key-value"}"#,
     ),
 ];
 
@@ -158,6 +166,7 @@ async fn nobody_but_the_operator_reads_or_changes_the_settings() {
             let (status, said) =
                 answered(world("refused"), caller.clone(), method, path, body).await;
             assert_eq!(status, 403, "{caller:?} {path}: {said}");
+            assert!(!said.to_string().contains(ENTERED), "{caller:?} {path}");
             let code = said
                 .pointer("/data/code")
                 .and_then(serde_json::Value::as_str);
@@ -231,6 +240,67 @@ fn a_change_naming_no_setting_is_refused_by_what_it_lacks() {
     );
 }
 
+#[test]
+fn a_secret_entered_carries_its_name_and_value_into_the_command_and_needs_both() {
+    let given = Arguments {
+        secret: Some("gluetun:wireguard-key".to_owned()),
+        value: Some(Handed(ENTERED.to_owned())),
+        ..Arguments::default()
+    };
+    assert_eq!(
+        named("settings-secret", given.clone()),
+        Ok(Command::Settings(Settling::Secret {
+            secret: "gluetun:wireguard-key".to_owned(),
+            value: lemonfiber_core::app::Entered::new(ENTERED.to_owned()),
+        }))
+    );
+    assert!(!format!("{given:?}").contains(ENTERED));
+    let missing = |argument: &str| {
+        Err(Refused::Missing {
+            action: "settings-secret".to_owned(),
+            argument: argument.to_owned(),
+        })
+    };
+    assert_eq!(
+        named(
+            "settings-secret",
+            Arguments {
+                value: Some(Handed(ENTERED.to_owned())),
+                ..Arguments::default()
+            }
+        ),
+        missing("secret")
+    );
+    assert_eq!(
+        named(
+            "settings-secret",
+            Arguments {
+                secret: Some("gluetun:wireguard-key".to_owned()),
+                ..Arguments::default()
+            }
+        ),
+        missing("value")
+    );
+}
+
+/// A secret's value is read from the request's body alone: the operator asking with a
+/// query is refused before it is read, and the answer carries nothing the query held.
+#[tokio::test]
+async fn a_secret_entered_with_a_query_is_refused_before_it_is_read() {
+    for caller in [Caller::Machine, Caller::Operator] {
+        let (status, said) = answered(
+            world("queried"),
+            caller.clone(),
+            "POST",
+            "/api/actions/settings-secret?value=an-entered-key-value",
+            r#"{"secret":"gluetun:wireguard-key"}"#,
+        )
+        .await;
+        assert_eq!(status, 400, "{caller:?}: {said}");
+        assert!(!said.to_string().contains(ENTERED), "{caller:?}: {said}");
+    }
+}
+
 /// Every property name anywhere in a schema, its definitions included.
 fn properties(schema: &serde_json::Value, found: &mut Vec<String>) {
     match schema {
@@ -265,6 +335,13 @@ fn no_value_field_exists_anywhere_in_a_secrets_schema() {
         );
         assert!(!found.contains(&"value".to_owned()), "{found:?}");
     }
+    let entered =
+        serde_json::to_value(schemars::schema_for!(lemonfiber_core::model::SecretEntered))
+            .unwrap_or_default();
+    let mut found = Vec::new();
+    properties(&entered, &mut found);
+    assert!(found.contains(&"held".to_owned()), "{found:?}");
+    assert!(!found.contains(&"value".to_owned()), "{found:?}");
 }
 
 /// Each write refuses a name the other takes, saying which command takes it, and changes
@@ -287,7 +364,7 @@ async fn each_write_refuses_a_name_the_other_takes_naming_the_command_that_does(
             "config-set",
             Arguments {
                 key: Some(device_key_apps.to_owned()),
-                value: Some("ios:TEAM.app".to_owned()),
+                value: Some(Handed("ios:TEAM.app".to_owned())),
                 ..Arguments::default()
             },
             device_key_apps,
@@ -312,4 +389,49 @@ async fn each_write_refuses_a_name_the_other_takes_naming_the_command_that_does(
             "{action}"
         );
     }
+}
+
+/// A secret is entered over the whole surface only by a request from this surface: one
+/// naming another address, or sent from another page, carrying the operator's own token,
+/// is refused by the guard before the action is read, and no answer carries the value.
+#[tokio::test]
+async fn a_secret_entered_from_another_address_or_page_is_refused_before_it_is_read() {
+    use lemonfiber_api::guard::TOKEN_HEADER;
+    use lemonfiber_api::refusal::Refusal;
+    let (router, token) =
+        crate::what_a_push_endpoint_is::housed("settings-secret-guard", Chance::turning(1));
+    let (_, path, body) = ASKED[3];
+    let host = |at: &str| ("host", at.to_owned());
+    let asking = |pairs: Vec<(&'static str, String)>| {
+        let router = router.clone();
+        let mut carrying = vec![(TOKEN_HEADER, token.clone())];
+        carrying.extend(pairs);
+        async move { crate::door::asked(router, "POST", path, &carrying, body).await }
+    };
+    let elsewhere = Refusal::Elsewhere.code();
+    for pairs in [
+        vec![host("example.com:8471")],
+        vec![
+            host("127.0.0.1:8471"),
+            ("origin", "http://elsewhere.example:8471".to_owned()),
+        ],
+        Vec::new(),
+    ] {
+        let answer = asking(pairs.clone()).await;
+        assert_eq!(answer.status, 403, "{pairs:?}: {}", answer.body);
+        assert!(
+            answer.body.contains(elsewhere.as_str()),
+            "{pairs:?}: {}",
+            answer.body
+        );
+        assert!(!answer.body.contains(ENTERED), "{pairs:?}");
+    }
+    let here = asking(crate::door::from_here()).await;
+    assert!(!here.body.contains(elsewhere.as_str()), "{}", here.body);
+    assert!(
+        !here.body.contains(Refusal::NotAdmitted.code().as_str()),
+        "{}",
+        here.body
+    );
+    assert!(!here.body.contains(ENTERED), "{}", here.body);
 }

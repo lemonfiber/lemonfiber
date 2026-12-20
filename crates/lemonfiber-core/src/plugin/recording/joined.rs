@@ -7,9 +7,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::addressed::Addressed;
+use super::fenced::Fences;
 use super::minted::{environment, Minting};
 use super::scrubbed::Scrub;
-use super::served::{healthy, inside, library, mountable, settled_as, started, LOG_LINES};
+use super::served::{healthy, LOG_LINES};
+use super::settled::{inside, library, mountable, settled_as};
 use super::stood_in::StandIns;
 use super::Recorder;
 use crate::plugin::container::LOOPBACK;
@@ -20,6 +22,10 @@ use crate::ports::serving::{Serve, Served};
 /// One sibling a service names in `joins`, as its manifest declares it and as installing
 /// places it.
 pub(super) type Sibling<'a> = (&'a lemonfiber_plugin::Service, &'a Placed);
+
+/// What starting a recording's containers is called where a fence refused something
+/// meanwhile.
+const STARTING: &str = "starting the recording's containers";
 
 /// The step a recording names where a joined sibling could not be prepared or started.
 pub(super) const JOINED: &str = "joined sibling";
@@ -116,16 +122,17 @@ impl<'a> Copies<'a> {
     }
 }
 
-/// Each sibling of `serves` started, the first on a network of its own and every other
-/// beside it, and each waited on until healthy before the next starts: every container
-/// started, and why not every sibling came up where one did not.
+/// Each sibling of `serves` started inside its fence on the run's network, and each waited
+/// on until healthy before the next starts: every container started, and why not every
+/// sibling came up where one did not.
 pub(super) async fn up(
     recorder: Recorder<'_>,
+    fences: &Fences<'_>,
     serves: &[(Sibling<'_>, Serve)],
 ) -> (Vec<Served>, Option<String>) {
     let mut up: Vec<Served> = Vec::new();
     for ((service, placed), serve) in serves {
-        let sibling = match started(recorder.serving, serve, up.first()).await {
+        let sibling = match fences.started(serve, up.first()).await {
             Ok(sibling) => sibling,
             Err(why) => return (up, Some(format!("{}: {why}", placed.service))),
         };
@@ -155,31 +162,34 @@ pub(super) struct Unstarted {
     pub(super) log: Vec<String>,
 }
 
-/// Every sibling started and waited on, then `serve` on the network the first is on, with
-/// the siblings that run; every sibling removed again where any of them or `serve` did not
-/// start.
+/// Every sibling started and waited on, then `serve` on the run's network, with the
+/// siblings that run; every sibling removed again where any of them or `serve` did not
+/// start, and why named by what a fence refused meanwhile where one refused anything.
 pub(super) async fn started_after(
     recorder: Recorder<'_>,
+    fences: &Fences<'_>,
     siblings: &[(Sibling<'_>, Serve)],
     serve: &Serve,
     made: &[String],
 ) -> Result<(Served, Vec<Served>), Unstarted> {
-    let (up, unjoined) = up(recorder, siblings).await;
+    let (up, unjoined) = up(recorder, fences, siblings).await;
     let served = match unjoined {
         Some(why) => Err((JOINED, why)),
-        None => started(recorder.serving, serve, up.first())
+        None => fences
+            .started(serve, up.first())
             .await
             .map_err(|why| ("container", why)),
     };
     match served {
         Ok(served) => Ok((served, up)),
         Err((step, why)) => {
+            let why = fences.why(STARTING, why).await;
             let scrub = Scrub::of(made, None).and_all(&up);
             let log = match up.last() {
                 Some(last) => recorder.serving.log(last, LOG_LINES).await,
                 None => String::new(),
             };
-            removed(recorder, &up).await;
+            removed(fences, &up).await;
             Err(Unstarted {
                 step,
                 why: crate::text::plain(&scrub.text(&why)),
@@ -189,9 +199,9 @@ pub(super) async fn started_after(
     }
 }
 
-/// Each of `up` taken off the engine, the last started first.
-pub(super) async fn removed(recorder: Recorder<'_>, up: &[Served]) {
+/// Each of `up` taken off the engine with its fence, the last started first.
+pub(super) async fn removed(fences: &Fences<'_>, up: &[Served]) {
     for served in up.iter().rev() {
-        recorder.serving.removed(served).await;
+        fences.removed(served).await;
     }
 }

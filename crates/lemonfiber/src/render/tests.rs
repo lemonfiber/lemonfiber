@@ -129,6 +129,7 @@ fn every_outcome() -> Vec<Outcome> {
         settings: Vec::new(),
         secrets: Vec::new(),
         change: None,
+        entered: None,
         rehearsed: false,
         unvetted: None,
         waiting: Vec::new(),

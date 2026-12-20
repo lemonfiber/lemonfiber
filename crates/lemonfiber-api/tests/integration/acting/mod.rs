@@ -12,9 +12,9 @@ pub(crate) use lemonfiber_api::actions::{
     TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE,
     TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY,
     TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN,
-    TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
-    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING,
-    TAKES_WISH,
+    TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING,
+    TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_VALUE, TAKES_VALUES,
+    TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -76,7 +76,8 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         wait: takes(TAKES_WAITING).into(),
         service: takes(TAKES_SERVICE).then(|| "sonarr".to_owned()),
         key: takes(TAKES_KEY).then(|| "DATA_ROOT".to_owned()),
-        value: takes(TAKES_VALUE).then(|| "/srv".to_owned()),
+        secret: takes(TAKES_SECRET).then(|| "vpn:private-key".to_owned()),
+        value: takes(TAKES_VALUE).then(|| Handed("/srv".to_owned())),
         values: settings_for(action, TAKES_VALUES)
             .map(|setting| (setting, "Belgium".to_owned()))
             .collect(),

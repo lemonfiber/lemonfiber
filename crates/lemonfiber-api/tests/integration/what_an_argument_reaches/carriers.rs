@@ -48,8 +48,8 @@ use running::{carries_at, carries_now, give_at, give_now};
 
 mod settling;
 use settling::{
-    carries_key, carries_settings, carries_value, carries_values, give_key, give_settings,
-    give_value, give_values,
+    carries_key, carries_secret, carries_settings, carries_value, carries_values, give_key,
+    give_secret, give_settings, give_value, give_values,
 };
 
 mod viewing;
@@ -641,12 +641,13 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 75] = [
+pub(super) const SWEEPS: [Sweep; 76] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
     ("service", give_service, carries_service),
     ("key", give_key, carries_key),
+    ("secret", give_secret, carries_secret),
     ("value", give_value, carries_value),
     ("values", give_values, carries_values),
     ("settings", give_settings, carries_settings),
