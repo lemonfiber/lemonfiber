@@ -427,7 +427,7 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
             .any(|one| one.services.iter().any(|placed| placed.service == "waiter"))
     };
     assert!(
-        crate::seed::run::read_watched(&ctx).is_ok_and(|(_, installed, _)| places(&installed)),
+        crate::seed::run::read_watched(&ctx).is_ok_and(|(watched, _)| places(&watched.installed)),
         "the waiter is watched"
     );
     assert!(

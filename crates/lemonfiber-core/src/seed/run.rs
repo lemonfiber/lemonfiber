@@ -101,7 +101,9 @@ pub(crate) use subtitles::{
 };
 pub(crate) use watching::{remonitor, remonitored};
 use withholding::{acted_on, filled, offered};
-pub(crate) use withholding::{managed, read_managed, read_watched, settled_fillers, watched};
+pub(crate) use withholding::{
+    managed, read_managed, read_watched, settled_fillers, watched, Watched,
+};
 
 /// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
 /// installing, updating or removing a plugin owes both.
@@ -304,7 +306,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
     );
     wirings.extend(showing::seed_dashboard(ctx, &manifest.services, &installed, &fillers).await);
-    wirings.extend(watching::seed_watcher(ctx, &watched.0, &watched.1, &fillers).await);
+    let watched = withholding::watching(ctx, watched, project.as_deref());
+    wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
     wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
