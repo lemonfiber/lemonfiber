@@ -181,7 +181,7 @@ fn recorded_files_and_starting_files_together_stay_within_the_bounds() {
 
 #[cfg(unix)]
 #[test]
-fn a_recorded_file_that_cannot_be_looked_at_is_refused_rather_than_taken_as_absent() {
+fn a_recorded_file_that_cannot_be_looked_at_or_read_is_refused_rather_than_taken_as_absent() {
     use std::os::unix::fs::PermissionsExt as _;
     let source = Scratch::new("throwaway-recorded-unlooked");
     put(&source, "recording/prefs.xml", b"x");
@@ -194,6 +194,19 @@ fn a_recorded_file_that_cannot_be_looked_at_is_refused_rather_than_taken_as_abse
     let laid = copy.recorded(&source, &recording(&[("prefs.xml", "recording/prefs.xml")]));
     let _ = std::fs::set_permissions(&recording_at, std::fs::Permissions::from_mode(0o755));
     if !looked {
+        assert!(
+            laid.as_ref()
+                .is_err_and(|why| why.contains("the recorded file could not be read")),
+            "{laid:?}"
+        );
+    }
+
+    let file = recording_at.join("prefs.xml");
+    let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000));
+    let readable = std::fs::read(&file).is_ok();
+    let laid = copy.recorded(&source, &recording(&[("prefs.xml", "recording/prefs.xml")]));
+    let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644));
+    if !readable {
         assert!(
             laid.as_ref()
                 .is_err_and(|why| why.contains("the recorded file could not be read")),
