@@ -29,6 +29,7 @@ pub mod described;
 pub mod fronted;
 pub mod internal;
 pub(crate) mod signature;
+pub(crate) mod stood_in;
 
 /// The certificate, as it is written down.
 const CERTIFICATE: &str = "certificate.pem";

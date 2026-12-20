@@ -824,6 +824,11 @@
           "default": [],
           "items": {"type": "string"}
         },
+        "stand_ins": {
+          "description": "Each host outside the stack it reaches, a DNS name, to the JSON file beneath the\nplugin's source standing in for it while `plugin record` takes its recordings.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
         "tag": {"description": "The human-readable version the digest corresponds to. Recorded and shown;\nnever resolved.", "type": "string"},
         "takes_data": {"description": "Whether it takes the data mount.", "type": "boolean", "default": false},
         "tmpfs": {
@@ -831,6 +836,10 @@
           "type": "array",
           "default": [],
           "items": {"type": "string"}
+        },
+        "trusts": {
+          "description": "The absolute path in the container of the certificate bundle its image trusts, where\n`plugin record` mounts one holding only the authority its TLS stand-ins answer under.",
+          "type": ["string", "null"]
         },
         "upstream": {
           "description": "Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret\nit holds.",

@@ -450,6 +450,11 @@ pub(super) async fn accepted(
         manifest.services.iter().map(|service| service.id.as_str()),
         &crate::plugin::root(path),
     ));
+    refusals.extend(crate::plugin::standing_in::refused(
+        &manifest,
+        &crate::plugin::root(path),
+        ctx.seams.confined.as_ref(),
+    ));
     if !refusals.is_empty() {
         return Err(Box::new(refused(&manifest, &refusals)));
     }

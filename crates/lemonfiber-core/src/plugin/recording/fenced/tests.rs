@@ -394,7 +394,7 @@ async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_h
         fence: Some(FENCE_IMAGE),
         pull: false,
     };
-    let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[]).await;
+    let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[], &[]).await;
     assert!(fences.is_ok());
     let Ok(fences) = fences else {
         return;
@@ -444,7 +444,7 @@ async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_ano
         fence: Some(FENCE_IMAGE),
         pull: false,
     };
-    let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[]).await else {
+    let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[], &[]).await else {
         unreachable!("the fences are readied");
     };
     let mut handed = serve("sonarr", false);

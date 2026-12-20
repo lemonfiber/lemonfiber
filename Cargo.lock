@@ -1819,6 +1819,7 @@ dependencies = [
  "lemonfiber-platform",
  "lemonfiber-ports",
  "lemonfiber-random",
+ "rcgen",
  "reqwest",
  "rustls",
  "rustls-pki-types",

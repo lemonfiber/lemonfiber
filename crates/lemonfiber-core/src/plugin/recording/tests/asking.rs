@@ -121,7 +121,11 @@ pub(in crate::plugin::recording) fn answering(wanted: &str) -> Arc<Fake> {
     ])
 }
 
-pub(super) async fn recorded(at: &Path, serving: &Serves, http: &Arc<Fake>) -> Option<Recorded> {
+pub(in crate::plugin::recording) async fn recorded(
+    at: &Path,
+    serving: &Serves,
+    http: &Arc<Fake>,
+) -> Option<Recorded> {
     let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(http) as Arc<dyn Http> };
     record(

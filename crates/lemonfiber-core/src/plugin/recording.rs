@@ -19,6 +19,7 @@ mod joined;
 mod left;
 mod minted;
 mod ran;
+mod reached;
 mod scrubbed;
 mod served;
 mod settled;
@@ -181,7 +182,12 @@ pub struct Recorded {
 /// [`Unreadable`] where there is no manifest at the path, or this build cannot read it.
 pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unreadable> {
     let (root, manifest) = sourced(path)?;
-    let refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    let stood = crate::plugin::standing_in::stood(&manifest, &root, recorder.confined)
+        .unwrap_or_else(|unread| {
+            refusals.extend(unread);
+            Vec::new()
+        });
     let mut recordings = Vec::new();
     let mut failed: Vec<Failed> = unbuildable(&manifest, recorder.taking)
         .into_iter()
@@ -190,7 +196,7 @@ pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unr
         for running in ran::runs(&manifest) {
             recordings.push(ran::taken(&manifest, running, &root, recorder).await);
         }
-        let (asked, unfailed) = asked::taken(&manifest, &root, recorder).await;
+        let (asked, unfailed) = asked::taken(&manifest, &root, recorder, &stood).await;
         recordings.extend(asked);
         failed = unfailed;
         if failed.is_empty() {

@@ -113,6 +113,7 @@ pub(super) fn guarded(declared: Declared) -> Guarded {
 pub(super) fn parties() -> Vec<(&'static str, StandIn)> {
     let refusing = |port: u16| StandIn {
         port,
+        tls: None,
         headers: Vec::new(),
         answers: Vec::new(),
     };

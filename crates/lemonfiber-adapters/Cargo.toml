@@ -49,6 +49,7 @@ tokio-stream = { workspace = true }
 
 [dev-dependencies]
 lemonfiber-fixtures = { workspace = true }
+rcgen = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util", "macros"] }
 
 [lints]
