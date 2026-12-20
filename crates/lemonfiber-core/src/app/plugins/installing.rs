@@ -23,6 +23,34 @@ use super::{
     verifying, writing,
 };
 
+/// What the stack's own checks make of `would` once its proofs held: the reading taken
+/// before it, `before`, against one taken again now.
+async fn verified(
+    ctx: &Ctx,
+    (standing, before): (&crate::app::engine::Stack, &[crate::doctor::Finding]),
+    would: &Installed,
+) -> crate::plugin::Verification {
+    let after = verifying::again(ctx, standing).await;
+    crate::plugin::against(before, &after, &would.service_ids())
+}
+
+/// Each of `would`'s services held back until the operator gives what it needs, beside
+/// the stack and every plugin `others` holds, with each of `stated` asked of one of them
+/// recorded in `would` as owed.
+fn owing(
+    ctx: &Ctx,
+    (stack_manifest, others): (&lemonfiber_manifest::Manifest, &[Installed]),
+    would: &mut Installed,
+    stated: &[crate::plugin::Proving],
+) -> Vec<String> {
+    let waiting = proving::held_back(
+        &standing::waiting(ctx, stack_manifest, others, would),
+        would,
+    );
+    would.owed = proving::owed(stated, &waiting);
+    waiting
+}
+
 /// Settle what installing this source decides, write the plugin's wiring, and record
 /// it.
 ///
@@ -57,17 +85,6 @@ use super::{
 /// already made. Nothing here undoes anything itself.
 ///
 /// **The yes is the offer.** Asked with none, this is the reading: everything above is
-/// What the stack's own checks make of `would` once its proofs held: the reading taken
-/// before it, `before`, against one taken again now.
-async fn verified(
-    ctx: &Ctx,
-    (standing, before): (&crate::app::engine::Stack, &[crate::doctor::Finding]),
-    would: &Installed,
-) -> crate::plugin::Verification {
-    let after = verifying::again(ctx, standing).await;
-    crate::plugin::against(before, &after, &would.service_ids())
-}
-
 /// worked out and stated, with the name it goes by, and nothing is written.
 pub(super) async fn install(
     ctx: &Ctx,
@@ -105,15 +122,22 @@ pub(super) async fn install(
     let changes = crate::plugin::changes(&planned);
     let offer = offering::installing(&read.digest, &would, &changes, &wiring);
     let (acting, taking) = offering::answered(ctx, consent, &would, &offer, &offering::INSTALLING)?;
+    let mut stated = crate::plugin::proofs(&read.manifest);
+    let mut waiting = Vec::new();
     if acting {
         (would.granted, would.declined) =
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
+        waiting = owing(
+            ctx,
+            (&stack_manifest, held.installed()),
+            &mut would,
+            &stated,
+        );
         after = beside(&held, &would, &named)?;
     }
     let (lapsing, ended) =
         super::granting::ending_now(ctx, &stack_manifest, held.installed(), after.installed());
 
-    let mut stated = crate::plugin::proofs(&read.manifest);
     let (mut against, mut checked, mut secured) = (None, None, None);
     let mut put_back = None;
     let mut recorded = false;
@@ -148,15 +172,16 @@ pub(super) async fn install(
         // Started before it is registered, which is why the invocation carries this
         // plugin rather than reading it back: the register is what layers a plugin's
         // document into the stack, and it is deliberately not written yet.
-        proving::started(ctx, &would, stack, (stamp, &networking.displaced)).await?;
+        proving::started(ctx, &would, stack, (stamp, &networking.displaced), &waiting).await?;
         let source = crate::plugin::root(path);
-        secured = proving::asked(ctx, &read.manifest, &would, stack, &source, &mut stated).await;
+        let asking = (&would, waiting.as_slice());
+        secured = proving::asked(ctx, &read.manifest, asking, stack, &source, &mut stated).await;
         against = Some(proving::AGAINST);
 
         // The stack is asked only where the plugin's own proofs held. A run that has
         // already failed is a run being put back, and asking a machine mid-reversal
         // what it makes of itself would produce an account of neither state.
-        if proving::held(&stated) {
+        if proving::held_but_owed(&stated, &would.owed) {
             checked = Some(verified(ctx, (&standing, &before), &would).await);
         }
 

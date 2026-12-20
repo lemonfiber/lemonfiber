@@ -28,6 +28,7 @@ mod restarting;
 mod waiting;
 
 pub(super) use asking::answering;
+pub(super) use healthy::passed;
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -55,7 +56,8 @@ use super::UNPROVED;
 /// service that answers, and what an operator is waiting for is the second one.
 const POLL: Duration = Duration::from_millis(500);
 
-/// Start the plugin's own services, and nothing else of the stack.
+/// Start the plugin's own services but each of `held`, held back until the operator gives
+/// what it needs, and nothing else of the stack.
 ///
 /// A plan of its own rather than a form's: what has to come up is the profile this
 /// plugin's services were written into, the profile of any service they run inside, and
@@ -73,12 +75,17 @@ pub(crate) async fn started(
     installed: &Installed,
     stack: &Path,
     (stamp, displaced): (Instant, &[String]),
+    held: &[String],
 ) -> Result<(), Box<Problem>> {
     let services: Vec<String> = installed
         .services
         .iter()
         .map(|placed| placed.service.clone())
+        .filter(|service| !held.contains(service))
         .collect();
+    if services.is_empty() {
+        return Ok(());
+    }
     let start = Action::Start(services.clone());
     let command = invocation(ctx, installed, stack, &start);
     let answered = match readied(ctx, (installed, stack), (&start, &services), displaced).await {
@@ -103,7 +110,8 @@ pub(crate) async fn started(
     }))
 }
 
-/// Bring the plugin's containers up, answering with why not where they did not come.
+/// Bring the plugin's containers but each of `held` up, answering with why not where they
+/// did not come.
 ///
 /// For an update rather than an install. [`started`] puts the install back when the
 /// engine refuses, which is right for an install and wrong for an update: what an
@@ -111,12 +119,21 @@ pub(crate) async fn started(
 /// itself, beside putting the old one back — or the old version being put back, where
 /// the only thing worse than it not starting is a reversal that took its files away
 /// again for not starting.
-pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option<String> {
+pub(crate) async fn up(
+    ctx: &Ctx,
+    installed: &Installed,
+    stack: &Path,
+    held: &[String],
+) -> Option<String> {
     let services: Vec<String> = installed
         .services
         .iter()
         .map(|placed| placed.service.clone())
+        .filter(|service| !held.contains(service))
         .collect();
+    if services.is_empty() {
+        return None;
+    }
     let start = Action::Start(services.clone());
     if let Err(refused) = readied(ctx, (installed, stack), (&start, &services), &[]).await {
         return Some(refused.summary);
@@ -186,7 +203,12 @@ pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> b
 /// One builder for the starting and the taking back, because the two differ in the
 /// verb and in nothing else — and an invocation built twice is an invocation that can
 /// name a different project on the way out than it did on the way in.
-fn invocation(ctx: &Ctx, installed: &Installed, stack: &Path, action: &Action) -> Vec<String> {
+pub(super) fn invocation(
+    ctx: &Ctx,
+    installed: &Installed,
+    stack: &Path,
+    action: &Action,
+) -> Vec<String> {
     let plan = Plan {
         forms: Vec::new(),
         profiles: std::iter::once(crate::plugin::profile_of(installed))
@@ -232,17 +254,26 @@ pub(crate) fn rehearsed(ctx: &Ctx, installed: &Installed, acting: bool) -> Optio
 pub(crate) async fn asked(
     ctx: &Ctx,
     manifest: &Manifest,
-    installed: &Installed,
+    (installed, held): (&Installed, &[String]),
     stack: &Path,
     source: &Path,
     stated: &mut [Proving],
 ) -> Option<String> {
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let secured = crate::seed::run::securing_installed(ctx, installed, deadline)
+    let unheld = Installed {
+        services: installed
+            .services
+            .iter()
+            .filter(|placed| !held.contains(&placed.service))
+            .cloned()
+            .collect(),
+        ..installed.clone()
+    };
+    let secured = crate::seed::run::securing_installed(ctx, &unheld, deadline)
         .await
         .as_ref()
         .map(crate::seed::run::Secured::said);
-    let _ = crate::seed::run::guarding_installed(ctx, installed, deadline).await;
+    let _ = crate::seed::run::guarding_installed(ctx, &unheld, deadline).await;
     // Where each of this plugin's services answers, read through the one answer every
     // caller that asks a plugin's service reads: a second way of composing an address
     // is a second port to be wrong about.
@@ -251,13 +282,20 @@ pub(crate) async fn asked(
         .iter()
         .filter(|placed| !placed.speaks.is_empty());
     for (placed, stated) in speaking.zip(stated.iter_mut().skip(manifest.proofs.len())) {
-        stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+        if !held.contains(&placed.service) {
+            stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+        }
     }
     let reached = crate::plugin::answering(
         std::slice::from_ref(installed),
         crate::settings::names_a_domain(ctx),
     );
-    for (proof, stated) in manifest.proofs.iter().zip(stated.iter_mut()) {
+    let asking = manifest
+        .proofs
+        .iter()
+        .zip(stated.iter_mut())
+        .filter(|(_, stated)| !owing(stated, held));
+    for (proof, stated) in asking {
         let placed = stated
             .of
             .as_deref()
@@ -272,12 +310,7 @@ pub(crate) async fn asked(
                 answering(ctx, request, &proof.expect, address, deadline).await
             }
             (Some(request), None, Some(placed), None) => {
-                let asked = inside::Asked {
-                    request,
-                    expect: &proof.expect,
-                    image: lemonfiber_bundled::FENCE,
-                };
-                inside::answering(ctx, placed, &asked, deadline).await
+                asked_inside(ctx, placed, (request, &proof.expect), deadline).await
             }
             _ => Verdict::Unproven {
                 why: "it does not settle one service and one asking, a request or a run, so \
@@ -287,6 +320,21 @@ pub(crate) async fn asked(
         });
     }
     secured
+}
+
+/// What asking `placed` `request` from inside its own network came to, held to `expect`.
+pub(super) async fn asked_inside(
+    ctx: &Ctx,
+    placed: &crate::plugin::Placed,
+    (request, expect): (&lemonfiber_plugin::Request, &lemonfiber_plugin::Expect),
+    deadline: std::time::SystemTime,
+) -> Verdict {
+    let asked = inside::Asked {
+        request,
+        expect,
+        image: lemonfiber_bundled::FENCE,
+    };
+    inside::answering(ctx, placed, &asked, deadline).await
 }
 
 /// What asking an adapter what it speaks came to: whether it speaks exactly the
@@ -503,6 +551,46 @@ pub(crate) fn held(proofs: &[Proving]) -> bool {
     proofs
         .iter()
         .all(|one| matches!(one.came_to, Some(Verdict::Passed | Verdict::Open { .. })))
+}
+
+/// Each of `installed`'s services `waiting` holds back until the operator gives what it
+/// needs.
+pub(crate) fn held_back(waiting: &[crate::model::Waiting], installed: &Installed) -> Vec<String> {
+    waiting
+        .iter()
+        .map(|one| one.service.clone())
+        .filter(|service| {
+            installed
+                .services
+                .iter()
+                .any(|placed| &placed.service == service)
+        })
+        .collect()
+}
+
+/// Whether every one of `proofs` but those `owed` held, as [`held`] says.
+pub(crate) fn held_but_owed(proofs: &[Proving], owed: &[String]) -> bool {
+    let asked: Vec<Proving> = proofs
+        .iter()
+        .filter(|one| !owed.contains(&one.proof))
+        .cloned()
+        .collect();
+    held(&asked)
+}
+
+/// Each of `proofs` asked of one of `held`, held back until the operator gives what it
+/// needs, by its id: owed until the act that gives the last of that starts it.
+pub(crate) fn owed(proofs: &[Proving], held: &[String]) -> Vec<String> {
+    proofs
+        .iter()
+        .filter(|one| owing(one, held))
+        .map(|one| one.proof.clone())
+        .collect()
+}
+
+/// Whether `proof` is asked of one of `held`.
+fn owing(proof: &Proving, held: &[String]) -> bool {
+    proof.of.as_ref().is_some_and(|of| held.contains(of))
 }
 
 /// What the verdicts on this run were reached against.

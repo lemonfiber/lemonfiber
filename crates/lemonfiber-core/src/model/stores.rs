@@ -84,6 +84,27 @@ pub struct SecretEntered {
     pub starts: Vec<String>,
     /// Why the services it restarts or starts were not, where they were not.
     pub unrestarted: Option<String>,
+    /// Each proof owed a service it starts, with what asking it came to.
+    pub proved: Vec<crate::plugin::Proving>,
+    /// Every service it started that was stopped again because a proof owed it did not
+    /// hold.
+    pub stopped: Vec<String>,
+    /// Every service it started that a proof owed it did not hold for and that could not
+    /// be stopped again, each with why.
+    pub unstopped: Vec<Unstopped>,
+    /// Why the proofs owed the services it started could not be asked, where they could
+    /// not.
+    pub unasked: Option<String>,
+}
+
+/// A service an act started that a proof owed it did not hold for, left running because it
+/// could not be stopped again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unstopped {
+    /// The service.
+    pub service: String,
+    /// Why it could not be stopped.
+    pub because: String,
 }
 
 /// Whose a setting or a secret is.
@@ -165,6 +186,17 @@ pub struct SettingChange {
     pub unrestarted: Option<String>,
     /// The services held back once the change is made, each with what it waits for.
     pub waiting: Vec<Waiting>,
+    /// Each proof owed a service it starts, with what asking it came to.
+    pub proved: Vec<crate::plugin::Proving>,
+    /// Every service it started that was stopped again because a proof owed it did not
+    /// hold.
+    pub stopped: Vec<String>,
+    /// Every service it started that a proof owed it did not hold for and that could not
+    /// be stopped again, each with why.
+    pub unstopped: Vec<Unstopped>,
+    /// Why the proofs owed the services it started could not be asked, where they could
+    /// not.
+    pub unasked: Option<String>,
 }
 
 /// One setting a change moves.

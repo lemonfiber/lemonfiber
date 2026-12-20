@@ -155,6 +155,7 @@ pub(crate) async fn update(
     // the old one back rewrites read in the history as the one run they are.
     let coming = Coming {
         manifest: &read.manifest,
+        waiting: &owing(&mut would, &account.install),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -186,6 +187,14 @@ pub(crate) async fn update(
     account.install.reversed = Some(super::reversing(ctx, &would, stack, stamp).await);
     account.restored = Some(restored(ctx, &was, stack, stamp).await);
     Ok(answering(held.installed().to_vec(), account, offer))
+}
+
+/// Each of `would`'s services held back until the operator gives what it needs, with each
+/// proof `install` states that is asked of one of them recorded in `would` as owed.
+fn owing(would: &mut Installed, install: &Install) -> Vec<String> {
+    let waiting = proving::held_back(&install.waiting, would);
+    would.owed = proving::owed(&install.proofs, &waiting);
+    waiting
 }
 
 /// Whether `change` kept a value in the secret store or wrote one into a starting file,
@@ -325,6 +334,9 @@ struct Coming<'a> {
     manifest: &'a lemonfiber_plugin::Manifest,
     /// What installing it settles.
     would: &'a Installed,
+    /// Each of its services held back until the operator gives what it needs, whose proofs
+    /// it owes.
+    waiting: &'a [String],
     /// Where the stack is.
     stack: &'a Path,
     /// The new version's own source.
@@ -388,20 +400,20 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     if let Err(why) = put {
         return Came::from(why);
     }
-    if let Some(why) = proving::up(ctx, coming.would, coming.stack).await {
+    if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
     install.secured = proving::asked(
         ctx,
         coming.manifest,
-        coming.would,
+        (coming.would, coming.waiting),
         coming.stack,
         coming.source,
         &mut install.proofs,
     )
     .await;
     install.against = Some(proving::AGAINST);
-    if !proving::held(&install.proofs) {
+    if !proving::held_but_owed(&install.proofs, &coming.would.owed) {
         return Came::NotHeld;
     }
     let checked = crate::plugin::against(
@@ -496,18 +508,23 @@ pub(super) fn brought_back(
 /// document is one Compose has no description of.
 async fn restored(ctx: &Ctx, was: &Installed, stack: &Path, stamp: Instant) -> Restored {
     let asked = super::planned::asked(ctx, was).await;
+    let manifest = super::writing::stack_manifest(ctx).ok();
     let networked =
-        futures_util::future::OptionFuture::from(super::writing::stack_manifest(ctx).ok().map(
-            |manifest| async move { super::planned::networked(ctx, &manifest, was).await.is_ok() },
-        ))
+        futures_util::future::OptionFuture::from(manifest.as_ref().map(|manifest| async move {
+            super::planned::networked(ctx, manifest, was).await.is_ok()
+        }))
         .await
         .unwrap_or(false);
+    let held = manifest.as_ref().map_or_else(Vec::new, |manifest| {
+        let others = super::read(ctx).map_or_else(|_| Vec::new(), |held| held.installed().to_vec());
+        proving::held_back(&super::standing::waiting(ctx, manifest, &others, was), was)
+    });
     let startable = networked && super::planned::fenced(ctx, was, &asked).is_ok();
     let placed = super::writing::unlinked(ctx, was, stack).is_ok()
         && super::planned::writes(ctx, was, stack, None)
             .and_then(|planned| carry_out(ctx, &was.plugin, stamp, &planned))
             .is_ok();
-    let running = placed && startable && proving::up(ctx, was, stack).await.is_none();
+    let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
     Restored {
         version: was.version.clone(),
         placed,

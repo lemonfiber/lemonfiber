@@ -101,6 +101,10 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         applied: false,
         agreement: standing.clone(),
         unrestarted: None,
+        proved: Vec::new(),
+        stopped: Vec::new(),
+        unstopped: Vec::new(),
+        unasked: None,
         waiting,
     };
     let Some(answered) = asked.agreement else {
@@ -199,6 +203,10 @@ async fn written(
         &[change.restarts.clone(), change.starts.clone()].concat(),
     )
     .await;
+    let owing = crate::app::plugins::owing::asked(ctx, &change.starts).await;
+    (change.proved, change.stopped, change.unstopped) =
+        (owing.proved, owing.stopped, owing.unstopped);
+    change.unasked = owing.unasked;
     Ok(())
 }
 

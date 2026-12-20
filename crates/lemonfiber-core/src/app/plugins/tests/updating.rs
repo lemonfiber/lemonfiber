@@ -720,3 +720,43 @@ async fn an_update_over_a_linked_directory_starts_neither_version() {
         runner.seen()
     );
 }
+
+/// An update to a version whose service is held back for a value only the operator gives
+/// does not start it and does not ask its proofs: the new version is recorded owing them.
+#[tokio::test]
+async fn an_update_to_a_held_back_version_starts_nothing_new_and_owes_its_proofs() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = proving("update-owed", runner.clone(), answering(200));
+    assert_eq!(
+        counted(installing(&ctx, &source("update-owed", PROVING)).await),
+        Some(1)
+    );
+    let upped = || {
+        runner
+            .seen()
+            .into_iter()
+            .filter(|argv| argv.iter().any(|word| word == "up"))
+            .count()
+    };
+    let before = upped();
+    let held = next().replace(
+        "[[proof]]",
+        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+         \"0000\" }\n\n[[proof]]",
+    );
+
+    let done = update(updating(&ctx, &source("update-owed-next", &held)).await);
+
+    assert_eq!(done.as_ref().map(|one| one.install.recorded), Some(true));
+    assert_eq!(upped(), before, "the held-back version was not started");
+    let owed = report(reading(&ctx).await).map(|one| {
+        one.installed
+            .into_iter()
+            .map(|installed| (installed.version, installed.owed))
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(
+        owed,
+        Some(vec![("1.3.0".to_owned(), vec!["answers".to_owned()])])
+    );
+}

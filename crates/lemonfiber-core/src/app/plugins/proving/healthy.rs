@@ -12,7 +12,7 @@ use crate::ports::http::{Method, Request};
 /// Wait, until `deadline`, for the engine to say the check a command tells `placed` up by
 /// passes, where it has one, then for the health path it declares to pass at `address`,
 /// where it is placed and declares one.
-pub(super) async fn passed(
+pub(in crate::app::plugins) async fn passed(
     ctx: &Ctx,
     placed: Option<&crate::plugin::Placed>,
     address: &str,
