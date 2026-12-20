@@ -96,12 +96,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         owed_again(installed, &regenerates, &waiting),
     ]
     .concat();
-    let running: Vec<String> = regenerates
-        .iter()
-        .filter(|service| !starts.contains(service))
-        .cloned()
-        .collect();
-    let restarts = restarting::running(ctx, &running).await;
+    let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,
@@ -389,6 +384,15 @@ fn owed_again(installed: &[Installed], regenerates: &[String], waiting: &[Waitin
         .flat_map(Installed::owing)
         .filter(|service| regenerates.contains(service))
         .filter(|service| !waiting.iter().any(|still| still.service == *service))
+        .collect()
+}
+
+/// Each of `services` not among `starts`.
+fn unstarted(services: &[String], starts: &[String]) -> Vec<String> {
+    services
+        .iter()
+        .filter(|service| !starts.contains(service))
+        .cloned()
         .collect()
 }
 

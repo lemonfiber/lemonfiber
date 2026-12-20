@@ -152,17 +152,29 @@ pub struct Project {
     pub waiting: Vec<String>,
 }
 
-/// Each service of `installed` a proof its plugin still owes is asked of, held back as a
-/// service waiting for a value is: started only by the act that asks that proof, and kept
-/// from every other start until it holds.
-fn owing(installed: &[Installed]) -> Vec<crate::model::Waiting> {
-    installed
+/// Each service of `manifest`'s and `installed`'s held back under [`WAITING`], as
+/// `reading` and `topology` settle it: each waiting for a value only the operator gives,
+/// each a proof its plugin still owes is asked of, which is started only by the act that
+/// asks that proof and kept from every other start until it holds, and each placed inside
+/// either.
+fn waiting(
+    manifest: &Manifest,
+    installed: &[Installed],
+    reading: &Reading<'_>,
+    topology: &Topology,
+) -> Vec<String> {
+    let owing = installed
         .iter()
         .flat_map(Installed::owing)
         .map(|service| crate::model::Waiting {
             service,
             wants: Vec::new(),
-        })
+        });
+    let valued =
+        crate::settings::held_back(manifest, installed, reading.setting, reading.held, topology);
+    crate::settings::waiting::through(valued.into_iter().chain(owing).collect(), topology)
+        .into_iter()
+        .map(|held| held.service)
         .collect()
 }
 
@@ -177,23 +189,7 @@ pub fn generated(
 ) -> Project {
     let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
     let topology = inputs.topology();
-    let waiting: Vec<String> = crate::settings::waiting::through(
-        [
-            crate::settings::held_back(
-                manifest,
-                installed,
-                reading.setting,
-                reading.held,
-                &topology,
-            ),
-            owing(installed),
-        ]
-        .concat(),
-        &topology,
-    )
-    .into_iter()
-    .map(|held| held.service)
-    .collect();
+    let waiting = waiting(manifest, installed, reading, &topology);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);

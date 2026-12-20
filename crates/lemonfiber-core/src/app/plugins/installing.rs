@@ -35,16 +35,16 @@ async fn verified(
 }
 
 /// Each of `would`'s services held back until the operator gives what it needs, beside
-/// the stack and every plugin `others` holds, with each of `stated` asked of one of them
+/// the stack and every plugin `held` records, with each of `stated` asked of one of them
 /// recorded in `would` as owed.
 fn owing(
     ctx: &Ctx,
-    (stack_manifest, others): (&lemonfiber_manifest::Manifest, &[Installed]),
+    (stack_manifest, held): (&lemonfiber_manifest::Manifest, &Register),
     would: &mut Installed,
     stated: &[crate::plugin::Proving],
 ) -> Vec<String> {
     let waiting = proving::held_back(
-        &standing::waiting(ctx, stack_manifest, others, would),
+        &standing::waiting(ctx, stack_manifest, held.installed(), would),
         would,
     );
     would.owed = proving::owed(stated, &waiting);
@@ -127,12 +127,7 @@ pub(super) async fn install(
     if acting {
         (would.granted, would.declined) =
             super::granting::decided(&would.plugin, &would.granted, consent, Some(stamp));
-        waiting = owing(
-            ctx,
-            (&stack_manifest, held.installed()),
-            &mut would,
-            &stated,
-        );
+        waiting = owing(ctx, (&stack_manifest, &held), &mut would, &stated);
         after = beside(&held, &would, &named)?;
     }
     let (lapsing, ended) =
