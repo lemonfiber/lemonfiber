@@ -5,7 +5,7 @@ use super::applications::application_kind;
 use super::baseline::escalate_broken_roots;
 use super::clients::{category_for, Held};
 use super::curating::curators;
-use super::{withheld, withheld_brought};
+use super::withholding::{withheld, withheld_brought};
 use crate::app::targets::{project_directory, recorded_secret};
 use crate::app::{dispatch, Command, Ctx, Outcome};
 use crate::config::{store, Settings};
@@ -299,11 +299,26 @@ const MINTED_TORRENT_USER: &str = "the-minted-torrent-user";
 /// That account's password.
 const MINTED_TORRENT_PASSWORD: &str = "the-minted-torrent-password";
 
-/// `ctx` with its torrent client moved into its plugin, and the account
-/// [`MINTED_TORRENT_USER`] with [`MINTED_TORRENT_PASSWORD`] kept in its secret store as the
-/// one lemonfiber minted for it.
+/// The settings the egress guard waits for until the operator gives them, each as a
+/// tunnel the operator set up holds it.
+const TUNNEL: [(&str, Option<&str>); 3] = [
+    ("gluetun:vpn-type", Some("wireguard")),
+    ("gluetun:provider", Some("mullvad")),
+    ("gluetun:addresses", Some("10.64.0.2/32")),
+];
+
+/// `ctx` with its torrent client moved into its plugin behind an egress guard given its
+/// tunnel, and the account [`MINTED_TORRENT_USER`] with [`MINTED_TORRENT_PASSWORD`] kept in
+/// its secret store as the one lemonfiber minted for it.
 fn minting_torrent(ctx: Ctx) -> Ctx {
     crate::test_support::torrent::moved_in(&ctx);
+    if let Some(env) = ctx.settings.env_file.as_deref() {
+        assert!(crate::settings::store::recorded(
+            &env.with_file_name(crate::config::paths::SETTINGS),
+            &TUNNEL.into_iter().collect(),
+        )
+        .is_ok());
+    }
     keeping_minted(
         &ctx,
         crate::test_support::torrent::moved(),
@@ -723,23 +738,6 @@ fn subtitle_finder_svc() -> lemonfiber_manifest::Service {
 
 fn stack_root() -> &'static std::path::Path {
     std::path::Path::new("/opt/lemonfiber/stack")
-}
-
-/// Nothing declared takes nothing out and says nothing, which is every machine
-/// where nobody has written anything down.
-#[test]
-fn nothing_declared_leaves_every_service_in_the_pass() {
-    let mut services = crate::test_support::stack()
-        .manifest()
-        .map(|manifest| manifest.services)
-        .unwrap_or_default();
-    let counted = services.len();
-    // Said rather than left to the assertions below, which an empty list satisfies
-    // while proving nothing: no service was taken out of a pass that held none.
-    assert!(counted > 0, "the embedded stack declares services");
-
-    assert!(withheld(&mut services, &[]).is_empty());
-    assert_eq!(services.len(), counted);
 }
 
 mod aggregators;

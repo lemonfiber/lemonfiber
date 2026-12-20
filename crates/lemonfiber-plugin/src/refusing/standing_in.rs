@@ -3,7 +3,7 @@
 use std::path::{Component, Path};
 
 use lemonfiber_manifest::container::egressed::is_host;
-use lemonfiber_manifest::container::MEDIA;
+use lemonfiber_manifest::container::{is_variable, UserMode, MEDIA, RESERVED, UNVARIABLE};
 
 use crate::schema::{Manifest, Service};
 use crate::standing_in::beneath;
@@ -60,6 +60,49 @@ pub(super) fn stood(manifest: &Manifest, service: &Service, found: &mut Vec<Viol
                 location: format!("service {}.trusts", service.id),
                 message: format!("is {trusts}, which is not an absolute path inside the container"),
             });
+        }
+    }
+}
+
+/// Whether each variable `service` is told a stand-in's address in is named as a variable
+/// is, is none lemonfiber writes and none its `env` declares, and names a host the
+/// `stand_ins` of the service or of the one it fronts names.
+pub(super) fn told(manifest: &Manifest, service: &Service, found: &mut Vec<Violation>) {
+    let fronted = service
+        .fronts
+        .as_deref()
+        .and_then(|fronts| manifest.services.iter().find(|one| one.id == fronts));
+    let ids = service.user_mode.as_ref().and_then(UserMode::ids_in);
+    for (name, host) in &service.stand_in_env {
+        let location = format!("service {}.stand_in_env.{name}", service.id);
+        let mut refused = |message: String| {
+            found.push(Violation {
+                location: location.clone(),
+                message,
+            });
+        };
+        if !is_variable(name) {
+            refused(UNVARIABLE.to_owned());
+        }
+        if RESERVED.contains(&name.as_str())
+            || ids.is_some_and(|ids| ids.uid_env == *name || ids.gid_env == *name)
+        {
+            refused(format!("{name} is lemonfiber's to write"));
+        }
+        if service.env.contains_key(name) {
+            refused(format!(
+                "{name} is declared in env too, and a variable told a stand-in's address is \
+                 set in a recording alone"
+            ));
+        }
+        let stood = std::iter::once(service)
+            .chain(fronted)
+            .any(|one| one.stand_ins.contains_key(host));
+        if !stood {
+            refused(format!(
+                "names {host}, which neither the service's stand_ins nor those of the service \
+                 it fronts name"
+            ));
         }
     }
 }

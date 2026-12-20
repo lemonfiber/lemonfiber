@@ -130,7 +130,7 @@ fn said(count: usize) -> String {
 /// pass does it, and say how that came out: nothing where the stack or the record of what
 /// is installed cannot be read, or nothing fills `status.watch`.
 pub(crate) async fn remonitor(ctx: &Ctx) -> Option<State> {
-    let (services, installed, fillers) = super::managed(ctx)?;
+    let (services, installed, fillers) = super::watched(ctx)?;
     seed_watcher(ctx, &services, &installed, &fillers)
         .await
         .map(|wiring| wiring.state)

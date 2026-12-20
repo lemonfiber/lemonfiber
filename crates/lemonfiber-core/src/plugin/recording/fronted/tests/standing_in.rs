@@ -45,3 +45,40 @@ async fn an_upstream_fronted_by_an_adapter_is_served_the_stand_ins_its_manifest_
         "a secret stood in for is given once"
     );
 }
+
+const MIRROR: &str = r#"{ "port": 80, "tls": false, "headers": {}, "answers": [] }"#;
+
+#[tokio::test]
+async fn an_adapter_is_told_the_address_of_its_upstream_s_stand_in_and_its_upstream_is_not() {
+    let manifest = FRONTED
+        .replacen(
+            "replaces    = \"jellyfin\"\n",
+            "replaces    = \"jellyfin\"\nstand_ins   = { \"mirror.jellyfin.org\" = \"mirror.json\" }\n",
+            1,
+        )
+        .replacen(
+            "fronts      = \"jellyfin\"\n",
+            "fronts      = \"jellyfin\"\nstand_in_env = { MIRROR_URL = \"mirror.jellyfin.org\" }\n",
+            1,
+        );
+    let at = source("fronted-told", &manifest);
+    let _ = std::fs::write(at.join("mirror.json"), MIRROR);
+    let serving = engine();
+    let _ = recorded(&at, &serving, &answering(), Some(7)).await;
+    let asked = serving.asked();
+    let told = "MIRROR_URL=http://mirror.jellyfin.org:80".to_owned();
+    let adapter = asked
+        .iter()
+        .find(|served| served.image.contains("jellyfin-adapter"));
+    assert!(
+        adapter.is_some_and(|adapter| adapter.env.contains(&told)),
+        "{asked:?}"
+    );
+    assert!(
+        asked
+            .iter()
+            .filter(|served| !served.image.contains("jellyfin-adapter"))
+            .all(|served| !served.env.iter().any(|one| one.starts_with("MIRROR_URL="))),
+        "{asked:?}"
+    );
+}

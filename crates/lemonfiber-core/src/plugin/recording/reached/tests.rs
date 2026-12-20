@@ -186,6 +186,49 @@ async fn hosts_reached_on_one_port_share_one_stand_in_each_answering_as_its_own_
 }
 
 #[tokio::test]
+async fn a_service_is_told_each_stand_in_s_address_in_the_variable_its_manifest_names() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-told",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"skyhook.sonarr.tv\" = \"skyhook.json\", \
+             \"mirror.sonarr.tv\" = \"mirror.json\" }}\ntrusts      = \"{TRUSTS}\"\n\
+             stand_in_env = {{ SKYHOOK_URL = \"skyhook.sonarr.tv\", MIRROR_URL = \"mirror.sonarr.tv\" }}\n"
+        ),
+        &[("skyhook.json", SKYHOOK), ("mirror.json", PLAIN)],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    let served = serving.asked();
+    let env = served
+        .first()
+        .map(|sonarr| sonarr.env.clone())
+        .unwrap_or_default();
+    for told in [
+        "SKYHOOK_URL=https://skyhook.sonarr.tv:443",
+        "MIRROR_URL=http://mirror.sonarr.tv:80",
+    ] {
+        assert_eq!(
+            env.iter().filter(|one| *one == told).count(),
+            1,
+            "{told}: {env:?}"
+        );
+    }
+    assert!(
+        serving
+            .fences()
+            .iter()
+            .all(|fence| !fence.env.iter().any(|one| one.contains("_URL="))),
+        "a fence is told nothing its service is"
+    );
+}
+
+#[tokio::test]
 async fn a_service_reaching_two_hosts_over_tls_is_handed_the_authority_once() {
     let serving = sonarr();
     let read = standing(
@@ -294,6 +337,7 @@ fn a_host_two_services_name_on_one_port_is_answered_once_and_other_ports_apart()
                 host: host.to_owned(),
                 stand_in,
                 trusts: None,
+                told: Vec::new(),
             })
     };
     let named = [
@@ -335,6 +379,7 @@ fn one_host_reached_on_two_ports_is_stood_in_for_on_each_apart() {
                 host: "plex.tv".to_owned(),
                 stand_in,
                 trusts: None,
+                told: Vec::new(),
             })
     };
     let named = [stood("plex", SKYHOOK), stood("plex-adapter", PLAIN)];

@@ -45,8 +45,7 @@ pub use values::{
     CarriedFrom, Constant, Format, Minted, MintedAs, RecordedWith, Secret, SecretOf, Setting,
     UrlOf, Value, MINTED_STAND_IN, RECORDED_MINTED,
 };
-pub use words::is_api_name;
-use words::is_variable;
+pub use words::{is_api_name, is_variable, UNVARIABLE};
 
 /// Where a service's configuration directory lands when it names nowhere.
 pub const CONFIGURATION: &str = "/config";
@@ -431,11 +430,7 @@ impl Container<'_> {
         for (name, value) in self.env {
             let at = self.at(&format!("env.{name}"));
             if !is_variable(name) {
-                found.push((
-                    at.clone(),
-                    "is not upper-case letters, digits and \"_\", starting with a letter or \"_\""
-                        .to_owned(),
-                ));
+                found.push((at.clone(), UNVARIABLE.to_owned()));
             }
             if RESERVED.contains(&name.as_str()) {
                 found.push((at.clone(), format!("{name} is lemonfiber's to write")));
