@@ -8,21 +8,12 @@ use super::super::testing::{items, stack, television_at};
 use crate::app::{Ctx, SubtitlesAction};
 use crate::instant::Instant;
 use crate::model::ProofState;
-use crate::ports::media::Kind;
 use crate::ports::service::{
-    ChosenProviders, MissingSubtitles, SubtitleProvider, SubtitleProviderState, SubtitledItem,
+    ChosenProviders, MissingSubtitles, SubtitleProvider, SubtitleProviderState,
 };
 use crate::test_support::adapted::{answered as answer, refusing, taken};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{chosen, operation, watching_at};
-
-fn item() -> SubtitledItem {
-    SubtitledItem {
-        which: Kind::Tv,
-        id: lemonfiber_ports::service::CuratorId::from(7),
-        episode: None,
-    }
-}
 
 fn refused() -> SubtitleProviderState {
     SubtitleProviderState::Refused {
