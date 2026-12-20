@@ -2,10 +2,14 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_plugin::{Health, HealthKind};
 
+#[cfg(unix)]
 use super::super::settled::settled;
+#[cfg(unix)]
 use super::super::tests::asking::SERVED;
 use super::healthy;
+#[cfg(unix)]
 use crate::plugin::program::tests::placed;
+#[cfg(unix)]
 use crate::plugin::program::Throwaway;
 use crate::ports::serving::{Served, Standing};
 
