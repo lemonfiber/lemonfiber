@@ -824,6 +824,11 @@
           "default": [],
           "items": {"type": "string"}
         },
+        "stand_in_env": {
+          "description": "Each environment variable `plugin record` sets to the address of a stand-in, to the\nhost that stand-in answers for, named in the `stand_ins` of this service or of the\nservice it fronts.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
         "stand_ins": {
           "description": "Each host outside the stack it reaches, a DNS name, to the JSON file beneath the\nplugin's source standing in for it while `plugin record` takes its recordings.",
           "type": "object",

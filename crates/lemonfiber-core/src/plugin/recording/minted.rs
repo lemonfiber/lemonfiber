@@ -48,15 +48,19 @@ pub(super) fn known<'a>(
 }
 
 /// The value of `secret` for this run: the one already known for it, or one minted now
-/// in its declared shape, kept in `secrets` and in `made`.
+/// in its declared shape, kept in `secrets` and in `made`; nothing where it is declared
+/// neither minted nor stood in for, as the running stack gives it none.
 pub(super) fn valued(
     minting: &Minting<'_>,
     secrets: &mut BTreeMap<String, String>,
     secret: &str,
     made: &mut Vec<String>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     if let Some(held) = secrets.get(secret) {
-        return Ok(held.clone());
+        return Ok(Some(held.clone()));
+    }
+    if !minting.shapes.mints(secret) {
+        return Ok(None);
     }
     let fresh = minting
         .shapes
@@ -64,10 +68,11 @@ pub(super) fn valued(
         .ok_or_else(|| UNMINTED.to_owned())?;
     made.push(fresh.clone());
     secrets.insert(secret.to_owned(), fresh.clone());
-    Ok(fresh)
+    Ok(Some(fresh))
 }
 
-/// Each variable of `placed`'s environment that names a secret, as `NAME=value`.
+/// Each variable of `placed`'s environment that names a secret holding a value for the run,
+/// as `NAME=value`.
 pub(super) fn environment(
     minting: &Minting<'_>,
     secrets: &mut BTreeMap<String, String>,
@@ -77,12 +82,13 @@ pub(super) fn environment(
     let mut env = Vec::new();
     for (name, value) in &placed.fields.env {
         if let Value::Secret(of) = value {
-            let value = valued(minting, secrets, &of.secret, made)?;
-            let value = match &of.within {
-                Some(within) => lemonfiber_manifest::container::within::written(within, &value),
-                None => value,
-            };
-            env.push(format!("{name}={value}"));
+            if let Some(value) = valued(minting, secrets, &of.secret, made)? {
+                let value = match &of.within {
+                    Some(within) => lemonfiber_manifest::container::within::written(within, &value),
+                    None => value,
+                };
+                env.push(format!("{name}={value}"));
+            }
         }
     }
     Ok(env)

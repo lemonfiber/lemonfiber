@@ -262,6 +262,11 @@ pub struct Service {
     /// `plugin record` mounts one holding only the authority its TLS stand-ins answer under.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trusts: Option<String>,
+    /// Each environment variable `plugin record` sets to the address of a stand-in, to the
+    /// host that stand-in answers for, named in the `stand_ins` of this service or of the
+    /// service it fronts.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stand_in_env: std::collections::BTreeMap<String, String>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret
     /// it holds.
     #[serde(default)]
