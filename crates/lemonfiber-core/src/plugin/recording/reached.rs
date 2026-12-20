@@ -27,6 +27,9 @@ pub(super) struct Reached {
     authority: Option<Throwaway>,
     /// Each service reaching one over TLS, by its id, and where it trusts the authority.
     trusting: Vec<(String, String)>,
+    /// Each service told a stand-in's address, by its id, and the variable it is told it
+    /// in, as `NAME=address`.
+    telling: Vec<(String, String)>,
 }
 
 impl Reached {
@@ -81,6 +84,17 @@ impl Reached {
                 answered: Some(answering.port()),
             });
             reached.answering.push(answering);
+            let address = one.address();
+            for told in &one.told {
+                let named = format!("{}=", told.name);
+                if !reached.telling.iter().any(|(service, variable)| {
+                    *service == told.service && variable.starts_with(&named)
+                }) {
+                    reached
+                        .telling
+                        .push((told.service.clone(), format!("{named}{address}")));
+                }
+            }
             if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls) {
                 if !reached
                     .trusting
@@ -106,6 +120,14 @@ impl Reached {
                 target: trusts.clone(),
                 read_only: true,
             })
+    }
+
+    /// Each variable the service `alias` is told a stand-in's address in, as `NAME=address`.
+    pub(super) fn told<'r>(&'r self, alias: &'r str) -> impl Iterator<Item = String> + 'r {
+        self.telling
+            .iter()
+            .filter(move |(service, _)| service == alias)
+            .map(|(_, variable)| variable.clone())
     }
 }
 

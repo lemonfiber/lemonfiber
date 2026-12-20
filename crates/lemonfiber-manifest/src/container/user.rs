@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::words::is_variable;
+use super::words::{is_variable, UNVARIABLE};
 use super::{Container, Posture, PGID, PUID, ZONE};
 
 /// Who the container runs as.
@@ -157,11 +157,7 @@ impl Container<'_> {
         ] {
             let at = self.at(&format!("user_mode.{field}"));
             if !is_variable(name) {
-                found.push((
-                    at.clone(),
-                    "is not upper-case letters, digits and \"_\", starting with a letter or \"_\""
-                        .to_owned(),
-                ));
+                found.push((at.clone(), UNVARIABLE.to_owned()));
             }
             if name == ZONE {
                 found.push((at.clone(), format!("{name} is lemonfiber's to write")));
