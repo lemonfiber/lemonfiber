@@ -345,10 +345,16 @@ pub enum Authoring {
     /// network, under the service's posture, user and memory limit, with a throwaway copy
     /// of its starting files, bounded in time and in what is read. A request is asked of
     /// one fresh container of its service after its first run, and each conformance case
-    /// of an adapter of the plugin asked of that adapter in front of it. Each recording
+    /// of an adapter of the plugin asked of that adapter in front of it. Every container
+    /// served for a recording runs inside a fence that lets nothing out of the recording
+    /// but what the run answers itself, and a service whose fence refused a name or an
+    /// address is recorded not at all, naming the request and each host. A host outside the
+    /// stack a service names in `stand_ins` is answered by its stand-in on this machine,
+    /// over TLS under an authority made for the run alone where it says. Each recording
     /// keeps the note already written in it, and a conformance recording no case asks is
     /// removed. A run's recording that the run does not reproduce byte for byte is refused
-    /// and left as it was, and exits non-zero. No image is pulled.
+    /// and left as it was, and exits non-zero. No image is pulled but the fence the bundle
+    /// pins, where this machine may reach a registry.
     Record {
         /// The plugin's source: its directory, or the `plugin.toml` inside it.
         path: PathBuf,

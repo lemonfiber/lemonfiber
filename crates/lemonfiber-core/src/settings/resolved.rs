@@ -23,6 +23,7 @@ pub(crate) struct Resolved {
     host: Vec<std::net::IpAddr>,
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
+    entering: Option<String>,
 }
 
 impl Resolved {
@@ -55,6 +56,7 @@ impl Resolved {
             host: crate::app::project::host_addresses(ctx),
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
+            entering: None,
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
             fillers: manifest.map(|manifest| {
@@ -76,6 +78,14 @@ impl Resolved {
                 .iter()
                 .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
                 .collect(),
+            ..self
+        }
+    }
+
+    /// The same, with the secret `secret` holding a value as entering it leaves it.
+    pub(crate) fn entering(self, secret: &str) -> Self {
+        Self {
+            entering: Some(secret.to_owned()),
             ..self
         }
     }
@@ -179,7 +189,9 @@ impl Resolved {
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,
-            held: &|name| self.recorded.holds_secret(name),
+            held: &|name| {
+                self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)
+            },
             owner: self.owner,
         })
     }

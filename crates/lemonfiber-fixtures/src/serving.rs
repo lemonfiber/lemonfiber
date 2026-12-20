@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, Serve, Served, Serving, StandIn, Standing};
+use lemonfiber_ports::serving::{Answering, Network, Serve, Served, Serving, StandIn, Standing};
 
 /// Serves every service the same way, and keeps what it was asked.
 pub struct Serves {
@@ -12,12 +12,30 @@ pub struct Serves {
     beside: Option<Result<Served, Unran>>,
     standing: Result<Standing, Unran>,
     log: String,
+    checked: String,
     asked: Mutex<Vec<Serve>>,
     mounted: Mutex<Vec<(String, Vec<u8>)>>,
     removed: Mutex<Vec<Served>>,
     stood_in: Mutex<Vec<StandIn>>,
     unanswering: Option<Unran>,
+    fencing: Fencing,
 }
+
+/// What the fences a test's containers are held inside answer, and what they were asked.
+#[derive(Default)]
+struct Fencing {
+    standing: Mutex<Vec<Result<Standing, Unran>>>,
+    log: Mutex<Vec<String>>,
+    network: Option<Result<Network, Unran>>,
+    started: Mutex<usize>,
+    fences: Mutex<Vec<Serve>>,
+    unfenced: Mutex<Vec<Served>>,
+    unnetworked: Mutex<Vec<Network>>,
+    unstarted: Option<Unran>,
+}
+
+/// What every fence a test holds a container inside is known by, before its place among them.
+const FENCE: &str = "fence-";
 
 /// Each file beneath `directory`, at its path beneath `landing`, into `found`.
 fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, Vec<u8>)>) {
@@ -34,9 +52,17 @@ fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, 
 }
 
 /// A stand-in that answers nothing, standing for one the engine would answer.
-struct Answers;
+struct Answers(u16);
 
-impl Answering for Answers {}
+/// The first port a fixture's stand-in that lets the machine choose its port answers on, the
+/// next one after it the next, and so on.
+pub const CHOSEN: u16 = 49_400;
+
+impl Answering for Answers {
+    fn port(&self) -> u16 {
+        self.0
+    }
+}
 
 impl Serves {
     /// Every service is served as `served`, and stands running with no health check.
@@ -47,23 +73,154 @@ impl Serves {
             beside: None,
             standing: Ok(Standing::Running),
             log: String::new(),
+            checked: String::new(),
             asked: Mutex::new(Vec::new()),
             mounted: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             stood_in: Mutex::new(Vec::new()),
             unanswering: None,
+            fencing: Fencing::default(),
+        }
+    }
+
+    /// Each fence stands as each of `standing` in turn, every one asked of, and as the last
+    /// from then on, rather than healthy.
+    #[must_use]
+    pub fn fences_standing(self, standing: Vec<Result<Standing, Unran>>) -> Self {
+        Self {
+            fencing: Fencing {
+                standing: Mutex::new(standing),
+                ..self.fencing
+            },
+            ..self
+        }
+    }
+
+    /// Each fence's log reads as each of `log` in turn, every time one is read, and as the
+    /// last from then on.
+    #[must_use]
+    pub fn fences_logging(self, log: &[&str]) -> Self {
+        Self {
+            fencing: Fencing {
+                log: Mutex::new(log.iter().map(|one| (*one).to_owned()).collect()),
+                ..self.fencing
+            },
+            ..self
+        }
+    }
+
+    /// No fence can be started, for `unran`.
+    #[must_use]
+    pub fn unfencing(self, unran: Unran) -> Self {
+        Self {
+            fencing: Fencing {
+                unstarted: Some(unran),
+                ..self.fencing
+            },
+            ..self
+        }
+    }
+
+    /// Every network made is answered as `network`.
+    #[must_use]
+    pub fn networking(self, network: Result<Network, Unran>) -> Self {
+        Self {
+            fencing: Fencing {
+                network: Some(network),
+                ..self.fencing
+            },
+            ..self
+        }
+    }
+
+    /// Every fence started, in order.
+    #[must_use]
+    pub fn fences(&self) -> Vec<Serve> {
+        held(&self.fencing.fences)
+    }
+
+    /// Every fence taken away, in order.
+    #[must_use]
+    pub fn unfenced(&self) -> Vec<Served> {
+        held(&self.fencing.unfenced)
+    }
+
+    /// Every network taken away, in order.
+    #[must_use]
+    pub fn networks_removed(&self) -> Vec<Network> {
+        held(&self.fencing.unnetworked)
+    }
+
+    /// Whether `served` is one of the fences started.
+    fn fenced(served: &Served) -> bool {
+        served.container.starts_with(FENCE)
+    }
+
+    /// How `served` stands: a fence as its standings are given in turn, healthy once they
+    /// run out; any other container as every one stands.
+    fn standing_of(&self, served: &Served) -> Result<Standing, Unran> {
+        if Self::fenced(served) {
+            return in_turn(&self.fencing.standing).unwrap_or(Ok(Standing::Healthy));
+        }
+        self.standing.clone()
+    }
+
+    /// What `served`'s log reads: a fence's as its logs are given in turn, empty once they
+    /// run out; any other container's as every one's reads.
+    fn log_of(&self, served: &Served) -> String {
+        if Self::fenced(served) {
+            return in_turn(&self.fencing.log).unwrap_or_default();
+        }
+        self.log.clone()
+    }
+
+    /// The fence for `serve` started on `network`, or refused where no fence can be.
+    fn fenced_on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+        self.fencing
+            .unstarted
+            .clone()
+            .map_or_else(|| Ok(self.fence(network, serve)), Err)
+    }
+
+    /// The fence for `serve` started on `network`, kept as asked.
+    fn fence(&self, network: &Network, serve: &Serve) -> Served {
+        let at = self
+            .fencing
+            .fences
+            .lock()
+            .map(|mut held| {
+                held.push(serve.clone());
+                held.len()
+            })
+            .unwrap_or_default();
+        Served {
+            container: format!("{FENCE}{at}"),
+            network: network.name.clone(),
+            hostname: format!("{FENCE}{at}"),
+            addresses: Vec::new(),
+            machine: network.machine.clone(),
+            port: None,
+            contract: None,
         }
     }
 
     /// Keep `stand_in` as asked, and answer for it with nothing, or refuse it where this
     /// answers no stand-in.
     fn standing_in(&self, stand_in: &StandIn) -> Result<Box<dyn Answering>, Unran> {
-        if let Ok(mut held) = self.stood_in.lock() {
+        let chosen = self.stood_in.lock().map_or(CHOSEN, |mut held| {
+            let chosen = CHOSEN.saturating_add(
+                u16::try_from(held.iter().filter(|one| one.port == 0).count()).unwrap_or(u16::MAX),
+            );
             held.push(stand_in.clone());
-        }
+            chosen
+        });
         match &self.unanswering {
             Some(unran) => Err(unran.clone()),
-            None => Ok(Box::new(Answers)),
+            None => Ok(Box::new(Answers(if stand_in.port == 0 {
+                chosen
+            } else {
+                stand_in.port
+            }))),
         }
     }
 
@@ -165,6 +322,15 @@ impl Serves {
         }
     }
 
+    /// The last run of every container's own health check wrote `checked`.
+    #[must_use]
+    pub fn checking(self, checked: &str) -> Self {
+        Self {
+            checked: checked.to_owned(),
+            ..self
+        }
+    }
+
     /// Every service asked to be served, in order.
     #[must_use]
     pub fn asked(&self) -> Vec<Serve> {
@@ -189,12 +355,20 @@ impl Serves {
         self.answer.clone()
     }
 
-    /// `serve` kept as asked, with every file each directory it mounts held then.
+    /// `serve` kept as asked, with each file it mounts and every file each directory it
+    /// mounts holds then.
     fn keeping(&self, serve: &Serve) {
         let _ = self.asked.lock().map(|mut held| held.push(serve.clone()));
         let mut found = Vec::new();
         for bound in &serve.binds {
-            beneath(&bound.source, &bound.target, &mut found);
+            if bound.source.is_file() {
+                found.push((
+                    bound.target.clone(),
+                    std::fs::read(&bound.source).unwrap_or_default(),
+                ));
+            } else {
+                beneath(&bound.source, &bound.target, &mut found);
+            }
         }
         let _ = self.mounted.lock().map(|mut held| held.extend(found));
     }
@@ -209,24 +383,51 @@ impl Serves {
             .unwrap_or_default()
     }
 
-    /// The answer to a container started beside another, with `serve` kept.
-    fn answered_beside(&self, serve: &Serve) -> Result<Served, Unran> {
+    /// The answer to a container started beside another, with `serve` kept: the one
+    /// answer where it is the first container started inside a fence, and the answer to a
+    /// container beside another after it.
+    fn answered_beside(&self, beside: &Served, serve: &Serve) -> Result<Served, Unran> {
+        let first = Self::fenced(beside)
+            && self.fencing.started.lock().is_ok_and(|mut started| {
+                *started += 1;
+                *started == 1
+            });
         match &self.beside {
-            Some(answer) => {
+            Some(answer) if !first => {
                 self.keeping(serve);
                 answer.clone()
             }
-            None => self.serving(serve),
+            _ => self.serving(serve),
         }
     }
 
-    /// `served`, kept among those taken away.
+    /// `served`, kept among those taken away, or among the fences taken away where it is
+    /// one.
     fn removing(&self, served: &Served) {
-        let _ = self
-            .removed
-            .lock()
-            .map(|mut held| held.push(served.clone()));
+        let removed = if Self::fenced(served) {
+            &self.fencing.unfenced
+        } else {
+            &self.removed
+        };
+        let _ = removed.lock().map(|mut held| held.push(served.clone()));
     }
+}
+
+/// The first of `each` taken from it where more follow it, and the last left otherwise;
+/// nothing where it holds none.
+fn in_turn<T: Clone>(each: &Mutex<Vec<T>>) -> Option<T> {
+    each.lock().ok().and_then(|mut each| {
+        if each.len() > 1 {
+            Some(each.remove(0))
+        } else {
+            each.first().cloned()
+        }
+    })
+}
+
+/// What `held` holds now.
+fn held<T: Clone>(held: &Mutex<Vec<T>>) -> Vec<T> {
+    held.lock().map(|held| held.clone()).unwrap_or_default()
 }
 
 #[async_trait]
@@ -235,16 +436,43 @@ impl Serving for Serves {
         self.serving(serve)
     }
 
-    async fn beside(&self, _served: &Served, serve: &Serve) -> Result<Served, Unran> {
-        self.answered_beside(serve)
+    async fn network(&self) -> Result<Network, Unran> {
+        self.fencing.network.clone().unwrap_or_else(|| {
+            Ok(Network {
+                name: "lemonfiber-record-1-1-0".to_owned(),
+                subnet: "172.18.0.0/16".to_owned(),
+                gateway: "172.18.0.1".to_owned(),
+                machine: vec!["recording-host".to_owned()],
+            })
+        })
     }
 
-    async fn standing(&self, _served: &Served) -> Result<Standing, Unran> {
-        self.standing.clone()
+    async fn on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+        self.fenced_on(network, serve)
     }
 
-    async fn log(&self, _served: &Served, _lines: usize) -> String {
-        self.log.clone()
+    async fn network_removed(&self, network: &Network) {
+        let _ = self
+            .fencing
+            .unnetworked
+            .lock()
+            .map(|mut held| held.push(network.clone()));
+    }
+
+    async fn beside(&self, served: &Served, serve: &Serve) -> Result<Served, Unran> {
+        self.answered_beside(served, serve)
+    }
+
+    async fn standing(&self, served: &Served) -> Result<Standing, Unran> {
+        self.standing_of(served)
+    }
+
+    async fn log(&self, served: &Served, _lines: usize) -> String {
+        self.log_of(served)
+    }
+
+    async fn checked(&self, _served: &Served) -> String {
+        self.checked.clone()
     }
 
     async fn removed(&self, served: &Served) {

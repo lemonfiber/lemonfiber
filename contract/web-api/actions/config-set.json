@@ -24,7 +24,7 @@
       "name": "value",
       "type": {
         "default": null,
-        "description": "What to change the key to, written as exactly itself.",
+        "description": "What to change the key to, or the value a secret is entered with, written as\nexactly itself and never where it is debugged.",
         "type": [
           "string",
           "null"

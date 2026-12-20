@@ -114,6 +114,13 @@ fn every_command_that_carries_both_is_split_on_which_it_is() {
             }),
             Rehearsal::Reports,
         ),
+        (
+            Command::Settings(Settling::Secret {
+                secret: "wireguard:private-key".to_owned(),
+                value: crate::app::Entered::new("a-key".to_owned()),
+            }),
+            Rehearsal::Reports,
+        ),
     ] {
         assert!(
             command.asked().rehearsal == expected,

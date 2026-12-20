@@ -271,6 +271,18 @@
       },
       {
         "choices": null,
+        "default": "8",
+        "description": "How many connections a Usenet account lemonfiber adds to a download client opens.",
+        "environment": null,
+        "name": "LEMONFIBER_USENET_CONNECTIONS",
+        "readers": [],
+        "value": null,
+        "whose": {
+          "of": "core"
+        }
+      },
+      {
+        "choices": null,
         "default": "managed",
         "description": "Which Plex account owns the request service: its own managed one (managed), yours (owner), or its own with its calls to plex.tv going to the request gate (fronted).",
         "environment": null,

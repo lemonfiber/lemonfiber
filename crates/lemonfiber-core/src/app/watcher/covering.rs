@@ -183,7 +183,8 @@ fn critical(service: &Service) -> bool {
 }
 
 /// The monitor of a critical service: its health path where it answers one, its port
-/// where it takes connections, and its container otherwise.
+/// where it takes connections, and its container otherwise, its own health check where a
+/// command tells it up.
 fn watched(project: &str, service: &Service, fillers: &Fillers) -> Wanted {
     let covers = Covers::Service(service.id.clone());
     let address = fillers
@@ -207,11 +208,13 @@ fn watched(project: &str, service: &Service, fillers: &Fillers) -> Wanted {
             MonitorKind::Port,
             format!("{}:{}", address.host, address.port),
         ),
-        (Some(_), Some(HealthKind::Container)) | (None, _) => Wanted::checked(
-            covers,
-            MonitorKind::Docker,
-            format!("{project}-{}-1", service.id),
-        ),
+        (Some(_), Some(HealthKind::Container | HealthKind::Command)) | (None, _) => {
+            Wanted::checked(
+                covers,
+                MonitorKind::Docker,
+                format!("{project}-{}-1", service.id),
+            )
+        }
     }
 }
 

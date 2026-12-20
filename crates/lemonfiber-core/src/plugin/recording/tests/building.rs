@@ -36,6 +36,8 @@ async fn built(at: &Path, program: &dyn Program, serving: &Serves) -> Option<Rec
             },
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await
@@ -85,7 +87,7 @@ async fn a_run_of_the_plugins_own_service_is_performed_from_the_built_image_and_
 async fn the_plugins_own_service_is_served_from_the_built_image() {
     let at = source("record-built-served", SERVED);
     let serving = Serves::on(49153);
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let read = built(&at, program.as_ref(), &serving).await;
     assert!(read.is_some_and(|read| read.failed.is_empty()));
     assert_eq!(

@@ -121,6 +121,7 @@ pub fn curator_answering() -> lemonfiber_ports::serving::StandIn {
     };
     lemonfiber_ports::serving::StandIn {
         port: CURATOR_PORT,
+        tls: None,
         headers: vec![("X-Application-Version".to_owned(), CURATOR_VERSION.to_owned())],
         answers: vec![
             Said::json(
@@ -174,6 +175,7 @@ pub fn aggregator_answering() -> lemonfiber_ports::serving::StandIn {
     use serde_json::json;
     lemonfiber_ports::serving::StandIn {
         port: AGGREGATOR_PORT,
+        tls: None,
         headers: vec![("X-Application-Version".to_owned(), AGGREGATOR_VERSION.to_owned())],
         answers: vec![
             Said::json(

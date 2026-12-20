@@ -21,6 +21,7 @@ fn account(quota: Option<Recorded>, downloaded: u64, daily: Vec<(Date, u64)>) ->
         daily,
         expires_on: None,
         standing: None,
+        at: None,
     }
 }
 

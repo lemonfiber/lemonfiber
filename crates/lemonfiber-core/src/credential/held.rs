@@ -49,6 +49,15 @@ impl Consumer {
         }
     }
 
+    /// One consumer lemonfiber hands the credential to over its contract, by the command
+    /// `set_by`, which reports what that consumer took.
+    const fn handed_over(name: &'static str, set_by: &'static str) -> Self {
+        Self {
+            name,
+            reached: Reached::HandedOver { set_by },
+        }
+    }
+
     /// One consumer that is lemonfiber itself, reading what it recorded.
     const fn read_by_lemonfiber(name: &'static str) -> Self {
         Self {
@@ -82,6 +91,13 @@ pub enum Reached {
     /// It is lemonfiber, reading back what it recorded each time it needs it — so a
     /// recorded replacement is one it already has.
     WhenLemonfiberReadsIt,
+    /// lemonfiber hands it the replacement over its contract, and it holds it only once
+    /// it has read it back: the command that does so says, consumer by consumer, what
+    /// each took, and nothing read off this list may say it on its behalf.
+    HandedOver {
+        /// The command that hands it over.
+        set_by: &'static str,
+    },
 }
 
 impl Reached {
@@ -92,6 +108,9 @@ impl Reached {
             Self::AtTheService | Self::WhenLemonfiberReadsIt => Reach::Updated,
             Self::FromItsEnvironment { restart } => Reach::Pending {
                 detail: restart.to_owned(),
+            },
+            Self::HandedOver { set_by } => Reach::Pending {
+                detail: set_by.to_owned(),
             },
         }
     }
@@ -180,6 +199,19 @@ pub struct Entry {
     pub proven_by: Option<&'static str>,
 }
 
+/// Every consumer of the credential recorded under `setting` that is lemonfiber reading
+/// what it recorded, each holding a replacement once it is recorded.
+#[must_use]
+pub fn read_by_lemonfiber(setting: &str) -> Vec<Propagation> {
+    CATALOGUE
+        .iter()
+        .filter(|entry| entry.setting == setting)
+        .flat_map(|entry| entry.consumers)
+        .filter(|consumer| consumer.reached == Reached::WhenLemonfiberReadsIt)
+        .map(Consumer::reached)
+        .collect()
+}
+
 /// The setting the tunnel's private key is recorded under.
 ///
 /// Named here rather than in the settings module because nothing in this product
@@ -206,7 +238,10 @@ const USENET: Entry = Entry {
     name: "Usenet provider password",
     setting: config::PROVIDER_PASS_KEY,
     consumers: &[
-        Consumer::at_the_service("the Usenet client, which downloads through the account"),
+        Consumer::handed_over(
+            "the Usenet client, which downloads through the account",
+            "lemonfiber config set USENET_PASS",
+        ),
         Consumer::read_by_lemonfiber(
             "lemonfiber's own provider check, which reads what the account has left",
         ),

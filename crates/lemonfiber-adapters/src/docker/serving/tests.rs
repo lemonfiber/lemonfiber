@@ -4,18 +4,23 @@ use std::time::{Duration, SystemTime};
 
 use bollard::models::{
     ContainerConfig, ContainerInspectResponse, ContainerState, EndpointSettings, Health,
-    HealthStatusEnum, MountType, NetworkSettings, PortBinding, SystemInfo,
+    HealthStatusEnum, HealthcheckResult, Ipam, IpamConfig, MountType, NetworkInspect,
+    NetworkSettings, PortBinding, SystemInfo,
 };
 use lemonfiber_ports::program::LEFT_BEHIND;
-use lemonfiber_ports::serving::{Bound, Serve, Standing};
+use lemonfiber_ports::serving::{Bound, Checked, Serve, Standing};
 
-use super::{body, device, inside, left_behind, machine, named, read_off, stood, PROOF_LABEL};
+use super::checking::last_checked;
+use super::{
+    body, device, inside, left_behind, machine, named, pool, read_off, stood, PROOF_LABEL,
+};
 
 fn serve() -> Serve {
     Serve {
         reaching: Vec::new(),
         holds: Vec::new(),
         inside: false,
+        dns_search: Vec::new(),
         image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
         env: vec!["TZ=UTC".to_owned(), "PUID=1000".to_owned()],
         command: Vec::new(),
@@ -43,6 +48,7 @@ fn serve() -> Serve {
         contract: None,
         alias: "sonarr".to_owned(),
         devices: Vec::new(),
+        checked: None,
     }
 }
 
@@ -244,6 +250,7 @@ fn a_container_inside_another_joins_its_namespace_with_nothing_of_its_own() {
             &Serve {
                 reaching: vec!["indexer".to_owned()],
                 inside: true,
+                dns_search: vec![".".to_owned()],
                 ..serve()
             },
             "lemonfiber-record-1-2-3",
@@ -256,7 +263,50 @@ fn a_container_inside_another_joins_its_namespace_with_nothing_of_its_own() {
     assert_eq!(host.network_mode.as_deref(), Some("container:holder"));
     assert_eq!(host.port_bindings, None);
     assert_eq!(host.extra_hosts, None);
+    assert_eq!(host.dns_search, None);
     assert_eq!(host.cap_drop, Some(vec!["ALL".to_owned()]));
+}
+
+#[test]
+fn a_container_resolves_names_under_each_search_domain_it_names_and_the_engine_s_otherwise() {
+    let searched = body(
+        &Serve {
+            dns_search: vec![".".to_owned()],
+            ..serve()
+        },
+        "n",
+    );
+    assert_eq!(
+        searched.host_config.and_then(|host| host.dns_search),
+        Some(vec![".".to_owned()])
+    );
+    let own = body(&serve(), "n");
+    assert_eq!(own.host_config.and_then(|host| host.dns_search), None);
+}
+
+#[test]
+fn a_network_is_read_as_the_first_pool_naming_both_a_subnet_and_a_gateway() {
+    let pooled = |configs: Vec<IpamConfig>| NetworkInspect {
+        ipam: Some(Ipam {
+            config: Some(configs),
+            ..Ipam::default()
+        }),
+        ..NetworkInspect::default()
+    };
+    let config = |subnet: &str, gateway: &str| IpamConfig {
+        subnet: Some(subnet.to_owned()),
+        gateway: Some(gateway.to_owned()),
+        ..IpamConfig::default()
+    };
+    assert_eq!(
+        pool(&pooled(vec![
+            config("", "172.18.0.1"),
+            config("172.19.0.0/16", "172.19.0.1"),
+        ])),
+        Some(("172.19.0.0/16".to_owned(), "172.19.0.1".to_owned()))
+    );
+    assert_eq!(pool(&pooled(vec![config("172.18.0.0/16", "")])), None);
+    assert_eq!(pool(&NetworkInspect::default()), None);
 }
 
 fn inspected(ports: Vec<PortBinding>) -> ContainerInspectResponse {
@@ -448,5 +498,86 @@ fn a_container_is_given_each_device_written_as_the_engine_maps_it() {
             ))
             .collect::<Vec<_>>(),
         vec![(Some("/dev/net/tun"), Some("/dev/net/tun"))]
+    );
+}
+
+#[test]
+fn a_command_health_is_the_containers_own_check_run_as_written_with_nothing_added() {
+    let plain = body(&serve(), "lemonfiber-record-1-2-3");
+    assert_eq!(plain.healthcheck, None);
+    let checked = Serve {
+        checked: Some(Checked {
+            command: vec![
+                "pg_isready".to_owned(),
+                "-U".to_owned(),
+                "trackarr".to_owned(),
+            ],
+            start_s: 120,
+        }),
+        ..serve()
+    };
+    let asked = body(&checked, "lemonfiber-record-1-2-3");
+    let check = asked.healthcheck.clone().unwrap_or_default();
+
+    assert_eq!(
+        check.test,
+        Some(vec![
+            "CMD".to_owned(),
+            "pg_isready".to_owned(),
+            "-U".to_owned(),
+            "trackarr".to_owned(),
+        ]),
+        "exec form: the engine starts the program itself, no shell"
+    );
+    assert_eq!(check.interval, Some(2_000_000_000));
+    assert_eq!(check.timeout, Some(5_000_000_000));
+    assert_eq!(check.retries, Some(3));
+    assert_eq!(check.start_period, Some(120_000_000_000));
+    assert_eq!(asked.env, plain.env, "the check is handed no environment");
+    assert_eq!(asked.user, plain.user);
+    assert_eq!(asked.cmd, plain.cmd);
+}
+
+fn checked_with(log: Option<Vec<HealthcheckResult>>) -> ContainerInspectResponse {
+    ContainerInspectResponse {
+        state: Some(ContainerState {
+            running: Some(true),
+            health: Some(Health {
+                status: Some(HealthStatusEnum::UNHEALTHY),
+                log,
+                ..Health::default()
+            }),
+            ..ContainerState::default()
+        }),
+        ..ContainerInspectResponse::default()
+    }
+}
+
+#[test]
+fn what_the_last_run_of_its_own_check_wrote_is_said_with_how_it_exited() {
+    let run = |exit_code: i64, output: &str| HealthcheckResult {
+        exit_code: Some(exit_code),
+        output: Some(output.to_owned()),
+        ..HealthcheckResult::default()
+    };
+    let log = vec![
+        run(2, "/var/run/postgresql:5432 - no response\n"),
+        run(1, "/var/run/postgresql:5432 - rejecting connections\n"),
+    ];
+
+    assert_eq!(
+        last_checked(&checked_with(Some(log))),
+        "exited 1: /var/run/postgresql:5432 - rejecting connections"
+    );
+    assert_eq!(last_checked(&checked_with(None)), "");
+    assert_eq!(last_checked(&checked_with(Some(Vec::new()))), "");
+    assert_eq!(last_checked(&ContainerInspectResponse::default()), "");
+    let unexited = HealthcheckResult {
+        output: Some("timed out\n".to_owned()),
+        ..HealthcheckResult::default()
+    };
+    assert_eq!(
+        last_checked(&checked_with(Some(vec![unexited]))),
+        "timed out"
     );
 }

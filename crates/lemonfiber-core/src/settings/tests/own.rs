@@ -569,3 +569,22 @@ fn the_subtitle_settle_is_an_hour_until_minutes_are_recorded_and_nonsense_is_ref
         assert_eq!(refusal(SUBTITLE_SETTLE.0, sane), None, "{sane}");
     }
 }
+
+#[test]
+fn the_usenet_connections_are_a_core_setting_from_one_to_five_hundred() {
+    use crate::settings::own::USENET_CONNECTIONS;
+
+    assert!(is_core(USENET_CONNECTIONS.0));
+    for nonsense in ["0", "501", "eight", ""] {
+        let refused = refusal(USENET_CONNECTIONS.0, nonsense);
+        assert!(
+            refused
+                .as_deref()
+                .is_some_and(|why| why.starts_with("LEMONFIBER_USENET_CONNECTIONS is ")),
+            "{nonsense}: {refused:?}"
+        );
+    }
+    for sane in ["1", "8", "500"] {
+        assert_eq!(refusal(USENET_CONNECTIONS.0, sane), None, "{sane}");
+    }
+}

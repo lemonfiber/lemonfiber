@@ -595,8 +595,15 @@ fn a_directory_a_container_is_handed_is_reached_through_no_link() {
     let scratch = Scratch::new("handed");
     let plain = scratch.path().join("plain");
     let _ = std::fs::create_dir_all(&plain);
+    let file = plain.join("authority.pem");
+    let _ = std::fs::write(&file, "held");
     assert_eq!(
-        unlinked([plain.as_path(), &scratch.path().join("absent")]),
+        unlinked([
+            plain.as_path(),
+            file.as_path(),
+            &scratch.path().join("absent"),
+            &scratch.path().join("absent").join("beneath"),
+        ]),
         Ok(())
     );
 
@@ -604,8 +611,10 @@ fn a_directory_a_container_is_handed_is_reached_through_no_link() {
     assert!(outside.contains("does not lie where"), "{outside}");
 
     let long = scratch.path().join("x".repeat(300));
-    let unlooked = unlinked([long.as_path()]).err().unwrap_or_default();
-    assert!(unlooked.contains("could not be looked at"), "{unlooked}");
+    for unread in [long.clone(), long.join("authority.pem")] {
+        let unlooked = unlinked([unread.as_path()]).err().unwrap_or_default();
+        assert!(unlooked.contains("could not be looked at"), "{unlooked}");
+    }
 }
 
 #[cfg(unix)]
@@ -621,6 +630,14 @@ fn a_link_on_the_way_to_a_directory_a_container_is_handed_starts_nothing() {
     assert!(
         said.contains("is a link or a device, so no container"),
         "{said}"
+    );
+    let _ = std::os::unix::fs::symlink(aside.join("inside"), scratch.path().join("last"));
+    let last = unlinked([scratch.path().join("last").as_path()])
+        .err()
+        .unwrap_or_default();
+    assert!(
+        last.contains("is a link or a device, so no container"),
+        "{last}"
     );
 }
 

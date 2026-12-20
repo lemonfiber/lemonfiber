@@ -48,8 +48,8 @@ pub use self::{
     inviting::Inviting, letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
     quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
     reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,
-    settling::Settling, teardown::Teardown, tracing::Tracing, uninstall::Removing,
-    wishing::Wishing,
+    settling::Entered, settling::Settling, teardown::Teardown, tracing::Tracing,
+    uninstall::Removing, wishing::Wishing,
 };
 pub use filling::{Filling, Linking};
 pub use hosting::{Hostable, Keeping, HOSTABLE};

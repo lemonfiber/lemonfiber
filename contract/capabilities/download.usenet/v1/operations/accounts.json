@@ -26,6 +26,38 @@
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
                   "type": "string"
                 },
+                "ProviderAt": {
+                  "additionalProperties": false,
+                  "description": "Where and as whom a Usenet account is reached: everything of a login but its password.\n\nThe username is no secret, and is still written into no log: its `Debug` leaves it out.",
+                  "properties": {
+                    "host": {
+                      "description": "The provider's host.",
+                      "type": "string"
+                    },
+                    "port": {
+                      "description": "The port it is reached on.",
+                      "format": "uint16",
+                      "maximum": 65535,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "tls": {
+                      "description": "Whether it is reached over TLS.",
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "description": "The account name it is reached as.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "host",
+                    "port",
+                    "tls",
+                    "username"
+                  ],
+                  "type": "object"
+                },
                 "Recorded": {
                   "additionalProperties": false,
                   "description": "An allowance recorded against an account, and the point it counts from.\n\nThe two travel together because neither means anything alone: a client measures\neverything an account has ever pulled, so a block bought halfway through its life\nis only readable against what had already gone when it was recorded.",
@@ -88,6 +120,18 @@
                   "additionalProperties": false,
                   "description": "One Usenet account as its download client holds it.",
                   "properties": {
+                    "at": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/ProviderAt"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Where and as whom the client reaches it, from minor 1; left out by a client from\nbefore it.",
+                      "x-lemonfiber-since": 1
+                    },
                     "daily": {
                       "description": "What it pulled on each day the client still holds a figure for.\n\nPer day rather than a client's own week or month total, because those reset on\nthe calendar: read on a Monday morning, \"this week\" is an hour of downloading\nand projecting a block account from it would promise years it does not have.",
                       "items": {

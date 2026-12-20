@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "checked": {
+      "type": [
+        "anyOf(null,ref:ServiceChecked)"
+      ],
+      "required": false
+    },
     "config_ro": {
       "type": [
         "boolean"

@@ -488,9 +488,19 @@ fn configured(report: &lemonfiber_core::model::ConfigReport) -> ExitCode {
 }
 
 fn restarted(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
-    match &report.change {
-        Some(change) if change.unrestarted.is_some() => ExitCode::from(FAILURE),
-        _ => ExitCode::SUCCESS,
+    let unrestarted = report
+        .change
+        .as_ref()
+        .and_then(|change| change.unrestarted.as_ref())
+        .or_else(|| {
+            report
+                .entered
+                .as_ref()
+                .and_then(|entered| entered.unrestarted.as_ref())
+        });
+    match unrestarted {
+        Some(_) => ExitCode::from(FAILURE),
+        None => ExitCode::SUCCESS,
     }
 }
 

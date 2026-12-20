@@ -53,6 +53,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         provides: &[],
         reached: Reached::default(),
         args: None,
+        health: None,
         schedule: None,
         metrics: None,
         grants: &[],
