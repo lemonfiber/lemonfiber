@@ -408,6 +408,57 @@ async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_h
     assert_eq!(serving.networks_removed().len(), 1);
 }
 
+#[tokio::test]
+async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_another_starts_nothing(
+) {
+    let serving = sonarr().besides(Err(Unran::Refused {
+        reason: "no namespace".to_owned(),
+    }));
+    let program = Proving::fencing();
+    let http = answering(WANTED);
+    let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
+    let recorder = Recorder {
+        program: program.as_ref(),
+        serving: &serving,
+        transport: &shared,
+        random: &FixedRandom(Some(vec![7; 32])),
+        taking: &crate::plugin::Retaking::default(),
+        confined: &lemonfiber_adapters::Disk,
+        patience: std::time::Duration::from_secs(2),
+        fence: Some(FENCE_IMAGE),
+        pull: false,
+    };
+    let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[]).await else {
+        unreachable!("the fences are readied");
+    };
+    let mut handed = serve("sonarr", false);
+    handed.binds.push(crate::ports::serving::Bound {
+        source: "/".into(),
+        target: "/config".to_owned(),
+        read_only: false,
+    });
+    let outside = fences.started(&handed, None).await;
+    assert!(
+        outside
+            .as_ref()
+            .is_err_and(|why| why.contains("does not lie where")),
+        "{outside:?}"
+    );
+    let Ok(upstream) = fences.started(&serve("sonarr", false), None).await else {
+        unreachable!("sonarr starts inside its fence");
+    };
+    let inside = fences
+        .started(&serve("adapter", true), Some(&upstream))
+        .await;
+    assert!(
+        inside
+            .as_ref()
+            .is_err_and(|why| why.contains("no namespace")),
+        "{inside:?}"
+    );
+    fences.ended().await;
+}
+
 #[test]
 fn several_are_named_in_a_sentence() {
     assert_eq!(super::and(&["a"]), "a");
