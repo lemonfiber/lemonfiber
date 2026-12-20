@@ -28,7 +28,7 @@ pub(in crate::docker) async fn checked(daemon: &Daemon, served: &Served) -> Stri
 
 /// What the last run of an inspected container's own health check wrote, with how it
 /// exited.
-pub(in crate::docker) fn last_checked(inspected: &ContainerInspectResponse) -> String {
+pub(super) fn last_checked(inspected: &ContainerInspectResponse) -> String {
     let last = inspected
         .state
         .as_ref()

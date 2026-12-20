@@ -10,9 +10,9 @@ use bollard::models::{
 use lemonfiber_ports::program::LEFT_BEHIND;
 use lemonfiber_ports::serving::{Bound, Checked, Serve, Standing};
 
+use super::checking::last_checked;
 use super::{
-    body, device, inside, last_checked, left_behind, machine, named, pool, read_off, stood,
-    PROOF_LABEL,
+    body, device, inside, left_behind, machine, named, pool, read_off, stood, PROOF_LABEL,
 };
 
 fn serve() -> Serve {

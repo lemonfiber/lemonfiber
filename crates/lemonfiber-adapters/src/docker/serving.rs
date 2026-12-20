@@ -22,8 +22,8 @@ use lemonfiber_ports::serving::{Network, Serve, Served, Standing};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
+pub(super) use checking::checked;
 use checking::health_check;
-pub(super) use checking::{checked, last_checked};
 
 /// What every network this starts is named beginning with, before the moment it was made.
 const NAMED: &str = "lemonfiber-record-";
