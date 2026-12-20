@@ -54,14 +54,6 @@ type Heard = BTreeMap<String, String>;
 /// none where it answers one host whatever name it is asked by.
 type HeardBy = BTreeMap<Option<String>, Heard>;
 
-/// What names the host a connection asks for.
-enum Naming {
-    /// The name a TLS connection was opened for, where it named one.
-    Opened(Option<String>),
-    /// The request's own `Host` header, over plain HTTP.
-    Header,
-}
-
 /// Each connection a stand-in is asked on, as it is taken.
 type Accepted = Pin<Box<dyn Stream<Item = std::io::Result<TcpStream>> + Send>>;
 
@@ -141,10 +133,10 @@ async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Opt
                         Some(acceptor) => {
                             if let Ok(stream) = acceptor.accept(stream).await {
                                 let opened = stream.get_ref().1.server_name().map(str::to_owned);
-                                answered(stream, &stand_in, Naming::Opened(opened), &heard).await;
+                                answered(stream, &stand_in, Some(opened), &heard).await;
                             }
                         }
-                        None => answered(stream, &stand_in, Naming::Header, &heard).await,
+                        None => answered(stream, &stand_in, None, &heard).await,
                     }
                 });
             }
@@ -181,13 +173,14 @@ async fn gateway(docker: &Docker) -> Result<IpAddr, Unran> {
 }
 
 /// Read one request from `stream`, its headers to their end, and answer it as the host of
-/// `stand_in` that `naming` names says, closing after; what cannot be read is answered as
-/// far as it was read, a question for a host the stand-in does not answer is closed
-/// unanswered, and a connection that cannot be written to is left.
+/// `stand_in` it asks for says, closing after: the name the connection was `opened` for
+/// where it was opened over TLS, and the request's `Host` header otherwise. What cannot be
+/// read is answered as far as it was read, a question for a host the stand-in does not
+/// answer is closed unanswered, and a connection that cannot be written to is left.
 async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     stand_in: &StandIn,
-    naming: Naming,
+    opened: Option<Option<String>>,
     heard: &Mutex<HeardBy>,
 ) {
     let mut reading = BufReader::new((&mut stream).take(MOST));
@@ -204,10 +197,7 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
         named = named.or_else(|| host_of(&header));
         header.clear();
     }
-    let name = match naming {
-        Naming::Opened(opened) => opened,
-        Naming::Header => named,
-    };
+    let name = opened.unwrap_or(named);
     let Some(host) = stand_in.answering(name.as_deref()) else {
         let _ = stream.shutdown().await;
         return;
