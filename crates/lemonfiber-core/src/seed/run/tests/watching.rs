@@ -402,3 +402,34 @@ async fn the_watcher_is_provisioned_again_over_the_stack_and_what_is_installed()
     stackless.stack = crate::test_support::nowhere();
     assert_eq!(remonitor(&stackless).await, None);
 }
+
+/// The egress guard of the carried stack, waiting for its tunnel until the operator gives it.
+const WAITING: &str = "gluetun";
+
+#[tokio::test]
+async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-waiting");
+    let http = holding("[]");
+    let ctx = installed(&project, http.clone());
+    let names = |services: &[lemonfiber_manifest::Service]| {
+        services.iter().any(|service| service.id == WAITING)
+    };
+    assert!(
+        crate::seed::run::read_watched(&ctx).is_ok_and(
+            |(services, _, fillers)| names(&services) && fillers.service(WAITING).is_none()
+        ),
+        "{WAITING} is watched and fills nothing"
+    );
+    assert!(
+        crate::seed::run::managed(&ctx).is_some_and(|(services, _, _)| !names(&services)),
+        "{WAITING} is managed while it waits"
+    );
+
+    assert_eq!(remonitor(&ctx).await, Some(State::Wired));
+
+    let tags = provisioned(&http);
+    assert!(
+        tags.contains(&Covers::Service(WAITING.to_owned()).tag()),
+        "{tags:?}"
+    );
+}
