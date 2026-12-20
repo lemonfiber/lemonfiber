@@ -120,10 +120,6 @@ async fn a_service_is_served_on_a_network_of_its_own_read_and_removed_with_it() 
     );
     assert_eq!(daemon.standing(&served).await, Ok(Standing::Healthy));
     assert_eq!(daemon.log(&served, 50).await, "started\na warning\n");
-    assert_eq!(
-        daemon.checked(&served).await,
-        "exited 0: accepting connections"
-    );
     daemon.removed(&served).await;
 
     let asked = engine.asked_for();
@@ -186,7 +182,8 @@ async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_
             ),
         ],
     );
-    let beside = Daemon::at(&engine.socket)
+    let daemon = Daemon::at(&engine.socket);
+    let beside = daemon
         .beside(&served_on("lemonfiber-record-9-9-9"), &serve())
         .await;
     assert!(beside.is_ok(), "{beside:?}");
@@ -197,6 +194,8 @@ async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_
     assert_eq!(beside.network, "lemonfiber-record-9-9-9");
     assert_eq!(beside.machine, vec!["recording-host".to_owned()]);
     assert_eq!(beside.port, Some(49153));
+    let checked = daemon.checked(&beside).await;
+    assert_eq!(checked, "exited 0: accepting connections");
     let asked = engine.asked_for();
     assert!(
         !asked
