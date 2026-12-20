@@ -215,7 +215,6 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         shaping::inside_its_guard(service, &manifest.services, found);
         leaving::stated(service, found);
         fronting::native(service, &manifest.services, found);
-        fronting::outside(service, found);
         standing_in::stood(manifest, service, found);
         standing_in::told(manifest, service, found);
         recorded::laid(service, found);

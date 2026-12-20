@@ -38,9 +38,9 @@ mod claiming;
 mod enveloping;
 mod filling;
 mod first_run;
+mod ordered;
 mod preparing;
 mod rehearsing;
-mod replaying;
 mod serving;
 mod speaking;
 mod started;
@@ -68,8 +68,6 @@ pub(super) struct Case {
     pub(super) answer: Answer,
     /// The schema of what the case's operation answers.
     pub(super) answered: Value,
-    /// The host outside the stack it reaches, where it is left as recorded.
-    pub(super) left: Option<String>,
 }
 
 impl Case {
@@ -291,7 +289,7 @@ impl Asking<'_> {
             made.push(password);
             heard = first;
         }
-        if claimed && !self.claim_left() {
+        if claimed {
             let claimed = self.claimed(&reached).await;
             heard.extend(
                 self.fences
@@ -391,7 +389,6 @@ impl Asking<'_> {
             },
             answer: kept(&response),
             answered: case.operation.answered.as_value().clone(),
-            left: None,
         })
     }
 

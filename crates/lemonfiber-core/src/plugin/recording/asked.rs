@@ -14,7 +14,7 @@ use super::joined::{self, Sibling};
 use super::scrubbed::Scrub;
 use super::served::{answers, POLL};
 use super::stood_in;
-use super::written::{answered_before, landing, unsettled, written, Varying};
+use super::written::{landing, unsettled, written, Varying};
 use super::{Failed, Recorder, Taken, Took};
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::{Installed, Placed};
@@ -300,9 +300,7 @@ async fn recorded(
     Ok((took, cases))
 }
 
-/// What writing one conformance case came to: its recording left as it is where the case
-/// reaches outside the stack and a run holding recordings left it, refused where that
-/// recording is not there, and written as any other otherwise.
+/// What writing one conformance case came to.
 fn case_written(
     root: &Path,
     pinned: &str,
@@ -312,24 +310,18 @@ fn case_written(
 ) -> Taken {
     let fixture = case.fixture();
     let named = case.named();
-    let took = match case.left {
-        Some(host) if answered_before(root, &fixture).is_some() => Took::Left { host },
-        Some(_) => Took::Unreproduced {
-            why: format!("{fixture} holds no recorded answer"),
+    let took = written(
+        root,
+        &fixture,
+        pinned,
+        Of::Request {
+            request: case.asked,
+            response: case.answer,
         },
-        None => written(
-            root,
-            &fixture,
-            pinned,
-            Of::Request {
-                request: case.asked,
-                response: case.answer,
-            },
-            taking,
-            stood_in,
-            Varying::answered(&case.answered),
-        ),
-    };
+        taking,
+        stood_in,
+        Varying::answered(&case.answered),
+    );
     Taken {
         named,
         took,
