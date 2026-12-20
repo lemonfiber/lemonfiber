@@ -6,7 +6,7 @@ use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
 use super::super::Recorded;
 use crate::certificate::Unkept;
 use crate::ports::program::Unran;
-use crate::ports::serving::Said;
+use crate::ports::serving::{Host, Hosts, Said};
 
 const TRUSTS: &str = "/etc/ssl/certs/ca-certificates.crt";
 
@@ -84,15 +84,21 @@ async fn each_stand_in_answers_on_a_port_chosen_for_it_which_its_fence_carries_i
     assert!(mirror.tls.is_none());
     assert!(skyhook.tls.is_some());
     assert_eq!(
-        skyhook.headers,
-        [("X-Served-By".to_owned(), "skyhook".to_owned())]
+        mirror.hosts,
+        Hosts::Named(vec![("mirror.sonarr.tv".to_owned(), Host::default())])
     );
     assert_eq!(
-        skyhook.answers,
-        [Said {
-            query: Some(("term".to_owned(), "dune".to_owned())),
-            ..Said::json("GET", "/v1/tvdb/search/en/", "[]".to_owned())
-        }]
+        skyhook.hosts,
+        Hosts::Named(vec![(
+            "skyhook.sonarr.tv".to_owned(),
+            Host {
+                headers: vec![("X-Served-By".to_owned(), "skyhook".to_owned())],
+                answers: vec![Said {
+                    query: Some(("term".to_owned(), "dune".to_owned())),
+                    ..Said::json("GET", "/v1/tvdb/search/en/", "[]".to_owned())
+                }],
+            }
+        )])
     );
 
     let fences = serving.fences();
@@ -128,6 +134,58 @@ async fn each_stand_in_answers_on_a_port_chosen_for_it_which_its_fence_carries_i
 }
 
 #[tokio::test]
+async fn hosts_reached_on_one_port_share_one_stand_in_each_answering_as_its_own_file_says() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-shared",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"skyhook.sonarr.tv\" = \"skyhook.json\", \
+             \"services.sonarr.tv\" = \"services.json\" }}\ntrusts      = \"{TRUSTS}\"\n"
+        ),
+        &[
+            ("skyhook.json", SKYHOOK),
+            ("services.json", &SKYHOOK.replace("skyhook", "services")),
+        ],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+
+    let stood = serving.stood_in();
+    assert_eq!(stood.len(), 1, "{stood:?}");
+    let served_by = |name: &str| {
+        stood
+            .first()
+            .and_then(|one| one.answering(Some(name)))
+            .map(|host| host.headers.clone())
+    };
+    assert!(stood.iter().all(|one| one.tls.is_some()));
+    assert_eq!(
+        served_by("skyhook.sonarr.tv"),
+        Some(vec![("X-Served-By".to_owned(), "skyhook".to_owned())])
+    );
+    assert_eq!(
+        served_by("SERVICES.sonarr.tv"),
+        Some(vec![("X-Served-By".to_owned(), "services".to_owned())])
+    );
+    assert_eq!(served_by("else.sonarr.tv"), None);
+    let passes = format!(
+        "LEMONFIBER_FENCE_PASSES=services.sonarr.tv:443:{CHOSEN},skyhook.sonarr.tv:443:{CHOSEN}"
+    );
+    let fences = serving.fences();
+    assert!(
+        fences
+            .first()
+            .is_some_and(|fence| fence.env.contains(&passes)),
+        "{fences:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_service_reaching_two_hosts_over_tls_is_handed_the_authority_once() {
     let serving = sonarr();
     let read = standing(
@@ -145,7 +203,7 @@ async fn a_service_reaching_two_hosts_over_tls_is_handed_the_authority_once() {
             .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
         "{read:?}"
     );
-    assert_eq!(serving.stood_in().len(), 2);
+    assert_eq!(serving.stood_in().len(), 1);
     let served = serving.asked();
     let trusted = served.first().map(|sonarr| {
         sonarr
@@ -223,5 +281,46 @@ fn an_authority_that_cannot_be_made_is_named_as_the_run_s() {
     assert_eq!(
         super::unmade(Unkept::Unmade("no key".to_owned())),
         "no authority could be made for the run: no key"
+    );
+}
+
+#[test]
+fn a_host_two_services_name_on_one_port_is_answered_once_and_other_ports_apart() {
+    let stood = |service: &str, host: &str, file: &str| {
+        lemonfiber_plugin::standing_in::read(file.as_bytes())
+            .ok()
+            .map(|stand_in| crate::plugin::standing_in::Stood {
+                service: service.to_owned(),
+                host: host.to_owned(),
+                stand_in,
+                trusts: None,
+            })
+    };
+    let named = [
+        stood("sonarr", "mirror.sonarr.tv", PLAIN),
+        stood("sonarr-adapter", "Mirror.sonarr.tv", PLAIN),
+        stood("sonarr", "skyhook.sonarr.tv", SKYHOOK),
+    ];
+    assert!(named.iter().all(Option::is_some), "the fixtures read");
+    let named: Vec<_> = named.into_iter().flatten().collect();
+    let mine: Vec<_> = named.iter().collect();
+
+    let ports: Vec<(u16, Vec<(&str, &str)>)> = super::by_port(&mine)
+        .into_iter()
+        .map(|(port, sharing)| {
+            let hosts = sharing
+                .iter()
+                .map(|one| (one.service.as_str(), one.host.as_str()))
+                .collect();
+            (port, hosts)
+        })
+        .collect();
+
+    assert_eq!(
+        ports,
+        [
+            (80, vec![("sonarr", "mirror.sonarr.tv")]),
+            (443, vec![("sonarr", "skyhook.sonarr.tv")]),
+        ]
     );
 }

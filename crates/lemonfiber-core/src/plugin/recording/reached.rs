@@ -1,12 +1,15 @@
 //! Each host outside the stack a recording's services reach, answered by its stand-in on
-//! this machine on a port it chooses, and the authority its TLS stand-ins answer under,
+//! this machine on a port it chooses, one for every port the hosts are reached on, each
+//! host by the name it is asked by; and the authority its TLS stand-ins answer under,
 //! mounted where each service reaching one over TLS trusts it.
+
+use std::collections::BTreeMap;
 
 use crate::certificate::stood_in;
 use crate::fence::Pass;
 use crate::plugin::program::Throwaway;
 use crate::plugin::standing_in::Stood;
-use crate::ports::serving::{Answering, Bound, Said, StandIn};
+use crate::ports::serving::{Answering, Bound, Host, Hosts, Said, StandIn};
 
 use super::Recorder;
 
@@ -30,8 +33,9 @@ pub(super) struct Reached {
 }
 
 impl Reached {
-    /// Every stand-in that one of `services` names among `stood` answering, over TLS under
-    /// an authority made for the run where one says so.
+    /// Every stand-in that one of `services` names among `stood` answering, the hosts
+    /// reached on one port together, over TLS under an authority made for the run where
+    /// they are reached so.
     ///
     /// # Errors
     ///
@@ -61,35 +65,47 @@ impl Reached {
             reached.authority = Some(held);
             Some(made.tls)
         };
-        for one in mine {
+        for (port, sharing) in by_port(&mine) {
             let stand_in = StandIn {
                 port: 0,
-                headers: one.stand_in.headers.clone().into_iter().collect(),
-                answers: one.stand_in.answers.iter().map(said).collect(),
-                tls: made.clone().filter(|_| one.stand_in.tls),
+                tls: made
+                    .clone()
+                    .filter(|_| sharing.iter().any(|one| one.stand_in.tls)),
+                hosts: Hosts::Named(
+                    sharing
+                        .iter()
+                        .map(|one| (one.host.clone(), host(one)))
+                        .collect(),
+                ),
             };
             let answering = recorder
                 .serving
                 .stand_in(&stand_in)
                 .await
                 .map_err(|unran| {
-                    format!("the stand-in for {} did not answer: {unran}", one.host)
+                    let hosts: Vec<&str> = sharing.iter().map(|one| one.host.as_str()).collect();
+                    format!(
+                        "the stand-in for {} did not answer: {unran}",
+                        hosts.join(", ")
+                    )
                 })?;
-            reached.passes.push(Pass {
-                host: one.host.clone(),
-                port: one.stand_in.port,
-                answered: Some(answering.port()),
-            });
-            reached.answering.push(answering);
-            if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls) {
-                if !reached
-                    .trusting
-                    .iter()
-                    .any(|(service, _)| *service == one.service)
-                {
-                    reached.trusting.push((one.service.clone(), trusts.clone()));
+            for one in &sharing {
+                reached.passes.push(Pass {
+                    host: one.host.clone(),
+                    port,
+                    answered: Some(answering.port()),
+                });
+                if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls) {
+                    if !reached
+                        .trusting
+                        .iter()
+                        .any(|(service, _)| *service == one.service)
+                    {
+                        reached.trusting.push((one.service.clone(), trusts.clone()));
+                    }
                 }
             }
+            reached.answering.push(answering);
         }
         Ok(reached)
     }
@@ -106,6 +122,30 @@ impl Reached {
                 target: trusts.clone(),
                 read_only: true,
             })
+    }
+}
+
+/// Each of `mine` by the port it is reached on, a host named more than once on a port
+/// kept once.
+fn by_port<'a>(mine: &[&'a Stood]) -> BTreeMap<u16, Vec<&'a Stood>> {
+    let mut ports: BTreeMap<u16, Vec<&Stood>> = BTreeMap::new();
+    for one in mine {
+        let sharing = ports.entry(one.stand_in.port).or_default();
+        if !sharing
+            .iter()
+            .any(|kept| kept.host.eq_ignore_ascii_case(&one.host))
+        {
+            sharing.push(one);
+        }
+    }
+    ports
+}
+
+/// What `one`'s stand-in answers as its host.
+fn host(one: &Stood) -> Host {
+    Host {
+        headers: one.stand_in.headers.clone().into_iter().collect(),
+        answers: one.stand_in.answers.iter().map(said).collect(),
     }
 }
 

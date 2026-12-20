@@ -8,7 +8,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::conformance::cases;
 use lemonfiber_manifest::container::STREAM_GUARD;
 use lemonfiber_ports::service::{Declared, Guarded};
-use lemonfiber_ports::serving::StandIn;
+use lemonfiber_ports::serving::{Host, Hosts, StandIn};
 use serde_json::Value;
 
 use super::speaking::fixture;
@@ -114,8 +114,7 @@ pub(super) fn parties() -> Vec<(&'static str, StandIn)> {
     let refusing = |port: u16| StandIn {
         port,
         tls: None,
-        headers: Vec::new(),
-        answers: Vec::new(),
+        hosts: Hosts::Any(Host::default()),
     };
     vec![
         (UPSTREAM, refusing(UPSTREAM_PORT)),
