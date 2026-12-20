@@ -88,7 +88,7 @@ pub(crate) async fn lent(ctx: &Ctx, borrowing: &Borrowing<'_>) -> Result<Lent, S
         reaching: borrowing.reaching.clone(),
         ..super::recording::settled_as(adapter, &held, None, &operator)
     };
-    let served = super::recording::started(ctx.seams.serving.as_ref(), &serve, None).await?;
+    let served = super::recording::started(ctx.seams.serving.as_ref(), &serve).await?;
     match ready(ctx, adapter, &served, key).await {
         Ok(adapter) => Ok(Lent {
             served,

@@ -59,6 +59,23 @@ pub struct Serve {
     /// Whether, served beside another, it runs inside that one's network namespace with
     /// none of its own, its ports published by that one.
     pub inside: bool,
+    /// Each DNS search domain a name it asks for is resolved under, or the engine's own
+    /// where none is named.
+    pub dns_search: Vec<String>,
+}
+
+/// A network made for one recording, with nothing on it yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network {
+    /// Its name.
+    pub name: String,
+    /// Its subnet, as an address and a prefix length joined by `/`.
+    pub subnet: String,
+    /// The address the engine routes it through.
+    pub gateway: String,
+    /// The name, kernel version and operating system the engine reports for the machine
+    /// it runs on.
+    pub machine: Vec<String>,
 }
 
 /// What lemonfiber answers itself while it serves, at a port on its own machine that the
@@ -178,6 +195,26 @@ pub trait Serving: Send + Sync {
     /// on, does not hold the image, or refuses the network or the container; nothing is
     /// left behind in any of them.
     async fn serve(&self, serve: &Serve) -> Result<Served, Unran>;
+
+    /// Create a network of its own, with nothing on it, and say what the engine made it.
+    ///
+    /// # Errors
+    ///
+    /// [`Unran`] where the engine cannot be reached, will not say what machine it runs
+    /// on, refuses the network or names no subnet and gateway for it; nothing is left
+    /// behind.
+    async fn network(&self) -> Result<Network, Unran>;
+
+    /// Create a container for `serve` on `network`, and start it.
+    ///
+    /// # Errors
+    ///
+    /// [`Unran`] where the engine cannot be reached, does not hold the image, or refuses
+    /// the container; no container is left behind.
+    async fn on(&self, network: &Network, serve: &Serve) -> Result<Served, Unran>;
+
+    /// Take `network` off the engine, once nothing is on it.
+    async fn network_removed(&self, network: &Network);
 
     /// Create a container for `serve` on the network `served` is on, and start it.
     ///

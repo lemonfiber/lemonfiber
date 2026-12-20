@@ -1,10 +1,9 @@
 //! One service served for its recordings: started fresh from its pin, waited on until
 //! its health passes, first-run, asked each request, and removed whatever happened.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::FOLDER;
 use lemonfiber_contract::Contracted;
 use lemonfiber_plugin::{Health, HealthKind};
 
@@ -12,18 +11,20 @@ use tokio::time::Instant;
 
 use super::addressed::Addressed;
 use super::asked::{answered, Item, Service};
-use super::joined::{self, Copies, JOINED};
+use super::fenced::Fences;
+use super::joined::{self, Copies, Sibling, JOINED};
 use super::minted::{environment, known, Minting};
 use super::scrubbed::Scrub;
+use super::settled::{inside, library, mountable, settled, MOUNTS};
 use super::stood_in::{StandIns, STAND_INS};
 use super::{Failed, Recorder};
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
-use crate::plugin::program::{certified, contained, Contained, Operator, Starting, Throwaway};
+use crate::plugin::program::{certified, Operator, Starting, Throwaway};
 use crate::plugin::recorded::Answer;
 use crate::ports::http::{Http, Method, Request};
 use crate::ports::service::Failure;
-use crate::ports::serving::{Bound, Serve, Served, Standing};
+use crate::ports::serving::{Serve, Served, Standing};
 
 /// How often a service still coming up is looked at again.
 pub(super) const POLL: Duration = crate::patience::STARTING.between;
@@ -31,22 +32,12 @@ pub(super) const POLL: Duration = crate::patience::STARTING.between;
 /// How many of the last lines a failed service's container wrote are shown.
 pub(super) const LOG_LINES: usize = 50;
 
+/// What waiting on a service's health is called where a fence refused something meanwhile.
+pub(super) const WAITING: &str = "waiting on its health";
+
 /// What the step that gives a service each secret its environment names is called where
 /// it fails.
 const ENVIRONMENT: &str = "environment";
-
-/// Where the library a service takes lands inside its container.
-const LIBRARY: &str = "/data";
-
-/// The library a service takes, beside its starting files.
-const DATA: &str = "data";
-
-/// What the step that makes a service's further mounts is called where it fails.
-pub(super) const MOUNTS: &str = "mounts";
-
-/// What each further mount a service is given is named beside its starting files, before
-/// its place among them.
-const MOUNTED: &str = "mount-";
 
 /// What one served service answered each of its requests, scrubbed.
 pub(super) async fn answers(
@@ -119,20 +110,61 @@ pub(super) async fn answers(
         .chain(minted)
         .chain(fingerprint)
         .collect();
-    let (served, up) = joined::started_after(recorder, &siblings, &serve, &seeded)
+    fenced(recorder, service, (&siblings, &serve), &seeded, items).await
+}
+
+/// What `serve`, started after each of `siblings` inside the fences of the run, answered
+/// each of `items`, scrubbed of `seeded`: every container, its fence and the run's network
+/// removed after, and why the service failed where it did.
+async fn fenced(
+    recorder: Recorder<'_>,
+    service: Service<'_>,
+    (siblings, serve): (&[(Sibling<'_>, Serve)], &Serve),
+    seeded: &[String],
+    items: &[&Item<'_>],
+) -> Result<Vec<Answer>, Failed> {
+    let placed = service.placed;
+    let names: Vec<&str> = siblings
+        .iter()
+        .map(|(_, sibling)| sibling)
+        .chain([serve])
+        .map(|one| one.alias.as_str())
+        .collect();
+    let fences = Fences::readied(recorder, &names, &[])
         .await
-        .map_err(|unstarted| Failed {
+        .map_err(|(step, why)| Failed {
             service: placed.service.clone(),
-            step: unstarted.step.to_owned(),
-            why: unstarted.why,
-            log: unstarted.log,
+            step: step.to_owned(),
+            why: crate::text::plain(&why),
+            log: Vec::new(),
         })?;
-    let mut scrub = Scrub::of(&seeded, Some(&served)).and_all(&up);
+    let (served, up) = match joined::started_after(recorder, &fences, siblings, serve, seeded).await
+    {
+        Ok(started) => started,
+        Err(unstarted) => {
+            fences.ended().await;
+            return Err(Failed {
+                service: placed.service.clone(),
+                step: unstarted.step.to_owned(),
+                why: unstarted.why,
+                log: unstarted.log,
+            });
+        }
+    };
+    let mut scrub = Scrub::of(seeded, Some(&served)).and_all(&up);
     let reaching = Reaching {
         placed,
         served: &served,
     };
-    let outcome = asked(recorder, service.health, &reaching, items, &mut scrub).await;
+    let outcome = asked(
+        recorder,
+        &fences,
+        service.health,
+        &reaching,
+        items,
+        &mut scrub,
+    )
+    .await;
     let finished = match outcome {
         Ok(answers) => Ok(answers),
         Err((step, why)) => {
@@ -145,154 +177,21 @@ pub(super) async fn answers(
             })
         }
     };
-    recorder.serving.removed(&served).await;
-    joined::removed(recorder, &up).await;
+    fences.all_removed(&[&served], &up).await;
     finished
 }
 
-/// The container for `serve` started, on its own network or on the one `beside` is on,
-/// where nothing it is handed is reached through a link; why not otherwise.
+/// The container for `serve` started on a network of its own, where nothing it is handed
+/// is reached through a link; why not otherwise.
 pub(in crate::plugin) async fn started(
     serving: &dyn crate::ports::serving::Serving,
     serve: &Serve,
-    beside: Option<&Served>,
 ) -> Result<Served, String> {
     crate::plugin::program::unlinked(serve.binds.iter().map(|bound| bound.source.as_path()))?;
-    match beside {
-        None => serving.serve(serve).await,
-        Some(served) => serving.beside(served, serve).await,
-    }
-    .map_err(|unran| unran.to_string())
-}
-
-/// A throwaway internal certificate made out to `upstream` and written into its `copy` as
-/// the core writes it for the media server, where `adapter` speaks `media.serve`, the
-/// contract that hands its upstream that certificate: where the upstream's container holds
-/// it, and the fingerprint it is answered by, which the run made. Nothing otherwise.
-pub(super) fn internal(
-    upstream: &Placed,
-    adapter: &Placed,
-    copy: &Throwaway,
-    confined: &dyn crate::ports::filesystem::Confined,
-) -> Result<Option<(String, String)>, String> {
-    if !adapter.answers(
-        lemonfiber_contract::capabilities::media::serve::CAPABILITY,
-        lemonfiber_contract::capabilities::media::serve::MAJOR,
-    ) {
-        return Ok(None);
-    }
-    let made = crate::certificate::internal::made_for(&upstream.service)
-        .and_then(|made| {
-            crate::certificate::internal::written(confined, copy.path(), &made).map(|()| made)
-        })
-        .map_err(|unkept| unkept.to_string())?;
-    let inside = Path::new(crate::project::entry::configuration(&upstream.config_path))
-        .join(crate::certificate::internal::INTERNAL);
-    Ok(Some((inside.display().to_string(), made.fingerprint)))
-}
-
-/// An empty library beside `copy` holding the folder the conformance cases file into,
-/// where `placed` takes one; nothing otherwise.
-pub(super) fn library(placed: &Placed, copy: &Throwaway) -> Result<Option<PathBuf>, String> {
-    if !placed.takes_data {
-        return Ok(None);
-    }
-    let data = copy.emptied(Path::new(DATA))?;
-    let folder = Path::new(FOLDER)
-        .strip_prefix(LIBRARY)
-        .unwrap_or(Path::new(""));
-    copy.emptied(&Path::new(DATA).join(folder))?;
-    Ok(Some(data))
-}
-
-/// Each further mount install gives `placed`, as the directory beside `copy` it is served
-/// from and where it lands.
-fn mounted(placed: &Placed, copy: &Throwaway) -> Vec<Bound> {
-    crate::project::entry::mounts(&placed.fields.mount, placed.takes_data)
-        .enumerate()
-        .map(|(at, mount)| Bound {
-            source: copy.beside(&mount_named(at)),
-            target: mount.to.clone(),
-            read_only: mount.ro,
-        })
-        .collect()
-}
-
-/// An empty directory beside `copy` for each further mount install gives `placed`, open to
-/// whoever the service is.
-pub(in crate::plugin) fn mountable(placed: &Placed, copy: &Throwaway) -> Result<(), String> {
-    (0..crate::project::entry::mounts(&placed.fields.mount, placed.takes_data).count())
-        .try_for_each(|at| copy.emptied(&mount_named(at)).map(drop))
-}
-
-/// What the directory the further mount at `at` is served from is named beside the copy.
-fn mount_named(at: usize) -> PathBuf {
-    PathBuf::from(format!("{MOUNTED}{at}"))
-}
-
-/// The container a service's recordings are taken from: as lemonfiber runs it, with
-/// throwaway starting files and library and its one port on the loopback interface.
-pub(super) fn settled(placed: &Placed, copy: &Throwaway, data: Option<&Path>) -> Serve {
-    settled_as(placed, copy, data, &Operator::recording())
-}
-
-/// The same container, run as `operator` rather than as the entry writes it where nothing
-/// is set.
-pub(in crate::plugin) fn settled_as(
-    placed: &Placed,
-    copy: &Throwaway,
-    data: Option<&Path>,
-    operator: &Operator,
-) -> Serve {
-    let Contained {
-        env,
-        user,
-        security_opt,
-        cap_drop,
-        cap_add,
-        pids_limit,
-        read_only,
-        memory,
-        devices,
-    } = contained(placed, operator);
-    let mut binds = vec![Bound {
-        source: copy.path().to_path_buf(),
-        target: crate::project::entry::configuration(&placed.config_path).to_owned(),
-        read_only: placed.fields.config_ro,
-    }];
-    binds.extend(data.map(|data| Bound {
-        source: data.to_path_buf(),
-        target: LIBRARY.to_owned(),
-        read_only: false,
-    }));
-    binds.extend(mounted(placed, copy));
-    Serve {
-        reaching: Vec::new(),
-        holds: Vec::new(),
-        inside: placed
-            .fields
-            .network
-            .as_ref()
-            .is_some_and(|network| network.fronted),
-        image: crate::plugin::program::pinned(placed),
-        env,
-        command: placed.fields.args.clone(),
-        user,
-        security_opt,
-        cap_drop,
-        cap_add,
-        pids_limit,
-        read_only,
-        memory,
-        devices,
-        binds,
-        tmpfs: crate::plugin::container::tmpfs(placed).cloned().collect(),
-        listens: inside(placed),
-        contract: placed
-            .contract_port()
-            .filter(|port| Some(*port) != inside(placed)),
-        alias: placed.service.clone(),
-    }
+    serving
+        .serve(serve)
+        .await
+        .map_err(|unran| unran.to_string())
 }
 
 /// What asking the served service reaches it through.
@@ -303,20 +202,11 @@ pub(super) struct Reaching<'a> {
     pub(super) served: &'a Served,
 }
 
-/// The port the service answers on inside its network.
-pub(super) fn inside(placed: &Placed) -> Option<u16> {
-    placed.listens.or_else(|| {
-        placed
-            .reached
-            .as_ref()
-            .map(crate::plugin::installed::Reached::port)
-    })
-}
-
 /// Every answer, once the service is healthy and its first run done; or the step that
 /// failed and why.
 async fn asked(
     recorder: Recorder<'_>,
+    fences: &Fences<'_>,
     health: Option<&Health>,
     reaching: &Reaching<'_>,
     items: &[&Item<'_>],
@@ -328,15 +218,18 @@ async fn asked(
         LOOPBACK,
         inside(reaching.placed),
     );
-    healthy(
+    let waited = healthy(
         recorder.serving,
         plain.as_ref(),
         health,
         served,
         recorder.patience,
     )
-    .await
-    .map_err(|why| ("health".to_owned(), why))?;
+    .await;
+    fences
+        .after(WAITING, waited)
+        .await
+        .map_err(|why| ("health".to_owned(), why))?;
     if let Some(operators) = items.iter().find(|item| item.keyed) {
         return Err((
             "first run".to_owned(),
@@ -357,7 +250,11 @@ async fn asked(
                 "it publishes no port, so there is nowhere to ask it".to_owned(),
             )
         })?;
-        let answer = answered(plain.as_ref(), port, item, scrub)
+        let answer = fences
+            .after(
+                &item.named,
+                answered(plain.as_ref(), port, item, scrub).await,
+            )
             .await
             .map_err(|why| (step.clone(), why))?;
         let text = serde_json::to_string(&answer).unwrap_or_default();
@@ -413,11 +310,11 @@ pub(in crate::plugin) async fn answering(
 }
 
 /// What a wait is for, as said where it ends without it.
-struct Awaited {
+pub(super) struct Awaited {
     /// The moment waited for, as said where the service exited before it.
-    passed: &'static str,
+    pub(super) passed: &'static str,
     /// The moment waited for, as said where it did not come in time.
-    unpassed: &'static str,
+    pub(super) unpassed: &'static str,
 }
 
 /// A service's health passing.
@@ -435,7 +332,7 @@ const UPSTREAM_ANSWERS: Awaited = Awaited {
 /// Wait until `now` holds of `served` as it stands, or say why it will not: it exited, it
 /// did not hold `within`, saying what was last seen, or `now` refused. `now` answers what
 /// it saw where it does not hold yet.
-async fn until<F, Holds>(
+pub(super) async fn until<F, Holds>(
     serving: &dyn crate::ports::serving::Serving,
     served: &Served,
     within: Duration,

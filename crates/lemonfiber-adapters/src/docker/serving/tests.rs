@@ -4,18 +4,22 @@ use std::time::{Duration, SystemTime};
 
 use bollard::models::{
     ContainerConfig, ContainerInspectResponse, ContainerState, EndpointSettings, Health,
-    HealthStatusEnum, MountType, NetworkSettings, PortBinding, SystemInfo,
+    HealthStatusEnum, Ipam, IpamConfig, MountType, NetworkInspect, NetworkSettings, PortBinding,
+    SystemInfo,
 };
 use lemonfiber_ports::program::LEFT_BEHIND;
 use lemonfiber_ports::serving::{Bound, Serve, Standing};
 
-use super::{body, device, inside, left_behind, machine, named, read_off, stood, PROOF_LABEL};
+use super::{
+    body, device, inside, left_behind, machine, named, pool, read_off, stood, PROOF_LABEL,
+};
 
 fn serve() -> Serve {
     Serve {
         reaching: Vec::new(),
         holds: Vec::new(),
         inside: false,
+        dns_search: Vec::new(),
         image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
         env: vec!["TZ=UTC".to_owned(), "PUID=1000".to_owned()],
         command: Vec::new(),
@@ -244,6 +248,7 @@ fn a_container_inside_another_joins_its_namespace_with_nothing_of_its_own() {
             &Serve {
                 reaching: vec!["indexer".to_owned()],
                 inside: true,
+                dns_search: vec![".".to_owned()],
                 ..serve()
             },
             "lemonfiber-record-1-2-3",
@@ -256,7 +261,50 @@ fn a_container_inside_another_joins_its_namespace_with_nothing_of_its_own() {
     assert_eq!(host.network_mode.as_deref(), Some("container:holder"));
     assert_eq!(host.port_bindings, None);
     assert_eq!(host.extra_hosts, None);
+    assert_eq!(host.dns_search, None);
     assert_eq!(host.cap_drop, Some(vec!["ALL".to_owned()]));
+}
+
+#[test]
+fn a_container_resolves_names_under_each_search_domain_it_names_and_the_engine_s_otherwise() {
+    let searched = body(
+        &Serve {
+            dns_search: vec![".".to_owned()],
+            ..serve()
+        },
+        "n",
+    );
+    assert_eq!(
+        searched.host_config.and_then(|host| host.dns_search),
+        Some(vec![".".to_owned()])
+    );
+    let own = body(&serve(), "n");
+    assert_eq!(own.host_config.and_then(|host| host.dns_search), None);
+}
+
+#[test]
+fn a_network_is_read_as_the_first_pool_naming_both_a_subnet_and_a_gateway() {
+    let pooled = |configs: Vec<IpamConfig>| NetworkInspect {
+        ipam: Some(Ipam {
+            config: Some(configs),
+            ..Ipam::default()
+        }),
+        ..NetworkInspect::default()
+    };
+    let config = |subnet: &str, gateway: &str| IpamConfig {
+        subnet: Some(subnet.to_owned()),
+        gateway: Some(gateway.to_owned()),
+        ..IpamConfig::default()
+    };
+    assert_eq!(
+        pool(&pooled(vec![
+            config("", "172.18.0.1"),
+            config("172.19.0.0/16", "172.19.0.1"),
+        ])),
+        Some(("172.19.0.0/16".to_owned(), "172.19.0.1".to_owned()))
+    );
+    assert_eq!(pool(&pooled(vec![config("172.18.0.0/16", "")])), None);
+    assert_eq!(pool(&NetworkInspect::default()), None);
 }
 
 fn inspected(ports: Vec<PortBinding>) -> ContainerInspectResponse {

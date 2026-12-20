@@ -15,14 +15,12 @@ use lemonfiber_manifest::container::Secret;
 use lemonfiber_plugin::Health;
 use serde_json::Value;
 
-use super::addressed::Addressed;
 use super::asked::{answered, kept, Item, Service};
-use super::joined;
+use super::fenced::Fences;
 use super::scrubbed::Scrub;
-use super::served::{answering, healthy, started, LOG_LINES};
+use super::served::{LOG_LINES, WAITING};
 use super::{Failed, Recorder};
 use crate::plugin::conforming::ASKED_WITH;
-use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Starting, Throwaway};
 use crate::plugin::recorded::{Answer, Asked};
@@ -30,9 +28,10 @@ use crate::ports::http::{Http, Method, Request, Response, JSON};
 use crate::ports::serving::Served;
 use filling::Filling;
 use preparing::Prepared;
-use rehearsing::{rehearsal, rehearsed, REHEARSAL};
+use rehearsing::rehearsal;
 use serving::{parties, serves};
 use speaking::{contracts, fixture, named};
+use started::{came_up, fenced, Reached};
 use tapped::Tapped;
 
 mod claiming;
@@ -44,6 +43,7 @@ mod rehearsing;
 mod replaying;
 mod serving;
 mod speaking;
+mod started;
 mod tapped;
 
 pub(in crate::plugin) use filling::handed_over;
@@ -117,31 +117,37 @@ pub(super) async fn answers(
         .then(enveloping::declared)
         .transpose()
         .map_err(failing)?;
-    let (reaching, answering) = parties(recorder, adapter, upstream, envelope.is_some())
+    let (passes, answering) = parties(recorder, adapter, upstream, envelope.is_some())
         .await
         .map_err(failing)?;
+    let reaching: Vec<String> = passes.iter().map(|pass| pass.host.clone()).collect();
     let rehearsal = rehearsal(adapter, &prepared, &reaching);
     let (serve, apart) = serves(recorder, upstream, adapter, &prepared, reaching);
     let alone = apart.is_none();
-    let (served, joined) =
-        joined::started_after(recorder, &prepared.siblings, &serve, &prepared.made)
-            .await
-            .map_err(|unstarted| Failed {
-                log: unstarted.log,
-                ..failing(Faulted::new(unstarted.step, unstarted.why, Vec::new()))
-            })?;
-    let (sibling, unrehearsed) = rehearsed(recorder, adapter, rehearsal.as_ref(), &served).await;
-    let beside = match (unrehearsed, &apart) {
-        (Some(why), _) => Err((REHEARSAL, why)),
-        (None, None) => Ok(served.clone()),
-        (None, Some(apart)) => started(recorder.serving, apart, Some(&served))
-            .await
-            .map_err(|why| (ADAPTER, why)),
-    };
+    let (fences, served, joined) = fenced(
+        recorder,
+        &prepared,
+        (&serve, rehearsal.as_ref(), apart.as_ref()),
+        &passes,
+    )
+    .await
+    .map_err(|(fault, log)| Failed {
+        log,
+        ..failing(fault)
+    })?;
+    let (sibling, beside) = came_up(
+        recorder,
+        &fences,
+        adapter,
+        (rehearsal.as_ref(), apart.as_ref()),
+        &served,
+    )
+    .await;
     let outcome = match &beside {
         Ok(fronting) => {
             Asking {
                 recorder,
+                fences: &fences,
                 upstream,
                 health,
                 served: &served,
@@ -159,7 +165,11 @@ pub(super) async fn answers(
             .asked(items)
             .await
         }
-        Err((step, why)) => Err(Faulted::new(step, why.clone(), prepared.made.clone())),
+        Err((step, why)) => Err(Faulted::new(
+            step,
+            fences.why(STARTING, why.clone()).await,
+            prepared.made.clone(),
+        )),
     };
     let finished = match outcome {
         Ok(answered) => Ok(answered),
@@ -180,20 +190,26 @@ pub(super) async fn answers(
             })
         }
     };
-    if let (Ok(fronting), false) = (&beside, alone) {
-        recorder.serving.removed(fronting).await;
-    }
-    if let Some(sibling) = &sibling {
-        recorder.serving.removed(sibling).await;
-    }
-    recorder.serving.removed(&served).await;
-    joined::removed(recorder, &joined).await;
+    let fronting = beside.as_ref().ok().filter(|_| !alone);
+    let done: Vec<&Served> = fronting
+        .into_iter()
+        .chain(&sibling)
+        .chain([&served])
+        .collect();
+    fences.all_removed(&done, &joined).await;
     drop(answering);
     finished
 }
 
-/// The step starting the adapter's container.
-const ADAPTER: &str = "adapter's container";
+/// What starting the adapter and its rehearsal is called where a fence refused something
+/// meanwhile.
+const STARTING: &str = "starting the adapter";
+
+/// The step performing the first run through the adapter.
+const FIRST_RUN: &str = "first run";
+
+/// The step claiming the upstream through the adapter.
+const CLAIM: &str = "claim";
 
 /// A step that failed, why, and every credential the run had made by then.
 struct Faulted {
@@ -217,21 +233,10 @@ fn refused(step: &'static str) -> impl Fn(String) -> Faulted {
     move |why| Faulted::new(step, why, Vec::new())
 }
 
-/// Where the adapter is asked, and through what.
-struct Reached {
-    /// The adapter's address on the loopback interface.
-    base: String,
-    /// A transport to it.
-    adapter: Arc<dyn Http>,
-    /// It, asked over its contracts under the plugin's key.
-    asked: Contracted,
-    /// A transport to the upstream, addressed as the stack addresses it.
-    upstream: Arc<dyn Http>,
-}
-
 /// Everything asking the upstream and its adapter reaches them through.
 struct Asking<'a> {
     recorder: Recorder<'a>,
+    fences: &'a Fences<'a>,
     upstream: &'a Placed,
     health: Option<&'a Health>,
     served: &'a Served,
@@ -251,12 +256,24 @@ impl Asking<'_> {
     /// Every answer, once both are healthy and the first run is done, scrubbed.
     async fn asked(&self, items: &[&Item<'_>]) -> Result<(Vec<Answer>, Vec<Case>), Faulted> {
         let mut made = self.made.to_vec();
-        let reached = self
-            .ready()
-            .await
-            .map_err(|(step, why)| Faulted::new(step, why, made.clone()))?;
+        let reached = match self.ready().await {
+            Ok(reached) => self
+                .fences
+                .after(WAITING, Ok(reached))
+                .await
+                .map_err(|why| Faulted::new("health", why, made.clone()))?,
+            Err((step, why)) => {
+                return Err(Faulted::new(
+                    step,
+                    self.fences.why(WAITING, why).await,
+                    made,
+                ))
+            }
+        };
         if let Some(declared) = self.envelope {
-            self.enveloped(&reached, declared)
+            let enveloped = self.enveloped(&reached, declared).await;
+            self.fences
+                .after(enveloping::STEP, enveloped)
                 .await
                 .map_err(|why| Faulted::new(enveloping::STEP, why, made.clone()))?;
         }
@@ -266,18 +283,22 @@ impl Asking<'_> {
             .any(|(spoken, _)| *spoken == claiming::owning());
         let mut heard = BTreeMap::new();
         if !claimed && contracts.iter().any(|(spoken, _)| *spoken == identity()) {
+            let ran = self.first_run(&reached).await;
             let (password, first) = self
-                .first_run(&reached)
+                .fences
+                .after(FIRST_RUN, ran)
                 .await
-                .map_err(|why| Faulted::new("first run", why, made.clone()))?;
+                .map_err(|why| Faulted::new(FIRST_RUN, why, made.clone()))?;
             made.push(password);
             heard = first;
         }
         if claimed && !self.claim_left() {
+            let claimed = self.claimed(&reached).await;
             heard.extend(
-                self.claimed(&reached)
+                self.fences
+                    .after(CLAIM, claimed)
                     .await
-                    .map_err(|why| Faulted::new("claim", why, made.clone()))?,
+                    .map_err(|why| Faulted::new(CLAIM, why, made.clone()))?,
             );
         }
         let scrub = Scrub::of(&made, Some(self.served))
@@ -293,7 +314,10 @@ impl Asking<'_> {
                     made.clone(),
                 )
             })?;
-            let answer = answered(reached.upstream.as_ref(), port, item, &scrub)
+            let answer = answered(reached.upstream.as_ref(), port, item, &scrub).await;
+            let answer = self
+                .fences
+                .after(&item.named, answer)
                 .await
                 .map_err(|why| Faulted::new(&step, why, made.clone()))?;
             upstream.push(answer);
@@ -331,49 +355,6 @@ impl Asking<'_> {
     /// The adapter at `base` through `http`, asked over its contracts under the plugin's key.
     fn contracted(&self, http: Arc<dyn Http>, base: &str) -> Contracted {
         Contracted::new(http, base, &self.adapter.placed.service, self.key)
-    }
-
-    /// The upstream healthy and the adapter ready, and where each is asked; or the step
-    /// that failed and why. An upstream that runs only at the times its schedule names is
-    /// not running, so its health is not waited on.
-    async fn ready(&self) -> Result<Reached, (&'static str, String)> {
-        let upstream = Addressed::to(
-            self.recorder.transport.opened(),
-            LOOPBACK,
-            super::served::inside(self.upstream),
-        );
-        let serving = self.recorder.serving;
-        if self.upstream.fields.schedule.is_none() {
-            healthy(
-                serving,
-                upstream.as_ref(),
-                self.health,
-                self.served,
-                self.recorder.patience,
-            )
-            .await
-            .map_err(|why| ("health", why))?;
-        }
-        let adapter = self.recorder.transport.opened();
-        let base = self
-            .fronting
-            .contract
-            .or(self.fronting.port)
-            .map(|port| format!("http://{LOOPBACK}:{port}"))
-            .ok_or((
-                "adapter's health",
-                "it publishes no port, so nothing can ask it".to_owned(),
-            ))?;
-        let asked = self.contracted(Arc::clone(&adapter), &base);
-        answering(serving, &asked, self.fronting, self.recorder.patience)
-            .await
-            .map_err(|why| ("adapter's health", why))?;
-        Ok(Reached {
-            base,
-            adapter,
-            asked,
-            upstream,
-        })
     }
 
     /// One case and what the adapter answered it: what the first run heard where it asked

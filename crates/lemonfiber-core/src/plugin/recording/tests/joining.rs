@@ -73,7 +73,7 @@ fn seeded(at: &Path) {
 }
 
 async fn recorded(at: &Path, serving: &Serves) -> Option<Recorded> {
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let http = answering("{\"records\": []}");
     let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
     record(
@@ -86,6 +86,8 @@ async fn recorded(at: &Path, serving: &Serves) -> Option<Recorded> {
             taking: &crate::plugin::Retaking::default(),
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await
@@ -115,6 +117,19 @@ async fn each_joined_sibling_is_started_first_and_every_container_holds_one_valu
     let asked = serving.asked();
     let aliases: Vec<&str> = asked.iter().map(|serve| serve.alias.as_str()).collect();
     assert_eq!(aliases, ["sonarr-redis", "sonarr-postgres", "sonarr"]);
+    let fences = serving.fences();
+    assert_eq!(
+        fences
+            .iter()
+            .map(|one| one.alias.as_str())
+            .collect::<Vec<_>>(),
+        aliases,
+        "each container runs inside a fence of its own"
+    );
+    assert!(fences.iter().all(|fence| fence
+        .env
+        .contains(&"LEMONFIBER_FENCE_NAMES=sonarr-redis,sonarr-postgres,sonarr".to_owned())));
+    assert_eq!(serving.unfenced().len(), 3);
     let (Some(postgres), Some(sonarr)) = (asked.get(1), asked.get(2)) else {
         return;
     };

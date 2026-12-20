@@ -83,7 +83,8 @@ async fn an_adapter_and_its_upstream_are_each_recorded_with_their_further_mounts
 }
 
 #[tokio::test]
-async fn an_adapter_inside_its_upstream_is_served_there_with_its_port_published_by_the_upstream() {
+async fn an_adapter_inside_its_upstream_runs_inside_the_upstream_s_fence_which_publishes_its_port()
+{
     let inside = FRONTED
         .replace(
             "replaces    = \"jellyfin\"\n",
@@ -105,14 +106,28 @@ async fn an_adapter_inside_its_upstream_is_served_there_with_its_port_published_
     let serving = engine();
     let _ = recorded(&at, &serving, &answering(), Some(7)).await;
     let served = serving.asked();
+    assert!(served.iter().all(|one| one.inside), "{served:?}");
     assert_eq!(
-        served.iter().map(|one| one.inside).collect::<Vec<_>>(),
-        [false, true],
-        "{served:?}"
+        served
+            .iter()
+            .map(|one| one.alias.as_str())
+            .collect::<Vec<_>>(),
+        ["jellyfin", "jellyfin-adapter"]
     );
+    assert!(
+        served
+            .first()
+            .is_some_and(|guard| guard.cap_add.contains(&"NET_ADMIN".to_owned())),
+        "the guard its shape grants NET_ADMIN runs inside a fence too: {served:?}"
+    );
+    let fences = serving.fences();
     assert_eq!(
-        served.first().map(|one| one.holds.clone()),
-        Some(vec![8080])
+        fences
+            .iter()
+            .map(|one| (one.alias.as_str(), one.holds.clone()))
+            .collect::<Vec<_>>(),
+        [("jellyfin", vec![8096, 8080])],
+        "{fences:?}"
     );
 
     let apart = engine();
@@ -123,8 +138,12 @@ async fn an_adapter_inside_its_upstream_is_served_there_with_its_port_published_
         Some(7),
     )
     .await;
-    assert!(apart
-        .asked()
-        .iter()
-        .all(|one| !one.inside && one.holds.is_empty()));
+    assert_eq!(
+        apart
+            .fences()
+            .iter()
+            .map(|one| (one.alias.as_str(), one.holds.clone()))
+            .collect::<Vec<_>>(),
+        [("jellyfin", vec![8096]), ("jellyfin-adapter", vec![8080])]
+    );
 }
