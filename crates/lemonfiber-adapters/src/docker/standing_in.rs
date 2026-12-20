@@ -136,10 +136,10 @@ async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Opt
                         Some(acceptor) => {
                             if let Ok(stream) = acceptor.accept(stream).await {
                                 let opened = stream.get_ref().1.server_name().map(str::to_owned);
-                                answered(stream, &stand_in, Some(opened), &heard).await;
+                                answered(stream, &stand_in, |_| opened, &heard).await;
                             }
                         }
-                        None => answered(stream, &stand_in, None, &heard).await,
+                        None => answered(stream, &stand_in, std::convert::identity, &heard).await,
                     }
                 });
             }
@@ -176,14 +176,14 @@ async fn gateway(docker: &Docker) -> Result<IpAddr, Unran> {
 }
 
 /// Read one request from `stream`, its headers to their end, and answer it as the host of
-/// `stand_in` it asks for says, closing after: the name the connection was `opened` for
-/// where it was opened over TLS, and the request's `Host` header otherwise. What cannot be
+/// `stand_in` it asks for says, closing after: the host `naming` makes of the request's
+/// `Host` header, which over TLS is the name the connection was opened for. What cannot be
 /// read is answered as far as it was read, a question for a host the stand-in does not
 /// answer is closed unanswered, and a connection that cannot be written to is left.
 async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     stand_in: &StandIn,
-    opened: Option<Option<String>>,
+    naming: impl FnOnce(Option<String>) -> Option<String>,
     heard: &Mutex<HeardBy>,
 ) {
     let mut reading = BufReader::new((&mut stream).take(MOST));
@@ -200,7 +200,7 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
         named = named.or_else(|| host_of(&header));
         header.clear();
     }
-    let name = opened.unwrap_or(named);
+    let name = naming(named);
     let Some(host) = stand_in.answering(name.as_deref()) else {
         let _ = stream.shutdown().await;
         return;
