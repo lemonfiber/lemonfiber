@@ -23,7 +23,7 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
         episode: None,
     };
     let flag = SubtitleFlag {
-        item,
+        item: item.clone(),
         placement: SubtitlePlacement {
             language: "en".to_owned(),
             provider: "opensubtitlescom".to_owned(),
@@ -52,9 +52,9 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
                 })
                 .await
         ),
-        format!("{:?}", finder.fetch(item).await),
+        format!("{:?}", finder.fetch(item.clone()).await),
         format!("{:?}", finder.missing().await),
-        format!("{:?}", finder.placed(item).await),
+        format!("{:?}", finder.placed(item.clone()).await),
         format!(
             "{:?}",
             finder

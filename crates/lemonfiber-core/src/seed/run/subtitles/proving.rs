@@ -138,7 +138,7 @@ pub(super) fn wanting<'a>(
                 .iter()
                 .any(|language| profile.codes.contains(language))
         })
-        .map(|lacking| lacking.item)
+        .map(|lacking| lacking.item.clone())
 }
 
 /// Make the test fetch for `item`, or say none could be picked, keep what it came to by
