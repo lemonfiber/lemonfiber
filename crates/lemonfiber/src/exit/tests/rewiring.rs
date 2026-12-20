@@ -89,6 +89,39 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
 }
 
 #[test]
+fn a_secret_entered_and_left_unrestarted_is_a_failure() {
+    let report = |unrestarted: Option<&str>| {
+        Outcome::Settings(lemonfiber_core::model::SettingsReport {
+            settings: Vec::new(),
+            secrets: Vec::new(),
+            change: None,
+            entered: Some(lemonfiber_core::model::SecretEntered {
+                secret: "gluetun:wireguard-key".to_owned(),
+                whose: lemonfiber_core::model::Owner::Namespace {
+                    namespace: "gluetun".to_owned(),
+                },
+                held: true,
+                restarts: Vec::new(),
+                starts: vec!["gluetun".to_owned()],
+                unrestarted: unrestarted.map(str::to_owned),
+            }),
+            rehearsed: false,
+            unvetted: None,
+            waiting: Vec::new(),
+            guards: Vec::new(),
+        })
+    };
+    assert_eq!(
+        shown(settled(&report(None))),
+        shown(std::process::ExitCode::SUCCESS)
+    );
+    assert_eq!(
+        shown(settled(&report(Some("the engine is not running")))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+}
+
+#[test]
 fn a_setting_refused_by_name_is_a_validation_failure() {
     use lemonfiber_core::reconfigure::{Consent, Review};
     let report = |review: Option<Review>| {
