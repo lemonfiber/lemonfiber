@@ -8,11 +8,12 @@ use super::{
     DEFAULT_QUALITY_PRUNE, DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN,
     GUIDE_HOURS, LOCALE, MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP, PUBLISHED_FROM,
     QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS, SUBTITLE_SETTLE, UNLIMITED,
+    USENET_CONNECTIONS,
 };
 
 /// The core's own settings, each with what it holds where nothing is recorded and what
 /// it is for, as a phrase [`described`] makes a sentence of.
-pub(crate) const CORE: [(&str, Unset, &str); 24] = [
+pub(crate) const CORE: [(&str, Unset, &str); 25] = [
     (
         DEVICE_KEY_APPS,
         Unset::Nothing,
@@ -100,6 +101,11 @@ pub(crate) const CORE: [(&str, Unset, &str); 24] = [
         METRICS_KEEP.0,
         Unset::Number(METRICS_KEEP.3),
         METRICS_KEEP.1,
+    ),
+    (
+        USENET_CONNECTIONS.0,
+        Unset::Number(USENET_CONNECTIONS.3),
+        USENET_CONNECTIONS.1,
     ),
     (
         MEMBER_HISTORY,

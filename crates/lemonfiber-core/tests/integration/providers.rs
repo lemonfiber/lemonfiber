@@ -43,6 +43,7 @@ fn a_block(standing: Standing) -> UsenetAccount {
         daily: Vec::new(),
         expires_on: None,
         standing: Some(standing),
+        at: None,
     }
 }
 

@@ -61,6 +61,7 @@ fn listing(settings: Vec<(&str, Origin)>) -> ConfigReport {
         consequence: None,
         rehearsed: false,
         review: None,
+        consumers: Vec::new(),
     }
 }
 

@@ -147,6 +147,14 @@ pub(crate) const METRICS_KEEP: (&str, &str, std::ops::RangeInclusive<u32>, u32) 
     30,
 );
 
+/// How many connections a Usenet account lemonfiber adds to a download client opens.
+pub(crate) const USENET_CONNECTIONS: (&str, &str, std::ops::RangeInclusive<u32>, u32) = (
+    "LEMONFIBER_USENET_CONNECTIONS",
+    "how many connections a Usenet account lemonfiber adds to a download client opens",
+    crate::ports::service::PROVIDER_CONNECTIONS,
+    8,
+);
+
 /// Whether each member's viewing history is kept.
 pub(crate) const MEMBER_HISTORY: &str = "LEMONFIBER_MEMBER_HISTORY";
 
@@ -276,6 +284,7 @@ pub(crate) fn refusal(name: &str, value: &str) -> Option<String> {
         PLAYBACK_KEEP,
         CLEANUP_IDLE,
         METRICS_KEEP,
+        USENET_CONNECTIONS,
     ]
     .iter()
     .find(|(counted, ..)| *counted == name)

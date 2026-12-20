@@ -42,6 +42,7 @@ mod keys;
 mod managing;
 mod minted;
 pub(crate) mod owning;
+pub(crate) mod provider;
 mod published;
 mod quality;
 mod recounting;
@@ -121,6 +122,19 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
     Ok(report)
+}
+
+/// What every download client is handed: the folder each category completes into, what
+/// unpacks what they complete, and the Usenet login.
+async fn seed_download_clients(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    baseline: &mut crate::baseline::Baseline,
+) -> Vec<crate::seed::Wiring> {
+    let (mut wirings, completed) = filing::seed_completed_folders(ctx, fillers, baseline).await;
+    wirings.extend(extraction::seed_extraction(ctx, fillers, &completed).await);
+    wirings.extend(provider::seed_provider(ctx, fillers, baseline).await);
+    wirings
 }
 
 /// Wire the stack's services to each other, idempotently, and report what was
@@ -238,9 +252,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         );
     }
 
-    let (filed, completed) = filing::seed_completed_folders(ctx, &fillers, &mut baseline).await;
-    wirings.extend(filed);
-    wirings.extend(extraction::seed_extraction(ctx, &fillers, &completed).await);
+    wirings.extend(seed_download_clients(ctx, &fillers, &mut baseline).await);
 
     // The indexer's app sync: register each curator it asks for back into it, so it
     // pushes them its indexers. A curator it has no application for is not left out:

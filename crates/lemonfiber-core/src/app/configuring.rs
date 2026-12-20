@@ -15,6 +15,7 @@
 mod allowed;
 mod data_root;
 mod declared;
+pub(crate) mod providing;
 mod proving;
 
 use crate::config::{env::EnvFile, port_forward_from_env, store};
@@ -125,6 +126,15 @@ async fn settings(
         }
         None => (held, false, None, None),
     };
+    let consumers = match (change, &review) {
+        (Some(change), Some(review))
+            if review.writes()
+                && crate::config::PROVIDER_LOGIN_KEYS.contains(&change.key.as_str()) =>
+        {
+            handed_on(ctx).await
+        }
+        _ => Vec::new(),
+    };
     // Read once for the whole listing rather than per row: it is one file, and a
     // machine that cannot produce it answers *unknown* for every setting instead of
     // failing a read that is otherwise perfectly good.
@@ -183,7 +193,25 @@ async fn settings(
         rehearsed: ctx.dry_run,
         consequence,
         review,
+        consumers,
     })
+}
+
+/// The Usenet login, just replaced, handed to every Usenet client, with lemonfiber's own
+/// provider check, which reads what it records, beside them.
+async fn handed_on(ctx: &Ctx) -> Vec<crate::credential::Propagation> {
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        return Vec::new();
+    };
+    let project = super::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let fillers = super::targets::host_fillers(ctx, &manifest, project.as_deref());
+    let mut consumers = providing::propagated(ctx, &fillers).await;
+    if !consumers.is_empty() {
+        consumers.extend(crate::credential::read_by_lemonfiber(
+            crate::config::PROVIDER_PASS_KEY,
+        ));
+    }
+    consumers
 }
 
 /// Every answer setup writes, each held where `file` or `settings` hold it.

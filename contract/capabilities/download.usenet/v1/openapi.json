@@ -114,6 +114,9 @@
     "/lemonfiber/download.usenet/v1/resume": {
       "$ref": "operations/resume.json"
     },
+    "/lemonfiber/download.usenet/v1/set_provider": {
+      "$ref": "operations/set_provider.json"
+    },
     "/lemonfiber/download.usenet/v1/stop": {
       "$ref": "operations/stop.json"
     },

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "download.usenet/v1/openapi.json",
-      "sha256": "5faf2530af0b340e61a61c3a1cb7294ee746dc0b142c25fc18e0850c9213cf58"
+      "sha256": "6fcc7da42fa5f10b0096fa2c4d94739d3f5a191979965a554fa47c7e3afdb588"
     },
     {
       "path": "download.usenet/v1/operations/transfers.json",
@@ -47,7 +47,11 @@
     },
     {
       "path": "download.usenet/v1/operations/accounts.json",
-      "sha256": "b137e003b433736a54560d344412b223da82f3bb7d42eee83cdf7516c549f19e"
+      "sha256": "4aed3580b2954b288f5b3c635eda6585917b5e065af46c9380e407724b74d31b"
+    },
+    {
+      "path": "download.usenet/v1/operations/set_provider.json",
+      "sha256": "a149f49b14d469d05bde03a9feac55554cbc487b0e3f562605f46bacd4c57489"
     },
     {
       "path": "download.usenet/v1/holds.json",
@@ -55,7 +59,7 @@
     },
     {
       "path": "download.usenet/v1/conformance.json",
-      "sha256": "9c85a515ae31822ea91227a9628c4fef55cc323c552f548bc23054265f80b69b"
+      "sha256": "0f7b41c020067965aa9524e098d0671563703617b0d8c0a0e509b5b8a21a97d6"
     }
   ],
   "major": 1

@@ -14,6 +14,7 @@ pub(super) fn the_configuration() -> ConfigReport {
         rehearsed: false,
         consequence: None,
         review: None,
+        consumers: Vec::new(),
     }
 }
 

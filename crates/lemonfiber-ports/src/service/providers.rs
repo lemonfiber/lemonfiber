@@ -96,7 +96,93 @@ pub struct UsenetAccount {
     /// What the client's last exchange with it showed, where it has one to report. An
     /// account the client is not set to use has none: nothing has been asked of it.
     pub standing: Option<Standing>,
+    /// Where and as whom the client reaches it, from minor 1; left out by a client from
+    /// before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<1>)]
+    pub at: Option<ProviderAt>,
 }
+
+/// Where and as whom a Usenet account is reached: everything of a login but its password.
+///
+/// The username is no secret, and is still written into no log: its `Debug` leaves it out.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderAt {
+    /// The provider's host.
+    pub host: String,
+    /// The port it is reached on.
+    pub port: u16,
+    /// Whether it is reached over TLS.
+    pub tls: bool,
+    /// The account name it is reached as.
+    pub username: String,
+}
+
+impl std::fmt::Debug for ProviderAt {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ProviderAt")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("tls", &self.tls)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ProviderAt {
+    /// Whether this is reached at `host`, compared without case.
+    #[must_use]
+    pub fn is_at(&self, host: &str) -> bool {
+        self.host.eq_ignore_ascii_case(host)
+    }
+}
+
+/// The Usenet login the operator gave, as the core hands it to a Usenet client.
+///
+/// Its `Debug` leaves out the username and the password.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderLogin {
+    /// The provider's host.
+    pub host: String,
+    /// The port it is reached on.
+    pub port: u16,
+    /// Whether it is reached over TLS.
+    pub tls: bool,
+    /// The account name.
+    pub username: String,
+    /// Its password.
+    pub password: String,
+}
+
+impl std::fmt::Debug for ProviderLogin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ProviderLogin")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("tls", &self.tls)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ProviderLogin {
+    /// Everything of it but the password.
+    #[must_use]
+    pub fn at(&self) -> ProviderAt {
+        ProviderAt {
+            host: self.host.clone(),
+            port: self.port,
+            tls: self.tls,
+            username: self.username.clone(),
+        }
+    }
+}
+
+/// How many connections an account a client adds may be given: from one to the most
+/// `SABnzbd` takes for a server.
+pub const PROVIDER_CONNECTIONS: std::ops::RangeInclusive<u32> = 1..=500;
 
 /// The Usenet accounts a download client is configured with.
 #[async_trait]
@@ -107,6 +193,18 @@ pub trait UsenetAccounts: Send + Sync {
     ///
     /// Returns [`Failure`] where the client could not be read.
     async fn accounts(&self) -> Result<Vec<UsenetAccount>, Failure>;
+
+    /// Hold `login` as the account at its host: that account's host, port, TLS, username
+    /// and password replaced and everything else it holds kept, its connections among
+    /// them, or one added, enabled, with `connections` connections, where none is held
+    /// there; every account at another host left as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the client cannot be given one, and
+    /// [`Failure`] where it is unreachable or refuses, `connections` outside
+    /// [`PROVIDER_CONNECTIONS`] among what it refuses.
+    async fn set_provider(&self, login: &ProviderLogin, connections: u32) -> Result<(), Failure>;
 }
 
 /// What an indexer allows, as the aggregator was told it.
