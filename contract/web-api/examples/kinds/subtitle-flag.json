@@ -1,0 +1,10 @@
+{
+  "api_version": 1,
+  "data": {
+    "flagged": "looking",
+    "id": "0123456789abcdef0123456789abcdef",
+    "language": "en",
+    "rehearsed": false
+  },
+  "kind": "subtitle-flag"
+}

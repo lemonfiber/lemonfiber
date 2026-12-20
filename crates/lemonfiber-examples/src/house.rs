@@ -216,7 +216,7 @@ fn beside_it() -> Vec<Route> {
         at(
             curating(FILM, "library"),
             answered(&vec![FoundItem {
-                id: CuratorId::from(1),
+                id: CuratorId::integer(1),
                 title: "Sintel".to_owned(),
                 year: Some(2010),
                 monitored: true,
