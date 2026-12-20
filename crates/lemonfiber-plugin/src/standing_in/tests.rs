@@ -65,6 +65,14 @@ fn a_stand_in_is_refused_for_its_size_shape_path_status_or_query() {
             r#"{"port": 80, "tls": false, "headers": {}, "answers": [{"method": "GET", "path": "/", "query": "=dune", "status": 200}]}"#,
             "names no parameter",
         ),
+        (
+            r#"{"port": 80, "tls": false, "headers": {"Content-Type": "text/xml"}, "answers": [{"method": "GET", "path": "/", "status": 200, "body": [], "text": "<a/>"}]}"#,
+            "with both a body and text",
+        ),
+        (
+            r#"{"port": 80, "tls": false, "headers": {}, "answers": [{"method": "GET", "path": "/", "status": 200, "text": "<a/>"}]}"#,
+            "name no Content-Type for it",
+        ),
     ] {
         let refused = read(bytes.as_bytes());
         assert!(
@@ -72,4 +80,17 @@ fn a_stand_in_is_refused_for_its_size_shape_path_status_or_query() {
             "{said}: {refused:?}"
         );
     }
+}
+
+#[test]
+fn an_answer_may_hold_text_where_its_headers_name_what_the_text_is() {
+    let read = read(
+        br#"{"port": 80, "tls": false, "headers": {"content-type": "application/xml"}, "answers": [{"method": "GET", "path": "/sru", "status": 200, "text": "<records/>"}]}"#,
+    );
+
+    assert_eq!(
+        read.ok()
+            .and_then(|stood| stood.answers.first().and_then(|answer| answer.text.clone())),
+        Some("<records/>".to_owned())
+    );
 }

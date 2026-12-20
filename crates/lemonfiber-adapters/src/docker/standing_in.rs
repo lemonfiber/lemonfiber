@@ -19,7 +19,7 @@ use tokio::sync::Mutex;
 use tokio_rustls::TlsAcceptor;
 
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, Host, Hosts, StandIn, Tls};
+use lemonfiber_ports::serving::{Answering, Body, Host, Hosts, Said, StandIn, Tls};
 
 use super::program::refused;
 use super::Daemon;
@@ -36,6 +36,9 @@ const LOOPBACK_ENGINES: [&str; 2] = ["Docker Desktop", "OrbStack"];
 
 /// What a stand-in answers anything it was not given.
 const REFUSED: &str = r#"{"status":false,"error":"not answered here"}"#;
+
+/// The status a stand-in answers anything it was not given with.
+const UNANSWERED: u16 = 404;
 
 /// The header naming what a body is, which an answer carries as JSON where the stand-in
 /// names none itself.
@@ -240,17 +243,26 @@ fn host_of(line: &[u8]) -> Option<String> {
 /// The whole answer `host` gives `method` at `path` asked with `query`, its headers and
 /// body included, each value a body takes from `heard` filled in.
 fn response(host: &Host, method: &str, path: &str, query: &str, heard: &Heard) -> String {
-    let (status, body) = answer(host, method, path, query);
-    let body = body.map(|body| filled(body, heard));
+    let said = answer(host, method, path, query);
+    let status = said.map_or(UNANSWERED, |said| said.status);
+    let body = said.map_or(Some(Body::Json(REFUSED.to_owned())), |said| {
+        said.body.clone()
+    });
+    let json = matches!(body, Some(Body::Json(_)));
+    let body = body.map(|body| match body {
+        Body::Json(text) => filled(&text, heard),
+        Body::Text(text) => text,
+    });
     let mut response = format!("HTTP/1.1 {status} \r\n");
     for (name, value) in &host.headers {
         let _ = write!(response, "{name}: {value}\r\n");
     }
     if let Some(body) = &body {
-        if !host
-            .headers
-            .iter()
-            .any(|(name, _)| name.eq_ignore_ascii_case(CONTENT_TYPE))
+        if json
+            && !host
+                .headers
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case(CONTENT_TYPE))
         {
             let _ = write!(response, "{CONTENT_TYPE}: application/json\r\n");
         }
@@ -290,22 +302,17 @@ fn filled(body: &str, heard: &Heard) -> String {
     written
 }
 
-/// The status and body `host` answers `method` at `path` asked with `query` with.
-fn answer<'a>(host: &'a Host, method: &str, path: &str, query: &str) -> (u16, Option<&'a str>) {
+/// What `host` answers `method` at `path` asked with `query` with, where it answers it.
+fn answer<'a>(host: &'a Host, method: &str, path: &str, query: &str) -> Option<&'a Said> {
     let held = |name: &str, value: &str| pairs(query).any(|pair| pair == (name, value));
-    host.answers
-        .iter()
-        .find(|said| {
-            said.method == method
-                && said.path.eq_ignore_ascii_case(path)
-                && said
-                    .query
-                    .as_ref()
-                    .is_none_or(|(name, value)| held(name, value))
-        })
-        .map_or((404, Some(REFUSED)), |said| {
-            (said.status, said.body.as_deref())
-        })
+    host.answers.iter().find(|said| {
+        said.method == method
+            && said.path.eq_ignore_ascii_case(path)
+            && said
+                .query
+                .as_ref()
+                .is_none_or(|(name, value)| held(name, value))
+    })
 }
 
 #[cfg(test)]

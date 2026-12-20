@@ -230,7 +230,9 @@ fn the_client_the_cases_register_answers_a_curators_tests_and_files_under_each_c
                     && said.path == "/api"
                     && said.query == Some(("mode".to_owned(), mode.to_owned()))
             })
-            .and_then(|said| serde_json::from_str::<serde_json::Value>(said.body.as_deref()?).ok())
+            .and_then(|said| {
+                serde_json::from_str::<serde_json::Value>(said.body.as_ref()?.written()).ok()
+            })
     };
     let categories: Vec<String> = said("get_config")
         .and_then(|config| config.pointer("/config/categories")?.as_array().cloned())

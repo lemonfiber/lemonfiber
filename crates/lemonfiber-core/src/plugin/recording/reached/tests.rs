@@ -6,7 +6,7 @@ use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
 use super::super::Recorded;
 use crate::certificate::Unkept;
 use crate::ports::program::Unran;
-use crate::ports::serving::{Host, Hosts, Said};
+use crate::ports::serving::{Body, Host, Hosts, Said};
 
 const TRUSTS: &str = "/etc/ssl/certs/ca-certificates.crt";
 
@@ -358,6 +358,28 @@ fn one_host_reached_on_two_ports_is_stood_in_for_on_each_apart() {
         [
             (80, vec![("plex-adapter", false)]),
             (443, vec![("plex", true)])
+        ]
+    );
+}
+
+#[test]
+fn a_file_s_text_is_answered_as_text_and_its_body_as_json() {
+    let read = lemonfiber_plugin::standing_in::read(
+        br#"{"port": 80, "tls": false, "headers": {"Content-Type": "application/xml"}, "answers": [
+          {"method": "GET", "path": "/sru", "status": 200, "text": "<records/>"},
+          {"method": "GET", "path": "/json", "status": 200, "body": {"a": 1}}
+        ]}"#,
+    );
+    let said: Vec<Option<Body>> = read
+        .iter()
+        .flat_map(|stood| stood.answers.iter().map(|answer| super::said(answer).body))
+        .collect();
+
+    assert_eq!(
+        said,
+        [
+            Some(Body::Text("<records/>".to_owned())),
+            Some(Body::Json("{\"a\":1}".to_owned()))
         ]
     );
 }
