@@ -1,4 +1,4 @@
-//! An egress guard standing in, run live. A WireGuard peer is started on this machine
+//! An egress guard standing in, run live. A `WireGuard` peer is started on this machine
 //! before the stack, minting the key it knows the guard by. Once the stack is first seeded
 //! the VPN is turned on and the guard put in the place of the bundle's, which a stack set up
 //! declining the VPN never installed and is not installed first, given its address
@@ -26,7 +26,7 @@ use super::{
 };
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
-/// which carries WireGuard's tools.
+/// which carries `WireGuard`'s tools.
 const TOOLS: &str = "docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f";
 
 /// The peer's container, on this machine's own network.
@@ -136,7 +136,7 @@ const ROUTED: &str = "192.0.2.1";
 /// seconds.
 const CONNECTS_WITHIN: &str = "5";
 
-/// The WireGuard peer, on this machine's own network, taken down where it is dropped.
+/// The `WireGuard` peer, on this machine's own network, taken down where it is dropped.
 /// It is not debugged, since it holds the key it minted for the guard.
 struct Peer {
     /// Its public key.
@@ -183,14 +183,14 @@ impl Peer {
     /// # Errors
     ///
     /// Where the peer's container cannot be asked.
-    fn gone(&self) -> Result<(), String> {
+    fn gone() -> Result<(), String> {
         in_peer(TAKEN_DOWN).map(drop)
     }
 }
 
 impl Drop for Peer {
     fn drop(&mut self) {
-        let _ = self.gone();
+        let _ = Self::gone();
         let _ = docker(&["rm", "-fv", PEER]);
     }
 }
@@ -440,7 +440,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
         "{client} reached {outward} from {from:?}, not through the tunnel from {GUARD_ADDRESS}"
     );
 
-    let gone = peer.gone();
+    let gone = Peer::gone();
     assert!(gone.is_ok(), "taking the peer down: {gone:?}");
     assert!(
         !connects(&container(&client), &outward, heard.port),
