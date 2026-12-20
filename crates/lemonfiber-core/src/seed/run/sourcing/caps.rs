@@ -15,8 +15,13 @@ use super::Ctx;
 #[cfg(test)]
 mod tests;
 
-/// The categories the indexer at `url` serves, asked with `key`, or what asking came to.
-pub(super) async fn categories(ctx: &Ctx, url: &str, key: &str) -> Result<Vec<u32>, State> {
+/// The categories the indexer at `address` serves, asked with `key`, or what asking came
+/// to.
+pub(super) async fn categories(
+    ctx: &Ctx,
+    address: &url::Url,
+    key: &str,
+) -> Result<Vec<u32>, State> {
     if let Some((setting, value)) = ctx.settings.reaching.held_by(REACH_INDEXER_KEY) {
         return Err(State::Unmatched {
             reason: format!(
@@ -26,11 +31,7 @@ pub(super) async fn categories(ctx: &Ctx, url: &str, key: &str) -> Result<Vec<u3
             ),
         });
     }
-    let Ok(mut asked) = url::Url::parse(url) else {
-        return Err(State::Failed {
-            detail: "your indexer's address is not one that can be asked".to_owned(),
-        });
-    };
+    let mut asked = address.clone();
     asked
         .query_pairs_mut()
         .append_pair("t", "caps")
@@ -70,8 +71,7 @@ fn scrubbed(said: &str, key: &str) -> String {
 /// subcategory once, or why it names none.
 fn read(status: u16, body: &str) -> Result<Vec<u32>, String> {
     if let Some(code) = crate::validate::error_attr(body, "code") {
-        let said = crate::validate::error_attr(body, "description")
-            .unwrap_or_else(|| "no reason given".to_owned());
+        let said = crate::validate::error_description(body);
         return Err(format!(
             "it refused to say the categories it serves ({code}: {said})"
         ));

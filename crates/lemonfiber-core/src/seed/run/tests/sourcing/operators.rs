@@ -220,6 +220,23 @@ async fn a_usenet_indexer_is_not_handed_to_a_search_below_the_minor_that_holds_o
 }
 
 #[tokio::test]
+async fn an_indexer_is_not_handed_to_a_search_below_the_minor_that_adds_indexers() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-unadding");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
+
+    let wirings = handed_over(&project, 2, (http.clone(), &settings(TORRENTS, ""))).await;
+
+    assert!(
+        matches!(yours(&wirings).map(|one| &one.state), Some(State::Unmatched { reason })
+            if reason.contains("does not declare indexer.search@1/add_indexer")
+                && reason.contains("your indexer indexer.example")),
+        "{wirings:?}"
+    );
+    assert!(!http.asked_for("t=caps"));
+    assert!(handed_yours(&http).is_empty());
+}
+
+#[tokio::test]
 async fn an_indexer_whose_categories_cannot_be_read_is_not_handed_and_the_key_is_said_nowhere() {
     for (caps, refused) in [
         (
@@ -342,6 +359,25 @@ async fn no_indexer_is_handed_where_the_stack_downloads_over_nothing_or_holds_no
         assert!(yours(&wirings).is_none(), "{wirings:?}");
         assert!(!http.asked_for("t=caps"));
     }
+}
+
+#[tokio::test]
+async fn no_indexer_is_handed_where_the_stack_keeps_no_settings_file() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-unsettled");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
+    let fillers = beside(&project, 5);
+
+    let wirings = handing(
+        &project,
+        &fillers,
+        (http.clone(), &settings(TORRENTS, "")),
+        &mut Baseline::new(),
+        |ctx| ctx.settings.env_file = None,
+    )
+    .await;
+
+    assert!(yours(&wirings).is_none(), "{wirings:?}");
+    assert!(!http.asked_for("t=caps"));
 }
 
 #[tokio::test]

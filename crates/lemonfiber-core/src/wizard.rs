@@ -158,19 +158,17 @@ impl Wizard {
     /// that has not reached the protocol question.
     #[must_use]
     pub const fn applies(&self, step: Step) -> bool {
+        let protocols = match self.progress.answers.protocols {
+            Some(protocols) => protocols,
+            None => Protocols::none(),
+        };
         match step {
             Step::ServiceUser => self.environment.ownership_is_real(),
             Step::IndexerProtocol => {
                 matches!(self.progress.answers.credentials, Credentials::Given(_))
-                    && match self.progress.answers.protocols {
-                        Some(protocols) => step.wanted_by(protocols),
-                        None => false,
-                    }
+                    && step.wanted_by(protocols)
             }
-            asked => asked.wanted_by(match self.progress.answers.protocols {
-                Some(protocols) => protocols,
-                None => Protocols::none(),
-            }),
+            asked => asked.wanted_by(protocols),
         }
     }
 

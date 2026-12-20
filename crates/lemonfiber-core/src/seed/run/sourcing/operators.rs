@@ -26,11 +26,13 @@ pub(super) const YOURS: &str = "your own indexer";
 pub(crate) struct Configured(Option<Result<Given, String>>);
 
 /// The operator's indexer, given whole: its host, the name the core registers it under,
-/// its address and key, and its protocol where the settings settle one.
+/// its address as given and as read, its key, and its protocol where the settings settle
+/// one.
 pub(crate) struct Given {
     host: String,
     registered_as: String,
     url: String,
+    address: url::Url,
     key: String,
     protocol: Option<IndexerProtocol>,
 }
@@ -63,15 +65,16 @@ pub(crate) fn configured(ctx: &Ctx) -> Configured {
     if !crate::config::Protocols::from_env(&file).any() {
         return Configured(None);
     }
-    let host = url::Url::parse(&indexer.url)
+    let read = url::Url::parse(&indexer.url)
         .ok()
-        .and_then(|url| url.host_str().map(str::to_ascii_lowercase));
-    Configured(Some(host.ok_or_else(|| {
+        .and_then(|address| Some((address.host_str()?.to_ascii_lowercase(), address)));
+    Configured(Some(read.ok_or_else(|| {
         format!("{INDEXER_URL_KEY} names no host, so your indexer is not handed to the indexer search")
-    }).map(|host| Given {
+    }).map(|(host, address)| Given {
         registered_as: format!("lemonfiber: {host}"),
         host,
         url: indexer.url,
+        address,
         key: indexer.key,
         protocol: crate::config::indexer_protocol_from_env(&file),
     })))
@@ -168,7 +171,7 @@ async fn handed_as(
         Ok(declared) => declared,
         Err(state) => return state,
     };
-    let categories = match super::caps::categories(ctx, &given.url, &given.key).await {
+    let categories = match super::caps::categories(ctx, &given.address, &given.key).await {
         Ok(categories) => categories,
         Err(state) => return state,
     };

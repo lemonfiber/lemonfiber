@@ -295,7 +295,7 @@ mod reading;
 mod refusing;
 
 pub use allowed::Allowed;
-pub(crate) use reading::error_attr;
+pub(crate) use reading::{error_attr, error_description};
 use reading::{interpret_indexer, interpret_usenet, persisting};
 pub use refusing::{correcting, reaching, refused, waiting, REFUSALS};
 
