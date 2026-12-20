@@ -33,6 +33,13 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     {
         lines.put("Give a setting with lemonfiber settings set <setting>=<value>.");
     }
+    if held
+        .iter()
+        .flat_map(|one| &one.wants)
+        .any(|want| matches!(want, Wanted::Secret { .. }))
+    {
+        lines.put("Give a secret with lemonfiber settings secret <secret>.");
+    }
     lines
 }
 

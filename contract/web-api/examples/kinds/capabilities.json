@@ -66,6 +66,7 @@
       "/api/actions/search": "available",
       "/api/actions/seed": "available",
       "/api/actions/settings-clear": "available",
+      "/api/actions/settings-secret": "available",
       "/api/actions/settings-set": "available",
       "/api/actions/space": "available",
       "/api/actions/spoke": "unpermitted",

@@ -28,6 +28,7 @@ pub(super) fn report(
         waiting: super::run::waiting(ctx, manifest, installed),
         unvetted: change.as_ref().and(crate::overlay::unvetted(ctx)),
         change,
+        entered: None,
         rehearsed: ctx.dry_run,
         guards: Vec::new(),
     }

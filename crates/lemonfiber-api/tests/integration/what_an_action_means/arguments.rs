@@ -1,7 +1,7 @@
 //! What each action takes, and what it refuses to be given.
 
 use super::{command, naming, nothing, refusal};
-use lemonfiber_api::actions::{named, Arguments, Refused};
+use lemonfiber_api::actions::{named, Arguments, Handed, Refused};
 use lemonfiber_core::app::{Command, Inviting, QualityAction, Teardown, Waiting};
 use lemonfiber_core::quality::Preset;
 
@@ -133,7 +133,7 @@ fn changing_a_setting_needs_both_halves_of_it() {
         ..Arguments::default()
     };
     let value_only = Arguments {
-        value: Some("/srv".to_owned()),
+        value: Some(Handed("/srv".to_owned())),
         ..Arguments::default()
     };
     assert_eq!(
