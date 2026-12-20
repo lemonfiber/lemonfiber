@@ -11,6 +11,7 @@ fn project() -> Project {
         unegressed: Vec::new(),
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
+        waiting: Vec::new(),
     }
 }
 

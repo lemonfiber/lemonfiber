@@ -505,7 +505,8 @@ pub(super) fn brought_back(
 /// Its record is enough because it is what every write its install made was derived
 /// from: the same record yields the same directories and the same document. Nothing is
 /// started where the files would not land, since a container started without its
-/// document is one Compose has no description of.
+/// document is one Compose has no description of. A service it holds back, waiting or owed
+/// a proof, is not started.
 async fn restored(ctx: &Ctx, was: &Installed, stack: &Path, stamp: Instant) -> Restored {
     let asked = super::planned::asked(ctx, was).await;
     let manifest = super::writing::stack_manifest(ctx).ok();
@@ -517,7 +518,11 @@ async fn restored(ctx: &Ctx, was: &Installed, stack: &Path, stamp: Instant) -> R
         .unwrap_or(false);
     let held = manifest.as_ref().map_or_else(Vec::new, |manifest| {
         let others = super::read(ctx).map_or_else(|_| Vec::new(), |held| held.installed().to_vec());
-        proving::held_back(&super::standing::waiting(ctx, manifest, &others, was), was)
+        [
+            proving::held_back(&super::standing::waiting(ctx, manifest, &others, was), was),
+            was.owing(),
+        ]
+        .concat()
     });
     let startable = networked && super::planned::fenced(ctx, was, &asked).is_ok();
     let placed = super::writing::unlinked(ctx, was, stack).is_ok()

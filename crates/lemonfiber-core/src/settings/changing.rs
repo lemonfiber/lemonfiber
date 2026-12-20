@@ -13,6 +13,7 @@ use crate::journal::{Change, Kind};
 use crate::model::{
     Owner, ReaderDefault, SettingChange, SettingDefault, SettingMove, SettingsReport, Waiting,
 };
+use crate::plugin::Installed;
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
@@ -89,9 +90,18 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         &crate::app::targets::chosen_fillers(ctx),
         &after,
     )?;
-    let restarts = restarting::running(ctx, &regenerates).await;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
-    let starts = released(&super::run::waiting(ctx, &manifest, installed), &waiting);
+    let starts = [
+        released(&super::run::waiting(ctx, &manifest, installed), &waiting),
+        owed_again(installed, &regenerates, &waiting),
+    ]
+    .concat();
+    let running: Vec<String> = regenerates
+        .iter()
+        .filter(|service| !starts.contains(service))
+        .cloned()
+        .collect();
+    let restarts = restarting::running(ctx, &running).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
         settings,
@@ -368,6 +378,18 @@ fn owner_set_up() -> Problem {
         Remedy::new("Keep the mode, or move between managed and fronted, which share an owner"),
     )
     .in_state(State::Guided)
+}
+
+/// Each service of `installed` a proof its plugin owes is asked of, among `regenerates` and
+/// waiting for nothing in `waiting`: the act changing what it reads starts it and asks
+/// those proofs again.
+fn owed_again(installed: &[Installed], regenerates: &[String], waiting: &[Waiting]) -> Vec<String> {
+    installed
+        .iter()
+        .flat_map(Installed::owing)
+        .filter(|service| regenerates.contains(service))
+        .filter(|service| !waiting.iter().any(|still| still.service == *service))
+        .collect()
 }
 
 /// Every service `before` holds back that `after` no longer does.

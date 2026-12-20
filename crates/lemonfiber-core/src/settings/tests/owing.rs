@@ -6,10 +6,11 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Keyed;
 use lemonfiber_ports::process::{Failure, Output};
 
-use super::changing::{holding, running, Machine};
+use super::changing::{asking, change, holding, running, Machine};
 use crate::app::Entered;
 use crate::model::Unstopped;
 use crate::plugin::{Register, Verdict};
+use crate::stack::compose::Action;
 
 const SECRET: &str = "answering:private-key";
 
@@ -38,6 +39,7 @@ config_path = "/config"
 
 [service.env]
 PRIVATE_KEY = { secret = "private-key" }
+REGION      = { setting = "answering:region", default = "us", description = "Where it answers from." }
 
 [[secret]]
 id            = "private-key"
@@ -99,6 +101,19 @@ async fn entered(machine: &Machine) -> Option<(Vec<(String, bool)>, Vec<String>)
         })
 }
 
+/// The profile the project on disk writes the answering service under.
+fn profile(machine: &Machine) -> Option<String> {
+    let text = std::fs::read_to_string(&machine.document).unwrap_or_default();
+    serde_norway::from_str::<serde_norway::Value>(&text)
+        .ok()?
+        .get("services")?
+        .get("answering")?
+        .get("profiles")?
+        .get(0)?
+        .as_str()
+        .map(str::to_owned)
+}
+
 #[tokio::test]
 async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_them() {
     let machine = owing("held", 200);
@@ -108,6 +123,7 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
     );
     assert!(owed(&machine).is_empty());
     assert!(!machine.runner.ran("stop"));
+    assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
 }
 
 #[tokio::test]
@@ -126,6 +142,62 @@ async fn an_owed_proof_that_does_not_hold_stops_the_service_again_and_stays_owed
         .secrets
         .value(SECRET)
         .is_some());
+    assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+}
+
+#[tokio::test]
+async fn a_service_whose_owed_proof_did_not_hold_is_started_by_no_up_start_or_restart() {
+    let machine = owing("kept-held", 503);
+    assert!(entered(&machine).await.is_some());
+
+    let up = crate::app::engine::invocation(&machine.ctx, &[], &Action::Up).await;
+    assert!(up.as_ref().is_ok_and(|up| !up
+        .command
+        .iter()
+        .any(|word| word == crate::project::WAITING)));
+    assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+    for action in [
+        Action::Start(vec!["answering".to_owned()]),
+        Action::Restart(vec!["answering".to_owned()]),
+    ] {
+        let refused = crate::app::engine::lifecycle(&machine.ctx, &[], &action).await;
+        assert_eq!(
+            refused.err().map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_WAITING),
+            "{action:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn changing_what_a_service_owed_a_proof_reads_starts_it_and_asks_that_proof_again() {
+    let mut machine = owing("asked-again", 503);
+    assert!(entered(&machine).await.is_some());
+    machine.ctx = machine
+        .ctx
+        .clone()
+        .with_http(Fake::always(Answer::reply(200, "{}")));
+
+    let given = [("answering:region", Some("eu"))];
+    let offer = change(asking(&machine.ctx, &given, None).await)
+        .map(|one| one.agreement)
+        .unwrap_or_default();
+    let made = change(asking(&machine.ctx, &given, Some(&offer)).await);
+
+    assert_eq!(
+        made.as_ref().map(|one| one.starts.clone()),
+        Some(vec!["answering".to_owned()])
+    );
+    assert_eq!(
+        made.map(|one| one
+            .proved
+            .into_iter()
+            .map(|proof| (proof.proof, matches!(proof.came_to, Some(Verdict::Passed))))
+            .collect::<Vec<_>>()),
+        Some(vec![("answers".to_owned(), true)])
+    );
+    assert!(owed(&machine).is_empty());
+    assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
 }
 
 /// [`owing`], over a runner whose stop answers `stop` and every other call succeeds.

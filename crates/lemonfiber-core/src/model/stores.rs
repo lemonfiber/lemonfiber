@@ -92,8 +92,8 @@ pub struct SecretEntered {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
-    /// Why the proofs owed the services it started could not be asked, where they could
-    /// not.
+    /// Why the proofs owed the services it started could not be asked, or what they came to
+    /// could not be kept, where it could not.
     pub unasked: Option<String>,
 }
 
@@ -194,8 +194,8 @@ pub struct SettingChange {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
-    /// Why the proofs owed the services it started could not be asked, where they could
-    /// not.
+    /// Why the proofs owed the services it started could not be asked, or what they came to
+    /// could not be kept, where it could not.
     pub unasked: Option<String>,
 }
 

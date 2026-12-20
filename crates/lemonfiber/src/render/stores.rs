@@ -209,7 +209,7 @@ fn owed(
     let mut lines = Lines::default();
     if let Some(why) = unasked {
         lines.spaced(format!(
-            "The proofs owed what it started could not be asked, so it runs unproven: {why}"
+            "What the proofs owed what it started came to is not settled: {why}"
         ));
     }
     for one in proved {

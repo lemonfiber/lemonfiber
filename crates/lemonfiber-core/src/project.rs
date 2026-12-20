@@ -43,6 +43,10 @@ pub const FILE: &str = "compose.generated.yml";
 /// written under: one no start activates, and no form or plugin can be named.
 pub const WAITING: &str = "lemonfiber.waiting";
 
+/// Every refusal a start answers with for a service held back under [`WAITING`]: one it
+/// names.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_WAITING];
+
 /// The profile a part a choice of filler replaced is written under, its configuration and
 /// data kept where they are: one no start activates, and no form or plugin can be named.
 pub const REPLACED: &str = "lemonfiber.replaced";
@@ -143,6 +147,23 @@ pub struct Project {
     pub unrendered: Vec<String>,
     /// The way out of the machine handed to each service an egress is written beside, by id.
     pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
+    /// Each service held back under [`WAITING`]: one waiting for what only the operator
+    /// gives, one a proof its plugin owes is asked of, and each placed inside either.
+    pub waiting: Vec<String>,
+}
+
+/// Each service of `installed` a proof its plugin still owes is asked of, held back as a
+/// service waiting for a value is: started only by the act that asks that proof, and kept
+/// from every other start until it holds.
+fn owing(installed: &[Installed]) -> Vec<crate::model::Waiting> {
+    installed
+        .iter()
+        .flat_map(Installed::owing)
+        .map(|service| crate::model::Waiting {
+            service,
+            wants: Vec::new(),
+        })
+        .collect()
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -156,11 +177,18 @@ pub fn generated(
 ) -> Project {
     let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
     let topology = inputs.topology();
-    let waiting: Vec<String> = crate::settings::held_back(
-        manifest,
-        installed,
-        reading.setting,
-        reading.held,
+    let waiting: Vec<String> = crate::settings::waiting::through(
+        [
+            crate::settings::held_back(
+                manifest,
+                installed,
+                reading.setting,
+                reading.held,
+                &topology,
+            ),
+            owing(installed),
+        ]
+        .concat(),
         &topology,
     )
     .into_iter()
@@ -253,6 +281,7 @@ pub fn generated(
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
         unrendered,
+        waiting,
     }
 }
 

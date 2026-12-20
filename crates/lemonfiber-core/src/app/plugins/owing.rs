@@ -19,8 +19,8 @@ pub(crate) struct Owing {
     /// Each service a proof owed it did not hold for that could not be stopped again, with
     /// why.
     pub unstopped: Vec<crate::model::Unstopped>,
-    /// Why the proofs owed the services it started could not be asked, where they could
-    /// not.
+    /// Why the proofs owed the services it started could not be asked, or what they came to
+    /// could not be kept, where it could not.
     pub unasked: Option<String>,
 }
 
@@ -88,9 +88,33 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         owing.proved.extend(proved);
     }
     if kept {
-        let _ = super::super::record::keep(super::kept_at(ctx).as_deref(), &register);
+        owing.unasked = paid(ctx, &register).err();
     }
     owing
+}
+
+/// `register`, each proof that held owed no longer, kept, and the project it comes to
+/// written, so a service no proof is owed any more is written under its own profile again;
+/// why not, where either could not be.
+fn paid(ctx: &Ctx, register: &crate::plugin::Register) -> Result<(), String> {
+    let unkept = |what: &str, problem: Box<crate::error::Problem>| {
+        format!(
+            "the proofs held, and {what} could not be written: {}",
+            problem.summary
+        )
+    };
+    super::super::record::keep(super::kept_at(ctx).as_deref(), register)
+        .map_err(|problem| unkept("the record of what is installed", problem))?;
+    let manifest =
+        super::writing::stack_manifest(ctx).map_err(|problem| unkept("the project", problem))?;
+    super::super::project::rewritten(
+        ctx,
+        &manifest,
+        register.installed(),
+        crate::settings::OPERATION,
+        ctx.stamp(),
+    )
+    .map_err(|problem| unkept("the project", problem))
 }
 
 /// `services` of `one` stopped; why not, where the engine did not stop them.
@@ -113,17 +137,8 @@ async fn stopped(
 
 /// Each proof `one` owes one of `started`, not yet asked.
 fn due(one: &Installed, started: &[String]) -> Vec<Proving> {
-    let speaking = one
-        .services
-        .iter()
-        .filter(|placed| !placed.speaks.is_empty())
-        .map(|placed| crate::plugin::speaking(&placed.service));
-    let running = one.run_proofs.iter().map(crate::plugin::run_proof);
-    let requesting = one.request_proofs.iter().map(crate::plugin::request_proof);
-    speaking
-        .chain(running)
-        .chain(requesting)
-        .filter(|proof| one.owed.contains(&proof.proof))
+    one.owed_proofs()
+        .into_iter()
         .filter(|proof| proof.of.as_ref().is_some_and(|of| started.contains(of)))
         .collect()
 }

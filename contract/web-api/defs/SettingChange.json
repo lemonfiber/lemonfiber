@@ -54,7 +54,7 @@
       }
     },
     "unasked": {
-      "description": "Why the proofs owed the services it started could not be asked, where they could\nnot.",
+      "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
       "type": [
         "string",
         "null"

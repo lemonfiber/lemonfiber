@@ -196,6 +196,7 @@ fn each_service_written_without_its_render_devices_is_said_to_run_without_hardwa
         unegressed: Vec::new(),
         unrendered: vec!["jellyfin".to_owned()],
         routes_out: std::collections::BTreeMap::new(),
+        waiting: Vec::new(),
     };
     assert_eq!(
         super::unrendered(&project),
