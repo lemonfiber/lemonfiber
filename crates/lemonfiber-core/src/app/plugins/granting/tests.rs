@@ -1,5 +1,5 @@
 use super::lapses::lapsing_across;
-use super::{asked, decided, lapsing, removed_with, renamed, unkept};
+use super::{asked, decided, lapsing, readers, removed_with, renamed, unkept};
 use crate::instant::Instant;
 use crate::plugin::Grant;
 
@@ -433,4 +433,18 @@ fn an_update_keeps_the_operators_grant_it_still_covers() {
 
     assert!(named.is_empty(), "{named:?}");
     assert_eq!(kept, vec![the_login_granted(Some(4))]);
+}
+
+/// **The operator's own credential restarts no service.** It crosses over a contract and
+/// never in an environment, so granting or revoking it restarts none of a plugin's
+/// services, while another service's credential restarts each service reading its secret.
+#[test]
+fn the_operators_credential_restarts_no_service_reading_a_secret() {
+    let reader = crate::test_support::a_crossing_reader();
+
+    assert!(readers(&reader, &the_login_granted(None).owner).is_empty());
+    assert_eq!(
+        readers(&reader, &crate::test_support::a_grant().owner),
+        vec!["reader", "reader-worker"]
+    );
 }
