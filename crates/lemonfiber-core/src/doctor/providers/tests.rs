@@ -1,4 +1,4 @@
-use lemonfiber_fixtures::providing::{Accounts, Indexed};
+use lemonfiber_fixtures::providing::{Indexed, Provided};
 use lemonfiber_manifest::Date;
 
 use super::{Arc, Check, Indexers, ProvidersCheck, SystemTime, UsenetAccounts, Verdict};
@@ -48,7 +48,12 @@ fn checking(
     indexers: Option<Result<Vec<IndexerUse>, Failure>>,
 ) -> ProvidersCheck {
     ProvidersCheck::new(
-        accounts.map(|answer| Arc::new(Accounts::answering(answer)) as Arc<dyn UsenetAccounts>),
+        accounts.map(|answer| {
+            Arc::new(match answer {
+                Ok(held) => Provided::with(held),
+                Err(_) => Provided::default().unreadable(),
+            }) as Arc<dyn UsenetAccounts>
+        }),
         indexers.map(|answer| Arc::new(Indexed::answering(answer)) as Arc<dyn Indexers>),
         today(),
         SystemTime::UNIX_EPOCH,

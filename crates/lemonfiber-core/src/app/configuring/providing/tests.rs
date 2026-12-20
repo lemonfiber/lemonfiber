@@ -4,11 +4,13 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::providing::{held_at, Provided};
 
 use super::{clients, described, login, matches, propagated, same, set, tag, unset, Reached, Set};
-use crate::app::Ctx;
-use crate::config::{env::EnvFile, provider_login_from_env, store, Settings};
+use crate::app::{Ctx, Setting};
+use crate::config::{env::EnvFile, provider_login_from_env, store, Settings, PROVIDER_PASS_KEY};
 use crate::credential::Reach;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin};
+use crate::stack::Source;
 use crate::test_support::{a_context, env_without_password, held_secret, json, usenet};
+use crate::validate::{Credential, Validation, Validator};
 
 /// The provider's host the tests name.
 const HOST: &str = "news.provider.test";
@@ -349,20 +351,23 @@ async fn a_login_is_tagged_under_the_store_s_own_key_and_never_by_its_value() {
 
 #[tokio::test]
 async fn words_a_client_answers_with_never_carry_the_login() {
-    let outcome = set(
-        &Provided::default().failing(|| Failure::Refused {
-            service: "sabnzbd".to_owned(),
-            detail: "someone could not log in with the-password".to_owned(),
-        }),
-        &a_login(),
-        ADDED,
-    )
-    .await;
+    let refused: fn() -> Failure = || Failure::Refused {
+        service: "sabnzbd".to_owned(),
+        detail: "someone could not log in with the-password".to_owned(),
+    };
+    let disallowed: fn() -> Failure = || Failure::Disallowed {
+        service: "sabnzbd".to_owned(),
+        detail: "someone could not log in with the-password".to_owned(),
+    };
 
-    let said = unset("SABnzbd", &outcome).unwrap_or_default();
-    assert!(!said.contains("the-password"), "{said}");
-    assert!(!said.contains("someone"), "{said}");
-    assert!(said.contains("could not log in"), "{said}");
+    for failing in [refused, disallowed] {
+        let outcome = set(&Provided::default().failing(failing), &a_login(), ADDED).await;
+
+        let said = unset("SABnzbd", &outcome).unwrap_or_default();
+        assert!(!said.contains("the-password"), "{said}");
+        assert!(!said.contains("someone"), "{said}");
+        assert!(said.contains("could not log in"), "{said}");
+    }
 }
 
 #[tokio::test]
@@ -383,4 +388,56 @@ async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_w
         matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains("third-party plugin")),
         "{reached:?}"
     );
+}
+
+/// A validator proving every credential it is handed.
+struct Proving;
+
+#[async_trait::async_trait]
+impl Validator for Proving {
+    async fn validate(&self, _credential: &Credential) -> Validation {
+        Validation::Valid {
+            observed: "answered".to_owned(),
+        }
+    }
+}
+
+/// What `config set` of a new password at `ctx` reports reaching.
+async fn password_set(ctx: Ctx) -> Vec<crate::credential::Propagation> {
+    crate::app::configuring::set(
+        &ctx.with_validator(Arc::new(Proving)),
+        Setting::to(PROVIDER_PASS_KEY, "a-new-password").agreed(true),
+    )
+    .await
+    .map(|report| report.consumers)
+    .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn a_password_set_through_config_reaches_the_client_beside_lemonfiber_s_own_check() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("config-set", Arc::clone(&http), true);
+
+    let consumers = password_set(ctx).await;
+
+    assert!(http.asked_for(usenet::operation("set_provider")));
+    assert!(
+        matches!(consumers.as_slice(), [client, own]
+            if client.consumer.contains("the Usenet client")
+                && client.reach == Reach::Updated
+                && own.reach == Reach::Updated),
+        "{consumers:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_password_set_where_the_stack_cannot_be_read_reaches_no_client() {
+    let http = answering(&[at(&a_login())]);
+    let mut ctx = a_stack("config-unread", Arc::clone(&http), true);
+    ctx.stack = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
+
+    let consumers = password_set(ctx).await;
+
+    assert!(!http.asked_for(usenet::operation("set_provider")));
+    assert!(consumers.is_empty(), "{consumers:?}");
 }

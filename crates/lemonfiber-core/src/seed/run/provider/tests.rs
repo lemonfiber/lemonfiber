@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::providing::{held_at, Provided};
 
 use super::{provided, remember, seed_provider, Asked, HOST, LEFT, LOGIN, PORT};
@@ -6,7 +9,7 @@ use crate::baseline::Baseline;
 use crate::config::{store, Settings};
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin};
 use crate::seed::State;
-use crate::test_support::{a_context, env_without_password, held_secret};
+use crate::test_support::{a_context, env_without_password, held_secret, json, usenet};
 
 /// The id the client is kept under.
 const CLIENT: &str = "sabnzbd-adapter";
@@ -297,23 +300,25 @@ async fn an_account_left_at_a_host_no_longer_named_is_named_until_it_is_gone() {
     assert_eq!(baseline.expected(CLIENT, LEFT), None);
 }
 
-#[tokio::test]
-async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
-    let ctx = a_stack("seeded");
-    let fillers = crate::test_support::stack_fillers(
+/// The shipped stack at `ctx`, its Usenet client moved into its plugin, trusting `trusted`
+/// as first-party.
+fn shipped(
+    ctx: &Ctx,
+    trusted: &[crate::plugin::first_party::FirstParty],
+) -> crate::wiring::Fillers {
+    let project = crate::app::project::directory(ctx);
+    crate::test_support::stack_fillers(
         lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
             .map(|manifest| manifest.services)
             .unwrap_or_default(),
-        &crate::test_support::usenet::moved()
-            .into_iter()
-            .collect::<Vec<_>>(),
-        None,
-        crate::plugin::first_party::EMBEDDED,
-    );
-    assert!(seed_provider(&ctx, &fillers, &mut Baseline::new())
-        .await
-        .is_empty());
+        &usenet::moved().into_iter().collect::<Vec<_>>(),
+        project.as_deref(),
+        trusted,
+    )
+}
 
+/// `ctx`'s settings holding [`a_login`], with Usenet on.
+fn holding_the_login(ctx: &Ctx) {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     for (key, value) in [
         ("LEMONFIBER_USENET", "on"),
@@ -325,7 +330,18 @@ async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
         assert!(store::set(&env, key, value).is_ok());
     }
     held_secret(&env, "USENET_PASS", "the-password");
-    crate::test_support::usenet::unkeyed(&ctx);
+}
+
+#[tokio::test]
+async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
+    let ctx = a_stack("seeded");
+    let fillers = shipped(&ctx, crate::plugin::first_party::EMBEDDED);
+    assert!(seed_provider(&ctx, &fillers, &mut Baseline::new())
+        .await
+        .is_empty());
+
+    holding_the_login(&ctx);
+    usenet::unkeyed(&ctx);
 
     let wirings = seed_provider(&ctx, &fillers, &mut Baseline::new()).await;
 
@@ -338,33 +354,42 @@ async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
 #[tokio::test]
 async fn a_third_party_usenet_client_is_refused_the_login() {
     let ctx = a_stack("stranger");
-    let fillers = crate::test_support::stack_fillers(
-        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
-            .map(|manifest| manifest.services)
-            .unwrap_or_default(),
-        &crate::test_support::usenet::moved()
-            .into_iter()
-            .collect::<Vec<_>>(),
-        None,
-        &[],
-    );
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
-    for (key, value) in [
-        ("LEMONFIBER_USENET", "on"),
-        ("USENET_HOST", AT),
-        ("USENET_PORT", "563"),
-        ("USENET_TLS", "on"),
-        ("USENET_USER", "someone"),
-    ] {
-        assert!(store::set(&env, key, value).is_ok());
-    }
-    held_secret(&env, "USENET_PASS", "the-password");
-    crate::test_support::usenet::moved_in(&ctx);
+    holding_the_login(&ctx);
+    usenet::moved_in(&ctx);
 
-    let wirings = seed_provider(&ctx, &fillers, &mut Baseline::new()).await;
+    let wirings = seed_provider(&ctx, &shipped(&ctx, &[]), &mut Baseline::new()).await;
 
     assert!(
         matches!(wirings.first().map(|one| &one.state), Some(State::Refused { reason }) if reason.contains("third-party plugin")),
+        "{wirings:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_client_asked_over_its_contract_is_set_and_read_back_as_wired() {
+    let accounts = vec![held_at(AT, a_login().at())];
+    let http = Fake::by_path(vec![
+        (usenet::operation("set_provider"), Answer::reply(204, "")),
+        (
+            usenet::operation("accounts"),
+            Answer::reply(200, json(&accounts)),
+        ),
+    ]);
+    let mut ctx = a_stack("asked").with_http(Arc::clone(&http));
+    ctx.seams.engine = Arc::new(usenet::running());
+    holding_the_login(&ctx);
+    usenet::moved_in(&ctx);
+
+    let wirings = seed_provider(
+        &ctx,
+        &shipped(&ctx, crate::plugin::first_party::EMBEDDED),
+        &mut Baseline::new(),
+    )
+    .await;
+
+    assert!(http.asked_for(usenet::operation("set_provider")));
+    assert!(
+        matches!(wirings.as_slice(), [one] if one.state == State::Wired),
         "{wirings:?}"
     );
 }
