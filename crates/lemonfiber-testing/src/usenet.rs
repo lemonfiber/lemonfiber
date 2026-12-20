@@ -65,18 +65,19 @@ pub fn moved_in(ctx: &Ctx) {
 pub const HELD_BY_THE_OPERATOR: &str = "operator-key";
 
 /// [`moved_in`] with [`ADAPTER`] handed [`HELD_BY_THE_OPERATOR`] in its `upstream`, which it
-/// needs to start: a Usenet client held back until the operator gives it. Nothing where the
-/// bundle's copy of the plugin does not read.
+/// needs to start: a Usenet client held back until the operator gives it.
+#[track_caller]
 pub fn waiting(ctx: &Ctx) {
-    let Some(mut installed) = moved() else {
-        return;
-    };
-    let Ok(secret) = serde_json::from_value(serde_json::json!({
+    let installed = moved();
+    assert!(installed.is_some(), "the bundle's copy of {PLUGIN} reads");
+    let secret = serde_json::from_value(serde_json::json!({
         "id": HELD_BY_THE_OPERATOR,
         "of": ADAPTER,
         "why": "The key only the operator holds",
         "needed_to_start": true,
-    })) else {
+    }));
+    assert!(secret.is_ok(), "{secret:?}");
+    let (Some(mut installed), Ok(secret)) = (installed, secret) else {
         return;
     };
     installed.declared.secrets.push(secret);
