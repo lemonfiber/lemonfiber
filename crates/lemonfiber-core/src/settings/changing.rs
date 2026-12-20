@@ -363,7 +363,7 @@ fn owner_set_up() -> Problem {
 }
 
 /// Every service `before` holds back that `after` no longer does.
-fn released(before: &[Waiting], after: &[Waiting]) -> Vec<String> {
+pub(super) fn released(before: &[Waiting], after: &[Waiting]) -> Vec<String> {
     before
         .iter()
         .filter(|held| !after.iter().any(|still| still.service == held.service))

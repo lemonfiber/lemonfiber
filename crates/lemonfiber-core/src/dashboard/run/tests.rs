@@ -96,21 +96,25 @@ fn forwarding() -> PortForward {
 
 /// A context that reads the VPN through the given engine, with leak detection
 /// (the IP-echo) and port forwarding as configured, and the egress guard answering that
-/// its provider forwards 51413.
+/// its tunnel is up and its provider forwards 51413.
 fn vpn_ctx(
     engine: Reporting,
     ip_echo: Vec<String>,
     port_forward: PortForward,
     protocols: Protocols,
 ) -> Ctx {
-    guarded_vpn_ctx(engine, (ip_echo, port_forward, protocols), Some(51413))
+    guarded_vpn_ctx(
+        engine,
+        (ip_echo, port_forward, protocols),
+        vec![guard::up(true), guard::forwarding(Some(51413))],
+    )
 }
 
-/// As [`vpn_ctx`], the egress guard answering `forwarded`.
+/// As [`vpn_ctx`], the egress guard answering what `routes` script.
 fn guarded_vpn_ctx(
     engine: Reporting,
     (ip_echo, port_forward, protocols): (Vec<String>, PortForward, Protocols),
-    forwarded: Option<u16>,
+    routes: Vec<(&'static str, Answer)>,
 ) -> Ctx {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let env = env_without_password(&format!(
@@ -133,7 +137,7 @@ fn guarded_vpn_ctx(
             .holding(env)
             .build()
             .with_patience(Duration::ZERO)
-            .with_http(Fake::by_path(vec![guard::forwarding(forwarded)])),
+            .with_http(Fake::by_path(routes)),
     )
 }
 
@@ -171,6 +175,7 @@ fn vpn_panel_with(egress_matches: bool) -> Panel<Vpn> {
         country: "NL".to_owned(),
         forwarded_port: None,
         egress_matches,
+        guard_unasked: None,
     })
 }
 

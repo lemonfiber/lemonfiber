@@ -32,6 +32,18 @@ pub enum SettingsCommand {
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
     },
+    /// Enter the value of a secret only you hold, which a service is held back waiting
+    /// for, read from standard input and never from an argument.
+    ///
+    /// At a terminal it is asked for without being shown as it is typed; otherwise one line
+    /// is read from standard input. Only a secret a service waits for and that holds no
+    /// value is taken, so this replaces nothing.
+    Secret {
+        /// The secret, as `lemonfiber settings` and the service held back name it, such as
+        /// `wireguard:private-key`.
+        #[arg(value_name = "SECRET")]
+        secret: String,
+    },
 }
 
 /// One `SETTING=VALUE` as the setting and its value, split at the first `=`, which no

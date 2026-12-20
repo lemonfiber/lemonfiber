@@ -14,6 +14,7 @@ mod browser_push;
 mod changing;
 mod choosing;
 mod credentials;
+mod entering;
 mod files;
 mod filing;
 mod granting;

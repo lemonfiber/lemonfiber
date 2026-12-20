@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use bollard::container::LogOutput;
 use bollard::models::{
-    ContainerCreateBody, ContainerInspectResponse, DeviceMapping, EndpointSettings, HealthConfig,
+    ContainerCreateBody, ContainerInspectResponse, DeviceMapping, EndpointSettings,
     HealthStatusEnum, HostConfig, Mount, MountType, NetworkCreateRequest, NetworkingConfig,
     PortBinding, SystemInfo,
 };
@@ -18,10 +18,12 @@ use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::program::{Unran, LEFT_BEHIND};
-use lemonfiber_ports::serving::{Checked, Serve, Served, Standing, INTERVAL_S, RETRIES, RUN_S};
+use lemonfiber_ports::serving::{Network, Serve, Served, Standing};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
+use checking::health_check;
+pub(super) use checking::{checked, last_checked};
 
 /// What every network this starts is named beginning with, before the moment it was made.
 const NAMED: &str = "lemonfiber-record-";
@@ -32,18 +34,22 @@ const LOOPBACK: &str = "127.0.0.1";
 /// What the engine resolves to the machine it runs containers for.
 const HOST_GATEWAY: &str = "host-gateway";
 
-/// The word in front of a health check's command saying the engine runs it as written,
-/// with no shell.
-const EXEC: &str = "CMD";
-
-/// How many nanoseconds the engine counts in a second.
-const NANOS_A_SECOND: i64 = 1_000_000_000;
-
 /// Told apart across the networks one process makes.
 static COUNTED: AtomicU64 = AtomicU64::new(0);
 
 /// Make a network and serve `serve` on it, removing both where the container cannot start.
 pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unran> {
+    let network = networked(daemon).await?;
+    let started = on(daemon, &network, serve).await;
+    if started.is_err() {
+        network_removed(daemon, &network).await;
+    }
+    started
+}
+
+/// Make a network of its own, with nothing on it, read back as the engine made it, or
+/// removed again where the engine names no subnet and gateway for it.
+pub(super) async fn networked(daemon: &Daemon) -> Result<Network, Unran> {
     let docker = engine(daemon).await?;
     let machine = docker
         .info()
@@ -52,10 +58,10 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
         .map_err(|error| refused(&error))?;
     super::program::swept(docker).await;
     swept(docker, SystemTime::now()).await;
-    let network = named(SystemTime::now());
+    let name = named(SystemTime::now());
     docker
         .create_network(NetworkCreateRequest {
-            name: network.clone(),
+            name: name.clone(),
             driver: Some("bridge".to_owned()),
             internal: Some(false),
             attachable: Some(false),
@@ -64,11 +70,58 @@ pub(super) async fn served(daemon: &Daemon, serve: &Serve) -> Result<Served, Unr
         })
         .await
         .map_err(|error| refused(&error))?;
-    let started = started(docker, serve, &network, machine).await;
-    if started.is_err() {
-        let _ = docker.remove_network(&network).await;
+    let addressed = docker
+        .inspect_network(&name, None)
+        .await
+        .map_err(|error| refused(&error))
+        .and_then(|inspected| {
+            pool(&inspected).ok_or_else(|| Unran::Refused {
+                reason: format!("the engine named no subnet and gateway for network {name}"),
+            })
+        });
+    match addressed {
+        Ok((subnet, gateway)) => Ok(Network {
+            name,
+            subnet,
+            gateway,
+            machine,
+        }),
+        Err(unran) => {
+            let _ = docker.remove_network(&name).await;
+            Err(unran)
+        }
     }
-    started
+}
+
+/// The subnet and gateway of the first address pool the engine names for `inspected`,
+/// where it names both.
+pub(super) fn pool(inspected: &bollard::models::NetworkInspect) -> Option<(String, String)> {
+    inspected
+        .ipam
+        .as_ref()
+        .and_then(|ipam| ipam.config.as_ref())
+        .into_iter()
+        .flatten()
+        .find_map(|config| {
+            config
+                .subnet
+                .clone()
+                .zip(config.gateway.clone())
+                .filter(|(subnet, gateway)| !subnet.is_empty() && !gateway.is_empty())
+        })
+}
+
+/// Serve `serve` on `network`, made by [`networked`].
+pub(super) async fn on(daemon: &Daemon, network: &Network, serve: &Serve) -> Result<Served, Unran> {
+    let docker = engine(daemon).await?;
+    started(docker, serve, &network.name, network.machine.clone()).await
+}
+
+/// Take `network` off the engine, once nothing is on it.
+pub(super) async fn network_removed(daemon: &Daemon, network: &Network) {
+    if let Ok(docker) = engine(daemon).await {
+        let _ = docker.remove_network(&network.name).await;
+    }
 }
 
 /// Serve `serve` on the network `served` is on, or inside `served`'s network namespace
@@ -123,6 +176,7 @@ pub(super) fn inside(body: ContainerCreateBody, holder: &str) -> ContainerCreate
             network_mode: Some(format!("container:{holder}")),
             port_bindings: None,
             extra_hosts: None,
+            dns_search: None,
             ..host
         }),
         ..body
@@ -169,54 +223,6 @@ pub(super) async fn standing(daemon: &Daemon, served: &Served) -> Result<Standin
         .await
         .map_err(|error| refused(&error))?;
     Ok(stood(&inspected))
-}
-
-/// What the last run of the container's own health check wrote.
-pub(super) async fn checked(daemon: &Daemon, served: &Served) -> String {
-    let Ok(docker) = engine(daemon).await else {
-        return String::new();
-    };
-    docker
-        .inspect_container(&served.container, None)
-        .await
-        .map(|inspected| last_checked(&inspected))
-        .unwrap_or_default()
-}
-
-/// What the last run of an inspected container's own health check wrote, with how it
-/// exited.
-pub(super) fn last_checked(inspected: &ContainerInspectResponse) -> String {
-    let last = inspected
-        .state
-        .as_ref()
-        .and_then(|state| state.health.as_ref())
-        .and_then(|health| health.log.as_ref())
-        .and_then(|log| log.last());
-    let Some(last) = last else {
-        return String::new();
-    };
-    let output = last.output.as_deref().unwrap_or_default().trim_end();
-    match last.exit_code {
-        Some(code) => format!("exited {code}: {output}"),
-        None => output.to_owned(),
-    }
-}
-
-/// The engine's own health check for `checked`: its command run as written, with no shell.
-pub(super) fn health_check(checked: &Checked) -> HealthConfig {
-    let nanos = |seconds: u32| i64::from(seconds) * NANOS_A_SECOND;
-    HealthConfig {
-        test: Some(
-            std::iter::once(EXEC.to_owned())
-                .chain(checked.command.iter().cloned())
-                .collect(),
-        ),
-        interval: Some(nanos(INTERVAL_S)),
-        timeout: Some(nanos(RUN_S)),
-        retries: Some(i64::from(RETRIES)),
-        start_period: Some(nanos(checked.start_s)),
-        start_interval: None,
-    }
 }
 
 /// The last `lines` lines the container wrote, both streams together.
@@ -328,6 +334,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
                     .map(|name| format!("{name}:{HOST_GATEWAY}"))
                     .collect()
             }),
+            dns_search: (!serve.dns_search.is_empty()).then(|| serve.dns_search.clone()),
             security_opt: Some(serve.security_opt.clone()),
             cap_drop: Some(serve.cap_drop.clone()),
             cap_add: Some(serve.cap_add.clone()),
@@ -508,5 +515,6 @@ fn device(passed: &str) -> Option<DeviceMapping> {
 /// What a container may do with a device passed into it.
 const DEVICE_ACCESS: &str = "rwm";
 
+mod checking;
 #[cfg(test)]
 mod tests;

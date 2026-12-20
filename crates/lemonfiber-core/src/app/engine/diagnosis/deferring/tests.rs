@@ -220,16 +220,21 @@ async fn the_plex_link_check_names_the_claiming_account_where_plex_answers() {
     );
 }
 
-/// How many times the VPN check, built over a running guard and torrent client with
-/// torrents configured and the VPN declined as `declined` says, asked the client its port
-/// or the guard what it forwarded.
-async fn ports_asked(name: &str, declined: bool) -> usize {
+/// The VPN check, built over a running guard and torrent client with torrents configured
+/// and the VPN declined as `declined` says, the guard answering `up` with `up`: what it
+/// found, and each address it asked over a contract, in order.
+async fn vpn_asked(
+    name: &str,
+    declined: bool,
+    up: bool,
+) -> (Vec<crate::doctor::Finding>, Vec<String>) {
     use crate::test_support::{guard, torrent};
     let http = lemonfiber_fixtures::http::Fake::by_path(vec![
         (
             torrent::operation("peer_port"),
             torrent::answered(&Some(51413_u16)),
         ),
+        guard::up(up),
         guard::forwarding(Some(51413)),
     ]);
     let env = crate::test_support::env_without_password(name);
@@ -255,19 +260,82 @@ async fn ports_asked(name: &str, declined: bool) -> usize {
         .collect();
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let mut findings = Vec::new();
     for manifest in &manifests {
-        let _findings = tunnel(&ctx, manifest, project.as_deref(), false)
-            .run()
-            .await;
+        findings.extend(
+            tunnel(&ctx, manifest, project.as_deref(), false)
+                .run()
+                .await,
+        );
     }
+    let asked = [
+        torrent::operation("peer_port"),
+        guard::operation("up"),
+        guard::operation("forwarded"),
+    ];
+    let urls = http
+        .requests()
+        .into_iter()
+        .map(|request| request.url)
+        .filter(|url| asked.iter().any(|path| url.contains(path)))
+        .collect();
+    (findings, urls)
+}
+
+/// How many times the VPN check asked the client its port or the guard what it
+/// forwarded.
+async fn ports_asked(name: &str, declined: bool) -> usize {
+    use crate::test_support::{guard, torrent};
     let (port, forwarded) = (
         torrent::operation("peer_port"),
         guard::operation("forwarded"),
     );
-    http.requests()
+    vpn_asked(name, declined, true)
+        .await
+        .1
         .iter()
-        .filter(|request| request.url.contains(port) || request.url.contains(forwarded))
+        .filter(|url| url.contains(port) || url.contains(forwarded))
         .count()
+}
+
+#[tokio::test]
+async fn the_vpn_check_asks_the_guard_up_before_anything_else() {
+    let (_, asked) = vpn_asked("deferring-up-first", false, true).await;
+    let up = crate::test_support::guard::operation("up");
+    assert!(asked.len() > 1, "{asked:?}");
+    assert!(
+        asked.first().is_some_and(|url| url.contains(up)),
+        "{asked:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_guard_reporting_its_tunnel_down_is_the_whole_check_and_is_asked_nothing_more() {
+    let (findings, asked) = vpn_asked("deferring-down", false, false).await;
+    let up = crate::test_support::guard::operation("up");
+    assert!(asked.iter().all(|url| url.contains(up)), "{asked:?}");
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    let finding = findings.first();
+    assert_eq!(
+        finding.map(|one| one.check.as_str()),
+        Some(crate::doctor::vpn::TUNNEL_UP)
+    );
+    assert_eq!(
+        finding.and_then(|one| one.service.as_deref()),
+        Some("gluetun")
+    );
+    let problem = finding.and_then(|one| match &one.verdict {
+        crate::doctor::Verdict::Fail(problem) => Some(problem),
+        _ => None,
+    });
+    assert_eq!(
+        problem.map(|problem| problem.summary.as_str()),
+        Some("Gluetun reports its tunnel down")
+    );
+    assert_eq!(
+        problem.map(|problem| problem.code.as_str()),
+        Some(crate::error::codes::vpn::TUNNEL_DOWN.as_str())
+    );
 }
 
 #[tokio::test]

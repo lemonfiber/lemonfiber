@@ -234,6 +234,7 @@ const fn settled(settling: &Settling) -> Asked {
         Settling::Read => reads("settings"),
         Settling::Set { .. } => reports("settings set", &[kind::SETTINGS]),
         Settling::Clear { .. } => reports("settings clear", &[kind::SETTINGS]),
+        Settling::Secret { .. } => reports("settings secret", &[kind::SETTINGS]),
     }
 }
 

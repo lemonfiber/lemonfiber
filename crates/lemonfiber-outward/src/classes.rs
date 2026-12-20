@@ -8,6 +8,21 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+/// The IPv4 ranges set aside for documentation, which reach nothing anywhere, as a network
+/// and its prefix length.
+pub const DOCUMENTATION_V4: [(Ipv4Addr, u8); 3] = [
+    (Ipv4Addr::new(192, 0, 2, 0), 24),
+    (Ipv4Addr::new(198, 51, 100, 0), 24),
+    (Ipv4Addr::new(203, 0, 113, 0), 24),
+];
+
+/// The IPv6 ranges set aside for documentation, which reach nothing anywhere, as a network
+/// and its prefix length.
+pub const DOCUMENTATION_V6: [(Ipv6Addr, u8); 2] = [
+    (Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0x3fff, 0, 0, 0, 0, 0, 0, 0), 20),
+];
+
 /// The IPv4 ranges no call goes to, as a network and its prefix length.
 pub const INTERNAL_V4: [(Ipv4Addr, u8); 14] = [
     // "This network", the unspecified address among it.
@@ -25,15 +40,15 @@ pub const INTERNAL_V4: [(Ipv4Addr, u8); 14] = [
     // IETF protocol assignments.
     (Ipv4Addr::new(192, 0, 0, 0), 24),
     // Documentation.
-    (Ipv4Addr::new(192, 0, 2, 0), 24),
+    DOCUMENTATION_V4[0],
     // Private.
     (Ipv4Addr::new(192, 168, 0, 0), 16),
     // Benchmarking.
     (Ipv4Addr::new(198, 18, 0, 0), 15),
     // Documentation.
-    (Ipv4Addr::new(198, 51, 100, 0), 24),
+    DOCUMENTATION_V4[1],
     // Documentation.
-    (Ipv4Addr::new(203, 0, 113, 0), 24),
+    DOCUMENTATION_V4[2],
     // Multicast.
     (Ipv4Addr::new(224, 0, 0, 0), 4),
     // Reserved for future use, the broadcast address among it.
@@ -53,9 +68,9 @@ pub const INTERNAL_V6: [(Ipv6Addr, u8); 9] = [
     // Benchmarking.
     (Ipv6Addr::new(0x2001, 2, 0, 0, 0, 0, 0, 0), 48),
     // Documentation.
-    (Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 0), 32),
+    DOCUMENTATION_V6[0],
     // Documentation.
-    (Ipv6Addr::new(0x3fff, 0, 0, 0, 0, 0, 0, 0), 20),
+    DOCUMENTATION_V6[1],
     // Unique-local, an address a network gives itself.
     (Ipv6Addr::new(0xfc00, 0, 0, 0, 0, 0, 0, 0), 7),
     // Link-local.
@@ -92,18 +107,38 @@ pub fn internal(address: IpAddr) -> bool {
     }
 }
 
+/// Whether an address lies in a range set aside for documentation, as written: an IPv6
+/// address carrying a documentation IPv4 one is not.
+#[must_use]
+pub fn documentation(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(v4) => in_v4(v4, &DOCUMENTATION_V4),
+        IpAddr::V6(v6) => in_v6(v6, &DOCUMENTATION_V6),
+    }
+}
+
 /// Whether an IPv4 address is in a range no call goes to.
 fn within_v4(address: Ipv4Addr) -> bool {
-    let bits = u32::from(address);
-    INTERNAL_V4
-        .iter()
-        .any(|(network, prefix)| bits & mask_v4(*prefix) == u32::from(*network))
+    in_v4(address, &INTERNAL_V4)
 }
 
 /// Whether an IPv6 address is in a range no call goes to.
 fn within_v6(address: Ipv6Addr) -> bool {
+    in_v6(address, &INTERNAL_V6)
+}
+
+/// Whether an IPv4 address is in one of `ranges`.
+fn in_v4(address: Ipv4Addr, ranges: &[(Ipv4Addr, u8)]) -> bool {
+    let bits = u32::from(address);
+    ranges
+        .iter()
+        .any(|(network, prefix)| bits & mask_v4(*prefix) == u32::from(*network))
+}
+
+/// Whether an IPv6 address is in one of `ranges`.
+fn in_v6(address: Ipv6Addr, ranges: &[(Ipv6Addr, u8)]) -> bool {
     let bits = u128::from(address);
-    INTERNAL_V6
+    ranges
         .iter()
         .any(|(network, prefix)| bits & mask_v6(*prefix) == u128::from(*network))
 }

@@ -15,7 +15,7 @@ const BUILT: &str = "plugin-jellyfin:pull-request";
 const STRAY: &str = "conformance/subtitles.fetch@1/retired-case.json";
 
 async fn checked(at: &Path, serving: &Serves, http: &Arc<Fake>, adapter: Option<&str>) -> Recorded {
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(http) as Arc<dyn Http> };
     let taking = Retaking {
         check: true,
@@ -32,6 +32,8 @@ async fn checked(at: &Path, serving: &Serves, http: &Arc<Fake>, adapter: Option<
             taking: &taking,
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await;
@@ -176,7 +178,7 @@ async fn a_check_names_a_recording_taken_again_that_holds_no_note() {
 async fn writing_from_the_adapter_it_names_writes_what_that_adapter_answered() {
     let at = source("fronted-written-from-built", FRONTED);
     let serving = engine();
-    let program = Proving::unreachable();
+    let program = Proving::fencing();
     let http = answering();
     let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
     let taking = Retaking {
@@ -194,6 +196,8 @@ async fn writing_from_the_adapter_it_names_writes_what_that_adapter_answered() {
             taking: &taking,
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
+            fence: Some(crate::plugin::recording::tests::FENCE_IMAGE),
+            pull: false,
         },
     )
     .await;

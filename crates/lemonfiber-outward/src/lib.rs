@@ -38,7 +38,10 @@ mod classes;
 pub mod resolve;
 pub mod schemes;
 
-pub use classes::{internal, CARRYING_V6, INTERNAL_V4, INTERNAL_V6};
+pub use classes::{
+    documentation, internal, CARRYING_V6, DOCUMENTATION_V4, DOCUMENTATION_V6, INTERNAL_V4,
+    INTERNAL_V6,
+};
 
 /// Why a host is not one to reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
