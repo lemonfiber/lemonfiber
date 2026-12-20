@@ -2,7 +2,7 @@
 //!
 //! Run as it is, it holds the file to its shape: every arm names one of those capabilities,
 //! a substitute other than the plugin the bundle fills that capability with, or than one
-//! the bundle offers for a capability only the core asks, and a pin a checkout can be made
+//! the bundle offers for a capability only the core asks or no part fills, and a pin a checkout can be made
 //! at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm and
 //! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
 //! what the arm says the substitute is.
@@ -63,6 +63,10 @@ const BOOKS: &str = lemonfiber_contract::capabilities::books::curate::CAPABILITY
 
 /// The capability a music curator fills.
 const MUSIC: &str = lemonfiber_contract::capabilities::music::curate::CAPABILITY;
+
+/// The capability an indexer source fills, whose arm carries its household's request
+/// through the indexer the core hands the source to, so it names the media type asked for.
+const SOURCES: &str = lemonfiber_contract::capabilities::indexer::source::CAPABILITY;
 
 /// The capability a challenge solver fills.
 const SOLVES: &str = lemonfiber_contract::capabilities::indexer::proxy::CAPABILITY;
@@ -197,10 +201,12 @@ enum Runner {
     Applied,
     /// A part a household's request passes through standing in.
     Asking,
+    /// An indexer source standing in.
+    Sourcing,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 11] = [
+const RUNNERS: [(Runner, &str); 12] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -245,6 +251,10 @@ const RUNNERS: [(Runner, &str); 11] = [
         Runner::Asking,
         "a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
     ),
+    (
+        Runner::Sourcing,
+        "an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab",
+    ),
 ];
 
 impl Substitute {
@@ -263,6 +273,7 @@ impl Substitute {
             other if downloading(other).is_some() => Some(Runner::Downloading),
             other if applying(other).is_some() => Some(Runner::Applied),
             other if ASKING.contains(&other) => Some(Runner::Asking),
+            SOURCES => Some(Runner::Sourcing),
             _ => None,
         }
     }
@@ -551,6 +562,14 @@ fn an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() 
         return;
     };
     live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+}
+
+#[test]
+fn an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab() {
+    let Some((arm, one, asked)) = standing_in(Runner::Sourcing) else {
+        return;
+    };
+    live::sourcing::run(&scratch(&arm), asked, &one.substitution());
 }
 
 /// The body of the test `name` in this file, up to the next test, or nothing where it has

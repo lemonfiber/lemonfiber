@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, NAMED, ORIGINS, TREE, WORKFLOW,
+    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, NAMED, ORIGINS, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -32,6 +32,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             NAMED.contains(&one.capability.as_str())
                 || FURTHER.contains(&one.capability.as_str())
                 || ASKING.contains(&one.capability.as_str())
+                || one.capability == SOURCES
                 || downloading(&one.capability).is_some(),
             "{one:?}"
         );
@@ -44,8 +45,11 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         if pinned_in(&bundle, "offered", &one.stands_in_for).is_some() {
             assert!(
                 lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE
-                    .contains(&one.capability.as_str()),
-                "{one:?}: only what the core alone asks is stood in for where the bundle offers it"
+                    .contains(&one.capability.as_str())
+                    || lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT
+                        .contains(&one.capability.as_str()),
+                "{one:?}: only what the core alone asks or no part fills is stood in for where \
+                 the bundle offers it"
             );
             assert!(one.with.is_none(), "{one:?}");
         } else {
