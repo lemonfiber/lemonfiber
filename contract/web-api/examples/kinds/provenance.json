@@ -165,12 +165,12 @@
         "upstream": "https://github.com/recyclarr/recyclarr"
       },
       {
-        "digest": "sha256:e25cd17dd5130eaefc3438ffc2cb09905d67d40600402139a3ecbaabb6c86d01",
+        "digest": "sha256:a7b860b6707a01ded86fe52623c03421390ff08022608dd33d7895bc0410a402",
         "id": "request-gate",
         "image": "ghcr.io/lemonfiber/request-gate",
         "license": "Hippocratic-3.0",
         "name": "Request gate",
-        "pinned": "main-eeea9af5ed0d",
+        "pinned": "main-86e2ab9927f2",
         "upstream": "https://github.com/lemonfiber/lemonfiber-request-gate"
       },
       {

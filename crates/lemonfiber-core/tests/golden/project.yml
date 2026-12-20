@@ -513,7 +513,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:e25cd17dd5130eaefc3438ffc2cb09905d67d40600402139a3ecbaabb6c86d01
+    image: ghcr.io/lemonfiber/request-gate@sha256:a7b860b6707a01ded86fe52623c03421390ff08022608dd33d7895bc0410a402
     profiles:
     - media
     restart: unless-stopped
