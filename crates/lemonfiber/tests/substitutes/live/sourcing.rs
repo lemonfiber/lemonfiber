@@ -95,8 +95,9 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
     let held = registered(&key, port);
     assert!(
         held.as_ref().is_ok_and(|held| matches!(held.as_slice(),
-            [(name, at)] if *name == named && at.contains(TORZNAB))),
-        "the indexer holds {held:?}, not {named} alone at {PLUGIN}'s Torznab API"
+            [one] if one.name == named && one.tagged && one.at.contains(TORZNAB))),
+        "the indexer holds {held:?}, not {named} alone, under {SOURCE_TAG}, at {PLUGIN}'s \
+         Torznab API"
     );
 
     member_asked(&core, asked);
@@ -107,7 +108,7 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
     let held = registered(&key, port);
     assert!(
         held.as_ref()
-            .is_ok_and(|held| held.iter().all(|(name, _)| *name != named)),
+            .is_ok_and(|held| held.iter().all(|one| one.name != named)),
         "the indexer still holds {named}: {held:?}"
     );
 }
@@ -200,13 +201,23 @@ fn site_given(core: &Core, substitution: &Substitution, site: &str) -> Result<()
     }
 }
 
-/// Every indexer the indexer search at `port`, asked with `key`, holds under the core's
-/// tag, each by its name and the address it searches.
+/// One indexer the indexer search holds.
+#[derive(Debug)]
+struct Held {
+    /// Its name.
+    name: String,
+    /// The address it searches.
+    at: String,
+    /// Whether it carries the core's tag.
+    tagged: bool,
+}
+
+/// Every indexer the indexer search at `port`, asked with `key`, holds.
 ///
 /// # Errors
 ///
-/// Where either list cannot be read.
-fn registered(key: &str, port: u16) -> Result<Vec<(String, String)>, String> {
+/// Where its indexers or its tags cannot be read.
+fn indexers(key: &str, port: u16) -> Result<Vec<Held>, String> {
     let listed = |path: &str| -> Result<Vec<serde_json::Value>, String> {
         let answered = http::call("GET", port, path, key, None)?;
         serde_json::from_str::<Vec<serde_json::Value>>(&answered.body)
@@ -216,18 +227,9 @@ fn registered(key: &str, port: u16) -> Result<Vec<(String, String)>, String> {
         .iter()
         .find(|one| one.get("label").and_then(serde_json::Value::as_str) == Some(SOURCE_TAG))
         .and_then(|one| one.get("id").and_then(serde_json::Value::as_i64));
-    let Some(tag) = tag else {
-        return Ok(Vec::new());
-    };
     Ok(listed(LISTED.0)?
         .iter()
-        .filter(|one| {
-            one.get("tags")
-                .and_then(serde_json::Value::as_array)
-                .is_some_and(|tags| tags.iter().any(|one| one.as_i64() == Some(tag)))
-        })
         .map(|one| {
-            let said = |field: &str| one.get(field).and_then(serde_json::Value::as_str);
             let at = one
                 .get("fields")
                 .and_then(serde_json::Value::as_array)
@@ -237,10 +239,19 @@ fn registered(key: &str, port: u16) -> Result<Vec<(String, String)>, String> {
                     field.get("name").and_then(serde_json::Value::as_str) == Some("baseUrl")
                 })
                 .and_then(|field| field.get("value").and_then(serde_json::Value::as_str));
-            (
-                said("name").unwrap_or_default().to_owned(),
-                at.unwrap_or_default().to_owned(),
-            )
+            Held {
+                name: one
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                at: at.unwrap_or_default().to_owned(),
+                tagged: tag.is_some_and(|tag| {
+                    one.get("tags")
+                        .and_then(serde_json::Value::as_array)
+                        .is_some_and(|tags| tags.iter().any(|one| one.as_i64() == Some(tag)))
+                }),
+            }
         })
         .collect())
 }
