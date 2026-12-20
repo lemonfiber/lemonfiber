@@ -73,7 +73,7 @@ pub const TUNNEL: [(&str, &str); 3] = [
     ("gluetun:addresses", "10.64.0.2/32"),
 ];
 
-/// The secret a WireGuard tunnel dials with, which only the operator holds.
+/// The secret a `WireGuard` tunnel dials with, which only the operator holds.
 pub const WIREGUARD_KEY: &str = "wireguard-key";
 
 /// `ctx` with the guard given its tunnel: [`TUNNEL`] recorded as the operator's settings
