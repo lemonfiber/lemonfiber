@@ -20329,6 +20329,52 @@
         "description": "A key's secret, as it is handed over once.\n\nIt has no `Debug` that prints it and no way back from its digest, and nothing here\nwrites it anywhere: the one reply that carries it is the only place it appears.",
         "type": "string"
       },
+      "SecretEntered": {
+        "description": "A secret the operator entered for a service waiting for it, never with its value.",
+        "properties": {
+          "held": {
+            "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
+            "type": "boolean"
+          },
+          "restarts": {
+            "description": "Every running service that reads it, restarted to read it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secret": {
+            "description": "The secret, as the settings read names it.",
+            "type": "string"
+          },
+          "starts": {
+            "description": "Every service held back that it starts, having given the last thing it waited for.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unrestarted": {
+            "description": "Why the services it restarts or starts were not, where they were not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whose": {
+            "$ref": "#/components/schemas/Owner",
+            "description": "Whose it is."
+          }
+        },
+        "required": [
+          "secret",
+          "whose",
+          "held",
+          "restarts",
+          "starts"
+        ],
+        "type": "object"
+      },
       "SecretFrom": {
         "description": "Where a secret's value came from.",
         "oneOf": [
@@ -22124,6 +22170,17 @@
               }
             ],
             "description": "The change asked for, where one was."
+          },
+          "entered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretEntered"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The secret the operator entered, where this answers one entered, never with its\nvalue."
           },
           "guards": {
             "description": "Each of lemonfiber's own guards this act moved onto its plugin after its own\nchange, or on a reading would move, for good and with no yes of its own; one it\ncould not move stays on offer and says why.",
@@ -35874,7 +35931,7 @@
                   },
                   "value": {
                     "default": null,
-                    "description": "What to change the key to, written as exactly itself.",
+                    "description": "What to change the key to, or the value a secret is entered with, written as\nexactly itself and never where it is debugged.",
                     "type": [
                       "string",
                       "null"
@@ -39018,6 +39075,69 @@
                       "type": "string"
                     },
                     "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/envelope"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Accepted, and named so that what became of it can be asked."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-error"
+                }
+              }
+            },
+            "description": "Refused."
+          }
+        }
+      }
+    },
+    "/api/actions/settings-secret": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "secret": {
+                    "default": null,
+                    "description": "The secret a value is entered for, as the settings read and a service held back\nname it.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "default": null,
+                    "description": "What to change the key to, or the value a secret is entered with, written as\nexactly itself and never where it is debugged.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

@@ -1,0 +1,282 @@
+//! The value of a secret only the operator holds, entered for a service waiting for it:
+//! only what is missing is taken, so this replaces nothing.
+
+use lemonfiber_manifest::container::NAMESPACED;
+use lemonfiber_manifest::Manifest;
+
+use crate::app::plugins::writing;
+use crate::app::{Ctx, Entered};
+use crate::config::paths::SECRETS;
+use crate::error::codes::setting::{
+    NOT_ENTERED, NOT_WAITED_FOR, NO_SUCH_SECRET, SECRET_HELD, UNWRITABLE_SECRET,
+};
+use crate::error::{Diagnose, Problem, Remedy};
+use crate::journal::{Change, Kind};
+use crate::model::{SecretEntered, SecretFrom, SettingsReport, Wanted};
+use crate::plugin::{Holding, Installed};
+
+use super::changing::{released, REFUSING};
+use super::readers;
+use super::recorded::Recorded;
+use super::{listing, restarting, Keeping, Resolved, Source};
+
+/// What holds a declared secret's value, where the operator does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Holder {
+    /// lemonfiber mints it at install.
+    Minted,
+    /// A recipe of its plugin keeps what it captures.
+    Recipe,
+}
+
+/// Enter `value` as `secret`, where an installed service's environment names it, only the
+/// operator holds it, it holds no value and a service waits for it: kept in the secret
+/// store, journalled by the fingerprints of what it replaces and of itself, every secrets
+/// file reading it written again, and every running service reading it restarted with
+/// every service it releases. A rehearsal says what it would come to and keeps nothing.
+///
+/// # Errors
+///
+/// The refusal naming the secret and why, where it is not one to enter or the value is not
+/// one to hold; or where the stack, the store, the journal or a file cannot be read or
+/// written.
+pub(super) async fn entered(
+    ctx: &Ctx,
+    secret: &str,
+    value: &Entered,
+) -> Result<SettingsReport, Box<Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|err| Box::new(err.problem()))?;
+    let register = crate::app::plugins::read(ctx)?;
+    let installed = register.installed();
+    let recorded = Recorded::of(ctx);
+    let readers = readers::readers(&manifest, installed, &|name| {
+        recorded.value(name).map(str::to_owned)
+    });
+    let Some(reading) = readers.secrets.get(secret) else {
+        return Err(Box::new(no_such(secret)));
+    };
+    let resolved = Resolved::of(ctx, Some(&manifest), installed);
+    let read = listing::secrets(ctx, &readers, Some(&manifest), installed, &resolved)
+        .into_iter()
+        .find(|one| one.name == secret);
+    if read.as_ref().and_then(|one| one.from) == Some(SecretFrom::Granted) {
+        return Err(Box::new(granted(secret)));
+    }
+    if let Some(holder) = holder(secret, &manifest, installed) {
+        return Err(Box::new(not_entered(secret, holder)));
+    }
+    if read.as_ref().is_some_and(|one| one.held) {
+        return Err(Box::new(held(secret)));
+    }
+    let before = super::run::waiting(ctx, &manifest, installed);
+    if !waited_for(&before, secret) {
+        return Err(Box::new(not_waited_for(secret)));
+    }
+    if value.as_str().is_empty() || !crate::config::env::is_one_line(value.as_str()) {
+        return Err(Box::new(unwritable(secret)));
+    }
+    let after = super::run::waiting_entered(ctx, &manifest, installed, secret);
+    let starts = released(&before, &after);
+    let overwrites = writing::regenerated(
+        ctx,
+        &manifest,
+        &register,
+        &crate::app::targets::chosen_fillers(ctx),
+        &resolved.entering(secret),
+    )?;
+    let reading_services: Vec<String> = reading
+        .iter()
+        .map(|reader| reader.service.clone())
+        .filter(|service| !starts.contains(service))
+        .collect();
+    let restarts = restarting::running(ctx, &reading_services).await;
+    let mut entering = SecretEntered {
+        secret: secret.to_owned(),
+        whose: readers::whose(secret),
+        held: false,
+        restarts,
+        starts,
+        unrestarted: None,
+    };
+    if !ctx.dry_run {
+        kept(ctx, secret, value, &overwrites)?;
+        entering.held = true;
+        entering.unrestarted = restarting::restarted(
+            ctx,
+            &[entering.restarts.clone(), entering.starts.clone()].concat(),
+        )
+        .await;
+    }
+    Ok(SettingsReport {
+        entered: Some(entering),
+        ..listing::report(ctx, &manifest, installed, None)
+    })
+}
+
+/// `value` kept as `secret`, the secret and each entry `overwrites` regenerates journalled
+/// first, then each entry written over and every secrets file reading it written again.
+fn kept(
+    ctx: &Ctx,
+    secret: &str,
+    value: &Entered,
+    overwrites: &[writing::Overwrite],
+) -> Result<(), Box<Problem>> {
+    let (Some(env), Some(paths)) = (
+        ctx.settings.env_file.as_deref(),
+        crate::app::targets::layout(ctx),
+    ) else {
+        return Err(Box::new(crate::config::store::Failure::Nowhere.problem()));
+    };
+    writing::unmoved(overwrites, REFUSING)?;
+    let stamp = ctx.stamp();
+    super::kept(
+        &env.with_file_name(SECRETS),
+        &[Keeping {
+            name: secret,
+            value: value.as_str(),
+            from: Source::Operator,
+            at: ctx.seconds(),
+        }],
+        ctx.seams.random.as_ref(),
+        &|replaced| {
+            let changes: Vec<Change> = replaced
+                .iter()
+                .map(|one| Change {
+                    at: stamp,
+                    operation: super::OPERATION.to_owned(),
+                    target: one.name.clone(),
+                    kind: Kind::Secret {
+                        name: one.name.clone(),
+                        from: Source::Operator.as_str().to_owned(),
+                        previous: one.previous.clone(),
+                        current: one.current.clone(),
+                        filed: None,
+                    },
+                })
+                .chain(
+                    overwrites
+                        .iter()
+                        .map(|overwrite| overwrite.journalled(super::OPERATION, stamp)),
+                )
+                .collect();
+            crate::app::recover::journalled(&paths.journal(), &changes)
+        },
+    )
+    .map_err(|failure| Box::new(failure.problem()))?;
+    writing::overwritten(ctx, overwrites, REFUSING)?;
+    super::files::reread_now(ctx, &Holding::Store(secret.to_owned()))
+}
+
+/// Whether a service in `waiting` waits for `secret`.
+fn waited_for(waiting: &[crate::model::Waiting], secret: &str) -> bool {
+    waiting.iter().any(|one| {
+        one.wants
+            .iter()
+            .any(|want| matches!(want, Wanted::Secret { secret: wanted } if wanted == secret))
+    })
+}
+
+/// What holds `secret`'s value where the operator does not: lemonfiber, minting it, or a
+/// recipe keeping what it captures; nothing where the operator enters it.
+pub(super) fn holder(secret: &str, manifest: &Manifest, installed: &[Installed]) -> Option<Holder> {
+    let (namespace, id) = secret.split_once(NAMESPACED)?;
+    if let Some(one) = installed.iter().find(|one| one.plugin == namespace) {
+        let declared = one
+            .declared
+            .secrets
+            .iter()
+            .find(|declared| declared.id == id)?;
+        return if declared.minted {
+            Some(Holder::Minted)
+        } else if declared.captured {
+            Some(Holder::Recipe)
+        } else {
+            None
+        };
+    }
+    manifest
+        .services
+        .iter()
+        .find(|service| service.id == namespace)?
+        .secret
+        .iter()
+        .find(|declared| declared.id == id)
+        .filter(|declared| declared.minted.is())
+        .map(|_| Holder::Minted)
+}
+
+/// No installed service's environment names `secret`.
+fn no_such(secret: &str) -> Problem {
+    Problem::new(
+        NO_SUCH_SECRET,
+        format!("No installed service reads a secret named {secret}"),
+        "Nothing was changed. A value is entered only for a secret an installed service's \
+         environment names.",
+        Remedy::new("List the secrets, and the services held back for one")
+            .with_detail("lemonfiber settings"),
+    )
+}
+
+/// `secret` is held by `holder`, not entered by the operator.
+fn not_entered(secret: &str, holder: Holder) -> Problem {
+    let why = match holder {
+        Holder::Minted => "lemonfiber mints it",
+        Holder::Recipe => "a recipe of its plugin keeps it",
+    };
+    Problem::new(
+        NOT_ENTERED,
+        format!("{secret} is not entered by the operator: {why}"),
+        "Nothing was changed. Only a secret only the operator holds is entered.",
+        Remedy::new("Leave it to what holds it"),
+    )
+}
+
+/// `secret` is another service's credential, granted to cross.
+fn granted(secret: &str) -> Problem {
+    Problem::new(
+        NOT_ENTERED,
+        format!("{secret} is not entered by the operator: it is another service's credential"),
+        "Nothing was changed. A credential of another service crosses on a grant and is never \
+         entered here.",
+        Remedy::new("Grant it where it waits for a grant")
+            .with_detail("lemonfiber credentials grant <plugin> <credential>"),
+    )
+}
+
+/// `secret` already holds a value.
+fn held(secret: &str) -> Problem {
+    Problem::new(
+        SECRET_HELD,
+        format!("{secret} already holds a value"),
+        "Nothing was changed. Entering a secret takes only what is missing and replaces \
+         nothing.",
+        Remedy::new("Replace it at the terminal")
+            .with_detail(format!("lemonfiber credentials --rotate {secret}")),
+    )
+}
+
+/// No service waits for `secret` now.
+fn not_waited_for(secret: &str) -> Problem {
+    Problem::new(
+        NOT_WAITED_FOR,
+        format!("No service is waiting for {secret}"),
+        "Nothing was changed. A value is entered only for a secret a service waits for to \
+         start, under the settings it is asked for.",
+        Remedy::new("List the services held back, and what each waits for")
+            .with_detail("lemonfiber settings"),
+    )
+}
+
+/// The value entered for `secret` is empty or spans lines.
+fn unwritable(secret: &str) -> Problem {
+    Problem::new(
+        UNWRITABLE_SECRET,
+        format!("The value entered for {secret} is empty or spans more than one line"),
+        "Nothing was changed. A secret is held as one line.",
+        Remedy::new("Enter it again, on one line")
+            .with_detail(format!("lemonfiber settings secret {secret}")),
+    )
+}
