@@ -3,7 +3,7 @@ use std::path::Path;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::Manifest;
 
-use super::{refused, stood, Told};
+use super::{refused, stood, unshared, Stood, Told};
 
 const PLUGIN: &str = r#"
 schema_version = 1
@@ -197,4 +197,121 @@ fn no_service_lemonfiber_installs_is_written_with_what_stands_in_or_what_it_trus
         crate::plugin::installed::Installed::of(&standing),
         crate::plugin::installed::Installed::of(&plain)
     );
+}
+
+#[test]
+fn hosts_on_one_port_one_over_tls_and_one_in_the_clear_are_refused_naming_both() {
+    let at = Scratch::new("standing-in-mixed");
+    written(at.path(), "tls.json", ENCRYPTED);
+    written(
+        at.path(),
+        "clear.json",
+        &PLAIN.replace(
+            "\"port\": 80, \"tls\": false",
+            "\"port\": 443, \"tls\": false",
+        ),
+    );
+    let manifest = plugin(
+        "stand_ins   = { \"api.sonarr.tv\" = \"tls.json\", \"mirror.sonarr.tv\" = \"clear.json\" }\n\
+         trusts      = \"/etc/ssl/cert.pem\"\n",
+    );
+    assert!(manifest.is_some(), "the fixture reads as a manifest");
+    let Some(manifest) = manifest else {
+        return;
+    };
+
+    let said: Vec<String> = refused(&manifest, at.path(), &lemonfiber_adapters::Disk)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said.iter()
+            .all(|one| one.contains("service sonarr.stand_ins")
+                && one.contains(
+                    "stands in for api.sonarr.tv over TLS and mirror.sonarr.tv in the clear on \
+                 port 443, which one port does not answer both ways"
+                )),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn hosts_on_one_port_all_over_tls_are_read_as_named() {
+    let at = Scratch::new("standing-in-shared");
+    written(at.path(), "api.json", ENCRYPTED);
+    written(at.path(), "update.json", ENCRYPTED);
+    let manifest = plugin(
+        "stand_ins   = { \"api.radarr.video\" = \"api.json\", \"radarr.servarr.com\" = \
+         \"update.json\" }\ntrusts      = \"/etc/ssl/cert.pem\"\n",
+    );
+    assert!(manifest.is_some(), "the fixture reads as a manifest");
+    let Some(manifest) = manifest else {
+        return;
+    };
+
+    let read = stood(&manifest, at.path(), &lemonfiber_adapters::Disk);
+
+    assert_eq!(read.map(|read| read.len()), Ok(2));
+}
+
+/// `host` stood in for by `service` with `stand_in`.
+fn standing(service: &str, host: &str, stand_in: &str) -> Option<Stood> {
+    Some(Stood {
+        service: service.to_owned(),
+        host: host.to_owned(),
+        stand_in: lemonfiber_plugin::standing_in::read(stand_in.as_bytes()).ok()?,
+        trusts: Some("/etc/ssl/cert.pem".to_owned()),
+        told: Vec::new(),
+    })
+}
+
+#[test]
+fn a_host_two_services_stand_in_for_on_one_port_is_refused_only_where_they_differ() {
+    let other = ENCRYPTED.replace("\"headers\": {}", "\"headers\": {\"X-Other\": \"1\"}");
+    let alike = [
+        standing("sonarr", "api.sonarr.tv", ENCRYPTED),
+        standing("sonarr-adapter", "API.sonarr.tv", ENCRYPTED),
+    ];
+    let differing = [
+        standing("sonarr", "api.sonarr.tv", ENCRYPTED),
+        standing("sonarr-adapter", "api.sonarr.tv", &other),
+    ];
+    assert!(
+        alike.iter().chain(&differing).all(Option::is_some),
+        "the fixtures read as stand-ins"
+    );
+    let alike: Vec<Stood> = alike.into_iter().flatten().collect();
+    let differing: Vec<Stood> = differing.into_iter().flatten().collect();
+
+    let said: Vec<String> = unshared(&differing)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+    assert!(unshared(&alike).is_empty());
+    assert_eq!(
+        said,
+        [
+            "service sonarr-adapter.stand_ins: stands in for api.sonarr.tv on port 443 other than \
+          service sonarr stands in for it"
+                .to_owned()
+        ]
+    );
+}
+
+#[test]
+fn one_host_stood_in_for_on_two_ports_over_tls_on_one_and_in_the_clear_on_the_other_is_held() {
+    let apart = [
+        standing("plex", "plex.tv", ENCRYPTED),
+        standing("plex-adapter", "plex.tv", PLAIN),
+    ];
+    assert!(
+        apart.iter().all(Option::is_some),
+        "the fixtures read as stand-ins"
+    );
+    let apart: Vec<Stood> = apart.into_iter().flatten().collect();
+
+    assert!(unshared(&apart).is_empty(), "{:?}", unshared(&apart));
 }

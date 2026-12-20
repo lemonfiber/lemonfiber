@@ -221,9 +221,9 @@ async fn a_curator_answers_and_is_told_through_its_contract_as_it_is_in_process(
 fn the_client_the_cases_register_answers_a_curators_tests_and_files_under_each_category() {
     let answering =
         crate::capabilities::library::client_answering(&["tv".to_owned(), "movies".to_owned()]);
+    let host = answering.answering(None).cloned().unwrap_or_default();
     let said = |mode: &str| {
-        answering
-            .answers
+        host.answers
             .iter()
             .find(|said| {
                 said.method == "GET"
@@ -249,5 +249,5 @@ fn the_client_the_cases_register_answers_a_curators_tests_and_files_under_each_c
         said("get_cats").and_then(|cats| cats.get("categories").cloned()),
         Some(serde_json::json!(["*", "conformance", "tv", "movies"]))
     );
-    assert_eq!(answering.answers.len(), 5);
+    assert_eq!(host.answers.len(), 5);
 }
