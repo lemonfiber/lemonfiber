@@ -9,6 +9,9 @@ use crate::plugin::recording::Took;
 /// Where a Plex server says which server it is.
 const PLACE: &str = "/MediaContainer/machineIdentifier";
 
+/// Where a health answer holds its database's latency.
+const LATENCY: &str = "/checks/postgres/latency";
+
 /// The identity a Plex server answered on one run.
 const FIRST: &str = "946d83ffdbc9067a9ff34de253bff49bec92708f";
 
@@ -71,6 +74,36 @@ fn a_declared_place_varies_within_its_shape_and_is_taken_again() {
         &[(PLACE, "[0-9a-f]{40}")],
     );
     assert_eq!(took, Took::Reproduced);
+}
+
+/// A health answer holding how long its database took to answer, in milliseconds.
+fn latency(milliseconds: Value) -> Value {
+    json!({ "checks": { "postgres": { "status": "up", "latency": milliseconds } } })
+}
+
+#[test]
+fn a_declared_place_holding_a_number_is_held_by_its_json_text() {
+    let declared = [(LATENCY, "^[0-9]+$")];
+    assert_eq!(
+        held_to(&latency(json!(1)), latency(json!(2)), &declared),
+        Took::Reproduced
+    );
+    for taken in [json!(1.5), json!(true), json!(null)] {
+        let took = held_to(&latency(json!(1)), latency(taken.clone()), &declared);
+        assert!(
+            matches!(took, Took::Unreproduced { .. }),
+            "{taken}: {took:?}"
+        );
+    }
+    let varies: BTreeMap<String, String> = [(LATENCY.to_owned(), "^[0-9]+$".to_owned())].into();
+    assert_eq!(
+        unsettled(
+            &gave(200, latency(json!(1))),
+            &gave(200, latency(json!(2))),
+            Varying::declared(&varies),
+        ),
+        None
+    );
 }
 
 #[test]
