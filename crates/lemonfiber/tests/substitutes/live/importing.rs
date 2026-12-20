@@ -6,7 +6,7 @@
 use super::core::{strings_under, Core};
 use super::site::Carried;
 use super::{
-    http, library, news, published, step, waited, Asked, Downloads, GRAB_WITHIN, IMPORTED,
+    album, http, library, news, published, step, waited, Asked, Downloads, GRAB_WITHIN, IMPORTED,
 };
 
 /// The Usenet client an arm that imports downloads through, and where its port is
