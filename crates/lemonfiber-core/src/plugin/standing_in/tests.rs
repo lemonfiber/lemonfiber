@@ -3,7 +3,7 @@ use std::path::Path;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::Manifest;
 
-use super::{refused, stood};
+use super::{refused, stood, Told};
 
 const PLUGIN: &str = r#"
 schema_version = 1
@@ -137,11 +137,53 @@ fn a_stand_in_absent_unreadable_or_over_tls_with_nothing_trusted_is_refused_nami
 }
 
 #[test]
+fn each_variable_its_service_is_told_a_stand_in_s_address_in_is_read_with_that_address() {
+    let at = Scratch::new("standing-in-told");
+    written(at.path(), "api.json", ENCRYPTED);
+    written(at.path(), "plain.json", PLAIN);
+    let manifest = plugin(
+        "stand_ins   = { \"api.sonarr.tv\" = \"api.json\", \"mirror.sonarr.tv\" = \"plain.json\" }\n\
+         trusts      = \"/etc/ssl/cert.pem\"\n\
+         stand_in_env = { API_URL = \"api.sonarr.tv\", MIRROR_URL = \"mirror.sonarr.tv\", \
+         MIRROR_AGAIN = \"mirror.sonarr.tv\" }\n",
+    );
+    assert!(manifest.is_some(), "the fixture reads as a manifest");
+    let Some(manifest) = manifest else {
+        return;
+    };
+
+    let read: Vec<(String, Vec<Told>)> = stood(&manifest, at.path(), &lemonfiber_adapters::Disk)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| (one.address(), one.told))
+        .collect();
+
+    let told = |name: &str| Told {
+        service: "sonarr".to_owned(),
+        name: name.to_owned(),
+    };
+    assert_eq!(
+        read,
+        [
+            (
+                "https://api.sonarr.tv:443".to_owned(),
+                vec![told("API_URL")]
+            ),
+            (
+                "http://mirror.sonarr.tv:80".to_owned(),
+                vec![told("MIRROR_AGAIN"), told("MIRROR_URL")]
+            ),
+        ]
+    );
+}
+
+#[test]
 fn no_service_lemonfiber_installs_is_written_with_what_stands_in_or_what_it_trusts() {
     let plain = plugin("");
     let standing = plugin(
         "stand_ins   = { \"skyhook.sonarr.tv\" = \"stand-ins/skyhook.json\" }\n\
-         trusts      = \"/etc/ssl/cert.pem\"\n",
+         trusts      = \"/etc/ssl/cert.pem\"\n\
+         stand_in_env = { SKYHOOK_URL = \"skyhook.sonarr.tv\" }\n",
     );
     assert!(
         plain.is_some() && standing.is_some(),

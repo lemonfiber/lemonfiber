@@ -2,6 +2,23 @@
 
 use super::*;
 
+/// Nothing declared takes nothing out and says nothing, which is every machine
+/// where nobody has written anything down.
+#[test]
+fn nothing_declared_leaves_every_service_in_the_pass() {
+    let mut services = crate::test_support::stack()
+        .manifest()
+        .map(|manifest| manifest.services)
+        .unwrap_or_default();
+    let counted = services.len();
+    // Said rather than left to the assertions below, which an empty list satisfies
+    // while proving nothing: no service was taken out of a pass that held none.
+    assert!(counted > 0, "the embedded stack declares services");
+
+    assert!(withheld(&mut services, &[]).is_empty());
+    assert_eq!(services.len(), counted);
+}
+
 /// A service the operator declared unmanaged never reaches anything that writes,
 /// because it never reaches the list those things are built from.
 #[test]

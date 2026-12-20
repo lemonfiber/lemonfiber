@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, with};
+use crate::refusing::tests::{names, said, speaking, with};
 
 const STANDS: &str = "service komga.stand_ins";
 
@@ -79,4 +79,140 @@ fn the_bundle_a_service_trusts_is_an_absolute_path_inside_its_container() {
             "{trusts}: {said:?}"
         );
     }
+}
+
+const MIRROR: &str = "stand_ins   = { \"mirror.komga.org\" = \"stand-ins/mirror.json\" }\n";
+
+/// What this build says of the fixture's service standing in for `mirror.komga.org` and
+/// declaring `added`.
+fn telling(added: &str) -> Vec<String> {
+    said(&with(&format!("{MIRROR}{added}")))
+}
+
+/// The fixture's service as an adapter in front of `komga-server`, the upstream declaring
+/// `upstream` and the adapter `adapter`.
+fn fronting(upstream: &str, adapter: &str) -> Vec<String> {
+    said(
+        &speaking(
+            r#"["media.serve@1"]"#,
+            &format!("listens     = 8080\n{adapter}"),
+        )
+        .replace(
+            "id          = \"komga-server\"\n",
+            &format!("id          = \"komga-server\"\n{upstream}"),
+        ),
+    )
+}
+
+#[test]
+fn a_service_is_told_the_address_of_its_own_stand_in_or_of_one_its_upstream_reaches() {
+    assert_eq!(
+        telling("stand_in_env = { MIRROR_URL = \"mirror.komga.org\", _MIRROR = \"mirror.komga.org\" }\n"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        fronting(
+            MIRROR,
+            "stand_in_env = { MIRROR_URL = \"mirror.komga.org\" }\n"
+        ),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_variable_told_a_stand_in_s_address_is_named_as_a_variable_is() {
+    for name in ["mirror_url", "1MIRROR", "MIRROR-URL", ""] {
+        let said = telling(&format!(
+            "stand_in_env = {{ \"{name}\" = \"mirror.komga.org\" }}\n"
+        ));
+        assert!(
+            names(
+                &said,
+                &[
+                    &format!("service komga.stand_in_env.{name}"),
+                    "upper-case letters"
+                ]
+            ),
+            "{name}: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_variable_lemonfiber_writes_is_never_told_a_stand_in_s_address() {
+    for name in ["TZ", "PUID", "PGID"] {
+        let said = telling(&format!(
+            "stand_in_env = {{ {name} = \"mirror.komga.org\" }}\n"
+        ));
+        assert!(
+            names(
+                &said,
+                &[
+                    &format!("service komga.stand_in_env.{name}"),
+                    "lemonfiber's to write"
+                ]
+            ),
+            "{name}: {said:?}"
+        );
+    }
+    let said = telling(
+        "user_mode   = { uid_env = \"APP_UID\", gid_env = \"APP_GID\" }\n\
+         stand_in_env = { APP_GID = \"mirror.komga.org\" }\n",
+    );
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.stand_in_env.APP_GID",
+                "lemonfiber's to write"
+            ]
+        ),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_variable_told_a_stand_in_s_address_is_declared_in_no_env_an_install_writes() {
+    let said = telling(
+        "env         = { MIRROR_URL = \"https://mirror.example.org\" }\n\
+         stand_in_env = { MIRROR_URL = \"mirror.komga.org\" }\n",
+    );
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.stand_in_env.MIRROR_URL",
+                "declared in env too"
+            ]
+        ),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_variable_is_told_only_the_address_of_a_stand_in_its_service_or_upstream_names() {
+    let unstood = "neither the service's stand_ins nor those of the service it fronts";
+    let said = telling("stand_in_env = { MIRROR_URL = \"elsewhere.example.org\" }\n");
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.stand_in_env.MIRROR_URL",
+                "elsewhere.example.org",
+                unstood
+            ]
+        ),
+        "{said:?}"
+    );
+    let said = fronting(
+        "stand_in_env = { MIRROR_URL = \"mirror.komga.org\" }\n",
+        MIRROR,
+    );
+    assert!(
+        names(
+            &said,
+            &["service komga-server.stand_in_env.MIRROR_URL", unstood]
+        ),
+        "an upstream is not told what its adapter reaches: {said:?}"
+    );
 }

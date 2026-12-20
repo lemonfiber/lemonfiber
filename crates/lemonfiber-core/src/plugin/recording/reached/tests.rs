@@ -128,6 +128,49 @@ async fn each_stand_in_answers_on_a_port_chosen_for_it_which_its_fence_carries_i
 }
 
 #[tokio::test]
+async fn a_service_is_told_each_stand_in_s_address_in_the_variable_its_manifest_names() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-told",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"skyhook.sonarr.tv\" = \"skyhook.json\", \
+             \"mirror.sonarr.tv\" = \"mirror.json\" }}\ntrusts      = \"{TRUSTS}\"\n\
+             stand_in_env = {{ SKYHOOK_URL = \"skyhook.sonarr.tv\", MIRROR_URL = \"mirror.sonarr.tv\" }}\n"
+        ),
+        &[("skyhook.json", SKYHOOK), ("mirror.json", PLAIN)],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    let served = serving.asked();
+    let env = served
+        .first()
+        .map(|sonarr| sonarr.env.clone())
+        .unwrap_or_default();
+    for told in [
+        "SKYHOOK_URL=https://skyhook.sonarr.tv:443",
+        "MIRROR_URL=http://mirror.sonarr.tv:80",
+    ] {
+        assert_eq!(
+            env.iter().filter(|one| *one == told).count(),
+            1,
+            "{told}: {env:?}"
+        );
+    }
+    assert!(
+        serving
+            .fences()
+            .iter()
+            .all(|fence| !fence.env.iter().any(|one| one.contains("_URL="))),
+        "a fence is told nothing its service is"
+    );
+}
+
+#[tokio::test]
 async fn a_service_reaching_two_hosts_over_tls_is_handed_the_authority_once() {
     let serving = sonarr();
     let read = standing(

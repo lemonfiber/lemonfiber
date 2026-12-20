@@ -46,7 +46,7 @@ pub(super) fn of(ctx: &Ctx) -> Result<Targets, Box<Problem>> {
         .stack
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
-    let (services, installed, _) = crate::seed::run::read_managed(ctx)?;
+    let (services, installed, _) = crate::seed::run::read_watched(ctx)?;
     let topology = crate::app::project::topology(ctx, &manifest)?;
     let declared = services
         .iter()

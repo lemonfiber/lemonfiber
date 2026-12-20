@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use lemonfiber_manifest::container::RecordedWith;
 use lemonfiber_platform::fs;
 
 use crate::ports::random::Random;
@@ -97,7 +98,9 @@ pub(crate) struct Throwaway {
 
 impl Throwaway {
     /// A fresh copy of the files at `starting`, or an empty directory where there are none,
-    /// each secret they name written as a value minted from `random` for this copy alone.
+    /// each secret they name written as a value minted from `random` for this copy alone
+    /// where it is declared minted, as its stand-in where it declares one, and empty where
+    /// it is declared neither, as the running stack gives it none.
     pub(crate) fn of(starting: Option<Starting<'_>>, random: &dyn Random) -> Result<Self, String> {
         Self::beneath(&std::env::temp_dir(), starting, random)
     }
@@ -144,7 +147,17 @@ impl Throwaway {
             if let Some(held) = minted.get(secret) {
                 return Some(String::clone(held));
             }
-            let fresh = shapes.minted(random, secret)?;
+            let fresh = if shapes.mints(secret) {
+                shapes.minted(random, secret)?
+            } else {
+                match shapes.stood_in(secret) {
+                    Some(RecordedWith::Minted) => {
+                        crate::plugin::seeding::stand_in(random, &RecordedWith::Minted)?
+                    }
+                    Some(RecordedWith::Constant(constant)) => return Some(constant.text()),
+                    None => return Some(String::new()),
+                }
+            };
             minted.insert(secret.to_owned(), fresh.clone());
             Some(fresh)
         };

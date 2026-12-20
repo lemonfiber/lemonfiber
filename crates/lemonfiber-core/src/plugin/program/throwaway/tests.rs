@@ -470,6 +470,11 @@ fn a_secret_named_in_two_starting_files_is_minted_once_for_the_copy() {
     let source = Scratch::new("throwaway-minted-once");
     put(
         &source,
+        lemonfiber_bundle::MANIFEST,
+        crate::plugin::program::tests::declaring_a_key().as_bytes(),
+    );
+    put(
+        &source,
         "config/recyclarr/a.yml",
         b"key: {{secret:api-key}}\n",
     );
@@ -529,6 +534,11 @@ fn a_copy_naming_a_secret_is_refused_where_the_machine_supplies_no_random_bytes(
     let source = Scratch::new("throwaway-unminted");
     put(
         &source,
+        lemonfiber_bundle::MANIFEST,
+        crate::plugin::program::tests::declaring_a_key().as_bytes(),
+    );
+    put(
+        &source,
         "config/recyclarr/a.yml",
         b"key: {{secret:api-key}}\n",
     );
@@ -539,6 +549,45 @@ fn a_copy_naming_a_secret_is_refused_where_the_machine_supplies_no_random_bytes(
     assert!(refused
         .as_ref()
         .is_err_and(|why| why.contains("whose secret nothing holds")));
+}
+
+#[test]
+fn a_secret_declared_neither_minted_nor_stood_in_is_written_empty_and_a_stand_in_as_itself() {
+    let source = Scratch::new("throwaway-unsourced");
+    put(
+        &source,
+        lemonfiber_bundle::MANIFEST,
+        (crate::plugin::program::tests::RUNNING.to_owned()
+            + "\n[[secret]]\nid  = \"account\"\nof  = \"qualitysync\"\nwhy = \"Its account\"\n\
+               \n[[secret]]\nid            = \"region\"\nof            = \"qualitysync\"\n\
+               why           = \"Its region\"\nrecorded_with = \"192.0.2.1\"\n\
+               \n[[secret]]\nid            = \"token\"\nof            = \"qualitysync\"\n\
+               why           = \"Its token\"\nrecorded_with = \"minted\"\n")
+            .as_bytes(),
+    );
+    put(
+        &source,
+        "config/recyclarr/a.yml",
+        b"account: {{secret:account}}\nregion: {{secret:region}}\ntoken: {{secret:token}}\n",
+    );
+    let copy = Throwaway::of(
+        of(&source),
+        &lemonfiber_fixtures::ports::Chance::exactly(Some(vec![7; 32])),
+    );
+    let read = copy
+        .as_ref()
+        .ok()
+        .and_then(|copy| std::fs::read_to_string(copy.path().join("a.yml")).ok());
+    let token = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7_u8; 32]);
+    assert_eq!(
+        read,
+        Some(format!("account: \nregion: 192.0.2.1\ntoken: {token}\n"))
+    );
+    let made: Vec<String> = copy
+        .as_ref()
+        .map(|copy| copy.made().map(str::to_owned).collect())
+        .unwrap_or_default();
+    assert_eq!(made, vec![token]);
 }
 
 #[test]
