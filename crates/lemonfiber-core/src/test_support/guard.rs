@@ -73,8 +73,12 @@ pub const TUNNEL: [(&str, &str); 3] = [
     ("gluetun:addresses", "10.64.0.2/32"),
 ];
 
-/// `ctx` with the guard given its tunnel: [`TUNNEL`] recorded as the operator's settings,
-/// so neither the guard nor what runs inside it waits.
+/// The secret a WireGuard tunnel dials with, which only the operator holds.
+pub const WIREGUARD_KEY: &str = "wireguard-key";
+
+/// `ctx` with the guard given its tunnel: [`TUNNEL`] recorded as the operator's settings
+/// and [`WIREGUARD_KEY`] given, so neither the guard nor what runs inside it waits.
 pub fn tunnelled(ctx: &Ctx) {
     super::settings_recorded(ctx, &TUNNEL);
+    super::given_secret(ctx, PLUGIN, WIREGUARD_KEY);
 }
