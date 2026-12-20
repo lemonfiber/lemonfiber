@@ -1,10 +1,12 @@
 //! A substitute standing in for the bundle's choice of a capability, as an operator puts
-//! one in its place: installed from what this build offers, or from its checkout where the
-//! bundle neither ships nor offers it, after the plugin it stands in for where no form
-//! installed that one, chosen to fill the capability, and given the settings it is asked
-//! with.
+//! one in its place: the core's own settings it needs set first, installed from what this
+//! build offers, or from its checkout where the bundle neither ships nor offers it, after
+//! the plugin it stands in for where no form installed that one, chosen to fill the
+//! capability, given the settings it is asked with, and each secret it waits for entered.
 
 use std::path::PathBuf;
+
+use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core, Ran, WITHHELD};
 
@@ -17,8 +19,8 @@ const BECAUSE: &str = "the substitutes arm proves it stands in";
 /// Where a settings change says whether it was made.
 const APPLIED: &str = "/data/change/applied";
 
-/// A substitute put in place of the bundle's choice, debugged with each setting's value
-/// withheld.
+/// A substitute put in place of the bundle's choice, debugged with each setting's and each
+/// secret's value withheld.
 #[derive(Clone)]
 pub struct Substitution {
     /// The substitute's `[plugin].id`.
@@ -35,22 +37,31 @@ pub struct Substitution {
     pub settings: Vec<(String, String)>,
     /// The checkout it is installed from, where the bundle neither ships nor offers it.
     pub tree: Option<PathBuf>,
+    /// Each of the core's own settings set before it is put in place, as `config set`
+    /// names it, with its value.
+    pub configured: Vec<(String, String)>,
+    /// Each secret of its plugin it waits for that only the operator holds, by its id
+    /// among the plugin's secrets, with the value entered for it.
+    pub secrets: Vec<(String, String)>,
 }
 
 impl std::fmt::Debug for Substitution {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let settings: Vec<(&str, &str)> = self
-            .settings
-            .iter()
-            .map(|(setting, _)| (setting.as_str(), WITHHELD))
-            .collect();
+        let withheld = |named: &[(String, String)]| -> Vec<(String, &'static str)> {
+            named
+                .iter()
+                .map(|(name, _)| (name.clone(), WITHHELD))
+                .collect()
+        };
         f.debug_struct("Substitution")
             .field("plugin", &self.plugin)
             .field("capability", &self.capability)
             .field("also", &self.also)
             .field("stands_in_for", &self.stands_in_for)
-            .field("settings", &settings)
+            .field("settings", &withheld(&self.settings))
             .field("tree", &self.tree)
+            .field("configured", &self.configured)
+            .field("secrets", &withheld(&self.secrets))
             .finish()
     }
 }
@@ -72,14 +83,21 @@ impl Substitution {
             .collect()
     }
 
-    /// Install the plugin it stands in for and then it, each where the stack's own forms
-    /// did not, choose it for its capability and each of [`Self::also`], and give it its
-    /// settings, each step held to succeeding.
+    /// Set each of [`Self::configured`], install the plugin it stands in for and then it,
+    /// each where the stack's own forms did not, choose it for its capability and each of
+    /// [`Self::also`], give it its settings and enter each of [`Self::secrets`], each step
+    /// held to succeeding.
     ///
     /// # Errors
     ///
     /// The first step that did not, with what was said.
     pub fn made(&self, core: &Core) -> Result<(), String> {
+        for (setting, value) in &self.configured {
+            held(
+                &core.run(&["config", "set", setting, value, "--confirm"], ""),
+                setting,
+            )?;
+        }
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
         let from = self
             .tree
@@ -106,7 +124,28 @@ impl Substitution {
                 return Err(format!("{setting} was not applied:\n{}", set.printed));
             }
         }
+        for (secret, value) in &self.secrets {
+            let named = format!("{}{NAMESPACED}{secret}", self.plugin);
+            held(
+                &core.withholding(
+                    &["settings", "secret", &named],
+                    &format!("{value}\n"),
+                    &[value.as_str()],
+                ),
+                &named,
+            )?;
+        }
         Ok(())
+    }
+
+    /// Every service its plugin declares, as the checkout it is installed from or the
+    /// bundle's copy of it declares them.
+    #[must_use]
+    pub fn services(&self) -> Vec<toml::Value> {
+        self.tree.as_ref().map_or_else(
+            || super::services_of(&self.plugin),
+            |tree| super::services_in(tree),
+        )
     }
 
     /// It chosen to fill `capability`, by the service of it that provides it.
@@ -115,11 +154,7 @@ impl Substitution {
     ///
     /// Where none of its services provides it, or the choice does not succeed.
     fn chosen_for(&self, core: &Core, capability: &str) -> Result<(), String> {
-        let services = self.tree.as_ref().map_or_else(
-            || super::services_of(&self.plugin),
-            |tree| super::services_in(tree),
-        );
-        let service = super::provider(&services, capability)
+        let service = super::provider(&self.services(), capability)
             .ok_or_else(|| format!("no service of {} provides {capability}", self.plugin))?;
         held(
             &core.agreed(&["wiring", "fill", capability, &service, "--reason", BECAUSE]),

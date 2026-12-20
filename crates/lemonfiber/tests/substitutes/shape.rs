@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, NAMED, ORIGINS, TREE, WORKFLOW,
+    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -32,8 +32,19 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             NAMED.contains(&one.capability.as_str())
                 || FURTHER.contains(&one.capability.as_str())
                 || ASKING.contains(&one.capability.as_str())
-                || downloading(&one.capability).is_some(),
+                || downloading(&one.capability).is_some()
+                || one.capability == GUARDS,
             "{one:?}"
+        );
+        let minted: BTreeSet<&str> = one.minted.iter().map(String::as_str).collect();
+        assert_eq!(
+            minted.len(),
+            one.minted.len(),
+            "{one:?}: a secret is minted twice"
+        );
+        assert!(
+            minted.is_empty() || one.capability == GUARDS,
+            "{one:?}: only an egress guard's arm starts a peer that mints a secret"
         );
         assert_eq!(
             one.media_type.is_none(),
@@ -123,6 +134,40 @@ fn a_revision_is_a_full_commit_and_nothing_else() {
     }
 }
 
+/// Whether `manifest` declares the secret `id` as one only the operator holds, which
+/// lemonfiber does not mint.
+fn held_by_the_operator(manifest: &toml::Value, id: &str) -> bool {
+    manifest
+        .get("secret")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|secret| secret.get("id").and_then(toml::Value::as_str) == Some(id))
+        .is_some_and(|secret| secret.get("minted").and_then(toml::Value::as_bool) != Some(true))
+}
+
+#[test]
+fn a_minted_secret_is_one_the_plugin_declares_and_lemonfiber_does_not_mint() {
+    let manifest: Result<toml::Value, _> = toml::from_str(
+        r#"
+        [[secret]]
+        id = "private-key"
+        of = "guard"
+        [[secret]]
+        id = "control-key"
+        of = "guard"
+        minted = true
+        "#,
+    );
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let Ok(manifest) = manifest else {
+        return;
+    };
+    assert!(held_by_the_operator(&manifest, "private-key"));
+    assert!(!held_by_the_operator(&manifest, "control-key"));
+    assert!(!held_by_the_operator(&manifest, "preshared-key"));
+}
+
 /// The values a service of `manifest` takes the setting `setting` as, none naming every
 /// value, or nothing where no service takes it.
 fn taking<'a>(manifest: &'a toml::Value, setting: &str) -> Option<Vec<&'a str>> {
@@ -178,6 +223,13 @@ fn the_arm_the_job_runs_is_the_substitute_its_checkout_holds() {
                     .as_ref()
                     .is_some_and(|values| values.is_empty() || values.contains(&value.as_str())),
                 "{arm}: {} takes {setting} = {value:?} as {taken:?}",
+                one.plugin
+            );
+        }
+        for secret in &one.minted {
+            assert!(
+                held_by_the_operator(&manifest, secret),
+                "{arm}: {} declares no secret {secret} only the operator holds",
                 one.plugin
             );
         }
