@@ -31,13 +31,14 @@ fn serve() -> Serve {
         contract: None,
         alias: "sonarr".to_owned(),
         devices: Vec::new(),
+        checked: None,
     }
 }
 
 const INSPECTED: &str = r#"{
     "Id": "s1",
     "Config": {"Hostname": "s1short"},
-    "State": {"Running": true, "ExitCode": 0, "Health": {"Status": "healthy"}},
+    "State": {"Running": true, "ExitCode": 0, "Health": {"Status": "healthy", "Log": [{"ExitCode": 0, "Output": "accepting connections\n"}]}},
     "NetworkSettings": {
         "Ports": {"8989/tcp": [{"HostIp": "127.0.0.1", "HostPort": "49153"}]},
         "Networks": {"lemonfiber-record": {"IPAddress": "172.18.0.2", "MacAddress": "02:42:ac:12:00:02"}}
@@ -181,7 +182,8 @@ async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_
             ),
         ],
     );
-    let beside = Daemon::at(&engine.socket)
+    let daemon = Daemon::at(&engine.socket);
+    let beside = daemon
         .beside(&served_on("lemonfiber-record-9-9-9"), &serve())
         .await;
     assert!(beside.is_ok(), "{beside:?}");
@@ -192,6 +194,8 @@ async fn a_container_beside_another_joins_its_network_and_leaves_the_network_to_
     assert_eq!(beside.network, "lemonfiber-record-9-9-9");
     assert_eq!(beside.machine, vec!["recording-host".to_owned()]);
     assert_eq!(beside.port, Some(49153));
+    let checked = daemon.checked(&beside).await;
+    assert_eq!(checked, "exited 0: accepting connections");
     let asked = engine.asked_for();
     assert!(
         !asked
@@ -610,6 +614,7 @@ async fn an_engine_that_cannot_be_reached_serves_nothing_says_nothing_and_remove
         Err(Unran::Unreachable { .. })
     ));
     assert_eq!(daemon.log(&somebody, 50).await, "");
+    assert_eq!(daemon.checked(&somebody).await, "");
     daemon.removed(&somebody).await;
     let network = lemonfiber_ports::serving::Network {
         name: "n".to_owned(),

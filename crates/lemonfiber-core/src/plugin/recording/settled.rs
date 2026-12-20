@@ -151,6 +151,7 @@ pub(in crate::plugin) fn settled_as(
             .contract_port()
             .filter(|port| Some(*port) != inside(placed)),
         alias: placed.service.clone(),
+        checked: placed.fields.checked.clone(),
     }
 }
 

@@ -172,6 +172,10 @@ impl Placed {
                 shares_config: service.shares_config.clone(),
                 rehearsal: service.rehearsal.clone(),
                 joins: service.joins.clone(),
+                checked: service
+                    .health
+                    .as_ref()
+                    .and_then(|health| health.checking().checked()),
                 rebuilt: service.rebuilt.clone(),
                 tmpfs: service.tmpfs.clone(),
                 env: service.env.clone(),

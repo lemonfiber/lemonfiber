@@ -333,6 +333,7 @@ fn serve(alias: &str, inside: bool) -> Serve {
         holds: Vec::new(),
         inside,
         dns_search: Vec::new(),
+        checked: None,
         image: "lscr.io/linuxserver/sonarr@sha256:dffc".to_owned(),
         env: Vec::new(),
         command: Vec::new(),

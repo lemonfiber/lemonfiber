@@ -279,6 +279,16 @@ pub(in crate::plugin) async fn healthy(
     served: &Served,
     within: Duration,
 ) -> Result<(), String> {
+    if health.is_some_and(|health| health.kind == HealthKind::Command) {
+        return until(
+            serving,
+            served,
+            within,
+            &HEALTH_PASSES,
+            |standing| async move { commanded(serving, served, standing).await },
+        )
+        .await;
+    }
     let port = served.port;
     until(
         serving,
@@ -288,6 +298,33 @@ pub(in crate::plugin) async fn healthy(
         |standing| async move { Ok(unpassed(http, health, port, standing).await) },
     )
     .await
+}
+
+/// Nothing where the container's own health check, its command, passes; what its last
+/// run wrote where it has not passed yet; and why the wait ends where the engine calls it
+/// unhealthy, its command failing past its start period, or it runs with no check at all.
+async fn commanded(
+    serving: &dyn crate::ports::serving::Serving,
+    served: &Served,
+    standing: Standing,
+) -> Result<Option<String>, String> {
+    let last = || async {
+        match serving.checked(served).await {
+            ran if ran.is_empty() => "had not run its health command yet".to_owned(),
+            ran => format!("ran its health command, which {ran}"),
+        }
+    };
+    match standing {
+        Standing::Healthy => Ok(None),
+        Standing::Unhealthy => Err(format!(
+            "its health command failed past its start period: it last {}",
+            last().await
+        )),
+        Standing::Running => {
+            Err("runs with no health check of its own, though its health is a command".to_owned())
+        }
+        Standing::Starting | Standing::Exited(_) => Ok(Some(last().await)),
+    }
 }
 
 /// Wait until the adapter `served`, asked as `adapter`, says its upstream answers, or say

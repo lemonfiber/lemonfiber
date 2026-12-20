@@ -155,6 +155,8 @@ impl Fence {
             } else {
                 Vec::new()
             },
+            checked: None,
+            waits: Vec::new(),
             dns_search: if inward { &crate::fence::SEARCHED } else { &[] },
             hostname: None,
             granted: &crate::fence::GRANTED,

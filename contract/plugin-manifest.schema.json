@@ -469,6 +469,12 @@
           "type": ["string", "null"],
           "default": null
         },
+        "run": {
+          "description": "The program inside the image, then each argument, for `command` probes.",
+          "type": ["array", "null"],
+          "default": null,
+          "items": {"type": "string"}
+        },
         "timeout_s": {
           "description": "How long to wait before calling it unhealthy.",
           "type": ["integer", "null"],
@@ -485,7 +491,8 @@
       "oneOf": [
         {"description": "Fetch a path on the service's port.", "type": "string", "const": "http"},
         {"description": "Open a connection to the service's port.", "type": "string", "const": "tcp"},
-        {"description": "Trust the container's own reported state.", "type": "string", "const": "container"}
+        {"description": "Trust the container's own reported state.", "type": "string", "const": "container"},
+        {"description": "Run a program inside the container, as the container's own health check.", "type": "string", "const": "command"}
       ]
     },
     "PluginReach": {

@@ -127,6 +127,7 @@ impl<'a> Fences<'a> {
             holds: Vec::new(),
             inside: false,
             dns_search: crate::fence::SEARCHED.map(str::to_owned).to_vec(),
+            checked: None,
         };
         Ok(Self {
             serving: recorder.serving,

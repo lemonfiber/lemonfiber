@@ -12,6 +12,7 @@ mod fencing;
 mod fronting;
 mod inputs;
 pub mod overlay;
+mod profiled;
 mod proxying;
 
 use std::collections::BTreeMap;
@@ -33,6 +34,7 @@ use entry::{configuration, entry, literal, ports, Unit, Values};
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
+use profiled::{replaced_by, started_together, waiting_for};
 
 /// The file the project is written to, beneath the project directory.
 pub const FILE: &str = "compose.generated.yml";
@@ -200,6 +202,7 @@ pub fn generated(
     units.extend(fences);
     units.extend(egresses);
     egressing.carry(&mut units);
+    started_together(&mut units);
     let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for unit in &units {
         if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
@@ -366,23 +369,6 @@ pub(crate) fn profile_of(manifest: &Manifest, installed: &[Installed], id: &str)
         })
 }
 
-/// `unit`, written under [`WAITING`] where it is one of the services `waiting` holds back.
-fn waiting_for<'a>(mut unit: Unit<'a>, waiting: &[String]) -> Unit<'a> {
-    if waiting.iter().any(|held| held == unit.id) {
-        WAITING.clone_into(&mut unit.profile);
-    }
-    unit
-}
-
-/// `unit`, written under [`REPLACED`] where it is one of the parts a choice of filler
-/// `replaced`.
-fn replaced_by<'a>(mut unit: Unit<'a>, replaced: &[String]) -> Unit<'a> {
-    if replaced.iter().any(|part| part == unit.id) {
-        REPLACED.clone_into(&mut unit.profile);
-    }
-    unit
-}
-
 /// Nothing in the environment of the pass service, which reads only its own files.
 static UNSET: BTreeMap<String, Value> = BTreeMap::new();
 
@@ -420,6 +406,8 @@ fn pass_unit<'a>(
         shape: None,
         secrets_file: None,
         command: crate::pass::command(at),
+        checked: None,
+        waits: Vec::new(),
         dns_search: &[],
         hostname: None,
         granted: &[],
@@ -486,6 +474,11 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
             .then(|| (reading.secrets_file)(&service.id))
             .flatten(),
         command: service.args.clone().unwrap_or_default(),
+        checked: service
+            .health
+            .as_ref()
+            .and_then(|health| health.checking().checked()),
+        waits: Vec::new(),
         dns_search: &[],
         hostname: service.container_hostname.as_deref(),
         granted: &[],

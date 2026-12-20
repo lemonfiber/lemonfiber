@@ -12,6 +12,7 @@ pub struct Serves {
     beside: Option<Result<Served, Unran>>,
     standing: Result<Standing, Unran>,
     log: String,
+    checked: String,
     asked: Mutex<Vec<Serve>>,
     mounted: Mutex<Vec<(String, Vec<u8>)>>,
     removed: Mutex<Vec<Served>>,
@@ -72,6 +73,7 @@ impl Serves {
             beside: None,
             standing: Ok(Standing::Running),
             log: String::new(),
+            checked: String::new(),
             asked: Mutex::new(Vec::new()),
             mounted: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
@@ -320,6 +322,15 @@ impl Serves {
         }
     }
 
+    /// The last run of every container's own health check wrote `checked`.
+    #[must_use]
+    pub fn checking(self, checked: &str) -> Self {
+        Self {
+            checked: checked.to_owned(),
+            ..self
+        }
+    }
+
     /// Every service asked to be served, in order.
     #[must_use]
     pub fn asked(&self) -> Vec<Serve> {
@@ -458,6 +469,10 @@ impl Serving for Serves {
 
     async fn log(&self, served: &Served, _lines: usize) -> String {
         self.log_of(served)
+    }
+
+    async fn checked(&self, _served: &Served) -> String {
+        self.checked.clone()
     }
 
     async fn removed(&self, served: &Served) {

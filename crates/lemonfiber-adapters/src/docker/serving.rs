@@ -22,6 +22,8 @@ use lemonfiber_ports::serving::{Network, Serve, Served, Standing};
 
 use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
+pub(super) use checking::checked;
+use checking::health_check;
 
 /// What every network this starts is named beginning with, before the moment it was made.
 const NAMED: &str = "lemonfiber-record-";
@@ -315,6 +317,7 @@ pub(super) fn body(serve: &Serve, network: &str) -> ContainerCreateBody {
         image: Some(serve.image.clone()),
         env: Some(serve.env.clone()),
         cmd: (!serve.command.is_empty()).then(|| serve.command.clone()),
+        healthcheck: serve.checked.as_ref().map(health_check),
         user: serve.user.clone(),
         attach_stdin: Some(false),
         tty: Some(false),
@@ -512,5 +515,6 @@ fn device(passed: &str) -> Option<DeviceMapping> {
 /// What a container may do with a device passed into it.
 const DEVICE_ACCESS: &str = "rwm";
 
+mod checking;
 #[cfg(test)]
 mod tests;

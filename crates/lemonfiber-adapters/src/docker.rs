@@ -240,6 +240,10 @@ impl Serving for Daemon {
         serving::logged(self, served, lines).await
     }
 
+    async fn checked(&self, served: &Served) -> String {
+        serving::checked(self, served).await
+    }
+
     async fn removed(&self, served: &Served) {
         serving::removed(self, served).await;
     }

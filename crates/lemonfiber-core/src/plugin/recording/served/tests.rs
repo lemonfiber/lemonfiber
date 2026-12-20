@@ -46,6 +46,7 @@ fn health(kind: HealthKind, path: Option<&str>) -> Health {
     Health {
         kind,
         path: path.map(str::to_owned),
+        run: None,
         timeout_s: Some(1),
     }
 }
@@ -206,4 +207,56 @@ async fn a_wait_that_runs_out_says_what_it_last_saw() {
 fn the_recorder_polls_at_the_start_patience_s_own_interval() {
     assert_eq!(super::POLL, crate::patience::STARTING.between);
     assert_eq!(crate::app::PATIENCE, crate::patience::STARTING.longest());
+}
+
+#[tokio::test]
+async fn a_command_health_is_waited_on_as_the_engine_reports_its_own_check() {
+    let silent = Fake::always(Answer::Silent);
+    let http: &Fake = &silent;
+    let commanded = Health {
+        run: Some(vec!["pg_isready".to_owned()]),
+        ..health(HealthKind::Command, None)
+    };
+    let waited = |standing: Standing, checked: &'static str| {
+        let serving = Serves::on(1).standing(standing).checking(checked);
+        let health = commanded.clone();
+        async move {
+            healthy(
+                &serving,
+                http,
+                Some(&health),
+                &served(Some(9)),
+                std::time::Duration::from_secs(1),
+            )
+            .await
+        }
+    };
+
+    assert_eq!(waited(Standing::Healthy, "").await, Ok(()));
+    let unhealthy = waited(
+        Standing::Unhealthy,
+        "exited 2: /var/run/postgresql:5432 - no response",
+    )
+    .await;
+    assert_eq!(
+        unhealthy,
+        Err(
+            "its health command failed past its start period: it last ran its health \
+             command, which exited 2: /var/run/postgresql:5432 - no response"
+                .to_owned()
+        )
+    );
+    let starting = waited(Standing::Starting, "exited 1: rejecting connections")
+        .await
+        .err()
+        .unwrap_or_default();
+    assert!(
+        starting.starts_with("its health did not pass within 1 seconds")
+            && starting.ends_with("which exited 1: rejecting connections"),
+        "{starting}"
+    );
+    assert!(
+        waited(Standing::Running, "").await.is_err(),
+        "a command health with no check of the engine's own never passes"
+    );
 }

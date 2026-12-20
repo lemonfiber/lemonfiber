@@ -21055,6 +21055,30 @@
         ],
         "type": "object"
       },
+      "ServiceChecked": {
+        "additionalProperties": false,
+        "description": "The command the engine runs inside a service's container to say it is up, and how\nlong a failing run does not count against it once it starts.",
+        "properties": {
+          "command": {
+            "description": "The program inside its image, then each argument, each a literal.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start_s": {
+            "description": "How long, in seconds, a failing run does not count against it once it starts.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command",
+          "start_s"
+        ],
+        "type": "object"
+      },
       "ServiceConstant": {
         "anyOf": [
           {
@@ -21183,6 +21207,17 @@
               }
             ],
             "description": "The certificate lemonfiber makes for it, where it declares one."
+          },
+          "checked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ServiceChecked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The command the engine runs inside it to say it is up, where its health is one."
           },
           "config_ro": {
             "description": "Whether its configuration directory is read-only.",

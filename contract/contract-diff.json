@@ -104,6 +104,7 @@
       "ScoreStanding",
       "Searched",
       "SecretEntered",
+      "ServiceChecked",
       "ServiceEgress",
       "ServiceEgressHost",
       "ServiceEgressOpens",
