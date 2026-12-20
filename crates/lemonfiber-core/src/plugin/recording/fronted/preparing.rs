@@ -12,6 +12,7 @@ use lemonfiber_contract::adapter::KEY_FILE;
 use super::super::joined::{Copies, Sibling, JOINED};
 use super::super::left;
 use super::super::minted::{environment, known, valued, Minting};
+use super::super::served::RECORDED;
 use super::super::stood_in::{StandIns, STAND_INS};
 use super::serving::owned_by;
 use super::{refused, Faulted, Fronting, Placed, Recorder, Starting, Throwaway};
@@ -92,7 +93,7 @@ fn rehearsing(
     adapter
         .rehearsal
         .filter(|_| apart)
-        .map(|(_, sibling)| {
+        .map(|(declared, sibling)| {
             Throwaway::alongside(
                 Starting {
                     root,
@@ -102,7 +103,10 @@ fn rehearsing(
                 copy,
             )
             .and_then(|rehearsing| {
-                super::super::settled::mountable(sibling, &rehearsing).map(|()| rehearsing)
+                rehearsing
+                    .recorded(root, &declared.recorded_files)
+                    .and_then(|()| super::super::settled::mountable(sibling, &rehearsing))
+                    .map(|()| rehearsing)
             })
         })
         .transpose()
@@ -121,11 +125,12 @@ impl<'a> Prepared<'a> {
     pub(super) fn of(
         recorder: Recorder<'_>,
         root: &Path,
-        upstream: &Placed,
+        upstream: (&lemonfiber_plugin::Service, &Placed),
         adapter: Fronting<'_>,
         declared: &[Secret],
         siblings: &[Sibling<'a>],
     ) -> Result<Self, Faulted> {
+        let (manifested, upstream) = upstream;
         let mut stand_ins = StandIns::of(declared, recorder.random).map_err(refused(STAND_INS))?;
         let stood = stand_ins
             .settings(upstream, recorder.random)
@@ -138,6 +143,8 @@ impl<'a> Prepared<'a> {
             recorder.random,
         )
         .map_err(refused("starting files"))?;
+        copy.recorded(root, &manifested.recorded_files)
+            .map_err(refused(RECORDED))?;
         left::scheduled(root, upstream).map_err(refused(left::LEFT))?;
         if upstream.fields.schedule.is_some() && adapter.placed.service != upstream.service {
             let left = left::read(root, &upstream.service).map_err(refused(left::LEFT))?;
@@ -163,6 +170,11 @@ impl<'a> Prepared<'a> {
             })
             .transpose()
             .map_err(refused("adapter's starting files"))?;
+        if let Some(apart) = &apart {
+            apart
+                .recorded(root, &adapter.service.recorded_files)
+                .map_err(refused(RECORDED))?;
+        }
         let rehearsal = rehearsing(recorder, root, adapter, apart.is_some(), &copy)?;
         let joined = Copies::of(siblings, root, recorder.random).map_err(refused(JOINED))?;
         let held = apart.as_ref().unwrap_or(&copy);
