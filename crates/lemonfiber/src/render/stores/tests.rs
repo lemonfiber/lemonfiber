@@ -545,7 +545,7 @@ fn a_cleared_setting_whose_readers_differ_names_each_met_reader() {
 
 #[test]
 fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
-    let entered = |held: bool, rehearsed: bool| SettingsReport {
+    let entered = |held: bool, rehearsed: bool, unrestarted: Option<&str>| SettingsReport {
         entered: Some(lemonfiber_core::model::SecretEntered {
             secret: "wireguard:private-key".to_owned(),
             whose: Owner::Namespace {
@@ -554,21 +554,39 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             held,
             restarts: Vec::new(),
             starts: vec!["wireguard".to_owned()],
-            unrestarted: None,
+            unrestarted: unrestarted.map(str::to_owned),
         }),
         rehearsed,
         ..listing()
     };
-    let text = super::settings(&entered(true, false)).text();
-    assert!(
-        text.starts_with("wireguard:private-key, wireguard's, now holds the value you entered.\n"),
-        "{text}"
+    let said = |report: &SettingsReport| -> Vec<String> {
+        super::settings(report)
+            .text()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        said(&entered(true, false, None)),
+        [
+            "wireguard:private-key, wireguard's, now holds the value you entered.",
+            "  restarts     no running service",
+            "  starts       wireguard",
+        ]
     );
-    assert!(
-        text.contains("  restarts     no running service\n"),
-        "{text}"
+    assert_eq!(
+        said(&entered(false, true, None))
+            .first()
+            .map(String::as_str),
+        Some(
+            "wireguard:private-key, wireguard's, would hold the value you entered. Nothing was \
+             kept, because this was a rehearsal."
+        )
     );
-    assert!(text.contains("  starts       wireguard\n"), "{text}");
-    let rehearsed = super::settings(&entered(false, true)).text();
-    assert!(rehearsed.contains("Nothing was kept"), "{rehearsed}");
+    assert_eq!(
+        said(&entered(true, false, Some("the engine did not answer")))
+            .last()
+            .map(String::as_str),
+        Some("The value is kept, and what reads it was not restarted: the engine did not answer")
+    );
 }

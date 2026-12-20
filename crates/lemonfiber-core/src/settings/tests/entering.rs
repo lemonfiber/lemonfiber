@@ -1,4 +1,5 @@
 use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_manifest::container::Minted;
 use lemonfiber_plugin::Manifest;
 
 use super::changing::{code, holding, journal, machine, running, upped, Machine};
@@ -272,4 +273,61 @@ fn a_value_entered_is_never_in_what_is_debugged() {
     let debugged = format!("{asked:?}");
     assert!(debugged.contains(SECRET));
     assert!(!debugged.contains(VALUE));
+}
+
+#[tokio::test]
+async fn a_project_edited_since_it_was_written_is_refused_and_nothing_is_kept() {
+    let machine = tunnelled("edited");
+    assert!(std::fs::write(&machine.document, "edited by hand\n").is_ok());
+    let report = entered(&machine, SECRET, VALUE).await;
+    assert_eq!(code(&report), Some("STACK-11"));
+    assert_eq!(kept(&machine, SECRET), None);
+    assert_eq!(
+        std::fs::read_to_string(&machine.document).ok().as_deref(),
+        Some("edited by hand\n")
+    );
+}
+
+#[tokio::test]
+async fn a_secret_with_nowhere_to_keep_it_is_refused() {
+    let mut machine = tunnelled("nowhere");
+    machine.ctx.settings.stack_dir = None;
+    let report = entered(&machine, SECRET, VALUE).await;
+    assert_eq!(code(&report), Some("CONFIG-3"));
+    assert_eq!(kept(&machine, SECRET), None);
+}
+
+#[test]
+fn a_secret_of_the_stacks_own_is_held_by_lemonfiber_only_where_it_mints_it() {
+    let minting = |minted: Minted| {
+        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+            .ok()
+            .map(|mut manifest| {
+                for service in &mut manifest.services {
+                    for secret in &mut service.secret {
+                        secret.minted = minted;
+                    }
+                }
+                manifest
+            })
+    };
+    let named = minting(Minted::Not).and_then(|manifest| {
+        manifest.services.iter().find_map(|service| {
+            service
+                .secret
+                .first()
+                .map(|secret| format!("{}:{}", service.id, secret.id))
+        })
+    });
+    assert!(named.is_some());
+    let held = |minted: Minted| {
+        minting(minted)
+            .zip(named.as_deref())
+            .and_then(|(manifest, secret)| super::super::entering::holder(secret, &manifest, &[]))
+    };
+    assert_eq!(
+        held(Minted::Key),
+        Some(super::super::entering::Holder::Minted)
+    );
+    assert_eq!(held(Minted::Not), None);
 }

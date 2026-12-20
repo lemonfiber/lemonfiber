@@ -22,7 +22,7 @@ use super::{listing, restarting, Keeping, Resolved, Source};
 
 /// What holds a declared secret's value, where the operator does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Holder {
+pub(super) enum Holder {
     /// lemonfiber mints it at install.
     Minted,
     /// A recipe of its plugin keeps what it captures.
@@ -181,7 +181,7 @@ fn waited_for(waiting: &[crate::model::Waiting], secret: &str) -> bool {
 
 /// What holds `secret`'s value where the operator does not: lemonfiber, minting it, or a
 /// recipe keeping what it captures; nothing where the operator enters it.
-fn holder(secret: &str, manifest: &Manifest, installed: &[Installed]) -> Option<Holder> {
+pub(super) fn holder(secret: &str, manifest: &Manifest, installed: &[Installed]) -> Option<Holder> {
     let (namespace, id) = secret.split_once(NAMESPACED)?;
     if let Some(one) = installed.iter().find(|one| one.plugin == namespace) {
         let declared = one
