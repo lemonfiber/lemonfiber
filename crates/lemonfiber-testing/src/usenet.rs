@@ -80,7 +80,7 @@ pub fn waiting(ctx: &Ctx) {
         "why": "The key only the operator holds",
         "needed_to_start": true,
     }));
-    assert!(secret.is_ok(), "{secret:?}");
+    assert!(secret.is_ok(), "the secret only the operator holds reads");
     let (Some(mut installed), Ok(secret)) = (installed, secret) else {
         return;
     };

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 use lemonfiber_fixtures::providing::{held_at, Provided};
 
 use super::{clients, described, login, matches, propagated, same, set, tag, unset, Reached, Set};
@@ -418,7 +419,7 @@ async fn a_password_set_through_config_reaches_the_client_beside_lemonfiber_s_ow
     let http = answering(&[at(&a_login())]);
     let ctx = a_stack("config-set", Arc::clone(&http), true);
 
-    let consumers = set_through_config(ctx, "a-new-password").await;
+    let consumers = set_through_config(ctx, &a_password()).await;
 
     assert!(http.asked_for(usenet::operation("set_provider")));
     assert!(
@@ -436,7 +437,7 @@ async fn a_password_set_where_the_stack_cannot_be_read_reaches_no_client() {
     let mut ctx = a_stack("config-unread", Arc::clone(&http), true);
     ctx.stack = Source::External(std::path::Path::new("/lemonfiber/no/such/stack"));
 
-    let consumers = set_through_config(ctx, "a-new-password").await;
+    let consumers = set_through_config(ctx, &a_password()).await;
 
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(consumers.is_empty(), "{consumers:?}");
@@ -448,14 +449,14 @@ async fn a_usenet_client_waiting_for_its_setup_is_handed_no_login_until_it_is_gi
     let ctx = a_stack("config-waiting", Arc::clone(&http), true);
     usenet::waiting(&ctx);
 
-    let consumers = set_through_config(ctx.clone(), "a-new-password").await;
+    let consumers = set_through_config(ctx.clone(), &a_password()).await;
 
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(consumers.is_empty(), "{consumers:?}");
 
     crate::test_support::given_secret(&ctx, usenet::PLUGIN, usenet::HELD_BY_THE_OPERATOR);
 
-    let consumers = set_through_config(ctx, "another-password").await;
+    let consumers = set_through_config(ctx, &another_password()).await;
 
     assert!(http.asked_for(usenet::operation("set_provider")));
     assert!(

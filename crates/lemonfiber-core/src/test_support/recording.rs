@@ -105,7 +105,7 @@ pub(crate) fn given_secret(ctx: &crate::app::Ctx, plugin: &str, secret: &str) {
             &|_| Ok(()),
         )
         .is_ok(),
-        "the scratch secret store holds {name}"
+        "the scratch secret store holds what the operator gave"
     );
 }
 
