@@ -42,7 +42,10 @@ fn engine_taking(name: &str, tunnel: Tunnel, listing: Duration, delay: Duration)
             .holding(env)
             .build()
             .with_patience(Duration::ZERO)
-            .with_http(Fake::by_path(vec![guard::forwarding(Some(51413))])),
+            .with_http(Fake::by_path(vec![
+                guard::up(true),
+                guard::forwarding(Some(51413)),
+            ])),
     )
 }
 

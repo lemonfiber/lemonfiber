@@ -73,6 +73,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "vpn.port-forward-client",
     "vpn.tunnel",
     "vpn.tunnel-restored",
+    "vpn.tunnel-up",
     "vpn.unprotected",
 ];
 

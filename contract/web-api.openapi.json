@@ -27564,6 +27564,13 @@
               "integer",
               "null"
             ]
+          },
+          "guard_unasked": {
+            "description": "Why the egress guard could not be asked whether its tunnel is up, where it could\nnot: the exit above was then read without its answer.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

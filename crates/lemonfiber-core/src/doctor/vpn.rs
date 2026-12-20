@@ -22,6 +22,7 @@ mod pair;
 mod port_forward;
 mod probe;
 mod reading;
+mod up;
 
 use std::sync::Arc;
 
@@ -46,7 +47,8 @@ use probe::{addresses, exit_country, find, public_address};
 
 pub use crate::error::codes::vpn::CLIENT_ISOLATED;
 pub use crate::error::codes::vpn::KILLSWITCH_LEAKS;
-pub(crate) use reading::{read_vpn, VpnReading};
+pub(crate) use reading::{read_vpn, Told, VpnReading};
+pub use up::{Guard, Up, CHECK as TUNNEL_UP};
 
 /// Why the port-forward check does not apply when the switch is off.
 const NOT_ENABLED: &str = "port forwarding is not enabled, so there is no forwarded port to verify";
@@ -67,6 +69,9 @@ pub struct VpnCheck {
     /// What the egress guard said it was forwarded, asked by the caller over
     /// `network.egress-guard` for the same reason.
     granted: Grant,
+    /// What the egress guard answered asked whether its tunnel is up, asked by the
+    /// caller over `network.egress-guard` for the same reason.
+    up: Option<Up>,
     target: Target,
     port_forward: PortForward,
     disruptive: bool,
@@ -88,6 +93,10 @@ pub struct Asked {
     /// What the egress guard answered asked for its forwarded port, read by the caller
     /// over `network.egress-guard` for the same reason.
     pub granted: Grant,
+    /// What the egress guard answered asked whether its tunnel is up, read by the caller
+    /// over `network.egress-guard` before anything else it asks; nothing where it was not
+    /// asked, as where torrents run without a VPN.
+    pub up: Option<Up>,
     /// What was asked for around port forwarding.
     pub port_forward: PortForward,
     /// Whether the killswitch may be proven by breaking the tunnel.
@@ -127,6 +136,7 @@ impl VpnCheck {
             echo,
             listening,
             granted,
+            up,
             port_forward,
             disruptive,
         } = asked;
@@ -159,6 +169,7 @@ impl VpnCheck {
             echo,
             listening,
             granted,
+            up,
             target,
             port_forward,
             disruptive,
@@ -213,6 +224,10 @@ impl Check for VpnCheck {
 }
 
 /// Whether the tunnel is up, and whether traffic is actually inside it.
+///
+/// The guard's own answer comes first: one that says its tunnel is down is the whole
+/// report, and no container is asked for an address. One that could not be asked leaves
+/// the check to run as it would without it, and says so beside whatever it found.
 async fn ran(check: &VpnCheck) -> Vec<Finding> {
     // Read now rather than where the killswitch needs it: what it has to know is
     // how much of the run is already spent, and only the start of the run can say.
@@ -222,31 +237,53 @@ async fn ran(check: &VpnCheck) -> Vec<Finding> {
         Target::Unprotected => return vec![unprotected()],
         Target::Pair(pair) => pair,
     };
-
-    // The engine being unreachable is a reason the checks could not run,
-    // never a report that the stack is safe. Leak detection being switched off
-    // is an opt-out that still holds here: the operator asked not to be told
-    // about egress, so it stays skipped rather than becoming an unverified
-    // engine finding — while port forwarding, which they did ask for, reports.
-    let Ok(containers) = check.engine.list(&check.project).await else {
-        return if check.echo.is_empty() {
-            vec![
-                skipped("leak detection is switched off".to_owned()),
-                check.port_forward_finding(),
-            ]
-        } else {
-            unreachable_engine(pair, check.port_forward_finding(), check.disruptive)
-        };
+    let unasked = match &check.up {
+        Some(Up::Down(guard)) => return vec![up::down(guard)],
+        Some(Up::Unasked(why)) => Some(up::unasked(why)),
+        Some(Up::Up) | None => None,
     };
-    // Nothing is running, so the whole VPN check collapses to one line rather
-    // than repeating "cannot check, nothing is up" for each finding — the
-    // port-forward finding included, since the guard answering it is not there
-    // either.
-    if containers.is_empty() {
-        return vec![skipped("the stack is not running".to_owned())];
-    }
 
-    let gateway_container = find(&containers, &pair.gateway);
+    let mut findings = match check.engine.list(&check.project).await {
+        // The engine being unreachable is a reason the checks could not run,
+        // never a report that the stack is safe.
+        Err(_) => unlisted(check, pair),
+        // Nothing is running, so the comparison collapses to one line rather than
+        // repeating "cannot check, nothing is up" for each finding — the port-forward
+        // finding included, since the guard answering it is not there either.
+        Ok(containers) if containers.is_empty() => {
+            vec![skipped("the stack is not running".to_owned())]
+        }
+        Ok(containers) => compared(check, pair, &containers, deadline).await,
+    };
+    findings.extend(unasked);
+    findings
+}
+
+/// The findings where the engine could not be listed.
+///
+/// Leak detection being switched off is an opt-out that still holds here: the
+/// operator asked not to be told about egress, so it stays skipped rather than
+/// becoming an unverified engine finding — while port forwarding, which they did ask
+/// for, reports.
+fn unlisted(check: &VpnCheck, pair: &Pair) -> Vec<Finding> {
+    if check.echo.is_empty() {
+        vec![
+            skipped("leak detection is switched off".to_owned()),
+            check.port_forward_finding(),
+        ]
+    } else {
+        unreachable_engine(pair, check.port_forward_finding(), check.disruptive)
+    }
+}
+
+/// The tunnel's and the client's addresses compared, over a running stack.
+async fn compared(
+    check: &VpnCheck,
+    pair: &Pair,
+    containers: &[Container],
+    deadline: tokio::time::Instant,
+) -> Vec<Finding> {
+    let gateway_container = find(containers, &pair.gateway);
 
     // Port forwarding is what the guard answered rather than the IP-echo
     // comparison, so it is established even where the operator has switched leak
@@ -273,7 +310,7 @@ async fn ran(check: &VpnCheck) -> Vec<Finding> {
     // of which gains anything from a second opinion.
     let echo = check.echo.first().map_or("", String::as_str);
 
-    let client_container = find(&containers, &pair.client);
+    let client_container = find(containers, &pair.client);
 
     // Every configured source is asked, so a single one that is wrong cannot
     // make the check say `pass` while traffic leaves in the clear.

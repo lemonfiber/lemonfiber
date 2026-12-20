@@ -772,6 +772,7 @@ that it is a fault of the stack.
 | `VPN-6` | `TUNNEL_NOT_RESTORED` | error | 1 | 500 | 0.4.0 | The code a stack whose tunnel could not be put back earns. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `VPN-7` | `PORT_MISMATCH` | warning | 1 | 500 | 0.6.0 | Raised when the client is listening somewhere other than the forwarded port. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `VPN-8` | `NO_TUNNEL` | warning | 1 | 500 | 0.6.0 | Raised when torrents are configured with nothing containing them. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `VPN-9` | `TUNNEL_DOWN` | error | 1 | 500 | 0.20.0 | Raised when the egress guard answers that its tunnel is down. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `WATCH` — guarding the data location
 
