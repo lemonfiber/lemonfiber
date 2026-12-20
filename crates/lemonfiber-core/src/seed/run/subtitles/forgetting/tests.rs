@@ -114,7 +114,7 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
         forgotten(&http),
         [SubtitledItem {
             which: Kind::Tv,
-            id: 2,
+            id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
     );
@@ -324,7 +324,7 @@ async fn the_settle_interval_the_operator_records_paces_the_reads_and_the_forget
         forgotten(&http),
         [SubtitledItem {
             which: Kind::Tv,
-            id: 2,
+            id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
     );

@@ -14,7 +14,7 @@ use super::choosing::{Asked, Held, Played, Unplaced};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
+    CuratorId, EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
 };
 use crate::wiring::Fillers;
 
@@ -239,7 +239,7 @@ fn asked_of(request: HouseholdRequest) -> Asked {
     };
     Asked {
         kind: request.kind,
-        item: request.item,
+        item: request.item.map(CuratorId::from),
         member: request.member_id,
         made: request.made,
         open,
@@ -290,7 +290,7 @@ async fn titles(
         if found.has_file == Some(false) {
             continue;
         }
-        let files = curator.files(kind, found.id).await?;
+        let files = curator.files(kind, &found.id).await?;
         held.push(Held {
             curator: id.to_owned(),
             kind,

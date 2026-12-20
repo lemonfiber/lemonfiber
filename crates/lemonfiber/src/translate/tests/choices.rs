@@ -443,7 +443,7 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
         Ok(Command::Subtitles(SubtitlesAction::Fetch {
             item: Some(SubtitledItem {
                 which: Kind::Movies,
-                id: 42,
+                id: lemonfiber_ports::service::CuratorId::from(42),
                 episode: None,
             }),
         }))

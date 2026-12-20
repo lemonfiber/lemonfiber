@@ -150,12 +150,12 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
     let upstream = Upstream::default();
     let tv = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let films = SubtitledItem {
         which: Kind::Movies,
-        id: 7,
+        id: lemonfiber_ports::service::CuratorId::from(7),
         episode: None,
     };
 
@@ -221,7 +221,7 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
 
     let item = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let flag = SubtitleFlag {

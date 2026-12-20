@@ -19,7 +19,7 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
     };
     let item = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let flag = SubtitleFlag {
@@ -60,7 +60,7 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
             finder
                 .placed(SubtitledItem {
                     which: Kind::Movies,
-                    id: 7,
+                    id: lemonfiber_ports::service::CuratorId::from(7),
                     episode: None,
                 })
                 .await

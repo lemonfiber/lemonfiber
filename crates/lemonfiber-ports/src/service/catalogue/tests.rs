@@ -1,4 +1,4 @@
-use super::CatalogueEntry;
+use super::{CatalogueEntry, CuratorId};
 
 /// An entry the way a catalogue returns one.
 fn entry(reference: i64, held_as: Option<i64>) -> CatalogueEntry {
@@ -6,7 +6,7 @@ fn entry(reference: i64, held_as: Option<i64>) -> CatalogueEntry {
         title: "Sintel".to_owned(),
         year: Some(2010),
         reference,
-        held_as,
+        held_as: held_as.map(CuratorId::from),
     }
 }
 

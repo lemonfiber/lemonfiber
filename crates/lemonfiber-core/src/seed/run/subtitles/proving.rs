@@ -16,7 +16,8 @@ use crate::instant::Instant;
 use crate::model::ItemFetched;
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    Failure, MissingSubtitles, SubtitleLanguages, SubtitledItem, SubtitlesFetched, UnfoundSubtitle,
+    CuratorId, Failure, MissingSubtitles, SubtitleLanguages, SubtitledItem, SubtitlesFetched,
+    UnfoundSubtitle,
 };
 use crate::wiring::Fillers;
 
@@ -119,7 +120,8 @@ pub(super) async fn picked(
 ) -> Result<Option<SubtitledItem>, Unanswered> {
     let missing = finder.missing().await?;
     let held = on_disk(ctx, fillers, watching).await;
-    let item = wanting(&missing, profile).find(|item| held.contains(&(item.which, item.id)));
+    let item =
+        wanting(&missing, profile).find(|item| held.contains(&(item.which, item.id.clone())));
     Ok(item)
 }
 
@@ -157,8 +159,8 @@ pub(super) async fn tested(
             None,
         ),
         Some(item) => {
-            let answer = finder.fetch(item).await;
-            let came_to = judged(item, &answer, profile);
+            let answer = finder.fetch(item.clone()).await;
+            let came_to = judged(item.clone(), &answer, profile);
             let outcome = super::fetching::outcome(answer);
             (came_to, Some(ItemFetched { item, outcome }))
         }
@@ -227,7 +229,11 @@ fn unfound_why(unfound: &[UnfoundSubtitle]) -> String {
 
 /// Every item a curator `watching` names holds a file of, by kind and the curator's own id,
 /// as each answers `library`; an item it does not say it holds a file of is left out.
-async fn on_disk(ctx: &Ctx, fillers: &Fillers, watching: &Watching<'_>) -> BTreeSet<(Kind, i64)> {
+async fn on_disk(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    watching: &Watching<'_>,
+) -> BTreeSet<(Kind, CuratorId)> {
     let mut held = BTreeSet::new();
     for (curator, which, _) in &watching.curators {
         let Some(curate) = super::super::curating::curated(ctx, fillers, curator).await else {
@@ -238,7 +244,7 @@ async fn on_disk(ctx: &Ctx, fillers: &Fillers, watching: &Watching<'_>) -> BTree
         };
         held.extend(
             items
-                .iter()
+                .into_iter()
                 .filter(|item| item.has_file == Some(true))
                 .map(|item| (*which, item.id)),
         );

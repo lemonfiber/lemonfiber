@@ -31,7 +31,7 @@ fn filed(held: &[(i64, Option<i64>)]) -> Answer {
     let found: Vec<FoundItem> = held
         .iter()
         .map(|(id, reference)| FoundItem {
-            id: *id,
+            id: crate::ports::service::CuratorId::integer(*id),
             title: format!("title {id}"),
             year: None,
             monitored: true,
@@ -110,7 +110,7 @@ fn asked_flags(http: &Fake) -> Vec<SubtitleFlag> {
 fn the_episode(id: i64) -> SubtitledItem {
     SubtitledItem {
         which: Kind::Tv,
-        id,
+        id: lemonfiber_ports::service::CuratorId::from(id),
         episode: Some(SECOND),
     }
 }

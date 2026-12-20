@@ -16,11 +16,13 @@ use crate::test_support::adapted::{answered as answer, refusing, taken};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{chosen, operation, watching_at};
 
-const ITEM: SubtitledItem = SubtitledItem {
-    which: Kind::Tv,
-    id: 7,
-    episode: None,
-};
+fn item() -> SubtitledItem {
+    SubtitledItem {
+        which: Kind::Tv,
+        id: lemonfiber_ports::service::CuratorId::from(7),
+        episode: None,
+    }
+}
 
 fn refused() -> SubtitleProviderState {
     SubtitleProviderState::Refused {
@@ -70,7 +72,7 @@ fn finder(ctx: &Ctx, providers: Vec<Answer>, uses: Vec<Answer>) -> Arc<Fake> {
             operation("missing"),
             vec![answer(&Vec::<MissingSubtitles>::new())],
         ),
-        (curating(TELEVISION, "library"), vec![items(&[ITEM.id])]),
+        (curating(TELEVISION, "library"), vec![items(&[7])]),
         ("", vec![refusing()]),
     ])
 }

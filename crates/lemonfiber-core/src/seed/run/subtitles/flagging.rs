@@ -6,7 +6,7 @@
 //! flagged.
 
 use super::super::curating::curated;
-use super::{finder, watched_at, watching, Ctx};
+use super::{finder, takes, watched_at, watching, Ctx};
 use crate::model::SubtitleFlagging;
 use crate::ports::media::Kind;
 use crate::ports::service::Pipeline as _;
@@ -74,21 +74,24 @@ async fn flag_with(
         };
         filed.extend(
             items
-                .iter()
+                .into_iter()
                 .filter(|item| item.reference == Some(wanted.reference))
                 .map(|item| item.id),
         );
     }
-    let [id] = filed[..] else {
+    let Ok([id]) = <[_; 1]>::try_from(filed) else {
         return Err(Unflagged);
     };
+    if !takes(watching.asker, &id) {
+        return Err(Unflagged);
+    }
     let item = SubtitledItem {
         which: wanted.which,
         id,
         episode: wanted.episode,
     };
     let wrong: Vec<_> = finder
-        .placed(item)
+        .placed(item.clone())
         .await
         .map_err(|_| Unflagged)?
         .into_iter()
@@ -100,7 +103,10 @@ async fn flag_with(
     if !ctx.dry_run {
         for placement in wrong {
             finder
-                .flag(&SubtitleFlag { item, placement })
+                .flag(&SubtitleFlag {
+                    item: item.clone(),
+                    placement,
+                })
                 .await
                 .map_err(|_| Unflagged)?;
         }

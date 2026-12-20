@@ -70,15 +70,127 @@ async fn tracing_a_term_no_item_matches_is_not_monitored() {
 }
 
 #[tokio::test]
-async fn tracing_passes_over_a_service_whose_library_cannot_be_read() {
-    // A service that answers nonsense to the library read is passed over rather than
-    // failing the whole trace; with every service unreadable, nothing matched.
+async fn tracing_names_every_service_whose_library_cannot_be_read_and_never_says_nobody_asked() {
     let unreadable = ctx(refusing(), nothing_happened(), nothing_queued());
     let report = trace(&unreadable, "expanse", None, false)
         .await
         .unwrap_or_default();
     assert!(!report.matched);
     assert_eq!(report.furthest, Stage::NotMonitored);
+    let mut untraced = report.untraced.clone();
+    untraced.sort();
+    assert_eq!(untraced, ["Lidarr", "Radarr", "Sonarr"]);
+    assert_ne!(report.stall.as_deref(), Stage::NotMonitored.stall());
+    for curator in &report.untraced {
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|finding| finding
+                    .starts_with(&format!("could not be traced through {curator}"))),
+            "{report:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_term_the_readable_services_do_not_hold_beside_one_unreadable_is_not_said_unasked() {
+    let fake = Fake::curator(
+        answered(&Vec::<FoundItem>::new()),
+        nothing_happened(),
+        nothing_queued(),
+    );
+    let http = Transport::by_path(vec![
+        (curating(curators::MUSIC, "find_items"), refusing()),
+        (curated("find_items"), answered(&Vec::<FoundItem>::new())),
+    ]);
+    let context = curators::reaching(unmoved(&fake).with_http(http), &curators::ALL);
+
+    let report = trace(&context, "the slip", None, false)
+        .await
+        .unwrap_or_default();
+
+    assert!(!report.matched);
+    assert_eq!(report.untraced, ["Lidarr"]);
+    assert_ne!(report.stall.as_deref(), Stage::NotMonitored.stall());
+    assert_eq!(report.findings.len(), 1, "{report:?}");
+}
+
+#[tokio::test]
+async fn an_item_matched_beyond_an_unreadable_service_still_names_that_service() {
+    let fake = Fake::curator(monitored(), nothing_happened(), nothing_queued());
+    let http = Transport::by_path(vec![
+        (curating(curators::MUSIC, "find_items"), refusing()),
+        (curated("find_items"), monitored()),
+        (curated("item_history"), nothing_happened()),
+        (curated("item_queue"), nothing_queued()),
+        (curated("item_parts"), answered(&Vec::<ItemPart>::new())),
+        (curated("wanting"), answered(&false)),
+    ]);
+    let context = curators::reaching(unmoved(&fake).with_http(http), &curators::ALL);
+
+    let report = trace(&context, "expanse", None, false)
+        .await
+        .unwrap_or_default();
+
+    assert!(report.matched, "{report:?}");
+    assert_eq!(report.untraced, ["Lidarr"]);
+    assert!(report
+        .findings
+        .iter()
+        .any(|finding| finding.starts_with("could not be traced through Lidarr")));
+}
+
+#[tokio::test]
+async fn a_term_no_service_holds_where_every_one_was_read_is_nobody_asking() {
+    let report = trace(
+        &ctx(
+            answered(&Vec::<FoundItem>::new()),
+            nothing_happened(),
+            nothing_queued(),
+        ),
+        "nothing here",
+        None,
+        false,
+    )
+    .await
+    .unwrap_or_default();
+    assert!(report.untraced.is_empty());
+    assert!(report.findings.is_empty());
+    assert_eq!(report.stall.as_deref(), Stage::NotMonitored.stall());
+}
+
+#[tokio::test]
+async fn an_item_a_curator_answered_by_an_integer_is_asked_after_by_that_integer() {
+    let fake = Fake::curator(
+        answered(&serde_json::json!([
+            { "id": 1, "title": "The Expanse", "year": null, "monitored": true }
+        ])),
+        nothing_happened(),
+        nothing_queued(),
+    );
+    let http = fake.transport();
+    let context = curators::reaching(unmoved(&fake).with_http(Arc::clone(&http)), &curators::ALL);
+
+    let report = trace(&context, "expanse", None, false)
+        .await
+        .unwrap_or_default();
+
+    assert!(report.matched, "{report:?}");
+    let ids: Vec<serde_json::Value> = http
+        .requests()
+        .iter()
+        .filter(|sent| {
+            ["item_history", "item_queue", "item_parts"]
+                .iter()
+                .any(|operation| sent.url.contains(curated(operation)))
+        })
+        .filter_map(|sent| {
+            let posted: serde_json::Value = serde_json::from_str(sent.body.as_deref()?).ok()?;
+            posted.get("id").cloned()
+        })
+        .collect();
+    assert_eq!(ids, [serde_json::json!(1); 3]);
 }
 
 #[tokio::test]

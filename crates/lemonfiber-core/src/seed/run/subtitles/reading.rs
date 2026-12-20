@@ -117,7 +117,7 @@ async fn acted(
         SubtitlesAction::Show | SubtitlesAction::Languages => Ok(Vec::new()),
         SubtitlesAction::Fetch { item } => match read(finder, watching, profile).await.standing {
             Standing::Proving | Standing::Degraded(_) => {
-                super::fetching::fetched_now(ctx, finder, watching, item, profile).await
+                super::fetching::fetched_now(ctx, fillers, finder, watching, item, profile).await
             }
             _ => Ok(Vec::new()),
         },
@@ -338,8 +338,8 @@ fn proved_state(ctx: &Ctx, missing: Option<&[MissingSubtitles]>) -> SubtitlesSta
 /// What the proof runs against: the item of the last test fetch, where one was picked.
 fn against(kept: Option<&Proved>) -> String {
     let item = kept.and_then(|kept| match &kept.came_to {
-        TestFetch::Placed { item } => Some(*item),
-        TestFetch::Unplaced { item, .. } => *item,
+        TestFetch::Placed { item } => Some(item.clone()),
+        TestFetch::Unplaced { item, .. } => item.clone(),
     });
     item.map_or_else(|| AGAINST.to_owned(), tested_item)
 }

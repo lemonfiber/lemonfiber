@@ -687,7 +687,7 @@ fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
         Some(fetching(Some(
             lemonfiber_core::ports::service::SubtitledItem {
                 which: lemonfiber_core::ports::media::Kind::Movies,
-                id: 7,
+                id: lemonfiber_ports::service::CuratorId::from(7),
                 episode: None,
             }
         )))

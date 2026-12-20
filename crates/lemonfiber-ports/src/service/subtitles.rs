@@ -148,7 +148,6 @@ pub struct ChosenProviders {
 #[derive(
     Debug,
     Clone,
-    Copy,
     PartialEq,
     Eq,
     PartialOrd,
@@ -161,8 +160,9 @@ pub struct ChosenProviders {
 pub struct SubtitledItem {
     /// The kind of video it is filed as.
     pub which: Kind,
-    /// The curator's own id for it.
-    pub id: i64,
+    /// The curator's own id for it, as text from minor 3.
+    #[schemars(with = "crate::service::TextFrom<{ crate::service::SUBTITLE_TEXT_IDS }>")]
+    pub id: crate::service::CuratorId,
     /// The one episode of it meant, from minor 2; none for the whole title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<2>)]

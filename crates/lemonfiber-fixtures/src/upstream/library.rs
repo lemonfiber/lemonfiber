@@ -5,7 +5,7 @@ use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::stage::Stage;
 use lemonfiber_ports::service::{
     AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Clearing, ClientProbe,
-    CuratedFile, CuratedSeason, CuratedTitle, CustomFormat, CustomFormats, CutoffUnmet,
+    CuratedFile, CuratedSeason, CuratedTitle, CuratorId, CustomFormat, CustomFormats, CutoffUnmet,
     DeletedFile, Deletion, DownloadClient, DownloadState, DownloadedEpisode, Downloading, Failure,
     FormatScore, FoundItem, Fulfilling, Grabbed, Identity, Importing, ItemPart, Maintenance,
     Matched, MusicQuality, Pipeline, QualityProfile, QualityReleases, Queue, QueueItem, Queues,
@@ -187,7 +187,7 @@ impl Catalogue for Upstream {
     ) -> Result<Added, Failure> {
         self.tell(format!("add {kind:?} {entry:?} {plan:?}"));
         Ok(Added {
-            id: entry.reference,
+            id: CuratorId::from(entry.reference),
             title: entry.title.clone(),
         })
     }
@@ -232,21 +232,26 @@ impl MusicQuality for Upstream {
 
 #[async_trait]
 impl Clearing for Upstream {
-    async fn files(&self, kind: Kind, id: i64) -> Result<Vec<CuratedFile>, Failure> {
+    async fn files(&self, kind: Kind, id: &CuratorId) -> Result<Vec<CuratedFile>, Failure> {
         self.tell(format!("files {} {id}", kind.media_type()));
         Ok(Vec::new())
     }
     async fn delete_files(
         &self,
         kind: Kind,
-        id: i64,
-        files: &[i64],
+        id: &CuratorId,
+        files: &[CuratorId],
     ) -> Result<Vec<DeletedFile>, Failure> {
-        self.tell(format!("delete {} {id} {files:?}", kind.media_type()));
+        let named: Vec<String> = files.iter().map(ToString::to_string).collect();
+        self.tell(format!(
+            "delete {} {id} [{}]",
+            kind.media_type(),
+            named.join(", ")
+        ));
         Ok(files
             .iter()
             .map(|file| DeletedFile {
-                id: *file,
+                id: file.clone(),
                 came_to: Deletion::Deleted,
             })
             .collect())
@@ -263,18 +268,22 @@ impl Pipeline for Upstream {
         self.tell(format!("find {kind:?} {term}"));
         Ok(Vec::new())
     }
-    async fn item_history(&self, kind: TitleKind, id: i64) -> Result<Vec<TraceEvent>, Failure> {
+    async fn item_history(
+        &self,
+        kind: TitleKind,
+        id: &CuratorId,
+    ) -> Result<Vec<TraceEvent>, Failure> {
         self.tell(format!("history {kind:?} {id}"));
         Ok(Vec::new())
     }
-    async fn item_queue(&self, kind: TitleKind, id: i64) -> Result<Vec<QueueItem>, Failure> {
+    async fn item_queue(&self, kind: TitleKind, id: &CuratorId) -> Result<Vec<QueueItem>, Failure> {
         self.tell(format!("queued {kind:?} {id}"));
         Ok(Vec::new())
     }
     async fn item_parts(
         &self,
         kind: TitleKind,
-        id: i64,
+        id: &CuratorId,
         season: Option<u32>,
     ) -> Result<Vec<ItemPart>, Failure> {
         self.tell(format!("parts {kind:?} {id} {season:?}"));
@@ -296,8 +305,8 @@ fn stuck_items(fake: &Upstream, kind: TitleKind) -> Result<Vec<StuckItem>, Failu
     Ok(vec![StuckItem {
         title: "The Office".to_owned(),
         stage: Stage::Downloading,
-        queued: Some(41),
-        title_id: Some(9),
+        queued: Some(CuratorId::from(41)),
+        title_id: Some(CuratorId::from(9)),
         release: Some(FINGERPRINT.to_owned()),
     }])
 }
@@ -306,7 +315,7 @@ fn stuck_items(fake: &Upstream, kind: TitleKind) -> Result<Vec<StuckItem>, Failu
 fn held(reference: i64, id: Option<i64>) -> CuratedTitle {
     CuratedTitle {
         reference,
-        id,
+        id: id.map(CuratorId::from),
         title: "The Office".to_owned(),
         year: Some(2005),
         monitored: true,
@@ -334,7 +343,11 @@ impl Fulfilling for Upstream {
         self.tell(format!("titles {kind:?}"));
         Ok(vec![held(73244, Some(9))])
     }
-    async fn held_title(&self, kind: Kind, id: i64) -> Result<Option<CuratedTitle>, Failure> {
+    async fn held_title(
+        &self,
+        kind: Kind,
+        id: &CuratorId,
+    ) -> Result<Option<CuratedTitle>, Failure> {
         self.tell(format!("held {kind:?} {id}"));
         Ok(None)
     }
@@ -342,34 +355,44 @@ impl Fulfilling for Upstream {
         self.tell(format!("request {kind:?} {}", json(request)));
         Ok(held(request.reference, Some(9)))
     }
-    async fn search(&self, kind: TitleKind, id: i64) -> Result<(), Failure> {
+    async fn search(&self, kind: TitleKind, id: &CuratorId) -> Result<(), Failure> {
         self.tell(format!("search {kind:?} {id}"));
         Ok(())
     }
-    async fn remove(&self, kind: Kind, id: i64) -> Result<(), Failure> {
+    async fn remove(&self, kind: Kind, id: &CuratorId) -> Result<(), Failure> {
         self.tell(format!("remove {kind:?} {id}"));
         Err(Failure::Refused {
             service: SERVICE.to_owned(),
             detail: "it holds no title 0".to_owned(),
         })
     }
-    async fn unqueue(&self, kind: TitleKind, id: i64, blocklist: bool) -> Result<String, Failure> {
+    async fn unqueue(
+        &self,
+        kind: TitleKind,
+        id: &CuratorId,
+        blocklist: bool,
+    ) -> Result<String, Failure> {
         unqueue(self, kind, id, blocklist)
     }
-    async fn grab(&self, kind: TitleKind, id: i64, release: &str) -> Result<Grabbed, Failure> {
+    async fn grab(
+        &self,
+        kind: TitleKind,
+        id: &CuratorId,
+        release: &str,
+    ) -> Result<Grabbed, Failure> {
         Ok(grab(self, kind, id, release))
     }
     async fn downloading(&self, kind: TitleKind) -> Result<Vec<Downloading>, Failure> {
         self.tell(format!("downloading {kind:?}"));
         Ok(vec![Downloading {
-            title_id: 9,
+            title_id: CuratorId::from(9),
             release: "The.Office.S01E02".to_owned(),
             bytes: 1000,
             left: 250,
             expected: Some(1_800_000_000),
             state: DownloadState::Downloading,
             download_id: Some("SABnzbd_nzo_1".to_owned()),
-            queued: Some(4),
+            queued: Some(CuratorId::from(4)),
             episode: Some(DownloadedEpisode {
                 season: 1,
                 number: 2,
@@ -380,9 +403,14 @@ impl Fulfilling for Upstream {
 }
 
 /// How `Upstream` answers `unqueue`.
-fn unqueue(fake: &Upstream, kind: TitleKind, id: i64, blocklist: bool) -> Result<String, Failure> {
+fn unqueue(
+    fake: &Upstream,
+    kind: TitleKind,
+    id: &CuratorId,
+    blocklist: bool,
+) -> Result<String, Failure> {
     fake.tell(format!("unqueue {kind:?} {id} {blocklist}"));
-    if id == 0 {
+    if id.as_str() == "0" {
         return Err(Failure::Refused {
             service: SERVICE.to_owned(),
             detail: "it holds no queue entry 0".to_owned(),
@@ -392,7 +420,7 @@ fn unqueue(fake: &Upstream, kind: TitleKind, id: i64, blocklist: bool) -> Result
 }
 
 /// How `Upstream` answers `grab`.
-fn grab(fake: &Upstream, kind: TitleKind, id: i64, release: &str) -> Grabbed {
+fn grab(fake: &Upstream, kind: TitleKind, id: &CuratorId, release: &str) -> Grabbed {
     fake.tell(format!("grab {kind:?} {id} {release}"));
     if release == FINGERPRINT {
         Grabbed::Grabbed

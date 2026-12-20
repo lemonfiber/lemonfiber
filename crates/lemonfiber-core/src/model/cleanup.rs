@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::Proof;
 use crate::instant::Instant;
 use crate::ports::media::Kind;
-use crate::ports::service::EpisodeNumbers;
+use crate::ports::service::{CuratorId, EpisodeNumbers};
 
 /// Where library cleanup stands, and what a cleanup command did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -81,7 +81,7 @@ pub struct CleanupTitle {
     /// The kind of media it is.
     pub kind: Kind,
     /// The curator's id for it.
-    pub id: i64,
+    pub id: CuratorId,
     /// What it is called, as the curator holds it.
     pub title: String,
     /// Each candidate of it, one file each.
@@ -107,7 +107,7 @@ pub struct CleanupCandidate {
 #[serde(deny_unknown_fields)]
 pub struct CleanupFile {
     /// The curator's id for it.
-    pub id: i64,
+    pub id: CuratorId,
     /// Where it is, as the curator holds it.
     pub path: String,
     /// How large it is, in bytes.

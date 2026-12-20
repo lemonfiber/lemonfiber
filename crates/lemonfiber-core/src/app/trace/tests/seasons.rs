@@ -5,7 +5,7 @@ use super::*;
 /// The same, recorded against one part — an episode's own history event.
 fn part_event(outcome: Outcome, part: i64) -> TraceEvent {
     TraceEvent {
-        part: Some(part),
+        part: Some(CuratorId::from(part)),
         ..event(outcome)
     }
 }
@@ -45,7 +45,7 @@ fn an_episode_the_queue_is_downloading_is_not_a_stalled_grab() {
     let mut fragments = frags(
         vec![part_event(Outcome::Grabbed, 12)],
         vec![QueueItem {
-            part: Some(12),
+            part: Some(CuratorId::from(12)),
             stage: Stage::Downloading,
             stuck: false,
         }],

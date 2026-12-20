@@ -369,7 +369,7 @@ pub(super) fn a_subtitle_finder() -> lemonfiber_core::model::SubtitlesReport {
     };
     let item = SubtitledItem {
         which: Kind::Tv,
-        id: 7,
+        id: lemonfiber_ports::service::CuratorId::from(7),
         episode: None,
     };
     SubtitlesReport {
