@@ -9,8 +9,10 @@
 //! their own.
 
 use crate::config::{
-    env::EnvFile, BESIDE_KEY, DATA_ROOT_KEY, OVERLAY_KEY, PGID_KEY, PUID_KEY, SETTINGS, ZONE_KEY,
+    env::EnvFile, Protocols, BESIDE_KEY, DATA_ROOT_KEY, INDEXER_PROTOCOL_KEY, OVERLAY_KEY,
+    PGID_KEY, PUID_KEY, SETTINGS, ZONE_KEY,
 };
+use crate::ports::service::IndexerProtocol;
 use crate::stack::Source;
 
 use super::Ctx;
@@ -36,6 +38,7 @@ pub(super) async fn refusal(ctx: &Ctx, held: &EnvFile, key: &str, value: &str) -
         PUID_KEY | PGID_KEY => identity(key, value),
         ZONE_KEY => crate::zone::Zone::read(value).err(),
         BESIDE_KEY => beside(value),
+        INDEXER_PROTOCOL_KEY => indexer_protocol(held, value),
         _ => crate::config::resending::refusal(key, value)
             .or_else(|| crate::config::healing::refusal(key, value))
             .or_else(|| crate::config::polling::refusal(key, value)),
@@ -110,6 +113,28 @@ fn beside(value: &str) -> Option<String> {
              service:from=to, separated by commas"
         )
     })
+}
+
+/// Why `value` will not do as the protocol the operator's indexer serves: it names
+/// neither, or the stack downloads over one protocol alone and it names the other.
+fn indexer_protocol(held: &EnvFile, value: &str) -> Option<String> {
+    let Some(named) = IndexerProtocol::named(value) else {
+        return Some(format!(
+            "{INDEXER_PROTOCOL_KEY} is torrent or usenet, and {value:?} is neither"
+        ));
+    };
+    Protocols::from_env(held)
+        .indexer_protocol(None)
+        .filter(|only| *only != named)
+        .map(|only| {
+            format!(
+                "this stack downloads over {} alone, so its indexer is a {} one and \
+                 {INDEXER_PROTOCOL_KEY} cannot name {}",
+                only.as_str(),
+                only.as_str(),
+                named.as_str()
+            )
+        })
 }
 
 #[cfg(test)]

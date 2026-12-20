@@ -57,8 +57,8 @@
         1
       ],
       "openapi": "indexer.search/v1/openapi.json",
-      "operations": 11,
-      "sha256": "38c6ae7ea999c86ad65e93dbc31f6e7496f9a28528bbe8d74989334b80897e00"
+      "operations": 12,
+      "sha256": "190fe8291b43b5b38b859ecccfbc1001ca905e00902f456a6a1a80f51ea791f4"
     },
     {
       "capability": "indexer.pull",

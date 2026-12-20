@@ -120,6 +120,9 @@
     "/lemonfiber/indexer.search/v1/rekey_application": {
       "$ref": "operations/rekey_application.json"
     },
+    "/lemonfiber/indexer.search/v1/remove_indexer": {
+      "$ref": "operations/remove_indexer.json"
+    },
     "/lemonfiber/indexer.search/v1/test_application": {
       "$ref": "operations/test_application.json"
     }

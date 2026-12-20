@@ -5392,6 +5392,10 @@
             "type": "string"
           },
           {
+            "const": "INDEXER_PROTOCOL",
+            "type": "string"
+          },
+          {
             "const": "USENET_HOST",
             "type": "string"
           },
@@ -9084,6 +9088,21 @@
           "credential"
         ],
         "type": "object"
+      },
+      "IndexerProtocol": {
+        "description": "The protocol an indexer's releases are fetched over, which decides what the indexer\nsearch holds it as.",
+        "oneOf": [
+          {
+            "const": "torrent",
+            "description": "Fetched as torrents: held as a Torznab indexer.",
+            "type": "string"
+          },
+          {
+            "const": "usenet",
+            "description": "Fetched from Usenet: held as a Newznab indexer.",
+            "type": "string"
+          }
+        ]
       },
       "Installed": {
         "description": "How this copy of lemonfiber got onto the machine.\n\nNothing known is the default. Every other answer is a claim about somebody's\nmachine, and a value that arrived by nobody filling it in has established none of\nthem.",
@@ -28762,6 +28781,11 @@
             "type": "string"
           },
           {
+            "const": "indexer-protocol",
+            "description": "Whether the indexer serves Usenet or torrents. Asked only where both were chosen\nand an indexer was given, since a stack downloading over one alone has its\nanswer already.",
+            "type": "string"
+          },
+          {
             "const": "provider",
             "description": "The Usenet provider login, tested over NNTP. Asked only where Usenet was\nchosen.",
             "type": "string"
@@ -29179,6 +29203,19 @@
             },
             "required": [
               "credentials"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether the indexer serves Usenet or torrents.",
+            "properties": {
+              "indexer-protocol": {
+                "$ref": "#/components/schemas/IndexerProtocol"
+              }
+            },
+            "required": [
+              "indexer-protocol"
             ],
             "type": "object"
           },

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The protocol an indexer's releases are fetched over, which decides what the indexer\nsearch holds it as.",
+  "oneOf": [
+    {
+      "description": "Fetched as torrents: held as a Torznab indexer.",
+      "type": "string",
+      "const": "torrent"
+    },
+    {
+      "description": "Fetched from Usenet: held as a Newznab indexer.",
+      "type": "string",
+      "const": "usenet"
+    }
+  ]
+}

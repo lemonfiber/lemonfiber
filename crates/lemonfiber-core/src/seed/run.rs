@@ -69,7 +69,7 @@ mod restarting;
 mod routing_out;
 mod securing;
 mod solvers;
-mod sourcing;
+pub(crate) mod sourcing;
 mod withholding;
 
 use applications::{seed_applications, skipped};
