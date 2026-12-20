@@ -145,6 +145,18 @@ pub struct Project {
     pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
 }
 
+impl Project {
+    /// The id of the egress written beside each of `services` declaring egress.
+    #[must_use]
+    pub fn egresses_of(&self, services: &[String]) -> Vec<String> {
+        services
+            .iter()
+            .filter(|service| self.routes_out.contains_key(*service))
+            .map(|service| crate::egress::of(service))
+            .collect()
+    }
+}
+
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
 /// settles them.
 #[must_use]

@@ -74,14 +74,10 @@ pub(crate) async fn started(
     stack: &Path,
     (stamp, displaced): (Instant, &[String]),
 ) -> Result<(), Box<Problem>> {
-    let services: Vec<String> = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .collect();
-    let start = Action::Start(services.clone());
-    let command = invocation(ctx, installed, stack, &start);
-    let answered = match readied(ctx, (installed, stack), (&start, &services), displaced).await {
+    let addressed = Addressed::of(ctx, installed);
+    let start = Action::Start(addressed.services.clone());
+    let command = invocation(ctx, &addressed, stack, &start);
+    let answered = match readied(ctx, (&addressed, stack), &start, displaced).await {
         Ok(()) => match pulled(ctx, &command).await {
             Ok(output) if output.succeeded() => return Ok(()),
             Ok(refused) => Ok(refused),
@@ -112,16 +108,12 @@ pub(crate) async fn started(
 /// the only thing worse than it not starting is a reversal that took its files away
 /// again for not starting.
 pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option<String> {
-    let services: Vec<String> = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .collect();
-    let start = Action::Start(services.clone());
-    if let Err(refused) = readied(ctx, (installed, stack), (&start, &services), &[]).await {
+    let addressed = Addressed::of(ctx, installed);
+    let start = Action::Start(addressed.services.clone());
+    if let Err(refused) = readied(ctx, (&addressed, stack), &start, &[]).await {
         return Some(refused.summary);
     }
-    match pulled(ctx, &invocation(ctx, installed, stack, &start)).await {
+    match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
         Ok(output) if output.succeeded() => None,
         Ok(refused) => Some(format!(
             "the container engine refused to start it: {}",
@@ -145,9 +137,9 @@ async fn pulled(
         .await
 }
 
-/// Let go of what `start` of `installed`'s `services` addresses, bring every container of
-/// the project onto its service's networks, and take away first each one the start creates
-/// again, those of `displaced` among them.
+/// Let go of what `start` of `addressed` addresses, bring every container of the project
+/// onto its service's networks, and take away first each one the start creates again,
+/// those of `displaced` among them.
 ///
 /// # Errors
 ///
@@ -155,13 +147,13 @@ async fn pulled(
 /// could not be taken away.
 async fn readied(
     ctx: &Ctx,
-    (installed, stack): (&Installed, &Path),
-    (start, services): (&Action, &[String]),
+    (addressed, stack): (&Addressed, &Path),
+    start: &Action,
     displaced: &[String],
 ) -> Result<(), Box<Problem>> {
-    crate::app::engine::before(ctx, start, services)?;
-    crate::app::project::renewed(ctx, services, displaced, |gone| {
-        invocation(ctx, installed, stack, &Action::Remove(gone))
+    crate::app::engine::before(ctx, start, &addressed.services)?;
+    crate::app::project::renewed(ctx, &addressed.services, displaced, |gone| {
+        invocation(ctx, addressed, stack, &Action::Remove(gone))
     })
     .await
 }
@@ -172,31 +164,54 @@ async fn readied(
 /// already being put back, and a reversal that stopped at its first difficulty would
 /// leave more behind than one that carried on and said what it could not do.
 pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> bool {
-    let services: Vec<String> = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .collect();
-    let command = invocation(ctx, installed, stack, &Action::Remove(services));
+    let addressed = Addressed::of(ctx, installed);
+    let command = invocation(
+        ctx,
+        &addressed,
+        stack,
+        &Action::Remove(addressed.services.clone()),
+    );
     matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
 }
 
-/// The Compose invocation for this plugin's own services.
+/// What an action on a plugin's containers addresses: its own services and the egress
+/// written beside each declaring one, under its own profile and those of the services
+/// they run inside.
+struct Addressed {
+    /// Its services, then the egress written beside each declaring one.
+    services: Vec<String>,
+    /// Its own profile and those of the services its services run inside.
+    profiles: BTreeSet<String>,
+}
+
+impl Addressed {
+    /// What an action on `installed`'s containers addresses on this machine.
+    fn of(ctx: &Ctx, installed: &Installed) -> Self {
+        let alongside = super::super::project::alongside(ctx, installed);
+        Self {
+            services: installed
+                .services
+                .iter()
+                .map(|placed| placed.service.clone())
+                .chain(alongside.egresses)
+                .collect(),
+            profiles: std::iter::once(crate::plugin::profile_of(installed))
+                .chain(alongside.profiles)
+                .collect(),
+        }
+    }
+}
+
+/// The Compose invocation for what `addressed` names.
 ///
 /// One builder for the starting and the taking back, because the two differ in the
 /// verb and in nothing else — and an invocation built twice is an invocation that can
 /// name a different project on the way out than it did on the way in.
-fn invocation(ctx: &Ctx, installed: &Installed, stack: &Path, action: &Action) -> Vec<String> {
+fn invocation(ctx: &Ctx, addressed: &Addressed, stack: &Path, action: &Action) -> Vec<String> {
     let plan = Plan {
         forms: Vec::new(),
-        profiles: std::iter::once(crate::plugin::profile_of(installed))
-            .chain(super::super::project::hosting_with(ctx, installed))
-            .collect(),
-        services: installed
-            .services
-            .iter()
-            .map(|placed| placed.service.clone())
-            .collect(),
+        profiles: addressed.profiles.clone(),
+        services: addressed.services.clone(),
         dropped: Vec::new(),
         filtered: Vec::new(),
         footprint: crate::stack::closure::Footprint::default(),

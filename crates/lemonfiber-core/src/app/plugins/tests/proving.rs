@@ -695,3 +695,47 @@ async fn a_service_is_installed_and_started_under_either_posture_and_never_refus
         assert!(runner.ran("up"), "{posture}: its service was started");
     }
 }
+
+/// An installed plugin's service declaring egress is started with the egress written beside
+/// it, and taken back off the machine with it.
+#[tokio::test]
+async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress() {
+    use lemonfiber_manifest::container::egressed::{Egress, Host};
+    let mut lookup = crate::test_support::a_placed("lookup", &[], Some(5055));
+    lookup.fields.egress = Some(Egress {
+        hosts: vec![Host {
+            host: "api.themoviedb.org".to_owned(),
+            read_from: vec!["server/index.ts:186".to_owned()],
+        }],
+        opens: Vec::new(),
+        read_at: None,
+    });
+    let installed = crate::test_support::an_installed("looking", vec![lookup]);
+    let runner = crate::test_support::egress::ran();
+    let ctx = crate::test_support::egress::recorded(
+        "proving-egressed",
+        installed.clone(),
+        "lookup",
+        Fake::silent(),
+        runner.clone(),
+        false,
+    );
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    let _ = std::fs::write(directory.join(crate::fence::HELD), "192.168.1.20\n");
+
+    assert_eq!(
+        super::super::proving::up(&ctx, &installed, &directory).await,
+        None
+    );
+    assert!(super::super::proving::removed(&ctx, &installed, &directory).await);
+
+    let named = |verb: &str| {
+        runner.seen().iter().any(|argv| {
+            [verb, "lookup", "lookup-egress"]
+                .iter()
+                .all(|word| argv.iter().any(|said| said == word))
+        })
+    };
+    assert!(named("up"), "{:?}", runner.seen());
+    assert!(named("rm"), "{:?}", runner.seen());
+}

@@ -191,10 +191,21 @@ pub(crate) fn hosting(
     crate::project::hosting(manifest, installed, &project.topology, services)
 }
 
-/// The profiles of the services `installed`'s services run inside, beside everything
-/// else installed here: what starting or removing them has to activate as well as their
-/// own. None where the stack or the register cannot be read.
-pub(crate) fn hosting_with(ctx: &Ctx, installed: &Installed) -> BTreeSet<String> {
+/// What starting or removing `installed`'s services addresses beside them, with everything
+/// else installed here.
+#[derive(Debug, Default)]
+pub(crate) struct Alongside {
+    /// The profiles of the services they run inside, which have to be active as well as
+    /// their own.
+    pub(crate) profiles: BTreeSet<String>,
+    /// The egress written beside each of them declaring egress, by its id.
+    pub(crate) egresses: Vec<String>,
+}
+
+/// What starting or removing `installed`'s services addresses beside them, as the project
+/// this machine writes with `installed` among what is installed here. Nothing where the
+/// stack or the register cannot be read.
+pub(crate) fn alongside(ctx: &Ctx, installed: &Installed) -> Alongside {
     let services: Vec<String> = installed
         .services
         .iter()
@@ -206,13 +217,11 @@ pub(crate) fn hosting_with(ctx: &Ctx, installed: &Installed) -> BTreeSet<String>
         .zip(super::plugins::read(ctx).ok())
         .map(|(manifest, register)| {
             let beside = super::plugins::beside(&register, installed);
-            let topology = crate::project::topology(
-                &manifest,
-                &beside,
-                &super::targets::chosen_fillers(ctx),
-                pinned(ctx).is_some(),
-            );
-            crate::project::hosting(&manifest, &beside, &topology, &services)
+            let project = current(ctx, &manifest, &beside);
+            Alongside {
+                profiles: hosting(&manifest, &beside, &project, &services),
+                egresses: project.egresses_of(&services),
+            }
         })
         .unwrap_or_default()
 }
