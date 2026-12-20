@@ -44,7 +44,7 @@ fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
             titles: vec![CleanupTitle {
                 curator: "sonarr".to_owned(),
                 kind: Kind::Tv,
-                id: 7,
+                id: lemonfiber_core::ports::service::CuratorId::from(7),
                 title: "Night Shift".to_owned(),
                 candidates: vec![CleanupCandidate {
                     episodes: vec![
@@ -58,7 +58,7 @@ fn a_cleanup() -> lemonfiber_core::model::CleanupReport {
                         },
                     ],
                     file: CleanupFile {
-                        id: 41,
+                        id: lemonfiber_core::ports::service::CuratorId::from(41),
                         path: "/data/media/tv/Night Shift/Season 01/Night Shift - S01E01-E02.mkv"
                             .to_owned(),
                         size: 2_400_000_000,
@@ -395,7 +395,7 @@ pub(super) fn a_subtitle_finder() -> lemonfiber_core::model::SubtitlesReport {
             },
         ],
         missing: vec![MissingSubtitles {
-            item,
+            item: item.clone(),
             languages: vec!["en".to_owned()],
         }],
         proof: Proof {

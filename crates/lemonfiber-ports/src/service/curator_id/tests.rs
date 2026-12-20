@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use super::{CuratorId, TEXT_IDS};
 
-/// An album's id as DroppedNeedle names it.
+/// An album's id as `DroppedNeedle` names it.
 const ALBUM: &str = "5f0c3b8e-7a51-4d1e-9a52-0c3f1b2d6e7a";
 
 #[test]

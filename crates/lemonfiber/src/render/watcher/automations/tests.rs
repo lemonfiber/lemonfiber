@@ -424,7 +424,7 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
     let candidate = |path: &str, episodes: Vec<EpisodeNumbers>| CleanupCandidate {
         episodes,
         file: CleanupFile {
-            id: 1,
+            id: lemonfiber_core::ports::service::CuratorId::from(1),
             path: path.to_owned(),
             size: 2_048,
         },
@@ -460,14 +460,14 @@ fn cleaning(state: lemonfiber_core::model::CleanupState) -> lemonfiber_core::mod
                 CleanupTitle {
                     curator: "radarr".to_owned(),
                     kind: Kind::Movies,
-                    id: 7,
+                    id: lemonfiber_core::ports::service::CuratorId::from(7),
                     title: "Sintel".to_owned(),
                     candidates: vec![candidate("/data/media/Sintel.mkv", Vec::new())],
                 },
                 CleanupTitle {
                     curator: "sonarr".to_owned(),
                     kind: Kind::Tv,
-                    id: 8,
+                    id: lemonfiber_core::ports::service::CuratorId::from(8),
                     title: "Night Shift".to_owned(),
                     candidates: vec![candidate(
                         "/data/media/Night Shift - S01E01-E02.mkv",
