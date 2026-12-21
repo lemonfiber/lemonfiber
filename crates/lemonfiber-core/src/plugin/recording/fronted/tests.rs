@@ -794,6 +794,7 @@ mod identity;
 mod internal;
 mod media_types;
 mod outside;
+mod recorded_files;
 mod rehearsing;
 mod scheduled;
 mod sharing;

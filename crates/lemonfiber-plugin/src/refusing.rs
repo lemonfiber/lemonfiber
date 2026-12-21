@@ -48,6 +48,7 @@ pub(crate) mod program;
 mod reaching;
 mod readable;
 mod recipes;
+mod recorded;
 mod rehearsing;
 mod replacing;
 mod shaping;
@@ -217,6 +218,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         fronting::outside(service, found);
         standing_in::stood(manifest, service, found);
         standing_in::told(manifest, service, found);
+        recorded::laid(service, found);
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
         egress::declared(manifest, service, found);

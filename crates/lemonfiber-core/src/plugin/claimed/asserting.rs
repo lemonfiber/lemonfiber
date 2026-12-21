@@ -433,7 +433,7 @@ pub(in crate::plugin) fn pinned_to(
 }
 
 /// The first place `asked` says varies at which `response`, the recording `named`, holds
-/// no string its shape matches whole.
+/// no string or number its shape matches whole.
 fn unvaried(
     named: &str,
     asked: &lemonfiber_plugin::Request,
@@ -444,8 +444,8 @@ fn unvaried(
         (!lemonfiber_plugin::varying::held(shape, at)).then(|| lemonfiber_plugin::Violation {
             location: named.to_owned(),
             message: format!(
-                "holds no string at {place} the shape {shape} matches whole, and a place a \
-                 request says varies is one its recording holds a value of that shape at"
+                "holds no string or number at {place} the shape {shape} matches whole, and a \
+                 place a request says varies is one its recording holds a value of that shape at"
             ),
         })
     })
