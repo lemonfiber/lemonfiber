@@ -9,6 +9,10 @@ authors.workspace = true
 license-file = "../../LICENSE"
 publish = false
 
+[features]
+# What an adapter's own tests ask of the kit it serves through.
+testing = ["dep:tower"]
+
 [dependencies]
 lemonfiber-contract = { workspace = true }
 lemonfiber-error = { workspace = true }
@@ -24,7 +28,8 @@ rustix = { workspace = true }
 rustls = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }
+tower = { workspace = true, optional = true, features = ["util"] }
 webpki-roots = { workspace = true }
 
 [dev-dependencies]
