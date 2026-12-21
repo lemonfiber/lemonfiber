@@ -191,10 +191,9 @@ fn an_account_without_a_file_to_read_is_refused_by_name() {
     for dir in [missing, unreadable] {
         let refused = UpstreamAccount::in_directory(&dir).account();
         assert!(
-            refused
-                .as_ref()
-                .is_err_and(|why| why.starts_with("upstream.json could not be read")),
-            "{refused:?}"
+            refused.is_err_and(|why| why.starts_with("upstream.json could not be read")),
+            "{} is refused as unreadable",
+            dir.display()
         );
     }
 }
