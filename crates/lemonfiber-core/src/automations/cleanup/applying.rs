@@ -8,7 +8,7 @@ use crate::journal::{Change, Kind};
 use crate::model::{
     Cleaned, CleanedFile, CleanupApplied, CleanupCandidate, CleanupPlan, CleanupTitle,
 };
-use crate::ports::service::{DeletedFile, Deletion};
+use crate::ports::service::{CuratorId, DeletedFile, Deletion};
 use crate::wiring::Fillers;
 
 /// The operation the journal names a cleanup by.
@@ -100,12 +100,12 @@ async fn removed_of(
     if journalled(ctx, plan, title).is_err() {
         return kept_all(title, UNJOURNALLED);
     }
-    let ids: Vec<i64> = title
+    let ids: Vec<CuratorId> = title
         .candidates
         .iter()
-        .map(|candidate| candidate.file.id)
+        .map(|candidate| candidate.file.id.clone())
         .collect();
-    match curator.delete_files(title.kind, title.id, &ids).await {
+    match curator.delete_files(title.kind, &title.id, &ids).await {
         Ok(deleted) => title
             .candidates
             .iter()
@@ -130,7 +130,7 @@ fn journalled(
             target: title.curator.clone(),
             kind: Kind::Cleaned {
                 kind: title.kind,
-                title: title.id,
+                title: title.id.clone(),
                 name: title.title.clone(),
                 episodes: candidate.episodes.clone(),
                 path: candidate.file.path.clone(),

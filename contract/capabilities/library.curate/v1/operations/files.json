@@ -6,6 +6,20 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "CuratorId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-lemonfiber-since": 11
+                  },
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                ],
+                "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+              },
               "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
@@ -27,9 +41,8 @@
             "description": "What the operation is asked with.",
             "properties": {
               "id": {
-                "description": "The port's `id`.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/$defs/CuratorId",
+                "description": "The port's `id`."
               },
               "kind": {
                 "$ref": "#/$defs/MediaKind",
@@ -65,9 +78,8 @@
                       "type": "array"
                     },
                     "id": {
-                      "description": "The curator's id for the file.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The curator's id for the file."
                     },
                     "path": {
                       "description": "Where it is, as the curator holds it.",
@@ -87,6 +99,20 @@
                     "size"
                   ],
                   "type": "object"
+                },
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
                 },
                 "EpisodeNumbers": {
                   "additionalProperties": false,

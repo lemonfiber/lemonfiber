@@ -41,7 +41,7 @@ fn subtitled(action: &str, given: &Arguments) -> Result<Option<SubtitledItem>, R
         action: action.to_owned(),
         argument: argument.to_owned(),
     };
-    match (given.media_type.as_deref(), given.item_id) {
+    match (given.media_type.as_deref(), given.item_id.clone()) {
         (None, None) => Ok(None),
         (Some(_), None) => Err(missing("item_id")),
         (None, Some(_)) => Err(missing("media_type")),

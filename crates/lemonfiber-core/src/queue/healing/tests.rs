@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::{classify, in_grace_until, orphaned, strike, Struck};
 use crate::model::Wedge;
-use crate::ports::service::{Download, DownloadState, Downloading, TransferState};
+use crate::ports::service::{CuratorId, Download, DownloadState, Downloading, TransferState};
 
 /// A week.
 const WEEK: Duration = Duration::from_secs(7 * crate::instant::DAY);
@@ -13,14 +13,14 @@ const NOW: u64 = 1_800_000_000;
 /// A curator's entry in `state`, expected at `expected`.
 fn entry(state: DownloadState, expected: Option<i64>) -> Downloading {
     Downloading {
-        title_id: 1,
+        title_id: CuratorId::from(1),
         release: "A.Film.2026".to_owned(),
         bytes: 100,
         left: 50,
         expected,
         state,
         download_id: Some("7a3f".to_owned()),
-        queued: Some(4),
+        queued: Some(CuratorId::from(4)),
         episode: None,
     }
 }

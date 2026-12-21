@@ -26,6 +26,22 @@ pub(super) struct Asked<'a> {
     pub(super) image: Option<&'a str>,
 }
 
+/// What asking `placed` `request` from inside its own network came to, held to `expect`,
+/// with the fence image this build pins.
+pub(in crate::app::plugins) async fn asked_inside(
+    ctx: &Ctx,
+    placed: &Placed,
+    (request, expect): (&lemonfiber_plugin::Request, &lemonfiber_plugin::Expect),
+    deadline: std::time::SystemTime,
+) -> Verdict {
+    let asked = Asked {
+        request,
+        expect,
+        image: lemonfiber_bundled::FENCE,
+    };
+    answering(ctx, placed, &asked, deadline).await
+}
+
 /// What asking `placed` the proof `asked` from inside its own network namespace came to,
 /// asked again while nothing answers there until `deadline`.
 pub(super) async fn answering(

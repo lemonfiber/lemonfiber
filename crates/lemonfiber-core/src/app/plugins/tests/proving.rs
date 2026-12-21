@@ -724,7 +724,7 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
     let _ = std::fs::write(directory.join(crate::fence::HELD), "192.168.1.20\n");
 
     assert_eq!(
-        super::super::proving::up(&ctx, &installed, &directory).await,
+        super::super::proving::up(&ctx, &installed, &directory, &[]).await,
         None
     );
     assert!(super::super::proving::removed(&ctx, &installed, &directory).await);
@@ -738,4 +738,51 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
     };
     assert!(named("up"), "{:?}", runner.seen());
     assert!(named("rm"), "{:?}", runner.seen());
+}
+
+/// A service held back for a value only the operator gives is not started by its install,
+/// and its proofs are not asked: the plugin is recorded with them owed.
+#[tokio::test]
+async fn a_service_held_back_is_not_started_and_its_proofs_are_owed() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = proving("owed", runner.clone(), answering(200));
+    let held = PROVING.replace(
+        "[[proof]]",
+        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+         \"0000\" }\n\n[[proof]]",
+    );
+
+    let outcome = installing(&ctx, &source("owed", &held)).await;
+    assert_eq!(verdicts(outcome), vec![None]);
+    assert!(!runner.ran("up"), "the held-back service was not started");
+    let recorded = report(reading(&ctx).await).map(|one| {
+        one.installed
+            .into_iter()
+            .map(|installed| installed.owed)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(recorded, Some(vec![vec!["answers".to_owned()]]));
+}
+
+/// A proof asked of a held-back service is owed, and whether the rest held is read
+/// without it.
+#[test]
+fn a_proof_of_a_held_back_service_is_owed_and_left_out_of_what_held() {
+    let proof = |id: &str, of: &str, came_to: Option<Verdict>| crate::plugin::Proving {
+        proof: id.to_owned(),
+        establishes: String::new(),
+        of: Some(of.to_owned()),
+        asks: String::new(),
+        why: String::new(),
+        came_to,
+    };
+    let stated = vec![
+        proof("asked", "running", Some(Verdict::Passed)),
+        proof("owed", "waiting", None),
+    ];
+    let held = vec!["waiting".to_owned()];
+    let owed = super::super::proving::owed(&stated, &held);
+    assert_eq!(owed, vec!["owed".to_owned()]);
+    assert!(super::super::proving::held_but_owed(&stated, &owed));
+    assert!(!super::super::proving::held(&stated));
 }

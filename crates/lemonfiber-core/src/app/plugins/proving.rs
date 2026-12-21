@@ -20,14 +20,20 @@
 //! container leaves something Compose will never be asked about again. So the container
 //! comes off first and the rest is somebody else's machinery.
 
+mod addressed;
 mod asking;
 mod declaring;
 mod healthy;
 mod inside;
+mod owed;
 mod restarting;
 mod waiting;
 
+pub(in crate::app::plugins) use addressed::Addressed;
 pub(super) use asking::answering;
+pub(super) use healthy::passed;
+pub(super) use inside::asked_inside;
+pub(crate) use owed::{held_back, held_but_owed, owed};
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -55,7 +61,8 @@ use super::UNPROVED;
 /// service that answers, and what an operator is waiting for is the second one.
 const POLL: Duration = Duration::from_millis(500);
 
-/// Start the plugin's own services, and nothing else of the stack.
+/// Start the plugin's own services but each of `held`, held back until the operator gives
+/// what it needs, and nothing else of the stack.
 ///
 /// A plan of its own rather than a form's: what has to come up is the profile this
 /// plugin's services were written into, the profile of any service they run inside, and
@@ -73,11 +80,16 @@ pub(crate) async fn started(
     installed: &Installed,
     stack: &Path,
     (stamp, displaced): (Instant, &[String]),
+    held: &[String],
 ) -> Result<(), Box<Problem>> {
     let addressed = Addressed::of(ctx, installed);
-    let start = Action::Start(addressed.services.clone());
+    let services = addressed.but(held);
+    if services.is_empty() {
+        return Ok(());
+    }
+    let start = Action::Start(services.clone());
     let command = invocation(ctx, &addressed, stack, &start);
-    let answered = match readied(ctx, (&addressed, stack), &start, displaced).await {
+    let answered = match readied(ctx, (&addressed, stack), (&start, &services), displaced).await {
         Ok(()) => match pulled(ctx, &command).await {
             Ok(output) if output.succeeded() => return Ok(()),
             Ok(refused) => Ok(refused),
@@ -99,7 +111,8 @@ pub(crate) async fn started(
     }))
 }
 
-/// Bring the plugin's containers up, answering with why not where they did not come.
+/// Bring the plugin's containers but each of `held` up, answering with why not where they
+/// did not come.
 ///
 /// For an update rather than an install. [`started`] puts the install back when the
 /// engine refuses, which is right for an install and wrong for an update: what an
@@ -107,10 +120,19 @@ pub(crate) async fn started(
 /// itself, beside putting the old one back — or the old version being put back, where
 /// the only thing worse than it not starting is a reversal that took its files away
 /// again for not starting.
-pub(crate) async fn up(ctx: &Ctx, installed: &Installed, stack: &Path) -> Option<String> {
+pub(crate) async fn up(
+    ctx: &Ctx,
+    installed: &Installed,
+    stack: &Path,
+    held: &[String],
+) -> Option<String> {
     let addressed = Addressed::of(ctx, installed);
-    let start = Action::Start(addressed.services.clone());
-    if let Err(refused) = readied(ctx, (&addressed, stack), &start, &[]).await {
+    let services = addressed.but(held);
+    if services.is_empty() {
+        return None;
+    }
+    let start = Action::Start(services.clone());
+    if let Err(refused) = readied(ctx, (&addressed, stack), (&start, &services), &[]).await {
         return Some(refused.summary);
     }
     match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
@@ -137,9 +159,9 @@ async fn pulled(
         .await
 }
 
-/// Let go of what `start` of `addressed` addresses, bring every container of the project
-/// onto its service's networks, and take away first each one the start creates again,
-/// those of `displaced` among them.
+/// Let go of what `start` of `services` of `addressed` addresses, bring every container of
+/// the project onto its service's networks, and take away first each one the start creates
+/// again, those of `displaced` among them.
 ///
 /// # Errors
 ///
@@ -148,11 +170,11 @@ async fn pulled(
 async fn readied(
     ctx: &Ctx,
     (addressed, stack): (&Addressed, &Path),
-    start: &Action,
+    (start, services): (&Action, &[String]),
     displaced: &[String],
 ) -> Result<(), Box<Problem>> {
-    crate::app::engine::before(ctx, start, &addressed.services)?;
-    crate::app::project::renewed(ctx, &addressed.services, displaced, |gone| {
+    crate::app::engine::before(ctx, start, services)?;
+    crate::app::project::renewed(ctx, services, displaced, |gone| {
         invocation(ctx, addressed, stack, &Action::Remove(gone))
     })
     .await
@@ -174,40 +196,17 @@ pub(crate) async fn removed(ctx: &Ctx, installed: &Installed, stack: &Path) -> b
     matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded())
 }
 
-/// What an action on a plugin's containers addresses: its own services and the egress
-/// written beside each declaring one, under its own profile and those of the services
-/// they run inside.
-struct Addressed {
-    /// Its services, then the egress written beside each declaring one.
-    services: Vec<String>,
-    /// Its own profile and those of the services its services run inside.
-    profiles: BTreeSet<String>,
-}
-
-impl Addressed {
-    /// What an action on `installed`'s containers addresses on this machine.
-    fn of(ctx: &Ctx, installed: &Installed) -> Self {
-        let alongside = super::super::project::alongside(ctx, installed);
-        Self {
-            services: installed
-                .services
-                .iter()
-                .map(|placed| placed.service.clone())
-                .chain(alongside.egresses)
-                .collect(),
-            profiles: std::iter::once(crate::plugin::profile_of(installed))
-                .chain(alongside.profiles)
-                .collect(),
-        }
-    }
-}
-
 /// The Compose invocation for what `addressed` names.
 ///
 /// One builder for the starting and the taking back, because the two differ in the
 /// verb and in nothing else — and an invocation built twice is an invocation that can
 /// name a different project on the way out than it did on the way in.
-fn invocation(ctx: &Ctx, addressed: &Addressed, stack: &Path, action: &Action) -> Vec<String> {
+pub(super) fn invocation(
+    ctx: &Ctx,
+    addressed: &Addressed,
+    stack: &Path,
+    action: &Action,
+) -> Vec<String> {
     let plan = Plan {
         forms: Vec::new(),
         profiles: addressed.profiles.clone(),
@@ -247,17 +246,18 @@ pub(crate) fn rehearsed(ctx: &Ctx, installed: &Installed, acting: bool) -> Optio
 pub(crate) async fn asked(
     ctx: &Ctx,
     manifest: &Manifest,
-    installed: &Installed,
+    (installed, held): (&Installed, &[String]),
     stack: &Path,
     source: &Path,
     stated: &mut [Proving],
 ) -> Option<String> {
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let secured = crate::seed::run::securing_installed(ctx, installed, deadline)
+    let unheld = owed::unheld(installed, held);
+    let secured = crate::seed::run::securing_installed(ctx, &unheld, deadline)
         .await
         .as_ref()
         .map(crate::seed::run::Secured::said);
-    let _ = crate::seed::run::guarding_installed(ctx, installed, deadline).await;
+    let _ = crate::seed::run::guarding_installed(ctx, &unheld, deadline).await;
     // Where each of this plugin's services answers, read through the one answer every
     // caller that asks a plugin's service reads: a second way of composing an address
     // is a second port to be wrong about.
@@ -266,13 +266,20 @@ pub(crate) async fn asked(
         .iter()
         .filter(|placed| !placed.speaks.is_empty());
     for (placed, stated) in speaking.zip(stated.iter_mut().skip(manifest.proofs.len())) {
-        stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+        if !held.contains(&placed.service) {
+            stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+        }
     }
     let reached = crate::plugin::answering(
         std::slice::from_ref(installed),
         crate::settings::names_a_domain(ctx),
     );
-    for (proof, stated) in manifest.proofs.iter().zip(stated.iter_mut()) {
+    let asking = manifest
+        .proofs
+        .iter()
+        .zip(stated.iter_mut())
+        .filter(|(_, stated)| !owed::owing(stated, held));
+    for (proof, stated) in asking {
         let placed = stated
             .of
             .as_deref()
@@ -287,12 +294,7 @@ pub(crate) async fn asked(
                 answering(ctx, request, &proof.expect, address, deadline).await
             }
             (Some(request), None, Some(placed), None) => {
-                let asked = inside::Asked {
-                    request,
-                    expect: &proof.expect,
-                    image: lemonfiber_bundled::FENCE,
-                };
-                inside::answering(ctx, placed, &asked, deadline).await
+                asked_inside(ctx, placed, (request, &proof.expect), deadline).await
             }
             _ => Verdict::Unproven {
                 why: "it does not settle one service and one asking, a request or a run, so \

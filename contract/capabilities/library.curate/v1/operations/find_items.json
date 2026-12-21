@@ -77,6 +77,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "FoundItem": {
                   "additionalProperties": false,
                   "description": "One library item a trace could follow: its id, the title it was found by, and\nwhether the service is monitoring it — the entry point for \"where is my show?\".",
@@ -90,9 +104,8 @@
                       "x-lemonfiber-since": 7
                     },
                     "id": {
-                      "description": "The service's own id for the item, used to read its history.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The service's own id for the item, used to read its history."
                     },
                     "monitored": {
                       "description": "Whether the service is monitoring it — an unmonitored item is one nobody asked\nfor, the first of the stages a trace tells apart.",

@@ -71,11 +71,11 @@
     },
     {
       "path": "library.curate/v1/operations/files.json",
-      "sha256": "fc01a4fd2b3cdb8d023431aa6f4a525d3fd352349014e21f6fa25a3f4cbe1959"
+      "sha256": "0dc7a8997c7975abc7610f13b43ac5e96edc32a8b2d3431f04aaca71ac36bf0c"
     },
     {
       "path": "library.curate/v1/operations/delete_files.json",
-      "sha256": "d62bbef4f64fac52a8da94818d94ee4ef70114e3bb81fdb75cd929780b4a2909"
+      "sha256": "6011f95e682cb6544a7aeebbc20de38386a242d3bfbc9e17eca712c089766a7a"
     },
     {
       "path": "library.curate/v1/operations/hardlinks.json",
@@ -95,7 +95,7 @@
     },
     {
       "path": "library.curate/v1/operations/lookup.json",
-      "sha256": "2fa92756b5b7c02bfd4e9b7bdefccb8652f956bd24d6cfdd810d8f060370e8bc"
+      "sha256": "a3e87c6ac0cd9e93083c1f12c8a1f05c2b606e9f9d2d5c117e5988d9ff430518"
     },
     {
       "path": "library.curate/v1/operations/add_plan.json",
@@ -103,7 +103,7 @@
     },
     {
       "path": "library.curate/v1/operations/add.json",
-      "sha256": "4d8160738f5e6647391c9fb4684c328a16b784e9f5805476f75f5382daf33db5"
+      "sha256": "e6f38670aac7988aa995273bf03d5027c8b6e44bcf00fbe3a067012fd9423276"
     },
     {
       "path": "library.curate/v1/operations/indexer_count.json",
@@ -123,63 +123,63 @@
     },
     {
       "path": "library.curate/v1/operations/library.json",
-      "sha256": "3aa198442a0ccf4306ab30fd5f3731a1340d8affd40fa8c764cab7dce09196fb"
+      "sha256": "c8073b1cf242169f20ce2aced198207a2cb9a709071fd7e0f8142e449f3ffb73"
     },
     {
       "path": "library.curate/v1/operations/find_items.json",
-      "sha256": "a593651ffc6bb725106e30b45d1e0ef6144ec0f894616a0d819b876220ef81fa"
+      "sha256": "ce9b2ead8244d7da3278ad194430d4fe2b13e59f94b496e2f5b86b45dac852dc"
     },
     {
       "path": "library.curate/v1/operations/item_history.json",
-      "sha256": "75a4f90a7b39f9ddd9280a4ac79882adecdc60a1531e1fef67ff5ac641cfdbd3"
+      "sha256": "6f8458ceecbcb3573b6cb799d2042699552763221f3ce10910d4e84e96da8b30"
     },
     {
       "path": "library.curate/v1/operations/item_queue.json",
-      "sha256": "49829fe495a7907256f61a680ffe6ffe8b3540e981517e88ddf01090f505bb2c"
+      "sha256": "cce29fba559849d69390b29d0b8211f6ef810a74e55f67a7ef2caacd2fd0cc5e"
     },
     {
       "path": "library.curate/v1/operations/item_parts.json",
-      "sha256": "2a099634eecb53c351e1c98515824dca81bc071844904cd872a03ab650e10d92"
+      "sha256": "0efd998f3abaaa3c8442396ad4487b35d3c8aa54dc9ed7b3570e7a49d30f238a"
     },
     {
       "path": "library.curate/v1/operations/stuck_items.json",
-      "sha256": "fc43b83c761dec99424d22f11807323d2cd12412afcb7baf190335eb40bc9171"
+      "sha256": "639eb79d30c34e0703ac353f0e2342bafb9b118e558608bb6c36b5cfbf1ed86c"
     },
     {
       "path": "library.curate/v1/operations/catalogued.json",
-      "sha256": "4b6baca1d80776e974562669de552cafdd9d069cf62ccd7654e5a927198d8fd1"
+      "sha256": "f49ad5635936439adf41e65456816bf7dba75bd22bcfaebacbe5999a0421a0a4"
     },
     {
       "path": "library.curate/v1/operations/titles.json",
-      "sha256": "35138f1c85fd12c4fa22d9d57ab1b68ae51a378263d3db22b797c31ddd0642cf"
+      "sha256": "6ceb15fb48833394ec0fe4a16d3b559283aaa8fd9b6ad0251318278e3e55538f"
     },
     {
       "path": "library.curate/v1/operations/held_title.json",
-      "sha256": "1bbebb10f8b07c17faebc14f22cec224275a2ba4612a523dd579e2574862af60"
+      "sha256": "cf7f8e1624e91189644e8f0c553c529c825ccb9e41b40b617a95cbef879be18c"
     },
     {
       "path": "library.curate/v1/operations/request.json",
-      "sha256": "19e80954405b13f628a0c29ccdec8db47d8bdf4dcb64fe34014834e930c71ea9"
+      "sha256": "ab37e78c42d0abe0b8f5a29ccb6ae29f2a9f36e7d80c5ea24215eaaf30e33271"
     },
     {
       "path": "library.curate/v1/operations/search.json",
-      "sha256": "c8e958f3a7f888c9e3052e8957ce78516823d6bafc56f01178b7b7f2999b83e2"
+      "sha256": "1a6934c87a3f9fc24d216c93bd3e1de862c0393ab3ae302296d00e1bd3f8c0c2"
     },
     {
       "path": "library.curate/v1/operations/remove.json",
-      "sha256": "326c7d32ec3b839e8385557ec9242c83daa43dd00b55e67f0bae588b33391777"
+      "sha256": "79af974f92b0043ea8db640d235d15306c41debb34dbbd10e0a237731de3231c"
     },
     {
       "path": "library.curate/v1/operations/downloading.json",
-      "sha256": "c3682e05f4a0737fb45c88fb45b364458a1e783feb6b0e5601430b68f4da15b4"
+      "sha256": "5da69777d68b8ca6fd1fd04f18382488298ae143e57e5bd8adae1a8a9f84b616"
     },
     {
       "path": "library.curate/v1/operations/unqueue.json",
-      "sha256": "da12f1b2ee0fd5707dbfc5f861d173a9fee6ee34f19764d78b090be1b65a61f6"
+      "sha256": "528c137cece43509d834d75e223ae44cd0f3b443853cf08e96a05e31fcf43ae1"
     },
     {
       "path": "library.curate/v1/operations/grab.json",
-      "sha256": "3decc8574f23fc4fbd697ce1919de3600f4e97a28f8439daef080dbbea211c46"
+      "sha256": "79e91f621540472b70e91e9584947257a241d6b1af437af66a7d7dee1e4ec1b2"
     },
     {
       "path": "library.curate/v1/operations/events.json",
@@ -191,7 +191,7 @@
     },
     {
       "path": "library.curate/v1/conformance.json",
-      "sha256": "2ad0d4675e8ccd6a4c7ce4f94797ae524e3907c0803bcca2b9adc5ab8e87b252"
+      "sha256": "dbf0d9c322242fe32925b741b3e6d65d0c3f990531d2e1e2a6f180554a85100c"
     }
   ],
   "major": 1

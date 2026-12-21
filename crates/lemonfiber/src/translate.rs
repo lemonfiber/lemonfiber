@@ -23,7 +23,7 @@ use lemonfiber_core::keys::Minter;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::QualityOffered;
 use lemonfiber_core::ports::media::Kind;
-use lemonfiber_core::ports::service::SubtitledItem;
+use lemonfiber_core::ports::service::{CuratorId, SubtitledItem};
 use lemonfiber_core::push::run::Asked as Pushing;
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::uninstall::Tier;
@@ -279,7 +279,7 @@ pub(crate) fn subtitles(action: SubtitlesCommand) -> Result<Command, u8> {
                     };
                     Some(SubtitledItem {
                         which,
-                        id,
+                        id: CuratorId::from(id),
                         episode: None,
                     })
                 }

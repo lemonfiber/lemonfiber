@@ -6,9 +6,9 @@ use std::sync::Arc;
 use lemonfiber_core::instant::{Instant, HOUR};
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{
-    Airing, Asked, Certificate, Channel, Detail, Found, FoundItem, Headroom, Holds, Item,
-    ItemDetail, Left, Listing, MediaStatus, Medium, Page, Programme, Pulling, Requesting, Seeded,
-    Signed, SubtitleFlagged, SubtitlePlacement, Tuned,
+    Airing, Asked, Certificate, Channel, CuratorId, Detail, Found, FoundItem, Headroom, Holds,
+    Item, ItemDetail, Left, Listing, MediaStatus, Medium, Page, Programme, Pulling, Requesting,
+    Seeded, Signed, SubtitleFlagged, SubtitlePlacement, Tuned,
 };
 use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake};
@@ -216,7 +216,7 @@ fn beside_it() -> Vec<Route> {
         at(
             curating(FILM, "library"),
             answered(&vec![FoundItem {
-                id: 1,
+                id: CuratorId::integer(1),
                 title: "Sintel".to_owned(),
                 year: Some(2010),
                 monitored: true,

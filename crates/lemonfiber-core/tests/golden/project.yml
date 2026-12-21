@@ -219,7 +219,6 @@ services:
     restart: unless-stopped
     environment:
       HEALTH_SERVER_ADDRESS: :9999
-      SERVER_COUNTRIES: Netherlands
       TZ: Europe/Amsterdam
       VPN_PORT_FORWARDING: off
       VPN_SERVICE_PROVIDER: ''

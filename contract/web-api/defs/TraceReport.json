@@ -68,6 +68,13 @@
         "string",
         "null"
       ]
+    },
+    "untraced": {
+      "description": "Each curator, by its name, whose library could not be read, so the item could not\nbe traced through it: an item none of the others holds may still be one of these.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [

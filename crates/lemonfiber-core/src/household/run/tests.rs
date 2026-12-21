@@ -10,7 +10,7 @@ use crate::household::State;
 use crate::model::{HouseholdReport, Restriction};
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    Access, Certificate, FoundItem, Headroom, Holding, HouseholdRequest, Left, Member,
+    Access, Certificate, CuratorId, FoundItem, Headroom, Holding, HouseholdRequest, Left, Member,
     NamedLibrary, Requesting, Unrated,
 };
 use crate::quality::Selection;
@@ -75,7 +75,7 @@ fn request(
 /// The series every curator's library holds in these cases.
 fn the_expanse() -> FoundItem {
     FoundItem {
-        id: 1,
+        id: CuratorId::from(1),
         title: "The Expanse".to_owned(),
         year: None,
         monitored: true,
@@ -95,14 +95,17 @@ fn arrived() -> HouseholdRequest {
 }
 
 /// A title map holding one series and one film.
-fn titles() -> BTreeMap<(Kind, i64), Titled> {
+fn titles() -> BTreeMap<(Kind, CuratorId), Titled> {
     let named = |title: &str, year: Option<u16>| Titled {
         title: title.to_owned(),
         year,
     };
     let mut titles = BTreeMap::new();
-    titles.insert((Kind::Tv, 11), named("The Expanse", Some(2015)));
-    titles.insert((Kind::Movies, 7), named("Dune", None));
+    titles.insert(
+        (Kind::Tv, CuratorId::from(11)),
+        named("The Expanse", Some(2015)),
+    );
+    titles.insert((Kind::Movies, CuratorId::from(7)), named("Dune", None));
     titles
 }
 

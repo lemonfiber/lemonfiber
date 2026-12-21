@@ -209,7 +209,7 @@ async fn a_run_proof_whose_service_is_not_placed_asks_nothing() {
     installed.services.clear();
     let mut stated = crate::plugin::proofs(&manifest);
     let at = starting("run-unplaced");
-    super::super::proving::asked(&ctx, &manifest, &installed, &at, &at, &mut stated).await;
+    super::super::proving::asked(&ctx, &manifest, (&installed, &[]), &at, &at, &mut stated).await;
     assert!(
         stated.iter().any(|one| matches!(&one.came_to,
             Some(Verdict::Unproven { why }) if why.contains("does not settle one service"))),
