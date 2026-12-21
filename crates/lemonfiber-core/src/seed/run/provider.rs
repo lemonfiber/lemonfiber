@@ -52,11 +52,12 @@ pub(super) async fn seed_provider(
                 ));
                 continue;
             }
-            Reached::Withheld(plugin) => {
+            Reached::Withheld(withheld) => {
                 wirings.push(Wiring::settled(
                     connection,
-                    State::Refused {
-                        reason: providing::withheld(&one.name, plugin),
+                    State::NotGranted {
+                        credential: withheld.setting.to_owned(),
+                        cure: withheld.cure(),
                     },
                 ));
                 continue;

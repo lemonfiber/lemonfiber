@@ -67,7 +67,7 @@ pub fn granted(recipient: &Filler, setting: &str, owner: &Filler) -> bool {
     recipient
         .granted
         .iter()
-        .any(|(held, of)| held == setting && *of == owner.id)
+        .any(|(held, of)| held == setting && of.service() == Some(owner.id.as_str()))
 }
 
 /// Who holds a credential, as whether it may cross to another is judged.

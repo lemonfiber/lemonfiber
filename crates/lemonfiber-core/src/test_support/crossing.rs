@@ -40,7 +40,7 @@ pub(crate) fn a_crossing_reader() -> crate::plugin::Installed {
 pub(crate) fn a_grant() -> crate::plugin::Grant {
     crate::plugin::Grant {
         credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
-        of: "sonarr".to_owned(),
+        owner: crate::plugin::Owner::Service("sonarr".to_owned()),
         serves: "media.serve".to_owned(),
         asks: None,
         at: Some(Instant::from_seconds(1)),

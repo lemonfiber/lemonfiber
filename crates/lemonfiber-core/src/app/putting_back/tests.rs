@@ -9,7 +9,7 @@ use crate::plugin::Grant;
 fn sonarr_key() -> Grant {
     Grant {
         credential: "SONARR_API_KEY".to_owned(),
-        of: "sonarr".to_owned(),
+        owner: crate::plugin::Owner::Service("sonarr".to_owned()),
         serves: "media.library".to_owned(),
         asks: Some("tdarr".to_owned()),
         at: None,

@@ -70,10 +70,11 @@ fn the_administrator_granted(project: &std::path::Path, of: Option<&str>) -> cra
             .as_ref()
             .map(|one| one.setting.clone())
             .unwrap_or_default(),
-        of: of
-            .map(str::to_owned)
-            .or_else(|| server.as_ref().map(|one| one.served.id.clone()))
-            .unwrap_or_default(),
+        owner: crate::plugin::Owner::Service(
+            of.map(str::to_owned)
+                .or_else(|| server.as_ref().map(|one| one.served.id.clone()))
+                .unwrap_or_default(),
+        ),
         serves: crate::app::targets::IDENTITY.to_owned(),
         asks: Some(CONTRACTED_REQUESTS.to_owned()),
         at: Some(Instant::from_seconds(1)),
@@ -406,7 +407,7 @@ fn a_third_party_request_service_is_granted_the_administrator_as_any_credential(
             "intake".to_owned(),
             CONTRACTED_REQUESTS.to_owned(),
             held.credential.clone(),
-            held.of.clone()
+            held.of().unwrap_or_default().to_owned()
         )]
     );
     assert!(carried(&first_party("intake")).is_empty());
@@ -432,7 +433,7 @@ fn a_third_party_request_service_is_granted_the_administrator_as_any_credential(
     assert_eq!(lapsing(held.clone()), 0);
     assert_eq!(
         lapsing(crate::plugin::Grant {
-            of: "gone".to_owned(),
+            owner: crate::plugin::Owner::Service("gone".to_owned()),
             ..held
         }),
         1

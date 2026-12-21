@@ -35,6 +35,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "config.overlay-retired",
     "credentials.",
     "credentials.indexer",
+    "credentials.withheld",
     "environment.api",
     "environment.autostart",
     "environment.compose",

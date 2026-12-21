@@ -5,13 +5,14 @@ use lemonfiber_manifest::Manifest;
 
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::plugin::{Grant, Holding, Installed, Register};
+use crate::plugin::{Grant, Holding, Installed, Owner, Register};
 
 use super::super::super::Ctx;
 
 /// Every grant a plugin of `installed` holds that the wiring `installed` and `chosen`
 /// leave ending: the service whose credential it carries is gone, passed over for what
-/// the plugin asks, or holds that credential under another setting.
+/// the plugin asks, or holds that credential under another setting; or, on the operator's
+/// own, no service of the plugin fills the capability it is handed for.
 pub(crate) fn lapsing(
     ctx: &Ctx,
     stack: &Manifest,
@@ -26,10 +27,13 @@ pub(crate) fn lapsing(
             let fillers = &fillers;
             one.granted
                 .iter()
-                .filter(move |grant| {
-                    fillers.service(&grant.of).is_none_or(|owner| {
+                .filter(move |grant| match &grant.owner {
+                    Owner::Service(of) => fillers.service(of).is_none_or(|owner| {
                         fillers.passed_over(owner) || !fillers.holds(owner, &grant.credential)
-                    })
+                    }),
+                    Owner::Operator => crate::wiring::Entrusted::named(&grant.credential)
+                        .and_then(|entrusted| super::filled_by(fillers, entrusted, &one.plugin))
+                        .is_none(),
                 })
                 .map(|grant| (one.plugin.clone(), grant.clone()))
         })
@@ -131,7 +135,7 @@ pub(crate) async fn ended(
     for (plugin, grant) in ending {
         super::journalled(ctx, plugin, std::slice::from_ref(grant), &[], stamp)?;
         if let Some(one) = after.holds(plugin) {
-            restarts.extend(super::readers(one, &grant.of));
+            restarts.extend(super::readers(one, &grant.owner));
         }
         after.regrant(plugin, grant, false);
     }

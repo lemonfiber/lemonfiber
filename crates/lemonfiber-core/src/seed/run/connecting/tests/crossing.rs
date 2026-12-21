@@ -296,7 +296,10 @@ fn a_credential_the_operator_granted_a_third_party_plugin_opens_its_connection()
         .setting(&filler, crate::config::API_KEY_SUFFIX)
         .unwrap_or_default();
     let elsewhere = crate::wiring::Filler {
-        granted: vec![(credential.clone(), "another-curator".to_owned())],
+        granted: vec![(
+            credential.clone(),
+            crate::plugin::Owner::Service("another-curator".to_owned()),
+        )],
         ..asker.clone()
     };
     let fillers = crate::wiring::Fillers::holding(vec![elsewhere.clone(), filler.clone()]);
@@ -309,7 +312,7 @@ fn a_credential_the_operator_granted_a_third_party_plugin_opens_its_connection()
     );
 
     let granted = crate::wiring::Filler {
-        granted: vec![(credential, filler.id.clone())],
+        granted: vec![(credential, crate::plugin::Owner::Service(filler.id.clone()))],
         ..asker
     };
     let fillers = crate::wiring::Fillers::holding(vec![granted.clone(), filler.clone()]);
