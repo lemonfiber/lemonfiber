@@ -21,6 +21,9 @@ const HEALTH_WITHIN: Duration = Duration::from_secs(3);
 /// Said where the plugin's key cannot be read, as it cannot by the image's own user.
 pub const UNKEYED: &str = "the plugin's key could not be read";
 
+/// Why an adapter did not do what it was started to do.
+type Failed = Box<dyn std::error::Error + Send + Sync>;
+
 /// Said where the core wrote an empty key.
 const EMPTY_KEY: &str = "the plugin's key is empty";
 
@@ -41,12 +44,12 @@ where
     let outcome = match asked(arguments, upstream) {
         Ok(Asked::Serve(settings)) => serve(settings, &said, build, stopped()).await,
         Ok(Asked::Health(settings)) => health(&settings).await,
-        Err(why) => Err(why),
+        Err(why) => Err(Failed::from(why)),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            said(&why);
+            said(&why.to_string());
             ExitCode::FAILURE
         }
     }
@@ -59,14 +62,14 @@ async fn serve<Building, Built>(
     said: &impl Fn(&str),
     build: Building,
     stopped: impl Future<Output = ()> + Send + 'static,
-) -> Result<(), String>
+) -> Result<(), Failed>
 where
     Building: FnOnce(Settings, String) -> Built,
     Built: Future<Output = Result<Kit, String>>,
 {
     let key = key_in(&settings.configuration).map_err(|why| format!("{UNKEYED}: {why}"))?;
     if key.is_empty() {
-        return Err(EMPTY_KEY.to_owned());
+        return Err(EMPTY_KEY.into());
     }
     let listen = settings.listen.clone();
     let kit = build(settings, key).await?;
@@ -74,22 +77,19 @@ where
         .await
         .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
     said(&format!("answering on {listen}"));
-    serving(kit, listener, stopped)
-        .await
-        .map_err(|why| format!("serving stopped: {why}"))
+    Ok(serving(kit, listener, stopped).await?)
 }
 
 /// Whether the adapter listening where `settings` say answers what it is under the
 /// plugin's key.
-async fn health(settings: &Settings) -> Result<(), String> {
+async fn health(settings: &Settings) -> Result<(), Failed> {
     let key = key_in(&settings.configuration).map_err(|why| format!("{UNKEYED}: {why}"))?;
     let (_, port) = settings
         .listen
         .rsplit_once(':')
         .ok_or_else(|| format!("{} names no port", settings.listen))?;
     let answer = web::client_builder()
-        .build()
-        .map_err(|why| format!("no client could be built: {why}"))?
+        .build()?
         .get(format!("http://127.0.0.1:{port}{}", about_path()))
         .bearer_auth(key)
         .timeout(HEALTH_WITHIN)
@@ -99,7 +99,7 @@ async fn health(settings: &Settings) -> Result<(), String> {
     if answer.status().is_success() {
         Ok(())
     } else {
-        Err(format!("it answered {}", answer.status()))
+        Err(format!("it answered {}", answer.status()).into())
     }
 }
 

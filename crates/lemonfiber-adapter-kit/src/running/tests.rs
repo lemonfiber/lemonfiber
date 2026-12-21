@@ -108,6 +108,14 @@ async fn answering() -> u16 {
     port
 }
 
+/// Whether the adapter listening on `listen`, configured in `configuration`, is healthy,
+/// and why not where it is not.
+async fn healthy(listen: &str, configuration: &Path) -> Result<(), String> {
+    health(&settings(listen, configuration))
+        .await
+        .map_err(|why| why.to_string())
+}
+
 fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }
@@ -161,13 +169,10 @@ async fn it_serves_nothing_without_a_key_a_kit_or_an_address() {
 async fn health_is_the_adapter_answering_what_it_is_under_the_key() {
     let port = answering().await;
     let keyed = configuration("health", Some(KEY));
-    assert_eq!(
-        health(&settings(&format!("0.0.0.0:{port}"), &keyed)).await,
-        Ok(())
-    );
+    assert_eq!(healthy(&format!("0.0.0.0:{port}"), &keyed).await, Ok(()));
     let another = configuration("health-another", Some("another-key"));
     assert_eq!(
-        health(&settings(&format!("0.0.0.0:{port}"), &another)).await,
+        healthy(&format!("0.0.0.0:{port}"), &another).await,
         Err("it answered 401 Unauthorized".to_owned())
     );
 }
@@ -177,14 +182,14 @@ async fn health_fails_without_a_key_a_port_or_an_answer() {
     let unkeyed = configuration("health-unkeyed", None);
     let keyed = configuration("health-keyed", Some(KEY));
     let closed = a_closed_port().await;
-    assert!(health(&settings("0.0.0.0:8080", &unkeyed))
+    assert!(healthy("0.0.0.0:8080", &unkeyed)
         .await
         .is_err_and(|why| why.starts_with(UNKEYED)));
     assert_eq!(
-        health(&settings("nowhere", &keyed)).await,
+        healthy("nowhere", &keyed).await,
         Err("nowhere names no port".to_owned())
     );
-    assert!(health(&settings(&format!("0.0.0.0:{closed}"), &keyed))
+    assert!(healthy(&format!("0.0.0.0:{closed}"), &keyed)
         .await
         .is_err_and(|why| why.starts_with("nothing answered")));
 }
