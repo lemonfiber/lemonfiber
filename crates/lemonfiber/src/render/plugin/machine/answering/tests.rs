@@ -282,7 +282,7 @@ fn each_grant_names_its_credential_whose_it_is_and_what_it_is_for_and_how_to_app
     let mut would = super::super::tests::recorded("comics", None);
     would.granted = vec![lemonfiber_core::plugin::Grant {
         credential: "SONARR_API_KEY".to_owned(),
-        of: "sonarr".to_owned(),
+        owner: lemonfiber_core::plugin::Owner::Service("sonarr".to_owned()),
         serves: "media.serve".to_owned(),
         asks: None,
         at: None,
@@ -314,7 +314,7 @@ fn each_grant_names_its_credential_whose_it_is_and_what_it_is_for_and_how_to_app
 fn a_grant_an_ask_carries_names_the_asker_and_one_declined_names_its_grant() {
     let carried = lemonfiber_core::plugin::Grant {
         credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
-        of: "sonarr".to_owned(),
+        owner: lemonfiber_core::plugin::Owner::Service("sonarr".to_owned()),
         serves: "library.curate".to_owned(),
         asks: Some("finder".to_owned()),
         at: None,
@@ -338,6 +338,29 @@ fn a_grant_an_ask_carries_names_the_asker_and_one_declined_names_its_grant() {
             && acted.contains("lemonfiber credentials grant comics LIBRARY_CURATE_TV_API_KEY")
             && !acted.contains("--approve"),
         "{acted}"
+    );
+}
+
+/// **The operator's own credential is named as theirs, with the service it is handed to.**
+#[test]
+fn the_operators_own_credential_is_named_as_theirs_with_the_service_it_is_handed_to() {
+    let mut would = super::super::tests::recorded("sabnzbd", None);
+    would.granted = vec![lemonfiber_core::plugin::Grant {
+        credential: "USENET_PASS".to_owned(),
+        owner: lemonfiber_core::plugin::Owner::Operator,
+        serves: "download.usenet".to_owned(),
+        asks: Some("sabnzbd".to_owned()),
+        at: None,
+    }];
+
+    let asked = granting(&would, false).text();
+
+    assert!(
+        asked.contains(
+            "USENET_PASS, yours, handed to sabnzbd, which fills download.usenet — approve with \
+             --approve USENET_PASS@sabnzbd, or decline with --decline USENET_PASS@sabnzbd"
+        ),
+        "{asked}"
     );
 }
 

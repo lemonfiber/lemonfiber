@@ -2,12 +2,14 @@ pub mod authoring;
 pub mod catalogue;
 pub mod conforming;
 pub mod forming;
+pub mod granting;
 pub mod pinned;
 
 pub use authoring::*;
 pub use catalogue::*;
 pub use conforming::*;
 pub use forming::*;
+pub use granting::*;
 pub use pinned::*;
 
 codes! {
@@ -450,32 +452,6 @@ codes! {
             names, so nothing was run.",
         remedy: "Update the plugin from its source with lemonfiber plugin update, which keeps \
             its manifest again, then run the recipe.",
-        household: fault,
-    }
-    /// Raised when a third-party plugin declares a secret of another service that names no
-    /// capability of its own it is for.
-    UNAIMED_CROSSING = "PLUGIN-46" {
-        severity: Error,
-        status: 403,
-        since: "0.18.0",
-        meaning: "A third-party plugin is granted another service's credential only for a \
-            capability it fills, one credential for each, and this secret names none with for. \
-            Nothing was written.",
-        remedy: "Take it up with whoever published the plugin: each secret of another service \
-            names the capability of the plugin's own it is for.",
-        household: fault,
-    }
-    /// Raised when a grant asked to be revoked is not one the plugin holds, or one asked to
-    /// be given is not one it waits for.
-    NO_GRANT = "PLUGIN-47" {
-        severity: Error,
-        status: 404,
-        since: "0.18.0",
-        meaning: "The plugin holds no grant of that credential to revoke, or waits for none to \
-            be given, so nothing was changed. The message names the grants it holds and those it \
-            waits for.",
-        remedy: "See every grant and every one waiting on lemonfiber credentials, and revoke or \
-            grant one by the plugin and the credential it names.",
         household: fault,
     }
     /// Raised when a plugin's setting or secret names, as the variable an earlier release
