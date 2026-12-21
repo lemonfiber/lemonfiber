@@ -26,14 +26,7 @@ pub(crate) async fn ran(
     };
     let plan = Plan {
         forms: Vec::new(),
-        profiles: ctx
-            .stack
-            .checked_manifest(ctx.today())
-            .ok()
-            .zip(crate::app::plugins::read(ctx).ok())
-            .and_then(|(manifest, register)| {
-                crate::project::profile_of(&manifest, register.installed(), service)
-            })
+        profiles: crate::app::project::activating(ctx, service)
             .into_iter()
             .collect(),
         services: named.clone(),

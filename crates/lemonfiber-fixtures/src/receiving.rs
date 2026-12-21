@@ -44,6 +44,9 @@ pub struct Receiving {
     mode: Mode,
     folders: Mutex<Vec<RegisteredFolder>>,
     clients: Mutex<Vec<RegisteredClient>>,
+    /// The name each client it registered was given, by its id: a name it already holds
+    /// is refused, as the curators refuse it.
+    names: Mutex<Vec<(String, String)>>,
     reads: Mutex<u32>,
     next_id: Mutex<u32>,
     /// The client-test verdicts to answer with, or `None` to fail the test call —
@@ -60,6 +63,7 @@ impl Receiving {
             mode,
             folders: Mutex::new(folders),
             clients: Mutex::new(Vec::new()),
+            names: Mutex::new(Vec::new()),
             reads: Mutex::new(0),
             next_id: Mutex::new(100),
             probes: Mutex::new(None),
@@ -73,6 +77,7 @@ impl Receiving {
             mode,
             folders: Mutex::new(Vec::new()),
             clients: Mutex::new(clients),
+            names: Mutex::new(Vec::new()),
             reads: Mutex::new(0),
             next_id: Mutex::new(100),
             probes: Mutex::new(None),
@@ -180,7 +185,15 @@ fn register_download_client(fake: &Receiving, client: &DownloadClient) -> Result
         }),
         Mode::Swallows => Ok(()),
         _ => {
+            let mut names = fake.names.lock().unwrap_or_else(PoisonError::into_inner);
+            if names.iter().any(|(_, name)| *name == client.name) {
+                return Err(Failure::Refused {
+                    service: "sonarr".to_owned(),
+                    detail: "HTTP 400: Should be unique".to_owned(),
+                });
+            }
             if let (Ok(mut clients), Ok(mut id)) = (fake.clients.lock(), fake.next_id.lock()) {
+                names.push((id.to_string(), client.name.clone()));
                 clients.push(RegisteredClient {
                     id: id.to_string(),
                     host: client.host.clone(),
@@ -260,6 +273,10 @@ fn forget_download_client(fake: &Receiving, id: &str) -> Result<(), Failure> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .retain(|held| held.id != id);
+    fake.names
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .retain(|(held, _)| held != id);
     Ok(())
 }
 

@@ -11,10 +11,13 @@ pub mod entry;
 mod fencing;
 mod fronting;
 mod held;
+mod hosted;
 mod inputs;
 pub mod overlay;
 mod profiled;
 mod proxying;
+
+pub use hosted::closed;
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;

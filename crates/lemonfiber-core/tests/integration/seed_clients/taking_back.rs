@@ -28,31 +28,33 @@ fn at(clients: &[DownloadClient]) -> Vec<(String, u16)> {
         .collect()
 }
 
-/// One seed of `curator` as the pass runs it: its clients wired, what it created kept,
-/// and what no filler answers as any more taken back, all folded into `baseline`.
+/// One seed of `curator` as the pass runs it: what no filler answers as any more taken
+/// back, then its clients wired and what it created kept, all folded into `baseline`.
 async fn seeded(
     curator: &Receiving,
     baseline: &mut Baseline,
     wanted: &[DownloadClient],
 ) -> Vec<Wiring> {
     let mut records = Baseline::new();
-    let mut wirings = wire_download_clients(
-        curator,
-        "radarr",
-        wanted,
-        &mut Journal::new(),
-        &mut Baselines {
-            expected: baseline,
-            records: &mut records,
-            adopt: false,
-            reset: false,
-            rehearsing: false,
-        },
-        Instant::from_seconds(1),
-    )
-    .await;
     let taken = take_back_clients(curator, "radarr", baseline, &at(wanted), false).await;
-    wirings.extend(taken.wirings);
+    let mut wirings = taken.wirings;
+    wirings.extend(
+        wire_download_clients(
+            curator,
+            "radarr",
+            wanted,
+            &mut Journal::new(),
+            &mut Baselines {
+                expected: baseline,
+                records: &mut records,
+                adopt: false,
+                reset: false,
+                rehearsing: false,
+            },
+            Instant::from_seconds(1),
+        )
+        .await,
+    );
     folded(baseline, "radarr", &records, &taken.let_go);
     wirings
 }
@@ -112,6 +114,29 @@ async fn a_client_swapped_out_is_taken_back_and_swapped_in_again_the_other_is() 
         [&State::AlreadyWired],
         "nothing is taken back twice"
     );
+}
+
+/// A client whose filler now answers inside another service is taken back from where it
+/// was made before it is registered where it moved, under the one name the curator holds
+/// it by.
+#[tokio::test]
+async fn a_client_whose_filler_moved_is_taken_back_before_it_is_registered_again() {
+    let curator = Receiving::with(Mode::Normal, Vec::new());
+    let mut baseline = Baseline::new();
+    seeded(&curator, &mut baseline, &[qbittorrent()]).await;
+
+    let moved = seeded(
+        &curator,
+        &mut baseline,
+        &[client("qBittorrent", "wireguard", 8080)],
+    )
+    .await;
+
+    assert_eq!(
+        moved.iter().map(|wiring| &wiring.state).collect::<Vec<_>>(),
+        [&State::TakenBack, &State::Wired]
+    );
+    assert_eq!(holding(&curator).await, ["wireguard"]);
 }
 
 #[tokio::test]
