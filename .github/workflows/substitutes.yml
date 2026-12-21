@@ -6,10 +6,10 @@ name: substitutes
 #
 # Every push to main runs it, and every night, since a substitute's upstream moves under
 # a pin that does not. A pull request runs it where its change reaches what an arm reads:
-# a contract, the bundle's pin, a substitute's pin, the arms themselves or this file. On
-# any other pull request every arm still starts and reports by its own name, its steps
-# skipped and the reason given, so each arm can be a required check. Medusa's arm looks a
-# series up on TVmaze, which takes no key. The challenge solver's arm asks the
+# a contract, the bundle's pin, a substitute's pin, any crate, the arms among them, or this
+# file. On any other pull request every arm still starts and reports by its own name, its
+# steps skipped and the reason given, so each arm can be a required check. Medusa's arm
+# looks a series up on TVmaze, which takes no key. The challenge solver's arm asks the
 # challenged site only where the variable SUBSTITUTES_CHALLENGE_SITE names it, and says
 # so where it does not.
 on:
@@ -58,7 +58,7 @@ jobs:
           proves=false
           while IFS= read -r path; do
             case "${path}" in
-            contract/* | assets/plugins | substitutes.toml | crates/lemonfiber/tests/substitutes/* | .github/workflows/substitutes.yml)
+            contract/* | assets/plugins | substitutes.toml | crates/* | .github/workflows/substitutes.yml)
               proves=true
               ;;
             *)
