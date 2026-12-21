@@ -399,7 +399,13 @@ fn each_outcome_is_described_as_the_document_it_writes() {
 
 /// Keywords that say something about a schema without constraining what it
 /// matches, so they are safe company for a reference.
-const ANNOTATIONS: [&str; 4] = ["description", "title", "default", "examples"];
+const ANNOTATIONS: [&str; 5] = [
+    "description",
+    "title",
+    "default",
+    "examples",
+    lemonfiber_error::withheld::SECRET_MARK,
+];
 
 #[test]
 fn it_describes_the_wire_version_it_belongs_to() {
