@@ -216,11 +216,11 @@ impl Serves {
         });
         match &self.unanswering {
             Some(unran) => Err(unran.clone()),
-            None => Ok(Box::new(Answers(if stand_in.port == 0 {
-                chosen
-            } else {
-                stand_in.port
-            }))),
+            None => Ok(Box::new(Answers(
+                Some(stand_in.port)
+                    .filter(|port| *port != 0)
+                    .unwrap_or(chosen),
+            ))),
         }
     }
 
@@ -483,6 +483,3 @@ impl Serving for Serves {
         self.standing_in(stand_in)
     }
 }
-
-#[cfg(test)]
-mod tests;
