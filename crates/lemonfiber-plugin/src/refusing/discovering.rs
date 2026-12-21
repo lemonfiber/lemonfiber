@@ -16,12 +16,6 @@ const IGMP: &str = "igmp";
 /// The most entries a service's discovery holds, of both kinds together.
 const MOST: usize = 16;
 
-/// The block of link-local multicast addresses no router forwards, and its prefix length.
-const LINK_LOCAL: (Ipv4Addr, u32) = (Ipv4Addr::new(224, 0, 0, 0), 24);
-
-/// The group SSDP searches are sent to.
-const SSDP: Ipv4Addr = Ipv4Addr::new(239, 255, 255, 250);
-
 /// What every refusal of an address beyond the link says may be named.
 const NAMED: &str =
     "only 224.0.0.0/24 and 239.255.255.250, and 255.255.255.255 under udp alone, reach no \
@@ -41,7 +35,7 @@ pub(super) fn declared(service: &Service, found: &mut Vec<Violation>) {
         };
         if kind != UDP && kind != IGMP {
             refused(format!(
-                "is not `{UDP}` or `{IGMP}`, the two kinds of discovery a fence drops"
+                "is neither {UDP} nor {IGMP}, the two kinds of discovery a fence drops"
             ));
             continue;
         }
@@ -73,7 +67,7 @@ pub(super) fn declared(service: &Service, found: &mut Vec<Violation>) {
                 ));
                 continue;
             };
-            if !(linked(address) || (kind == UDP && address == Ipv4Addr::BROADCAST)) {
+            if !(linked(address) || (kind == UDP && address.is_broadcast())) {
                 refused(format!(
                     "names {entry}, an address beyond the link: {NAMED}"
                 ));
@@ -93,11 +87,10 @@ fn addressed(entry: &str) -> Option<Ipv4Addr> {
     read.and_then(|_| address.parse().ok())
 }
 
-/// Whether `address` is the SSDP group or link-local multicast, which no router forwards.
-fn linked(address: Ipv4Addr) -> bool {
-    let (block, length) = LINK_LOCAL;
-    let mask = u32::MAX << (u32::BITS - length);
-    address == SSDP || u32::from(address) & mask == u32::from(block)
+/// Whether `address` is in the block of link-local multicast no router forwards,
+/// 224.0.0.0/24, or is the group SSDP searches are sent to, 239.255.255.250.
+const fn linked(address: Ipv4Addr) -> bool {
+    matches!(address.octets(), [224, 0, 0, _] | [239, 255, 255, 250])
 }
 
 #[cfg(test)]

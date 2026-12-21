@@ -37,7 +37,7 @@ fn a_host_stood_in_for_is_a_dns_name_no_party_and_no_service_answers_to() {
         assert!(
             names(
                 &said,
-                &[STANDS, host, "neither a DNS name nor `*.` followed by one"]
+                &[STANDS, host, "neither a DNS name nor *. followed by one"]
             ),
             "{host}: {said:?}"
         );

@@ -76,7 +76,7 @@ fn another_kind_an_entry_named_twice_and_more_than_sixteen_are_refused() {
     assert!(
         names(
             &said,
-            &["service komga.discovery.tcp", "is not `udp` or `igmp`"]
+            &["service komga.discovery.tcp", "is neither udp nor igmp"]
         ),
         "{said:?}"
     );

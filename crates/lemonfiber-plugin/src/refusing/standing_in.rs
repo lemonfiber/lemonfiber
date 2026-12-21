@@ -42,7 +42,7 @@ pub(super) fn stood(manifest: &Manifest, service: &Service, found: &mut Vec<Viol
             found.push(Violation {
                 location: location.clone(),
                 message: format!(
-                    "names {host}, which is neither a DNS name nor `*.` followed by one"
+                    "names {host}, which is neither a DNS name nor *. followed by one"
                 ),
             });
         }

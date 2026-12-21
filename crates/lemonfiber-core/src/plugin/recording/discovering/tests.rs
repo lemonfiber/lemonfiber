@@ -56,12 +56,10 @@ fn dropping(manifest: Option<&Manifest>, running: &[&str]) -> Option<BTreeMap<St
 }
 
 /// `held`, as what each fence drops is held.
-fn held(held: &[(&str, &str)]) -> Option<BTreeMap<String, String>> {
-    Some(
-        held.iter()
-            .map(|(holder, entries)| ((*holder).to_owned(), (*entries).to_owned()))
-            .collect(),
-    )
+fn held(held: &[(&str, &str)]) -> BTreeMap<String, String> {
+    held.iter()
+        .map(|(holder, entries)| ((*holder).to_owned(), (*entries).to_owned()))
+        .collect()
 }
 
 #[test]
@@ -71,23 +69,26 @@ fn a_service_declaring_discovery_is_handed_each_entry_by_its_kind() {
     ));
     assert_eq!(
         dropping(manifest.as_ref(), &["sonarr"]),
-        held(&[(
+        Some(held(&[(
             "sonarr",
             "igmp:224.0.0.22,udp:239.255.255.250:1900,udp:255.255.255.255:65001"
-        )])
+        )]))
     );
 }
 
 #[test]
 fn a_service_declaring_none_is_handed_nothing() {
-    assert_eq!(dropping(plugin(None).as_ref(), &["sonarr"]), held(&[]));
+    assert_eq!(
+        dropping(plugin(None).as_ref(), &["sonarr"]),
+        Some(held(&[]))
+    );
     assert_eq!(
         dropping(plugin(Some("{}")).as_ref(), &["sonarr"]),
-        held(&[])
+        Some(held(&[]))
     );
     assert_eq!(
         dropping(plugin(Some("{ udp = [] }")).as_ref(), &["sonarr"]),
-        held(&[])
+        Some(held(&[]))
     );
 }
 
@@ -121,18 +122,18 @@ fn a_service_in_the_network_of_the_one_it_fronts_is_handed_to_that_one_s_fence_w
     let both = "udp:224.0.0.251:5353,udp:239.255.255.250:1900";
     assert_eq!(
         dropping(inside.as_ref(), &["sonarr", "sonarr-adapter"]),
-        held(&[("sonarr", both)])
+        Some(held(&[("sonarr", both)]))
     );
     assert_eq!(
         dropping(inside.as_ref(), &["sonarr"]),
-        held(&[("sonarr", own)])
+        Some(held(&[("sonarr", own)]))
     );
     assert_eq!(
         dropping(inside.as_ref(), &["sonarr-adapter"]),
-        held(&[("sonarr-adapter", both)])
+        Some(held(&[("sonarr-adapter", both)]))
     );
     assert_eq!(
         dropping(fronted("").as_ref(), &["sonarr", "sonarr-adapter"]),
-        held(&[("sonarr", own), ("sonarr-adapter", both)])
+        Some(held(&[("sonarr", own), ("sonarr-adapter", both)]))
     );
 }

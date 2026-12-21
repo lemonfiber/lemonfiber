@@ -175,18 +175,23 @@ impl Ownership for Part {
     }
 
     async fn opt_out(&self) -> Result<Vec<Unheld>, Failure> {
-        self.opt_outs.fetch_add(1, Ordering::Relaxed);
-        match &self.opting {
-            Opting::Held => Ok(Vec::new()),
-            Opting::Unheld(unheld) => Ok(unheld.clone()),
-            Opting::Unsupported => Err(Failure::Unsupported {
-                service: SERVICE.to_owned(),
-                detail: "it is held with no outside account".to_owned(),
-            }),
-            Opting::Unanswered => Err(Failure::Unavailable {
-                service: SERVICE.to_owned(),
-            }),
-        }
+        opt_out(self)
+    }
+}
+
+/// How `Part` answers `opt_out`.
+fn opt_out(fake: &Part) -> Result<Vec<Unheld>, Failure> {
+    fake.opt_outs.fetch_add(1, Ordering::Relaxed);
+    match &fake.opting {
+        Opting::Held => Ok(Vec::new()),
+        Opting::Unheld(unheld) => Ok(unheld.clone()),
+        Opting::Unsupported => Err(Failure::Unsupported {
+            service: SERVICE.to_owned(),
+            detail: "it is held with no outside account".to_owned(),
+        }),
+        Opting::Unanswered => Err(Failure::Unavailable {
+            service: SERVICE.to_owned(),
+        }),
     }
 }
 
