@@ -12,7 +12,7 @@ use std::time::Duration;
 use axum::body::to_bytes;
 use axum::http::header;
 use axum::Extension;
-use lemonfiber_api::actions::{self, named, Arguments, Refused};
+use lemonfiber_api::actions::{self, named, Arguments, Handed, Refused};
 use lemonfiber_api::admission::Caller;
 use lemonfiber_api::events::live::Live;
 use lemonfiber_api::guard::Token;
@@ -416,7 +416,7 @@ async fn removing_what_is_not_installed_is_refused_as_something_named_that_is_no
 fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused_unrepeated() {
     let install = |inputs: &[&str]| Arguments {
         source: Some("./plugins/kavita".to_owned()),
-        inputs: inputs.iter().map(|one| (*one).to_owned()).collect(),
+        inputs: inputs.iter().map(|one| Handed((*one).to_owned())).collect(),
         ..Arguments::default()
     };
     let carried = match named("plugin-install", install(&["claim=a=b"])) {

@@ -146,7 +146,7 @@ fn holds(ctx: &Ctx, presented: &str) -> bool {
     at(ctx)
         .and_then(|path| crate::settings::kept::read::<Keyed>(&path).ok())
         .and_then(|kept| kept.key)
-        .is_some_and(|digest| crate::keys::same(&digest, &presented))
+        .is_some_and(|digest| crate::ports::digest::same(&digest, &presented))
 }
 
 /// The refusal of a query that came without the renderer's key.

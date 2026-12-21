@@ -406,3 +406,15 @@ fn torrents_are_tunnelled_unless_the_vpn_was_declined() {
     assert!(!usenet.tunnelled() && !usenet.unguarded());
     assert!(!super::Supported::from(Protocols::both()).vpn_declined);
 }
+
+#[test]
+fn an_indexer_is_debugged_without_its_key() {
+    let said = format!(
+        "{:?}",
+        Indexer {
+            url: "http://prowlarr:9696/1/api".to_owned(),
+            key: "key-secret".to_owned(),
+        }
+    );
+    assert!(said.contains("prowlarr") && !said.contains("secret"));
+}

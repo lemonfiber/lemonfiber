@@ -172,9 +172,7 @@ pub struct Endpoint {
 /// Everything the request service needs to reach it and to file what it fetches:
 /// which kind it fetches, where it is, how to authenticate, and which profile and
 /// folder to use.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FulfilmentTarget {
     /// The name the operator will see in the request service's own interface.
@@ -195,14 +193,26 @@ pub struct FulfilmentTarget {
     pub folder: String,
 }
 
+impl std::fmt::Debug for FulfilmentTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FulfilmentTarget")
+            .field("name", &self.name)
+            .field("at", &self.at)
+            .field("moved_from", &self.moved_from)
+            .field("kind", &self.kind)
+            .field("profile", &self.profile)
+            .field("folder", &self.folder)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A curator the request service already holds, with the identifier it gave it.
 ///
 /// Read back so one already registered can be told from an absent one — matched by
 /// the endpoint it reaches rather than by its label, the way a download client is,
 /// so an operator who renamed it is not handed a duplicate.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RegisteredTarget {
     /// The identifier the request service assigned.
@@ -213,6 +223,17 @@ pub struct RegisteredTarget {
     pub key: String,
     /// The kind of video the list it is in fetches.
     pub kind: Kind,
+}
+
+impl std::fmt::Debug for RegisteredTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RegisteredTarget")
+            .field("id", &self.id)
+            .field("at", &self.at)
+            .field("kind", &self.kind)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The quality profile a curator the request service holds fetches requests at, and the

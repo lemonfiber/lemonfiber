@@ -8,9 +8,7 @@ use crate::media::preset::Preset;
 use crate::media::Kind;
 
 /// One curator, and the preset its profiles are held to.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Profiled {
     /// What the curator files.
@@ -23,6 +21,18 @@ pub struct Profiled {
     pub api_key: String,
     /// The preset its profiles are held to.
     pub preset: Preset,
+}
+
+impl std::fmt::Debug for Profiled {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Profiled")
+            .field("which", &self.which)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("preset", &self.preset)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A hand-edited quality sync configuration and what putting the profiles back writes in

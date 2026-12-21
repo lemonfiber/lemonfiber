@@ -1,7 +1,7 @@
 //! Where each argument a plugin action takes is carried in the command it reaches.
 
 use super::super::acting::{APPROVAL, CREDENTIAL, DECLINE, INPUT, PLUGIN, RECIPE, SOURCE};
-use lemonfiber_api::actions::Arguments;
+use lemonfiber_api::actions::{Arguments, Handed};
 use lemonfiber_core::app::plugins::{Asked as Installing, Inputs};
 use lemonfiber_core::app::{Asking, Command};
 
@@ -118,7 +118,7 @@ pub(super) fn give_declined(given: &mut Arguments) {
 }
 
 pub(super) fn give_inputs(given: &mut Arguments) {
-    given.inputs = vec![INPUT.to_owned()];
+    given.inputs = vec![Handed(INPUT.to_owned())];
 }
 
 /// The key a sweep names as signing a plugin's images.

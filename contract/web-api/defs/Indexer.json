@@ -5,7 +5,8 @@
   "properties": {
     "key": {
       "description": "The API key it authenticates with.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     },
     "url": {
       "description": "The indexer's API base URL.",

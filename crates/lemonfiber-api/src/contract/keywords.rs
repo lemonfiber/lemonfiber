@@ -6,7 +6,7 @@
 //! `oneOf` are read: each generator joins them to every branch.
 
 /// Every keyword a kind's schema, and each definition it carries, may use.
-pub const KINDS: [&str; 27] = [
+pub const KINDS: [&str; 28] = [
     "$defs",
     "$ref",
     "$schema",
@@ -34,6 +34,7 @@ pub const KINDS: [&str; 27] = [
     "title",
     "type",
     "uniqueItems",
+    lemonfiber_error::withheld::SECRET_MARK,
 ];
 
 /// The keywords a body's schema may use beyond a kind's, read by the generators that write

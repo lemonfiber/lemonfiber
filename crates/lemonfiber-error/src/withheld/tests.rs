@@ -1,6 +1,6 @@
 use super::{
-    is_secret, names_a_secret, withheld, withheld_by, withheld_text, without_credentials,
-    without_query, REDACTED,
+    is_secret, names_a_secret, secret, withheld, withheld_by, withheld_text, without_credentials,
+    without_query, REDACTED, SECRET_MARK,
 };
 
 /// A stand-in for a credential, assembled rather than written out so no value
@@ -495,4 +495,14 @@ fn a_setting_is_named_secret_only_as_one_word_naming_a_credential() {
     for unnamed in ["", "the api key", "ButlerUpdateChannel", "api key"] {
         assert!(!names_a_secret(unnamed), "{unnamed} does not");
     }
+}
+
+#[test]
+fn a_secret_property_is_marked_and_keeps_the_rest_of_its_schema() {
+    let mut schema = schemars::json_schema!({ "type": "string", "description": "A key." });
+    secret(&mut schema);
+    assert_eq!(
+        schema.as_value(),
+        &serde_json::json!({ "type": "string", "description": "A key.", SECRET_MARK: true })
+    );
 }

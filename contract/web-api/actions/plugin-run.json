@@ -53,7 +53,8 @@
         "items": {
           "type": "string"
         },
-        "type": "array"
+        "type": "array",
+        "x-lemonfiber-secret": true
       }
     }
   ],

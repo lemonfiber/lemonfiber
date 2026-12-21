@@ -72,7 +72,7 @@ pub struct RawTune {
 }
 
 /// A title to play in a member's browser, as the command line spells it.
-#[derive(Debug, Args)]
+#[derive(Args)]
 pub struct RawPlay {
     /// The title, by the id the shelf lists it under.
     pub item: String,
@@ -86,4 +86,15 @@ pub struct RawPlay {
     /// The pass the browser holds, kept for longer around the same session.
     #[arg(long)]
     pub pass: Option<String>,
+}
+
+impl std::fmt::Debug for RawPlay {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("RawPlay")
+            .field("item", &self.item)
+            .field("member", &self.member)
+            .field("device", &self.device)
+            .finish_non_exhaustive()
+    }
 }

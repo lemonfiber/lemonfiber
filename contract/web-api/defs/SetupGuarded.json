@@ -9,7 +9,8 @@
       "additionalProperties": {
         "type": "string"
       },
-      "default": {}
+      "default": {},
+      "x-lemonfiber-secret": true
     },
     "settings": {
       "description": "Each of its settings given, by name, with its value.",

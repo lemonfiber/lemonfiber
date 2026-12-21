@@ -46,7 +46,8 @@
         "string",
         "null"
       ],
-      "default": null
+      "default": null,
+      "x-lemonfiber-secret": true
     },
     "purpose": {
       "description": "What it is for: `home-assistant`, `mcp` or `other`.",

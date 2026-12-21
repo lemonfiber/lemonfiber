@@ -64,6 +64,7 @@ struct Minting {
     /// The operator's password, given again; or, from a phone, nothing, and the three
     /// fields that prove the operator with a device key in its place.
     #[serde(default)]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     password: Option<String>,
     /// The name of the device key whose signature stands in for the password.
     #[serde(default)]
@@ -93,6 +94,7 @@ struct Minting {
 #[schemars(rename = "KeyCollecting")]
 struct Collecting {
     /// The claim the key link carried.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     claim: String,
 }
 

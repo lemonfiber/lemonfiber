@@ -36,6 +36,7 @@ use crate::error::codes::key::{
 };
 use crate::error::Code;
 use crate::instant::Instant;
+use crate::ports::digest::same;
 use crate::ports::random::Random;
 use crate::secret::render;
 
@@ -138,17 +139,6 @@ pub fn digest(offered: &str) -> String {
 #[must_use]
 pub fn shaped(offered: &str) -> bool {
     shaped_as(offered, PREFIX)
-}
-
-/// Whether two digests are the same, looked at over every byte whatever is found.
-pub(crate) fn same(kept: &str, offered: &str) -> bool {
-    let (kept, offered) = (kept.as_bytes(), offered.as_bytes());
-    kept.len() == offered.len()
-        && kept
-            .iter()
-            .zip(offered)
-            .fold(0u8, |seen, (a, b)| seen | (a ^ b))
-            == 0
 }
 
 /// Whether a word may name a key.

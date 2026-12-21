@@ -30,7 +30,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "hours": {
       "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
@@ -42,7 +43,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "linked": {
       "description": "Whether the request service knows about the household yet.\n\nSeparate from `standing`, which is about the media-server account alone. The\ntwo can disagree — an account made while the request service was unreachable\nis `Made` and `NotYet` — and that disagreement is the state this reports.",

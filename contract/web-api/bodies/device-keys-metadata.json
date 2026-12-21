@@ -10,7 +10,8 @@
     },
     "password": {
       "description": "The operator's password, given again.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     }
   },
   "additionalProperties": false,

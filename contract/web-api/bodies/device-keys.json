@@ -21,7 +21,8 @@
     },
     "password": {
       "description": "The operator's password, given again.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     },
     "public_key": {
       "description": "The public half of a P-256 key pair, as its `SubjectPublicKeyInfo` in base64url,\nits point uncompressed; left out of a browser's registration, whose attestation\ncarries it.",

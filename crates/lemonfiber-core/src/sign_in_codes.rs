@@ -9,7 +9,8 @@ use std::time::{Duration, SystemTime};
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use crate::keys::{digest, same};
+use crate::keys::digest;
+use crate::ports::digest::same;
 use crate::ports::random::Random;
 
 /// Bytes of randomness in a handle.

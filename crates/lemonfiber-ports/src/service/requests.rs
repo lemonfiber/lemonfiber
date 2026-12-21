@@ -381,15 +381,22 @@ pub trait Requests: Send + Sync {
 }
 
 /// Where the request service reaches the media server, and the key it presents there.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MediaServerLink {
     /// Where.
     pub at: Endpoint,
     /// The key.
     pub key: String,
+}
+
+impl std::fmt::Debug for MediaServerLink {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MediaServerLink")
+            .field("at", &self.at)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Whether the request service reaches the household, and about what.

@@ -24,6 +24,7 @@ tokio = { workspace = true, features = ["sync"] }
 regex = { workspace = true }
 regex-syntax = { workspace = true }
 ring = { workspace = true }
+subtle = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
