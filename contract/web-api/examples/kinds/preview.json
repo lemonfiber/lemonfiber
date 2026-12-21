@@ -36,7 +36,7 @@
         "plugin": "door"
       },
       {
-        "offer": "b26444ee1e45437e12766c4b802f41a2-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "2c70d1f06a9571fa19ce04f658983f78-2b94e7f4-90bd3b5a-f5713cff-d202ef8d",
         "plugin": "request-gate"
       },
       {
@@ -44,7 +44,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "cec8e6cc",
+    "offer": "a8ae0fbe",
     "profiles": [
       "media",
       "notify",

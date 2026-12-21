@@ -194,3 +194,30 @@ async fn the_household_address_a_remedy_names_is_a_key_config_set_accepts() {
         None
     );
 }
+
+/// The protocol the operator's indexer serves is torrent or usenet, and on a stack
+/// downloading over one alone it is that one.
+#[tokio::test]
+async fn an_indexer_protocol_the_stack_does_not_download_over_is_refused() {
+    let ctx = ctx_in(Path::new("/home/op/.config/lemonfiber"), Path::new("/data"));
+    let torrents = EnvFile::parse("LEMONFIBER_TORRENT=on\n");
+    let both = EnvFile::parse("LEMONFIBER_TORRENT=on\nLEMONFIBER_USENET=on\n");
+
+    assert!(refusal(&ctx, &both, "INDEXER_PROTOCOL", "newznab")
+        .await
+        .is_some_and(|why| why.contains("torrent or usenet")));
+    assert!(refusal(&ctx, &torrents, "INDEXER_PROTOCOL", "usenet")
+        .await
+        .is_some_and(|why| why.contains("downloads over torrent alone")));
+    for (held, value) in [
+        (&torrents, "torrent"),
+        (&both, "usenet"),
+        (&both, "Torrent"),
+    ] {
+        assert_eq!(
+            refusal(&ctx, held, "INDEXER_PROTOCOL", value).await,
+            None,
+            "{value}"
+        );
+    }
+}

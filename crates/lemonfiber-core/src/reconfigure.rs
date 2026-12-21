@@ -26,9 +26,10 @@
 //! a proposal against it, and the surfaces that write settings consult both.
 
 use crate::config::{
-    DATA_ROOT_KEY, FRONT_DOOR_KEY, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, MEDIA_SERVER_MODE_KEY,
-    PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY,
-    PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY, VPN_PROVIDER_KEY, ZONE_KEY,
+    DATA_ROOT_KEY, FRONT_DOOR_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
+    MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
+    VPN_PROVIDER_KEY, ZONE_KEY,
 };
 
 // Reached by their own names rather than flattened up here. Three questions about
@@ -78,6 +79,8 @@ pub enum DecisionKey {
     IndexerUrl,
     /// The key searches are sent with.
     IndexerApikey,
+    /// Whether the indexer serves Usenet or torrents.
+    IndexerProtocol,
     /// The Usenet provider articles are fetched from.
     ProviderHost,
     /// The port the Usenet provider is reached on.
@@ -111,6 +114,7 @@ impl DecisionKey {
             Self::VpnProvider => VPN_PROVIDER_KEY,
             Self::IndexerUrl => INDEXER_URL_KEY,
             Self::IndexerApikey => INDEXER_APIKEY_KEY,
+            Self::IndexerProtocol => INDEXER_PROTOCOL_KEY,
             Self::ProviderHost => PROVIDER_HOST_KEY,
             Self::ProviderPort => PROVIDER_PORT_KEY,
             Self::ProviderUser => PROVIDER_USER_KEY,
@@ -168,7 +172,7 @@ pub struct Decision {
 /// appetite is not: setup writes it and nothing changes it afterwards, which is a
 /// decision made once and then unchangeable, which is the trap this catalogue exists to
 /// close. It is listed as owed rather than quietly left out.
-pub(crate) const DECISIONS: [Decision; 18] = [
+pub(crate) const DECISIONS: [Decision; 19] = [
     Decision {
         key: DecisionKey::DataRoot,
         cost: Cost::Consequential,
@@ -218,6 +222,11 @@ pub(crate) const DECISIONS: [Decision; 18] = [
         key: DecisionKey::IndexerApikey,
         cost: Cost::Cheap,
         affects: "the key searches are sent with. It is proven against the live indexer before the previous one is discarded",
+    },
+    Decision {
+        key: DecisionKey::IndexerProtocol,
+        cost: Cost::Cheap,
+        affects: "whether the indexer is handed to the indexer aggregator as a Usenet or a torrent indexer. It is read only where the stack downloads over both",
     },
     Decision {
         key: DecisionKey::ProviderHost,

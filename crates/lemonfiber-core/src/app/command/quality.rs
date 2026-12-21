@@ -40,7 +40,7 @@ pub enum QualityAction {
 }
 
 /// What a subtitles command asks for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubtitlesAction {
     /// Show where the finder stands, the language profile, each provider, each item missing
     /// a wanted language, and the proof of its wiring.

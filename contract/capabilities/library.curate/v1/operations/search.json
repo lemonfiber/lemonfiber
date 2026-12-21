@@ -6,6 +6,20 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "CuratorId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-lemonfiber-since": 11
+                  },
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                ],
+                "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+              },
               "TitleKind": {
                 "description": "What kind of title a curator files, a member asks for and a media server holds: a\nseries, a film, music, books, a comic, an audiobook or a podcast.",
                 "oneOf": [
@@ -52,9 +66,8 @@
             "description": "What the operation is asked with.",
             "properties": {
               "id": {
-                "description": "The port's `id`.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/$defs/CuratorId",
+                "description": "The port's `id`."
               },
               "kind": {
                 "$ref": "#/$defs/TitleKind",

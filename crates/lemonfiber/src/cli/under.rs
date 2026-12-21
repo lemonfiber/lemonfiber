@@ -338,7 +338,7 @@ pub enum SubtitlesCommand {
         media_type: Option<String>,
         /// The curator's own id of the one item to fetch for.
         #[arg(long, requires = "media_type")]
-        item_id: Option<i64>,
+        item_id: Option<String>,
     },
     /// Prove the wiring: each provider's state, every curator watched, the language profile,
     /// and a test fetch for an item lemonfiber picks from the library.

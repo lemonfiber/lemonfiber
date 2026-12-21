@@ -201,7 +201,7 @@ pub(crate) fn code(line: &str) -> Option<u16> {
 /// the key, so it is unreachable-for-this-purpose rather than a refusal.
 pub(crate) fn interpret_indexer(status: u16, body: &str) -> Validation {
     if let Some(code) = error_attr(body, "code").and_then(|code| code.parse::<u32>().ok()) {
-        let said = error_attr(body, "description").unwrap_or_else(|| "no reason given".to_owned());
+        let said = error_description(body);
         return match code {
             // The request-limit code is a rate-limit, not a wrong key: authenticated,
             // but temporarily unable, which is degraded and worth retrying.
@@ -243,6 +243,11 @@ const UNAUTHORIZED: u16 = 401;
 
 /// The status a service returns when a credential is known but not permitted.
 const FORBIDDEN: u16 = 403;
+
+/// The reason the first `<error` element in `body` gives, or that it gives none.
+pub(crate) fn error_description(body: &str) -> String {
+    error_attr(body, "description").unwrap_or_else(|| "no reason given".to_owned())
+}
 
 /// The value of `attr="…"` (or `'…'`) on the first `<error` element in `body`, or
 /// nothing where there is no such element or attribute.

@@ -4,7 +4,7 @@
 
 use async_trait::async_trait;
 
-use super::Failure;
+use super::{CuratorId, Failure};
 
 use crate::instant::Instant;
 
@@ -16,7 +16,7 @@ use crate::instant::Instant;
 #[serde(deny_unknown_fields)]
 pub struct FoundItem {
     /// The service's own id for the item, used to read its history.
-    pub id: i64,
+    pub id: CuratorId,
     /// The item's title, as a person would name it.
     pub title: String,
     /// The year it came out, where the service knows one.
@@ -55,7 +55,7 @@ pub struct TraceEvent {
     pub at: Option<Instant>,
     /// The part of the item it happened to — an episode — where the service files its
     /// history that way. A film's history names no part.
-    pub part: Option<i64>,
+    pub part: Option<CuratorId>,
 }
 
 /// One record the download queue holds for an item: the stage it is at, and whether it is
@@ -65,13 +65,13 @@ pub struct TraceEvent {
 /// the item: an episode downloading now and one grabbed and lost look identical once
 /// flattened, and telling those apart is the whole value of a trace.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
 )]
 #[serde(deny_unknown_fields)]
 pub struct QueueItem {
     /// The part of the item this record is for — an episode — where the service names
     /// one. A film's queue record names no part; the record is for the whole item.
-    pub part: Option<i64>,
+    pub part: Option<CuratorId>,
     /// The furthest stage the queue shows this record at.
     pub stage: crate::service::stage::Stage,
     /// Whether it is stuck — a warning or error tracked-download status.
@@ -90,7 +90,7 @@ pub struct QueueItem {
 #[serde(deny_unknown_fields)]
 pub struct ItemPart {
     /// The service's own id for the part, which its queue records name.
-    pub id: i64,
+    pub id: CuratorId,
     /// The season it belongs to. Season zero is where a service files specials.
     pub season: u32,
     /// Its number within that season.
@@ -118,11 +118,11 @@ pub struct StuckItem {
     /// The curator's id for its queue entry, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<2>)]
-    pub queued: Option<i64>,
+    pub queued: Option<CuratorId>,
     /// The curator's id for the title, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<2>)]
-    pub title_id: Option<i64>,
+    pub title_id: Option<CuratorId>,
     /// The release's fingerprint, the SHA-256 of the curator's own identity for it in
     /// lower-case hexadecimal, from minor 2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,7 +164,7 @@ pub trait Pipeline: Send + Sync {
     async fn item_history(
         &self,
         kind: crate::media::TitleKind,
-        id: i64,
+        id: &CuratorId,
     ) -> Result<Vec<TraceEvent>, Failure>;
 
     /// What the download queue holds for an item now, one entry per record — empty where
@@ -177,7 +177,7 @@ pub trait Pipeline: Send + Sync {
     async fn item_queue(
         &self,
         kind: crate::media::TitleKind,
-        id: i64,
+        id: &CuratorId,
     ) -> Result<Vec<QueueItem>, Failure>;
 
     /// The parts of one item — the episodes of a series, narrowed to one season where
@@ -190,7 +190,7 @@ pub trait Pipeline: Send + Sync {
     async fn item_parts(
         &self,
         kind: crate::media::TitleKind,
-        id: i64,
+        id: &CuratorId,
         season: Option<u32>,
     ) -> Result<Vec<ItemPart>, Failure>;
 

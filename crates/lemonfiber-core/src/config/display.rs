@@ -241,6 +241,11 @@ pub const SHOWN: &[(&str, &str)] = &[
         "where searches are sent, and the first thing to check when none come back",
     ),
     (
+        super::INDEXER_PROTOCOL_KEY,
+        "whether the indexer serves Usenet or torrents, which decides what the indexer \
+         aggregator holds it as",
+    ),
+    (
         super::INDEXER_VALIDATED_KEY,
         "whether the indexer key was proven before it was kept, never the key itself",
     ),

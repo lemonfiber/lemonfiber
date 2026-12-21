@@ -2,7 +2,7 @@
   "fields": {
     "id": {
       "type": [
-        "integer/int64"
+        "ref:CuratorId"
       ],
       "required": true
     },

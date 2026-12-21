@@ -372,8 +372,13 @@ fn asking(proof: &lemonfiber_plugin::Proof) -> String {
                 .map(|run| super::recorded::runs(&run.args))
                 .unwrap_or_default()
         },
-        |request| format!("{} {}", request.method, request.path),
+        requests,
     )
+}
+
+/// What `request` asks, as its method and its path.
+fn requests(request: &lemonfiber_plugin::Request) -> String {
+    format!("{} {}", request.method, request.path)
 }
 
 /// The proof that the adapter `service` speaks the contracts it declares, not yet asked.
@@ -399,6 +404,19 @@ pub fn run_proof(proof: &super::RunProof) -> Proving {
         establishes: proof.title.clone(),
         of: Some(proof.service.clone()),
         asks: super::recorded::runs(&proof.run.args),
+        why: proof.why.clone(),
+        came_to: None,
+    }
+}
+
+/// A proof kept in the record that asks one of the plugin's services, not yet asked.
+#[must_use]
+pub fn request_proof(proof: &super::RequestProof) -> Proving {
+    Proving {
+        proof: proof.proof.clone(),
+        establishes: proof.title.clone(),
+        of: Some(proof.service.clone()),
+        asks: requests(&proof.request),
         why: proof.why.clone(),
         came_to: None,
     }

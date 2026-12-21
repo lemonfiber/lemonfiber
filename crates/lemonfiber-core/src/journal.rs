@@ -369,7 +369,7 @@ pub enum Kind {
         /// The kind of media the curator filed it as.
         kind: crate::ports::media::TitleKind,
         /// The curator's id for the title.
-        title: i64,
+        title: crate::ports::service::CuratorId,
         /// The release's fingerprint.
         release: String,
     },
@@ -379,7 +379,7 @@ pub enum Kind {
         /// The kind of media the curator files the title as.
         kind: crate::ports::media::Kind,
         /// The curator's id for the title.
-        title: i64,
+        title: crate::ports::service::CuratorId,
         /// What the title is called, as the curator holds it.
         name: String,
         /// The episodes the file holds; none for a film.

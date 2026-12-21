@@ -7,6 +7,7 @@ use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 use lemonfiber_core::config::Protocols;
 
 use lemonfiber_core::error::Problem;
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::validate::{refused, Credential, Validation};
 use lemonfiber_core::wizard::{Library, Step};
@@ -60,6 +61,7 @@ fn a_flag_run_answers_from_what_it_was_given() {
     let given = RawSetup {
         indexer_url: Some("http://indexer.test".to_owned()),
         indexer_key: Some("the-key".to_owned()),
+        indexer_protocol: Some("Torrents".to_owned()),
         usenet_host: Some("news.test".to_owned()),
         usenet_user: Some("me".to_owned()),
         usenet_pass: Some("secret".to_owned()),
@@ -82,6 +84,7 @@ fn a_flag_run_answers_from_what_it_was_given() {
         prompt.credential(),
         Some(("http://indexer.test".to_owned(), "the-key".to_owned()))
     );
+    assert_eq!(prompt.indexer_protocol(), Some(IndexerProtocol::Torrent));
     assert!(prompt.usenet_provider().is_some());
     assert_eq!(prompt.service_user(), Some((1000, 1000)));
     assert!(matches!(prompt.library(), Library::Docker));
@@ -199,6 +202,27 @@ fn a_choice_the_command_line_does_not_offer_names_what_it_expected() {
     assert!(library
         .err()
         .is_some_and(|message| message.contains("docker, native or none")));
+    let indexer = SetupFlags::parse(RawSetup {
+        indexer_protocol: Some("newznab".to_owned()),
+        ..raw()
+    });
+    assert!(indexer
+        .err()
+        .is_some_and(|message| message.contains("usenet or torrent, not `newznab`")));
+}
+
+#[test]
+fn an_indexer_on_a_run_over_both_needs_the_protocol_it_serves_named() {
+    assert_eq!(
+        SetupFlags::none().flag_for(Step::IndexerProtocol),
+        Some("--indexer-protocol <usenet|torrent>")
+    );
+    let named = SetupFlags::parse(RawSetup {
+        indexer_protocol: Some("usenet".to_owned()),
+        ..raw()
+    })
+    .unwrap_or(SetupFlags::none());
+    assert_eq!(named.flag_for(Step::IndexerProtocol), None);
 }
 
 #[test]
