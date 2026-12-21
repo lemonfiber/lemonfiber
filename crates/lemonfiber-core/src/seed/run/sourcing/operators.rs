@@ -5,9 +5,10 @@
 //! serves, with the categories its own `t=caps` answers. Its protocol is the one the stack
 //! downloads over, or `INDEXER_PROTOCOL` where it downloads over both; where that names
 //! neither, nothing is handed and the pass says what to set. The key is the operator's,
-//! so it is handed only to an indexer search that is the stack's own or a first-party
-//! plugin's. A `config set` of any of the three hands it on at once and says whether the
-//! indexer search took it.
+//! so it is handed only to an indexer search that is the stack's own, a first-party
+//! plugin's, or a third-party plugin's whose plugin holds the operator's grant of it. A
+//! `config set` of any of the three hands it on at once and says whether the indexer
+//! search took it.
 
 use lemonfiber_contract::capabilities::indexer::search;
 
@@ -17,7 +18,7 @@ use crate::config::{store, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY};
 use crate::credential::Propagation;
 use crate::ports::service::{IndexerProtocol, TorznabApi};
 use crate::seed::{State, Wiring};
-use crate::wiring::{crosses, Filler, Fillers, Holder};
+use crate::wiring::{Filler, Fillers, Withheld, INDEXER_KEY};
 
 /// What the operator's indexer is said to be where its name is another's too.
 pub(super) const YOURS: &str = "your own indexer";
@@ -162,9 +163,10 @@ async fn handed_as(
     given: &Given,
     (named, protocol): (&str, IndexerProtocol),
 ) -> State {
-    if let Some(plugin) = stranger(fillers, indexer) {
-        return State::Refused {
-            reason: withheld(&indexer.name, &plugin),
+    if let Some(withheld) = withholds(fillers, indexer) {
+        return State::NotGranted {
+            credential: withheld.setting.to_owned(),
+            cure: withheld.cure(),
         };
     }
     let declared = match adding(fillers, indexer, named) {
@@ -188,23 +190,10 @@ async fn handed_as(
     handed(ctx, fillers, &handing, (indexer, declared, baseline)).await
 }
 
-/// The plugin of whichever of the indexer search's adapter and the service it fronts the
-/// operator's key may not cross to, by the one gate every credential crosses.
-fn stranger(fillers: &Fillers, indexer: &Filler) -> Option<String> {
-    let adapter = fillers.fronting(indexer).unwrap_or(indexer);
-    [adapter, indexer]
-        .into_iter()
-        .find(|one| !crosses(Holder::Stack, one.holder()))
-        .map(|one| one.brought_by().unwrap_or(&one.id).to_owned())
-}
-
-/// Why the indexer search `name` is not handed the operator's indexer, its plugin
-/// `plugin` being a stranger's.
-fn withheld(name: &str, plugin: &str) -> String {
-    format!(
-        "{name} is the {plugin} plugin's, a third-party plugin, and your indexer's key is \
-         handed only to the stack's own services and to first-party plugins'"
-    )
+/// Where the operator's key may not be handed to `indexer`, asked through the adapter
+/// standing in front of it where one does: the plugin it is withheld from and the cure.
+fn withholds(fillers: &Fillers, indexer: &Filler) -> Option<Withheld> {
+    fillers.withholds(INDEXER_KEY, fillers.fronting(indexer).unwrap_or(indexer))
 }
 
 /// The operator's indexer handed to the indexer search at once, as a `config set` of its
@@ -220,6 +209,12 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
         Some(Err(reason)) => return vec![Propagation::failed(&consumer, &reason)],
         Some(Ok(given)) => given,
     };
+    if let Some(withheld) = withholds(fillers, indexer) {
+        return vec![Propagation::failed(
+            &consumer,
+            &withheld.reason(&indexer.name),
+        )];
+    }
     let registered = super::registered_names(fillers);
     let registered: Vec<&str> = registered.iter().map(String::as_str).collect();
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
