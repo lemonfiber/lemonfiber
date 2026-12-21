@@ -131,6 +131,30 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
 }
 
 #[tokio::test]
+async fn owed_proofs_that_held_where_the_record_cannot_be_kept_are_said_unsettled_with_why() {
+    let machine = owing("unkept", 200);
+    let record = machine.env.with_file_name(crate::config::paths::PLUGINS);
+    let mut staging = record.file_name().unwrap_or_default().to_os_string();
+    staging.push(".writing");
+    assert!(std::fs::create_dir_all(record.with_file_name(staging).join("held")).is_ok());
+
+    let unasked =
+        super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned()))
+            .await
+            .ok()
+            .and_then(|report| report.entered)
+            .and_then(|one| one.unasked);
+
+    assert!(
+        unasked.as_deref().is_some_and(|why| why.starts_with(
+            "the proofs held, and the record of what is installed could not be written: "
+        )),
+        "{unasked:?}"
+    );
+    assert_eq!(owed(&machine), vec!["answers".to_owned()]);
+}
+
+#[tokio::test]
 async fn an_owed_proof_that_does_not_hold_stops_the_service_again_and_stays_owed() {
     let machine = owing("refused", 503);
     let (proved, stopped) = entered(&machine).await.unwrap_or_default();

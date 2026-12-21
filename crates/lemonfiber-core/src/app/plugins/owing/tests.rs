@@ -1,8 +1,15 @@
-use super::due;
+use std::sync::Arc;
+
+use lemonfiber_fixtures::support::{spoke, Recording};
+
+use super::super::tests::{answering, ctx, proving, record_of, stack_of};
+use super::{asked, came_to, due};
+use crate::app::Ctx;
+use crate::plugin::{Installed, Proving, RequestProof, RunProof, Verdict};
 use crate::test_support::{a_placed, an_installed};
 
 /// A plugin with an adapter speaking a contract and its upstream, owing `owed`.
-fn owing(owed: &[&str]) -> crate::plugin::Installed {
+fn owing(owed: &[&str]) -> Installed {
     let mut adapter = a_placed("tunnel-adapter", &["network.egress-guard"], Some(8080));
     adapter.speaks = vec!["network.egress-guard@1".to_owned()];
     let mut one = an_installed("tunnelled", vec![a_placed("tunnel", &[], None), adapter]);
@@ -11,7 +18,7 @@ fn owing(owed: &[&str]) -> crate::plugin::Installed {
 }
 
 /// The ids of what `one` owes the services `started`.
-fn ids(one: &crate::plugin::Installed, started: &[&str]) -> Vec<String> {
+fn ids(one: &Installed, started: &[&str]) -> Vec<String> {
     let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
     due(one, &started)
         .into_iter()
@@ -28,4 +35,151 @@ fn a_proof_is_due_only_where_it_is_owed_and_its_service_was_started() {
     );
     assert!(ids(&one, &["tunnel"]).is_empty());
     assert!(ids(&owing(&[]), &["tunnel-adapter"]).is_empty());
+}
+
+/// [`owing`], keeping a proof `kept` that runs the tunnel's own program and one `asked`
+/// that asks the tunnel at `/health`.
+fn keeping(kept: &str, asked: &str) -> Option<Installed> {
+    let mut one = owing(&[]);
+    one.run_proofs = vec![RunProof {
+        proof: kept.to_owned(),
+        title: "it runs".to_owned(),
+        why: "a tunnel that does not run carries nothing".to_owned(),
+        service: "tunnel".to_owned(),
+        run: serde_json::from_str(r#"{ "args": ["--version"] }"#).ok()?,
+        expect: lemonfiber_plugin::Expect::default(),
+    }];
+    one.request_proofs = vec![RequestProof {
+        proof: asked.to_owned(),
+        title: "it answers".to_owned(),
+        why: "a tunnel that does not answer carries nothing".to_owned(),
+        service: "tunnel".to_owned(),
+        request: serde_json::from_str(r#"{ "method": "GET", "path": "/health" }"#).ok()?,
+        expect: lemonfiber_plugin::Expect {
+            status: Some(200),
+            ..lemonfiber_plugin::Expect::default()
+        },
+    }];
+    Some(one)
+}
+
+/// A proof `proof` asked of `of`, not yet asked.
+fn named(proof: &str, of: &str) -> Proving {
+    Proving {
+        proof: proof.to_owned(),
+        establishes: String::new(),
+        of: Some(of.to_owned()),
+        asks: String::new(),
+        why: String::new(),
+        came_to: None,
+    }
+}
+
+/// A context over a runner whose every call answers and a transport answering 200, with
+/// no time to wait for anything.
+fn quick(name: &str) -> Ctx {
+    proving(
+        name,
+        Arc::new(Recording::answering(Ok(spoke("")))),
+        answering(200),
+    )
+}
+
+#[tokio::test]
+async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
+    let ctx = quick("owing-kinds");
+    let stack = stack_of(&ctx);
+    let deadline = ctx.seams.clock.now();
+    let one = keeping("runs", "answers");
+    assert!(one.is_some());
+    let Some(one) = one else {
+        return;
+    };
+    let (Some(tunnel), Some(adapter)) = (one.services.first(), one.services.get(1)) else {
+        return;
+    };
+
+    let speaks = crate::plugin::speaking("tunnel-adapter");
+    assert_eq!(
+        came_to(&ctx, &stack, &one, &speaks, deadline).await,
+        super::proving::spoken(&ctx, &stack, &one, adapter, deadline).await
+    );
+    let ran = one.run_proofs.first();
+    assert!(ran.is_some());
+    if let Some(run) = ran {
+        assert_eq!(
+            came_to(&ctx, &stack, &one, &named("runs", "tunnel"), deadline).await,
+            super::reproving::rerun(&ctx, &one, run).await
+        );
+    }
+    let request = one.request_proofs.first();
+    assert!(request.is_some());
+    if let Some(request) = request {
+        assert_eq!(
+            came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+            super::proving::asked_inside(
+                &ctx,
+                tunnel,
+                (&request.request, &request.expect),
+                deadline
+            )
+            .await
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
+    let ctx = quick("owing-unheld");
+    let stack = stack_of(&ctx);
+    let deadline = ctx.seams.clock.now();
+    let one = owing(&[]);
+
+    assert_eq!(
+        came_to(&ctx, &stack, &one, &named("answers", "gone"), deadline).await,
+        Verdict::Unproven {
+            why: "its service is not in the record of what is installed".to_owned()
+        }
+    );
+    assert_eq!(
+        came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+        Verdict::Unproven {
+            why: "it is not among the proofs the record of what is installed keeps".to_owned()
+        }
+    );
+}
+
+#[tokio::test]
+async fn owed_proofs_over_a_record_that_cannot_be_read_are_said_unasked_with_why() {
+    let ctx = ctx("owing-unread");
+    let record = record_of(&ctx);
+    assert!(record
+        .parent()
+        .is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(std::fs::write(&record, "not a record").is_ok());
+
+    let owing = asked(&ctx, &["tunnel".to_owned()]).await;
+
+    assert!(
+        owing.unasked.as_deref().is_some_and(
+            |why| why.starts_with("the record of what is installed could not be read: ")
+        ),
+        "{owing:?}"
+    );
+    assert!(owing.proved.is_empty());
+}
+
+#[tokio::test]
+async fn owed_proofs_on_a_machine_with_no_stack_directory_are_said_unasked_with_why() {
+    let mut ctx = ctx("owing-stackless");
+    ctx.stack = crate::test_support::unguarded_embedded();
+    ctx.settings.stack_dir = None;
+
+    let owing = asked(&ctx, &["tunnel".to_owned()]).await;
+
+    assert_eq!(
+        owing.unasked.as_deref(),
+        Some("this machine has no stack directory to ask them in")
+    );
+    assert!(owing.proved.is_empty());
 }

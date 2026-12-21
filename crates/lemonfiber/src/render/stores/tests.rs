@@ -658,3 +658,32 @@ fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_le
         "{running}"
     );
 }
+
+#[test]
+fn a_secret_entered_whose_owed_proofs_were_not_settled_says_why() {
+    let report = SettingsReport {
+        entered: Some(lemonfiber_core::model::SecretEntered {
+            secret: "wireguard:private-key".to_owned(),
+            whose: Owner::Namespace {
+                namespace: "wireguard".to_owned(),
+            },
+            held: true,
+            restarts: Vec::new(),
+            starts: vec!["wireguard-adapter".to_owned()],
+            unrestarted: None,
+            proved: Vec::new(),
+            stopped: Vec::new(),
+            unstopped: Vec::new(),
+            unasked: Some("this machine has no stack directory to ask them in".to_owned()),
+        }),
+        ..listing()
+    };
+    let said = super::settings(&report).text();
+    assert!(
+        said.contains(
+            "What the proofs owed what it started came to is not settled: this machine has no \
+             stack directory to ask them in"
+        ),
+        "{said}"
+    );
+}
