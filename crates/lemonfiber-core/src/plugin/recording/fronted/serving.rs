@@ -14,7 +14,8 @@ use super::{enveloping, Faulted, Fronting};
 use crate::fence::Pass;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Operator, Throwaway};
-use crate::ports::serving::{Answering, Bound, Serve, StandIn, Unran};
+use crate::ports::program::Unran;
+use crate::ports::serving::{Answering, Bound, Serve, StandIn};
 
 /// The upstream's container reaching `reaching`, and the adapter's beside it where it is
 /// apart from its upstream: as lemonfiber runs them, both run as whoever owns their copies

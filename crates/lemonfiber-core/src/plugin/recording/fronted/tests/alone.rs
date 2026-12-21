@@ -136,6 +136,22 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
     assert!(envelope
         .pointer("/guarded/declared/bytes")
         .is_some_and(|bytes| bytes.to_string().contains("Videos")));
+    each_party_answers_on_a_port_chosen_for_it(&serving);
+    assert_eq!(
+        json_at(&at, "fixtures/refused.json").pointer("/recorded_from"),
+        Some(&json!(PINNED))
+    );
+    assert_eq!(
+        json_at(&at, "conformance/stream.guard@1/certificate-answers.json")
+            .pointer("/recorded_from"),
+        Some(&json!(PINNED))
+    );
+    assert_eq!(serving.removed().len(), 1);
+}
+
+/// Asserts the media server's and the pass's parties are each stood up on a port the
+/// engine chose, and every fence carries each to its own.
+fn each_party_answers_on_a_port_chosen_for_it(serving: &Serves) {
     let stood: Vec<u16> = serving.stood_in().iter().map(|one| one.port).collect();
     assert_eq!(stood, vec![0, 0]);
     let carried = format!(
@@ -148,16 +164,6 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
         fences.iter().all(|fence| fence.env.contains(&carried)),
         "{fences:?}"
     );
-    assert_eq!(
-        json_at(&at, "fixtures/refused.json").pointer("/recorded_from"),
-        Some(&json!(PINNED))
-    );
-    assert_eq!(
-        json_at(&at, "conformance/stream.guard@1/certificate-answers.json")
-            .pointer("/recorded_from"),
-        Some(&json!(PINNED))
-    );
-    assert_eq!(serving.removed().len(), 1);
 }
 
 #[tokio::test]
