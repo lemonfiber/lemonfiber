@@ -18,25 +18,23 @@ use crate::Manifest;
 #[must_use]
 pub fn unpassed(root: &Path) -> Vec<String> {
     let published = lemonfiber_contract::capabilities::all();
-    match manifest(root).and_then(|manifest| {
-        judged_now(root, &manifest.speakers(), &published).map_err(|unmade| unmade.to_string())
-    }) {
+    match manifest(root).and_then(|manifest| judged_now(root, &manifest.speakers(), &published)) {
         Ok(cases) => cases
             .iter()
             .filter(|judged| judged.verdict != Verdict::Passed)
             .map(ToString::to_string)
             .collect(),
-        Err(why) => vec![why],
+        Err(why) => vec![why.to_string()],
     }
 }
 
 /// The manifest of the plugin whose source is at `root`, or why it could not be read.
-fn manifest(root: &Path) -> Result<Manifest, String> {
+fn manifest(root: &Path) -> std::io::Result<Manifest> {
     let at = root.join(lemonfiber_bundle::MANIFEST);
     std::fs::read_to_string(&at)
         .map_err(|unread| unread.to_string())
         .and_then(|text| Manifest::from_toml(&text).map_err(|unread| unread.to_string()))
-        .map_err(|why| format!("{} could not be read: {why}", at.display()))
+        .map_err(|why| std::io::Error::other(format!("{} could not be read: {why}", at.display())))
 }
 
 #[cfg(test)]
