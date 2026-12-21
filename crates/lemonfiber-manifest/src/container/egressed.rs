@@ -84,6 +84,28 @@ impl Egress {
     }
 }
 
+/// What a host standing for every name one label beneath a suffix begins with.
+pub const WILDCARD: &str = "*.";
+
+/// The suffix `host` stands for every name one label beneath, where it is written
+/// `*.<suffix>`.
+#[must_use]
+pub fn wildcard_suffix(host: &str) -> Option<&str> {
+    host.strip_prefix(WILDCARD)
+}
+
+/// Whether a question for `name` is one for `host`, without regard to case: the same name,
+/// or, where `host` is written `*.<suffix>`, a name one label beneath that suffix.
+#[must_use]
+pub fn stands_for(host: &str, name: &str) -> bool {
+    match wildcard_suffix(host) {
+        Some(suffix) => name
+            .split_once('.')
+            .is_some_and(|(label, rest)| !label.is_empty() && rest.eq_ignore_ascii_case(suffix)),
+        None => name.eq_ignore_ascii_case(host),
+    }
+}
+
 /// Whether `host` is a lowercase DNS name of at least two labels, none empty, longer
 /// than 63 or starting or ending with a hyphen, the last not all digits, and 253 long at
 /// most.

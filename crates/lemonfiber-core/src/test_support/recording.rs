@@ -87,6 +87,28 @@ pub(crate) fn held_secret(env: &std::path::Path, key: &str, value: &str) {
     );
 }
 
+/// The secret `secret` of `plugin` held in `ctx`'s secret store as the operator gives one.
+#[track_caller]
+pub(crate) fn given_secret(ctx: &crate::app::Ctx, plugin: &str, secret: &str) {
+    let name = crate::settings::named(plugin, secret);
+    let keeping = [crate::settings::Keeping {
+        name: &name,
+        value: "given",
+        from: crate::settings::Source::Operator,
+        at: 1,
+    }];
+    assert!(
+        crate::settings::kept(
+            &crate::settings::secrets_at(ctx).unwrap_or_default(),
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(()),
+        )
+        .is_ok(),
+        "the scratch secret store holds what the operator gave"
+    );
+}
+
 /// `ctx` with each of `recorded` recorded as the operator's setting; nothing where `ctx`
 /// names no env file.
 pub(crate) fn settings_recorded(ctx: &crate::app::Ctx, recorded: &[(&str, &str)]) {

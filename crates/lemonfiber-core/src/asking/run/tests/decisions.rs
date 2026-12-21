@@ -208,12 +208,16 @@ async fn a_call_that_will_not_answer_leaves_the_household_as_it_was() {
     ];
 
     for (tag, rules) in broken {
-        let refused = allowing(&refusing(tag, rules), &chosen).await;
+        let refused = allowing(&refusing(tag, rules), &chosen).await.err();
 
         assert_eq!(
-            refused.err().map(|problem| problem.code),
+            refused.as_ref().map(|problem| problem.code),
             Some(crate::error::codes::quota::UNREACHABLE),
             "the {tag} half claimed a change it did not make"
+        );
+        assert!(
+            refused.and_then(|problem| problem.cause).is_some(),
+            "the {tag} half's refusal dropped what the service answered"
         );
     }
 }
@@ -234,12 +238,16 @@ async fn a_choice_about_one_person_refuses_on_any_of_its_three_calls() {
     ];
 
     for (tag, rules) in broken {
-        let refused = allowing(&refusing(tag, rules), &chosen).await;
+        let refused = allowing(&refusing(tag, rules), &chosen).await.err();
 
         assert_eq!(
-            refused.err().map(|problem| problem.code),
+            refused.as_ref().map(|problem| problem.code),
             Some(crate::error::codes::quota::UNREACHABLE),
             "the {tag} call claimed a change it did not make"
+        );
+        assert!(
+            refused.and_then(|problem| problem.cause).is_some(),
+            "the {tag} call's refusal dropped what the service answered"
         );
     }
 }

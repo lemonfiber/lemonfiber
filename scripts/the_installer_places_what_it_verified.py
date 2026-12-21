@@ -22,7 +22,7 @@ published artefact, each one a property somebody depends on.
 What this does not claim is as important. The check is a pinned SHA-256 carried in
 the script, not a signature: its integrity rests on the script itself arriving
 whole over HTTPS, and the attestations the release publishes are not consulted by
-it — that is what `L1-R4` and `L1-R5` ask of `1.0.0`. It is stated in the tracker
+it — that is what `L1-R4` and `L1-R5` ask. It is stated in the tracker
 rather than papered over here; a gate that quietly widened its own claim would be
 worse than none.
 

@@ -2,7 +2,8 @@
 //! one in its place: the core's own settings it needs set first, installed from what this
 //! build offers, or from its checkout where the bundle neither ships nor offers it, after
 //! the plugin it stands in for where no form installed that one, chosen to fill the
-//! capability, given the settings it is asked with, and each secret it waits for entered.
+//! capability, granted each credential it then waits for, given the settings it is asked
+//! with, and each secret it waits for entered.
 
 use std::path::PathBuf;
 
@@ -18,6 +19,12 @@ const BECAUSE: &str = "the substitutes arm proves it stands in";
 
 /// Where a settings change says whether it was made.
 const APPLIED: &str = "/data/change/applied";
+
+/// Where the credentials reading lists each grant held and each one waiting.
+const GRANTS: &str = "/data/grants";
+
+/// The state of a grant no answer has given yet.
+const WAITING: &str = "waiting";
 
 /// A substitute put in place of the bundle's choice, debugged with each setting's and each
 /// secret's value withheld.
@@ -93,10 +100,11 @@ impl Substitution {
 
     /// Set each of [`Self::configured`], install the plugin it stands in for where
     /// [`Self::after_what_it_stands_in_for`] says and then it, each where the stack's own
-    /// forms did not, choose it for its capability and each of [`Self::also`], and give it
-    /// what [`Self::given`] gives, each step held to succeeding. Where it waits for a
-    /// secret, it is given that before it is chosen: a choice starts what fills the
-    /// capability, and a service held back for a value cannot answer until it has it.
+    /// forms did not, choose it for its capability and each of [`Self::also`], grant it each
+    /// credential it then waits for, and give it what [`Self::given`] gives, each step held
+    /// to succeeding. Where it waits for a secret, it is given that before it is chosen: a
+    /// choice starts what fills the capability, and a service held back for a value cannot
+    /// answer until it has it.
     ///
     /// # Errors
     ///
@@ -131,6 +139,7 @@ impl Substitution {
         for capability in std::iter::once(&self.capability).chain(&self.also) {
             self.chosen_for(core, capability)?;
         }
+        self.granted_what_it_waits_for(core)?;
         if !waiting {
             self.given(core)?;
         }
@@ -160,6 +169,38 @@ impl Substitution {
                     &[value.as_str()],
                 ),
                 &named,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Every credential its plugin waits for a grant of once it is chosen, granted as an
+    /// operator answers the cure the seed would name.
+    ///
+    /// # Errors
+    ///
+    /// The first grant that does not succeed.
+    fn granted_what_it_waits_for(&self, core: &Core) -> Result<(), String> {
+        let read = core.run(&["credentials"], "");
+        held(&read, "reading the credentials")?;
+        let waiting: Vec<String> = read
+            .said
+            .pointer(GRANTS)
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|grant| {
+                grant.get("plugin").and_then(serde_json::Value::as_str)
+                    == Some(self.plugin.as_str())
+                    && grant.get("state").and_then(serde_json::Value::as_str) == Some(WAITING)
+            })
+            .filter_map(|grant| grant.get("credential").and_then(serde_json::Value::as_str))
+            .map(str::to_owned)
+            .collect();
+        for credential in waiting {
+            held(
+                &core.agreed(&["credentials", "grant", &self.plugin, &credential]),
+                &format!("granting {credential}"),
             )?;
         }
         Ok(())

@@ -95,6 +95,17 @@ fn an_egress_is_written_beside_a_service_declaring_one_and_starts_with_it() {
 }
 
 #[test]
+fn the_egress_written_beside_a_service_is_named_among_what_starting_it_addresses() {
+    let services = ["lookup".to_owned(), "jellyfin".to_owned()];
+    let written_for = |egress| {
+        written(&[egressed("lookup", Posture::Standard)], egress, &|_| None).egresses_of(&services)
+    };
+
+    assert_eq!(written_for(Some(EGRESS)), ["lookup-egress"]);
+    assert!(written_for(None).is_empty());
+}
+
+#[test]
 fn a_service_declaring_egress_is_pointed_at_its_egress_and_reaches_the_stack_directly() {
     let project = written(
         &[egressed("lookup", Posture::Standard)],

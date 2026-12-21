@@ -315,3 +315,43 @@ fn one_host_stood_in_for_on_two_ports_over_tls_on_one_and_in_the_clear_on_the_ot
 
     assert!(unshared(&apart).is_empty(), "{:?}", unshared(&apart));
 }
+
+#[test]
+fn a_host_a_host_beneath_a_suffix_on_its_port_stands_for_too_is_refused_and_held_elsewhere() {
+    let beneath = [
+        standing("plex", "*.hash.plex.direct", ENCRYPTED),
+        standing("plex", "10-0-0-5.hash.plex.direct", ENCRYPTED),
+        standing("plex", "*.other.plex.direct", ENCRYPTED),
+        standing("plex", "a.b.hash.plex.direct", ENCRYPTED),
+    ];
+    let elsewhere = [
+        standing("plex", "*.hash.plex.direct", ENCRYPTED),
+        standing(
+            "plex",
+            "10-0-0-5.hash.plex.direct",
+            &ENCRYPTED.replace("443", "8443"),
+        ),
+    ];
+    assert!(
+        beneath.iter().chain(&elsewhere).all(Option::is_some),
+        "the fixtures read as stand-ins"
+    );
+    let beneath: Vec<Stood> = beneath.into_iter().flatten().collect();
+    let elsewhere: Vec<Stood> = elsewhere.into_iter().flatten().collect();
+
+    let said: Vec<String> = unshared(&beneath).iter().map(ToString::to_string).collect();
+
+    assert_eq!(
+        said,
+        [
+            "service plex.stand_ins: stands in for 10-0-0-5.hash.plex.direct on port 443, which \
+             *.hash.plex.direct on that port stands for too"
+                .to_owned()
+        ]
+    );
+    assert!(
+        unshared(&elsewhere).is_empty(),
+        "{:?}",
+        unshared(&elsewhere)
+    );
+}

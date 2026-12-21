@@ -125,7 +125,12 @@ async fn stopped(
     stack: &Path,
     services: &[String],
 ) -> Result<(), String> {
-    let stop = proving::invocation(ctx, one, stack, &Action::Stop(services.to_vec()));
+    let stop = proving::invocation(
+        ctx,
+        &proving::Addressed::of(ctx, one),
+        stack,
+        &Action::Stop(services.to_vec()),
+    );
     match ctx.seams.runner.run(&stop).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => Err(format!(

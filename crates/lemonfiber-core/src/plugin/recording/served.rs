@@ -137,7 +137,7 @@ async fn fenced(
         .chain([serve])
         .map(|one| one.alias.as_str())
         .collect();
-    let fences = Fences::readied(recorder, &names, &[], service.stood)
+    let fences = Fences::readied(recorder, &names, &[], (service.stood, service.discovered))
         .await
         .map_err(|(step, why)| Failed {
             service: placed.service.clone(),

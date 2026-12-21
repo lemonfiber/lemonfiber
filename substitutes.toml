@@ -270,6 +270,16 @@ revision      = "16952b254700caaf97bc3e7964e5fcb5df974e83"
 stands_in_for = "uptime-kuma"
 claimed       = true
 
+[[substitute]]
+arm           = "request-intake"
+capability    = "request.intake"
+plugin        = "ombi"
+origin        = "https://github.com/lemonfiber-plugins/ombi"
+revision      = "e115971416b842f7bca1f65f712511eb062e236c"
+stands_in_for = "seerr"
+media_type    = "movies"
+claimed       = true
+
 [[curator]]
 arm        = "curator-radarr"
 plugin     = "radarr"
