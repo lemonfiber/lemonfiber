@@ -123,7 +123,10 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         recipe: takes(TAKES_RECIPE).then(|| RECIPE.to_owned()),
         source: takes(TAKES_SOURCE).then(|| SOURCE.to_owned()),
         approved: listed(takes(TAKES_APPROVALS) && action != "up", APPROVAL),
-        inputs: listed(takes(TAKES_APPROVED), INPUT),
+        inputs: listed(takes(TAKES_APPROVED), INPUT)
+            .into_iter()
+            .map(Handed)
+            .collect(),
         backends: listed(takes(TAKES_BACKENDS), "home-ntfy"),
         kept: takes(TAKES_KEPT).then(|| KEPT.to_owned()),
         tier: takes(TAKES_TIER).then(|| REMOVAL.to_owned()),

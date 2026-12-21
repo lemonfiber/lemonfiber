@@ -7,7 +7,7 @@ use lemonfiber_core::app::Command;
 use super::Under;
 use crate::exit::USAGE;
 use crate::say::complain;
-use lemonfiber::cli::PluginCommand;
+use lemonfiber::cli::{Given, PluginCommand};
 
 /// Which door this word goes through, and the value it goes through it as.
 ///
@@ -84,7 +84,7 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
 fn consented(
     agreement: Option<String>,
     approved: Vec<String>,
-    inputs: &[String],
+    inputs: &[Given],
 ) -> Result<Consent, u8> {
     Ok(Consent {
         agreement,
@@ -120,8 +120,9 @@ fn signers(keys: &[std::path::PathBuf]) -> Result<Vec<lemonfiber_core::plugin::S
 /// # Errors
 ///
 /// Where one is written without its `=`, said without repeating it.
-fn given(written: &[String]) -> Result<Inputs, u8> {
-    Inputs::written(written).ok_or_else(|| {
+fn given(written: &[Given]) -> Result<Inputs, u8> {
+    let written: Vec<String> = written.iter().map(|Given(value)| value.clone()).collect();
+    Inputs::written(&written).ok_or_else(|| {
         complain!(
             "error: an --input is written as the input's name, `=`, and its value, and one \
              was written without the `=`"

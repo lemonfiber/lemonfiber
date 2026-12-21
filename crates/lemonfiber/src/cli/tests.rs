@@ -298,3 +298,21 @@ fn a_secret_given_on_the_command_line_never_reaches_what_is_debugged() {
     assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
     assert!(said.iter().all(|one| one.contains("ana")), "{said:?}");
 }
+
+#[test]
+fn a_value_given_for_a_recipe_never_reaches_what_is_debugged() {
+    let parsed = Cli::try_parse_from([
+        "lemonfiber",
+        "plugin",
+        "run",
+        "komga",
+        "rescan",
+        "--input",
+        "code=input-secret",
+    ]);
+    let said = format!("{parsed:?}");
+
+    assert!(parsed.is_ok());
+    assert!(said.contains("rescan"));
+    assert!(!said.contains("input-secret"));
+}

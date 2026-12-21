@@ -54,7 +54,7 @@ pub use keys::{KeyCommand, RawKey};
 pub use live::{RawPlay, RawTune, Watching};
 pub use logs::RawLogs;
 pub use notifying::{NotifyCommand, NotifyKind, NotifyRetries, NotifySecrets, RawNotify};
-pub use plugin::{Authoring, PluginCommand};
+pub use plugin::{Authoring, Given, PluginCommand};
 pub use pushing::{PushEndpointCommand, RawPushEndpoint};
 pub use removing::{RawRemoval, RawRemoving};
 pub use repair::{Fixing, Mending, RawDoctor};
