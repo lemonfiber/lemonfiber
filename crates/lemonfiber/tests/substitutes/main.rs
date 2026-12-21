@@ -2,9 +2,9 @@
 //!
 //! Run as it is, it holds the file to its shape: every arm names one of those capabilities,
 //! a substitute other than the plugin the bundle fills that capability with, or than one
-//! the bundle offers for a capability only the core asks or no part fills, and a pin a checkout can be made
-//! at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm and
-//! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
+//! the bundle offers for a capability only the core asks or no part fills, and a pin a
+//! checkout can be made at. Run by the substitutes job with `SUBSTITUTE_ARM` naming one arm
+//! and `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
 //! what the arm says the substitute is.
 
 mod live;
