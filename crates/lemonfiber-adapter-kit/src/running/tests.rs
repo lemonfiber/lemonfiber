@@ -8,13 +8,16 @@ use rustix::process::{getpid, kill_process, Signal as Sent};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{signal, SignalKind};
 
-use super::{health, run, serve, EMPTY_KEY, UNKEYED};
+use super::{health, run, EMPTY_KEY, UNKEYED};
 use crate::settings::Settings;
 use crate::tests::{kit, KEY};
 use crate::{serving, Kit};
 
 /// Where the upstream these tests name answers.
 const UPSTREAM: &str = "http://upstream:8080";
+
+/// The upstream an adapter that cannot be built is told to reach.
+const UNBUILDABLE: &str = "http://unbuildable:8080";
 
 /// How long a test waits for a process to stop once it is told to.
 const STOPS_WITHIN: Duration = Duration::from_secs(10);
@@ -59,9 +62,28 @@ impl Told {
     }
 }
 
-/// The kit every adapter in these tests is built as.
-async fn built(_: Settings, _: String) -> Result<Kit, String> {
+/// The kit every adapter in these tests is built as, unless it was told to reach
+/// [`UNBUILDABLE`], where it is refused under the key it was handed.
+async fn built(settings: Settings, key: String) -> Result<Kit, String> {
+    if settings.upstream == UNBUILDABLE {
+        return Err(format!("no kit under {key}"));
+    }
     Ok(kit())
+}
+
+/// What `run` came to on `arguments`, and everything it said: the one way these tests
+/// run it, so every line of it is measured as the one adapter they build.
+async fn ran(arguments: &str) -> (ExitCode, Vec<String>) {
+    let told = Told::default();
+    let telling = told.clone();
+    let ran = run(
+        UPSTREAM,
+        words(arguments),
+        move |said: &str| telling.say(said),
+        built,
+    )
+    .await;
+    (ran, told.all())
 }
 
 /// A port on this machine nothing listens on.
@@ -91,63 +113,48 @@ fn words(line: &str) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn it_serves_the_kit_it_built_under_the_plugin_s_key_and_says_where() {
-    let dir = configuration("serves", Some(&format!("{KEY}\n")));
-    let told = Told::default();
-    let keys = Told::default();
-    let kept = keys.clone();
-    let served = serve(
-        settings("127.0.0.1:0", &dir),
-        &|said: &str| told.say(said),
-        |settings: Settings, key: String| async move {
-            kept.say(&key);
-            built(settings, key).await
-        },
-        std::future::ready(()),
-    )
-    .await;
-    assert_eq!(served, Ok(()));
-    assert_eq!(keys.all(), [KEY]);
-    assert_eq!(told.all(), ["answering on 127.0.0.1:0"]);
-}
-
-#[tokio::test]
 async fn it_serves_nothing_without_a_key_a_kit_or_an_address() {
     let unkeyed = configuration("unkeyed", None);
     let empty = configuration("empty", Some("\n"));
-    let keyed = configuration("keyed", Some(KEY));
-    let nobody = |_: &str| {};
-    let refused = serve(
-        settings("127.0.0.1:0", &unkeyed),
-        &nobody,
-        built,
-        std::future::ready(()),
+    let keyed = configuration("keyed", Some(&format!("{KEY}\n")));
+    let (exit, told) = ran(&format!(
+        "--listen 127.0.0.1:0 --configuration {}",
+        unkeyed.display()
+    ))
+    .await;
+    assert_eq!(exit, ExitCode::FAILURE);
+    assert!(
+        told.len() == 1 && told.iter().all(|said| said.starts_with(UNKEYED)),
+        "{told:?}"
     );
-    assert!(refused.await.is_err_and(|why| why.starts_with(UNKEYED)));
-    let refused = serve(
-        settings("127.0.0.1:0", &empty),
-        &nobody,
-        built,
-        std::future::ready(()),
+    let refused = ran(&format!(
+        "--listen 127.0.0.1:0 --configuration {}",
+        empty.display()
+    ))
+    .await;
+    assert_eq!(refused, (ExitCode::FAILURE, vec![EMPTY_KEY.to_owned()]));
+    let refused = ran(&format!(
+        "--listen 127.0.0.1:0 --upstream {UNBUILDABLE} --configuration {}",
+        keyed.display()
+    ))
+    .await;
+    assert_eq!(
+        refused,
+        (ExitCode::FAILURE, vec![format!("no kit under {KEY}")])
     );
-    assert_eq!(refused.await, Err(EMPTY_KEY.to_owned()));
-    let unbuilt = |_: Settings, _: String| async { Err::<Kit, _>("no kit".to_owned()) };
-    let refused = serve(
-        settings("127.0.0.1:0", &keyed),
-        &nobody,
-        unbuilt,
-        std::future::ready(()),
+    let (exit, told) = ran(&format!(
+        "--listen nowhere --configuration {}",
+        keyed.display()
+    ))
+    .await;
+    assert_eq!(exit, ExitCode::FAILURE);
+    assert!(
+        told.len() == 1
+            && told
+                .iter()
+                .all(|said| said.starts_with("nowhere could not be listened on")),
+        "{told:?}"
     );
-    assert_eq!(refused.await, Err("no kit".to_owned()));
-    let refused = serve(
-        settings("nowhere", &keyed),
-        &nobody,
-        built,
-        std::future::ready(()),
-    );
-    assert!(refused
-        .await
-        .is_err_and(|why| why.starts_with("nowhere could not be listened on")));
 }
 
 #[tokio::test]
@@ -186,21 +193,22 @@ async fn health_fails_without_a_key_a_port_or_an_answer() {
 async fn run_answers_health_and_says_why_it_failed() {
     let port = answering().await;
     let keyed = configuration("run-health", Some(KEY));
-    let told = Told::default();
-    let asked = format!(
+    let answered = ran(&format!(
         "health --listen 0.0.0.0:{port} --configuration {}",
         keyed.display()
+    ))
+    .await;
+    assert_eq!(answered, (ExitCode::SUCCESS, Vec::new()));
+    let (failed, told) = ran("--port 9").await;
+    assert_eq!(failed, ExitCode::FAILURE);
+    assert!(
+        told.iter().any(|said| said.starts_with("--port")),
+        "{told:?}"
     );
-    let ran = run(UPSTREAM, words(&asked), |said| told.say(said), built).await;
-    assert_eq!(ran, ExitCode::SUCCESS);
-    assert!(told.all().is_empty());
-    let ran = run(UPSTREAM, words("--port 9"), |said| told.say(said), built).await;
-    assert_eq!(ran, ExitCode::FAILURE);
-    assert!(told.all().iter().any(|said| said.starts_with("--port")));
 }
 
-/// What `run` came to, serving until this process is sent `sent` again and again.
-async fn ran_until(name: &str, sent: Sent) -> (Option<ExitCode>, Vec<String>) {
+/// What `run` came to and said, serving until this process is sent `sent` again and again.
+async fn ran_until(name: &str, sent: Sent) -> Option<(ExitCode, Vec<String>)> {
     let caught = (
         signal(SignalKind::terminate()),
         signal(SignalKind::interrupt()),
@@ -210,18 +218,8 @@ async fn ran_until(name: &str, sent: Sent) -> (Option<ExitCode>, Vec<String>) {
         "the signals are caught"
     );
     let keyed = configuration(name, Some(KEY));
-    let told = Told::default();
-    let telling = told.clone();
     let asked = format!("--listen 127.0.0.1:0 --configuration {}", keyed.display());
-    let running = tokio::spawn(async move {
-        run(
-            UPSTREAM,
-            words(&asked),
-            move |said| telling.say(said),
-            built,
-        )
-        .await
-    });
+    let running = tokio::spawn(async move { ran(&asked).await });
     let stopping = async {
         while !running.is_finished() {
             let _ = kill_process(getpid(), sent);
@@ -229,20 +227,31 @@ async fn ran_until(name: &str, sent: Sent) -> (Option<ExitCode>, Vec<String>) {
         }
     };
     let stopped = tokio::time::timeout(STOPS_WITHIN, stopping).await.is_ok();
-    let ran = if stopped { running.await.ok() } else { None };
-    (ran, told.all())
+    if stopped {
+        running.await.ok()
+    } else {
+        None
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn run_serves_until_it_is_terminated() {
-    let (ran, told) = ran_until("run-terminated", Sent::TERM).await;
-    assert_eq!(ran, Some(ExitCode::SUCCESS));
-    assert_eq!(told, ["answering on 127.0.0.1:0"]);
+    assert_eq!(
+        ran_until("run-terminated", Sent::TERM).await,
+        Some((
+            ExitCode::SUCCESS,
+            vec!["answering on 127.0.0.1:0".to_owned()]
+        ))
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn run_serves_until_it_is_interrupted() {
-    let (ran, told) = ran_until("run-interrupted", Sent::INT).await;
-    assert_eq!(ran, Some(ExitCode::SUCCESS));
-    assert_eq!(told, ["answering on 127.0.0.1:0"]);
+    assert_eq!(
+        ran_until("run-interrupted", Sent::INT).await,
+        Some((
+            ExitCode::SUCCESS,
+            vec!["answering on 127.0.0.1:0".to_owned()]
+        ))
+    );
 }
