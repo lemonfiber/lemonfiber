@@ -28,10 +28,17 @@ fn a_host_stood_in_for_is_a_dns_name_no_party_and_no_service_answers_to() {
         "10.0.0.1",
         "komga org",
         "-a.org",
+        "*.org",
+        "*.*.komga.org",
+        "a.*.komga.org",
+        "*komga.org",
     ] {
         let said = standing(host, "stand-in.json");
         assert!(
-            names(&said, &[STANDS, host, "not a DNS name"]),
+            names(
+                &said,
+                &[STANDS, host, "neither a DNS name nor `*.` followed by one"]
+            ),
             "{host}: {said:?}"
         );
     }
@@ -50,6 +57,29 @@ fn a_host_stood_in_for_is_a_dns_name_no_party_and_no_service_answers_to() {
     let said = standing("komga", "stand-in.json");
     assert!(
         names(&said, &[STANDS, "the plugin's service komga answers to"]),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_host_beneath_a_suffix_is_stood_in_for_and_never_told_to_a_variable() {
+    assert_eq!(
+        standing("*.hash.plex.direct", "stand-in.json"),
+        Vec::<String>::new()
+    );
+    let said = said(&with(
+        "stand_ins   = { \"*.hash.plex.direct\" = \"stand-in.json\" }\n\
+         stand_in_env = { PLEX_DIRECT = \"*.hash.plex.direct\" }\n",
+    ));
+    assert!(
+        names(
+            &said,
+            &[
+                "service komga.stand_in_env.PLEX_DIRECT",
+                "*.hash.plex.direct",
+                "stands for many names"
+            ]
+        ),
         "{said:?}"
     );
 }

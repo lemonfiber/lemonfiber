@@ -55,6 +55,18 @@ pub(crate) struct Claimable<'f> {
     pub(crate) speaker: &'f Filler,
 }
 
+/// Opting the account a part is claimed through out of what the outside service collects.
+pub(crate) const OPTING: crate::app::needing::Needed = crate::app::needing::Needed {
+    capability: claim::CAPABILITY,
+    major: claim::MAJOR,
+    operation: "opt_out",
+};
+
+/// Whether `speaker` declares a minor of `owner.claim` that holds `opt_out`.
+pub(crate) fn opts(speaker: &Filler) -> bool {
+    OPTING.reached_at(speaker.declares(claim::CAPABILITY, claim::MAJOR))
+}
+
 /// Every part here claimed over `owner.claim` that the operator's choices leave in its
 /// form, each with the speaker as asked over the contract, or nothing where it cannot be
 /// asked.
@@ -192,6 +204,7 @@ pub(super) async fn owned(
             .as_ref()
             .filter(|_| !ctx.dry_run)
             .map(|coded| coded.lapse(ctx));
+        let opting = asked.clone().filter(|_| opts(claimable.speaker));
         let wiring = match (lapsed, asked) {
             (Some(Err(detail)), _) => Wiring::settled(connection(name), State::Failed { detail }),
             (_, None) => Wiring::settled(connection(name), unasked(name)),
@@ -207,6 +220,10 @@ pub(super) async fn owned(
                 owning(ctx, claimable, reaching, recorded, coded.as_ref()).await
             }
         };
+        let wiring = match opting {
+            Some(asked) if wiring.state == State::Wired => opted(name, wiring, &asked).await,
+            _ => wiring,
+        };
         if matches!(wiring.state, State::Wired | State::AlreadyWired) {
             baseline.record(id, FIELD, OURS, at);
         } else if coded.is_some() && recorded {
@@ -215,6 +232,37 @@ pub(super) async fn owned(
         wirings.push(wiring);
     }
     wirings
+}
+
+/// `wiring`, of `name` just claimed, warning of each opt-out `asked` answers its account
+/// does not hold, or that it could not be asked; as it is where every one is held or the
+/// part keeps none.
+async fn opted(name: &str, mut wiring: Wiring, asked: &claim::Adapter) -> Wiring {
+    let breakage = match asked.opt_out().await {
+        Ok(unheld) => unheld
+            .iter()
+            .map(|one| {
+                let problem = crate::doctor::owned::shared(name, one);
+                format!(
+                    "{} ({})",
+                    problem.summary,
+                    problem.detail.unwrap_or_default()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; "),
+        Err(Failure::Unsupported { .. }) => String::new(),
+        Err(failure) => format!("{name} could not be asked to opt its account out: {failure}"),
+    };
+    if !breakage.is_empty() {
+        wiring.escalate(
+            breakage,
+            "run lemonfiber doctor later, which asks again on every run, or turn the opt-out \
+             on in the outside account's privacy settings"
+                .to_owned(),
+        );
+    }
+    wiring
 }
 
 /// One part, claimed where lemonfiber has not claimed it before and the run is not one

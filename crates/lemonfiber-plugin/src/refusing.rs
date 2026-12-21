@@ -32,6 +32,7 @@ mod bundled;
 pub mod carried;
 mod choosing;
 mod colliding;
+mod discovering;
 mod earlier;
 mod egress;
 mod evidence;
@@ -217,6 +218,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         fronting::outside(service, found);
         standing_in::stood(manifest, service, found);
         standing_in::told(manifest, service, found);
+        discovering::declared(service, found);
         fronting::filed(service, &manifest.services, found);
         egress::carried(manifest, service, found);
         egress::declared(manifest, service, found);

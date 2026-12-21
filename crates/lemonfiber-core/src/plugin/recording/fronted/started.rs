@@ -6,6 +6,7 @@ use std::sync::Arc;
 use lemonfiber_contract::Contracted;
 
 use super::super::addressed::Addressed;
+use super::super::discovering::Discovered;
 use super::super::fenced::Fences;
 use super::super::joined;
 use super::super::served::{answering, healthy};
@@ -30,7 +31,7 @@ pub(super) async fn fenced<'a>(
     recorder: Recorder<'a>,
     prepared: &Prepared<'_>,
     (serve, rehearsal, apart): (&Serve, Option<&Serve>, Option<&Serve>),
-    (passes, stood): (&[Pass], &[Stood]),
+    (passes, stood, discovered): (&[Pass], &[Stood], &Discovered),
 ) -> Result<(Fences<'a>, Served, Vec<Served>), (Faulted, Vec<String>)> {
     let names: Vec<&str> = prepared
         .siblings
@@ -41,7 +42,7 @@ pub(super) async fn fenced<'a>(
         .chain(apart)
         .map(|one| one.alias.as_str())
         .collect();
-    let fences = Fences::readied(recorder, &names, passes, stood)
+    let fences = Fences::readied(recorder, &names, passes, (stood, discovered))
         .await
         .map_err(|(step, why)| (Faulted::new(step, why, Vec::new()), Vec::new()))?;
     match joined::started_after(recorder, &fences, &prepared.siblings, serve, &prepared.made).await

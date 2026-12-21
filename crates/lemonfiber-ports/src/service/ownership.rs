@@ -44,6 +44,22 @@ impl Claim {
     pub const ON_RESTART: Self = Self::Restarting(Restart::OnRestart);
 }
 
+/// One opt-out of the household's data an outside service keeps that a part's account was
+/// asked for and does not hold, with what the outside service answered.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct Unheld {
+    /// The opt-out, by the name the outside service gives it.
+    pub opt_out: String,
+    /// The status the outside service answered with, where it answered at all.
+    #[serde(default)]
+    pub status: Option<u16>,
+    /// What the outside service answered, or why it could not be asked, never a token.
+    pub answer: String,
+}
+
 /// A part that belongs to whoever claims it first.
 #[async_trait]
 pub trait Ownership: Send + Sync {
@@ -71,4 +87,14 @@ pub trait Ownership: Send + Sync {
     /// Returns [`Failure`] when it is unreachable or refuses, and
     /// [`Failure::Unsupported`] for a part claimed with the plugin's own secret.
     async fn claimed_by(&self) -> Result<Option<String>, Failure>;
+
+    /// Ask the outside service, under the token the part holds, to opt the account it is
+    /// claimed through out of each optional collection of the household's data it keeps,
+    /// read each back, and say each not read back as held; none where every one is.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when it is unreachable or refuses, and
+    /// [`Failure::Unsupported`] for a part claimed with the plugin's own secret.
+    async fn opt_out(&self) -> Result<Vec<Unheld>, Failure>;
 }

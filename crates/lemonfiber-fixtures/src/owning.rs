@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership};
+use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership, Unheld};
 
 /// The name a part that does not answer, or refuses, is reported under.
 const SERVICE: &str = "part";
@@ -31,6 +31,21 @@ pub struct Part {
     restarts: AtomicUsize,
     claims: AtomicUsize,
     blocking: Option<PathBuf>,
+    opting: Opting,
+    opt_outs: AtomicUsize,
+}
+
+/// What asking a part to opt its account out comes to.
+#[derive(Clone)]
+enum Opting {
+    /// Every opt-out read back as held.
+    Held,
+    /// These not held.
+    Unheld(Vec<Unheld>),
+    /// Unsupported: the part is claimed with the plugin's own secret.
+    Unsupported,
+    /// Not answered.
+    Unanswered,
 }
 
 impl Part {
@@ -79,6 +94,39 @@ impl Part {
         }
     }
 
+    /// The same part, answering that the outside service does not hold `unheld`.
+    #[must_use]
+    pub fn unheld(self, unheld: Vec<Unheld>) -> Self {
+        Self {
+            opting: Opting::Unheld(unheld),
+            ..self
+        }
+    }
+
+    /// The same part, claimed with the plugin's own secret, so it keeps no opt-out.
+    #[must_use]
+    pub fn opting_unsupported(self) -> Self {
+        Self {
+            opting: Opting::Unsupported,
+            ..self
+        }
+    }
+
+    /// The same part, not answering whether its opt-outs are held.
+    #[must_use]
+    pub fn opting_unanswered(self) -> Self {
+        Self {
+            opting: Opting::Unanswered,
+            ..self
+        }
+    }
+
+    /// How many times it has been asked to opt its account out.
+    #[must_use]
+    pub fn opt_outs(&self) -> usize {
+        self.opt_outs.load(Ordering::Relaxed)
+    }
+
     /// Restart it, so it answers as it does once its upstream has started again.
     pub fn restart(&self) {
         self.restarts.fetch_add(1, Ordering::Relaxed);
@@ -106,6 +154,8 @@ impl Part {
             restarts: AtomicUsize::new(0),
             claims: AtomicUsize::new(0),
             blocking: None,
+            opting: Opting::Held,
+            opt_outs: AtomicUsize::new(0),
         }
     }
 }
@@ -122,6 +172,20 @@ impl Ownership for Part {
 
     async fn claim(&self) -> Result<Claim, Failure> {
         claim(self)
+    }
+
+    async fn opt_out(&self) -> Result<Vec<Unheld>, Failure> {
+        self.opt_outs.fetch_add(1, Ordering::Relaxed);
+        match &self.opting {
+            Opting::Held => Ok(Vec::new()),
+            Opting::Unheld(unheld) => Ok(unheld.clone()),
+            Opting::Unsupported => Err(Failure::Unsupported {
+                service: SERVICE.to_owned(),
+            }),
+            Opting::Unanswered => Err(Failure::Unavailable {
+                service: SERVICE.to_owned(),
+            }),
+        }
     }
 }
 

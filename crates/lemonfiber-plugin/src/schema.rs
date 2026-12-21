@@ -267,6 +267,11 @@ pub struct Service {
     /// service it fronts.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub stand_in_env: std::collections::BTreeMap<String, String>,
+    /// The link-local discovery it sends that no setting of its image stops, which the fence
+    /// `plugin record` holds it inside drops: `udp`, each `<address>:<port>` it sends UDP
+    /// datagrams to, and `igmp`, each address it sends IGMP to.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub discovery: std::collections::BTreeMap<String, Vec<String>>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret
     /// it holds.
     #[serde(default)]

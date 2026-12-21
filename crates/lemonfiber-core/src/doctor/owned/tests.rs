@@ -4,7 +4,7 @@ use lemonfiber_fixtures::owning;
 
 use super::{OwnedCheck, Part};
 use crate::doctor::{Check as _, Verdict};
-use crate::ports::service::{Owner, Ownership};
+use crate::ports::service::{Owner, Ownership, Unheld};
 
 /// How a part the check asks answers.
 #[derive(Clone, Copy)]
@@ -31,6 +31,7 @@ async fn verdicts(parts: Vec<Asked>) -> Vec<Verdict> {
                         id: format!("part-{at}"),
                         name: format!("Part {at}"),
                         secrets: vec!["CLAIMER_PASSWORD".to_owned()],
+                        opts: false,
                     },
                     match answer {
                         Asked::Holding(owner) => Some(owning::Part::answering(Some(owner))),
@@ -152,6 +153,108 @@ async fn a_part_answering_with_no_answer_while_it_starts_is_unverified_never_any
     );
     assert!(
         !format!("{found:?}").contains("Anybody may hold"),
+        "{found:?}"
+    );
+}
+
+/// The findings the check comes to over one part speaking a minor that declares `opt_out`,
+/// answering as `part` does, each as its id and verdict.
+async fn opting(part: owning::Part) -> Vec<(String, Verdict)> {
+    OwnedCheck::new(vec![(
+        Part {
+            id: "plex".to_owned(),
+            name: "Plex".to_owned(),
+            secrets: Vec::new(),
+            opts: true,
+        },
+        Some(Arc::new(part) as Arc<dyn Ownership>),
+    )])
+    .run()
+    .await
+    .into_iter()
+    .map(|finding| (finding.check, finding.verdict))
+    .collect()
+}
+
+/// An opt-out plex.tv did not hold, answered as it answers a request without a token.
+fn unheld(opt_out: &str) -> Unheld {
+    Unheld {
+        opt_out: opt_out.to_owned(),
+        status: Some(401),
+        answer: "Please sign in.".to_owned(),
+    }
+}
+
+#[tokio::test]
+async fn each_opt_out_a_held_part_does_not_hold_is_one_finding_naming_it_and_the_answer() {
+    let found = opting(
+        owning::Part::answering(Some(Owner::Ours))
+            .unheld(vec![unheld("optOutPlayback"), unheld("optOutLibraryStats")]),
+    )
+    .await;
+    let ids: Vec<&str> = found.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "config.claimed.plex",
+            "config.claimed.sharing.plex.optOutPlayback",
+            "config.claimed.sharing.plex.optOutLibraryStats",
+        ]
+    );
+    for (at, opt_out) in [(1, "optOutPlayback"), (2, "optOutLibraryStats")] {
+        assert!(
+            found.get(at).is_some_and(|(_, verdict)| matches!(verdict, Verdict::Warn(problem)
+                if problem.code.as_str() == "CONFIG-12"
+                    && format!("{problem:?}").contains(opt_out)
+                    && problem.detail.as_deref() == Some("it answered with status 401: Please sign in.")
+                    && format!("{problem:?}").contains("Plex"))),
+            "{found:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_held_part_holding_every_opt_out_reports_nothing_of_them() {
+    let part = owning::Part::answering(Some(Owner::Ours));
+    let found = opting(part).await;
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(matches!(found.first(), Some((_, Verdict::Pass { .. }))));
+}
+
+#[tokio::test]
+async fn only_a_part_lemonfiber_holds_at_a_minor_declaring_it_is_asked_to_opt_out() {
+    for holder in [Owner::Open, Owner::Settling, Owner::Theirs] {
+        let found = opting(owning::Part::answering(Some(holder)).unheld(vec![unheld("x")])).await;
+        assert_eq!(found.len(), 1, "{holder:?}: {found:?}");
+    }
+    let part = Arc::new(owning::Part::answering(Some(Owner::Ours)).unheld(vec![unheld("x")]));
+    let found = OwnedCheck::new(vec![(
+        Part {
+            id: "plex".to_owned(),
+            name: "Plex".to_owned(),
+            secrets: Vec::new(),
+            opts: false,
+        },
+        Some(Arc::clone(&part) as Arc<dyn Ownership>),
+    )])
+    .run()
+    .await;
+    assert_eq!(found.len(), 1);
+    assert_eq!(part.opt_outs(), 0);
+}
+
+#[tokio::test]
+async fn a_part_keeping_no_opt_out_says_so_and_one_not_answering_is_unverified() {
+    let found = opting(owning::Part::answering(Some(Owner::Ours)).opting_unsupported()).await;
+    assert!(
+        matches!(found.get(1), Some((id, Verdict::Skipped { reason }))
+            if id == "config.claimed.sharing.plex" && reason.contains("keeps no opt-out")),
+        "{found:?}"
+    );
+    let found = opting(owning::Part::answering(Some(Owner::Ours)).opting_unanswered()).await;
+    assert!(
+        matches!(found.get(1), Some((_, Verdict::Unverified { reason, .. }))
+            if reason.contains("could not be asked to opt its account out")),
         "{found:?}"
     );
 }

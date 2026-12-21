@@ -406,3 +406,42 @@ fn one_host_reached_on_two_ports_is_stood_in_for_on_each_apart() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_host_beneath_a_suffix_is_reached_and_passed_as_written_beside_the_discovery_dropped() {
+    let serving = sonarr();
+    let read = standing(
+        "reached-beneath",
+        &serving,
+        &format!(
+            "stand_ins   = {{ \"*.hash.plex.direct\" = \"direct.json\" }}\ntrusts      = \
+             \"{TRUSTS}\"\ndiscovery   = {{ udp = [\"239.255.255.250:1900\"] }}\n"
+        ),
+        &[("direct.json", SKYHOOK)],
+    )
+    .await;
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    let stood = serving.stood_in();
+    assert!(
+        stood.first().is_some_and(|one| one.tls.is_some()
+            && matches!(&one.hosts, Hosts::Named(named)
+                if named.iter().map(|(name, _)| name.as_str()).eq(["*.hash.plex.direct"]))),
+        "{stood:?}"
+    );
+    let fences = serving.fences();
+    let passes = format!("LEMONFIBER_FENCE_PASSES=*.hash.plex.direct:443:{CHOSEN}");
+    assert!(
+        fences
+            .first()
+            .is_some_and(|fence| fence.env.contains(&passes)
+                && fence
+                    .env
+                    .contains(&"LEMONFIBER_FENCE_DISCOVERY=udp:239.255.255.250:1900".to_owned())
+                && fence.reaching == ["*.hash.plex.direct"]),
+        "{fences:?}"
+    );
+}

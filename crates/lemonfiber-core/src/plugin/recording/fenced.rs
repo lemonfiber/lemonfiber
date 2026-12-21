@@ -15,6 +15,7 @@ use crate::plugin::standing_in::Stood;
 use crate::ports::serving::{Network, Serve, Served, Serving, Standing};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
+use super::discovering::Discovered;
 use super::reached::{Reached, REACHED};
 use super::served::{until, Awaited};
 use super::Recorder;
@@ -55,6 +56,7 @@ pub(super) struct Fences<'a> {
     fence: Serve,
     held: Mutex<Vec<Held>>,
     reached: Reached,
+    discovered: Discovered,
 }
 
 impl<'a> Fences<'a> {
@@ -63,13 +65,14 @@ impl<'a> Fences<'a> {
     /// host's addresses, and the fence each of its containers runs inside: answering for
     /// `names` alone and letting through to `passes` and to each stand-in among `stood`
     /// that one of `names` reaches, answering until the fences are ended, each container
-    /// reaching one over TLS trusting the authority its stand-ins answer under. The step and
-    /// why, otherwise.
+    /// reaching one over TLS trusting the authority its stand-ins answer under, and each
+    /// service's fence dropping the discovery `discovered` names for it. The step and why,
+    /// otherwise.
     pub(super) async fn readied(
         recorder: Recorder<'a>,
         names: &[&str],
         passes: &[Pass],
-        stood: &[Stood],
+        (stood, discovered): (&[Stood], &Discovered),
     ) -> Result<Self, (&'static str, String)> {
         let image = recorder.fence.ok_or_else(|| {
             (
@@ -136,6 +139,7 @@ impl<'a> Fences<'a> {
             fence,
             held: Mutex::new(Vec::new()),
             reached,
+            discovered: discovered.clone(),
         })
     }
 
@@ -183,6 +187,17 @@ impl<'a> Fences<'a> {
                 &self.network,
                 &Serve {
                     alias: serve.alias.clone(),
+                    env: self
+                        .fence
+                        .env
+                        .iter()
+                        .cloned()
+                        .chain(
+                            self.discovered
+                                .get(&serve.alias)
+                                .map(|entries| format!("{}={entries}", crate::fence::DISCOVERY)),
+                        )
+                        .collect(),
                     holds: serve
                         .listens
                         .into_iter()
