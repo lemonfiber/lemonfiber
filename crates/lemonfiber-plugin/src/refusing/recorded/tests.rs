@@ -89,3 +89,43 @@ fn a_recorded_file_is_laid_on_no_service_a_recording_never_starts() {
         );
     }
 }
+
+#[test]
+fn a_recorded_file_is_read_from_no_directory_an_install_writes_or_a_bundle_carries() {
+    for (file, directory) in [
+        ("config", "config/"),
+        ("config/komga/application.yml", "config/"),
+        ("./config/komga/application.yml", "config/"),
+        ("conformance", "conformance/"),
+        ("conformance/media.serve@1/application.yml", "conformance/"),
+        ("./conformance/application.yml", "conformance/"),
+    ] {
+        for table in TABLES {
+            let said = laying(table, "application.yml", file);
+            assert!(
+                names(
+                    &said,
+                    &[
+                        &format!("service komga.{table}.application.yml"),
+                        &format!("is read from {file}, beneath {directory}, where a file is"),
+                        "a bundle carries"
+                    ]
+                ),
+                "{table} {file}: {said:?}"
+            );
+        }
+    }
+    for file in [
+        "configured/application.yml",
+        "conformances/application.yml",
+        "recording/config/application.yml",
+    ] {
+        for table in TABLES {
+            assert_eq!(
+                laying(table, "application.yml", file),
+                Vec::<String>::new(),
+                "{table} {file}"
+            );
+        }
+    }
+}
