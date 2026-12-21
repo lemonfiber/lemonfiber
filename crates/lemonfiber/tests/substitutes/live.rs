@@ -10,6 +10,7 @@
 pub mod applied;
 pub mod core;
 mod fixture;
+pub mod guarding;
 mod http;
 mod hydra;
 mod member;
@@ -667,15 +668,27 @@ pub fn run(
     downloads: &Downloads,
     substitutions: &[Substitution],
 ) {
+    let Some(core) = started(root, asked.forms, downloads.protocol, substitutions) else {
+        return;
+    };
+    carried(&core, asked, downloads, substitutions);
+    undone(&core);
+}
+
+/// `asked` carried through the stack `core` runs, downloading as `downloads` says, from the
+/// indexer site to a grab; each download client among `substitutions` is paused and resumed
+/// once the grab is made.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[Substitution]) {
     let site = Site::serving(Release {
         title: asked.release.to_owned(),
         category: asked.category,
         size: asked.size,
         carried: downloads.carried,
     });
-    let Some(core) = started(root, asked.forms, downloads.protocol, substitutions) else {
-        return;
-    };
     let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {
         hydra::PLUGIN
     } else {
@@ -691,9 +704,9 @@ pub fn run(
     };
     let at = format!("http://{gateway}:{}", site.port);
     let added = if searching == hydra::PLUGIN {
-        hydra::site_added(&core, &at, site::KEY)
+        hydra::site_added(core, &at, site::KEY)
     } else {
-        let Some((key, port)) = indexer(&core) else {
+        let Some((key, port)) = indexer(core) else {
             return;
         };
         site_added(&key, port, &at, (downloads, &[])).map(|_| ())
@@ -701,7 +714,7 @@ pub fn run(
     assert!(added.is_ok(), "{added:?}");
     step(&core.run(&["seed"], ""), "seed after the indexer");
 
-    member_asked(&core, asked);
+    member_asked(core, asked);
 
     assert!(
         waited(GRAB_WITHIN, || site.grabbed()),
@@ -721,9 +734,7 @@ pub fn run(
         let client = providing(&substitution.plugin, &substitution.capability);
         assert!(client.is_some(), "{substitution:?}");
         if let Some(client) = client {
-            paused_and_resumed(&core, &client, &substitution.passed_over());
+            paused_and_resumed(core, &client, &substitution.passed_over());
         }
     }
-
-    undone(&core);
 }

@@ -71,14 +71,15 @@ const fn position(key: DecisionKey) -> usize {
         DecisionKey::VpnProvider => 7,
         DecisionKey::IndexerUrl => 8,
         DecisionKey::IndexerApikey => 9,
-        DecisionKey::ProviderHost => 10,
-        DecisionKey::ProviderPort => 11,
-        DecisionKey::ProviderUser => 12,
-        DecisionKey::ProviderPass => 13,
-        DecisionKey::ProviderTls => 14,
-        DecisionKey::FrontDoor => 15,
-        DecisionKey::Zone => 16,
-        DecisionKey::Locale => 17,
+        DecisionKey::IndexerProtocol => 10,
+        DecisionKey::ProviderHost => 11,
+        DecisionKey::ProviderPort => 12,
+        DecisionKey::ProviderUser => 13,
+        DecisionKey::ProviderPass => 14,
+        DecisionKey::ProviderTls => 15,
+        DecisionKey::FrontDoor => 16,
+        DecisionKey::Zone => 17,
+        DecisionKey::Locale => 18,
     }
 }
 

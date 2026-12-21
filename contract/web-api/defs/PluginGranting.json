@@ -8,7 +8,7 @@
       "type": "string"
     },
     "asks": {
-      "description": "The plugin's service whose ask a connection would carry it for; absent on a grant\na secret asks.",
+      "description": "The plugin's service whose ask a connection would carry it for, or which would fill\nthe capability an operator's credential is handed for; absent on a grant a secret\nasks.",
       "type": [
         "string",
         "null"
@@ -23,13 +23,20 @@
       "type": "string"
     },
     "of": {
-      "description": "The service whose credential it is.",
-      "type": "string"
+      "description": "The service whose credential it is; absent on the operator's own.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "owner": {
+      "description": "Whose credential it is: a service's, which `of` names, or the operator's own.",
+      "$ref": "GrantOwner.json"
     }
   },
   "required": [
     "credential",
-    "of",
+    "owner",
     "for",
     "approval"
   ]

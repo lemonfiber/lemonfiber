@@ -476,6 +476,7 @@ that it is a fault of the stack.
 | `PLUGIN-54` | `UNSIGNED_AS_NAMED` | error | 1 | 400 | 0.19.2 | Raised when an image a plugin pins carries a signature that verifies against none of the keys named for that image. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 
@@ -717,6 +718,7 @@ that it is a fault of the stack.
 | `STACK-16` | `NETWORK_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where a network of the project could not be listed, created or taken away before a start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

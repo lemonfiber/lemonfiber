@@ -99,8 +99,8 @@ pub use fronting::{
     lan_ports, routes as household_routes, stack_lan, stack_routes, taken as label_taken,
 };
 pub use granted::{
-    approval as grant_approval, grant_command, granting, rotate_command, Grant, Granting, GRANTING,
-    ROTATING,
+    approval as grant_approval, grant_command, granting, rotate_command, Grant, Granting, Owner,
+    Whose, GRANTING, ROTATING,
 };
 pub(crate) use installed::implied;
 pub use installed::{
@@ -126,8 +126,9 @@ pub use reports::{
 };
 pub use source::{unspoken, Source, SPOKEN};
 pub use stating::{
-    changes, overrides, placeholding, proofs, reshipped, run_proof, sharing, speaking, taking,
-    Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing, Taking,
+    changes, overrides, placeholding, proofs, request_proof, reshipped, run_proof, sharing,
+    speaking, taking, Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing,
+    Taking,
 };
 pub use verified::{against, Changed, Verification};
 

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use super::{PathBuf, Protocols};
 use crate::alert::Appetite;
 use crate::locale::Locale;
+use crate::ports::service::IndexerProtocol;
 use crate::zone::Zone;
 use serde::{Deserialize, Serialize};
 
@@ -285,6 +286,10 @@ pub struct Answers {
     /// defaulted.
     #[serde(default)]
     pub usenet: Usenet,
+    /// Whether the indexer serves Usenet or torrents, where both were chosen and an
+    /// indexer given. Absent from an older progress file, so defaulted.
+    #[serde(default)]
+    pub indexer_protocol: Option<IndexerProtocol>,
     /// The container user and group, where the platform makes it meaningful. Its own
     /// three-state value for the reason the indexer's is. Absent from an older progress
     /// file, so defaulted.
@@ -342,6 +347,8 @@ pub enum Answer {
     /// The indexer credential the operator settled on, or none where they entered
     /// nothing.
     Credentials(Option<Indexer>),
+    /// Whether the indexer serves Usenet or torrents.
+    IndexerProtocol(IndexerProtocol),
     /// The Usenet provider the operator settled on, or none where they entered
     /// nothing.
     Provider(Option<Provider>),

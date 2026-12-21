@@ -463,11 +463,11 @@ async fn a_waiting_credential_is_listed_then_granted_over_its_offer() {
             .iter()
             .map(|grant| (
                 grant.credential.clone(),
-                grant.of.clone(),
+                grant.of().map(str::to_owned),
                 grant.at.is_some()
             ))
             .collect::<Vec<_>>(),
-        vec![(CROSSING.to_owned(), "sonarr".to_owned(), true)]
+        vec![(CROSSING.to_owned(), Some("sonarr".to_owned()), true)]
     );
     assert_eq!(journalled(&machine), vec![(CROSSING.to_owned(), true)]);
 }
@@ -529,7 +529,7 @@ async fn a_grant_of_another_credential_names_the_one_the_plugin_waits_for() {
 #[tokio::test]
 async fn a_grant_whose_service_is_gone_is_not_listed() {
     let gone = Grant {
-        of: "gone".to_owned(),
+        owner: crate::plugin::Owner::Service("gone".to_owned()),
         ..the_grant()
     };
     let machine = granting("granted-gone", reader(vec![gone.clone()]));
@@ -537,9 +537,12 @@ async fn a_grant_whose_service_is_gone_is_not_listed() {
     let listed = crate::app::credentials::credentials(&machine.ctx, crate::app::Asking::Read).await;
 
     assert!(
-        listed
-            .as_ref()
-            .is_ok_and(|listed| !listed.grants.iter().any(|one| one.of == "gone")),
+        listed.as_ref().is_ok_and(|listed| {
+            !listed
+                .grants
+                .iter()
+                .any(|one| one.of.as_deref() == Some("gone"))
+        }),
         "{listed:?}"
     );
 }
@@ -659,7 +662,7 @@ fn every_grant_a_record_holds_is_kept_in_the_order_of_its_credentials() {
     assert!(register.record(reader(Vec::new())).is_ok());
     let film = Grant {
         credential: "LIBRARY_CURATE_MOVIES_API_KEY".to_owned(),
-        of: "radarr".to_owned(),
+        owner: crate::plugin::Owner::Service("radarr".to_owned()),
         ..the_grant()
     };
 

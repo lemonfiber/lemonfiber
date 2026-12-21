@@ -80,6 +80,33 @@ fn either_protocol_alone_counts() {
 }
 
 #[test]
+fn the_indexer_serves_the_one_protocol_downloaded_over_or_the_one_named_over_both() {
+    use crate::ports::service::IndexerProtocol;
+    let usenet = Protocols {
+        usenet: true,
+        torrent: false,
+    };
+    let torrent = Protocols {
+        usenet: false,
+        torrent: true,
+    };
+    assert_eq!(
+        usenet.indexer_protocol(Some("torrent")),
+        Some(IndexerProtocol::Usenet)
+    );
+    assert_eq!(
+        torrent.indexer_protocol(None),
+        Some(IndexerProtocol::Torrent)
+    );
+    assert_eq!(
+        Protocols::both().indexer_protocol(Some("Usenet")),
+        Some(IndexerProtocol::Usenet)
+    );
+    assert_eq!(Protocols::both().indexer_protocol(None), None);
+    assert_eq!(Protocols::none().indexer_protocol(Some("usenet")), None);
+}
+
+#[test]
 fn each_protocol_answers_for_itself() {
     let usenet_only = Protocols {
         usenet: true,

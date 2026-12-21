@@ -302,7 +302,8 @@ fn a_grant() -> lemonfiber_core::credential::Granted {
     lemonfiber_core::credential::Granted {
         plugin: "comics".to_owned(),
         credential: "QBITTORRENT_PASSWORD".to_owned(),
-        of: "qbittorrent".to_owned(),
+        owner: lemonfiber_core::plugin::Whose::Service,
+        of: Some("qbittorrent".to_owned()),
         serves: "download.torrent".to_owned(),
         asks: None,
         state: lemonfiber_core::credential::GrantState::Granted,
@@ -314,7 +315,8 @@ fn a_grant() -> lemonfiber_core::credential::Granted {
 fn a_waiting_grant() -> lemonfiber_core::credential::Granted {
     lemonfiber_core::credential::Granted {
         credential: "LIBRARY_CURATE_TV_API_KEY".to_owned(),
-        of: "sonarr".to_owned(),
+        owner: lemonfiber_core::plugin::Whose::Service,
+        of: Some("sonarr".to_owned()),
         serves: "library.curate".to_owned(),
         asks: Some("finder".to_owned()),
         state: lemonfiber_core::credential::GrantState::Waiting,
@@ -573,7 +575,8 @@ fn a_held_credential_a_plugin_waits_for_names_the_plugin_asking() {
     let mut inventory = Inventory::of(vec![held(State::Active, None)]);
     inventory.grants = vec![lemonfiber_core::credential::Granted {
         credential: "QBITTORRENT_PASSWORD".to_owned(),
-        of: "qbittorrent".to_owned(),
+        owner: lemonfiber_core::plugin::Whose::Service,
+        of: Some("qbittorrent".to_owned()),
         serves: "download.torrent".to_owned(),
         ..a_waiting_grant()
     }];
@@ -582,4 +585,67 @@ fn a_held_credential_a_plugin_waits_for_names_the_plugin_asking() {
 
     assert!(text.contains("    asked by     "), "{text}");
     assert!(!text.contains("    granted to   "), "{text}");
+}
+
+/// The operator's Usenet login, which the plugin sabnzbd's client waits to be granted.
+fn the_login_waiting() -> lemonfiber_core::credential::Granted {
+    lemonfiber_core::credential::Granted {
+        plugin: "sabnzbd".to_owned(),
+        credential: "USENET_PASS".to_owned(),
+        owner: lemonfiber_core::plugin::Whose::Operator,
+        of: None,
+        serves: "download.usenet".to_owned(),
+        asks: Some("sabnzbd".to_owned()),
+        state: lemonfiber_core::credential::GrantState::Waiting,
+        at: None,
+    }
+}
+
+/// **The operator's own credential is said as theirs, never as a service's.** Waiting,
+/// it names the plugin's service that fills what it is handed for and the grant; granted,
+/// it says the next seed hands it over; revoked, it says lemonfiber stops handing it.
+#[test]
+fn the_operators_own_credential_is_said_as_theirs() {
+    let mut inventory = Inventory::of(Vec::new());
+    inventory.grants = vec![the_login_waiting()];
+    let waiting = drawn(inventory);
+    let done = drawn(
+        Inventory::of(Vec::new()).giving(lemonfiber_core::credential::Given {
+            grant: the_login_waiting(),
+            restarts: Vec::new(),
+            agreement: "1a2b3c4d".to_owned(),
+            given: true,
+            unrestarted: None,
+        }),
+    );
+    let revoking = drawn(Inventory::of(Vec::new()).revoking(
+        lemonfiber_core::credential::Revoked {
+            grant: the_login_waiting(),
+            restarts: Vec::new(),
+            agreement: "1a2b3c4d".to_owned(),
+            ended: false,
+            unrestarted: None,
+            held: true,
+            rotate: "lemonfiber credentials --rotate USENET_PASS".to_owned(),
+        },
+    ));
+
+    assert!(
+        waiting.contains(
+            "USENET_PASS, yours, asked by the plugin sabnzbd, whose sabnzbd fills \
+             download.usenet; lemonfiber credentials grant sabnzbd USENET_PASS"
+        ),
+        "{waiting}"
+    );
+    assert!(
+        done.contains(
+            "sabnzbd is granted USENET_PASS, yours: the next lemonfiber seed hands it to \
+             sabnzbd's download.usenet."
+        ),
+        "{done}"
+    );
+    assert!(
+        revoking.contains("would stop lemonfiber handing it to sabnzbd"),
+        "{revoking}"
+    );
 }

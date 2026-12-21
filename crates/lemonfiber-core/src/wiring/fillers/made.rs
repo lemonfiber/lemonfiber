@@ -37,6 +37,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         account: Vec::new(),
         majors: service.majors(),
         fronts: None,
+        inside: None,
         rehearsal: None,
         upstream: BTreeMap::new(),
         native: None,
@@ -82,7 +83,7 @@ pub(super) fn brought(
         granted: one
             .granted
             .iter()
-            .map(|grant| (grant.credential.clone(), grant.of.clone()))
+            .map(|grant| (grant.credential.clone(), grant.owner.clone()))
             .collect(),
         minted: one
             .declared
@@ -93,6 +94,7 @@ pub(super) fn brought(
         account: account(one, placed),
         majors: lemonfiber_manifest::majors(&placed.tag),
         fronts: placed.fronts.clone(),
+        inside: placed.inside().map(str::to_owned),
         rehearsal: placed
             .fields
             .rehearsal

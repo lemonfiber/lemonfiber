@@ -115,6 +115,36 @@ impl From<Recording> for Written {
     }
 }
 
+/// How the sentence a recording's note ends with where it was taken with stand-ins begins.
+const STOOD_IN: &str = "Taken with the stand-ins the manifest declares for ";
+
+/// How that sentence ends.
+const STOOD_IN_END: &str = ", never with an operator's value.";
+
+/// The note its author wrote: `note` without the sentence naming its stand-ins, which
+/// `lemonfiber plugin record` writes and no author does.
+#[must_use]
+pub fn authored(note: &str) -> &str {
+    note.split_once(STOOD_IN)
+        .map_or(note, |(own, _)| own)
+        .trim_end()
+}
+
+/// The note a recording carries: `authored`, and where `stood_in` names any variable,
+/// the sentence naming each.
+#[must_use]
+pub fn noted(authored: &str, stood_in: &[String]) -> String {
+    if stood_in.is_empty() {
+        return authored.to_owned();
+    }
+    let said = format!("{STOOD_IN}{}{STOOD_IN_END}", stood_in.join(", "));
+    if authored.is_empty() {
+        said
+    } else {
+        format!("{authored} {said}")
+    }
+}
+
 /// The arguments a recorded run was handed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

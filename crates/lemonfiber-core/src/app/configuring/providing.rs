@@ -16,7 +16,7 @@ use crate::app::Ctx;
 use crate::config::store;
 use crate::credential::Propagation;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin, UsenetAccounts};
-use crate::wiring::{crosses, Filler, Fillers, Holder};
+use crate::wiring::{Fillers, Withheld, USENET_LOGIN};
 
 #[cfg(test)]
 mod tests;
@@ -49,20 +49,18 @@ pub(crate) enum Reached {
     Over(usenet::Adapter),
     /// Not at all: it speaks the contract and cannot be asked over it now.
     Unanswered,
-    /// Never: it is a third-party plugin's, named here, and the operator's login crosses
-    /// only to the stack's own services and first-party plugins'.
-    Withheld(String),
+    /// Not until the operator approves it: it is a third-party plugin's whose plugin holds
+    /// no grant of the login.
+    Withheld(Withheld),
 }
 
 /// Every Usenet client among `fillers` the wiring uses, whether or not it can be asked.
 pub(crate) async fn clients(ctx: &Ctx, fillers: &Fillers) -> Vec<UsenetClient> {
     let mut clients = Vec::new();
-    for filler in fillers.services().filter(|one| {
-        !fillers.passed_over(one) && one.contracted(usenet::CAPABILITY, usenet::MAJOR)
-    }) {
+    for filler in USENET_LOGIN.fillers(fillers) {
         let fronted = fillers.fronted_by(filler).unwrap_or(filler);
-        let reached = match stranger(filler, fronted) {
-            Some(plugin) => Reached::Withheld(plugin),
+        let reached = match fillers.withholds(USENET_LOGIN, filler) {
+            Some(withheld) => Reached::Withheld(withheld),
             None => match spoken(ctx, filler, usenet::CAPABILITY, usenet::MAJOR).await {
                 Spoken::Over(adapter) => Reached::Over(usenet::Adapter(adapter)),
                 Spoken::Unanswered | Spoken::Not => Reached::Unanswered,
@@ -75,23 +73,6 @@ pub(crate) async fn clients(ctx: &Ctx, fillers: &Fillers) -> Vec<UsenetClient> {
         });
     }
     clients
-}
-
-/// The plugin of whichever of a client's adapter and the service it fronts the operator's
-/// login may not cross to, by the one gate every credential crosses.
-fn stranger(adapter: &Filler, fronted: &Filler) -> Option<String> {
-    [adapter, fronted]
-        .into_iter()
-        .find(|one| !crosses(Holder::Stack, one.holder()))
-        .map(|one| one.brought_by().unwrap_or(&one.id).to_owned())
-}
-
-/// Why the client `name` is not handed the login, its plugin `plugin` being a stranger's.
-pub(crate) fn withheld(name: &str, plugin: &str) -> String {
-    format!(
-        "{name} is the {plugin} plugin's, a third-party plugin, and the Usenet login is handed \
-         only to the stack's own services and to first-party plugins'"
-    )
 }
 
 /// What handing a client the login came to.
@@ -262,8 +243,8 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
                 ));
                 continue;
             }
-            Reached::Withheld(plugin) => {
-                reached.push(Propagation::failed(&consumer, &withheld(&one.name, plugin)));
+            Reached::Withheld(withheld) => {
+                reached.push(Propagation::failed(&consumer, &withheld.reason(&one.name)));
                 continue;
             }
         };

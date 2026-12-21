@@ -113,7 +113,7 @@ fn a_lapsed_grant_is_left_out_of_the_inventory() {
             .service("kept")
             .and_then(|one| wired.credential(one))
             .unwrap_or_default(),
-        of: "kept".to_owned(),
+        owner: crate::plugin::Owner::Service("kept".to_owned()),
         ..crate::test_support::a_grant()
     }];
     let installed = vec![reader];
@@ -127,7 +127,10 @@ fn a_lapsed_grant_is_left_out_of_the_inventory() {
     );
 
     let of_kept = |grants: &[crate::credential::Granted]| {
-        grants.iter().filter(|one| one.of == "kept").count()
+        grants
+            .iter()
+            .filter(|one| one.of.as_deref() == Some("kept"))
+            .count()
     };
     assert_eq!(of_kept(&listed.grants), 1, "{listed:?}");
     assert_eq!(of_kept(&read.grants), 0, "{read:?}");

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{of, read, runs, said, Asked, Of, Recording, RunAsked, RunResult};
+use super::{authored, noted, of, read, runs, said, Asked, Of, Recording, RunAsked, RunResult};
 
 /// A recording written to a scratch directory, and read back the way a run reads it.
 fn kept(directory: &Path, named: &str, body: &str) {
@@ -243,4 +243,18 @@ fn a_recording_is_written_back_as_one_pair_whichever_it_holds() {
         Some(&serde_json::json!(401))
     );
     assert!(written.get("run").is_none() && written.get("result").is_none());
+}
+
+#[test]
+fn a_note_names_its_stand_ins_after_what_its_author_wrote_and_reads_back_without_them() {
+    let stand_ins = ["SUBBER_URL".to_owned(), "GUIDES_URL".to_owned()];
+    let named = "Taken with the stand-ins the manifest declares for SUBBER_URL, GUIDES_URL, \
+                 never with an operator's value.";
+
+    assert_eq!(noted("Why.", &[]), "Why.");
+    assert_eq!(noted("Why.", &stand_ins), format!("Why. {named}"));
+    assert_eq!(noted("", &stand_ins), named);
+    assert_eq!(authored(&noted("Why.", &stand_ins)), "Why.");
+    assert_eq!(authored(named), "");
+    assert_eq!(authored("Why.  "), "Why.");
 }

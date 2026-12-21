@@ -87,9 +87,9 @@ pub struct Filler {
     pub contracts: Vec<String>,
     /// Whether the plugin that brought it is one this build embeds as first-party.
     pub first_party: bool,
-    /// Each credential of another service the operator granted the plugin that brought it:
-    /// the setting it is held under, and the service whose credential it is.
-    pub granted: Vec<(String, String)>,
+    /// Each credential the operator granted the plugin that brought it: the setting it is
+    /// held under, and whose credential it is.
+    pub granted: Vec<(String, crate::plugin::Owner)>,
     /// The secret lemonfiber minted as its credential, by the name the secret store holds it
     /// under, where its plugin declares one.
     pub minted: Option<String>,
@@ -101,6 +101,9 @@ pub struct Filler {
     pub majors: Vec<u32>,
     /// The service of the same plugin it stands in front of, where it is an adapter.
     pub fronts: Option<String>,
+    /// The egress guard it runs inside, which publishes its ports, where it is an adapter
+    /// running inside the guard it fronts.
+    pub inside: Option<String>,
     /// The sibling of the same plugin it configures as its upstream's rehearsal instance,
     /// where it is an adapter naming one.
     pub rehearsal: Option<String>,

@@ -33,6 +33,10 @@ pub struct RawSetup {
     /// The indexer's API key.
     #[arg(long, value_name = "KEY")]
     pub indexer_key: Option<String>,
+    /// Whether the indexer serves `usenet` or `torrent`; asked only where both are
+    /// chosen and an indexer given.
+    #[arg(long, value_name = "PROTOCOL")]
+    pub indexer_protocol: Option<String>,
     /// The Usenet provider's hostname.
     #[arg(long, value_name = "HOST")]
     pub usenet_host: Option<String>,

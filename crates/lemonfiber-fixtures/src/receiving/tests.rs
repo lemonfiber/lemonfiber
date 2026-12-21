@@ -13,7 +13,7 @@ fn folder(path: &str) -> RootFolder {
 /// A client wanted at `host`, filed under `tv`.
 fn client(host: &str) -> DownloadClient {
     DownloadClient {
-        name: "client".to_owned(),
+        name: format!("{host} client"),
         host: host.to_owned(),
         port: 8080,
         protocol: Protocol("usenet".to_owned()),
@@ -211,4 +211,29 @@ async fn a_service_forgets_the_client_it_is_named_and_no_other() {
         let refusing = Receiving::with(mode, Vec::new());
         assert!(refusing.forget_download_client("100").await.is_err());
     }
+}
+
+/// A service refuses a second client under a name it already holds a client by, and takes
+/// one under that name again once the first is forgotten.
+#[tokio::test]
+async fn a_service_holds_one_client_under_each_name() {
+    let service = Receiving::with(Mode::Normal, Vec::new());
+    let named = |host: &str| DownloadClient {
+        name: "qBittorrent".to_owned(),
+        ..client(host)
+    };
+    assert!(service
+        .register_download_client(&named("qbittorrent"))
+        .await
+        .is_ok());
+
+    assert!(matches!(
+        service.register_download_client(&named("wireguard")).await,
+        Err(Failure::Refused { detail, .. }) if detail == "HTTP 400: Should be unique"
+    ));
+    assert!(service.forget_download_client("100").await.is_ok());
+    assert!(service
+        .register_download_client(&named("wireguard"))
+        .await
+        .is_ok());
 }

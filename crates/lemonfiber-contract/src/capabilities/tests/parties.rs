@@ -13,7 +13,7 @@ fn said(stand_in: &StandIn, method: &str, path: &str) -> Option<Value> {
         .answers
         .iter()
         .find(|said| said.method == method && said.path == path)
-        .and_then(|said| serde_json::from_str(said.body.as_deref()?).ok())
+        .and_then(|said| serde_json::from_str(said.body.as_ref()?.written()).ok())
 }
 
 fn every_case_asks() -> String {

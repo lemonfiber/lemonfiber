@@ -723,7 +723,7 @@ async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
     );
     let grant = crate::plugin::Grant {
         credential: "PLUGIN_KOMGA_KOMGA_API_KEY".to_owned(),
-        of: "komga".to_owned(),
+        owner: crate::plugin::Owner::Service("komga".to_owned()),
         ..crate::test_support::a_grant()
     };
     let mut reader = crate::test_support::a_crossing_reader();

@@ -2,8 +2,9 @@
 //!
 //! The core runs on the host, so it reaches an adapter on the host's loopback interface,
 //! at the host port the engine gave the port the adapter listens on, under the key the
-//! install wrote beside the adapter's configuration. Each of the three is read where it
-//! is held, and nothing here composes an address from anything else.
+//! install wrote beside the adapter's configuration. An adapter running inside the egress
+//! guard it fronts has that port published by the guard. Each of the three is read where
+//! it is held, and nothing here composes an address from anything else.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -30,7 +31,7 @@ pub(crate) async fn reached(
 ) -> Result<Contracted, String> {
     asked(
         ctx,
-        &placed.service,
+        (&placed.service, placed.inside()),
         placed.contract_port(),
         &key_file(stack, &placed.service),
     )
@@ -51,20 +52,27 @@ pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, St
         .as_ref()
         .map(|configuration| configuration.join(KEY_FILE))
         .ok_or_else(|| format!("{service} has no configuration on this machine to hold its key"))?;
-    asked(ctx, service, filler.contract, &key).await
+    asked(
+        ctx,
+        (service, filler.inside.as_deref()),
+        filler.contract,
+        &key,
+    )
+    .await
 }
 
-/// `service`, speaking its contracts on `contract` with its key at `key`, asked over them.
+/// `service`, running inside `inside` where it names one, speaking its contracts on
+/// `contract` with its key at `key`, asked over them.
 async fn asked(
     ctx: &Ctx,
-    service: &str,
+    (service, inside): (&str, Option<&str>),
     contract: Option<u16>,
     key: &Path,
 ) -> Result<Contracted, String> {
     let contract =
         contract.ok_or_else(|| format!("{service} says no port it speaks its contracts on"))?;
     let key = keyed(ctx, key, service)?;
-    let port = published(ctx, service, contract).await?;
+    let port = published(ctx, inside.unwrap_or(service), contract).await?;
     Ok(Contracted::new(
         Arc::clone(&ctx.seams.http),
         format!("http://{LOOPBACK}:{port}"),

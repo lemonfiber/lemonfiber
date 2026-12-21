@@ -323,7 +323,7 @@ fn not_scheduled(service: &str) -> Problem {
         format!("{service} is no run-and-exit service"),
         "No installed plugin declares a schedule for it, so it has no times to run at and \
          nothing was run.",
-        Remedy::new("List what is installed").with_detail("lemonfiber plugin list"),
+        Remedy::new("List what is installed").with_detail("lemonfiber plugin installed"),
     )
     .in_state(State::Guided)
 }

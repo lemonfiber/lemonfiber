@@ -38,9 +38,9 @@ pub use keys::*;
 pub use reading::{
     data_root_from_env, data_root_refused, events_address_from_env, exposed_from_env,
     front_door_from_env, household_domain_from_env, household_host_from_env, indexer_from_env,
-    ip_echo_from_env, nfs_from_env, port_forward_from_env, project_from_env,
-    provider_host_from_env, provider_login_from_env, quiet_from_env, service_user_from_env,
-    unmanaged_from_env, vpn_declined_from_env, PortForward,
+    indexer_protocol_from_env, ip_echo_from_env, nfs_from_env, port_forward_from_env,
+    project_from_env, provider_host_from_env, provider_login_from_env, quiet_from_env,
+    service_user_from_env, unmanaged_from_env, vpn_declined_from_env, PortForward,
 };
 pub(crate) use reading::{reads_as_off, reads_as_on};
 
@@ -113,6 +113,23 @@ impl Protocols {
         Self {
             usenet: file.get(USENET_KEY).is_some_and(reads_as_on),
             torrent: file.get(TORRENT_KEY).is_some_and(reads_as_on),
+        }
+    }
+
+    /// The protocol the operator's indexer serves: the one protocol a stack downloading
+    /// over one downloads over, and on a stack downloading over both the one `recorded`
+    /// names; none where it downloads over neither or `recorded` names neither.
+    #[must_use]
+    pub fn indexer_protocol(
+        self,
+        recorded: Option<&str>,
+    ) -> Option<crate::ports::service::IndexerProtocol> {
+        use crate::ports::service::IndexerProtocol;
+        match (self.usenet, self.torrent) {
+            (true, false) => Some(IndexerProtocol::Usenet),
+            (false, true) => Some(IndexerProtocol::Torrent),
+            (true, true) => recorded.and_then(IndexerProtocol::named),
+            (false, false) => None,
         }
     }
 

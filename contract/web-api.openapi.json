@@ -4723,7 +4723,7 @@
         "type": "object"
       },
       "CredentialGrantState": {
-        "description": "Whether a credential of another service crosses to a third-party plugin.",
+        "description": "Whether a credential crosses to a third-party plugin.",
         "oneOf": [
           {
             "const": "granted",
@@ -4732,16 +4732,16 @@
           },
           {
             "const": "waiting",
-            "description": "An ask or a secret of the plugin would carry it, and no grant lets it cross: it was\ndeclined, or the service whose credential it is came to be reached after the\nplugin's install or replaced the one its grant was given for.",
+            "description": "An ask or a secret of the plugin would carry it, or a service of the plugin fills the\ncapability an operator's credential is handed for, and no grant lets it cross: it\nwas declined, never asked, or the service whose credential it is came to be reached\nafter the plugin's install or replaced the one its grant was given for.",
             "type": "string"
           }
         ]
       },
       "CredentialGranted": {
-        "description": "A credential of another service granted to a third-party plugin, named by the setting it\nis held under and never by its value.",
+        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value.",
         "properties": {
           "asks": {
-            "description": "The plugin's service whose ask a connection carries it for; absent on a grant a\nsecret asks.",
+            "description": "The plugin's service whose ask a connection carries it for, or which fills the\ncapability an operator's credential is handed for; absent on a grant a secret asks.",
             "type": [
               "string",
               "null"
@@ -4767,8 +4767,15 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
           },
           "plugin": {
             "description": "The plugin it is granted to.",
@@ -4782,7 +4789,7 @@
         "required": [
           "plugin",
           "credential",
-          "of",
+          "owner",
           "for",
           "state"
         ],
@@ -5400,6 +5407,10 @@
           },
           {
             "const": "INDEXER_APIKEY",
+            "type": "string"
+          },
+          {
+            "const": "INDEXER_PROTOCOL",
             "type": "string"
           },
           {
@@ -7610,6 +7621,21 @@
         ],
         "type": "object"
       },
+      "GrantOwner": {
+        "description": "Whose credential a grant carries, as every surface reads it.",
+        "oneOf": [
+          {
+            "const": "service",
+            "description": "Another service's, which `of` names.",
+            "type": "string"
+          },
+          {
+            "const": "operator",
+            "description": "The operator's own, with no `of`.",
+            "type": "string"
+          }
+        ]
+      },
       "GrantReport": {
         "description": "A grant to play on a member's own account, the token the device plays with, and how\nlong it lasts.",
         "properties": {
@@ -9097,6 +9123,21 @@
           "credential"
         ],
         "type": "object"
+      },
+      "IndexerProtocol": {
+        "description": "The protocol an indexer's releases are fetched over, which decides what the indexer\nsearch holds it as.",
+        "oneOf": [
+          {
+            "const": "torrent",
+            "description": "Fetched as torrents: held as a Torznab indexer.",
+            "type": "string"
+          },
+          {
+            "const": "usenet",
+            "description": "Fetched from Usenet: held as a Newznab indexer.",
+            "type": "string"
+          }
+        ]
       },
       "Installed": {
         "description": "How this copy of lemonfiber got onto the machine.\n\nNothing known is the default. Every other answer is a claim about somebody's\nmachine, and a value that arrived by nobody filling it in has established none of\nthem.",
@@ -14981,10 +15022,10 @@
       },
       "PluginGrant": {
         "additionalProperties": false,
-        "description": "A credential of another service the operator granted a third-party plugin, named by\nthe setting it is held under and never by its value.",
+        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
         "properties": {
           "asks": {
-            "description": "The plugin's service whose ask a connection carries the credential for; absent on\na grant a secret asks.",
+            "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
             "type": [
               "string",
               "null"
@@ -15010,13 +15051,20 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "default": "service",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written."
           }
         },
         "required": [
           "credential",
-          "of",
           "for"
         ],
         "type": "object"
@@ -15029,7 +15077,7 @@
             "type": "string"
           },
           "asks": {
-            "description": "The plugin's service whose ask a connection would carry it for; absent on a grant\na secret asks.",
+            "description": "The plugin's service whose ask a connection would carry it for, or which would fill\nthe capability an operator's credential is handed for; absent on a grant a secret\nasks.",
             "type": [
               "string",
               "null"
@@ -15044,13 +15092,20 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
           }
         },
         "required": [
           "credential",
-          "of",
+          "owner",
           "for",
           "approval"
         ],
@@ -15298,6 +15353,13 @@
               "string",
               "null"
             ]
+          },
+          "owed": {
+            "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "plugin": {
             "description": "The plugin's id: the name it is installed and journalled under.",
@@ -20362,6 +20424,13 @@
             "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "restarts": {
             "description": "Every running service that reads it, restarted to read it.",
             "items": {
@@ -20380,12 +20449,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts or starts were not, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "whose": {
             "$ref": "#/components/schemas/Owner",
@@ -20397,7 +20487,10 @@
           "whose",
           "held",
           "restarts",
-          "starts"
+          "starts",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -21874,6 +21967,13 @@
             "description": "Whether it was written.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "regenerates": {
             "description": "Every service whose entry the change regenerates.",
             "items": {
@@ -21902,12 +22002,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts were not restarted, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "The services held back once the change is made, each with what it waits for.",
@@ -21924,7 +22045,10 @@
           "starts",
           "applied",
           "agreement",
-          "waiting"
+          "waiting",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -26580,6 +26704,24 @@
         ],
         "type": "object"
       },
+      "Unstopped": {
+        "description": "A service an act started that a proof owed it did not hold for, left running because it\ncould not be stopped again.",
+        "properties": {
+          "because": {
+            "description": "Why it could not be stopped.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "because"
+        ],
+        "type": "object"
+      },
       "UnsupportedReport": {
         "description": "Something lemonfiber cannot act on, named rather than passed over.\n\nWritten for a migration survey and read by two reports now. The second is the\nstatus of a stack the operator maintains themselves, where a service declaring an\nAPI this build cannot reach is named the same way — what, and why — rather than\nbeing dropped from every feature that would have used it. One shape for both,\nbecause \"named rather than passed over\" is the whole of what either is saying and\ntwo shapes would be two ways of saying it.",
         "properties": {
@@ -28801,6 +28943,11 @@
             "type": "string"
           },
           {
+            "const": "indexer-protocol",
+            "description": "Whether the indexer serves Usenet or torrents. Asked only where both were chosen\nand an indexer was given, since a stack downloading over one alone has its\nanswer already.",
+            "type": "string"
+          },
+          {
             "const": "provider",
             "description": "The Usenet provider login, tested over NNTP. Asked only where Usenet was\nchosen.",
             "type": "string"
@@ -29226,6 +29373,19 @@
             },
             "required": [
               "credentials"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether the indexer serves Usenet or torrents.",
+            "properties": {
+              "indexer-protocol": {
+                "$ref": "#/components/schemas/IndexerProtocol"
+              }
+            },
+            "required": [
+              "indexer-protocol"
             ],
             "type": "object"
           },

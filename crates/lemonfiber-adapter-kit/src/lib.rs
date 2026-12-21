@@ -7,7 +7,9 @@
 //! save the guard's question about an item, which carries the member's token alone, and
 //! the operations a curator answers the request gate, which its own keys open too. An
 //! adapter telling the core what happened is also pushed to by its upstream, at a path
-//! carrying the secret it made for that alone.
+//! carrying the secret it made for that alone, and any other route an adapter hands
+//! the kit is answered beside these under whatever that route asks. [`run`] is the
+//! adapter's whole process around the kit.
 
 pub mod credential;
 pub mod endpoint;
@@ -15,9 +17,14 @@ mod gate;
 pub mod members;
 pub mod picture;
 pub mod recounting;
+pub mod running;
 pub mod settings;
 pub mod shared;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 pub mod web;
+
+pub use running::run;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -49,6 +56,7 @@ pub struct Kit {
     members: Option<members::Members>,
     gate: Option<PathBuf>,
     recounter: Option<recounting::Recounter>,
+    routes: Router,
 }
 
 impl Kit {
@@ -64,6 +72,7 @@ impl Kit {
             members: None,
             gate: None,
             recounter: None,
+            routes: Router::new(),
         }
     }
 
@@ -104,6 +113,14 @@ impl Kit {
         self
     }
 
+    /// The same adapter, also answering what `routes` answer, under whatever each of them
+    /// asks of a request and never under the plugin's key.
+    #[must_use]
+    pub fn answering(mut self, routes: Router) -> Self {
+        self.routes = self.routes.merge(routes);
+        self
+    }
+
     /// The same adapter, serving one more capability.
     #[must_use]
     pub fn serving(mut self, served: Served) -> Self {
@@ -111,8 +128,9 @@ impl Kit {
         self
     }
 
-    /// Every route the core asks.
-    pub fn router(self) -> Router {
+    /// Every route the core asks, and every route it was handed to answer beside them.
+    pub fn router(mut self) -> Router {
+        let routes = std::mem::take(&mut self.routes);
         Router::new()
             .route(&about_path(), get(about))
             .route(&ready_path(), get(ready))
@@ -123,6 +141,7 @@ impl Kit {
             )
             .route(&format!("{}/{{secret}}", recounting::PUSHED), post(pushed))
             .with_state(Arc::new(self))
+            .merge(routes)
     }
 }
 
@@ -177,12 +196,12 @@ fn unreadable(why: &'static str) -> std::io::Error {
 ///
 /// The error binding `address` or serving on it.
 pub async fn serve(kit: Kit, address: &str) -> std::io::Result<()> {
-    serving(
-        kit,
-        TcpListener::bind(address).await?,
-        std::future::pending(),
-    )
-    .await
+    serving(kit, bound(address).await?, std::future::pending()).await
+}
+
+/// A listener on `address`, the one place an adapter takes a socket.
+async fn bound(address: &str) -> std::io::Result<TcpListener> {
+    TcpListener::bind(address).await
 }
 
 /// Answer the core on `listener` until `stopped` completes.

@@ -258,6 +258,14 @@ impl Register {
         self.installed.retain(|one| one.plugin != plugin);
     }
 
+    /// Change the proofs `plugin` owes by `change`; a plugin the record does not hold
+    /// changes nothing.
+    pub fn owing(&mut self, plugin: &str, change: impl FnOnce(&mut Vec<String>)) {
+        if let Some(one) = self.installed.iter_mut().find(|one| one.plugin == plugin) {
+            change(&mut one.owed);
+        }
+    }
+
     /// Give `plugin` the grant `grant` where it holds none of that credential of that
     /// service, or end the grant it holds where `give` is false and it is the one approved
     /// when `grant` was, answering whether the record changed. A grant given takes the
@@ -277,7 +285,7 @@ impl Register {
             }
             one.granted.push(grant.clone());
             one.granted.sort_by(|one, other| {
-                (&one.credential, &one.of).cmp(&(&other.credential, &other.of))
+                (&one.credential, &one.owner).cmp(&(&other.credential, &other.owner))
             });
             one.declined.retain(|declined| !declined.alike(grant));
         } else {

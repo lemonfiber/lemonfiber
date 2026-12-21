@@ -419,6 +419,18 @@
         }
       },
       {
+        "category": "credentials",
+        "check": "credentials.withheld",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Your credentials a third-party plugin is not handed",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "config",
         "check": "config.credential-permissions",
         "origin": {
