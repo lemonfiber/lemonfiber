@@ -37,7 +37,7 @@ fn source(tag: &str) -> PathBuf {
 
 #[test]
 fn a_plugin_whose_recordings_answer_every_case_leaves_nothing_unpassed() {
-    assert_eq!(unpassed(source("passing")), Vec::<String>::new());
+    assert_eq!(unpassed(&source("passing")), Vec::<String>::new());
 }
 
 #[test]

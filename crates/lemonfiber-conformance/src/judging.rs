@@ -179,10 +179,10 @@ pub fn judged_now(
     speakers: &[Speaker],
     published: &[Capability],
 ) -> std::io::Result<Vec<Judged>> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
+    tokio::runtime::Builder::new_current_thread()
         .enable_time()
-        .build()?;
-    Ok(runtime.block_on(judged(root, speakers, published)))
+        .build()
+        .map(|runtime| runtime.block_on(judged(root, speakers, published)))
 }
 
 /// Where the recording of `case` of `contract` sits, beneath the plugin's source.
@@ -216,7 +216,11 @@ fn held(root: &Path) -> Vec<String> {
     let mut held = Vec::new();
     let mut waiting = vec![String::new()];
     while let Some(dir) = waiting.pop() {
-        let at = root.join(RECORDINGS).join(&dir);
+        let at = if dir.is_empty() {
+            root.join(RECORDINGS)
+        } else {
+            root.join(RECORDINGS).join(&dir)
+        };
         let entries = std::fs::symlink_metadata(&at)
             .ok()
             .filter(std::fs::Metadata::is_dir)
