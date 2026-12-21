@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::app::Ctx;
 use crate::config::paths::ASKING_FAULTS;
 use crate::error::codes::asking::{
-    ALLOWANCE_UNREAD, ASK_UNHELD, ASK_UNTAKEN, CURATOR_UNANSWERED, HOST_UNNOTED, HOUSEHOLD_UNREAD,
+    ALLOWANCE_UNREAD, ASK_UNTAKEN, CURATOR_UNANSWERED, HOST_UNNOTED, HOUSEHOLD_UNREAD,
     KEPT_NOWHERE, KEPT_UNWRITTEN, LIMITS_UNREAD, LOOKUP_UNANSWERED, MEMBER_UNLINKED,
     PICTURE_UNREACHED, REQUESTS_UNREACHED, SEARCH_UNANSWERED, SERVER_UNREACHED, STACK_UNREAD,
 };
@@ -47,8 +47,6 @@ pub(crate) enum Cause {
     LookupUnanswered,
     /// The request service did not take an ask.
     AskUntaken,
-    /// The request service took an ask and neither approved it nor held it for approval.
-    AskUnheld,
     /// The member's account at the request service could not be linked or found.
     MemberUnlinked,
     /// An ask could not be written down where the household's asks are kept.
@@ -63,7 +61,7 @@ pub(crate) enum Cause {
 
 impl Cause {
     /// Every cause, in the order of their codes.
-    pub(crate) const EVERY: [Self; 16] = [
+    pub(crate) const EVERY: [Self; 15] = [
         Self::StackUnread,
         Self::KeptNowhere,
         Self::RequestsUnreached,
@@ -74,7 +72,6 @@ impl Cause {
         Self::SearchUnanswered,
         Self::LookupUnanswered,
         Self::AskUntaken,
-        Self::AskUnheld,
         Self::MemberUnlinked,
         Self::KeptUnwritten,
         Self::CuratorUnanswered,
@@ -95,7 +92,6 @@ impl Cause {
             Self::SearchUnanswered => SEARCH_UNANSWERED,
             Self::LookupUnanswered => LOOKUP_UNANSWERED,
             Self::AskUntaken => ASK_UNTAKEN,
-            Self::AskUnheld => ASK_UNHELD,
             Self::MemberUnlinked => MEMBER_UNLINKED,
             Self::KeptUnwritten => KEPT_UNWRITTEN,
             Self::CuratorUnanswered => CURATOR_UNANSWERED,

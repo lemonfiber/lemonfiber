@@ -11,11 +11,13 @@ use lemonfiber_core::ports::service::{
 use super::subtitles;
 use crate::render::news::moment;
 
-const ITEM: SubtitledItem = SubtitledItem {
-    which: Kind::Tv,
-    id: 7,
-    episode: None,
-};
+fn item() -> SubtitledItem {
+    SubtitledItem {
+        which: Kind::Tv,
+        id: lemonfiber_ports::service::CuratorId::from(7),
+        episode: None,
+    }
+}
 
 fn unset(state: SubtitlesState) -> SubtitlesReport {
     SubtitlesReport {
@@ -126,7 +128,7 @@ fn a_finder_is_said_with_its_providers_what_is_missing_and_what_each_fetch_came_
             ),
         ],
         missing: vec![MissingSubtitles {
-            item: ITEM,
+            item: item(),
             languages: vec!["nl".to_owned()],
         }],
         proof: Proof {
@@ -137,7 +139,7 @@ fn a_finder_is_said_with_its_providers_what_is_missing_and_what_each_fetch_came_
         },
         fetched: vec![
             ItemFetched {
-                item: ITEM,
+                item: item(),
                 outcome: FetchOutcome::Fetched {
                     placed: vec![SubtitlePlacement {
                         language: "nl".to_owned(),
@@ -151,18 +153,18 @@ fn a_finder_is_said_with_its_providers_what_is_missing_and_what_each_fetch_came_
                 },
             },
             ItemFetched {
-                item: ITEM,
+                item: item(),
                 outcome: FetchOutcome::Fetched {
                     placed: Vec::new(),
                     unfound: Vec::new(),
                 },
             },
             ItemFetched {
-                item: ITEM,
+                item: item(),
                 outcome: FetchOutcome::Rehearsed,
             },
             ItemFetched {
-                item: ITEM,
+                item: item(),
                 outcome: FetchOutcome::Unanswered {
                     why: "refused".to_owned(),
                 },

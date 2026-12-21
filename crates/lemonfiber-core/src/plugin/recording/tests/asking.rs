@@ -513,3 +513,57 @@ async fn recording_files_under_a_service_with_no_schedule_fail_it_before_it_star
         Some(Failed { step, why, .. }) if step == "recording files" && why.contains("declares no schedule"))));
     assert!(serving.asked().is_empty());
 }
+
+/// `SERVED` started over `files`, each a file laid at a path beneath its configuration
+/// directory from a file beneath the source.
+fn recording_over(files: &str) -> String {
+    SERVED.replace(
+        "replaces    = \"sonarr\"\n",
+        &format!("replaces    = \"sonarr\"\nrecorded_files = {{ {files} }}\n"),
+    )
+}
+
+#[tokio::test]
+async fn a_service_asked_its_requests_is_started_over_the_files_its_manifest_records_it_over() {
+    let at = source(
+        "asking-recorded-files",
+        &recording_over("\"prefs/config.xml\" = \"recording/config.xml\""),
+    );
+    let _ = std::fs::create_dir_all(at.join("recording"));
+    let _ = std::fs::write(
+        at.join("recording/config.xml"),
+        "<Config><Analytics>False</Analytics></Config>",
+    );
+    let serving = sonarr();
+
+    let read = recorded(&at, &serving, &answering("{}")).await;
+
+    assert!(
+        read.as_ref().is_some_and(|read| read.failed.is_empty()),
+        "{read:?}"
+    );
+    let laid: Vec<(String, Vec<u8>)> = serving
+        .mounted()
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/prefs/config.xml"))
+        .collect();
+    assert!(!laid.is_empty(), "{:?}", serving.mounted());
+    assert!(
+        laid.iter()
+            .all(|(_, bytes)| bytes == b"<Config><Analytics>False</Analytics></Config>"),
+        "{laid:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_recorded_file_that_is_not_there_fails_the_service_before_it_starts() {
+    let at = source(
+        "asking-recorded-absent",
+        &recording_over("\"config.xml\" = \"recording/config.xml\""),
+    );
+    let serving = sonarr();
+    let read = recorded(&at, &serving, &answering("{}")).await;
+    assert!(read.is_some_and(|read| matches!(read.failed.first(),
+        Some(Failed { step, why, .. }) if step == "recorded files" && why.contains("recording/config.xml is not there"))));
+    assert!(serving.asked().is_empty());
+}

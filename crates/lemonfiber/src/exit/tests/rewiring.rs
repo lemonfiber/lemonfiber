@@ -68,6 +68,10 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure() {
                 applied: true,
                 agreement: String::new(),
                 unrestarted: unrestarted.map(str::to_owned),
+                proved: Vec::new(),
+                stopped: Vec::new(),
+                unstopped: Vec::new(),
+                unasked: None,
                 waiting: Vec::new(),
                 starts: Vec::new(),
             }),
@@ -104,6 +108,10 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure() {
                 restarts: Vec::new(),
                 starts: vec!["gluetun".to_owned()],
                 unrestarted: unrestarted.map(str::to_owned),
+                proved: Vec::new(),
+                stopped: Vec::new(),
+                unstopped: Vec::new(),
+                unasked: None,
             }),
             rehearsed: false,
             unvetted: None,
@@ -117,6 +125,68 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure() {
     );
     assert_eq!(
         shown(settled(&report(Some("the engine is not running")))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+}
+
+#[test]
+fn a_secret_whose_owed_proofs_did_not_hold_or_went_unasked_is_a_failure() {
+    let report = |stopped: Vec<String>,
+                  unstopped: Vec<lemonfiber_core::model::Unstopped>,
+                  unasked: Option<&str>| {
+        Outcome::Settings(lemonfiber_core::model::SettingsReport {
+            settings: Vec::new(),
+            secrets: Vec::new(),
+            change: None,
+            entered: Some(lemonfiber_core::model::SecretEntered {
+                secret: "wireguard:private-key".to_owned(),
+                whose: lemonfiber_core::model::Owner::Namespace {
+                    namespace: "wireguard".to_owned(),
+                },
+                held: true,
+                restarts: Vec::new(),
+                starts: vec!["wireguard".to_owned()],
+                unrestarted: None,
+                proved: Vec::new(),
+                stopped,
+                unstopped,
+                unasked: unasked.map(str::to_owned),
+            }),
+            rehearsed: false,
+            unvetted: None,
+            waiting: Vec::new(),
+            guards: Vec::new(),
+        })
+    };
+    assert_eq!(
+        shown(settled(&report(Vec::new(), Vec::new(), None))),
+        shown(std::process::ExitCode::SUCCESS)
+    );
+    assert_eq!(
+        shown(settled(&report(
+            vec!["wireguard".to_owned()],
+            Vec::new(),
+            None
+        ))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+    assert_eq!(
+        shown(settled(&report(
+            Vec::new(),
+            vec![lemonfiber_core::model::Unstopped {
+                service: "wireguard".to_owned(),
+                because: "docker was not found".to_owned(),
+            }],
+            None
+        ))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+    assert_eq!(
+        shown(settled(&report(
+            Vec::new(),
+            Vec::new(),
+            Some("the record of what is installed could not be read")
+        ))),
         shown(std::process::ExitCode::from(FAILURE))
     );
 }

@@ -6,7 +6,9 @@
 use lemonfiber_ports::service::SINCE;
 use serde_json::Value;
 
-use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, PROPERTIES, REFERENCE};
+use crate::schema::{
+    referred, ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE,
+};
 use crate::{Capability, Operation};
 
 /// The statuses an adapter refuses a call without its key with.
@@ -238,7 +240,8 @@ pub fn filed<'c>(capability: &'c Capability, files: &[String]) -> Vec<Case<'c>> 
 }
 
 /// `capability` as an adapter declaring `minor` of its major is asked it: every case
-/// posting no field its operation's schema says was added after `minor`.
+/// posting no field its operation's schema says was added after `minor`, and each value
+/// in the form its schema took it in at `minor`.
 #[must_use]
 pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
     let mut declared = capability.clone();
@@ -252,7 +255,8 @@ pub fn declared_at(capability: &Capability, minor: u32) -> Capability {
     declared
 }
 
-/// `asks`, which `schema` of `root` describes, without any field added after `minor`.
+/// `asks`, which `schema` of `root` describes, without any field added after `minor` and
+/// with each value in the form the schema took it in at `minor`.
 fn posted_at(asks: &Value, schema: &Value, root: &Value, minor: u32) -> Value {
     match asks {
         Value::Object(fields) => Value::Object(
@@ -276,8 +280,28 @@ fn posted_at(asks: &Value, schema: &Value, root: &Value, minor: u32) -> Value {
             ),
             None => asks.clone(),
         },
+        Value::String(text) => {
+            earlier_form(text, schema, root, minor).unwrap_or_else(|| asks.clone())
+        }
         _ => asks.clone(),
     }
+}
+
+/// `text` as the integer `schema` of `root` took it in at `minor`, where the schema says
+/// a value is written as text only from after `minor` and `text` is an integer's digits.
+fn earlier_form(text: &str, schema: &Value, root: &Value, minor: u32) -> Option<Value> {
+    let forms = resolved(schema, root, 0).get(ANY_OF)?.as_array()?;
+    let typed = |named: &str| {
+        forms
+            .iter()
+            .find(|form| form.get(TYPE).and_then(Value::as_str) == Some(named))
+    };
+    let widened = typed(TEXT).is_some_and(|form| added_after(form, minor))
+        && typed(INTEGER).is_some_and(|form| !added_after(form, minor));
+    widened
+        .then(|| text.parse::<i64>().ok())
+        .flatten()
+        .map(Value::from)
 }
 
 /// The schema of the member `name` of what `schema` of `root` describes, among its own

@@ -10,6 +10,7 @@ mod egressing;
 pub mod entry;
 mod fencing;
 mod fronting;
+mod held;
 mod hosted;
 mod inputs;
 pub mod overlay;
@@ -45,6 +46,10 @@ pub const FILE: &str = "compose.generated.yml";
 /// The profile a service held back until the operator gives what it needs to start is
 /// written under: one no start activates, and no form or plugin can be named.
 pub const WAITING: &str = "lemonfiber.waiting";
+
+/// Every refusal a start or a restart answers with for a service held back under
+/// [`WAITING`] until a proof owed it holds: one it names.
+pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_OWED];
 
 /// The profile a part a choice of filler replaced is written under, its configuration and
 /// data kept where they are: one no start activates, and no form or plugin can be named.
@@ -146,6 +151,9 @@ pub struct Project {
     pub unrendered: Vec<String>,
     /// The way out of the machine handed to each service an egress is written beside, by id.
     pub routes_out: BTreeMap<String, crate::ports::service::RouteOut>,
+    /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
+    /// of it and did not hold, and each placed inside one: started by no start that names it.
+    pub owing: Vec<String>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -159,16 +167,8 @@ pub fn generated(
 ) -> Project {
     let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
     let topology = inputs.topology();
-    let waiting: Vec<String> = crate::settings::held_back(
-        manifest,
-        installed,
-        reading.setting,
-        reading.held,
-        &topology,
-    )
-    .into_iter()
-    .map(|held| held.service)
-    .collect();
+    let owing = held::owing(installed, &topology);
+    let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);
     let egressing = egressing::Egressing::of(&inputs, reading);
@@ -256,6 +256,7 @@ pub fn generated(
         unfenced: fencing.unfenced(),
         unegressed: egressing.unegressed(),
         unrendered,
+        owing: owing.into_iter().map(|one| one.service).collect(),
     }
 }
 

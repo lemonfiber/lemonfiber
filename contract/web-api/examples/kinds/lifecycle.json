@@ -30,7 +30,7 @@
         "plugin": "door"
       },
       {
-        "offer": "b26444ee1e45437e12766c4b802f41a2-b8d8d888-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "2c70d1f06a9571fa19ce04f658983f78-b8d8d888-90bd3b5a-f5713cff-d202ef8d",
         "plugin": "request-gate"
       },
       {
@@ -38,7 +38,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "1d851635",
+    "offer": "7be3ff47",
     "plan": {
       "dropped": [],
       "filtered": [],

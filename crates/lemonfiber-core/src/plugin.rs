@@ -126,8 +126,9 @@ pub use reports::{
 };
 pub use source::{unspoken, Source, SPOKEN};
 pub use stating::{
-    changes, overrides, placeholding, proofs, reshipped, run_proof, sharing, speaking, taking,
-    Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing, Taking,
+    changes, overrides, placeholding, proofs, request_proof, reshipped, run_proof, sharing,
+    speaking, taking, Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing,
+    Taking,
 };
 pub use verified::{against, Changed, Verification};
 

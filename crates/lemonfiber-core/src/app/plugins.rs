@@ -92,6 +92,7 @@ pub(crate) mod kept;
 mod minting;
 // The yes to an install, an update or a removal, and the approval of what a recipe sends.
 mod offering;
+pub(crate) mod owing;
 // Where the fault lies in each refusal, as the published list gives it.
 mod refusals;
 // What a plugin's services would take that this machine already holds.

@@ -27,7 +27,7 @@ use crate::authoring::published::{AskedAs, Points, Probe, Put, Vocabulary};
 // this one reads the documents the build publishes, that one reads one machine's
 // record — and because two readers in one file is two files nobody split.
 pub(crate) mod conformance;
-mod machine;
+pub(super) mod machine;
 pub(crate) mod offered;
 pub(crate) mod recording;
 

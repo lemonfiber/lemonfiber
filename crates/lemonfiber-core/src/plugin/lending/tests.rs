@@ -336,3 +336,73 @@ async fn a_lent_adapter_is_told_no_stand_in_s_address_its_manifest_names() {
         lent.returned(&ctx).await;
     }
 }
+
+/// Sonarr's plugin as the bundle pins it, its curator and its adapter each started over a
+/// recorded file in their recordings alone, and that adapter.
+fn recording_over() -> Option<(crate::plugin::Installed, crate::plugin::Placed)> {
+    let copy = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == TELEVISION.plugin)?
+        .copy
+        .replacen(
+            "[[service]]\nid          = \"sonarr\"\n",
+            "[[service]]\nid          = \"sonarr\"\nrecorded_files = { \"prefs.xml\" = \"recording/prefs.xml\" }\n",
+            1,
+        )
+        .replacen(
+            "fronts      = \"sonarr\"\n",
+            "fronts      = \"sonarr\"\nrecorded_files = { \"adapter.xml\" = \"recording/adapter.xml\" }\n",
+            1,
+        );
+    let manifest = lemonfiber_plugin::Manifest::from_toml(&copy).ok()?;
+    let declared = manifest
+        .services
+        .iter()
+        .filter(|service| !service.recorded_files.is_empty())
+        .count();
+    let (bundled, _) = sonarr();
+    let mut installed = crate::plugin::Installed::of(&manifest);
+    installed.manifest = bundled.manifest;
+    installed.tree = bundled.tree;
+    let adapter = installed
+        .services
+        .iter()
+        .find(|placed| placed.service == TELEVISION.adapter)
+        .cloned()?;
+    (declared == 2).then_some((installed, adapter))
+}
+
+#[tokio::test]
+async fn a_lent_adapter_is_started_over_no_file_its_manifest_records_it_over() {
+    let serves = Arc::new(Serves::on(PUBLISHED));
+    let ready = Fake::by_path(vec![(
+        "/lemonfiber/adapter/v1/ready",
+        Answer::reply(200, "true"),
+    )]);
+    let ctx = lending("recorded", &serves, ready);
+    let recording = recording_over();
+    assert!(
+        recording.is_some(),
+        "the bundle's Sonarr reads with the files it is recorded over"
+    );
+    let Some((installed, adapter)) = recording else {
+        return;
+    };
+    assert_eq!(Some(&adapter), Some(&sonarr().1));
+
+    let lent = lent(&ctx, &borrowing(&installed, &adapter)).await;
+
+    assert!(lent.is_ok(), "{:?}", lent.as_ref().err());
+    assert_eq!(serves.asked().len(), 1);
+    assert!(
+        serves
+            .mounted()
+            .iter()
+            .all(|(path, _)| !path.ends_with("prefs.xml") && !path.ends_with("adapter.xml")),
+        "{:?}",
+        serves.mounted()
+    );
+    if let Ok(lent) = lent {
+        lent.returned(&ctx).await;
+    }
+}

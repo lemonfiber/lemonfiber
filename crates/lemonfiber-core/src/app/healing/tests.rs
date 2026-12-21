@@ -11,7 +11,8 @@ use crate::journal::{Action, Change, Kind, Undo};
 use crate::model::{Act, ActOutcome, ActTaken, Healed, HealingSwitch, QueueHealth, Wedge};
 use crate::ports::media::TitleKind as Media;
 use crate::ports::service::{
-    ClientProbe, CuratedTitle, Download, DownloadState, Downloading, Filed, Grabbed, TransferState,
+    ClientProbe, CuratedTitle, CuratorId, Download, DownloadState, Downloading, Filed, Grabbed,
+    TransferState,
 };
 use crate::ports::Narrator;
 use crate::test_support::a_context;
@@ -25,22 +26,22 @@ use crate::test_support::{torrent, usenet};
 const DROPPED: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
 /// The television curator's queue entry for the wedged download.
-const QUEUED: i64 = 41;
+const QUEUED: &str = "41";
 
 /// The television curator's id for its title.
-const TITLE: i64 = 9;
+const TITLE: &str = "9";
 
 /// One entry the television curator tracks as not progressing.
 fn wedged() -> Vec<Downloading> {
     vec![Downloading {
-        title_id: TITLE,
+        title_id: CuratorId::from(TITLE),
         release: "The.Office.S01E01".to_owned(),
         bytes: 100,
         left: 60,
         expected: None,
         state: DownloadState::Warning,
         download_id: None,
-        queued: Some(QUEUED),
+        queued: Some(CuratorId::from(QUEUED)),
         episode: None,
     }]
 }
@@ -49,7 +50,7 @@ fn wedged() -> Vec<Downloading> {
 fn titles() -> Vec<CuratedTitle> {
     vec![CuratedTitle {
         reference: 1,
-        id: Some(TITLE),
+        id: Some(CuratorId::from(TITLE)),
         title: "The Office".to_owned(),
         year: None,
         monitored: true,
@@ -163,12 +164,12 @@ async fn a_download_wedged_on_enough_passes_is_dropped_blocklisted_searched_agai
     let (second, said) = healed(&ctx).await;
 
     let sent = http.requests();
-    assert_eq!(told::<i64>(&sent, TELEVISION, "unqueue", "id"), [QUEUED]);
+    assert_eq!(told::<String>(&sent, TELEVISION, "unqueue", "id"), [QUEUED]);
     assert_eq!(
         told::<bool>(&sent, TELEVISION, "unqueue", "blocklist"),
         [true]
     );
-    assert_eq!(told::<i64>(&sent, TELEVISION, "search", "id"), [TITLE]);
+    assert_eq!(told::<String>(&sent, TELEVISION, "search", "id"), [TITLE]);
     assert!(
         said.iter()
             .any(|one| one.starts_with("healed at sonarr The Office")
@@ -195,7 +196,7 @@ async fn a_download_wedged_on_enough_passes_is_dropped_blocklisted_searched_agai
             super::acting::OPERATION.to_owned(),
             Kind::Unqueued {
                 kind: Media::Tv,
-                title: TITLE,
+                title: CuratorId::from(TITLE),
                 release: DROPPED.to_owned(),
             }
         )]
@@ -203,7 +204,7 @@ async fn a_download_wedged_on_enough_passes_is_dropped_blocklisted_searched_agai
 
     paced(&ctx).await;
     assert_eq!(
-        told::<i64>(&http.requests(), TELEVISION, "unqueue", "id"),
+        told::<String>(&http.requests(), TELEVISION, "unqueue", "id"),
         [QUEUED]
     );
 }
@@ -342,7 +343,7 @@ async fn a_curator_that_cannot_drop_searches_again_alone_and_one_that_refuses_do
             "{name}: {acts:?}"
         );
         assert_eq!(
-            told::<i64>(&http.requests(), TELEVISION, "search", "id").len(),
+            told::<String>(&http.requests(), TELEVISION, "search", "id").len(),
             usize::from(outcome == ActOutcome::FellBack),
             "{name}"
         );
@@ -495,7 +496,7 @@ async fn putting_the_drop_back_grabs_the_release_again_or_says_it_is_gone() {
             target: target.to_owned(),
             kind: Kind::Unqueued {
                 kind: Media::Tv,
-                title: TITLE,
+                title: CuratorId::from(TITLE),
                 release: DROPPED.to_owned(),
             },
         };
@@ -542,7 +543,7 @@ async fn a_regrab_is_put_back_beside_the_reversals_its_curator_and_the_host_carr
         TELEVISION.plugin,
         Action::Regrab {
             kind: Media::Tv,
-            title: TITLE,
+            title: CuratorId::from(TITLE),
             release: DROPPED.to_owned(),
         },
     );
@@ -597,7 +598,10 @@ async fn a_curator_that_does_not_answer_is_named_the_list_may_be_short_and_an_en
         (curating(FILM, "downloading"), answered(&unqueued)),
         (
             curating(FILM, "titles"),
-            answered(&[named(None, "Unnamed"), named(Some(TITLE), "The Film")]),
+            answered(&[
+                named(None, "Unnamed"),
+                named(Some(CuratorId::from(TITLE)), "The Film"),
+            ]),
         ),
         ("", refusing()),
     ]);

@@ -25,7 +25,7 @@ pub(super) fn give_media_type(given: &mut Arguments) {
 pub(super) fn carries_item_id(command: &Command) -> bool {
     matches!(
         command,
-        Command::Subtitles(SubtitlesAction::Fetch { item: Some(item) }) if item.id == ITEM_ID
+        Command::Subtitles(SubtitlesAction::Fetch { item: Some(item) }) if item.id == lemonfiber_core::ports::service::CuratorId::from(ITEM_ID)
     )
 }
 
@@ -33,5 +33,5 @@ pub(super) fn carries_item_id(command: &Command) -> bool {
 const ITEM_ID: i64 = 41;
 
 pub(super) fn give_item_id(given: &mut Arguments) {
-    given.item_id = Some(ITEM_ID);
+    given.item_id = Some(lemonfiber_core::ports::service::CuratorId::from(ITEM_ID));
 }

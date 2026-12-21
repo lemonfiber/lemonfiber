@@ -77,4 +77,8 @@ pub struct TraceReport {
     /// something.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searchable: Option<Searchable>,
+    /// Each curator, by its name, whose library could not be read, so the item could not
+    /// be traced through it: an item none of the others holds may still be one of these.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub untraced: Vec<String>,
 }

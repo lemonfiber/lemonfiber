@@ -26,8 +26,11 @@ use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
 use refused::{another_plugin, installed_as, stuck, unheld};
+use restoring::restored;
 
+mod owing;
 mod refused;
+mod restoring;
 
 /// Replace the installed version of a plugin with the one at this path, or say what
 /// doing so would come to.
@@ -146,7 +149,7 @@ pub(crate) async fn update(
                 was.version,
                 why.detail.unwrap_or(why.summary)
             ));
-            account.restored = Some(restored(ctx, &was, stack, stamp).await);
+            account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
             return Ok(answering(held.installed().to_vec(), account, offer));
         }
     }
@@ -155,6 +158,7 @@ pub(crate) async fn update(
     // the old one back rewrites read in the history as the one run they are.
     let coming = Coming {
         manifest: &read.manifest,
+        waiting: &owing::owing(&mut would, &account.install),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -174,7 +178,7 @@ pub(crate) async fn update(
         },
         // A recipe that did not hold ends the update with a problem, once the new
         // version has gone back and the one it replaced is on again.
-        Came::Unfollowed(unfollowed) => return Err(unwound(ctx, unfollowed, &was, &coming).await),
+        Came::Unfollowed(recipe) => return Err(unwound(ctx, recipe, (&was, &held), &coming).await),
         other => other,
     };
 
@@ -184,7 +188,7 @@ pub(crate) async fn update(
         account.stopped = Some(why);
     }
     account.install.reversed = Some(super::reversing(ctx, &would, stack, stamp).await);
-    account.restored = Some(restored(ctx, &was, stack, stamp).await);
+    account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
     Ok(answering(held.installed().to_vec(), account, offer))
 }
 
@@ -325,6 +329,9 @@ struct Coming<'a> {
     manifest: &'a lemonfiber_plugin::Manifest,
     /// What installing it settles.
     would: &'a Installed,
+    /// Each of its services held back until the operator gives what it needs, whose proofs
+    /// it owes.
+    waiting: &'a [String],
     /// Where the stack is.
     stack: &'a Path,
     /// The new version's own source.
@@ -388,20 +395,20 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     if let Err(why) = put {
         return Came::from(why);
     }
-    if let Some(why) = proving::up(ctx, coming.would, coming.stack).await {
+    if let Some(why) = proving::up(ctx, coming.would, coming.stack, coming.waiting).await {
         return Came::Stopped(why);
     }
     install.secured = proving::asked(
         ctx,
         coming.manifest,
-        coming.would,
+        (coming.would, coming.waiting),
         coming.stack,
         coming.source,
         &mut install.proofs,
     )
     .await;
     install.against = Some(proving::AGAINST);
-    if !proving::held(&install.proofs) {
+    if !proving::held_but_owed(&install.proofs, &coming.would.owed) {
         return Came::NotHeld;
     }
     let checked = crate::plugin::against(
@@ -437,11 +444,11 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
 async fn unwound(
     ctx: &Ctx,
     unfollowed: super::following::Unfollowed,
-    was: &Installed,
+    (was, held): (&Installed, &Register),
     coming: &Coming<'_>,
 ) -> Box<Problem> {
     let back = super::reversing(ctx, coming.would, coming.stack, coming.stamp).await;
-    let restored = restored(ctx, was, coming.stack, coming.stamp).await;
+    let restored = restored(ctx, (was, held.installed()), coming.stack, coming.stamp).await;
     Box::new(unfollowed.problem(
         &coming.would.plugin,
         brought_back(&was.plugin, &back, &restored),
@@ -485,33 +492,6 @@ pub(super) fn brought_back(
             "{restoring} Still standing from the new version: {}.",
             standing.join("; ")
         ),
-    }
-}
-
-/// Put the version an update replaced back on, from its record alone.
-///
-/// Its record is enough because it is what every write its install made was derived
-/// from: the same record yields the same directories and the same document. Nothing is
-/// started where the files would not land, since a container started without its
-/// document is one Compose has no description of.
-async fn restored(ctx: &Ctx, was: &Installed, stack: &Path, stamp: Instant) -> Restored {
-    let asked = super::planned::asked(ctx, was).await;
-    let networked =
-        futures_util::future::OptionFuture::from(super::writing::stack_manifest(ctx).ok().map(
-            |manifest| async move { super::planned::networked(ctx, &manifest, was).await.is_ok() },
-        ))
-        .await
-        .unwrap_or(false);
-    let startable = networked && super::planned::fenced(ctx, was, &asked).is_ok();
-    let placed = super::writing::unlinked(ctx, was, stack).is_ok()
-        && super::planned::writes(ctx, was, stack, None)
-            .and_then(|planned| carry_out(ctx, &was.plugin, stamp, &planned))
-            .is_ok();
-    let running = placed && startable && proving::up(ctx, was, stack).await.is_none();
-    Restored {
-        version: was.version.clone(),
-        placed,
-        running,
     }
 }
 

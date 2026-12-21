@@ -279,7 +279,7 @@ pub struct Arguments {
     /// The curator's own id for the one item a subtitle fetch is for, as the subtitles read
     /// lists each item missing a language, filed as the media type beside it; every item
     /// missing a wanted language where absent.
-    pub item_id: Option<i64>,
+    pub item_id: Option<lemonfiber_core::ports::service::CuratorId>,
     /// The language of the subtitle a member flags as wrong, as an ISO 639-1 code.
     pub language: Option<String>,
     /// The code another device's own app shows, which a member approves for their own
@@ -369,7 +369,7 @@ impl Arguments {
             kind: Some("tv".to_owned()),
             seasons: vec![1],
             backends: vec!["home-ntfy".to_owned()],
-            item_id: Some(1),
+            item_id: Some(lemonfiber_core::ports::service::CuratorId::from(1)),
             language: Some("en".to_owned()),
             code: Some(Handed("123456".to_owned())),
             ..Self::default()
