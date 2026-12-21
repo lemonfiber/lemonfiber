@@ -26,9 +26,15 @@
     },
     "of": {
       "type": [
-        "string"
+        "null|string"
       ],
-      "required": true
+      "required": false
+    },
+    "owner": {
+      "type": [
+        "ref:GrantOwner"
+      ],
+      "required": false
     }
   },
   "variants": []

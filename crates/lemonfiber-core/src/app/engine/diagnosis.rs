@@ -364,9 +364,6 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         ctx.settings.env_file.clone(),
     )
     .beside(crate::app::project::directory(ctx));
-    let waiting = crate::doctor::waiting::WaitingCheck::new(Arc::new(
-        crate::settings::run::HeldBack::of(ctx, manifest),
-    ));
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
@@ -395,13 +392,29 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(astray),
         Box::new(plex_link),
         Box::new(moves),
-        Box::new(waiting),
-        Box::new(permissions),
-        Box::new(overlay),
     ];
+    checks.extend(waiting_on_the_operator(ctx, manifest));
+    checks.push(Box::new(permissions));
+    checks.push(Box::new(overlay));
     checks.extend(reached_through_the_proxy(ctx, stack));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// What waits on the operator: each secret a service is held back for, and each credential
+/// of theirs a third-party plugin's service waits to be granted.
+fn waiting_on_the_operator(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> [Box<dyn Check>; 2] {
+    [
+        Box::new(crate::doctor::waiting::WaitingCheck::new(Arc::new(
+            crate::settings::run::HeldBack::of(ctx, manifest),
+        ))),
+        Box::new(crate::doctor::withheld::WithheldCheck::new(Arc::new(
+            crate::app::plugins::granting::OperatorsWaiting::of(ctx, manifest),
+        ))),
+    ]
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring
