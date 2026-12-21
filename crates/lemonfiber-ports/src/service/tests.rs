@@ -294,22 +294,36 @@ fn a_candidate_answered_without_approximate_is_held_as_itself_and_written_withou
         .is_ok_and(|written| written.get("approximate") == Some(&derived)));
 }
 
-#[test]
-fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
-    use super::{
-        Aggregator, AggregatorAt, Cookie, Endpoint, FulfilmentTarget, MediaServerLink, Profiled,
-        QualityProfile, RegisteredTarget, Watched,
-    };
-    use crate::media::preset::Preset;
-    use crate::media::Kind;
-
-    let at = || Endpoint {
+fn radarr() -> super::Endpoint {
+    super::Endpoint {
         host: "radarr".to_owned(),
         port: 7878,
         base: String::new(),
-    };
-    let key = || "key-secret".to_owned();
-    let rendered = [
+    }
+}
+
+fn a_key() -> String {
+    "key-secret".to_owned()
+}
+
+fn withheld(rendered: &[String]) {
+    assert!(
+        rendered.iter().all(|one| !one.contains("secret")),
+        "{rendered:?}"
+    );
+    assert!(
+        rendered.iter().all(|one| one.contains("..")),
+        "{rendered:?}"
+    );
+}
+
+#[test]
+fn a_link_to_a_service_is_debugged_without_its_key() {
+    use super::{MediaServerLink, Profiled, Watched};
+    use crate::media::preset::Preset;
+    use crate::media::Kind;
+
+    withheld(&[
         format!(
             "{:?}",
             Application {
@@ -317,7 +331,7 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
                 kind: ApplicationKind::Tv,
                 indexer_url: "http://prowlarr:9696".to_owned(),
                 base_url: "http://sonarr:8989".to_owned(),
-                api_key: key(),
+                api_key: a_key(),
             }
         ),
         format!(
@@ -326,14 +340,14 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
                 which: Kind::Movies,
                 host: "radarr".to_owned(),
                 port: 7878,
-                api_key: key(),
+                api_key: a_key(),
             }
         ),
         format!(
             "{:?}",
             MediaServerLink {
-                at: at(),
-                key: key()
+                at: radarr(),
+                key: a_key()
             }
         ),
         format!(
@@ -342,17 +356,28 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
                 which: Kind::Movies,
                 host: "radarr".to_owned(),
                 port: 7878,
-                api_key: key(),
+                api_key: a_key(),
                 preset: Preset::Balanced,
             }
         ),
+    ]);
+}
+
+#[test]
+fn a_target_an_aggregator_or_a_cookie_is_debugged_without_its_secret() {
+    use super::{
+        Aggregator, AggregatorAt, Cookie, FulfilmentTarget, QualityProfile, RegisteredTarget,
+    };
+    use crate::media::Kind;
+
+    withheld(&[
         format!(
             "{:?}",
             FulfilmentTarget {
                 name: "Radarr".to_owned(),
-                at: at(),
+                at: radarr(),
                 moved_from: None,
-                key: key(),
+                key: a_key(),
                 kind: Kind::Movies,
                 profile: QualityProfile {
                     id: 1,
@@ -365,8 +390,8 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
             "{:?}",
             RegisteredTarget {
                 id: "3".to_owned(),
-                at: at(),
-                key: key(),
+                at: radarr(),
+                key: a_key(),
                 kind: Kind::Movies,
             }
         ),
@@ -375,7 +400,7 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
             Aggregator {
                 name: "Prowlarr".to_owned(),
                 url: "http://prowlarr:9696".to_owned(),
-                key: key(),
+                key: a_key(),
             }
         ),
         format!(
@@ -384,7 +409,7 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
                 name: "Prowlarr".to_owned(),
                 url: "http://prowlarr:9696".to_owned(),
                 protocol: Protocol("torznab".to_owned()),
-                key: key(),
+                key: a_key(),
             }
         ),
         format!(
@@ -395,13 +420,5 @@ fn a_shape_carrying_a_key_or_a_cookie_is_debugged_without_it() {
                 domain: "tracker.example".to_owned(),
             }
         ),
-    ];
-    assert!(
-        rendered.iter().all(|one| !one.contains("secret")),
-        "{rendered:?}"
-    );
-    assert!(
-        rendered.iter().all(|one| one.contains("..")),
-        "{rendered:?}"
-    );
+    ]);
 }
