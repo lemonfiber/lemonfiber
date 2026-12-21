@@ -6,6 +6,20 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "CuratorId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-lemonfiber-since": 11
+                  },
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                ],
+                "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+              },
               "MediaKind": {
                 "description": "The two kinds of video a household files by resolution.",
                 "oneOf": [
@@ -29,15 +43,13 @@
               "files": {
                 "description": "The port's `files`.",
                 "items": {
-                  "format": "int64",
-                  "type": "integer"
+                  "$ref": "#/$defs/CuratorId"
                 },
                 "type": "array"
               },
               "id": {
-                "description": "The port's `id`.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/$defs/CuratorId",
+                "description": "The port's `id`."
               },
               "kind": {
                 "$ref": "#/$defs/MediaKind",
@@ -62,6 +74,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "DeletedFile": {
                   "additionalProperties": false,
                   "description": "One file a curator was asked to delete, and what that came to.",
@@ -71,9 +97,8 @@
                       "description": "What deleting it came to."
                     },
                     "id": {
-                      "description": "The curator's id for the file.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The curator's id for the file."
                     }
                   },
                   "required": [

@@ -72,6 +72,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "DownloadState": {
                   "description": "Where one download stands.",
                   "oneOf": [
@@ -178,12 +192,15 @@
                       "type": "integer"
                     },
                     "queued": {
-                      "description": "The curator's id for its queue entry, the id `unqueue` takes, from minor 3.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ],
+                      "description": "The curator's id for its queue entry, the id `unqueue` takes, from minor 3.",
                       "x-lemonfiber-since": 3
                     },
                     "release": {
@@ -195,9 +212,8 @@
                       "description": "Where it stands."
                     },
                     "title_id": {
-                      "description": "The curator's own id for the title.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The curator's own id for the title."
                     }
                   },
                   "required": [

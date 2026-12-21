@@ -217,6 +217,30 @@ pub(crate) fn hosting_with(ctx: &Ctx, installed: &Installed) -> BTreeSet<String>
         .unwrap_or_default()
 }
 
+/// The profiles starting or stopping `service` on its own has to activate: its own, and
+/// that of each service a service under one of them runs inside, beside everything
+/// installed here. Nothing where the stack or the register cannot be read.
+pub(crate) fn activating(ctx: &Ctx, service: &str) -> BTreeSet<String> {
+    ctx.stack
+        .checked_manifest(ctx.today())
+        .ok()
+        .zip(super::plugins::read(ctx).ok())
+        .map(|(manifest, register)| {
+            let installed = register.installed();
+            let topology = crate::project::topology(
+                &manifest,
+                installed,
+                &super::targets::chosen_fillers(ctx),
+                pinned(ctx).is_some(),
+            );
+            let own = crate::project::profile_of(&manifest, installed, service)
+                .into_iter()
+                .collect();
+            crate::project::closed(&manifest, installed, &topology, own)
+        })
+        .unwrap_or_default()
+}
+
 /// What the project holds on disk, where it is there.
 pub(crate) fn held(ctx: &Ctx) -> Option<String> {
     held_as(ctx, FILE)

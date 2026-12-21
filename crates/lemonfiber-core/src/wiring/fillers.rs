@@ -101,6 +101,9 @@ pub struct Filler {
     pub majors: Vec<u32>,
     /// The service of the same plugin it stands in front of, where it is an adapter.
     pub fronts: Option<String>,
+    /// The egress guard it runs inside, which publishes its ports, where it is an adapter
+    /// running inside the guard it fronts.
+    pub inside: Option<String>,
     /// The sibling of the same plugin it configures as its upstream's rehearsal instance,
     /// where it is an adapter naming one.
     pub rehearsal: Option<String>,

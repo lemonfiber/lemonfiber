@@ -16,6 +16,7 @@ mod album;
 pub mod applied;
 pub mod core;
 mod fixture;
+pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
@@ -688,6 +689,25 @@ pub fn run(
     let Some(core) = started(root, asked.forms, downloads.protocol, substitutions) else {
         return;
     };
+    carried(root, &core, asked, downloads, substitutions);
+    undone(&core);
+}
+
+/// `asked` carried through the stack `core` runs beneath `root`, downloading as `downloads`
+/// says, from the indexer site to a grab; each download client among `substitutions` is
+/// paused and resumed once the grab is made, and an arm whose substitute imports carries the
+/// grab on to the import.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+fn carried(
+    root: &std::path::Path,
+    core: &Core,
+    asked: &Asked,
+    downloads: &Downloads,
+    substitutions: &[Substitution],
+) {
     let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {
         hydra::PLUGIN
     } else {
@@ -715,9 +735,9 @@ pub fn run(
     });
     let at = format!("http://{gateway}:{}", site.port);
     let added = if searching == hydra::PLUGIN {
-        hydra::site_added(&core, &at, site::KEY)
+        hydra::site_added(core, &at, site::KEY)
     } else {
-        let Some((key, port)) = indexer(&core) else {
+        let Some((key, port)) = indexer(core) else {
             return;
         };
         site_added(&key, port, &at, (downloads, &[])).map(|_| ())
@@ -725,10 +745,10 @@ pub fn run(
     assert!(added.is_ok(), "{added:?}");
     step(&core.run(&["seed"], ""), "seed after the indexer");
     if let Some(news) = &news {
-        importing::pointed_at(&core, news);
+        importing::pointed_at(core, news);
     }
 
-    member_asked(&core, asked);
+    member_asked(core, asked);
 
     assert!(
         waited(GRAB_WITHIN, || site.grabbed()),
@@ -745,15 +765,13 @@ pub fn run(
         asked.traced
     );
     if let Some(news) = &news {
-        importing::imported(&core, root, asked, news);
+        importing::imported(core, root, asked, news);
     }
     for substitution in substitutions.iter().filter(|one| one.downloads()) {
         let client = providing(&substitution.plugin, &substitution.capability);
         assert!(client.is_some(), "{substitution:?}");
         if let Some(client) = client {
-            paused_and_resumed(&core, &client, &substitution.passed_over());
+            paused_and_resumed(core, &client, &substitution.passed_over());
         }
     }
-
-    undone(&core);
 }

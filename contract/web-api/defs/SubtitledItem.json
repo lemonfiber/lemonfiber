@@ -15,9 +15,17 @@
       ]
     },
     "id": {
-      "description": "The curator's own id for it.",
-      "type": "integer",
-      "format": "int64"
+      "description": "The curator's own id for it, as text from minor 3.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "integer",
+          "format": "int64"
+        }
+      ]
     },
     "which": {
       "description": "The kind of video it is filed as.",

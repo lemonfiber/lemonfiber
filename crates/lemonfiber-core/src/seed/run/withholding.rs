@@ -70,13 +70,19 @@ pub(super) fn withheld_brought(
 /// Take every service held back until the operator gives what it needs out of `services`
 /// and `installed`, the stack's and each plugin's, as who fills each ask is settled: it fills
 /// no capability while it waits, and status, the doctor and each rehearsal name it with what
-/// it waits for.
+/// it waits for. So is every service a proof its plugin still owes is asked of, which is
+/// neither asked nor started again until that proof holds.
 pub(super) fn held_out(
     services: &mut Vec<lemonfiber_manifest::Service>,
     installed: &mut [crate::plugin::Installed],
     waiting: &[crate::model::Waiting],
 ) {
-    let held = |id: &str| waiting.iter().any(|one| one.service == id);
+    let owing: Vec<String> = installed
+        .iter()
+        .flat_map(crate::plugin::Installed::owing)
+        .collect();
+    let held =
+        |id: &str| waiting.iter().any(|one| one.service == id) || owing.iter().any(|one| one == id);
     services.retain(|service| !held(&service.id));
     for one in installed {
         one.services.retain(|placed| !held(&placed.service));

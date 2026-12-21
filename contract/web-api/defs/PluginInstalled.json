@@ -90,6 +90,13 @@
       ],
       "default": null
     },
+    "owed": {
+      "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "plugin": {
       "description": "The plugin's id: the name it is installed and journalled under.",
       "type": "string"

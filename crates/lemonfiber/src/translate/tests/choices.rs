@@ -438,12 +438,12 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
     assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: Some("movies".to_owned()),
-            item_id: Some(42),
+            item_id: Some("42".to_owned()),
         }),
         Ok(Command::Subtitles(SubtitlesAction::Fetch {
             item: Some(SubtitledItem {
                 which: Kind::Movies,
-                id: 42,
+                id: lemonfiber_ports::service::CuratorId::from(42),
                 episode: None,
             }),
         }))
@@ -451,7 +451,7 @@ fn a_subtitles_command_names_the_one_item_it_fetches_for() {
     assert_eq!(
         crate::translate::subtitles(SubtitlesCommand::Fetch {
             media_type: Some("music".to_owned()),
-            item_id: Some(42),
+            item_id: Some("42".to_owned()),
         }),
         Err(crate::exit::USAGE)
     );

@@ -60,7 +60,7 @@ pub(crate) async fn reconfigured(
                 title,
                 release,
             } => {
-                regrabbing::regrabbed(ctx, &fillers, undo, (*kind, *title, release), &mut reached)
+                regrabbing::regrabbed(ctx, &fillers, undo, (*kind, title, release), &mut reached)
                     .await;
             }
             Action::Unask {

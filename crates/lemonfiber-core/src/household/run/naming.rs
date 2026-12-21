@@ -15,7 +15,7 @@ use crate::app::Ctx;
 use crate::asking::Reasons;
 use crate::model::{MemberAccess, Restriction};
 use crate::ports::media::Kind;
-use crate::ports::service::{Access, Certificate, HouseholdRequest};
+use crate::ports::service::{Access, Certificate, CuratorId, HouseholdRequest};
 use crate::quality::Selection;
 
 use super::allowance;
@@ -65,7 +65,7 @@ pub(super) struct Naming<'a> {
     /// Library identifier to the name the operator gave it.
     pub(super) libraries: &'a BTreeMap<String, String>,
     /// The title each curator knows its items by, and the year it says each came out.
-    pub(super) titles: &'a BTreeMap<(Kind, i64), Titled>,
+    pub(super) titles: &'a BTreeMap<(Kind, CuratorId), Titled>,
     /// The title the request service names each request no curator holds yet by, keyed
     /// by the request.
     pub(super) unheld: &'a BTreeMap<i64, Titled>,
@@ -115,7 +115,7 @@ pub(super) struct Naming<'a> {
 pub(super) async fn library_titles(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-) -> (BTreeMap<(Kind, i64), Titled>, bool) {
+) -> (BTreeMap<(Kind, CuratorId), Titled>, bool) {
     let mut titles = BTreeMap::new();
     let mut named = true;
     for curator in open_video_curators(ctx, manifest).await {
@@ -187,7 +187,7 @@ pub(super) async fn unheld_titles(
     reached: Option<&crate::app::targets::HouseholdAccess>,
     server: &dyn crate::ports::service::Household,
     requests: &[HouseholdRequest],
-    titles: &BTreeMap<(Kind, i64), Titled>,
+    titles: &BTreeMap<(Kind, CuratorId), Titled>,
 ) -> BTreeMap<i64, Titled> {
     let Some(access) = reached else {
         return BTreeMap::new();
@@ -236,9 +236,9 @@ pub(super) async fn unheld_titles(
 /// request still awaiting approval is named by [`unheld_titles`] instead.
 pub(super) fn titled<'a>(
     request: &HouseholdRequest,
-    titles: &'a BTreeMap<(Kind, i64), Titled>,
+    titles: &'a BTreeMap<(Kind, CuratorId), Titled>,
 ) -> Option<&'a Titled> {
     let kind = request.kind?;
     let item = request.item?;
-    titles.get(&(kind, item))
+    titles.get(&(kind, CuratorId::from(item)))
 }

@@ -35,6 +35,10 @@ pub(super) const LOG_LINES: usize = 50;
 /// What waiting on a service's health is called where a fence refused something meanwhile.
 pub(super) const WAITING: &str = "waiting on its health";
 
+/// What the step that lays the files a service is started over in its recordings alone
+/// is called where it fails.
+pub(super) const RECORDED: &str = "recorded files";
+
 /// What the step that gives a service each secret its environment names is called where
 /// it fails.
 const ENVIRONMENT: &str = "environment";
@@ -63,6 +67,8 @@ pub(super) async fn answers(
         recorder.random,
     )
     .map_err(failing("starting files"))?;
+    copy.recorded(root, &service.declared.recorded_files)
+        .map_err(failing(RECORDED))?;
     super::left::scheduled(root, placed).map_err(failing(super::left::LEFT))?;
     let fingerprint =
         certified(placed, &copy, recorder.confined).map_err(failing("certificate"))?;

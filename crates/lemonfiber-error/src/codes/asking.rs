@@ -107,17 +107,6 @@ codes! {
             logs.",
         household: fault,
     }
-    /// The cause of a refusal as `WISH-8` where an ask was neither approved nor held for approval.
-    ASK_UNHELD = "ASKING-11" {
-        severity: Warning,
-        status: 503,
-        since: "0.18.0",
-        meaning: "The request service took the ask but neither approved it nor held it for a yes, \
-            though the member's asks are approved on their own.",
-        remedy: "Check the request service still approves the requests lemonfiber files as its \
-            owner, then run lemonfiber seed.",
-        household: fault,
-    }
     /// The cause of a refusal as `WISH-8` where a member's account at the request service could not
     /// be linked.
     MEMBER_UNLINKED = "ASKING-12" {

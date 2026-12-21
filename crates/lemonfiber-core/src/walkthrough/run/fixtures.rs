@@ -13,7 +13,7 @@ use crate::config::Settings;
 use crate::instant::Instant;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{
-    AddPlan, Added, CatalogueEntry, Download, QueueItem, ReleaseProbe, TraceEvent,
+    AddPlan, Added, CatalogueEntry, CuratorId, Download, QueueItem, ReleaseProbe, TraceEvent,
 };
 use crate::test_support::adapted::{running, Adapted};
 use crate::test_support::curators::{answered, curated, FILM, TELEVISION};
@@ -53,7 +53,7 @@ pub(super) fn sintel(held_as: Option<i64>) -> CatalogueEntry {
         title: "Sintel".to_owned(),
         year: Some(2010),
         reference: 77,
-        held_as,
+        held_as: held_as.map(CuratorId::integer),
     }
 }
 
@@ -108,7 +108,7 @@ impl Default for Fake {
             }),
             indexers: 1,
             added: answered(&Added {
-                id: 7,
+                id: CuratorId::integer(7),
                 title: "Sintel".to_owned(),
             }),
             releases: answered(&ReleaseProbe::Matching),

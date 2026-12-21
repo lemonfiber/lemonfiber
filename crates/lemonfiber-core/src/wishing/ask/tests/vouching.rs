@@ -76,7 +76,14 @@ async fn a_film_the_members_search_just_found_that_stays_unknown_is_a_try_again_
 
 #[tokio::test(start_paused = true)]
 async fn a_film_the_members_search_just_found_that_turns_up_on_a_second_look_is_asked_for() {
-    let transport = answering(vec![answered(&None::<Detail>), film(MediaStatus::Unknown)]);
+    let transport = house(vec![
+        (
+            intake("detail"),
+            Some(r#""id":"603""#),
+            vec![answered(&None::<Detail>), film(MediaStatus::Unknown)],
+        ),
+        call("requesting", account(true)),
+    ]);
     let ctx = ctx_over(Arc::clone(&transport), "vouched-found");
 
     let said = report(asked_with(&ctx, "Ada", vouched_for_ada(&ctx)).await);

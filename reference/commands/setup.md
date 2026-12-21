@@ -49,6 +49,9 @@ Options:
       --indexer-key <KEY>
           The indexer's API key
 
+      --indexer-protocol <PROTOCOL>
+          Whether the indexer serves `usenet` or `torrent`; asked only where both are chosen and an indexer given
+
       --usenet-host <HOST>
           The Usenet provider's hostname
 

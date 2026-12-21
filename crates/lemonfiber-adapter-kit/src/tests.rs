@@ -14,7 +14,7 @@ use super::{key_in, same_secret, serve, serving, upstream_in, Kit, UPSTREAM_MOST
 
 pub(crate) const KEY: &str = "the-plugins-key";
 
-fn about() -> About {
+pub(crate) fn about() -> About {
     About {
         speaks: vec!["subtitles.fetch@1".to_owned()],
         upstream: "a solver".to_owned(),
@@ -299,4 +299,25 @@ fn a_secret_is_the_same_only_byte_for_byte_and_never_when_empty() {
     assert!(!same_secret("abcdef", "abcde"));
     assert!(!same_secret("abcdef", ""));
     assert!(!same_secret("", ""));
+}
+
+#[tokio::test]
+async fn routes_handed_to_the_kit_are_answered_beside_its_own_under_their_own_terms() {
+    let beside = axum::Router::new().route(
+        "/beside/the-contract",
+        axum::routing::get(|| async { StatusCode::NO_CONTENT }),
+    );
+    let answering = || kit().answering(beside.clone());
+    let (status, _, _) = asked(answering(), "GET", "/beside/the-contract", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _, _) = asked(answering(), "GET", "/lemonfiber/adapter/v1/about", None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _, _) = asked(
+        answering(),
+        "GET",
+        "/lemonfiber/adapter/v1/about",
+        Some(KEY),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
 }

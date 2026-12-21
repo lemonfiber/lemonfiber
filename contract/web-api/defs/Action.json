@@ -503,8 +503,7 @@
         },
         "title": {
           "description": "The curator's id for the title.",
-          "type": "integer",
-          "format": "int64"
+          "$ref": "CuratorId.json"
         }
       },
       "required": [

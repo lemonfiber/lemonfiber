@@ -143,7 +143,7 @@ why    = "Until somebody does, the first caller on the household network becomes
 /// Both under one scratch root, so the layout a run resolves — the journal in the
 /// configuration directory, the stack under the data one — is the layout an
 /// installed machine has rather than an arrangement invented for the test.
-fn ctx(name: &str) -> Ctx {
+pub(super) fn ctx(name: &str) -> Ctx {
     let env_file = env_at(name, &a_password());
     let stack = env_file.with_file_name("data").join("stack");
     a_context()
@@ -162,7 +162,11 @@ fn ctx(name: &str) -> Ctx {
 /// The runner answers for the container engine and the transport answers for the
 /// service: an install that proves reaches both, and a context that faked neither
 /// would be a test about a real machine's Docker and a real machine's ports.
-fn proving(name: &str, runner: Arc<dyn crate::ports::Runner>, http: Arc<dyn Http>) -> Ctx {
+pub(super) fn proving(
+    name: &str,
+    runner: Arc<dyn crate::ports::Runner>,
+    http: Arc<dyn Http>,
+) -> Ctx {
     let env_file = env_at(name, &a_password());
     let stack = env_file.with_file_name("data").join("stack");
     a_context()
@@ -180,7 +184,7 @@ fn proving(name: &str, runner: Arc<dyn crate::ports::Runner>, http: Arc<dyn Http
 }
 
 /// A transport that answers the one path the proof above asks at.
-fn answering(status: u16) -> Arc<dyn Http> {
+pub(super) fn answering(status: u16) -> Arc<dyn Http> {
     Fake::by_path(vec![(
         "/api/v1/libraries",
         lemonfiber_fixtures::http::Answer::reply(status, "[]"),
@@ -220,7 +224,7 @@ fn why(verdict: Option<&Verdict>) -> String {
 }
 
 /// The project directory a context runs, which is what the install puts wiring under.
-fn stack_of(ctx: &Ctx) -> PathBuf {
+pub(super) fn stack_of(ctx: &Ctx) -> PathBuf {
     crate::app::project::directory(ctx).unwrap_or_default()
 }
 
@@ -232,7 +236,7 @@ fn rehearsing(name: &str) -> Ctx {
 }
 
 /// Where a context keeps the record.
-fn record_of(ctx: &Ctx) -> PathBuf {
+pub(super) fn record_of(ctx: &Ctx) -> PathBuf {
     ctx.settings
         .env_file
         .as_deref()
@@ -594,6 +598,7 @@ mod offline;
 mod proving;
 mod pulling;
 mod reaching;
+mod recording_only;
 mod regenerating;
 mod removing;
 mod reproving;
