@@ -141,6 +141,7 @@ async fn a_part_answering_with_no_answer_while_it_starts_is_unverified_never_any
             id: "part-0".to_owned(),
             name: "Part 0".to_owned(),
             secrets: Vec::new(),
+            opts: false,
         },
         Some(Arc::new(owning::Part::garbled("502 Bad Gateway")) as Arc<dyn Ownership>),
     )])
