@@ -159,6 +159,10 @@ impl schemars::JsonSchema for CuratorId {
 pub struct TextFrom<const MINOR: u32>;
 
 impl<const MINOR: u32> schemars::JsonSchema for TextFrom<MINOR> {
+    fn inline_schema() -> bool {
+        true
+    }
+
     fn schema_name() -> Cow<'static, str> {
         format!("CuratorIdFrom{MINOR}").into()
     }

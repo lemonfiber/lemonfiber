@@ -254,7 +254,7 @@ fn placed_for_the_episode(ctx: &Ctx) -> Arc<Transport> {
         (
             curating(TELEVISION, "library"),
             answered(&[FoundItem {
-                id: crate::ports::service::CuratorId::from(2),
+                id: crate::ports::service::CuratorId::integer(2),
                 title: "Heat".to_owned(),
                 year: None,
                 monitored: true,

@@ -5287,19 +5287,6 @@
         ],
         "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
       },
-      "CuratorIdFrom3": {
-        "anyOf": [
-          {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "format": "int64",
-            "type": "integer"
-          }
-        ],
-        "description": "The curator's own id for something it holds: text from minor 3, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
-      },
       "DashboardProtocol": {
         "description": "Which protocol a transfer is moving over, since the same download reads\ndifferently on each — a Usenet download has no peers, a torrent has no server.",
         "oneOf": [
@@ -24535,7 +24522,16 @@
             "description": "The one episode of it meant, from minor 2; none for the whole title."
           },
           "id": {
-            "$ref": "#/components/schemas/CuratorIdFrom3",
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              }
+            ],
             "description": "The curator's own id for it, as text from minor 3."
           },
           "which": {
