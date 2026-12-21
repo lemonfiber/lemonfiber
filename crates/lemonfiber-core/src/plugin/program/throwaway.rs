@@ -462,9 +462,8 @@ fn replacing(
     for (path, file) in replaced {
         let at = shipped_at(&files, path)?;
         let bytes = sourced(starting.root, file, path, MOST_BYTES)?;
-        if let Some((_, shipped)) = files.get_mut(at) {
-            *shipped = bytes;
-        }
+        let (named, _) = files.swap_remove(at);
+        files.push((named, bytes));
     }
     let weight: u64 = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
     if weight > MOST_BYTES {
