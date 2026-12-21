@@ -29,6 +29,11 @@
     "status": 409,
     "description": "Raised where a start names a service declaring egress no egress can be written for."
   },
+  "STACK-19": {
+    "name": "SERVICE_OWED",
+    "status": 409,
+    "description": "Raised where a start or a restart names a service held back until a proof owed it holds."
+  },
   "STACK-2": {
     "name": "STACK_UNUSABLE",
     "status": 500,

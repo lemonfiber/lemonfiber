@@ -1,5 +1,5 @@
-//! Where an installed service is reached on the host: the ports it publishes there, and
-//! the one it speaks its contracts on inside its container.
+//! Where an installed service is reached: the ports it publishes on the host, the one it
+//! speaks its contracts on inside its container, and the egress guard it runs inside.
 
 use super::{Placed, Reached};
 
@@ -19,6 +19,17 @@ impl Placed {
     #[must_use]
     pub const fn egressed(&self) -> bool {
         self.fields.egress.is_some()
+    }
+
+    /// The egress guard it fronts, where it runs inside it.
+    #[must_use]
+    pub fn inside(&self) -> Option<&str> {
+        self.fields
+            .network
+            .as_ref()
+            .is_some_and(|network| network.fronted)
+            .then_some(self.fronts.as_deref())
+            .flatten()
     }
 
     /// The port this machine reaches the service on, where it publishes one.

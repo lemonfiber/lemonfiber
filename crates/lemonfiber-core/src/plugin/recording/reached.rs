@@ -9,7 +9,7 @@ use crate::certificate::stood_in;
 use crate::fence::Pass;
 use crate::plugin::program::Throwaway;
 use crate::plugin::standing_in::Stood;
-use crate::ports::serving::{Answering, Bound, Host, Hosts, Said, StandIn};
+use crate::ports::serving::{Answering, Body, Bound, Host, Hosts, Said, StandIn};
 
 use super::Recorder;
 
@@ -190,7 +190,11 @@ fn said(answer: &lemonfiber_plugin::standing_in::Answer) -> Said {
             .asked_with()
             .map(|(name, value)| (name.to_owned(), value.to_owned())),
         status: answer.status,
-        body: answer.body.as_ref().map(ToString::to_string),
+        body: answer
+            .body
+            .as_ref()
+            .map(|json| Body::Json(json.to_string()))
+            .or_else(|| answer.text.clone().map(Body::Text)),
     }
 }
 

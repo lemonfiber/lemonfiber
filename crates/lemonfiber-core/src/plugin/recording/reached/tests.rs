@@ -6,7 +6,7 @@ use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
 use super::super::Recorded;
 use crate::certificate::Unkept;
 use crate::ports::program::Unran;
-use crate::ports::serving::{Host, Hosts, Said};
+use crate::ports::serving::{Body, Host, Hosts, Said};
 
 const TRUSTS: &str = "/etc/ssl/certs/ca-certificates.crt";
 
@@ -443,5 +443,27 @@ async fn a_host_beneath_a_suffix_is_reached_and_passed_as_written_beside_the_dis
                     .contains(&"LEMONFIBER_FENCE_DISCOVERY=udp:239.255.255.250:1900".to_owned())
                 && fence.reaching == ["*.hash.plex.direct"]),
         "{fences:?}"
+    );
+}
+
+#[test]
+fn a_file_s_text_is_answered_as_text_and_its_body_as_json() {
+    let read = lemonfiber_plugin::standing_in::read(
+        br#"{"port": 80, "tls": false, "headers": {"Content-Type": "application/xml"}, "answers": [
+          {"method": "GET", "path": "/sru", "status": 200, "text": "<records/>"},
+          {"method": "GET", "path": "/json", "status": 200, "body": {"a": 1}}
+        ]}"#,
+    );
+    let said: Vec<Option<Body>> = read
+        .iter()
+        .flat_map(|stood| stood.answers.iter().map(|answer| super::said(answer).body))
+        .collect();
+
+    assert_eq!(
+        said,
+        [
+            Some(Body::Text("<records/>".to_owned())),
+            Some(Body::Json("{\"a\":1}".to_owned()))
+        ]
     );
 }

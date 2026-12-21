@@ -15,6 +15,7 @@ use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{SettingReport, SetupOutcome, StorageFinding};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::filesystem::FileSystem;
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::validate::{correcting, reaching, Credential, Validation, Validator};
@@ -97,6 +98,8 @@ struct Scripted {
     locations: RefCell<VecDeque<PathBuf>>,
     keeps_copying: bool,
     indexers: RefCell<VecDeque<Option<(String, String)>>>,
+    indexer_protocol: Option<IndexerProtocol>,
+    asked_indexer_protocol: RefCell<usize>,
     providers: RefCell<VecDeque<ProviderEntry>>,
     on_failure: CredentialChoice,
     confirms: bool,
@@ -123,6 +126,8 @@ impl Scripted {
             locations: RefCell::new(VecDeque::from([location])),
             keeps_copying: true,
             indexers: RefCell::new(VecDeque::new()),
+            indexer_protocol: None,
+            asked_indexer_protocol: RefCell::new(0),
             providers: RefCell::new(VecDeque::new()),
             on_failure: CredentialChoice::Skip,
             confirms: true,
@@ -207,6 +212,10 @@ impl Prompt for Scripted {
         *self.failed.borrow_mut() += 1;
         self.refusals.borrow_mut().push(refusal.clone());
         self.on_failure
+    }
+    fn indexer_protocol(&self) -> Option<IndexerProtocol> {
+        *self.asked_indexer_protocol.borrow_mut() += 1;
+        self.indexer_protocol
     }
     fn usenet_provider(&self) -> Option<ProviderEntry> {
         self.providers.borrow_mut().pop_front()
@@ -378,6 +387,71 @@ async fn a_location_that_copies_and_is_kept_is_used_as_it_is() {
         planned(&prompt, "DATA_ROOT"),
         Some(copies.display().to_string())
     );
+}
+
+/// An indexer entered on a stack downloading over both, the protocol it serves answered
+/// as `answered`.
+fn over_both(location: PathBuf, answered: Option<IndexerProtocol>) -> Scripted {
+    Scripted {
+        protocols: Protocols::both(),
+        indexer_protocol: answered,
+        ..Scripted::entering(location, CredentialChoice::Skip)
+    }
+}
+
+#[tokio::test]
+async fn an_indexer_given_where_both_are_chosen_is_asked_which_it_serves_and_kept_as_that() {
+    let (dir, paths) = scratch("walk-indexer-protocol");
+    let ctx = proving(&paths);
+    let prompt = over_both(dir.join("media"), Some(IndexerProtocol::Usenet));
+
+    let walked = walked(&ctx, &prompt).await;
+
+    assert_eq!(walked, Some(Walked::Applied));
+    assert_eq!(*prompt.asked_indexer_protocol.borrow(), 1);
+    assert_eq!(
+        planned(&prompt, "INDEXER_PROTOCOL").as_deref(),
+        Some("usenet")
+    );
+    assert_eq!(
+        written(&paths, "INDEXER_PROTOCOL").as_deref(),
+        Some("usenet")
+    );
+}
+
+#[tokio::test]
+async fn which_protocol_an_indexer_serves_is_not_asked_of_one_protocol_or_of_no_indexer() {
+    let one_protocol: fn(PathBuf) -> Scripted = |at| Scripted::entering(at, CredentialChoice::Skip);
+    let no_indexer: fn(PathBuf) -> Scripted = |at| Scripted {
+        protocols: Protocols::both(),
+        ..Scripted::workable(at)
+    };
+    for (name, prompt) in [
+        ("walk-one-protocol", one_protocol),
+        ("walk-no-indexer", no_indexer),
+    ] {
+        let (dir, paths) = scratch(name);
+        let ctx = proving(&paths);
+        let prompt = prompt(dir.join("media"));
+
+        let walked = walked(&ctx, &prompt).await;
+
+        assert_eq!(walked, Some(Walked::Applied), "{name}");
+        assert_eq!(*prompt.asked_indexer_protocol.borrow(), 0, "{name}");
+        assert_eq!(written(&paths, "INDEXER_PROTOCOL"), None, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_walk_given_no_protocol_for_its_indexer_writes_nothing() {
+    let (dir, paths) = scratch("walk-indexer-protocol-unanswered");
+    let ctx = proving(&paths);
+    let prompt = over_both(dir.join("media"), None);
+
+    let walked = walked(&ctx, &prompt).await;
+
+    assert_eq!(walked, Some(Walked::Abandoned));
+    assert!(!paths.env_file().exists());
 }
 
 #[tokio::test]

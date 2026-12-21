@@ -57,12 +57,15 @@
                   "description": "Something the service's catalogue knows about, whether or not it holds it yet.",
                   "properties": {
                     "held_as": {
-                      "description": "The service's own id, where it is already holding this. Its presence *is* the\nalready-here answer: a walkthrough must detect that rather than acquire it twice.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The service's own id, where it is already holding this. Its presence *is* the\nalready-here answer: a walkthrough must detect that rather than acquire it twice."
                     },
                     "reference": {
                       "description": "The external identifier the service files it under, which is what an add is made\nby. Zero where the catalogue returned none, which makes the entry unusable for an\nadd and is why it is checked rather than assumed.",
@@ -88,6 +91,20 @@
                     "reference"
                   ],
                   "type": "object"
+                },
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -146,7 +146,10 @@ async fn approving_the_request_an_ask_waits_beside_makes_it_the_members_too() {
 
 #[tokio::test]
 async fn declining_the_request_an_ask_waits_beside_asks_for_the_members_own() {
-    let transport = waiting_then(RequestStatus::Declined, Vec::new());
+    let transport = waiting_then(
+        RequestStatus::Declined,
+        vec![call("requesting", account(true))],
+    );
     let ctx = ctx_over(Arc::clone(&transport), "beside-declined");
 
     let _ = asked(&ctx, "Cy", Kind::Movies, "603", &[]).await;
@@ -165,7 +168,10 @@ async fn an_ask_that_cannot_be_asked_for_once_the_request_beside_is_declined_nev
 ) {
     let transport = waiting_then(
         RequestStatus::Declined,
-        vec![call("ask", Answer::reply(500, ""))],
+        vec![
+            call("requesting", account(true)),
+            call("ask", Answer::reply(500, "")),
+        ],
     );
     let ctx = ctx_over(Arc::clone(&transport), "beside-unasked");
     let mut reasons = crate::app::refusals::load(&ctx);

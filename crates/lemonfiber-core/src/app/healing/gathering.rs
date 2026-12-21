@@ -12,7 +12,7 @@ use crate::app::targets::{
 use crate::app::Ctx;
 use crate::model::Unreached;
 use crate::ports::media::TitleKind;
-use crate::ports::service::{Download, Downloading, Failure};
+use crate::ports::service::{CuratorId, Download, Downloading, Failure};
 
 /// Why a client's downloads are judged from their curators' view alone.
 const UNNAMED: &str = "it names no download by its own id, so its downloads are judged \
@@ -29,7 +29,7 @@ pub(super) struct Curator {
     /// Every entry of its queue.
     pub(super) entries: Vec<Downloading>,
     /// Each of its titles' names, by its id.
-    pub(super) titles: BTreeMap<i64, String>,
+    pub(super) titles: BTreeMap<CuratorId, String>,
     /// Why nothing of its queue may be acted on, where something forbids it.
     pub(super) held_back: Option<String>,
 }

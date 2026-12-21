@@ -6,7 +6,7 @@
 use crate::instant::Instant;
 use crate::model::{CleanupCandidate, CleanupEvidence, CleanupFile, CleanupRule, CleanupTitle};
 use crate::ports::media::Kind;
-use crate::ports::service::{CuratedFile, EpisodeNumbers};
+use crate::ports::service::{CuratedFile, CuratorId, EpisodeNumbers};
 
 /// One play, placed on the title and the item it was of.
 pub(super) struct Played {
@@ -37,7 +37,7 @@ pub(super) struct Asked {
     /// The kind of media it asked for.
     pub(super) kind: Option<Kind>,
     /// The curator's id of the title it asked for, once a curator holds it.
-    pub(super) item: Option<i64>,
+    pub(super) item: Option<CuratorId>,
     /// The account the member who asked plays under.
     pub(super) member: Option<String>,
     /// When it was made.
@@ -53,7 +53,7 @@ pub(super) struct Held {
     /// The kind of media it is.
     pub(super) kind: Kind,
     /// The curator's id for it.
-    pub(super) id: i64,
+    pub(super) id: CuratorId,
     /// What it is called, as the curator holds it.
     pub(super) title: String,
     /// Its catalogue reference.
@@ -90,7 +90,7 @@ pub(super) fn chosen(weighed: &Weighed<'_>, held: &[Held]) -> Vec<CleanupTitle> 
         .filter_map(|title| weighed_title(weighed, title))
         .collect();
     titles.sort_by(|one, other| {
-        (&one.curator, one.kind, one.id).cmp(&(&other.curator, other.kind, other.id))
+        (&one.curator, one.kind, &one.id).cmp(&(&other.curator, other.kind, &other.id))
     });
     titles
 }
@@ -104,7 +104,7 @@ fn weighed_title(weighed: &Weighed<'_>, title: &Held) -> Option<CleanupTitle> {
     let asked: Vec<&Asked> = weighed
         .asked
         .iter()
-        .filter(|asked| asked.kind == Some(title.kind) && asked.item == Some(title.id))
+        .filter(|asked| asked.kind == Some(title.kind) && asked.item.as_ref() == Some(&title.id))
         .collect();
     if unplaced || asked.iter().any(|asked| asked.open) {
         return None;
@@ -117,11 +117,11 @@ fn weighed_title(weighed: &Weighed<'_>, title: &Held) -> Option<CleanupTitle> {
     if candidates.is_empty() {
         return None;
     }
-    candidates.sort_by_key(|candidate| candidate.file.id);
+    candidates.sort_by(|one, other| one.file.id.cmp(&other.file.id));
     Some(CleanupTitle {
         curator: title.curator.clone(),
         kind: title.kind,
-        id: title.id,
+        id: title.id.clone(),
         title: title.title.clone(),
         candidates,
     })
@@ -164,7 +164,7 @@ fn candidate(
     Some(CleanupCandidate {
         episodes,
         file: CleanupFile {
-            id: file.id,
+            id: file.id.clone(),
             path: file.path.clone(),
             size: file.size,
         },

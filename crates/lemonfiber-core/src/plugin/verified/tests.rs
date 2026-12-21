@@ -334,3 +334,33 @@ fn a_warning_about_the_machine_is_reported_and_a_failure_or_another_service_reve
     assert!(!elsewhere.held());
     assert_eq!(named(&elsewhere.broke), ["services.health"]);
 }
+
+/// A check skipped whole before, because nothing was running yet, read none of its
+/// parts: a part failing once the install's own services run is unsettled, not this
+/// install's doing. A part of another check, and a check sharing only the start of its
+/// name, still reverse it.
+#[test]
+fn a_part_of_a_check_skipped_whole_before_is_unsettled_rather_than_broken() {
+    let before = vec![finding(
+        "vpn",
+        Verdict::Skipped {
+            reason: "the stack is not running".to_owned(),
+        },
+    )];
+    let after = vec![
+        finding("vpn.tunnel", raised(true)),
+        finding("vpnish", raised(true)),
+        finding("network.bindings", raised(true)),
+    ];
+
+    let verification = against(&before, &after, &[]);
+    assert_eq!(named(&verification.unsettled), vec!["vpn.tunnel"]);
+    assert_eq!(
+        named(&verification.broke),
+        vec!["vpnish", "network.bindings"]
+    );
+
+    let ran = vec![finding("vpn", Verdict::Pass { note: None })];
+    let verification = against(&ran, &[finding("vpn.tunnel", raised(true))], &[]);
+    assert_eq!(named(&verification.broke), vec!["vpn.tunnel"]);
+}

@@ -58,6 +58,7 @@
       "CrossSeedPass",
       "CrossSeedReport",
       "CrossSeedState",
+      "CuratorId",
       "DeviceKeyAssertion",
       "DeviceKeyMetadata",
       "DeviceKeyMetadataImported",
@@ -71,6 +72,7 @@
       "HistoryState",
       "IndexerAnswered",
       "IndexerCredential",
+      "IndexerProtocol",
       "ItemFetched",
       "LimitChange",
       "MatchDecision",
@@ -127,6 +129,7 @@
       "SyncState",
       "TargetState",
       "UnfoundSubtitle",
+      "Unstopped",
       "UpkeepReport",
       "ViewingHistoryReport",
       "WakeReport",
@@ -141,6 +144,7 @@
       "ConfigReport",
       "CredentialGranted",
       "CredentialRevoked",
+      "DecisionKey",
       "DeviceKeyAttestation",
       "DeviceKeyBacking",
       "DeviceKeyListing",
@@ -170,6 +174,7 @@
       "ServiceNetwork",
       "ServiceSecretOf",
       "ServiceSetting",
+      "SettingChange",
       "SettingChoice",
       "SettingRead",
       "SettingsReport",
@@ -177,12 +182,14 @@
       "StackUpdateReport",
       "SubstitutionReport",
       "SupervisionReport",
+      "TraceReport",
       "UndoReversal",
       "UpInstallOffered",
       "Vpn",
       "Wanted",
       "Wired",
-      "WizardReport"
+      "WizardReport",
+      "WizardStep"
     ]
   },
   "reads": {
@@ -297,6 +304,7 @@
       "SETTING-14",
       "SETTING-15",
       "STACK-18",
+      "STACK-19",
       "XSEED-1",
       "XSEED-2"
     ],

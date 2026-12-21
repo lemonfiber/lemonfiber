@@ -22,6 +22,7 @@ mod clearing;
 mod clients;
 mod collecting;
 mod crossseeding;
+mod curator_id;
 mod declaring;
 mod declining;
 mod encrypting;
@@ -94,6 +95,7 @@ pub use crossseeding::{
     CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
     MatchDecision, MatchedItem, TorznabFeed,
 };
+pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
 pub use declaring::{
     joined, spelled_as_a_space, Addressee, Answered, Answers, Bound, BytePath, Declared, Declaring,
     Held, InQuery, LivePath, Locations, Naming, Ports, Presentation, Question, Statuses, Token,
@@ -155,7 +157,8 @@ pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
 pub use sourcing::{
-    AddsIndexers, IndexerAdded, Sourcing, TorznabApi, TorznabIndexer, REKEYED_FROM,
+    AddsIndexers, IndexerAdded, IndexerProtocol, IndexerRemoval, IndexerRemoved, RemovesIndexers,
+    Sourcing, TorznabApi, TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM,
 };
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,

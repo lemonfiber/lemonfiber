@@ -178,6 +178,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         first_party: false,
         majors: Vec::new(),
         fronts: None,
+        inside: None,
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         native: None,
@@ -225,4 +226,50 @@ async fn a_service_is_asked_on_the_port_it_speaks_its_contracts_on_and_not_where
     placed.contract = Some(8081);
     assert!(super::reached(&ctx, &stack, &placed).await.is_ok());
     assert!(fake.request().is_none(), "nothing was asked yet");
+}
+
+#[tokio::test]
+async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publishes_its_port() {
+    const GUARD: &str = "tunnel";
+    let (stack, _, _) = keyed("inside", Some("the-key"), &[]);
+    let engine = Reporting::holding(&[ADAPTER, GUARD], Lifecycle::Running, Health::Healthy)
+        .forwarding(&[(GUARD, "127.0.0.1", 18998, 8080)]);
+    let fake = Fake::always(Answer::reply(
+        200,
+        r#"{"speaks":["network.egress-guard@1"],"upstream":"a tunnel","releases":[]}"#,
+    ));
+    let ctx = a_context()
+        .engine(Arc::new(engine))
+        .build()
+        .with_http(fake.clone());
+
+    let mut placed = speaking(Some(8080));
+    placed.fronts = Some(GUARD.to_owned());
+    let beside = super::reached(&ctx, &stack, &placed).await;
+    assert!(
+        beside
+            .as_ref()
+            .is_err_and(|why| why.contains(&format!("{ADAPTER} publishes no port"))),
+        "an adapter fronting a guard it does not run inside is asked at its own port: {:?}",
+        beside.err()
+    );
+
+    placed.fields.network = Some(lemonfiber_manifest::container::Network {
+        fronted: true,
+        ..lemonfiber_manifest::container::Network::default()
+    });
+    let inside = super::reached(&ctx, &stack, &placed).await;
+    assert!(inside.is_ok(), "{:?}", inside.err());
+    let fronted = crate::wiring::Filler {
+        inside: Some(GUARD.to_owned()),
+        ..filler(Some(&stack))
+    };
+    let about = match filling(&ctx, &fronted).await {
+        Ok(adapter) => adapter.about().await.ok(),
+        Err(why) => unreachable!("{why}"),
+    };
+    assert!(about.is_some());
+    assert!(fake
+        .request()
+        .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
 }

@@ -14,7 +14,8 @@ use super::{enveloping, Faulted, Fronting};
 use crate::fence::Pass;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Operator, Throwaway};
-use crate::ports::serving::{Bound, Serve};
+use crate::ports::program::Unran;
+use crate::ports::serving::{Answering, Bound, Serve, StandIn};
 
 /// The upstream's container reaching `reaching`, and the adapter's beside it where it is
 /// apart from its upstream: as lemonfiber runs them, both run as whoever owns their copies
@@ -123,13 +124,14 @@ pub(super) fn owned_by(held: &Throwaway) -> Operator {
 }
 
 /// Every party the cases of each contract `adapter` speaks point the upstream at, by the
-/// host they name it on and the port it answers on, each answering until it is dropped.
+/// host and port they name it on, each answering on a port of this machine chosen for it
+/// until it is dropped.
 pub(super) async fn parties(
     recorder: Recorder<'_>,
     adapter: Fronting<'_>,
     upstream: &Placed,
     enveloped: bool,
-) -> Result<(Vec<Pass>, Vec<Box<dyn crate::ports::serving::Answering>>), Faulted> {
+) -> Result<(Vec<Pass>, Vec<Box<dyn Answering>>), Faulted> {
     let asked: Vec<String> = contracts(adapter.service)
         .iter()
         .flat_map(|(_, capability)| filed(capability, &upstream.media_types))
@@ -141,32 +143,39 @@ pub(super) async fn parties(
         if !asked.iter().any(|asks| asks.contains(party.host)) {
             continue;
         }
-        let answered = recorder
-            .serving
-            .stand_in(&party.answering)
+        let answered = chosen(recorder, &party.answering)
             .await
             .map_err(|unran| Faulted::new(party.named, unran.to_string(), Vec::new()))?;
-        passes.push(passed(party.host, &party.answering));
+        passes.push(passed(party.host, &party.answering, answered.as_ref()));
         answering.push(answered);
     }
     for (host, stand_in) in enveloped.then(enveloping::parties).into_iter().flatten() {
-        let answered = recorder
-            .serving
-            .stand_in(&stand_in)
+        let answered = chosen(recorder, &stand_in)
             .await
             .map_err(|unran| Faulted::new(host, unran.to_string(), Vec::new()))?;
-        passes.push(passed(host, &stand_in));
+        passes.push(passed(host, &stand_in, answered.as_ref()));
         answering.push(answered);
     }
     Ok((passes, answering))
 }
 
-/// `stand_in`, answering as `host` on its own port, as a fence lets a connection through
-/// to it.
-fn passed(host: &str, stand_in: &crate::ports::serving::StandIn) -> Pass {
+/// `stand_in` answering on a port of this machine chosen for it.
+async fn chosen(recorder: Recorder<'_>, stand_in: &StandIn) -> Result<Box<dyn Answering>, Unran> {
+    recorder
+        .serving
+        .stand_in(&StandIn {
+            port: 0,
+            ..stand_in.clone()
+        })
+        .await
+}
+
+/// `stand_in`, asked as `host` on its own port and `answered` on the port chosen for it,
+/// as a fence carries a connection through to it.
+fn passed(host: &str, stand_in: &StandIn, answered: &dyn Answering) -> Pass {
     Pass {
         host: host.to_owned(),
         port: stand_in.port,
-        answered: None,
+        answered: Some(answered.port()),
     }
 }

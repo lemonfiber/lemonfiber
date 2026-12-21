@@ -14,6 +14,7 @@ use lemonfiber_core::config::Protocols;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::wizard::{Guarded, House, Library, Step};
 
@@ -39,6 +40,20 @@ pub fn parse_protocols(value: &str) -> Result<Protocols, String> {
         other => Err(format!(
             "--protocols must be both, usenet, torrent or none, not `{other}`"
         )),
+    }
+}
+
+/// Read `--indexer-protocol` into the protocol the indexer serves, or name what was
+/// expected.
+///
+/// # Errors
+///
+/// The sentence naming the words it accepts, where `value` is neither.
+pub fn parse_indexer_protocol(value: &str) -> Result<IndexerProtocol, String> {
+    match value.to_lowercase().as_str() {
+        "torrents" => Ok(IndexerProtocol::Torrent),
+        other => IndexerProtocol::named(other)
+            .ok_or_else(|| format!("--indexer-protocol must be usenet or torrent, not `{other}`")),
     }
 }
 
@@ -109,6 +124,7 @@ pub struct SetupFlags {
     protocols: Option<Protocols>,
     data_location: Option<PathBuf>,
     indexer: Option<(String, String)>,
+    indexer_protocol: Option<IndexerProtocol>,
     provider: Option<ProviderEntry>,
     service_user: Option<(u32, u32)>,
     library: Option<Library>,
@@ -130,6 +146,7 @@ impl SetupFlags {
             protocols: None,
             data_location: None,
             indexer: None,
+            indexer_protocol: None,
             provider: None,
             service_user: None,
             library: None,
@@ -170,6 +187,10 @@ impl SetupFlags {
                     )
                 }
             },
+            indexer_protocol: raw
+                .indexer_protocol
+                .map(|value| parse_indexer_protocol(&value))
+                .transpose()?,
             provider: match (raw.usenet_host, raw.usenet_user, raw.usenet_pass) {
                 (Some(host), Some(user), Some(pass)) => Some(ProviderEntry {
                     host,
@@ -243,6 +264,10 @@ impl SetupFlags {
                 .data_location
                 .is_none()
                 .then_some("--data-location <path>"),
+            Step::IndexerProtocol => self
+                .indexer_protocol
+                .is_none()
+                .then_some("--indexer-protocol <usenet|torrent>"),
             Step::Library => self
                 .library
                 .is_none()
@@ -305,6 +330,9 @@ impl Prompt for Flags {
     fn credential_limited(&self, _detail: &str) {}
     fn credential_refused(&self, _refusal: &Problem) -> CredentialChoice {
         CredentialChoice::Stop
+    }
+    fn indexer_protocol(&self) -> Option<IndexerProtocol> {
+        self.flags.indexer_protocol
     }
     fn usenet_provider(&self) -> Option<ProviderEntry> {
         self.flags.provider.clone()

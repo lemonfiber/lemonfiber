@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": true
+    },
     "regenerates": {
       "type": [
         "array[string]"
@@ -36,11 +42,29 @@
       ],
       "required": true
     },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "unrestarted": {
       "type": [
         "null|string"
       ],
       "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": true
     },
     "waiting": {
       "type": [

@@ -165,10 +165,29 @@ pub struct Said {
     pub query: Option<(String, String)>,
     /// The status it answers with.
     pub status: u16,
-    /// What it answers, as JSON text, where the answer has a body; each `{query:<name>}` in
-    /// it is the value the query parameter `<name>` held the last time a request to the
-    /// stand-in carried it, and empty where none has.
-    pub body: Option<String>,
+    /// What it answers, where the answer has a body.
+    pub body: Option<Body>,
+}
+
+/// What a stand-in answers in a body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body {
+    /// JSON text, each `{query:<name>}` in it the value the query parameter `<name>` held
+    /// the last time a request to the host carried it, and empty where none has; answered
+    /// as `application/json` where the host names no `Content-Type` of its own.
+    Json(String),
+    /// Text answered as it is written, under the `Content-Type` the host names.
+    Text(String),
+}
+
+impl Body {
+    /// What it holds, as it is written.
+    #[must_use]
+    pub fn written(&self) -> &str {
+        match self {
+            Self::Json(text) | Self::Text(text) => text,
+        }
+    }
 }
 
 impl Said {
@@ -180,7 +199,7 @@ impl Said {
             path: path.to_owned(),
             query: None,
             status: 200,
-            body: Some(body),
+            body: Some(Body::Json(body)),
         }
     }
 

@@ -6,6 +6,20 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "CuratorId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-lemonfiber-since": 11
+                  },
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                ],
+                "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+              },
               "TitleKind": {
                 "description": "What kind of title a curator files, a member asks for and a media server holds: a\nseries, a film, music, books, a comic, an audiobook or a podcast.",
                 "oneOf": [
@@ -52,9 +66,8 @@
             "description": "What the operation is asked with.",
             "properties": {
               "id": {
-                "description": "The port's `id`.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/$defs/CuratorId",
+                "description": "The port's `id`."
               },
               "kind": {
                 "$ref": "#/$defs/TitleKind",
@@ -87,6 +100,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "ItemPart": {
                   "additionalProperties": false,
                   "description": "One part of a library item as the service records it now — an episode of a series.\n\nOnly what the listing genuinely carries: the file and the monitored flag. Whether a\nrelease was grabbed is deliberately not here — the television service defines such a\nfield on its episode type but never populates it on this listing, so reading it would\nhave reported every grabbed episode as one the indexers never found.",
@@ -96,9 +123,8 @@
                       "type": "boolean"
                     },
                     "id": {
-                      "description": "The service's own id for the part, which its queue records name.",
-                      "format": "int64",
-                      "type": "integer"
+                      "$ref": "#/$defs/CuratorId",
+                      "description": "The service's own id for the part, which its queue records name."
                     },
                     "monitored": {
                       "description": "Whether the service is monitoring it — whether anyone asked for this part.",

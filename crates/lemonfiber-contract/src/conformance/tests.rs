@@ -460,22 +460,22 @@ fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_f
             (
                 "files-answers-tv".to_owned(),
                 9,
-                serde_json::json!({ "kind": "tv", "id": 0 })
+                serde_json::json!({ "kind": "tv", "id": "0" })
             ),
             (
                 "files-answers-movies".to_owned(),
                 9,
-                serde_json::json!({ "kind": "movies", "id": 0 })
+                serde_json::json!({ "kind": "movies", "id": "0" })
             ),
             (
                 "delete_files-answers-tv".to_owned(),
                 9,
-                serde_json::json!({ "kind": "tv", "id": 0, "files": [] })
+                serde_json::json!({ "kind": "tv", "id": "0", "files": [] })
             ),
             (
                 "delete_files-answers-movies".to_owned(),
                 9,
-                serde_json::json!({ "kind": "movies", "id": 0, "files": [] })
+                serde_json::json!({ "kind": "movies", "id": "0", "files": [] })
             ),
         ]
     );
@@ -547,6 +547,79 @@ fn a_case_keeps_every_field_its_schema_does_not_date_after_the_minor() {
             "either": { "old": 1 },
             "name": "named",
             "unknown": { "new": 2 }
+        })
+    );
+    assert_eq!(posted_at(&asks, &schema, &schema, 3), asks);
+}
+
+#[test]
+fn a_curator_below_minor_eleven_is_posted_its_ids_as_integers_and_one_at_eleven_as_text() {
+    for operation in [
+        "item_history",
+        "item_queue",
+        "item_parts",
+        "held_title",
+        "search",
+        "remove",
+        "unqueue",
+        "grab",
+        "files",
+        "delete_files",
+    ] {
+        let ids = |minor: u32| -> Vec<Option<Value>> {
+            posted_to(minor, operation)
+                .iter()
+                .map(|asks| asks.get("id").cloned())
+                .collect()
+        };
+        let below = ids(10);
+        let at = ids(11);
+        assert!(
+            !below.is_empty() && below.iter().all(|id| *id == Some(serde_json::json!(0))),
+            "{operation}: {below:?}"
+        );
+        assert!(
+            !at.is_empty() && at.iter().all(|id| *id == Some(serde_json::json!("0"))),
+            "{operation}: {at:?}"
+        );
+    }
+}
+
+#[test]
+fn a_value_is_posted_as_text_only_where_its_schema_took_text_by_the_minor() {
+    let schema = serde_json::json!({
+        "$defs": {
+            "Widened": { "anyOf": [{ "type": "string", SINCE: 3 }, { "type": "integer" }] },
+            "Text": { "anyOf": [{ "type": "string" }, { "type": "integer" }] },
+            "Late": { "anyOf": [{ "type": "string", SINCE: 3 }, { "type": "integer", SINCE: 3 }] }
+        },
+        "properties": {
+            "widened": { "$ref": "#/$defs/Widened" },
+            "named": { "$ref": "#/$defs/Widened" },
+            "text": { "$ref": "#/$defs/Text" },
+            "late": { "$ref": "#/$defs/Late" },
+            "plain": { "type": "string" },
+            "each": { "items": { "$ref": "#/$defs/Widened" } }
+        }
+    });
+    let asks = serde_json::json!({
+        "widened": "7",
+        "named": "an-album",
+        "text": "7",
+        "late": "7",
+        "plain": "7",
+        "each": ["8", "9"]
+    });
+
+    assert_eq!(
+        posted_at(&asks, &schema, &schema, 2),
+        serde_json::json!({
+            "widened": 7,
+            "named": "an-album",
+            "text": "7",
+            "late": "7",
+            "plain": "7",
+            "each": [8, 9]
         })
     );
     assert_eq!(posted_at(&asks, &schema, &schema, 3), asks);

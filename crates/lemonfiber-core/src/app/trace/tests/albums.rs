@@ -7,10 +7,13 @@ use crate::model::StuckReport;
 use crate::ports::service::ReleaseProbe;
 use crate::test_support::curators::{told, MUSIC};
 
+/// The id the music curator names the album by, as `DroppedNeedle` names one.
+const ALBUM: &str = "5f0c3b8e-7a51-4d1e-9a52-0c3f1b2d6e7a";
+
 /// The album the music curator holds.
 fn album() -> FoundItem {
     FoundItem {
-        id: 7,
+        id: CuratorId::from(ALBUM),
         title: "Kind of Blue".to_owned(),
         year: Some(1959),
         monitored: true,
@@ -78,11 +81,18 @@ async fn an_album_is_followed_through_the_curator_of_music_with_the_album_as_the
     );
     assert_eq!(report.item, "Kind of Blue");
     let sent = http.requests();
-    let asked: Vec<(TitleKind, i64)> = told::<TitleKind>(&sent, MUSIC, "item_history", "kind")
+    let asked: Vec<(TitleKind, String)> = told::<TitleKind>(&sent, MUSIC, "item_history", "kind")
         .into_iter()
-        .zip(told::<i64>(&sent, MUSIC, "item_history", "id"))
+        .zip(told::<String>(&sent, MUSIC, "item_history", "id"))
         .collect();
-    assert_eq!(asked, [(TitleKind::Music, 7)]);
+    assert_eq!(asked, [(TitleKind::Music, ALBUM.to_owned())]);
+    for operation in ["item_queue", "item_parts"] {
+        assert_eq!(
+            told::<String>(&sent, MUSIC, operation, "id"),
+            [ALBUM],
+            "{operation}"
+        );
+    }
     assert_eq!(
         told::<TitleKind>(&sent, MUSIC, "find_items", "kind"),
         [TitleKind::Music]
@@ -142,7 +152,7 @@ async fn the_stuck_list_names_an_album_stuck_with_the_curator_of_music() {
         title: "Kind of Blue".to_owned(),
         stage: Stage::Downloading,
         queued: None,
-        title_id: Some(7),
+        title_id: Some(CuratorId::from(ALBUM)),
         release: None,
     }]);
     let ctx = over(Arc::clone(&http));
@@ -168,7 +178,7 @@ async fn a_book_is_followed_through_the_curator_of_books_with_the_book_as_the_it
         (
             crate::test_support::books::curating_here("find_items"),
             answered(&[FoundItem {
-                id: 11,
+                id: CuratorId::from(11),
                 title: "Dune".to_owned(),
                 year: Some(1965),
                 monitored: true,

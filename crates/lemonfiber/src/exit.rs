@@ -236,7 +236,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginClaims(_) | Outcome::PluginConformance(_) => plugin_checked(outcome),
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
-        Outcome::Settings(report) => restarted(report),
+        Outcome::Settings(report) => applied(report),
         Outcome::Substitution(report) => held(report.unran.is_empty()),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
@@ -487,20 +487,34 @@ fn configured(report: &lemonfiber_core::model::ConfigReport) -> ExitCode {
     }
 }
 
-fn restarted(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
-    let unrestarted = report
-        .change
-        .as_ref()
-        .and_then(|change| change.unrestarted.as_ref())
-        .or_else(|| {
-            report
-                .entered
-                .as_ref()
-                .and_then(|entered| entered.unrestarted.as_ref())
+/// A change or an entry whose services were not restarted, that could not ask the proofs
+/// owed what it started, or that started a service a proof owed it did not hold for,
+/// whether it was stopped again or not, did not arrive.
+fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
+    let changed = report.change.as_ref().map(|change| {
+        (
+            change.unrestarted.is_some() || change.unasked.is_some(),
+            &change.stopped,
+            &change.unstopped,
+        )
+    });
+    let entered = report.entered.as_ref().map(|entered| {
+        (
+            entered.unrestarted.is_some() || entered.unasked.is_some(),
+            &entered.stopped,
+            &entered.unstopped,
+        )
+    });
+    let unsettled = changed
+        .into_iter()
+        .chain(entered)
+        .any(|(unsettled, stopped, unstopped)| {
+            unsettled || !stopped.is_empty() || !unstopped.is_empty()
         });
-    match unrestarted {
-        Some(_) => ExitCode::from(FAILURE),
-        None => ExitCode::SUCCESS,
+    if unsettled {
+        ExitCode::from(FAILURE)
+    } else {
+        ExitCode::SUCCESS
     }
 }
 

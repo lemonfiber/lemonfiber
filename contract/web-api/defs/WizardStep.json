@@ -38,6 +38,11 @@
       "const": "credentials"
     },
     {
+      "description": "Whether the indexer serves Usenet or torrents. Asked only where both were chosen\nand an indexer was given, since a stack downloading over one alone has its\nanswer already.",
+      "type": "string",
+      "const": "indexer-protocol"
+    },
+    {
       "description": "The Usenet provider login, tested over NNTP. Asked only where Usenet was\nchosen.",
       "type": "string",
       "const": "provider"

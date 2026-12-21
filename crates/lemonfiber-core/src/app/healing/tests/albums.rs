@@ -2,10 +2,10 @@ use super::*;
 use crate::test_support::curators::MUSIC;
 
 /// The music curator's queue entry for the wedged album.
-const ALBUM_QUEUED: i64 = 51;
+const ALBUM_QUEUED: &str = "c1d2e3f4-0a1b-4c2d-8e3f-405162738495";
 
 /// The music curator's id for the album.
-const ALBUM: i64 = 7;
+const ALBUM: &str = "5f0c3b8e-7a51-4d1e-9a52-0c3f1b2d6e7a";
 
 /// The curators answering as a wedged album asks: the music one's clients answering, its
 /// album's download not progressing, and its drop and search answered.
@@ -16,19 +16,19 @@ fn album_wedged() -> Arc<Fake> {
         detail: None,
     }];
     let downloading = vec![Downloading {
-        title_id: ALBUM,
+        title_id: CuratorId::from(ALBUM),
         release: "Miles.Davis-Kind.of.Blue-FLAC".to_owned(),
         bytes: 100,
         left: 60,
         expected: None,
         state: DownloadState::Warning,
         download_id: None,
-        queued: Some(ALBUM_QUEUED),
+        queued: Some(CuratorId::from(ALBUM_QUEUED)),
         episode: None,
     }];
     let titles = vec![CuratedTitle {
         reference: 1,
-        id: Some(ALBUM),
+        id: Some(CuratorId::from(ALBUM)),
         title: "Kind of Blue".to_owned(),
         year: Some(1959),
         monitored: true,
@@ -78,12 +78,15 @@ async fn an_album_wedged_on_enough_passes_is_named_dropped_searched_again_and_jo
         told::<Media>(&sent, MUSIC, "titles", "kind").first(),
         Some(&Media::Music)
     );
-    assert_eq!(told::<i64>(&sent, MUSIC, "unqueue", "id"), [ALBUM_QUEUED]);
+    assert_eq!(
+        told::<String>(&sent, MUSIC, "unqueue", "id"),
+        [ALBUM_QUEUED]
+    );
     assert_eq!(
         told::<Media>(&sent, MUSIC, "unqueue", "kind"),
         [Media::Music]
     );
-    assert_eq!(told::<i64>(&sent, MUSIC, "search", "id"), [ALBUM]);
+    assert_eq!(told::<String>(&sent, MUSIC, "search", "id"), [ALBUM]);
     assert_eq!(
         told::<Media>(&sent, MUSIC, "search", "kind"),
         [Media::Music]
@@ -101,7 +104,7 @@ async fn an_album_wedged_on_enough_passes_is_named_dropped_searched_again_and_jo
         kept,
         [Kind::Unqueued {
             kind: Media::Music,
-            title: ALBUM,
+            title: CuratorId::from(ALBUM),
             release: DROPPED.to_owned(),
         }]
     );

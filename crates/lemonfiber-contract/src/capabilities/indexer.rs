@@ -7,7 +7,9 @@
 //! indexer's torznab feed, which a cross-seed tool is handed.
 //!
 //! `indexer.source` is a service serving a Torznab API of its own, which the core hands the
-//! indexer search through `add_indexer` so the curators search it as every other indexer.
+//! indexer search through `add_indexer` so the curators search it as every other indexer,
+//! as it hands the operator's own indexer, and takes back out through `remove_indexer`
+//! once it no longer offers it.
 //!
 //! `indexer.pull` beside it is a facet, asked of every curator that speaks it: where it
 //! pulls its indexers from, each aggregator named in its native API.
@@ -19,9 +21,10 @@ use std::time::{Duration, SystemTime};
 
 use lemonfiber_ports::service::{
     AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind,
-    Feeding, Identity, IndexerAdded, IndexerUse, Indexers, KnownAggregator, KnownSolver, Protocol,
-    PullsIndexers, RegisteredApplication, Solved, SolverAt, Solvers, Solving, Sourcing, TorznabApi,
-    TorznabFeed, TorznabIndexer,
+    Feeding, Identity, IndexerAdded, IndexerProtocol, IndexerRemoval, IndexerRemoved, IndexerUse,
+    Indexers, KnownAggregator, KnownSolver, Protocol, PullsIndexers, RegisteredApplication,
+    RemovesIndexers, Solved, SolverAt, Solvers, Solving, Sourcing, TorznabApi, TorznabFeed,
+    TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM,
 };
 
 use super::{AGGREGATOR, AGGREGATOR_PORT, AGGREGATOR_PROTOCOL, NAMED};
@@ -129,7 +132,8 @@ pub fn solver_answering() -> lemonfiber_ports::serving::StandIn {
     }
 }
 
-/// The Torznab indexer the conformance cases hand an indexer search, changing nothing.
+/// The indexer the conformance cases hand an indexer search, changing nothing: a Usenet
+/// one, asked of a search declaring a minor below the protocol's as a torrent one.
 fn source_indexer() -> TorznabIndexer {
     TorznabIndexer {
         dry_run: true,
@@ -139,6 +143,17 @@ fn source_indexer() -> TorznabIndexer {
         categories: vec![SOURCE_CATEGORY],
         tag: SOURCE_TAG.to_owned(),
         rekey: false,
+        protocol: IndexerProtocol::Usenet,
+    }
+}
+
+/// The indexer the conformance cases ask an indexer search to take back out, changing
+/// nothing.
+fn source_removal() -> IndexerRemoval {
+    IndexerRemoval {
+        dry_run: true,
+        name: NAMED.to_owned(),
+        tag: SOURCE_TAG.to_owned(),
     }
 }
 
@@ -217,9 +232,15 @@ crate::contract! {
             fn feeds() -> Vec<TorznabFeed> where since = 2, asks = Asked {};
         }
         impl AddsIndexers {
-            /// Add a Torznab indexer under its tag, or bring the one it holds by that name
-            /// under the tag to what it is given, leaving one without the tag as it is.
+            /// Add an indexer under its tag as its protocol holds it, or bring the one it
+            /// holds by that name under the tag to what it is given, leaving one without the
+            /// tag as it is.
             fn add_indexer(refer indexer: &TorznabIndexer as TorznabIndexer) -> IndexerAdded where since = 3, asks = Asked { indexer: source_indexer() };
+        }
+        impl RemovesIndexers {
+            /// Remove the indexer it holds by a name under the tag, leaving one without the
+            /// tag as it is.
+            fn remove_indexer(refer removal: &IndexerRemoval as IndexerRemoval) -> IndexerRemoved where since = PROTOCOL_AND_REMOVAL_FROM, asks = Asked { removal: source_removal() };
         }
     }
 }

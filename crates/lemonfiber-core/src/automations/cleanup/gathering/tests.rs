@@ -1,7 +1,7 @@
 use super::{asked_of, curator_gap, place, Gap};
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
+    CuratorId, EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,
 };
 
 const PILOT: EpisodeNumbers = EpisodeNumbers {
@@ -104,7 +104,7 @@ fn a_request_is_open_until_it_was_refused_failed_finished_or_its_media_arrived()
         assert_eq!(asked.open, open, "{request_status:?} with {media_status:?}");
         assert_eq!(
             (asked.kind, asked.item, asked.member.as_deref()),
-            (Some(Kind::Movies), Some(7), Some("ana"))
+            (Some(Kind::Movies), Some(CuratorId::from(7)), Some("ana"))
         );
     }
 }
