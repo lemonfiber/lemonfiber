@@ -23,7 +23,7 @@ missing or the download does not match it.
 
 What it does not do: the check is still a digest carried in the script, not a
 signature. Verifying the release's attestation before placing a binary is what
-`L1-R4` and `L1-R5` ask of `1.0.0`.
+`L1-R4` and `L1-R5` ask.
 
 Run by `release.yml` on the installer `dist build` has just written, before it is
 uploaded. Anything it cannot find is a hard failure rather than a silent skip: a
