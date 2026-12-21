@@ -15291,6 +15291,13 @@
               "null"
             ]
           },
+          "owed": {
+            "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plugin": {
             "description": "The plugin's id: the name it is installed and journalled under.",
             "type": "string"
@@ -20353,6 +20360,13 @@
             "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "restarts": {
             "description": "Every running service that reads it, restarted to read it.",
             "items": {
@@ -20371,12 +20385,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts or starts were not, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "whose": {
             "$ref": "#/components/schemas/Owner",
@@ -20388,7 +20423,10 @@
           "whose",
           "held",
           "restarts",
-          "starts"
+          "starts",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -21865,6 +21903,13 @@
             "description": "Whether it was written.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "regenerates": {
             "description": "Every service whose entry the change regenerates.",
             "items": {
@@ -21893,12 +21938,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts were not restarted, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "The services held back once the change is made, each with what it waits for.",
@@ -21915,7 +21981,10 @@
           "starts",
           "applied",
           "agreement",
-          "waiting"
+          "waiting",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -26563,6 +26632,24 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unstopped": {
+        "description": "A service an act started that a proof owed it did not hold for, left running because it\ncould not be stopped again.",
+        "properties": {
+          "because": {
+            "description": "Why it could not be stopped.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "because"
         ],
         "type": "object"
       },

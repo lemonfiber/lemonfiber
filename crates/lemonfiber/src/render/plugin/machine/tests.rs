@@ -57,6 +57,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
         contributions: Vec::new(),
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
+        owed: Vec::new(),
         declared: lemonfiber_core::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: String::new(),

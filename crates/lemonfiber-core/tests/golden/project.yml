@@ -219,7 +219,6 @@ services:
     restart: unless-stopped
     environment:
       HEALTH_SERVER_ADDRESS: :9999
-      SERVER_COUNTRIES: Netherlands
       TZ: Europe/Amsterdam
       VPN_PORT_FORWARDING: off
       VPN_SERVICE_PROVIDER: ''
@@ -513,7 +512,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:ca06ee4563456a1e74ac6a96dc49b8d44fcec4b8754b08df40835df99a2d4850
+    image: ghcr.io/lemonfiber/request-gate@sha256:a7b860b6707a01ded86fe52623c03421390ff08022608dd33d7895bc0410a402
     profiles:
     - media
     restart: unless-stopped

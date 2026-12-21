@@ -357,8 +357,31 @@
         "readers": [
           {
             "default": "Netherlands",
-            "met": true,
-            "needs": {},
+            "met": false,
+            "needs": {
+              "gluetun:provider": [
+                "fastestvpn",
+                "ivpn",
+                "mullvad",
+                "nordvpn",
+                "protonvpn",
+                "surfshark",
+                "windscribe",
+                "airvpn",
+                "expressvpn",
+                "giganews",
+                "hidemyass",
+                "ipvanish",
+                "perfect privacy",
+                "privado",
+                "private internet access",
+                "privatevpn",
+                "purevpn",
+                "slickvpn",
+                "torguard",
+                "vyprvpn"
+              ]
+            },
             "service": "gluetun",
             "variable": "SERVER_COUNTRIES"
           }
