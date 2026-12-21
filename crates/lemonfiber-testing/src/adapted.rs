@@ -132,11 +132,27 @@ impl Adapted {
     /// its configuration is written. The register is left alone where `ctx` names no env
     /// file, and the key where it names no stack directory.
     pub fn moved_in(self, ctx: &Ctx) {
+        self.keyed_where_written(ctx);
+        self.recorded(ctx);
+    }
+
+    /// [`Self::moved_in`] with `installed` recorded in the plugin's place, over whatever was
+    /// recorded for it before.
+    pub fn moved_in_as(self, ctx: &Ctx, installed: Installed) {
+        self.keyed_where_written(ctx);
+        kept_beside(ctx, |register| {
+            register.forget(&installed.plugin);
+            let _ = register.record(installed);
+        });
+    }
+
+    /// The adapter keyed where its configuration is written in `ctx`'s stack: nothing where
+    /// `ctx` names no stack directory.
+    fn keyed_where_written(self, ctx: &Ctx) {
         if let Some(key) = self.key_at(ctx) {
             let _ = std::fs::create_dir_all(key.parent().unwrap_or(&key));
             let _ = std::fs::write(&key, KEY);
         }
-        self.recorded(ctx);
     }
 
     /// The plugin recorded beside the env file `ctx`'s settings name, in a directory made
@@ -283,6 +299,16 @@ pub fn parts_recorded(ctx: &Ctx) {
 /// Each of `installed` recorded beside the env file `ctx`'s settings name, in a directory
 /// made for it where none is yet, with every plugin recorded there before.
 fn recorded_beside(ctx: &Ctx, installed: impl IntoIterator<Item = Installed>) {
+    kept_beside(ctx, |register| {
+        for one in installed {
+            let _ = register.record(one);
+        }
+    });
+}
+
+/// The register kept beside the env file `ctx`'s settings name, in a directory made for it
+/// where none is yet, as `change` leaves it. Nothing where `ctx` names no env file.
+fn kept_beside(ctx: &Ctx, change: impl FnOnce(&mut Register)) {
     let Some(kept) = ctx
         .settings
         .env_file
@@ -295,9 +321,7 @@ fn recorded_beside(ctx: &Ctx, installed: impl IntoIterator<Item = Installed>) {
         .ok()
         .and_then(|text| Register::parse(&text).ok())
         .unwrap_or_else(Register::empty);
-    for one in installed {
-        let _ = register.record(one);
-    }
+    change(&mut register);
     let _ = std::fs::create_dir_all(kept.parent().unwrap_or(&kept));
     let _ = std::fs::write(&kept, register.to_json().unwrap_or_default());
 }

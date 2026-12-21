@@ -153,7 +153,7 @@ pub(super) fn acted_on(
 
 /// `manifest` and `installed` less every service held back among them, as a pass offers
 /// them.
-pub(super) fn offered(
+pub(crate) fn offered(
     ctx: &crate::app::Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[crate::plugin::Installed],
@@ -167,7 +167,7 @@ pub(super) fn offered(
 
 /// Who fills each ask among `manifest` and `installed` with the stack's project at
 /// `project`, as a pass settles it.
-pub(super) fn filled(
+pub(crate) fn filled(
     ctx: &crate::app::Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[crate::plugin::Installed],

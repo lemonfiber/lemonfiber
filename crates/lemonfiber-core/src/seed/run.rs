@@ -100,9 +100,9 @@ pub(crate) use subtitles::{
     answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
 };
 pub(crate) use watching::{remonitor, remonitored};
-use withholding::{acted_on, filled, offered};
+use withholding::acted_on;
 pub(crate) use withholding::{
-    managed, read_managed, read_watched, settled_fillers, watched, Watched,
+    filled, managed, offered, read_managed, read_watched, settled_fillers, watched, Watched,
 };
 
 /// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as

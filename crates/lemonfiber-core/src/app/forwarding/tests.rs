@@ -67,7 +67,9 @@ fn holding_as(
         .holding(env)
         .build()
         .with_http(http.clone());
-    (guard::keyed(client(ctx)), http)
+    let ctx = guard::keyed(client(ctx));
+    guard::tunnelled(&ctx);
+    (ctx, http)
 }
 
 /// Every request asked of a client inside the guard, the guard's own left out.
