@@ -5,7 +5,7 @@
 //! makes, the contracts its adapters speak and the build that holds the bundle to both.
 
 pub use lemonfiber_conformance::recording::{
-    of, read, runs, said, Answer, Asked, Of, Recording, RunAsked, RunResult,
+    authored, noted, of, read, runs, said, Answer, Asked, Of, Recording, RunAsked, RunResult,
 };
 
 /// Whether a recording is of the request an assertion asks.

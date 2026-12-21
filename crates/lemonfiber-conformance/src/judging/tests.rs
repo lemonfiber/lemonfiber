@@ -337,3 +337,136 @@ async fn a_media_type_added_at_a_later_minor_is_owed_only_by_an_adapter_recorded
         Some(&Verdict::Unrecorded)
     );
 }
+
+#[tokio::test]
+async fn a_recording_whose_author_left_its_note_empty_is_unproven() {
+    let unnoted = |note: &str| {
+        conforming()
+            .into_iter()
+            .map(|(case, text)| {
+                (
+                    case,
+                    text.replace(
+                        r#""note": "what the case asks""#,
+                        &format!(r#""note": "{note}""#),
+                    ),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let stood_in = crate::recording::noted("", &["SUBBER_URL".to_owned()]);
+
+    let empty = read(&source("unnoted", &unnoted("")), &fetch_adding(&[])).await;
+    let stood = read(&source("stood-in", &unnoted(&stood_in)), &fetch_adding(&[])).await;
+
+    for judged in [empty, stood] {
+        assert!(!judged.is_empty());
+        assert!(
+            judged.iter().all(|one| matches!(
+                &one.verdict,
+                Verdict::Unproven { why } if why == super::UNNOTED
+            )),
+            "{judged:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_file_beneath_the_recordings_that_answers_no_case_is_unproven_naming_it() {
+    let root = source("unowed", &conforming());
+    let recordings = root.join(super::RECORDINGS);
+    let _ = std::fs::create_dir_all(recordings.join("gone.contract@1").join("older"));
+    for (at, text) in [
+        ("stray.json", "{}"),
+        ("subtitles.fetch@1/retired-answers.json", "{}"),
+        ("subtitles.fetch@1/README", "notes"),
+        ("gone.contract@1/older/watch-answers.json", "{}"),
+    ] {
+        let _ = std::fs::write(recordings.join(at), text);
+    }
+
+    let published = fetch_adding(&[]);
+    let unowed = Verdict::Unproven {
+        why: super::UNOWED.to_owned(),
+    };
+
+    let judged = read(&root, &published).await;
+
+    let owed = each(&published, &Verdict::Passed);
+    assert_eq!(
+        judged
+            .iter()
+            .skip(owed.len())
+            .map(|one| (
+                one.contract.as_str(),
+                one.case.as_str(),
+                one.recording.as_str(),
+                &one.verdict
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "gone.contract@1/older",
+                "watch-answers",
+                "conformance/gone.contract@1/older/watch-answers.json",
+            ),
+            ("", "stray", "conformance/stray.json"),
+            (
+                "subtitles.fetch@1",
+                "README",
+                "conformance/subtitles.fetch@1/README"
+            ),
+            (
+                "subtitles.fetch@1",
+                "retired-answers",
+                "conformance/subtitles.fetch@1/retired-answers.json",
+            ),
+        ]
+        .map(|(contract, case, recording)| (contract, case, recording, &unowed))
+    );
+    assert!(judged
+        .iter()
+        .take(owed.len())
+        .all(|one| one.verdict == Verdict::Passed));
+}
+
+#[tokio::test]
+async fn a_plugin_holding_no_recordings_owes_every_case_and_holds_nothing_else() {
+    let root = std::env::temp_dir()
+        .join("lemonfiber-conformance-tests")
+        .join(format!("judging-none-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let published = fetch_adding(&[]);
+
+    let judged = read(&root, &published).await;
+
+    assert_eq!(
+        judged
+            .into_iter()
+            .map(|one| (one.case, one.verdict))
+            .collect::<Vec<_>>(),
+        each(&published, &Verdict::Unrecorded)
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn recordings_reached_through_a_link_are_never_walked() {
+    let elsewhere = source("elsewhere", &conforming());
+    let _ = std::fs::write(elsewhere.join("outside.json"), "{}");
+    let root = std::env::temp_dir()
+        .join("lemonfiber-conformance-tests")
+        .join(format!("judging-linked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::create_dir_all(&root);
+    let _ = std::os::unix::fs::symlink(&elsewhere, root.join(super::RECORDINGS));
+
+    let judged = read(&root, &fetch_adding(&[])).await;
+
+    assert!(
+        judged
+            .iter()
+            .all(|one| !matches!(&one.verdict, Verdict::Unproven { why } if why == super::UNOWED)),
+        "{judged:?}"
+    );
+}
