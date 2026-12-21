@@ -155,7 +155,6 @@ pub(super) async fn answers(
                 made: &prepared.made,
                 envelope: envelope.as_ref(),
                 certificate: prepared.certificate.as_ref(),
-                root,
                 secrets,
                 joined: &joined,
             }
@@ -244,7 +243,6 @@ struct Asking<'a> {
     made: &'a [String],
     envelope: Option<&'a lemonfiber_ports::service::Declared>,
     certificate: Option<&'a (String, String)>,
-    root: &'a Path,
     secrets: &'a [Secret],
     joined: &'a [Served],
 }
