@@ -129,8 +129,8 @@ fn elsewhere(setting: &str) -> String {
         ),
         config::INDEXER_APIKEY_KEY => (
             "your indexer's own account page, which is where the key was issued",
-            "lemonfiber setup",
-            "",
+            "lemonfiber config set INDEXER_APIKEY",
+            ", hands it to the indexer aggregator and says whether it took it",
         ),
         config::PROVIDER_PASS_KEY => (
             "your Usenet provider's own account page",

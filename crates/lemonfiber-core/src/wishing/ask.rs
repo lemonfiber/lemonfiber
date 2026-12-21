@@ -362,18 +362,17 @@ pub(crate) struct Named<'a> {
     pub year: Option<u16>,
 }
 
-/// File the ask, linking the member to an account on the request service first where it
-/// holds none, and say whether it waits for approval. Where it still holds none, the ask is
-/// filed as the request service's owner and kept beside the member, so it counts as
-/// theirs; for a member whose asks wait for approval it is kept instead, joining the ask
-/// already kept for the title where one waits, and filed as the owner only once it is
-/// approved.
+/// File the ask, and say whether it waits for approval. For a member whose asks wait for
+/// approval nothing is filed: the ask is kept, joining the ask already kept for the title
+/// where one waits, and filed as the request service's owner only once it is approved,
+/// whatever account the request service holds for them. Any other member's ask is filed
+/// at once, linking them to an account on the request service first where it holds none;
+/// where it still holds none, the ask is filed as the owner and kept beside the member, so
+/// it counts as theirs.
 ///
 /// # Errors
 ///
-/// The refusal for what answers not answering, for an ask that cannot be kept, and for a
-/// service that let through an ask from a member whose asks wait for approval: what it
-/// filed is not reported as granted.
+/// The refusal for what answers not answering, and for an ask that cannot be kept.
 pub(crate) async fn filed(
     ctx: &Ctx,
     filer: &Filer<'_>,
@@ -381,13 +380,7 @@ pub(crate) async fn filed(
     (wish, named): (&Wish, Named<'_>),
     seasons: &[u32],
 ) -> Result<bool, Box<Problem>> {
-    let requests = filer.requests;
-    let account = match &theirs.id {
-        Some(id) => Some(id.clone()),
-        None => linked(ctx, requests, &filer.member.id).await?,
-    };
-    let keeping = account.is_none().then_some(filer.kept);
-    if let (Some(path), false) = (keeping, theirs.approves_own) {
+    if !theirs.approves_own {
         let asking = as_owner::Asking {
             kind: wish.kind,
             title: &wish.id,
@@ -398,9 +391,15 @@ pub(crate) async fn filed(
             counts: counted(wish.kind, seasons),
             at: ctx.stamp(),
         };
-        as_owner::waits(path, asking).map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
+        as_owner::waits(filer.kept, asking).map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
         return Ok(true);
     }
+    let requests = filer.requests;
+    let account = match &theirs.id {
+        Some(id) => Some(id.clone()),
+        None => linked(ctx, requests, &filer.member.id).await?,
+    };
+    let keeping = account.is_none().then_some(filer.kept);
     let asked = requests
         .ask(
             account.as_deref(),
@@ -424,9 +423,6 @@ pub(crate) async fn filed(
             read: theirs.read,
         };
         as_owner::filed(path, filing).map_err(|_| not_working(ctx, Cause::KeptUnwritten))?;
-    }
-    if !theirs.approves_own && !asked.waiting {
-        return Err(not_working(ctx, Cause::AskUnheld));
     }
     Ok(asked.waiting)
 }

@@ -5,8 +5,7 @@
   "properties": {
     "id": {
       "description": "The curator's id for it.",
-      "type": "integer",
-      "format": "int64"
+      "$ref": "CuratorId.json"
     },
     "path": {
       "description": "Where it is, as the curator holds it.",

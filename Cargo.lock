@@ -1779,6 +1779,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "lemonfiber-adapter-build"
+version = "0.19.2"
+dependencies = [
+ "toml",
+]
+
+[[package]]
 name = "lemonfiber-adapter-kit"
 version = "0.19.2"
 dependencies = [

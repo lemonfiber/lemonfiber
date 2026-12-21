@@ -34,6 +34,11 @@ const NOTHING_CARRIED: &str = "monitored, and a search found nothing — the ind
 const SEARCH_SETTLED_NOTHING: &str = "monitored, but nothing has been grabbed for it yet — the \
      search settled nothing about it, so why it stopped here is still not known";
 
+/// Why nothing matched where a curator's library could not be read: no curator that was
+/// read monitors it, and that is not the same as nobody having asked for it.
+const UNTRACED: &str = "no service that could be read is monitoring it, and the rest could \
+     not be read — whether anybody asked for it is not known";
+
 /// The disagreements and unreadable-fragment notes a trace surfaces on their own, apart
 /// from the linear pipeline: a media server holding what nothing monitors, and each read
 /// that failed reported as unavailable rather than inferred as nothing — the honesty the
@@ -149,20 +154,41 @@ pub(crate) fn unexplained(report: &TraceReport) -> bool {
     report.furthest == Stage::Monitored && report.stall.is_some()
 }
 
-/// The trace for a term no monitored item matches — nobody has asked for it.
-pub(crate) fn not_matched(term: &str) -> TraceReport {
-    TraceReport {
+/// The trace for a term no curator that could be read holds a monitored item for: nobody
+/// has asked for it, where every curator could be read, and not known where one of
+/// `untraced` could not.
+pub(crate) fn not_matched(term: &str, untraced: Vec<String>) -> TraceReport {
+    let stall = if untraced.is_empty() {
+        Stage::NotMonitored.stall().map(str::to_owned)
+    } else {
+        Some(UNTRACED.to_owned())
+    };
+    let mut report = TraceReport {
         item: term.to_owned(),
         matched: false,
         furthest: Stage::NotMonitored,
-        stall: Stage::NotMonitored.stall().map(str::to_owned),
+        stall,
         stages: Vec::new(),
         history: Vec::new(),
         coverage: None,
         confidence: Confidence::Certain,
         findings: Vec::new(),
         searchable: None,
-    }
+        untraced: Vec::new(),
+    };
+    untraced_through(&mut report, untraced);
+    report
+}
+
+/// `report` naming each curator of `untraced` as one the item could not be traced through.
+pub(crate) fn untraced_through(report: &mut TraceReport, untraced: Vec<String>) {
+    report.findings.extend(untraced.iter().map(|curator| {
+        format!(
+            "could not be traced through {curator}: its library could not be read, so whether \
+             it holds this is not known"
+        )
+    }));
+    report.untraced = untraced;
 }
 
 /// What a search spent on `curator`'s wanted list would cost and cover.

@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 
 mod answering;
 mod asking;
+mod owing;
 mod proved;
 mod publishing;
 mod reached;
@@ -318,6 +319,11 @@ pub struct Installed {
     /// Every proof it declares that asks one of its services a question.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub request_proofs: Vec<RequestProof>,
+    /// Each of its proofs, by its id, asked of a service held back until the operator gives
+    /// what it needs when it was installed or updated: asked by the act that gives the last
+    /// of that and starts it, and owed until one asks it and it holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub owed: Vec<String>,
     /// What the plugin declared about itself: where it is published, whether it was
     /// reviewed, what it claims, what it may change, where it may reach and what it
     /// will hold.
@@ -452,6 +458,7 @@ impl Installed {
                 .collect(),
             run_proofs: proved::run_proofs(manifest),
             request_proofs: proved::request_proofs(manifest),
+            owed: Vec::new(),
             declared: super::declared::Declaration::of(manifest),
             recipes: super::recipes::declared(manifest),
             from: String::new(),

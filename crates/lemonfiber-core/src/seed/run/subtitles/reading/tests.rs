@@ -11,19 +11,21 @@ use crate::instant::Instant;
 use crate::model::{FetchOutcome, ProofState, SubtitlesReport, SubtitlesState};
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    MissingSubtitles, SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem,
-    SubtitlesFetched, UnfoundSubtitle,
+    CuratorId, MissingSubtitles, SubtitlePlacement, SubtitleProvider, SubtitleProviderState,
+    SubtitledItem, SubtitlesFetched, UnfoundSubtitle,
 };
 use crate::seed::run::subtitles::proving::{NOTHING_TO_FETCH, NOT_RUN};
 use crate::test_support::adapted::{answered as answer, asked_at, refusing, running, taken};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{operation, unsupported, unwatched, watching_at, MOVED};
 
-const ITEM: SubtitledItem = SubtitledItem {
-    which: Kind::Tv,
-    id: 7,
-    episode: None,
-};
+fn item() -> SubtitledItem {
+    SubtitledItem {
+        which: Kind::Tv,
+        id: CuratorId::integer(7),
+        episode: None,
+    }
+}
 
 fn provider(name: &str, state: SubtitleProviderState) -> SubtitleProvider {
     SubtitleProvider {
@@ -83,9 +85,9 @@ impl Finder {
         Self {
             providers: answer(&working()),
             watching: answer(&watching_at(&at.0, at.1)),
-            missing: vec![answer(&vec![missing(ITEM, &["nl"])])],
+            missing: vec![answer(&vec![missing(item(), &["nl"])])],
             fetch: vec![answer(&placed("nl"))],
-            library: items(&[ITEM.id]),
+            library: items(&[7]),
         }
     }
 
@@ -261,7 +263,7 @@ async fn a_finder_never_proved_is_unproven() {
     assert_eq!(report.state, SubtitlesState::Unproven);
     assert_eq!(report.proof.why.as_deref(), Some(NOT_RUN));
     assert_eq!(report.proof.checked, None);
-    assert_eq!(report.missing, [missing(ITEM, &["nl"])]);
+    assert_eq!(report.missing, [missing(item(), &["nl"])]);
     assert_eq!(report.languages, ["nl"]);
 }
 
@@ -273,7 +275,7 @@ async fn a_test_fetch_placing_a_wanted_language_proves_the_finder_ready() {
 
     let report = asked(&ctx, &http, SubtitlesAction::Prove).await;
 
-    assert_eq!(fetches(&http), [ITEM]);
+    assert_eq!(fetches(&http), [item()]);
     assert_eq!(report.proof.state, ProofState::Working);
     assert_eq!(report.proof.why, None);
     assert_eq!(report.proof.against, "a test fetch for tv item 7");
@@ -286,7 +288,7 @@ async fn a_test_fetch_placing_a_wanted_language_proves_the_finder_ready() {
 
     let read = asked(&ctx, &http, SubtitlesAction::Show).await;
     assert_eq!(read.proof.state, ProofState::Working);
-    assert_eq!(fetches(&http), [ITEM]);
+    assert_eq!(fetches(&http), [item()]);
 }
 
 #[tokio::test]
@@ -295,7 +297,7 @@ async fn a_proved_finder_missing_nothing_is_complete() {
     profiled(&ctx, "nl");
     let finder = Finder {
         missing: vec![
-            answer(&vec![missing(ITEM, &["nl"])]),
+            answer(&vec![missing(item(), &["nl"])]),
             answer(&Vec::<MissingSubtitles>::new()),
         ],
         ..Finder::proving(&ctx)
@@ -321,7 +323,7 @@ async fn a_proved_finder_not_saying_what_is_missing_is_ready() {
     let ctx = stack("a_proved_finder_not_saying_what_is_missing_is_ready");
     profiled(&ctx, "nl");
     let finder = Finder {
-        missing: vec![answer(&vec![missing(ITEM, &["nl"])]), unsupported()],
+        missing: vec![answer(&vec![missing(item(), &["nl"])]), unsupported()],
         ..Finder::proving(&ctx)
     };
 
@@ -399,7 +401,7 @@ async fn an_item_without_a_file_on_disk_is_never_picked() {
     profiled(&ctx, "nl");
     for has_file in [None, Some(false)] {
         let finder = Finder {
-            library: found(&[ITEM.id], has_file),
+            library: found(&[7], has_file),
             ..Finder::proving(&ctx)
         };
         let http = finder.faked();
@@ -458,7 +460,7 @@ async fn an_item_missing_only_a_language_outside_the_profile_is_never_picked() {
     let ctx = stack("an_item_missing_only_a_language_outside_the_profile_is_never_picked");
     profiled(&ctx, "nl");
     let finder = Finder {
-        missing: vec![answer(&vec![missing(ITEM, &["fr"])])],
+        missing: vec![answer(&vec![missing(item(), &["fr"])])],
         ..Finder::proving(&ctx)
     };
     let http = finder.faked();
@@ -533,7 +535,7 @@ async fn a_rehearsed_proof_names_the_item_and_fetches_nothing() {
     assert!(report.rehearsed);
     assert!(fetches(&http).is_empty());
     assert_eq!(report.fetched.len(), 1);
-    assert_eq!(report.fetched.first().map(|one| one.item), Some(ITEM));
+    assert_eq!(report.fetched.first().map(|one| &one.item), Some(&item()));
     assert_eq!(outcome(&report, 0), Some(&FetchOutcome::Rehearsed));
     assert_eq!(report.proof.why.as_deref(), Some(NOT_RUN));
 }
@@ -560,18 +562,18 @@ async fn a_fetch_asks_for_each_item_missing_a_wanted_language() {
     profiled(&ctx, "nl");
     let other = SubtitledItem {
         which: Kind::Tv,
-        id: 8,
+        id: CuratorId::integer(8),
         episode: None,
     };
     let outside = SubtitledItem {
         which: Kind::Tv,
-        id: 9,
+        id: CuratorId::integer(9),
         episode: None,
     };
     let finder = Finder {
         missing: vec![answer(&vec![
-            missing(ITEM, &["nl"]),
-            missing(other, &["en", "nl"]),
+            missing(item(), &["nl"]),
+            missing(other.clone(), &["en", "nl"]),
             missing(outside, &["fr"]),
         ])],
         fetch: vec![answer(&placed("nl")), refusing()],
@@ -581,7 +583,7 @@ async fn a_fetch_asks_for_each_item_missing_a_wanted_language() {
 
     let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: None }).await;
 
-    assert_eq!(fetches(&http), [ITEM, other]);
+    assert_eq!(fetches(&http), [item(), other]);
     assert_eq!(report.fetched.len(), 2);
     assert!(matches!(
         outcome(&report, 0),
@@ -594,20 +596,109 @@ async fn a_fetch_asks_for_each_item_missing_a_wanted_language() {
 }
 
 #[tokio::test]
-async fn a_fetch_for_one_item_asks_for_that_item_alone() {
-    let ctx = stack("a_fetch_for_one_item_asks_for_that_item_alone");
+async fn a_fetch_for_one_item_asks_for_it_alone_by_the_integer_its_curator_answered() {
+    let ctx = stack("a_fetch_for_one_item_asks_for_that_item_alone_by_the_integer_its_curator");
     profiled(&ctx, "nl");
     let http = Finder::proving(&ctx).faked();
     let named = SubtitledItem {
-        which: Kind::Tv,
-        id: 42,
-        episode: None,
+        id: CuratorId::from("7"),
+        ..item()
     };
 
     let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(named) }).await;
 
-    assert_eq!(fetches(&http), [named]);
-    assert_eq!(report.fetched.first().map(|one| one.item), Some(named));
+    assert_eq!(fetches(&http), [item()]);
+    assert_eq!(
+        asked_at(&http.requests(), operation("fetch"))
+            .first()
+            .and_then(|asked| asked.pointer("/item/id").cloned()),
+        Some(serde_json::json!(7))
+    );
+    assert_eq!(
+        report
+            .fetched
+            .first()
+            .map(|one| one.item.id.answered_as_integer()),
+        Some(true)
+    );
+}
+
+#[tokio::test]
+async fn a_named_item_no_watched_curator_answers_as_an_integer_is_not_handed_to_an_older_finder() {
+    let ctx = stack("a_fetch_for_an_item_no_watched_curator_answers_as_an_integer");
+    profiled(&ctx, "nl");
+    let http = Finder::proving(&ctx).faked();
+    let named = SubtitledItem {
+        id: CuratorId::from("5f0c3b8e"),
+        ..item()
+    };
+
+    let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(named) }).await;
+
+    assert!(fetches(&http).is_empty());
+    assert_eq!(
+        outcome(&report, 0),
+        Some(&FetchOutcome::Unanswered {
+            why: "the finder speaks subtitles.fetch below minor 3, which takes only an id a \
+                  curator answered as an integer, and no curator it watches answers tv item \
+                  5f0c3b8e as one"
+                .to_owned()
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_named_item_its_curator_answered_as_an_integer_is_fetched_reading_no_library() {
+    let ctx = stack("a_named_item_answered_as_an_integer_is_fetched_reading_no_library");
+    profiled(&ctx, "nl");
+    let http = Finder::proving(&ctx).faked();
+
+    let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(item()) }).await;
+
+    assert_eq!(fetches(&http), [item()]);
+    assert_eq!(library_reads(&http), 0);
+    assert!(matches!(
+        outcome(&report, 0),
+        Some(FetchOutcome::Fetched { .. })
+    ));
+}
+
+#[tokio::test]
+async fn a_named_item_whose_curator_cannot_be_asked_or_read_is_not_handed_to_an_older_finder() {
+    for (tag, stopped) in [
+        ("a_named_item_whose_curator_is_not_running", true),
+        ("a_named_item_whose_curator_library_does_not_answer", false),
+    ] {
+        let mut ctx = stack(tag);
+        profiled(&ctx, "nl");
+        let http = Finder {
+            library: refusing(),
+            ..Finder::proving(&ctx)
+        }
+        .faked();
+        if stopped {
+            ctx.seams.engine = Arc::new(running(&[MOVED]));
+        }
+        let named = SubtitledItem {
+            id: CuratorId::from("7"),
+            ..item()
+        };
+
+        let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(named) }).await;
+
+        assert!(fetches(&http).is_empty(), "{tag}");
+        assert_eq!(library_reads(&http) > 0, !stopped, "{tag}");
+        assert_eq!(
+            outcome(&report, 0),
+            Some(&FetchOutcome::Unanswered {
+                why: "the finder speaks subtitles.fetch below minor 3, which takes only an id a \
+                      curator answered as an integer, and no curator it watches answers tv item \
+                      7 as one"
+                    .to_owned()
+            }),
+            "{tag}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -617,7 +708,7 @@ async fn a_fetch_for_a_kind_no_watched_curator_files_asks_nothing() {
     let http = Finder::proving(&ctx).faked();
     let film = SubtitledItem {
         which: Kind::Movies,
-        id: 3,
+        id: CuratorId::from(3),
         episode: None,
     };
 
@@ -675,7 +766,7 @@ async fn a_fetch_while_another_runs_fetches_nothing_and_a_proved_finder_reads_fe
     let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: None }).await;
 
     assert!(report.fetched.is_empty());
-    assert_eq!(fetches(&http), [ITEM]);
+    assert_eq!(fetches(&http), [item()]);
     assert_eq!(report.state, SubtitlesState::Fetching);
     drop(hold);
     let after = asked(&ctx, &http, SubtitlesAction::Show).await;

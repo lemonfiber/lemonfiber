@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service an act started that a proof owed it did not hold for, left running because it\ncould not be stopped again.",
+  "type": "object",
+  "properties": {
+    "because": {
+      "description": "Why it could not be stopped.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "because"
+  ]
+}

@@ -95,6 +95,10 @@ fn change(value: Option<&str>, applied: bool) -> SettingChange {
         applied,
         agreement: "1a2b3c4d-5e6f7a8b".to_owned(),
         unrestarted: None,
+        proved: Vec::new(),
+        stopped: Vec::new(),
+        unstopped: Vec::new(),
+        unasked: None,
         waiting: Vec::new(),
         starts: Vec::new(),
     }
@@ -555,6 +559,10 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             restarts: Vec::new(),
             starts: vec!["wireguard".to_owned()],
             unrestarted: unrestarted.map(str::to_owned),
+            proved: Vec::new(),
+            stopped: Vec::new(),
+            unstopped: Vec::new(),
+            unasked: None,
         }),
         rehearsed,
         ..listing()
@@ -588,5 +596,105 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             .last()
             .map(String::as_str),
         Some("The value is kept, and what reads it was not restarted: the engine did not answer")
+    );
+}
+
+#[test]
+fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_left_running() {
+    let proof =
+        |came_to: Option<lemonfiber_core::plugin::Verdict>| lemonfiber_core::plugin::Proving {
+            proof: "wireguard-adapter-speaks".to_owned(),
+            establishes: String::new(),
+            of: Some("wireguard-adapter".to_owned()),
+            asks: String::new(),
+            why: String::new(),
+            came_to,
+        };
+    let entered =
+        |stopped: Vec<String>, unstopped: Vec<lemonfiber_core::model::Unstopped>| SettingsReport {
+            entered: Some(lemonfiber_core::model::SecretEntered {
+                secret: "wireguard:private-key".to_owned(),
+                whose: Owner::Namespace {
+                    namespace: "wireguard".to_owned(),
+                },
+                held: true,
+                restarts: Vec::new(),
+                starts: vec!["wireguard-adapter".to_owned()],
+                unrestarted: None,
+                proved: vec![proof(Some(lemonfiber_core::plugin::Verdict::Failed {
+                    faults: vec!["it answered 503".to_owned()],
+                }))],
+                stopped,
+                unstopped,
+                unasked: None,
+            }),
+            ..listing()
+        };
+    let said = |report: &SettingsReport| super::settings(report).text();
+    let stopped = said(&entered(vec!["wireguard-adapter".to_owned()], Vec::new()));
+    assert!(
+        stopped.contains("  proved       wireguard-adapter-speaks — did not hold: it answered 503"),
+        "{stopped}"
+    );
+    assert!(
+        stopped.contains(
+            "Stopped again, because a proof owed did not hold, its proofs still owed: \
+             wireguard-adapter"
+        ),
+        "{stopped}"
+    );
+    let running = said(&entered(
+        Vec::new(),
+        vec![lemonfiber_core::model::Unstopped {
+            service: "wireguard-adapter".to_owned(),
+            because: "docker was not found".to_owned(),
+        }],
+    ));
+    assert!(
+        running.contains(
+            "wireguard-adapter is still running: a proof owed it did not hold, and it could not \
+             be stopped again: docker was not found"
+        ),
+        "{running}"
+    );
+}
+
+#[test]
+fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
+    let report = SettingsReport {
+        entered: Some(lemonfiber_core::model::SecretEntered {
+            secret: "wireguard:private-key".to_owned(),
+            whose: Owner::Namespace {
+                namespace: "wireguard".to_owned(),
+            },
+            held: true,
+            restarts: Vec::new(),
+            starts: vec!["wireguard-adapter".to_owned()],
+            unrestarted: None,
+            proved: vec![lemonfiber_core::plugin::Proving {
+                proof: "wireguard-adapter-speaks".to_owned(),
+                establishes: String::new(),
+                of: Some("wireguard-adapter".to_owned()),
+                asks: String::new(),
+                why: String::new(),
+                came_to: None,
+            }],
+            stopped: Vec::new(),
+            unstopped: Vec::new(),
+            unasked: Some("this machine has no stack directory to ask them in".to_owned()),
+        }),
+        ..listing()
+    };
+    let said = super::settings(&report).text();
+    assert!(
+        said.contains(
+            "What the proofs owed what it started came to is not settled: this machine has no \
+             stack directory to ask them in"
+        ),
+        "{said}"
+    );
+    assert!(
+        said.contains("  proved       wireguard-adapter-speaks — not asked"),
+        "{said}"
     );
 }

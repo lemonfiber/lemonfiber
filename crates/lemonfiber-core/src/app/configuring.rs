@@ -127,12 +127,7 @@ async fn settings(
         None => (held, false, None, None),
     };
     let consumers = match (change, &review) {
-        (Some(change), Some(review))
-            if review.writes()
-                && crate::config::PROVIDER_LOGIN_KEYS.contains(&change.key.as_str()) =>
-        {
-            handed_on(ctx).await
-        }
+        (Some(change), Some(review)) if review.writes() => handed_on(ctx, &change.key).await,
         _ => Vec::new(),
     };
     // Read once for the whole listing rather than per row: it is one file, and a
@@ -197,19 +192,33 @@ async fn settings(
     })
 }
 
-/// The Usenet login, just replaced, handed to every Usenet client, with lemonfiber's own
-/// provider check, which reads what it records, beside them.
-async fn handed_on(ctx: &Ctx) -> Vec<crate::credential::Propagation> {
+/// What a change to `key` that landed replaced, handed to everything that takes it over
+/// its contract, with lemonfiber's own check that reads what it records beside them: the
+/// Usenet login to every Usenet client, and the operator's indexer to the indexer search.
+/// Nothing where `key` is part of neither.
+async fn handed_on(ctx: &Ctx, key: &str) -> Vec<crate::credential::Propagation> {
+    let usenet = crate::config::PROVIDER_LOGIN_KEYS.contains(&key);
+    if !usenet && !crate::config::INDEXER_KEYS.contains(&key) {
+        return Vec::new();
+    }
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         return Vec::new();
     };
     let project = super::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let fillers = super::targets::host_fillers(ctx, &manifest, project.as_deref());
-    let mut consumers = providing::propagated(ctx, &fillers).await;
-    if !consumers.is_empty() {
-        consumers.extend(crate::credential::read_by_lemonfiber(
+    let (mut consumers, read_by) = if usenet {
+        (
+            providing::propagated(ctx, &fillers).await,
             crate::config::PROVIDER_PASS_KEY,
-        ));
+        )
+    } else {
+        (
+            crate::seed::run::sourcing::operators::propagated(ctx, &fillers).await,
+            crate::config::INDEXER_APIKEY_KEY,
+        )
+    };
+    if !consumers.is_empty() {
+        consumers.extend(crate::credential::read_by_lemonfiber(read_by));
     }
     consumers
 }

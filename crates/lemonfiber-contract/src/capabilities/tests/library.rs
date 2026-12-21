@@ -5,13 +5,18 @@
 use lemonfiber_fixtures::upstream::library::FINGERPRINT;
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
-    AddPlan, Carried, Carrying, Catalogue, CatalogueEntry, Category, Credential, DownloadClient,
-    Fulfilling, Importing, Maintenance, MusicQuality, Pipeline, Protocol, QualityReleases, Queues,
-    Record, RootFolder, TitleRequest,
+    AddPlan, Carried, Carrying, Catalogue, CatalogueEntry, Category, Credential, CuratorId,
+    DownloadClient, Fulfilling, Importing, Maintenance, MusicQuality, Pipeline, Protocol,
+    QualityReleases, Queues, Record, RootFolder, TitleRequest,
 };
 use lemonfiber_ports::Client;
 
 use super::{crosses_alike, curate};
+
+/// The curator's id `number` names.
+fn id(number: i64) -> CuratorId {
+    CuratorId::from(number)
+}
 
 /// The download client the script tells the curator about.
 fn fetcher() -> DownloadClient {
@@ -61,7 +66,7 @@ where
         title: "The Matrix".to_owned(),
         year: Some(1999),
         reference: 603,
-        held_as: Some(7),
+        held_as: Some(id(7)),
     };
     let plan = AddPlan {
         root_folder: "/films".to_owned(),
@@ -114,18 +119,24 @@ where
         format!("{:?}", curator.apply_music_format(Format::Lossless).await),
         format!("{:?}", curator.library(TitleKind::Movies).await),
         format!("{:?}", curator.find_items(TitleKind::Tv, "office").await),
-        format!("{:?}", curator.item_history(TitleKind::Tv, 12).await),
-        format!("{:?}", curator.item_queue(TitleKind::Movies, 13).await),
-        format!("{:?}", curator.item_parts(TitleKind::Tv, 14, Some(2)).await),
-        format!("{:?}", curator.item_parts(TitleKind::Tv, 14, None).await),
+        format!("{:?}", curator.item_history(TitleKind::Tv, &id(12)).await),
+        format!("{:?}", curator.item_queue(TitleKind::Movies, &id(13)).await),
+        format!(
+            "{:?}",
+            curator.item_parts(TitleKind::Tv, &id(14), Some(2)).await
+        ),
+        format!(
+            "{:?}",
+            curator.item_parts(TitleKind::Tv, &id(14), None).await
+        ),
         format!("{:?}", curator.stuck_items(TitleKind::Movies).await),
         format!("{:?}", curator.catalogued(Kind::Tv, 73244).await),
         format!("{:?}", curator.catalogued(Kind::Movies, 0).await),
         format!("{:?}", curator.titles(TitleKind::Tv).await),
-        format!("{:?}", curator.held_title(Kind::Movies, 3).await),
+        format!("{:?}", curator.held_title(Kind::Movies, &id(3)).await),
         format!("{:?}", curator.request(Kind::Tv, &request).await),
-        format!("{:?}", curator.search(TitleKind::Tv, 9).await),
-        format!("{:?}", curator.remove(Kind::Movies, 0).await),
+        format!("{:?}", curator.search(TitleKind::Tv, &id(9)).await),
+        format!("{:?}", curator.remove(Kind::Movies, &id(0)).await),
         format!("{:?}", curator.downloading(TitleKind::Tv).await),
         format!("{:?}", curator.stuck_items(TitleKind::Tv).await),
     ]
@@ -138,28 +149,43 @@ where
 /// them, each answer written down.
 async fn albums_and_books<C: QualityReleases + Pipeline + Fulfilling>(curator: &C) -> Vec<String> {
     vec![
-        format!("{:?}", curator.unqueue(TitleKind::Tv, 41, true).await),
-        format!("{:?}", curator.unqueue(TitleKind::Movies, 0, false).await),
-        format!("{:?}", curator.grab(TitleKind::Tv, 9, FINGERPRINT).await),
+        format!("{:?}", curator.unqueue(TitleKind::Tv, &id(41), true).await),
         format!(
             "{:?}",
-            curator.grab(TitleKind::Movies, 7, "elsewhere").await
+            curator.unqueue(TitleKind::Movies, &id(0), false).await
+        ),
+        format!(
+            "{:?}",
+            curator.grab(TitleKind::Tv, &id(9), FINGERPRINT).await
+        ),
+        format!(
+            "{:?}",
+            curator.grab(TitleKind::Movies, &id(7), "elsewhere").await
         ),
         format!("{:?}", curator.probe_releases(TitleKind::Music).await),
         format!("{:?}", curator.probe_releases(TitleKind::Books).await),
         format!("{:?}", curator.library(TitleKind::Music).await),
         format!("{:?}", curator.find_items(TitleKind::Books, "dune").await),
-        format!("{:?}", curator.item_history(TitleKind::Music, 21).await),
-        format!("{:?}", curator.item_queue(TitleKind::Books, 22).await),
-        format!("{:?}", curator.item_parts(TitleKind::Music, 21, None).await),
-        format!("{:?}", curator.stuck_items(TitleKind::Books).await),
-        format!("{:?}", curator.titles(TitleKind::Music).await),
-        format!("{:?}", curator.search(TitleKind::Books, 22).await),
-        format!("{:?}", curator.downloading(TitleKind::Music).await),
-        format!("{:?}", curator.unqueue(TitleKind::Books, 42, true).await),
         format!(
             "{:?}",
-            curator.grab(TitleKind::Music, 21, FINGERPRINT).await
+            curator.item_history(TitleKind::Music, &id(21)).await
+        ),
+        format!("{:?}", curator.item_queue(TitleKind::Books, &id(22)).await),
+        format!(
+            "{:?}",
+            curator.item_parts(TitleKind::Music, &id(21), None).await
+        ),
+        format!("{:?}", curator.stuck_items(TitleKind::Books).await),
+        format!("{:?}", curator.titles(TitleKind::Music).await),
+        format!("{:?}", curator.search(TitleKind::Books, &id(22)).await),
+        format!("{:?}", curator.downloading(TitleKind::Music).await),
+        format!(
+            "{:?}",
+            curator.unqueue(TitleKind::Books, &id(42), true).await
+        ),
+        format!(
+            "{:?}",
+            curator.grab(TitleKind::Music, &id(21), FINGERPRINT).await
         ),
     ]
 }
@@ -230,7 +256,9 @@ fn the_client_the_cases_register_answers_a_curators_tests_and_files_under_each_c
                     && said.path == "/api"
                     && said.query == Some(("mode".to_owned(), mode.to_owned()))
             })
-            .and_then(|said| serde_json::from_str::<serde_json::Value>(said.body.as_deref()?).ok())
+            .and_then(|said| {
+                serde_json::from_str::<serde_json::Value>(said.body.as_ref()?.written()).ok()
+            })
     };
     let categories: Vec<String> = said("get_config")
         .and_then(|config| config.pointer("/config/categories")?.as_array().cloned())

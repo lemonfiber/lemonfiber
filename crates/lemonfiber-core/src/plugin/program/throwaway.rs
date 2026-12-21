@@ -7,10 +7,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use lemonfiber_manifest::container::RecordedWith;
 use lemonfiber_platform::fs;
+use lemonfiber_plugin::standing_in::beneath;
 
 use crate::ports::random::Random;
 use crate::project::entry::CONFIGURATION_TREE;
-use walked::{linkless, read, unkind, unread, Reached, STARTING};
+use walked::{linkless, read, unkind, unread, Reached, RECORDED, STARTING};
 
 mod walked;
 
@@ -94,6 +95,7 @@ pub(crate) struct Throwaway {
     root: PathBuf,
     copy: PathBuf,
     minted: BTreeMap<String, String>,
+    weight: (usize, u64),
 }
 
 impl Throwaway {
@@ -168,6 +170,10 @@ impl Throwaway {
             })
             .collect::<Result<Vec<_>, String>>()?;
         let minted = minting.into_inner();
+        let weight = (
+            files.len(),
+            files.iter().map(|(_, bytes)| bytes.len() as u64).sum(),
+        );
         swept(temp, std::time::SystemTime::now());
         let root = temp.join(format!(
             "{NAMED}{}-{}",
@@ -180,6 +186,7 @@ impl Throwaway {
                     copy: root.join(CONFIGURATION_TREE),
                     root: root.clone(),
                     minted,
+                    weight,
                 };
                 let filled = fs::set_mode_at(&made.root, fs::OWNER_DIRECTORY)
                     .and_then(|()| made.filled(&files));
@@ -275,11 +282,66 @@ impl Throwaway {
             Ok(kind) if !kind.is_file() => return Err(unkind(&named)),
             Ok(_) => {}
         }
-        let bytes = read(&at, &self.copy, &named, MOST_BYTES)?;
+        let bytes = read(&at, &self.copy, &named, MOST_BYTES, &STARTING)?;
         if bytes.len() as u64 > MOST_BYTES {
             return Err(format!("{named} passes {MOST_BYTES} bytes"));
         }
         Ok(Some(bytes))
+    }
+
+    /// Each of `files`, read from its path beneath the plugin's source at `root`, written as
+    /// it is at the path it is laid at beneath the copy; refused where a starting file
+    /// already lies there, where a file is not there, is reached through a link or is not a
+    /// plain file, or where they and the starting files pass the starting files' bounds.
+    pub(crate) fn recorded(
+        &self,
+        root: &Path,
+        files: &BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        let (mut counted, mut weight) = self.weight;
+        let mut read_in = Vec::new();
+        for (path, file) in files {
+            if !beneath(path) || !beneath(file) {
+                return Err(format!(
+                    "{file} laid at {path} is not a file beneath the plugin's source laid at a \
+                     path beneath the configuration directory"
+                ));
+            }
+            if std::fs::symlink_metadata(self.copy.join(path)).is_ok() {
+                return Err(format!(
+                    "{path} is a starting file already, and a recorded file is laid only where \
+                     none lies"
+                ));
+            }
+            let at = root.join(file);
+            let absent = format!("{file} is not there, so nothing is laid at {path}");
+            if linkless(root, at.parent().unwrap_or(root), &RECORDED)? == Reached::Absent {
+                return Err(absent);
+            }
+            match std::fs::symlink_metadata(&at) {
+                Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Err(absent),
+                Err(why) => return Err((RECORDED.unread)(&at, &why)),
+                Ok(kind) if !kind.is_file() => return Err((RECORDED.unkind)(file)),
+                Ok(_) => {}
+            }
+            let bytes = read(
+                &at,
+                root,
+                file,
+                MOST_BYTES.saturating_sub(weight),
+                &RECORDED,
+            )?;
+            counted = counted.saturating_add(1);
+            weight = weight.saturating_add(bytes.len() as u64);
+            if counted > MOST_FILES || weight > MOST_BYTES {
+                return Err(format!(
+                    "the recorded files and the starting files pass {MOST_FILES} files or \
+                     {MOST_BYTES} bytes"
+                ));
+            }
+            read_in.push((path.clone(), bytes));
+        }
+        self.laid(&read_in)
     }
 
     /// Each of `files` written at its path beneath the copy as it is, in place of any file

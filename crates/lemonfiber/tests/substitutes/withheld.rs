@@ -133,3 +133,64 @@ fn every_container_log_the_workflow_prints_is_printed_through_the_filter() {
         assert!(line.contains(FILTERED), "printed unfiltered: {line}");
     }
 }
+
+/// A `WireGuard` private key minted for nothing but this test.
+const KEY: &str = "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=";
+
+/// Each line a container may print a secret in, with what the workflow prints for it.
+fn container_lines() -> Vec<(String, String)> {
+    let abbreviated = format!(
+        "{}...{}",
+        KEY.get(..3).unwrap_or_default(),
+        KEY.get(KEY.len() - 3..).unwrap_or_default()
+    );
+    [
+        (format!("WG_PRIVATE_KEY={KEY}"), "WG_PRIVATE_KEY=<withheld>"),
+        (
+            format!("|       ├── Private key: {abbreviated}"),
+            "|       ├── Private key: <withheld>",
+        ),
+        (format!("token: \"{KEY}\""), "token: \"<withheld>"),
+        (format!("peer {KEY} allowed"), "peer <withheld> allowed"),
+        ("password=hunter2/x+y".to_owned(), "password=<withheld>"),
+    ]
+    .into_iter()
+    .map(|(line, printed)| (line, printed.to_owned()))
+    .collect()
+}
+
+/// What the workflow's filter prints for `lines`, run as the workflow runs it.
+fn filtered(lines: &str) -> Result<String, String> {
+    let written = std::fs::read_to_string(crate::root().join(crate::WORKFLOW))
+        .map_err(|why| why.to_string())?;
+    let expression = written
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("WITHHELD: '"))
+        .and_then(|rest| rest.strip_suffix('\''))
+        .ok_or("the workflow declares no filter")?;
+    let mut perl = std::process::Command::new("perl")
+        .args(["-pe", expression])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|why| why.to_string())?;
+    if let Some(mut stdin) = perl.stdin.take() {
+        std::io::Write::write_all(&mut stdin, lines.as_bytes()).map_err(|why| why.to_string())?;
+    }
+    let output = perl.wait_with_output().map_err(|why| why.to_string())?;
+    String::from_utf8(output.stdout).map_err(|why| why.to_string())
+}
+
+#[test]
+fn a_secret_a_container_prints_is_withheld_whole_with_none_of_its_characters_left() {
+    let lines = container_lines();
+    let printed = filtered(&lines.iter().fold(String::new(), |mut all, (line, _)| {
+        all.push_str(line);
+        all.push('\n');
+        all
+    }));
+    assert!(printed.is_ok(), "{printed:?}");
+    let printed = printed.unwrap_or_default();
+    let expected: Vec<&str> = lines.iter().map(|(_, printed)| printed.as_str()).collect();
+    assert_eq!(printed.lines().collect::<Vec<_>>(), expected);
+}

@@ -1,5 +1,6 @@
 //! Registering each indexer source with the indexer search, so the curators search the
-//! Torznab API it serves as they search every other indexer.
+//! Torznab API it serves as they search every other indexer, the operator's own indexer
+//! beside them, and taking back out each one the core registered and no longer offers.
 //!
 //! Each filler of `indexer.source` is asked its Torznab API, and handed to the filler of
 //! `indexer.search` through `add_indexer` under a tag the core owns and a name built from
@@ -13,12 +14,13 @@
 //! source unregistered and says so; a source that does not answer leaves what the indexer
 //! search holds as it is.
 //!
-//! The core keeps, per source per indexer search, a fingerprint of the key it last handed
-//! on, keyed under the secret store's own key, and never the key itself nor reads back
-//! the one the indexer search holds. Where it keeps none, or the source's key no longer
-//! matches it, an indexer search declaring the minor that takes `rekey` is asked to
-//! write the key over its own; one declaring an earlier minor is said to perhaps still
-//! hold the earlier key. A rehearsal keeps no fingerprint.
+//! The core keeps, per indexer it registered per indexer search, a fingerprint of the key
+//! it last handed on, keyed under the secret store's own key, and never the key itself nor
+//! reads back the one the indexer search holds. Where it keeps none, or the key no longer
+//! matches it, an indexer search declaring the minor that takes `rekey` is asked to write
+//! the key over its own; one declaring an earlier minor is said to perhaps still hold the
+//! earlier key. A rehearsal keeps no fingerprint. The fingerprints are also how the core
+//! knows which indexers it registered, so it asks to take back out only those.
 
 use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
 
@@ -27,11 +29,15 @@ use crate::app::needing::Needed;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{
-    AddsIndexers as _, Failure, IndexerAdded, Sourcing as _, TorznabApi, TorznabIndexer,
-    REKEYED_FROM,
+    AddsIndexers as _, Failure, IndexerAdded, IndexerProtocol, Sourcing as _, TorznabApi,
+    TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM,
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};
+
+mod caps;
+pub(crate) mod operators;
+mod removing;
 
 /// Registering a source, which the indexer search's contract gained after its first minor.
 const ADDING: Needed = Needed {
@@ -61,27 +67,22 @@ pub(super) async fn seed_sources(
     let Some((indexer, _)) = fillers.filling(search::CAPABILITY) else {
         return Vec::new();
     };
-    let sources: Vec<Source<'_>> = fillers
-        .services()
-        .filter(|one| one.contracted(source::CAPABILITY, source::MAJOR))
-        .map(|speaking| {
-            let serving = fillers.fronted_by(speaking).unwrap_or(speaking);
-            Source {
-                serving,
-                speaking,
-                registered_as: registered_as(serving),
-            }
-        })
+    let operators = operators::configured(ctx);
+    let sources = sources(fillers);
+    let claims: Vec<(&str, &str)> = sources
+        .iter()
+        .map(|one| (one.registered_as.as_str(), one.serving.id.as_str()))
+        .chain(operators.named().map(|name| (name, operators::YOURS)))
         .collect();
     let mut wirings = Vec::new();
     for (at, one) in sources.iter().enumerate() {
-        let alike: Vec<&str> = sources
+        let alike: Vec<&str> = claims
             .iter()
             .enumerate()
-            .filter(|(other, them)| {
-                *other != at && them.registered_as.eq_ignore_ascii_case(&one.registered_as)
+            .filter(|(other, (name, _))| {
+                *other != at && name.eq_ignore_ascii_case(&one.registered_as)
             })
-            .map(|(_, them)| them.serving.id.as_str())
+            .map(|(_, (_, claimed_by))| *claimed_by)
             .collect();
         let state = if alike.is_empty() {
             registered(ctx, fillers, one, (indexer, &mut *baseline)).await
@@ -101,7 +102,40 @@ pub(super) async fn seed_sources(
             state,
         ));
     }
+    let names: Vec<&str> = sources
+        .iter()
+        .map(|one| one.registered_as.as_str())
+        .collect();
+    wirings.extend(
+        operators::seeded(ctx, fillers, (indexer, &mut *baseline), &operators, &names).await,
+    );
+    let offered: Vec<&str> = claims.iter().map(|(name, _)| *name).collect();
+    wirings.extend(removing::taken_back(ctx, fillers, (indexer, baseline), &offered).await);
     wirings
+}
+
+/// Every indexer source among `fillers`, whether or not it answers.
+fn sources(fillers: &Fillers) -> Vec<Source<'_>> {
+    fillers
+        .services()
+        .filter(|one| one.contracted(source::CAPABILITY, source::MAJOR))
+        .map(|speaking| {
+            let serving = fillers.fronted_by(speaking).unwrap_or(speaking);
+            Source {
+                serving,
+                speaking,
+                registered_as: registered_as(serving),
+            }
+        })
+        .collect()
+}
+
+/// The name the core registers each indexer source among `fillers` under.
+fn registered_names(fillers: &Fillers) -> Vec<String> {
+    sources(fillers)
+        .into_iter()
+        .map(|one| one.registered_as)
+        .collect()
 }
 
 /// The name the core registers the source `serving` under: the bringing plugin's id and
@@ -126,17 +160,10 @@ async fn registered(
         registered_as,
     } = one;
     let named = &serving.name;
-    let searching = fillers.fronting(indexer).unwrap_or(indexer);
-    let declared = searching.declares(ADDING.capability, ADDING.major);
-    if !ADDING.reached_at(declared) {
-        return State::Unmatched {
-            reason: format!(
-                "{} does not declare {}, so {named} is not registered with it",
-                indexer.name,
-                ADDING.named()
-            ),
-        };
-    }
+    let declared = match adding(fillers, indexer, named) {
+        Ok(declared) => declared,
+        Err(state) => return state,
+    };
     let Spoken::Over(asked) = spoken(ctx, speaking, source::CAPABILITY, source::MAJOR).await else {
         return unasked(named, source::CAPABILITY);
     };
@@ -147,6 +174,67 @@ async fn registered(
     if let Err(reason) = at_its_own_address(named, serving.address.as_ref(), &api) {
         return State::Unmatched { reason };
     }
+    let handing = Handing {
+        named,
+        registered_as,
+        api,
+        protocol: IndexerProtocol::Torrent,
+    };
+    handed(ctx, fillers, &handing, (indexer, declared, baseline)).await
+}
+
+/// One indexer handed to the indexer search: the name it is said by, the name the core
+/// registers it under, the API it is reached at with its key, and its protocol.
+struct Handing<'a> {
+    named: &'a str,
+    registered_as: &'a str,
+    api: TorznabApi,
+    protocol: IndexerProtocol,
+}
+
+/// The minor of `indexer.search@1` `indexer` declares, where it declares one that answers
+/// `add_indexer`, or what handing it `named` comes to where it declares none.
+fn adding(fillers: &Fillers, indexer: &Filler, named: &str) -> Result<Option<u32>, State> {
+    let searching = fillers.fronting(indexer).unwrap_or(indexer);
+    let declared = searching.declares(ADDING.capability, ADDING.major);
+    if ADDING.reached_at(declared) {
+        Ok(declared)
+    } else {
+        Err(State::Unmatched {
+            reason: format!(
+                "{} does not declare {}, so {named} is not registered with it",
+                indexer.name,
+                ADDING.named()
+            ),
+        })
+    }
+}
+
+/// What handing `handing` to `indexer`, declaring `declared`, came to.
+async fn handed(
+    ctx: &Ctx,
+    fillers: &Fillers,
+    handing: &Handing<'_>,
+    (indexer, declared, baseline): (&Filler, Option<u32>, &mut Baseline),
+) -> State {
+    let Handing {
+        named,
+        registered_as,
+        api,
+        protocol,
+    } = handing;
+    if *protocol == IndexerProtocol::Usenet
+        && declared.is_none_or(|minor| minor < PROTOCOL_AND_REMOVAL_FROM)
+    {
+        return State::Unmatched {
+            reason: format!(
+                "{} declares no minor that holds a Usenet indexer, so {named} is not handed to \
+                 it; update the {} plugin, then run lemonfiber seed",
+                indexer.name, indexer.name
+            ),
+        };
+    }
+    let searching = fillers.fronting(indexer).unwrap_or(indexer);
     let Spoken::Over(adding) = spoken(ctx, searching, search::CAPABILITY, search::MAJOR).await
     else {
         return unasked(&indexer.name, search::CAPABILITY);
@@ -154,17 +242,18 @@ async fn registered(
     let keyed = Keyed::of(
         ctx,
         baseline.expected(&indexer.id, &field(registered_as)),
-        &api,
+        &api.api_key,
     );
     let rekeys = declared.is_some_and(|minor| minor >= REKEYED_FROM);
     let given = TorznabIndexer {
         dry_run: ctx.dry_run,
-        name: registered_as.clone(),
-        url: api.url,
-        api_key: api.api_key,
-        categories: api.categories,
+        name: (*registered_as).to_owned(),
+        url: api.url.clone(),
+        api_key: api.api_key.clone(),
+        categories: api.categories.clone(),
         tag: SOURCE_TAG.to_owned(),
         rekey: rekeys && keyed.moved(),
+        protocol: *protocol,
     };
     let added = search::Adapter(adding).add_indexer(&given).await;
     let taken = matches!(
@@ -189,7 +278,7 @@ async fn registered(
             if ctx.dry_run {
                 State::WouldWire {
                     yours: None,
-                    ours: Some(given.url),
+                    ours: Some(crate::error::withheld::without_credentials(&given.url)),
                 }
             } else {
                 State::Wired
@@ -246,29 +335,30 @@ pub(super) fn at_its_own_address(
     }
 }
 
-/// The field the fingerprint of the key of the source registered as `registered_as` is
+/// The field the fingerprint of the key of the indexer registered as `registered_as` is
 /// kept under.
 fn field(registered_as: &str) -> String {
     format!("{SOURCE_KEY}{registered_as}")
 }
 
-/// The fingerprint kept for a source's key, and the one the key it answers now has.
+/// The fingerprint kept for an indexer's key, and the one the key it is handed with now
+/// has.
 struct Keyed {
     kept: Option<String>,
     now: Option<String>,
 }
 
 impl Keyed {
-    /// `kept` beside the fingerprint of the key `api` answers, keyed under the secret
-    /// store's own key, made where the store holds none yet and this run is not a
-    /// rehearsal, or none where there is no store.
-    fn of(ctx: &Ctx, kept: Option<&str>, api: &TorznabApi) -> Self {
+    /// `kept` beside the fingerprint of `key`, keyed under the secret store's own key,
+    /// made where the store holds none yet and this run is not a rehearsal, or none where
+    /// there is no store.
+    fn of(ctx: &Ctx, kept: Option<&str>, key: &str) -> Self {
         let now = if ctx.dry_run {
-            crate::settings::Stores::of(ctx).secrets.keyed(&api.api_key)
+            crate::settings::Stores::of(ctx).secrets.keyed(key)
         } else {
             crate::settings::secrets_at(ctx)
                 .and_then(|at| crate::settings::keyed_at(&at, ctx.seams.random.as_ref()).ok())
-                .and_then(|secrets| secrets.keyed(&api.api_key))
+                .and_then(|secrets| secrets.keyed(key))
         };
         Self {
             kept: kept.map(ToOwned::to_owned),

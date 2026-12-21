@@ -1,8 +1,8 @@
 use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    AppKeys, Catalogued, Clearing, CustomFormats, Deletion, IdentitySource, MediaServer, Profiled,
-    Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
+    AppKeys, Catalogued, Clearing, CuratorId, CustomFormats, Deletion, IdentitySource, MediaServer,
+    Profiled, Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
     TargetFiling, Watched,
 };
 
@@ -101,16 +101,23 @@ async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_d
 async fn the_upstream_holds_no_file_and_deletes_each_it_is_named_writing_down_the_ask() {
     let upstream = Upstream::default();
     assert!(upstream
-        .files(Kind::Movies, 7)
+        .files(Kind::Movies, &CuratorId::from(7))
         .await
         .is_ok_and(|files| files.is_empty()));
     assert!(upstream
-        .delete_files(Kind::Tv, 9, &[70, 71])
+        .delete_files(
+            Kind::Tv,
+            &CuratorId::from(9),
+            &[CuratorId::from(70), CuratorId::from(71)],
+        )
         .await
         .is_ok_and(|deleted| deleted
             .iter()
-            .map(|file| (file.id, file.came_to))
-            .eq([(70, Deletion::Deleted), (71, Deletion::Deleted)])));
+            .map(|file| (file.id.clone(), file.came_to))
+            .eq([
+                (CuratorId::from(70), Deletion::Deleted),
+                (CuratorId::from(71), Deletion::Deleted)
+            ])));
     assert_eq!(upstream.operations(), ["files", "delete"]);
 }
 
@@ -150,12 +157,12 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
     let upstream = Upstream::default();
     let tv = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let films = SubtitledItem {
         which: Kind::Movies,
-        id: 7,
+        id: lemonfiber_ports::service::CuratorId::from(7),
         episode: None,
     };
 
@@ -165,9 +172,9 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
         })
         .await;
     let providers = upstream.providers().await.unwrap_or_default();
-    let placed = upstream.placed(tv).await.unwrap_or_default();
+    let placed = upstream.placed(tv.clone()).await.unwrap_or_default();
     let flagged = placed.first().map(|placement| SubtitleFlag {
-        item: tv,
+        item: tv.clone(),
         placement: placement.clone(),
     });
 
@@ -186,7 +193,7 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
         .await
         .is_ok());
     assert!(upstream
-        .fetch(tv)
+        .fetch(tv.clone())
         .await
         .is_ok_and(|fetched| fetched.placed == placed && fetched.unfound.len() == 1));
     assert!(upstream
@@ -194,7 +201,7 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
         .await
         .is_ok_and(|missing| missing.iter().all(|one| one.item == films)));
     assert!(upstream
-        .placed(films)
+        .placed(films.clone())
         .await
         .is_ok_and(|placed| placed.is_empty()));
     if let Some(flag) = flagged {
@@ -203,7 +210,7 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
             Ok(SubtitleFlagged::Replaced { placement }) if placement.provider == subtitles::FREE_PROVIDER
         ));
     }
-    assert!(upstream.forget(films).await.is_ok());
+    assert!(upstream.forget(films.clone()).await.is_ok());
     assert_eq!(
         upstream.operations(),
         ["languages", "use_providers", "fetch", "flag", "forget"]
@@ -221,11 +228,11 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
 
     let item = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let flag = SubtitleFlag {
-        item,
+        item: item.clone(),
         placement: SubtitlePlacement {
             language: "en".to_owned(),
             provider: subtitles::FREE_PROVIDER.to_owned(),
@@ -252,7 +259,7 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         .await
         .is_ok());
     assert!(WatchingNothing
-        .fetch(item)
+        .fetch(item.clone())
         .await
         .is_ok_and(|fetched| fetched.placed.is_empty() && fetched.unfound.is_empty()));
     assert!(WatchingNothing
@@ -260,7 +267,7 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         .await
         .is_ok_and(|missing| missing.is_empty()));
     assert!(WatchingNothing
-        .placed(item)
+        .placed(item.clone())
         .await
         .is_ok_and(|placed| placed.is_empty()));
     assert!(matches!(

@@ -5,7 +5,7 @@
 use crate::app::Ctx;
 use crate::journal::{Change, Kind};
 use crate::model::{Act, ActOutcome, ActTaken, Healed};
-use crate::ports::service::Failure;
+use crate::ports::service::{CuratorId, Failure};
 
 use super::gathering::{Curator, Gathered};
 use super::judging::Found;
@@ -30,11 +30,11 @@ pub(super) async fn acted(ctx: &Ctx, gathered: &Gathered, found: &Found) -> Heal
         .and_then(|(entry, curator)| curator.titles.get(&entry.title_id))
         .cloned();
     let acts = match (curator, found.entry.as_ref()) {
-        (Some(curator), Some(entry)) => match (&curator.held_back, entry.queued) {
+        (Some(curator), Some(entry)) => match (&curator.held_back, entry.queued.as_ref()) {
             (Some(why), _) => refused_all(why),
             (None, None) => refused_all("its curator names no queue entry for it"),
             (None, Some(_)) if ctx.dry_run => would(),
-            (None, Some(queued)) => dropped(ctx, curator, entry.title_id, queued).await,
+            (None, Some(queued)) => dropped(ctx, curator, &entry.title_id, queued).await,
         },
         (Some(_) | None, _) => refused_all(NO_CURATOR),
     };
@@ -137,7 +137,12 @@ fn taken(act: Act, refused: Option<&Failure>) -> ActTaken {
 ///
 /// A curator that cannot drop a download is asked to search again alone, and the drop is
 /// said to have fallen back to that search, not done.
-async fn dropped(ctx: &Ctx, curator: &Curator, title: i64, queued: i64) -> Vec<ActTaken> {
+async fn dropped(
+    ctx: &Ctx,
+    curator: &Curator,
+    title: &CuratorId,
+    queued: &CuratorId,
+) -> Vec<ActTaken> {
     let dropping = curator.asked.unqueue(curator.kind, queued, true).await;
     let mut acts = match &dropping {
         Ok(release) => {
@@ -162,14 +167,14 @@ async fn dropped(ctx: &Ctx, curator: &Curator, title: i64, queued: i64) -> Vec<A
 
 /// Journal the drop of `release` from `curator`, best effort as every act at the watch's
 /// pace is.
-fn journalled(ctx: &Ctx, curator: &Curator, title: i64, release: &str) {
+fn journalled(ctx: &Ctx, curator: &Curator, title: &CuratorId, release: &str) {
     let change = Change {
         at: ctx.stamp(),
         operation: OPERATION.to_owned(),
         target: curator.id.clone(),
         kind: Kind::Unqueued {
             kind: curator.kind,
-            title,
+            title: title.clone(),
             release: release.to_owned(),
         },
     };

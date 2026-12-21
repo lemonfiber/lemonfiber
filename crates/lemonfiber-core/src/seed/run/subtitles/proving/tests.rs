@@ -8,19 +8,12 @@ use super::super::testing::{items, stack, television_at};
 use crate::app::{Ctx, SubtitlesAction};
 use crate::instant::Instant;
 use crate::model::ProofState;
-use crate::ports::media::Kind;
 use crate::ports::service::{
-    ChosenProviders, MissingSubtitles, SubtitleProvider, SubtitleProviderState, SubtitledItem,
+    ChosenProviders, MissingSubtitles, SubtitleProvider, SubtitleProviderState,
 };
 use crate::test_support::adapted::{answered as answer, refusing, taken};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{chosen, operation, watching_at};
-
-const ITEM: SubtitledItem = SubtitledItem {
-    which: Kind::Tv,
-    id: 7,
-    episode: None,
-};
 
 fn refused() -> SubtitleProviderState {
     SubtitleProviderState::Refused {
@@ -70,7 +63,7 @@ fn finder(ctx: &Ctx, providers: Vec<Answer>, uses: Vec<Answer>) -> Arc<Fake> {
             operation("missing"),
             vec![answer(&Vec::<MissingSubtitles>::new())],
         ),
-        (curating(TELEVISION, "library"), vec![items(&[ITEM.id])]),
+        (curating(TELEVISION, "library"), vec![items(&[7])]),
         ("", vec![refusing()]),
     ])
 }

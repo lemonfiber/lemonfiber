@@ -6,9 +6,10 @@ use std::time::{Duration, SystemTime};
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
     AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, Cookie, Failure,
-    Feeding, Identity, IndexerAdded, IndexerUse, Indexers, KnownAggregator, KnownSolver, Limits,
-    Protocol, PullsIndexers, RegisteredApplication, Solved, SolverAt, Solvers, Solving, Sourcing,
-    TorznabApi, TorznabFeed, TorznabIndexer,
+    Feeding, Identity, IndexerAdded, IndexerRemoval, IndexerRemoved, IndexerUse, Indexers,
+    KnownAggregator, KnownSolver, Limits, Protocol, PullsIndexers, RegisteredApplication,
+    RemovesIndexers, Solved, SolverAt, Solvers, Solving, Sourcing, TorznabApi, TorznabFeed,
+    TorznabIndexer,
 };
 
 use super::{Upstream, SERVICE};
@@ -154,6 +155,14 @@ impl AddsIndexers for Upstream {
     async fn add_indexer(&self, indexer: &TorznabIndexer) -> Result<IndexerAdded, Failure> {
         self.tell(format!("indexer {indexer:?}"));
         Ok(IndexerAdded::Added)
+    }
+}
+
+#[async_trait]
+impl RemovesIndexers for Upstream {
+    async fn remove_indexer(&self, removal: &IndexerRemoval) -> Result<IndexerRemoved, Failure> {
+        self.tell(format!("removed {removal:?}"));
+        Ok(IndexerRemoved::Removed)
     }
 }
 

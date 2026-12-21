@@ -6,14 +6,14 @@ use std::time::{Duration, SystemTime};
 
 use lemonfiber_ports::service::{
     AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind,
-    Indexers, Protocol, PullsIndexers, RegisteredApplication, SolverAt, Solvers, Solving, Sourcing,
-    TorznabIndexer,
+    IndexerProtocol, IndexerRemoval, Indexers, Protocol, PullsIndexers, RegisteredApplication,
+    RemovesIndexers, SolverAt, Solvers, Solving, Sourcing, TorznabIndexer,
 };
 
 use super::{crosses_alike, pull, search, solver, sourcing};
 
 /// Every operation of the capability, once, each answer written down.
-async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
+async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers + RemovesIndexers>(
     indexer: &I,
 ) -> Vec<String> {
     let application = Application {
@@ -46,6 +46,12 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
         categories: vec![2000],
         tag: "lemonfiber-source".to_owned(),
         rekey: false,
+        protocol: IndexerProtocol::Usenet,
+    };
+    let removal = IndexerRemoval {
+        dry_run: false,
+        name: "lemonfiber: Trackarr".to_owned(),
+        tag: "lemonfiber-source".to_owned(),
     };
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_791_500_000);
     vec![
@@ -59,6 +65,7 @@ async fn script<I: AppSync + Indexers + Aggregators + Solvers + AddsIndexers>(
         format!("{:?}", indexer.proxies().await),
         format!("{:?}", indexer.add_proxy(&solver).await),
         format!("{:?}", indexer.add_indexer(&source).await),
+        format!("{:?}", indexer.remove_indexer(&removal).await),
     ]
 }
 
@@ -73,7 +80,8 @@ async fn an_indexer_answers_and_is_told_through_its_contract_as_it_is_in_process
             "rekey",
             "aggregator",
             "solver",
-            "indexer"
+            "indexer",
+            "removed"
         ]
     );
 }
