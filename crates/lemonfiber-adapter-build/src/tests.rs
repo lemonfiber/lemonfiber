@@ -15,10 +15,10 @@ digest = "sha256:abc"
 "#;
 
 /// What `fronted.rs` holds for [`FRONTING`].
-const WRITES: &str = "/// The release of the image the adapter fronts, as `plugin.toml` tags it.
+const WRITES: &str = "/// The release of the image the adapter fronts, as plugin.toml tags it.
 pub const RELEASE: &str = \"4.0.20\";
 
-/// The digest of the image that release was recorded from, as `plugin.toml` pins it.
+/// The digest of the image that release was recorded from, as plugin.toml pins it.
 pub const DIGEST: &str = \"sha256:abc\";
 ";
 

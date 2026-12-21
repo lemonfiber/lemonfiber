@@ -28,13 +28,13 @@ const SECTIONS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependen
 /// The release of the image fronted, by the name it is written under and what it is.
 const RELEASE: (&str, &str) = (
     "RELEASE",
-    "The release of the image the adapter fronts, as `plugin.toml` tags it.",
+    "The release of the image the adapter fronts, as plugin.toml tags it.",
 );
 
 /// The digest of the image fronted, by the name it is written under and what it is.
 const DIGEST: (&str, &str) = (
     "DIGEST",
-    "The digest of the image that release was recorded from, as `plugin.toml` pins it.",
+    "The digest of the image that release was recorded from, as plugin.toml pins it.",
 );
 
 /// Write `RELEASE` and `DIGEST` of the image the adapter fronts, as `plugin.toml` pins it,
