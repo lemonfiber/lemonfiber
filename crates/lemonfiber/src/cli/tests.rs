@@ -295,8 +295,8 @@ fn a_secret_given_on_the_command_line_never_reaches_what_is_debugged() {
         format!("{play:?}"),
         format!("{entry:?}"),
     ];
-    assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
-    assert!(said.iter().all(|one| one.contains("ana")), "{said:?}");
+    assert!(said.iter().all(|one| !one.contains("secret")));
+    assert!(said.iter().all(|one| one.contains("ana")));
 }
 
 #[test]

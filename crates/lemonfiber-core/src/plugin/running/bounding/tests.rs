@@ -249,8 +249,5 @@ fn the_credentials_held_never_reach_what_is_debugged() {
     let recipe = recipe();
     let credentials = [("sonarr".to_owned(), "credential-secret".to_owned())];
     let said = format!("{:?}", Bounds::of(&recipe, &[], &credentials));
-    assert!(
-        said.contains("sonarr") && !said.contains("secret"),
-        "{said}"
-    );
+    assert!(said.contains("sonarr") && !said.contains("secret"));
 }

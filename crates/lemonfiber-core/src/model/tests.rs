@@ -140,7 +140,7 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
     };
     let debugged = format!("{invitation:?}");
 
-    assert!(debugged.contains("ana"), "{debugged}");
-    assert!(!debugged.contains("a-decline-token"), "{debugged}");
-    assert!(!debugged.contains("a-claim-token"), "{debugged}");
+    assert!(debugged.contains("ana"));
+    assert!(!debugged.contains("a-decline-token"));
+    assert!(!debugged.contains("a-claim-token"));
 }

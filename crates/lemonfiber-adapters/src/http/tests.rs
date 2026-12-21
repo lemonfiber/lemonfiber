@@ -38,8 +38,5 @@ fn the_cookies_held_never_reach_what_is_debugged() {
         jar.set_cookies(&mut signed_in.iter(), &login);
     }
     let said = format!("{jar:?}");
-    assert!(
-        said.starts_with("PerOrigin") && !said.contains("secret"),
-        "{said}"
-    );
+    assert!(said.starts_with("PerOrigin") && !said.contains("secret"));
 }

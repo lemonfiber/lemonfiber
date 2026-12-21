@@ -389,8 +389,5 @@ fn an_indexer_is_debugged_without_its_key() {
             key: "key-secret".to_owned(),
         }
     );
-    assert!(
-        said.contains("prowlarr") && !said.contains("secret"),
-        "{said}"
-    );
+    assert!(said.contains("prowlarr") && !said.contains("secret"));
 }

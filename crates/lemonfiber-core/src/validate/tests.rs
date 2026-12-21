@@ -544,9 +544,6 @@ fn a_credential_to_prove_is_debugged_without_its_key_or_password() {
             }
         ),
     ];
-    assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
-    assert!(
-        said[0].contains("prowlarr") && said[1].contains("ana"),
-        "{said:?}"
-    );
+    assert!(said.iter().all(|one| !one.contains("secret")));
+    assert!(said[0].contains("prowlarr") && said[1].contains("ana"));
 }

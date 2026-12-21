@@ -94,20 +94,14 @@ fn what_a_request_carried_and_what_was_offered_are_debugged_without_their_secret
         woken: false,
     };
     let said = format!("{carried:?}");
-    assert!(
-        said.contains("withheld") && !said.contains("s3cr3t"),
-        "{said}"
-    );
+    assert!(said.contains("withheld") && !said.contains("s3cr3t"));
     let offered = super::Offered {
         name: Some("ana".to_owned()),
         claim: Some("cl41m".to_owned()),
         peer: None,
     };
     let said = format!("{offered:?}");
-    assert!(
-        said.contains("claiming: true") && !said.contains("cl41m"),
-        "{said}"
-    );
+    assert!(said.contains("claiming: true") && !said.contains("cl41m"));
 }
 
 #[tokio::test]
@@ -127,10 +121,7 @@ async fn a_session_is_debugged_without_its_secrets_and_woken_by_its_own_wake_alo
         .unwrap_or_default();
 
     assert!(!token.is_empty() && !wake.is_empty() && token != wake);
-    assert!(
-        said.contains("ana") && !said.contains(&token) && !said.contains(&wake),
-        "{said}"
-    );
+    assert!(said.contains("ana") && !said.contains(&token) && !said.contains(&wake));
     assert!(sessions.woken_for(&wake, now).await.is_some());
     assert!(sessions.woken_for(&wake[1..], now).await.is_none());
     assert!(sessions.woken_for(&format!("{wake}0"), now).await.is_none());
@@ -147,7 +138,7 @@ fn a_code_to_sign_in_by_is_debugged_without_the_code_or_its_handle() {
     };
     let debugged = format!("{code:?}");
 
-    assert!(debugged.contains("example.com/link"), "{debugged}");
-    assert!(!debugged.contains("a-sign-in-code"), "{debugged}");
-    assert!(!debugged.contains("a-waiting-handle"), "{debugged}");
+    assert!(debugged.contains("example.com/link"));
+    assert!(!debugged.contains("a-sign-in-code"));
+    assert!(!debugged.contains("a-waiting-handle"));
 }

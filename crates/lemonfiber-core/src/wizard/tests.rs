@@ -86,9 +86,6 @@ fn an_answered_indexer_and_provider_are_debugged_without_their_secrets() {
             }
         ),
     ];
-    assert!(said.iter().all(|one| !one.contains("secret")), "{said:?}");
-    assert!(
-        said[0].contains("prowlarr") && said[1].contains("ana"),
-        "{said:?}"
-    );
+    assert!(said.iter().all(|one| !one.contains("secret")));
+    assert!(said[0].contains("prowlarr") && said[1].contains("ana"));
 }

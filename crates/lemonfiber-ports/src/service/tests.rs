@@ -307,14 +307,8 @@ fn a_key() -> String {
 }
 
 fn withheld(rendered: &[String]) {
-    assert!(
-        rendered.iter().all(|one| !one.contains("secret")),
-        "{rendered:?}"
-    );
-    assert!(
-        rendered.iter().all(|one| one.contains("..")),
-        "{rendered:?}"
-    );
+    assert!(rendered.iter().all(|one| !one.contains("secret")));
+    assert!(rendered.iter().all(|one| one.contains("..")));
 }
 
 #[test]

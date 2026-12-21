@@ -116,6 +116,6 @@ fn the_secret_the_upstream_pushes_at_never_reaches_what_is_debugged() {
     let kept = kept(Hearing::Push);
     let secret = kept.secret.clone().unwrap_or_default();
     let said = format!("{kept:?}");
-    assert!(!secret.is_empty() && !said.contains(&secret), "{said}");
-    assert!(said.contains("core.invalid"), "{said}");
+    assert!(!secret.is_empty() && !said.contains(&secret));
+    assert!(said.contains("core.invalid"));
 }

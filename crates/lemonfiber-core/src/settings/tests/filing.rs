@@ -265,5 +265,5 @@ fn a_filing_plan_is_debugged_without_the_secrets_it_would_keep() {
         )],
     };
     let said = format!("{plan:?}");
-    assert!(said.contains("25600") && !said.contains("secret"), "{said}");
+    assert!(said.contains("25600") && !said.contains("secret"));
 }

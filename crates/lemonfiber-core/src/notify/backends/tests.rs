@@ -9,8 +9,5 @@ fn what_a_back_end_is_reached_with_is_never_debugged() {
             reader: Some("reader-secret".to_owned()),
         }
     );
-    assert!(
-        said.starts_with("Held") && !said.contains("secret"),
-        "{said}"
-    );
+    assert!(said.starts_with("Held") && !said.contains("secret"));
 }
