@@ -109,6 +109,18 @@ fn household(quota: Option<Quota>) -> Route {
     )
 }
 
+/// What the household may ask for where nobody chose otherwise for one person: asks that
+/// arrive unseen, `quota` of them.
+fn trusting(quota: Option<Quota>) -> Route {
+    call(
+        "asking",
+        answered(&Asking {
+            approves_own: true,
+            quota,
+        }),
+    )
+}
+
 /// What the member's period has counted where their one film is spent.
 fn spent() -> Route {
     call(
@@ -232,14 +244,28 @@ async fn an_ask_from_a_member_whose_asks_wait_waits_for_whoever_runs_the_house()
 }
 
 #[tokio::test]
-async fn a_request_service_that_lets_through_what_should_wait_is_never_reported_as_granted() {
+async fn a_waiting_members_ask_is_kept_and_never_reaches_the_request_service_whatever_it_would_say()
+{
     let transport = titled(vec![call("ask", filing(false))]);
-    let ctx = ctx_over(Arc::clone(&transport), "ask-broken-promise");
+    let ctx = ctx_over(Arc::clone(&transport), "ask-kept-with-an-account");
 
-    let refused = asked(&ctx, "Ada", Kind::Movies, "603", &[]).await;
+    let done = report(asked(&ctx, "Ada", Kind::Movies, "603", &[]).await);
 
-    assert_eq!(code(&refused).as_deref(), Some("WISH-8"));
-    assert_eq!(filed(&transport).len(), 1);
+    assert_eq!(
+        done.as_ref().map(|report| report.outcome),
+        Some(Became::Waiting)
+    );
+    assert!(filed(&transport).is_empty());
+    assert!(!asked_for(&transport, intake("link_members")));
+    let kept = crate::household::run::as_owner::kept(&ctx);
+    assert_eq!(
+        kept.waiting
+            .iter()
+            .map(|ask| (ask.title.as_str(), ask.kind))
+            .collect::<Vec<_>>(),
+        [("603", Kind::Movies)]
+    );
+    assert!(kept.requests.is_empty());
 }
 
 #[tokio::test]
@@ -249,7 +275,7 @@ async fn a_member_the_request_service_does_not_know_yet_is_given_an_account_and_
             "requesting",
             vec![answered(&None::<String>), account(false)],
         ),
-        household(Some(Quota {
+        trusting(Some(Quota {
             requests: 3,
             days: 7,
         })),
@@ -295,7 +321,7 @@ async fn a_member_the_request_service_cannot_be_given_an_account_for_is_not_work
         let transport = titled(vec![
             calls("requesting", accounts),
             call("link_members", linked),
-            household(None),
+            trusting(None),
         ]);
         let ctx = ctx_over(Arc::clone(&transport), "ask-unlinkable");
 
@@ -447,7 +473,7 @@ async fn a_film_already_here_is_refused_and_one_on_its_way_creates_nothing() {
 
 #[tokio::test]
 async fn a_series_asks_only_for_the_seasons_not_already_here_or_on_their_way() {
-    let transport = titled(Vec::new());
+    let transport = titled(vec![call("requesting", account(true))]);
     let ctx = ctx_over(Arc::clone(&transport), "ask-seasons");
 
     let every = report(asked(&ctx, "Ada", Kind::Tv, "1399", &[]).await);
@@ -600,7 +626,10 @@ async fn a_title_not_out_yet_is_asked_for_and_said_to_arrive_once_it_is() {
 #[tokio::test]
 async fn a_request_service_that_will_not_look_up_or_file_is_asking_not_working() {
     let lookup = titled(vec![titled_as("603", unavailable())]);
-    let filing = titled(vec![call("ask", unavailable())]);
+    let filing = titled(vec![
+        call("requesting", account(true)),
+        call("ask", unavailable()),
+    ]);
     let allowance = titled(vec![call("left", unavailable())]);
 
     let unlooked = asked(

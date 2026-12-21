@@ -42,7 +42,13 @@ pub(crate) fn tree(
             if !kind.is_file() {
                 return Err(unkind(&named));
             }
-            let bytes = read(&at, top, &named, most_bytes.saturating_sub(weight))?;
+            let bytes = read(
+                &at,
+                top,
+                &named,
+                most_bytes.saturating_sub(weight),
+                &STARTING,
+            )?;
             weight = weight.saturating_add(bytes.len() as u64);
             found.push((named, bytes));
             if found.len() > most_files || weight > most_bytes {
@@ -139,13 +145,24 @@ fn unlooked(at: &Path, why: &std::io::Error) -> String {
 /// What a walk from a root says where a step is not a directory or cannot be looked at.
 pub(super) struct Refusals {
     /// Where a step is a link or anything else but a directory.
-    unkind: fn(&str) -> String,
+    pub(super) unkind: fn(&str) -> String,
     /// Where a step cannot be looked at.
-    unread: fn(&Path, &std::io::Error) -> String,
+    pub(super) unread: fn(&Path, &std::io::Error) -> String,
 }
 
 /// A walk through the starting files.
 pub(super) const STARTING: Refusals = Refusals { unkind, unread };
+
+/// A walk to a file a service is started over in its recordings alone.
+pub(super) const RECORDED: Refusals = Refusals {
+    unkind: |named| format!("{named} is a link or a device, and no recorded file may be either"),
+    unread: |at, why| {
+        format!(
+            "the recorded file could not be read at {}: {why}",
+            at.display()
+        )
+    },
+};
 
 /// A walk to a directory a container is handed.
 const MOUNTED: Refusals = Refusals {
@@ -155,8 +172,14 @@ const MOUNTED: Refusals = Refusals {
 
 /// One file, opened through no link at its name and never waited on, held by the handle
 /// that was opened to being a file, the one its name resolves to beneath `top`, and
-/// read to at most one byte past `room`.
-pub(super) fn read(at: &Path, top: &Path, named: &str, room: u64) -> Result<Vec<u8>, String> {
+/// read to at most one byte past `room`; refused in `refusals`' words.
+pub(super) fn read(
+    at: &Path,
+    top: &Path,
+    named: &str,
+    room: u64,
+    refusals: &Refusals,
+) -> Result<Vec<u8>, String> {
     use std::io::Read as _;
     let read = unfollowed(at).and_then(|file| {
         let kinds = file.metadata().and_then(|kind| {
@@ -181,9 +204,9 @@ pub(super) fn read(at: &Path, top: &Path, named: &str, room: u64) -> Result<Vec<
     });
     read.map_err(|why| {
         if why.kind() == std::io::ErrorKind::InvalidInput {
-            unkind(named)
+            (refusals.unkind)(named)
         } else {
-            unread(at, &why)
+            (refusals.unread)(at, &why)
         }
     })
 }
