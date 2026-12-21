@@ -99,6 +99,7 @@ jobs:
           - dashboard-show
           - quality-sync
           - status-watch
+          - request-intake
           - curator-radarr
           - curator-lidarr
           - curator-bindery

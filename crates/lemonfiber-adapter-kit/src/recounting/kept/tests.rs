@@ -110,3 +110,12 @@ fn a_configuration_that_is_no_directory_is_an_error_to_read_and_to_drop() {
     assert!(read(&file).is_err_and(|why| why.kind() != std::io::ErrorKind::NotFound));
     assert!(dropped(&file).is_err());
 }
+
+#[test]
+fn the_secret_the_upstream_pushes_at_never_reaches_what_is_debugged() {
+    let kept = kept(Hearing::Push);
+    let secret = kept.secret.clone().unwrap_or_default();
+    let said = format!("{kept:?}");
+    assert!(!secret.is_empty() && !said.contains(&secret));
+    assert!(said.contains("core.invalid"));
+}

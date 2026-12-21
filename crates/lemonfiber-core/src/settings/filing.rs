@@ -347,10 +347,19 @@ pub(crate) fn plan(ctx: &Ctx) -> Plan {
 
 /// What filing would keep in the stores: each setting as its name and value, and each
 /// secret as its name, value and where it came from.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct Plan {
     pub(crate) settings: Vec<(String, String)>,
     pub(crate) secrets: Vec<(String, String, Source)>,
+}
+
+impl std::fmt::Debug for Plan {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Plan")
+            .field("settings", &self.settings)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Every variable an earlier release kept a setting's or a secret's value under, one

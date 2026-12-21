@@ -2,16 +2,16 @@
 
 use std::path::{Component, Path};
 
-use lemonfiber_manifest::container::egressed::is_host;
+use lemonfiber_manifest::container::egressed::{is_host, wildcard_suffix};
 use lemonfiber_manifest::container::{is_variable, UserMode, MEDIA, RESERVED, UNVARIABLE};
 
 use crate::schema::{Manifest, Service};
 use crate::standing_in::beneath;
 use crate::Violation;
 
-/// Whether each host `service` names a stand-in for is a DNS name that no party and no
-/// service of the plugin answers to, its file a path beneath the plugin's source, and the
-/// bundle it trusts an absolute path.
+/// Whether each host `service` names a stand-in for is a DNS name, or `*.` before one, that
+/// no party and no service of the plugin answers to, its file a path beneath the plugin's
+/// source, and the bundle it trusts an absolute path.
 pub(super) fn stood(manifest: &Manifest, service: &Service, found: &mut Vec<Violation>) {
     let location = format!("service {}.stand_ins", service.id);
     let parties = if service.stand_ins.is_empty() {
@@ -38,10 +38,12 @@ pub(super) fn stood(manifest: &Manifest, service: &Service, found: &mut Vec<Viol
                     "names {host}, a name {answering} answers to inside the recording"
                 ),
             });
-        } else if !is_host(host) {
+        } else if !wildcard_suffix(host).map_or_else(|| is_host(host), is_host) {
             found.push(Violation {
                 location: location.clone(),
-                message: format!("names {host}, which is not a DNS name"),
+                message: format!(
+                    "names {host}, which is neither a DNS name nor *. followed by one"
+                ),
             });
         }
         if !beneath(file) {
@@ -93,6 +95,11 @@ pub(super) fn told(manifest: &Manifest, service: &Service, found: &mut Vec<Viola
             refused(format!(
                 "{name} is declared in env too, and a variable told a stand-in's address is \
                  set in a recording alone"
+            ));
+        }
+        if wildcard_suffix(host).is_some() {
+            refused(format!(
+                "names {host}, which stands for many names, and a variable is told one address"
             ));
         }
         let stood = std::iter::once(service)

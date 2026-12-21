@@ -2104,6 +2104,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "subtle",
  "thiserror",
  "tokio",
  "url",
@@ -2142,6 +2143,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]

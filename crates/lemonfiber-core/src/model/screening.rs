@@ -124,6 +124,7 @@ pub struct GrantReport {
     /// `Authorization: Bearer <token>`. Answered once, here, and kept by nothing in the
     /// core; absent where nothing was granted.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub token: Option<String>,
     /// The last day the grant holds unless the member's client speaks to the core
     /// before then, as `YYYY-MM-DD`.
@@ -274,9 +275,11 @@ pub struct TunedReport {
     pub stream: Option<String>,
     /// Where the tuner's own stream is served, carrying its pass.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub direct: Option<String>,
     /// Where a transcoded playlist of it is served, carrying its pass.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub transcoded: Option<String>,
     /// SHA-256 over the certificate the door presents, lower-case hex, which a client
     /// pins.
@@ -320,6 +323,7 @@ pub struct PlayReport {
     pub member: String,
     /// The playlist it plays from at the front door, carrying its pass.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub stream_from: Option<String>,
     /// When the pass lapses, in whole seconds since the Unix epoch. A browser hands it
     /// back for a new one before then.

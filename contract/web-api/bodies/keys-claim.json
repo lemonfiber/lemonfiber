@@ -6,7 +6,8 @@
   "properties": {
     "claim": {
       "description": "The claim the key link carried.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     }
   },
   "additionalProperties": false,

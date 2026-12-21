@@ -1,6 +1,6 @@
 use super::super::tests::{plain, wrong, NONE};
 use super::super::{Network, Reached};
-use super::{is_host, Egress, Host, Opens};
+use super::{is_host, stands_for, Egress, Host, Opens};
 
 /// TMDB's API, which Seerr always reaches.
 const TMDB: &str = "api.themoviedb.org";
@@ -357,4 +357,23 @@ fn nothing_of_a_service_declaring_egress_is_published_so_no_contract_or_loopback
         "{:#?}",
         wrong(&household)
     );
+}
+
+#[test]
+fn a_host_beneath_a_suffix_stands_for_each_name_one_label_beneath_it_alone() {
+    for name in ["10-0-0-5.hash.plex.direct", "A.Hash.Plex.Direct"] {
+        assert!(stands_for("*.hash.plex.direct", name), "{name}");
+    }
+    for name in [
+        "hash.plex.direct",
+        ".hash.plex.direct",
+        "a.b.hash.plex.direct",
+        "a.hash.plex.direct.evil.org",
+        "ahash.plex.direct",
+        "a.other.plex.direct",
+    ] {
+        assert!(!stands_for("*.hash.plex.direct", name), "{name}");
+    }
+    assert!(stands_for("plex.tv", "Plex.TV"));
+    assert!(!stands_for("plex.tv", "a.plex.tv"));
 }

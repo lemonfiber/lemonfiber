@@ -110,7 +110,7 @@ fn vpn_ctx(
     )
 }
 
-/// As [`vpn_ctx`], the egress guard answering what `routes` script.
+/// As [`vpn_ctx`], the egress guard given its tunnel and answering what `routes` script.
 fn guarded_vpn_ctx(
     engine: Reporting,
     (ip_echo, port_forward, protocols): (Vec<String>, PortForward, Protocols),
@@ -130,7 +130,7 @@ fn guarded_vpn_ctx(
         env_file: Some(env.to_path_buf()),
         ..Settings::default()
     };
-    guard::keyed(
+    let ctx = guard::keyed(
         a_context()
             .engine(Arc::new(engine.alongside(guard::running())))
             .settings(settings)
@@ -138,7 +138,9 @@ fn guarded_vpn_ctx(
             .build()
             .with_patience(Duration::ZERO)
             .with_http(Fake::by_path(routes)),
-    )
+    );
+    guard::tunnelled(&ctx);
+    ctx
 }
 
 /// The VPN panel the way `gather` reads it — the manifest resolved from the

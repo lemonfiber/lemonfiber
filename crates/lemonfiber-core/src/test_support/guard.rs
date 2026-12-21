@@ -64,3 +64,21 @@ pub fn running() -> Reporting {
 pub fn keyed(ctx: Ctx) -> Ctx {
     MOVED.keyed(ctx)
 }
+
+/// The settings the guard waits for until the operator gives them, each as a tunnel the
+/// operator set up holds it.
+pub const TUNNEL: [(&str, &str); 3] = [
+    ("gluetun:vpn-type", "wireguard"),
+    ("gluetun:provider", "mullvad"),
+    ("gluetun:addresses", "10.64.0.2/32"),
+];
+
+/// The secret a `WireGuard` tunnel dials with, which only the operator holds.
+pub const WIREGUARD_KEY: &str = "wireguard-key";
+
+/// `ctx` with the guard given its tunnel: [`TUNNEL`] recorded as the operator's settings
+/// and [`WIREGUARD_KEY`] given, so neither the guard nor what runs inside it waits.
+pub fn tunnelled(ctx: &Ctx) {
+    super::settings_recorded(ctx, &TUNNEL);
+    super::given_secret(ctx, PLUGIN, WIREGUARD_KEY);
+}

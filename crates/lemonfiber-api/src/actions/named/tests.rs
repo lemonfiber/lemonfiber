@@ -662,6 +662,18 @@ fn a_handed_pass_is_withheld_where_it_is_debugged() {
     );
 }
 
+/// A recipe's input is never shown where the arguments are debugged, since what follows
+/// its `=` may be a secret.
+#[test]
+fn an_input_is_withheld_where_the_arguments_are_debugged() {
+    let given = Arguments {
+        inputs: vec![Handed("password=a-sealed-input".to_owned())],
+        ..Arguments::default()
+    };
+
+    assert!(!format!("{given:?}").contains("a-sealed-input"));
+}
+
 /// A subtitle fetch names its one item by its media type and the curator's id together,
 /// refusing either alone by the one it lacks and a media type that is neither `tv` nor
 /// `movies`; neither asks for every item.

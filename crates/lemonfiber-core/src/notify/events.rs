@@ -147,7 +147,7 @@ fn heard(ctx: &Ctx, presented: &str, event: &Event) -> Result<String, Box<Proble
             kept.keys
                 .into_iter()
                 .fold(None, |found, (service, digest)| {
-                    if crate::keys::same(&digest, &presented) {
+                    if crate::ports::digest::same(&digest, &presented) {
                         Some(service)
                     } else {
                         found

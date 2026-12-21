@@ -19,12 +19,13 @@ use crate::router::Serving;
 pub const CODE: &str = "/api/session/code";
 
 /// What a caller sends to the door: nothing to ask for a code, the handle to finish one.
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "SignInByCode")]
 pub(super) struct Given {
     /// The handle a code was answered with, where this finishes signing in by it.
     #[serde(default)]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     waiting: Option<String>,
 }
 

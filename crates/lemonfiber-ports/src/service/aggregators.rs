@@ -13,9 +13,7 @@ use super::{Failure, Protocol};
 use async_trait::async_trait;
 
 /// An aggregator, as the service pulling from it needs to be told about it.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Aggregator {
     /// What it is called where somebody reads the list.
@@ -25,6 +23,16 @@ pub struct Aggregator {
     pub url: String,
     /// The aggregator's own key, which is what lets the list be read at all.
     pub key: String,
+}
+
+impl std::fmt::Debug for Aggregator {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Aggregator")
+            .field("name", &self.name)
+            .field("url", &self.url)
+            .finish_non_exhaustive()
+    }
 }
 
 /// An aggregator the service already holds.
@@ -66,9 +74,7 @@ pub trait Aggregators: Send + Sync {
 }
 
 /// An aggregator a curator pulls its indexers from, reached in its own native API.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AggregatorAt {
     /// What it is called where somebody reads the list.
@@ -79,6 +85,17 @@ pub struct AggregatorAt {
     pub protocol: Protocol,
     /// The aggregator's own key, which is what lets the list be read at all.
     pub key: String,
+}
+
+impl std::fmt::Debug for AggregatorAt {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AggregatorAt")
+            .field("name", &self.name)
+            .field("url", &self.url)
+            .field("protocol", &self.protocol)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A curator that pulls its indexers from an aggregator it is told about.

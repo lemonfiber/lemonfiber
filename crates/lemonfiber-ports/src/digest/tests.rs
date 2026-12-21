@@ -1,4 +1,4 @@
-use super::sha256;
+use super::{same, sha256};
 
 #[test]
 fn a_digest_is_sha_256_in_lower_case_hexadecimal() {
@@ -16,4 +16,15 @@ fn a_digest_is_sha_256_in_lower_case_hexadecimal() {
 fn bytes_are_two_lower_case_digits_each() {
     assert_eq!(super::hex(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
     assert_eq!(super::hex(&[]), "");
+}
+
+#[test]
+fn a_secret_is_the_same_only_as_itself_whatever_the_lengths() {
+    assert!(same("a3f9", "a3f9"));
+    assert!(same("", ""));
+    assert!(!same("a3f9", "a3f8"));
+    assert!(!same("a3f9", "a3f"));
+    assert!(!same("a3f9", "a3f90"));
+    assert!(!same("a3f9", ""));
+    assert!(!same("", "a3f9"));
 }

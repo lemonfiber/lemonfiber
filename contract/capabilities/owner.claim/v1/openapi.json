@@ -96,6 +96,9 @@
     "/lemonfiber/owner.claim/v1/claimed_by": {
       "$ref": "operations/claimed_by.json"
     },
+    "/lemonfiber/owner.claim/v1/opt_out": {
+      "$ref": "operations/opt_out.json"
+    },
     "/lemonfiber/owner.claim/v1/owner": {
       "$ref": "operations/owner.json"
     }

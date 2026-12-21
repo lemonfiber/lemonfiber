@@ -20,6 +20,7 @@ pub struct Minted {
     /// What the minter said it is for.
     pub purpose: Purpose,
     /// The secret, sent in `X-Lemonfiber-Token`. It is not shown again.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub secret: Secret,
     /// Where a client on another machine reaches the stack: the `https` address it was
     /// last served at on the network. Absent where it has never been served that way.

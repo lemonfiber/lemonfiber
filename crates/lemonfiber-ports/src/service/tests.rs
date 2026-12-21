@@ -293,3 +293,126 @@ fn a_candidate_answered_without_approximate_is_held_as_itself_and_written_withou
         .and_then(serde_json::to_value)
         .is_ok_and(|written| written.get("approximate") == Some(&derived)));
 }
+
+fn radarr() -> super::Endpoint {
+    super::Endpoint {
+        host: "radarr".to_owned(),
+        port: 7878,
+        base: String::new(),
+    }
+}
+
+fn a_key() -> String {
+    "key-secret".to_owned()
+}
+
+fn withheld(rendered: &[String]) {
+    assert!(rendered.iter().all(|one| !one.contains("secret")));
+    assert!(rendered.iter().all(|one| one.contains("..")));
+}
+
+#[test]
+fn a_link_to_a_service_is_debugged_without_its_key() {
+    use super::{MediaServerLink, Profiled, Watched};
+    use crate::media::preset::Preset;
+    use crate::media::Kind;
+
+    withheld(&[
+        format!(
+            "{:?}",
+            Application {
+                name: "Sonarr".to_owned(),
+                kind: ApplicationKind::Tv,
+                indexer_url: "http://prowlarr:9696".to_owned(),
+                base_url: "http://sonarr:8989".to_owned(),
+                api_key: a_key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            Watched {
+                which: Kind::Movies,
+                host: "radarr".to_owned(),
+                port: 7878,
+                api_key: a_key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            MediaServerLink {
+                at: radarr(),
+                key: a_key()
+            }
+        ),
+        format!(
+            "{:?}",
+            Profiled {
+                which: Kind::Movies,
+                host: "radarr".to_owned(),
+                port: 7878,
+                api_key: a_key(),
+                preset: Preset::Balanced,
+            }
+        ),
+    ]);
+}
+
+#[test]
+fn a_target_an_aggregator_or_a_cookie_is_debugged_without_its_secret() {
+    use super::{
+        Aggregator, AggregatorAt, Cookie, FulfilmentTarget, QualityProfile, RegisteredTarget,
+    };
+    use crate::media::Kind;
+
+    withheld(&[
+        format!(
+            "{:?}",
+            FulfilmentTarget {
+                name: "Radarr".to_owned(),
+                at: radarr(),
+                moved_from: None,
+                key: a_key(),
+                kind: Kind::Movies,
+                profile: QualityProfile {
+                    id: 1,
+                    name: "Any".to_owned(),
+                },
+                folder: "/media/movies".to_owned(),
+            }
+        ),
+        format!(
+            "{:?}",
+            RegisteredTarget {
+                id: "3".to_owned(),
+                at: radarr(),
+                key: a_key(),
+                kind: Kind::Movies,
+            }
+        ),
+        format!(
+            "{:?}",
+            Aggregator {
+                name: "Prowlarr".to_owned(),
+                url: "http://prowlarr:9696".to_owned(),
+                key: a_key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            AggregatorAt {
+                name: "Prowlarr".to_owned(),
+                url: "http://prowlarr:9696".to_owned(),
+                protocol: Protocol("torznab".to_owned()),
+                key: a_key(),
+            }
+        ),
+        format!(
+            "{:?}",
+            Cookie {
+                name: "cf_clearance".to_owned(),
+                value: "cookie-secret".to_owned(),
+                domain: "tracker.example".to_owned(),
+            }
+        ),
+    ]);
+}

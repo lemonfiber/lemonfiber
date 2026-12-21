@@ -12,6 +12,25 @@ use std::path::PathBuf;
 
 use clap::Subcommand;
 
+/// A value given for a recipe's input, written `NAME=VALUE`, which is never in what is
+/// debugged, since what follows the `=` may be a secret.
+#[derive(Clone)]
+pub struct Given(pub String);
+
+impl std::str::FromStr for Given {
+    type Err = std::convert::Infallible;
+
+    fn from_str(written: &str) -> Result<Self, Self::Err> {
+        Ok(Self(written.to_owned()))
+    }
+}
+
+impl std::fmt::Debug for Given {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(lemonfiber_core::model::WITHHELD)
+    }
+}
+
 /// What can be asked about a plugin, and what can be done with one.
 ///
 /// Two words and a flattened five. The split is the point of the type rather than a
@@ -91,7 +110,7 @@ pub enum PluginCommand {
         /// each. At a terminal, a value a recipe asks for and was not given here is asked
         /// for, a secret without it showing as it is typed.
         #[arg(long = "input", value_name = "NAME=VALUE")]
-        inputs: Vec<String>,
+        inputs: Vec<Given>,
         /// A PEM public key the plugin's images are signed with, checked for a source you
         /// name and never for a plugin named from the catalogue or the bundle. Once for
         /// each. Without one, every image of a source you name is installed unproven.
@@ -193,7 +212,7 @@ pub enum PluginCommand {
         /// each. At a terminal, one it asks for and was not given here is asked for, a
         /// secret without it showing as it is typed.
         #[arg(long = "input", value_name = "NAME=VALUE")]
-        inputs: Vec<String>,
+        inputs: Vec<Given>,
     },
     /// Replace an installed plugin with another version of it, as one operation.
     ///
@@ -236,7 +255,7 @@ pub enum PluginCommand {
         /// each. At a terminal, a value a recipe asks for and was not given here is asked
         /// for, a secret without it showing as it is typed.
         #[arg(long = "input", value_name = "NAME=VALUE")]
-        inputs: Vec<String>,
+        inputs: Vec<Given>,
         /// A PEM public key the plugin's images are signed with, checked for a source you
         /// name and never for a plugin named from the catalogue or the bundle. Once for
         /// each. Without one, every image of a source you name is installed unproven.

@@ -124,4 +124,20 @@ codes! {
             the secret lemonfiber holds for it.",
         household: fault,
     }
+    /// Raised where the outside account a part is claimed through still shares data the
+    /// outside service collects that lemonfiber asked it to opt out of.
+    ACCOUNT_SHARING = "CONFIG-12" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "lemonfiber asks the outside service a part is claimed through, such as \
+            plex.tv, to opt the account out of each optional collection of the household's data \
+            it keeps, and reads each back. One named here was not read back as held, so the \
+            account still shares that data. The part is claimed and works; nothing else has been \
+            changed.",
+        remedy: "Run the diagnosis again later: it asks for each opt-out again on every run. \
+            Where it stays, turn the opt-out on in the outside account's own privacy settings. \
+            The message names the opt-out and what the outside service answered.",
+        household: fault,
+    }
 }

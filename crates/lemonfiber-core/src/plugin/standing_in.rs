@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use crate::ports::filesystem::{Beneath, Confined};
+use lemonfiber_manifest::container::egressed::{stands_for, wildcard_suffix};
 use lemonfiber_plugin::standing_in::{beneath, read, StoodFor};
 use lemonfiber_plugin::{Manifest, Violation};
 
@@ -125,8 +126,9 @@ pub(crate) fn stood(
 }
 
 /// Each of `stood` that its port cannot answer beside one named before it: the hosts on
-/// one port are answered by one stand-in, so all over TLS or all in the clear, and a host
-/// named on it twice is stood in for alike.
+/// one port are answered by one stand-in, so all over TLS or all in the clear, a host
+/// named on it twice is stood in for alike, and no host is named on it that a host written
+/// `*.<suffix>` on it stands for too.
 fn unshared(stood: &[Stood]) -> Vec<Violation> {
     let way = |one: &Stood| {
         if one.stand_in.tls {
@@ -152,6 +154,16 @@ fn unshared(stood: &[Stood]) -> Vec<Violation> {
                     way(other),
                     one.host,
                     way(one)
+                )
+            } else if let Some(wide) = stood.iter().find(|other| {
+                wildcard_suffix(&one.host).is_none()
+                    && other.stand_in.port == port
+                    && wildcard_suffix(&other.host).is_some()
+                    && stands_for(&other.host, &one.host)
+            }) {
+                format!(
+                    "stands in for {} on port {port}, which {} on that port stands for too",
+                    one.host, wide.host
                 )
             } else {
                 let other = on_port().find(|other| {

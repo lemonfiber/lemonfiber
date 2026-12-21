@@ -140,9 +140,11 @@ struct Given {
     #[serde(default)]
     name: Option<String>,
     /// What was typed: at a claim, the password they chose.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     password: String,
     /// The claim token an invitation's join link carries, where this is a claim.
     #[serde(default)]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     claim: Option<String>,
 }
 

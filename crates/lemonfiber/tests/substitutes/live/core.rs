@@ -34,6 +34,9 @@ const APPROVALS: &str = "approvals";
 /// The key an install's reading lists each privileged shape it would take under.
 const TAKING: &str = "taking";
 
+/// The key an install's reading lists each credential it would grant the plugin under.
+const GRANTING: &str = "granting";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
@@ -332,15 +335,16 @@ fn installs_in(said: &serde_json::Value) -> Vec<String> {
 }
 
 /// Every approval the installs a reading `said` offers list, and each shape an install's
-/// reading would take names, once each.
+/// reading would take and each credential it would grant name, once each.
 fn asked_in(said: &serde_json::Value) -> Vec<String> {
     let offered = offered_in(said)
         .into_iter()
         .filter_map(|one| one.get(APPROVALS).and_then(serde_json::Value::as_array))
         .flatten();
-    let taken = listed_under(said, TAKING)
+    let taken = [TAKING, GRANTING]
         .into_iter()
-        .filter_map(|shape| shape.get(APPROVAL));
+        .flat_map(|key| listed_under(said, key))
+        .filter_map(|one| one.get(APPROVAL));
     let mut asked: Vec<String> = offered
         .chain(taken)
         .filter_map(serde_json::Value::as_str)
@@ -414,6 +418,22 @@ fn every_approval_an_offered_install_lists_is_approved_once() {
     ], "approval": "not@listed"}}]);
     assert_eq!(asked_in(&offered), ["render@jellyfin", "token@sonarr"]);
     assert!(asked_in(&serde_json::json!({"data": {"approvals": ["x@y"]}})).is_empty());
+}
+
+#[test]
+fn every_credential_an_install_would_grant_is_approved_once() {
+    let reading = serde_json::json!({"kind": "install", "data": {"install": {"granting": [
+        {"credential": "radarr:upstream-key", "of": "radarr", "for": "library.curate", "asks": "ombi", "approval": "radarr:upstream-key@ombi"},
+        {"credential": "sonarr:upstream-key", "of": "sonarr", "for": "library.curate", "asks": "ombi", "approval": "sonarr:upstream-key@ombi"}
+    ], "taking": [{"service": "ombi", "shape": "render", "approval": "render@ombi"}]}}});
+    assert_eq!(
+        asked_in(&reading),
+        [
+            "radarr:upstream-key@ombi",
+            "render@ombi",
+            "sonarr:upstream-key@ombi"
+        ]
+    );
 }
 
 #[test]

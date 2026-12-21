@@ -1,11 +1,25 @@
-//! A value's SHA-256, as a contract answers it in place of a credential it was applied.
+//! A value's SHA-256, as a contract answers it in place of a credential it was applied,
+//! and the comparison of a secret somebody offers with the one held.
 
 use std::fmt::Write as _;
+
+use subtle::ConstantTimeEq as _;
 
 /// The SHA-256 of `value`, in lower-case hexadecimal.
 #[must_use]
 pub fn sha256(value: &str) -> String {
     hex(ring::digest::digest(&ring::digest::SHA256, value.as_bytes()).as_ref())
+}
+
+/// Whether `offered` is `held`, in a time that depends on neither where the two differ
+/// nor whether their lengths match.
+///
+/// Each side is reduced to its SHA-256 first, so what is compared is always 32 bytes, and
+/// those are compared without stopping at the first difference.
+#[must_use]
+pub fn same(held: &str, offered: &str) -> bool {
+    let digest = |value: &str| ring::digest::digest(&ring::digest::SHA256, value.as_bytes());
+    bool::from(digest(held).as_ref().ct_eq(digest(offered).as_ref()))
 }
 
 /// `bytes` in lower-case hexadecimal, two digits to a byte.

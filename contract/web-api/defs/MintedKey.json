@@ -38,7 +38,8 @@
     },
     "secret": {
       "description": "The secret, sent in `X-Lemonfiber-Token`. It is not shown again.",
-      "$ref": "Secret.json"
+      "$ref": "Secret.json",
+      "x-lemonfiber-secret": true
     }
   },
   "required": [

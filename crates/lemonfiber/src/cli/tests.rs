@@ -266,3 +266,53 @@ fn a_run_is_asked_for_at_once_by_its_own_flag_and_otherwise_waits_for_a_time() {
         Some(("configarr".to_owned(), false))
     );
 }
+
+#[test]
+fn a_secret_given_on_the_command_line_never_reaches_what_is_debugged() {
+    let setup = super::RawSetup {
+        indexer_url: Some("http://prowlarr:9696/1/api".to_owned()),
+        indexer_key: Some("key-secret".to_owned()),
+        usenet_user: Some("ana".to_owned()),
+        usenet_pass: Some("pass-secret".to_owned()),
+        vpn_secrets: vec!["wireguard:private-key=vpn-secret".to_owned()],
+        ..super::RawSetup::default()
+    };
+    let play = super::RawPlay {
+        item: "film-1".to_owned(),
+        member: Some("ana".to_owned()),
+        device: None,
+        pass: Some("pass-secret".to_owned()),
+    };
+    let entry = crate::setting_up::ProviderEntry {
+        host: "news.example".to_owned(),
+        port: 563,
+        user: "ana".to_owned(),
+        pass: "pass-secret".to_owned(),
+        tls: true,
+    };
+    let said = [
+        format!("{setup:?}"),
+        format!("{play:?}"),
+        format!("{entry:?}"),
+    ];
+    assert!(said.iter().all(|one| !one.contains("secret")));
+    assert!(said.iter().all(|one| one.contains("ana")));
+}
+
+#[test]
+fn a_value_given_for_a_recipe_never_reaches_what_is_debugged() {
+    let parsed = Cli::try_parse_from([
+        "lemonfiber",
+        "plugin",
+        "run",
+        "komga",
+        "rescan",
+        "--input",
+        "code=input-secret",
+    ]);
+    let said = format!("{parsed:?}");
+
+    assert!(parsed.is_ok());
+    assert!(said.contains("rescan"));
+    assert!(!said.contains("input-secret"));
+}

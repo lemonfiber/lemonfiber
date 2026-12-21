@@ -11,6 +11,8 @@ use rcgen::{
     Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
 };
 
+use lemonfiber_manifest::container::egressed::wildcard_suffix;
+
 use super::{pem, Unkept, CERTIFIED};
 use crate::ports::serving::Tls;
 
@@ -30,7 +32,8 @@ pub(crate) struct StoodIn {
     pub(crate) tls: Tls,
 }
 
-/// A new authority vouching for `hosts` alone, and the certificate it signs naming them.
+/// A new authority vouching for `hosts` alone, a host written `*.<suffix>` for the names
+/// beneath that suffix, and the certificate it signs naming them as written.
 ///
 /// # Errors
 ///
@@ -44,7 +47,11 @@ pub(crate) fn made(hosts: &[&str]) -> Result<StoodIn, Unkept> {
         .push(DnType::CommonName, AUTHORITY_NAME);
     authority.key_usages = vec![KeyUsagePurpose::KeyCertSign];
     authority.name_constraints = Some(NameConstraints {
-        permitted_subtrees: named.iter().cloned().map(GeneralSubtree::DnsName).collect(),
+        permitted_subtrees: hosts
+            .iter()
+            .map(|host| wildcard_suffix(host).unwrap_or(host).to_owned())
+            .map(GeneralSubtree::DnsName)
+            .collect(),
         excluded_subtrees: Vec::new(),
     });
     let signing = KeyPair::generate_for(MADE_WITH)?;

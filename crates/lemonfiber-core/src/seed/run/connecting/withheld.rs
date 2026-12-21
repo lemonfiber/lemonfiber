@@ -1,5 +1,6 @@
 //! What a third-party plugin's asks would carry that only a grant lets cross.
 
+use crate::app::targets::{MediaServer, IDENTITY};
 use crate::seed::State;
 use crate::wiring::{Fillers, Holder};
 
@@ -23,8 +24,31 @@ pub(crate) struct Carried {
 
 /// Every credential a connection made for one of a third-party plugin's asks would carry,
 /// as the wiring `fillers` holds settles it: each pairing that comes to a connection once
-/// the credential is let cross, and only a grant lets it.
+/// the credential is let cross, and only a grant lets it; then the media server
+/// administrator's username and password, where the request service that signs in
+/// through it is a third-party plugin's.
 pub(crate) fn carried(fillers: &Fillers) -> Vec<Carried> {
+    let mut carried = asks_carry(fillers);
+    carried.extend(administrator(fillers));
+    carried
+}
+
+/// The media server administrator's username and password, kept under the setting its
+/// password is, where the request service asking for the server is a third-party plugin's.
+fn administrator(fillers: &Fillers) -> Option<Carried> {
+    let server = MediaServer::of(fillers)?;
+    let asker = server.granting.as_ref()?;
+    Some(Carried {
+        plugin: asker.brought_by()?.to_owned(),
+        asks: asker.id.clone(),
+        capability: IDENTITY.to_owned(),
+        credential: server.setting.clone(),
+        of: server.served.id.clone(),
+    })
+}
+
+/// Every credential a connection made for one of a third-party plugin's asks would carry.
+fn asks_carry(fillers: &Fillers) -> Vec<Carried> {
     super::asked(fillers)
         .filter_map(|(asker, answering, contract, ask, filler)| {
             let Holder::ThirdParty(plugin) = answering.holder() else {

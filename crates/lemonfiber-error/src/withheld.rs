@@ -75,6 +75,14 @@ const KEY_LENGTH: usize = 20;
 /// What is shown in place of a secret.
 pub const REDACTED: &str = "(set, not shown)";
 
+/// The keyword the contract artefact marks a property whose value is a secret with.
+pub const SECRET_MARK: &str = "x-lemonfiber-secret";
+
+/// Marks a property's schema as holding a secret, for `#[schemars(transform = secret)]`.
+pub fn secret(schema: &mut schemars::Schema) {
+    schema.insert(SECRET_MARK.to_owned(), true.into());
+}
+
 /// Whether a setting's value must be withheld when configuration is displayed.
 #[must_use]
 pub fn is_secret(key: &str) -> bool {

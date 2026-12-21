@@ -29,9 +29,7 @@ pub(crate) fn lapsing(
                 .iter()
                 .filter(move |grant| match &grant.owner {
                     Owner::Service(of) => fillers.service(of).is_none_or(|owner| {
-                        fillers.passed_over(owner)
-                            || fillers.credential(owner).as_deref()
-                                != Some(grant.credential.as_str())
+                        fillers.passed_over(owner) || !fillers.holds(owner, &grant.credential)
                     }),
                     Owner::Operator => crate::wiring::Entrusted::named(&grant.credential)
                         .and_then(|entrusted| super::filled_by(fillers, entrusted, &one.plugin))

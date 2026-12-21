@@ -68,6 +68,7 @@ struct Registering {
     #[serde(default)]
     attestation: Option<Attestation>,
     /// The operator's password, given again.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     password: String,
 }
 
@@ -89,6 +90,7 @@ struct Importing {
     /// The file the FIDO Alliance's Metadata Service publishes, as it was downloaded.
     metadata: String,
     /// The operator's password, given again.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     password: String,
 }
 

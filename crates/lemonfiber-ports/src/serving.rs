@@ -98,8 +98,9 @@ pub struct StandIn {
 
 impl StandIn {
     /// The host answering a question asked for `name`: the one host whatever it is asked
-    /// by, or the named host whose name is `name`, matched without regard to case, and
-    /// none where no name is asked or no host is named so.
+    /// by, or the named host whose name is `name`, or that is written `*.<suffix>` where
+    /// `name` is one label beneath that suffix, matched without regard to case, and none
+    /// where no name is asked or no host is named so.
     #[must_use]
     pub fn answering(&self, name: Option<&str>) -> Option<&Host> {
         match &self.hosts {
@@ -107,7 +108,9 @@ impl StandIn {
             Hosts::Named(named) => name.and_then(|name| {
                 named
                     .iter()
-                    .find(|(named, _)| named.eq_ignore_ascii_case(name))
+                    .find(|(named, _)| {
+                        lemonfiber_manifest::container::egressed::stands_for(named, name)
+                    })
                     .map(|(_, host)| host)
             }),
         }

@@ -31,7 +31,7 @@ enum Hold {
 }
 
 /// Where every value of one run may be sent.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct Bounds<'a> {
     /// The destinations each value's pairs name, by its name.
     pairs: BTreeMap<&'a str, BTreeSet<&'a str>>,
@@ -44,6 +44,18 @@ pub(super) struct Bounds<'a> {
     /// Every credential lemonfiber holds, by the service it is for, which a value
     /// holding one is held to whatever its name.
     credentials: &'a [(String, String)],
+}
+
+impl std::fmt::Debug for Bounds<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Bounds")
+            .field("pairs", &self.pairs)
+            .field("released", &self.released)
+            .field("held", &self.held)
+            .field("approved", &self.approved)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<'a> Bounds<'a> {

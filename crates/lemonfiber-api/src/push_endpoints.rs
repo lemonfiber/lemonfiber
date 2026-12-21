@@ -48,6 +48,7 @@ struct Registering {
     /// The phone's `WebPush` public key, in base64url.
     p256dh: String,
     /// The phone's `WebPush` secret, in base64url.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     auth: String,
 }
 
