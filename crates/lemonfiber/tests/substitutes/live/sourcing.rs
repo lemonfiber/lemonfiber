@@ -92,7 +92,7 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
         return;
     };
     let named = format!("lemonfiber: {PLUGIN}/{PLUGIN}");
-    let held = registered(&key, port);
+    let held = indexers(&key, port);
     assert!(
         held.as_ref().is_ok_and(|held| matches!(held.as_slice(),
             [one] if one.name == named && one.tagged && one.at.contains(TORZNAB))),
@@ -105,7 +105,7 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
 
     undone(&core);
     step(&core.run(&["seed"], ""), "seed after the undo");
-    let held = registered(&key, port);
+    let held = indexers(&key, port);
     assert!(
         held.as_ref()
             .is_ok_and(|held| held.iter().all(|one| one.name != named)),
