@@ -483,3 +483,6 @@ impl Serving for Serves {
         self.standing_in(stand_in)
     }
 }
+
+#[cfg(test)]
+mod tests;
