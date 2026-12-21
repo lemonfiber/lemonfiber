@@ -5,9 +5,9 @@
 
 use super::Answers;
 use crate::config::{
-    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, MEDIA_SERVER_MODE_KEY, PGID_KEY,
-    PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY,
-    PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
+    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
+    MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY, VPN_KEY,
 };
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +43,10 @@ pub enum Step {
     /// The indexer credential, tested against the live service. Asked only where a
     /// download protocol was chosen.
     Credentials,
+    /// Whether the indexer serves Usenet or torrents. Asked only where both were chosen
+    /// and an indexer was given, since a stack downloading over one alone has its
+    /// answer already.
+    IndexerProtocol,
     /// The Usenet provider login, tested over NNTP. Asked only where Usenet was
     /// chosen.
     Provider,
@@ -62,7 +66,7 @@ pub enum Step {
 
 impl Step {
     /// The steps in presentation order.
-    pub(crate) const ORDER: [Self; 14] = [
+    pub(crate) const ORDER: [Self; 15] = [
         Self::Welcome,
         Self::Preflight,
         Self::Protocols,
@@ -70,6 +74,7 @@ impl Step {
         Self::Vpn,
         Self::DataLocation,
         Self::Credentials,
+        Self::IndexerProtocol,
         Self::Provider,
         Self::ServiceUser,
         Self::Library,
@@ -92,13 +97,14 @@ impl Step {
             Self::Vpn => 4,
             Self::DataLocation => 5,
             Self::Credentials => 6,
-            Self::Provider => 7,
-            Self::ServiceUser => 8,
-            Self::Library => 9,
-            Self::Household => 10,
-            Self::Notifications => 11,
-            Self::Autostart => 12,
-            Self::Review => 13,
+            Self::IndexerProtocol => 7,
+            Self::Provider => 8,
+            Self::ServiceUser => 9,
+            Self::Library => 10,
+            Self::Household => 11,
+            Self::Notifications => 12,
+            Self::Autostart => 13,
+            Self::Review => 14,
         }
     }
 
@@ -117,6 +123,7 @@ impl Step {
             Self::Vpn => "Whether a VPN carries the torrents",
             Self::DataLocation => "Where downloads and the library are kept",
             Self::Credentials => "Your indexer",
+            Self::IndexerProtocol => "Whether your indexer is for Usenet or torrents",
             Self::Provider => "Your Usenet provider",
             Self::ServiceUser => "The user the services run as",
             Self::Library => "How the library is served",
@@ -129,10 +136,11 @@ impl Step {
 
     /// Whether a machine set up for these protocols is asked this step at all.
     ///
-    /// The three protocol-gated steps and nothing else: credentials are for the
+    /// The four protocol-gated steps and nothing else: credentials are for the
     /// download services, so a library-only run has none to give; a Usenet provider
-    /// is only for a Usenet run; and only torrents expose the home address to peers,
-    /// so only a torrent run has a tunnel worth asking about.
+    /// is only for a Usenet run; only torrents expose the home address to peers,
+    /// so only a torrent run has a tunnel worth asking about; and only a run over both
+    /// leaves open which of them its indexer serves.
     ///
     /// Read by the walk to decide what to put next, and by reconfiguration to work
     /// out what adding a way of downloading newly asks for — one answer to "what
@@ -142,6 +150,7 @@ impl Step {
     pub const fn wanted_by(self, protocols: Protocols) -> bool {
         match self {
             Self::Credentials => protocols.any(),
+            Self::IndexerProtocol => protocols.usenet && protocols.torrent,
             Self::Provider => protocols.usenet,
             Self::Vpn => protocols.torrent,
             _ => true,
@@ -166,6 +175,7 @@ impl Step {
             Self::Protocols => &[USENET_KEY, TORRENT_KEY],
             Self::DataLocation => &[DATA_ROOT_KEY],
             Self::Credentials => &[INDEXER_URL_KEY, INDEXER_APIKEY_KEY],
+            Self::IndexerProtocol => &[INDEXER_PROTOCOL_KEY],
             Self::Provider => &[
                 PROVIDER_HOST_KEY,
                 PROVIDER_PORT_KEY,
@@ -193,6 +203,7 @@ impl Step {
                 | Self::Vpn
                 | Self::DataLocation
                 | Self::Credentials
+                | Self::IndexerProtocol
                 | Self::Provider
                 | Self::ServiceUser
                 | Self::Library

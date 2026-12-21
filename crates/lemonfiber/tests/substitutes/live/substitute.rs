@@ -1,10 +1,13 @@
 //! A substitute standing in for the bundle's choice of a capability, as an operator puts
-//! one in its place: installed from what this build offers, or from its checkout where the
-//! bundle neither ships nor offers it, after the plugin it stands in for where no form
-//! installed that one, chosen to fill the capability, granted each credential it then
-//! waits for, and given the settings it is asked with.
+//! one in its place: the core's own settings it needs set first, installed from what this
+//! build offers, or from its checkout where the bundle neither ships nor offers it, after
+//! the plugin it stands in for where no form installed that one, chosen to fill the
+//! capability, granted each credential it then waits for, given the settings it is asked
+//! with, and each secret it waits for entered.
 
 use std::path::PathBuf;
+
+use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core, Ran, WITHHELD};
 
@@ -23,8 +26,8 @@ const GRANTS: &str = "/data/grants";
 /// The state of a grant no answer has given yet.
 const WAITING: &str = "waiting";
 
-/// A substitute put in place of the bundle's choice, debugged with each setting's value
-/// withheld.
+/// A substitute put in place of the bundle's choice, debugged with each setting's and each
+/// secret's value withheld.
 #[derive(Clone)]
 pub struct Substitution {
     /// The substitute's `[plugin].id`.
@@ -41,22 +44,39 @@ pub struct Substitution {
     pub settings: Vec<(String, String)>,
     /// The checkout it is installed from, where the bundle neither ships nor offers it.
     pub tree: Option<PathBuf>,
+    /// Each of the core's own settings set before it is put in place, as `config set`
+    /// names it, with its value.
+    pub configured: Vec<(String, String)>,
+    /// Each secret of its plugin it waits for that only the operator holds, by its id
+    /// among the plugin's secrets, with the value entered for it.
+    pub secrets: Vec<(String, String)>,
+    /// Whether the plugin it stands in for is installed before it where the stack's own
+    /// forms did not install it: not where that plugin would only wait for what nobody
+    /// gives it.
+    pub after_what_it_stands_in_for: bool,
 }
 
 impl std::fmt::Debug for Substitution {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let settings: Vec<(&str, &str)> = self
-            .settings
-            .iter()
-            .map(|(setting, _)| (setting.as_str(), WITHHELD))
-            .collect();
+        let withheld = |named: &[(String, String)]| -> Vec<(String, &'static str)> {
+            named
+                .iter()
+                .map(|(name, _)| (name.clone(), WITHHELD))
+                .collect()
+        };
         f.debug_struct("Substitution")
             .field("plugin", &self.plugin)
             .field("capability", &self.capability)
             .field("also", &self.also)
             .field("stands_in_for", &self.stands_in_for)
-            .field("settings", &settings)
+            .field("settings", &withheld(&self.settings))
             .field("tree", &self.tree)
+            .field("configured", &self.configured)
+            .field("secrets", &withheld(&self.secrets))
+            .field(
+                "after_what_it_stands_in_for",
+                &self.after_what_it_stands_in_for,
+            )
             .finish()
     }
 }
@@ -78,24 +98,33 @@ impl Substitution {
             .collect()
     }
 
-    /// Install the plugin it stands in for and then it, each where the stack's own forms
-    /// did not, choose it for its capability and each of [`Self::also`], grant it each
-    /// credential it then waits for, and give it its settings, each step held to
-    /// succeeding.
+    /// Set each of [`Self::configured`], install the plugin it stands in for where
+    /// [`Self::after_what_it_stands_in_for`] says and then it, each where the stack's own
+    /// forms did not, choose it for its capability and each of [`Self::also`], grant it each
+    /// credential it then waits for, and give it what [`Self::given`] gives, each step held
+    /// to succeeding. Where it waits for a secret, it is given that before it is chosen: a
+    /// choice starts what fills the capability, and a service held back for a value cannot
+    /// answer until it has it.
     ///
     /// # Errors
     ///
     /// The first step that did not, with what was said.
     pub fn made(&self, core: &Core) -> Result<(), String> {
+        for (setting, value) in &self.configured {
+            held(
+                &core.run(&["config", "set", setting, value, "--confirm"], ""),
+                setting,
+            )?;
+        }
         let installed = strings_under(&core.run(&["plugin", "installed"], "").said, "plugin");
         let from = self
             .tree
             .as_ref()
             .map_or_else(|| self.plugin.clone(), |tree| tree.display().to_string());
-        for (plugin, source) in [
-            (&self.stands_in_for, &self.stands_in_for),
-            (&self.plugin, &from),
-        ] {
+        let before = self
+            .after_what_it_stands_in_for
+            .then_some((&self.stands_in_for, &self.stands_in_for));
+        for (plugin, source) in before.into_iter().chain([(&self.plugin, &from)]) {
             if !installed.contains(plugin) {
                 held(
                     &core.approved_installs(&["plugin", "install", source]),
@@ -103,16 +132,44 @@ impl Substitution {
                 )?;
             }
         }
+        let waiting = !self.secrets.is_empty();
+        if waiting {
+            self.given(core)?;
+        }
         for capability in std::iter::once(&self.capability).chain(&self.also) {
             self.chosen_for(core, capability)?;
         }
         self.granted_what_it_waits_for(core)?;
+        if !waiting {
+            self.given(core)?;
+        }
+        Ok(())
+    }
+
+    /// Give it its settings and enter each of [`Self::secrets`], each step held to
+    /// succeeding.
+    ///
+    /// # Errors
+    ///
+    /// The first step that did not, with what was said.
+    fn given(&self, core: &Core) -> Result<(), String> {
         for (setting, value) in &self.settings {
             let set = core.agreed(&["settings", "set", &format!("{setting}={value}")]);
             held(&set, setting)?;
             if set.said.pointer(APPLIED) != Some(&serde_json::Value::Bool(true)) {
                 return Err(format!("{setting} was not applied:\n{}", set.printed));
             }
+        }
+        for (secret, value) in &self.secrets {
+            let named = format!("{}{NAMESPACED}{secret}", self.plugin);
+            held(
+                &core.withholding(
+                    &["settings", "secret", &named],
+                    &format!("{value}\n"),
+                    &[value.as_str()],
+                ),
+                &named,
+            )?;
         }
         Ok(())
     }
@@ -149,17 +206,23 @@ impl Substitution {
         Ok(())
     }
 
+    /// Every service its plugin declares, as the checkout it is installed from or the
+    /// bundle's copy of it declares them.
+    #[must_use]
+    pub fn services(&self) -> Vec<toml::Value> {
+        self.tree.as_ref().map_or_else(
+            || super::services_of(&self.plugin),
+            |tree| super::services_in(tree),
+        )
+    }
+
     /// It chosen to fill `capability`, by the service of it that provides it.
     ///
     /// # Errors
     ///
     /// Where none of its services provides it, or the choice does not succeed.
     fn chosen_for(&self, core: &Core, capability: &str) -> Result<(), String> {
-        let services = self.tree.as_ref().map_or_else(
-            || super::services_of(&self.plugin),
-            |tree| super::services_in(tree),
-        );
-        let service = super::provider(&services, capability)
+        let service = super::provider(&self.services(), capability)
             .ok_or_else(|| format!("no service of {} provides {capability}", self.plugin))?;
         held(
             &core.agreed(&["wiring", "fill", capability, &service, "--reason", BECAUSE]),

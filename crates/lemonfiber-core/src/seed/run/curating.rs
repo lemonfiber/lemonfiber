@@ -218,6 +218,15 @@ pub(super) async fn seed_curator(
         &mut wirings,
     )
     .await;
+    let taken = crate::seed::take_back_clients(
+        &client,
+        curator.name(),
+        seeding.expected,
+        &filled_at(curator, seeding.fillers),
+        ctx.dry_run,
+    )
+    .await;
+    wirings.extend(taken.wirings);
     if !clients.is_empty() {
         wirings.extend(
             crate::seed::wire_download_clients(
@@ -237,15 +246,6 @@ pub(super) async fn seed_curator(
             .await,
         );
     }
-    let taken = crate::seed::take_back_clients(
-        &client,
-        curator.name(),
-        seeding.expected,
-        &filled_at(curator, seeding.fillers),
-        ctx.dry_run,
-    )
-    .await;
-    wirings.extend(taken.wirings);
     Seeded {
         wirings,
         records,

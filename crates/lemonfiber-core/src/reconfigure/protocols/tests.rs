@@ -97,6 +97,10 @@ fn adding_torrents_opens_the_tunnel_and_never_the_usenet_login() {
         !named.contains(&"USENET_HOST".to_owned()),
         "the provider is not asked for again"
     );
+    assert!(
+        !named.contains(&"INDEXER_PROTOCOL".to_owned()),
+        "one protocol leaves nothing to ask of the indexer"
+    );
     let accounts: Vec<&str> = opens
         .iter()
         .filter(|open| open.setting.is_none())
@@ -132,6 +136,11 @@ fn adding_the_second_protocol_opens_only_what_the_first_did_not() {
     assert!(
         !named.contains(&"USENET_HOST".to_owned()),
         "USENET_HOST is settled"
+    );
+    assert_eq!(
+        named,
+        ["LEMONFIBER_VPN", "INDEXER_PROTOCOL"],
+        "which protocol the indexer serves is asked once both are on"
     );
     // What it does open is what torrents need and Usenet did not: an indexer that
     // carries them, and a tunnel.

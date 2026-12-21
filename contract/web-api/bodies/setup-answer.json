@@ -76,6 +76,19 @@
       ]
     },
     {
+      "description": "Whether the indexer serves Usenet or torrents.",
+      "type": "object",
+      "properties": {
+        "indexer-protocol": {
+          "$ref": "../defs/IndexerProtocol.json"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "indexer-protocol"
+      ]
+    },
+    {
       "description": "The Usenet provider the operator settled on, or none where they entered\nnothing.",
       "type": "object",
       "properties": {

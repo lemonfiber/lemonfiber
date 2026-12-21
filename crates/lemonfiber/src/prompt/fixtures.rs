@@ -86,6 +86,7 @@ pub(crate) fn raw() -> RawSetup {
         data_location: None,
         indexer_url: None,
         indexer_key: None,
+        indexer_protocol: None,
         usenet_host: None,
         usenet_port: None,
         usenet_user: None,

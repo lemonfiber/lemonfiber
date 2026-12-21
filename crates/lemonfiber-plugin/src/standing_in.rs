@@ -16,6 +16,9 @@ const STATUSES: std::ops::RangeInclusive<u16> = 100..=599;
 /// What joins a query parameter's name and the value it holds.
 const HOLDS: char = '=';
 
+/// The header naming what an answer's text is.
+const CONTENT_TYPE: &str = "Content-Type";
+
 /// One host outside the stack, as its stand-in's file says it answers.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,9 +47,13 @@ pub struct Answer {
     pub query: Option<String>,
     /// The status it answers with.
     pub status: u16,
-    /// What it answers, where the answer has a body.
+    /// What it answers, where the answer has a body of JSON.
     #[serde(default)]
     pub body: Option<serde_json::Value>,
+    /// What it answers as it is written, where the answer has a body of anything else,
+    /// under the `Content-Type` the stand-in's headers name.
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 impl Answer {
@@ -74,7 +81,8 @@ pub fn beneath(file: &str) -> bool {
 /// # Errors
 ///
 /// Why it is not one: larger than [`MOST`], not of its shape, a path that does not begin
-/// with `/`, a status no HTTP answer carries, or a query that does not name a parameter.
+/// with `/`, a status no HTTP answer carries, an answer holding both a body and text or
+/// text its headers name no `Content-Type` for, or a query that does not name a parameter.
 pub fn read(bytes: &[u8]) -> Result<StoodFor, String> {
     if bytes.len() > MOST {
         return Err(format!(
@@ -93,6 +101,19 @@ pub fn read(bytes: &[u8]) -> Result<StoodFor, String> {
             return Err(format!(
                 "answers {asked} with {}, which is no HTTP status",
                 answer.status
+            ));
+        }
+        if answer.body.is_some() && answer.text.is_some() {
+            return Err(format!("answers {asked} with both a body and text"));
+        }
+        if answer.text.is_some()
+            && !stood
+                .headers
+                .keys()
+                .any(|name| name.eq_ignore_ascii_case(CONTENT_TYPE))
+        {
+            return Err(format!(
+                "answers {asked} with text, and its headers name no {CONTENT_TYPE} for it"
             ));
         }
         if answer.query.is_some() && answer.asked_with().is_none_or(|(name, _)| name.is_empty()) {

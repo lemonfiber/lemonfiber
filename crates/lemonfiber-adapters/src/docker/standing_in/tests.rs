@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use lemonfiber_ports::serving::{Host, Hosts, Said, StandIn, Tls};
+use lemonfiber_ports::serving::{Body, Host, Hosts, Said, StandIn, Tls};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -82,27 +82,30 @@ async fn asked_in_the_clear(at: std::net::SocketAddr, asked: &[u8]) -> String {
 #[test]
 fn what_was_given_is_answered_by_its_method_path_and_parameter_and_nothing_else_is() {
     let host = a_host();
+    let said = |method: &str, path: &str, query: &str| {
+        answer(&host, method, path, query).map(|said| {
+            (
+                said.status,
+                said.body.as_ref().map(|body| body.written().to_owned()),
+            )
+        })
+    };
+    let version = Some((200, Some(VERSION.to_owned())));
 
     assert_eq!(
-        answer(&host, "GET", "/api", "apikey=k&mode=version&output=json"),
-        (200, Some(VERSION))
+        said("GET", "/api", "apikey=k&mode=version&output=json"),
+        version
     );
+    assert_eq!(said("GET", "/API", "mode=version"), version);
+    assert_eq!(said("GET", "/api", "verbose&mode=version"), version);
+    assert_eq!(said("POST", "/api", "mode=version"), None);
+    assert_eq!(said("GET", "/api", "mode=shutdown"), None);
+    assert_eq!(said("GET", "/api", ""), None);
+    assert_eq!(said("GET", "/api", "modes=version"), None);
+    assert_eq!(said("GET", "/other", "mode=version"), None);
     assert_eq!(
-        answer(&host, "GET", "/API", "mode=version").1,
-        Some(VERSION)
-    );
-    assert_eq!(
-        answer(&host, "GET", "/api", "verbose&mode=version").1,
-        Some(VERSION)
-    );
-    assert_eq!(answer(&host, "POST", "/api", "mode=version").0, 404);
-    assert_eq!(answer(&host, "GET", "/api", "mode=shutdown").0, 404);
-    assert_eq!(answer(&host, "GET", "/api", "").0, 404);
-    assert_eq!(answer(&host, "GET", "/api", "modes=version").0, 404);
-    assert_eq!(answer(&host, "GET", "/other", "mode=version").0, 404);
-    assert_eq!(
-        answer(&host, "POST", "/auth/keys", "App=conformance"),
-        (204, None)
+        said("POST", "/auth/keys", "App=conformance"),
+        Some((204, None))
     );
 }
 
@@ -139,6 +142,46 @@ fn a_stand_in_naming_what_its_bodies_are_says_so_once() {
         "{said}"
     );
     assert!(said.contains("content-type: application/xml\r\n"), "{said}");
+}
+
+#[test]
+fn text_is_answered_as_it_is_written_under_the_type_its_host_names_and_never_filled() {
+    let xml = "<records q=\"{query:term}\"><record/></records>";
+    let host = Host {
+        headers: vec![("Content-Type".to_owned(), "application/xml".to_owned())],
+        answers: vec![Said {
+            body: Some(Body::Text(xml.to_owned())),
+            ..Said::json("GET", "/sru", String::new())
+        }],
+    };
+    let heard = Heard::from([("term".to_owned(), "dune".to_owned())]);
+
+    assert_eq!(
+        response(&host, "GET", "/sru", "", &heard),
+        format!(
+            "HTTP/1.1 200 \r\nContent-Type: application/xml\r\nContent-Length: {}\r\n\
+             Connection: close\r\n\r\n{xml}",
+            xml.len()
+        )
+    );
+}
+
+#[test]
+fn text_from_a_host_naming_no_type_is_not_called_json() {
+    let host = Host {
+        headers: Vec::new(),
+        answers: vec![Said {
+            body: Some(Body::Text("plain".to_owned())),
+            ..Said::json("GET", "/", String::new())
+        }],
+    };
+
+    let said = response(&host, "GET", "/", "", &Heard::new());
+
+    assert!(
+        !said.to_ascii_lowercase().contains("content-type"),
+        "{said}"
+    );
 }
 
 #[test]

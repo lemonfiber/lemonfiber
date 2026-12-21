@@ -231,6 +231,15 @@ pub fn indexer_from_env(file: &env::EnvFile) -> Option<Indexer> {
     })
 }
 
+/// The protocol the operator's indexer serves, where the stack downloads over one, or
+/// downloads over both and `INDEXER_PROTOCOL` names one.
+#[must_use]
+pub fn indexer_protocol_from_env(
+    file: &env::EnvFile,
+) -> Option<crate::ports::service::IndexerProtocol> {
+    super::Protocols::from_env(file).indexer_protocol(file.get(super::INDEXER_PROTOCOL_KEY))
+}
+
 /// The user and group the service containers run as, where both are configured.
 ///
 /// Both or neither: deciding whether that user can write a directory needs the

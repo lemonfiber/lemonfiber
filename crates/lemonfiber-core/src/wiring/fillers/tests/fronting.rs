@@ -87,3 +87,33 @@ fn a_stack_service_naming_an_upstream_fronts_nothing() {
         Some((None, false))
     );
 }
+
+/// An adapter declaring `fronted` runs inside the upstream it fronts; one fronting it
+/// without declaring so runs inside nothing.
+#[test]
+fn an_adapter_runs_inside_what_it_fronts_only_where_it_declares_fronted() {
+    let mut inside = an_adapter(Some("back"));
+    inside.fields.network = Some(lemonfiber_manifest::container::Network {
+        fronted: true,
+        ..lemonfiber_manifest::container::Network::default()
+    });
+    let installed = [an_installed(
+        "own",
+        vec![inside, a_placed("back", &[], Some(9000))],
+    )];
+    let fillers = shipped(&installed, &Chosen::default(), |_| ());
+    assert_eq!(
+        fillers.service("front").and_then(|one| one.inside.clone()),
+        Some("back".to_owned())
+    );
+
+    let installed = [an_installed(
+        "own",
+        vec![an_adapter(Some("back")), a_placed("back", &[], Some(9000))],
+    )];
+    let fillers = shipped(&installed, &Chosen::default(), |_| ());
+    assert_eq!(
+        fillers.service("front").map(|one| one.inside.clone()),
+        Some(None)
+    );
+}

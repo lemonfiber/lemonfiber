@@ -123,6 +123,10 @@ async fn walking(
             Step::Vpn if asked => answer(ctx, Answer::Vpn(vpn(prompt, &report))).await?,
             Step::DataLocation if asked => location(ctx, prompt).await?,
             Step::Credentials if asked => credentials(ctx, prompt).await?,
+            Step::IndexerProtocol if asked => match prompt.indexer_protocol() {
+                Some(protocol) => answer(ctx, Answer::IndexerProtocol(protocol)).await?,
+                None => return Ok(Walked::Abandoned),
+            },
             Step::Provider if asked => provider(ctx, prompt).await?,
             Step::ServiceUser if asked => {
                 answer(ctx, Answer::ServiceUser(prompt.service_user())).await?
