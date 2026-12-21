@@ -1,5 +1,6 @@
-//! What a start does with each service declaring egress no egress can be written for: holds
-//! it back and says why, and refuses outright a start that names one.
+//! What a start does with each service declaring egress: starts the egress written beside
+//! each one it names with it, and holds back each one no egress can be written for, saying
+//! why, refusing outright a start that names one.
 
 use crate::error::codes::stack::SERVICE_UNEGRESSED;
 use crate::error::{Problem, Remedy};
@@ -46,6 +47,27 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .map(|(service, why)| why.why(service))
         .collect())
+}
+
+/// `action`, where it starts services by name, starting the egress written beside each of
+/// them declaring egress with them: such a service reaches outside the machine only through
+/// that egress, and nothing else of a start brings the egress up beside it.
+pub(crate) fn carried(action: &Action, project: &Project) -> Action {
+    match action {
+        Action::Start(services) if !services.is_empty() => Action::Start(
+            services
+                .iter()
+                .cloned()
+                .chain(
+                    project
+                        .egresses_of(services)
+                        .into_iter()
+                        .filter(|egress| !services.contains(egress)),
+                )
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 #[cfg(test)]

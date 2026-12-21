@@ -130,6 +130,32 @@ async fn the_act_that_starts_a_held_back_service_asks_its_owed_proofs_and_pays_t
     assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
 }
 
+/// A held-back service declaring egress, once the act giving it its key starts it, is
+/// started with the egress written beside it.
+#[tokio::test]
+async fn the_act_that_starts_a_held_back_service_declaring_egress_starts_its_egress_too() {
+    let egressed = PLUGIN.replace(
+        "[[secret]]",
+        "[service.egress]\nhosts = [{ host = \"api.themoviedb.org\", read_from = [\"server/index.ts:186\"] }]\n\n[[secret]]",
+    );
+    let mut machine = holding("owing-egressed", running(&["answering"]), &egressed);
+    machine.ctx = machine
+        .ctx
+        .clone()
+        .with_http(Fake::always(Answer::reply(200, "{}")));
+    let directory = crate::app::project::directory(&machine.ctx).unwrap_or_default();
+    assert!(std::fs::write(directory.join(crate::fence::HELD), "192.168.1.20\n").is_ok());
+
+    assert!(entered(&machine).await.is_some());
+
+    let started = machine.runner.seen().into_iter().any(|argv| {
+        ["up", "answering", "answering-egress"]
+            .iter()
+            .all(|word| argv.iter().any(|said| said == word))
+    });
+    assert!(started, "{:?}", machine.runner.seen());
+}
+
 #[tokio::test]
 async fn owed_proofs_that_held_where_the_record_cannot_be_kept_are_said_unsettled_with_why() {
     let machine = owing("unkept", 200);

@@ -1,4 +1,4 @@
-use super::held_back;
+use super::{carried, held_back};
 use crate::egress::Unegressed;
 use crate::project::Project;
 use crate::stack::compose::Action;
@@ -47,4 +47,31 @@ fn a_start_or_restart_naming_it_is_refused_naming_it_and_why() {
             "{refused:?}"
         );
     }
+}
+
+#[test]
+fn a_start_naming_a_service_declaring_egress_starts_the_egress_written_beside_it() {
+    let project = Project {
+        routes_out: std::collections::BTreeMap::from([(
+            "lookup".to_owned(),
+            crate::ports::service::RouteOut::default(),
+        )]),
+        ..project()
+    };
+    let named =
+        |services: &[&str]| Action::Start(services.iter().map(|one| (*one).to_owned()).collect());
+    assert_eq!(
+        carried(&named(&["lookup", "other"]), &project),
+        named(&["lookup", "other", "lookup-egress"])
+    );
+    assert_eq!(
+        carried(&named(&["lookup", "lookup-egress"]), &project),
+        named(&["lookup", "lookup-egress"])
+    );
+    assert_eq!(carried(&named(&["other"]), &project), named(&["other"]));
+    assert_eq!(carried(&Action::Up, &project), Action::Up);
+    assert_eq!(
+        carried(&Action::Stop(vec!["lookup".to_owned()]), &project),
+        Action::Stop(vec!["lookup".to_owned()])
+    );
 }
