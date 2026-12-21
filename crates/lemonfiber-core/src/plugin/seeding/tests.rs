@@ -307,7 +307,7 @@ fn a_value_bcrypt_would_cut_short_is_refused_and_one_byte_less_is_hashed() {
     .ok()
     .and_then(|bytes| String::from_utf8(bytes).ok())
     .unwrap_or_default();
-    assert!(bcrypt::verify(&longest, &whole).unwrap_or(false), "{whole}");
+    assert!(bcrypt::verify(&longest, &whole).unwrap_or(false));
 
     let refused = [
         super::written(
@@ -320,11 +320,8 @@ fn a_value_bcrypt_would_cut_short_is_refused_and_one_byte_less_is_hashed() {
     ];
     for refusal in refused {
         let said = refusal.unwrap_or_default();
-        assert!(
-            said.contains("secret api-key in the bcrypt form") && said.contains("72 bytes"),
-            "{said}"
-        );
-        assert!(!said.contains(&too_long), "{said}");
+        assert!(said.contains("secret api-key in the bcrypt form") && said.contains("72 bytes"));
+        assert!(!said.contains(&too_long));
     }
 }
 
