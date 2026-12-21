@@ -21,8 +21,8 @@ use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
 use super::{
-    bridged, carried, container, provider, providing, started, undone, waited, Asked, Substitution,
-    TORRENT,
+    bridged, carried, container, declared, provider, providing, started, undone, waited, Asked,
+    Substitution, TORRENT,
 };
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
@@ -318,8 +318,8 @@ fn guard_of(substitution: &Substitution) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The service of the plugin the bundle fills the torrent download capability with that
-/// provides it.
+/// The torrent client of the plugin the bundle fills the torrent download capability with:
+/// the service its provider of that capability fronts, or the provider where it fronts none.
 fn torrent_client() -> Option<String> {
     let bundle = crate::read::<toml::Value>(&crate::root().join(crate::BUNDLE)).ok()?;
     let plugin = bundle
@@ -330,7 +330,12 @@ fn torrent_client() -> Option<String> {
         .get("id")?
         .as_str()?
         .to_owned();
-    providing(&plugin, torrent::CAPABILITY)
+    let provider = providing(&plugin, torrent::CAPABILITY)?;
+    Some(
+        declared(&plugin, &provider, "fronts")
+            .and_then(|fronts| fronts.as_str().map(str::to_owned))
+            .unwrap_or(provider),
+    )
 }
 
 /// Whether the doctor, asking the guard over its contract, reads its tunnel up: it
