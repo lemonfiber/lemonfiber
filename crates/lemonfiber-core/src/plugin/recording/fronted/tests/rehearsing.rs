@@ -74,3 +74,36 @@ async fn a_rehearsal_sibling_that_cannot_be_started_fails_at_its_container() {
     assert_eq!(steps, vec!["rehearsal's container".to_owned()]);
     assert_eq!(serving.removed().len(), 1);
 }
+
+#[tokio::test]
+async fn a_rehearsal_sibling_is_served_over_the_file_that_replaces_its_starting_file() {
+    let at = source(
+        "fronted-rehearsal-replaced",
+        &rehearsing().replace(
+            "network     = { internal = true }\n",
+            "network     = { internal = true }\n\
+             recorded_replacements = { \"system.xml\" = \"recording/system.xml\" }\n",
+        ),
+    );
+    for (path, text) in [
+        ("config/jellyfin-rehearsal/system.xml", "shipped"),
+        ("recording/system.xml", "recorded"),
+    ] {
+        let file = at.join(path);
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, text);
+    }
+    let serving = Serves::on(49153).besides(Ok(adapter(Some(49154))));
+
+    let read = recorded(&at, &serving, &answering(), Some(7)).await;
+
+    assert_eq!(failed_at(&read), Vec::new());
+    let laid: Vec<Vec<u8>> = serving
+        .mounted()
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/system.xml"))
+        .map(|(_, bytes)| bytes)
+        .collect();
+    assert!(!laid.is_empty(), "{:?}", serving.mounted());
+    assert!(laid.iter().all(|bytes| bytes == b"recorded"), "{laid:?}");
+}

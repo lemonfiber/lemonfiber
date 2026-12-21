@@ -271,6 +271,10 @@ pub struct Service {
     /// source that `plugin record` writes there before the service first starts.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub recorded_files: std::collections::BTreeMap<String, String>,
+    /// Each starting file it ships, by its path beneath its configuration directory, to the
+    /// file beneath the plugin's source that `plugin record` starts it over in its place.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub recorded_replacements: std::collections::BTreeMap<String, String>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret
     /// it holds.
     #[serde(default)]

@@ -7,15 +7,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use lemonfiber_manifest::container::RecordedWith;
 use lemonfiber_platform::fs;
-use lemonfiber_plugin::standing_in::beneath;
 
 use crate::ports::random::Random;
 use crate::project::entry::CONFIGURATION_TREE;
-use walked::{linkless, read, unkind, unread, Reached, RECORDED, STARTING};
+use walked::{linkless, read, unkind, unread, Reached, STARTING};
 
 mod walked;
 
-pub(crate) use walked::{tree, unlinked};
+pub(crate) use walked::{sourced, tree, unlinked};
 
 /// The most starting files one service may ship.
 pub(crate) const MOST_FILES: usize = 64;
@@ -107,16 +106,34 @@ impl Throwaway {
         Self::beneath(&std::env::temp_dir(), starting, random)
     }
 
-    /// A fresh copy of the files at `starting`, each secret `beside` wrote written as the
-    /// same value, and each other secret they name minted from `random`: a second instance
-    /// of the service `beside` is a copy of, holding what it holds.
+    /// The same for a recording, each file `replaced` names by its path among them written
+    /// from the file beneath the plugin's source it names in place of the one shipped there.
+    pub(crate) fn recording(
+        starting: Starting<'_>,
+        replaced: &BTreeMap<String, String>,
+        random: &dyn Random,
+    ) -> Result<Self, String> {
+        Self::holding(
+            &std::env::temp_dir(),
+            replacing(starting, replaced)?,
+            Some(starting),
+            random,
+            BTreeMap::new(),
+        )
+    }
+
+    /// The same, each secret `beside` wrote written as the same value, and each other secret
+    /// the files name minted from `random`: a second instance of the service `beside` is a
+    /// copy of, holding what it holds.
     pub(crate) fn alongside(
         starting: Starting<'_>,
+        replaced: &BTreeMap<String, String>,
         random: &dyn Random,
         beside: &Self,
     ) -> Result<Self, String> {
         Self::holding(
             &std::env::temp_dir(),
+            replacing(starting, replaced)?,
             Some(starting),
             random,
             beside.minted.clone(),
@@ -129,12 +146,14 @@ impl Throwaway {
         starting: Option<Starting<'_>>,
         random: &dyn Random,
     ) -> Result<Self, String> {
-        Self::holding(temp, starting, random, BTreeMap::new())
+        Self::holding(temp, held(starting)?, starting, random, BTreeMap::new())
     }
 
-    /// The same, each secret `kept` names written as the value it keeps.
+    /// A copy of `files`, read for the service `starting` names, in a directory of its own
+    /// beneath `temp`, each secret `kept` names written as the value it keeps.
     fn holding(
         temp: &Path,
+        files: Vec<(String, Vec<u8>)>,
         starting: Option<Starting<'_>>,
         random: &dyn Random,
         kept: BTreeMap<String, String>,
@@ -163,7 +182,7 @@ impl Throwaway {
             minted.insert(secret.to_owned(), fresh.clone());
             Some(fresh)
         };
-        let files = held(starting)?
+        let files = files
             .into_iter()
             .map(|(path, bytes)| {
                 crate::plugin::seeding::written(&bytes, &value, random).map(|bytes| (path, bytes))
@@ -301,36 +320,13 @@ impl Throwaway {
         let (mut counted, mut weight) = self.weight;
         let mut read_in = Vec::new();
         for (path, file) in files {
-            if !beneath(path) || !beneath(file) {
-                return Err(format!(
-                    "{file} laid at {path} is not a file beneath the plugin's source laid at a \
-                     path beneath the configuration directory"
-                ));
-            }
+            let bytes = sourced(root, file, path, MOST_BYTES.saturating_sub(weight))?;
             if std::fs::symlink_metadata(self.copy.join(path)).is_ok() {
                 return Err(format!(
                     "{path} is a starting file already, and a recorded file is laid only where \
                      none lies"
                 ));
             }
-            let at = root.join(file);
-            let absent = format!("{file} is not there, so nothing is laid at {path}");
-            if linkless(root, at.parent().unwrap_or(root), &RECORDED)? == Reached::Absent {
-                return Err(absent);
-            }
-            match std::fs::symlink_metadata(&at) {
-                Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Err(absent),
-                Err(why) => return Err((RECORDED.unread)(&at, &why)),
-                Ok(kind) if !kind.is_file() => return Err((RECORDED.unkind)(file)),
-                Ok(_) => {}
-            }
-            let bytes = read(
-                &at,
-                root,
-                file,
-                MOST_BYTES.saturating_sub(weight),
-                &RECORDED,
-            )?;
             counted = counted.saturating_add(1);
             weight = weight.saturating_add(bytes.len() as u64);
             if counted > MOST_FILES || weight > MOST_BYTES {
@@ -452,6 +448,44 @@ pub(crate) fn held(starting: Option<Starting<'_>>) -> Result<Vec<(String, Vec<u8
         (MOST_FILES, MOST_BYTES),
         &format!("service {}'s starting files", starting.service),
     )
+}
+
+/// Every file at `starting`, each file `replaced` names by its path among them holding the
+/// bytes of the file beneath the plugin's source it names; refused where no starting file
+/// lies at a path, where a file is refused as [`sourced`] refuses it, or where they then
+/// pass the bytes the starting files may weigh.
+fn replacing(
+    starting: Starting<'_>,
+    replaced: &BTreeMap<String, String>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut files = held(Some(starting))?;
+    for (path, file) in replaced {
+        let at = shipped_at(&files, path)?;
+        let bytes = sourced(starting.root, file, path, MOST_BYTES)?;
+        if let Some((_, shipped)) = files.get_mut(at) {
+            *shipped = bytes;
+        }
+    }
+    let weight: u64 = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
+    if weight > MOST_BYTES {
+        return Err(format!(
+            "service {}'s starting files pass {MOST_BYTES} bytes with those a recording \
+             replaces",
+            starting.service
+        ));
+    }
+    Ok(files)
+}
+
+/// Which of the starting `files` lies at `path`, or the refusal of a recording that replaces
+/// one where none does.
+pub(crate) fn shipped_at(files: &[(String, Vec<u8>)], path: &str) -> Result<usize, String> {
+    files
+        .iter()
+        .position(|(at, _)| Path::new(at) == Path::new(path))
+        .ok_or_else(|| {
+            format!("{path} is replaced for a recording, and no starting file lies there")
+        })
 }
 
 #[cfg(test)]

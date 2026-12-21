@@ -4,12 +4,20 @@ use crate::schema::Service;
 use crate::standing_in::beneath;
 use crate::Violation;
 
-/// Whether each file `service` is recorded over lies at a path beneath its configuration
-/// directory, comes from a path beneath the plugin's source, and is laid on a service a
-/// recording starts.
+/// Whether each file `service` is recorded over, beside its starting files or in place of
+/// one, lies at a path beneath its configuration directory, comes from a path beneath the
+/// plugin's source, and is laid on a service a recording starts.
 pub(super) fn laid(service: &Service, found: &mut Vec<Violation>) {
-    for (path, file) in &service.recorded_files {
-        let location = format!("service {}.recorded_files.{path}", service.id);
+    let beside = service
+        .recorded_files
+        .iter()
+        .map(|laid| ("recorded_files", laid));
+    let replacing = service
+        .recorded_replacements
+        .iter()
+        .map(|laid| ("recorded_replacements", laid));
+    for (table, (path, file)) in beside.chain(replacing) {
+        let location = format!("service {}.{table}.{path}", service.id);
         let mut refused = |message: String| {
             found.push(Violation {
                 location: location.clone(),

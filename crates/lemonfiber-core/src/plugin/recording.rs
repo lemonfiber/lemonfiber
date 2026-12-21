@@ -183,6 +183,7 @@ pub struct Recorded {
 pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unreadable> {
     let (root, manifest) = sourced(path)?;
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    refusals.extend(super::seeding::recorded::refused(&manifest, &root));
     let stood = crate::plugin::standing_in::stood(&manifest, &root, recorder.confined)
         .unwrap_or_else(|unread| {
             refusals.extend(unread);

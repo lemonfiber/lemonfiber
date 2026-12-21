@@ -789,6 +789,11 @@
           "type": "object",
           "additionalProperties": {"type": "string"}
         },
+        "recorded_replacements": {
+          "description": "Each starting file it ships, by its path beneath its configuration directory, to the\nfile beneath the plugin's source that `plugin record` starts it over in its place.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
         "rehearsal": {
           "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
           "anyOf": [
