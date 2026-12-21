@@ -137,6 +137,20 @@
                     "episodes"
                   ],
                   "type": "object"
+                },
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -150,12 +164,15 @@
                   "type": "integer"
                 },
                 "id": {
-                  "description": "The curator's own id for it, where it holds it.",
-                  "format": "int64",
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/CuratorId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The curator's own id for it, where it holds it."
                 },
                 "monitored": {
                   "description": "Whether the curator is monitoring it.",

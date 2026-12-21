@@ -584,9 +584,8 @@
                 "type": "string"
               },
               "title": {
-                "description": "The curator's id for the title.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/components/schemas/CuratorId",
+                "description": "The curator's id for the title."
               }
             },
             "required": [
@@ -3671,9 +3670,8 @@
         "description": "One file a candidate removes.",
         "properties": {
           "id": {
-            "description": "The curator's id for it.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/CuratorId",
+            "description": "The curator's id for it."
           },
           "path": {
             "description": "Where it is, as the curator holds it.",
@@ -3857,9 +3855,8 @@
             "type": "string"
           },
           "id": {
-            "description": "The curator's id for it.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/CuratorId",
+            "description": "The curator's id for it."
           },
           "kind": {
             "$ref": "#/components/schemas/MediaKind",
@@ -5277,6 +5274,19 @@
             "type": "string"
           }
         ]
+      },
+      "CuratorId": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "format": "int64",
+            "type": "integer"
+          }
+        ],
+        "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
       },
       "DashboardProtocol": {
         "description": "Which protocol a transfer is moving over, since the same download reads\ndifferently on each — a Usenet download has no peers, a torrent has no server.",
@@ -24523,9 +24533,17 @@
             "description": "The one episode of it meant, from minor 2; none for the whole title."
           },
           "id": {
-            "description": "The curator's own id for it.",
-            "format": "int64",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              }
+            ],
+            "description": "The curator's own id for it, as text from minor 3."
           },
           "which": {
             "$ref": "#/components/schemas/MediaKind",
@@ -25705,6 +25723,13 @@
               "string",
               "null"
             ]
+          },
+          "untraced": {
+            "description": "Each curator, by its name, whose library could not be read, so the item could not\nbe traced through it: an item none of the others holds may still be one of these.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -39562,13 +39587,16 @@
               "schema": {
                 "properties": {
                   "item_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/CuratorId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
                     "default": null,
-                    "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent.",
-                    "format": "int64",
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
+                    "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent."
                   },
                   "media_type": {
                     "default": null,

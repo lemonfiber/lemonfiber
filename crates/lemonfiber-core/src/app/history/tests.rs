@@ -232,7 +232,7 @@ fn a_stuck_download_dropped_reads_as_its_title() {
     assert_eq!(
         did(&crate::journal::Kind::Unqueued {
             kind: crate::ports::media::TitleKind::Tv,
-            title: 9,
+            title: crate::ports::service::CuratorId::from(9),
             release: "9f86d081".to_owned(),
         }),
         "dropped a stuck download of tv title 9 and searched for it again"

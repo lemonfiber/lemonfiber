@@ -500,7 +500,7 @@ fn a_device_key_is_named_as_a_key_is() {
     assert_eq!(
         described(&change(Kind::Unqueued {
             kind: crate::ports::media::TitleKind::Tv,
-            title: 9,
+            title: crate::ports::service::CuratorId::from(9),
             release: "9f86d081".to_owned(),
         })),
         "the drop of a stuck download"

@@ -26,7 +26,7 @@ fn everything(confirm: bool) -> Arguments {
         stream: Some("0123456789abcdef0123456789abcdef".to_owned()),
         stop: Some(true),
         pass: Some(Handed("a-pass".to_owned())),
-        item_id: Some(7),
+        item_id: Some(lemonfiber_core::ports::service::CuratorId::from(7)),
         language: Some("nl".to_owned()),
         code: Some(Handed("482913".to_owned())),
         password: Some(Handed("a password".to_owned())),
@@ -682,7 +682,7 @@ fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
     let asked = |media_type: Option<&str>, item_id: Option<i64>| {
         let given = Arguments {
             media_type: media_type.map(str::to_owned),
-            item_id,
+            item_id: item_id.map(lemonfiber_core::ports::service::CuratorId::from),
             ..Arguments::default()
         };
         super::choosing::asked_for("subtitles-fetch", &given)
@@ -699,7 +699,7 @@ fn a_subtitle_fetch_names_its_item_whole_or_not_at_all() {
         Some(fetching(Some(
             lemonfiber_core::ports::service::SubtitledItem {
                 which: lemonfiber_core::ports::media::Kind::Movies,
-                id: 7,
+                id: lemonfiber_ports::service::CuratorId::from(7),
                 episode: None,
             }
         )))

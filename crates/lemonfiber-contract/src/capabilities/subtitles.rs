@@ -10,9 +10,9 @@
 
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
-    SubtitlePlacement, SubtitleProvider, SubtitledItem, Subtitles, SubtitlesFetched, Watched,
-    Watching,
+    ChosenProviders, CuratorId, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged,
+    SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitledItem, Subtitles,
+    SubtitlesFetched, Watched, Watching,
 };
 
 use super::{CURATOR, CURATOR_PORT};
@@ -52,16 +52,16 @@ crate::contract! {
                 chosen: ChosenProviders::default(),
             };
             /// Fetch one item's wanted languages now.
-            fn fetch(value item: SubtitledItem) -> SubtitlesFetched where since = 1, asks = Asked { item: NO_ITEM };
+            fn fetch(value item: SubtitledItem) -> SubtitlesFetched where since = 1, asks = Asked { item: no_item() };
             /// Each tracked item lacking a wanted language.
             fn missing() -> Vec<MissingSubtitles> where since = 1, asks = Asked {};
             /// What it placed for one item.
-            fn placed(value item: SubtitledItem) -> Vec<SubtitlePlacement> where since = 1, asks = Asked { item: NO_ITEM };
+            fn placed(value item: SubtitledItem) -> Vec<SubtitlePlacement> where since = 1, asks = Asked { item: no_item() };
             /// Remove a placement flagged as wrong, keep it from being placed again and
             /// fetch its language again.
             fn flag(refer flag: &SubtitleFlag as SubtitleFlag) -> SubtitleFlagged where since = 1, asks = Asked {
                 flag: SubtitleFlag {
-                    item: NO_ITEM,
+                    item: no_item(),
                     placement: SubtitlePlacement {
                         language: LANGUAGE.to_owned(),
                         provider: NO_PROVIDER.to_owned(),
@@ -70,7 +70,7 @@ crate::contract! {
                 },
             };
             /// Remove every subtitle placed for one item.
-            fn forget(value item: SubtitledItem) -> () where since = 1, asks = Asked { item: NO_ITEM };
+            fn forget(value item: SubtitledItem) -> () where since = 1, asks = Asked { item: no_item() };
         }
     }
 }
@@ -79,11 +79,13 @@ crate::contract! {
 const LANGUAGE: &str = "en";
 
 /// An item no finder tracks, as every case naming one asks for it.
-const NO_ITEM: SubtitledItem = SubtitledItem {
-    which: Kind::Tv,
-    id: 0,
-    episode: None,
-};
+fn no_item() -> SubtitledItem {
+    SubtitledItem {
+        which: Kind::Tv,
+        id: CuratorId::from(0),
+        episode: None,
+    }
+}
 
 /// A provider no finder offers.
 const NO_PROVIDER: &str = "no-such-provider";

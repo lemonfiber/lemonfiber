@@ -18,7 +18,7 @@ use crate::error::Code;
 use crate::instant::DAY;
 use crate::model::{Cleaned, CleanupReport, CleanupState};
 use crate::ports::service::{
-    CuratedFile, DeletedFile, Deletion, FoundItem, Holds, Item, ItemDetail, Medium,
+    CuratedFile, CuratorId, DeletedFile, Deletion, FoundItem, Holds, Item, ItemDetail, Medium,
 };
 use crate::test_support::adapted::Adapted;
 use crate::test_support::{curators, media, requests};
@@ -175,7 +175,7 @@ fn serving(size: u64, deleted: Deletion, title: Answer) -> Arc<Fake> {
 /// answers.
 fn answering_first(first: Vec<(&'static str, Answer)>, size: u64, deleted: Deletion) -> Arc<Fake> {
     let found = vec![FoundItem {
-        id: TITLE,
+        id: CuratorId::integer(TITLE),
         title: "The Matrix".to_owned(),
         year: Some(1999),
         monitored: true,
@@ -183,13 +183,13 @@ fn answering_first(first: Vec<(&'static str, Answer)>, size: u64, deleted: Delet
         reference: Some(REFERENCE),
     }];
     let files = vec![CuratedFile {
-        id: FILE,
+        id: CuratorId::integer(FILE),
         episodes: Vec::new(),
         path: "/data/media/movies/The Matrix (1999)/The Matrix.mkv".to_owned(),
         size,
     }];
     let gone = vec![DeletedFile {
-        id: FILE,
+        id: CuratorId::integer(FILE),
         came_to: deleted,
     }];
     let mut routes = first;

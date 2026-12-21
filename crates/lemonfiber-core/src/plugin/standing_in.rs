@@ -70,7 +70,9 @@ fn told(manifest: &Manifest, service: &str, host: &str) -> Vec<Told> {
 /// # Errors
 ///
 /// Each one that is absent, reached through a link, not a plain file or not a stand-in,
-/// and each answering over TLS for a service that names no `trusts`.
+/// each answering over TLS for a service that names no `trusts`, and each that one port
+/// cannot answer beside another: one over TLS and one in the clear, or one host stood in
+/// for twice differently.
 pub(crate) fn stood(
     manifest: &Manifest,
     root: &Path,
@@ -114,11 +116,58 @@ pub(crate) fn stood(
             }
         }
     }
+    refused.extend(unshared(&stood));
     if refused.is_empty() {
         Ok(stood)
     } else {
         Err(refused)
     }
+}
+
+/// Each of `stood` that its port cannot answer beside one named before it: the hosts on
+/// one port are answered by one stand-in, so all over TLS or all in the clear, and a host
+/// named on it twice is stood in for alike.
+fn unshared(stood: &[Stood]) -> Vec<Violation> {
+    let way = |one: &Stood| {
+        if one.stand_in.tls {
+            "over TLS"
+        } else {
+            "in the clear"
+        }
+    };
+    stood
+        .iter()
+        .enumerate()
+        .filter_map(|(at, one)| {
+            let port = one.stand_in.port;
+            let before = stood.get(..at).unwrap_or_default();
+            let on_port = || before.iter().filter(|other| other.stand_in.port == port);
+            let message = if let Some(other) =
+                on_port().find(|other| other.stand_in.tls != one.stand_in.tls)
+            {
+                format!(
+                    "stands in for {} {} and {} {} on port {port}, which one port does not \
+                     answer both ways",
+                    other.host,
+                    way(other),
+                    one.host,
+                    way(one)
+                )
+            } else {
+                let other = on_port().find(|other| {
+                    other.host.eq_ignore_ascii_case(&one.host) && other.stand_in != one.stand_in
+                })?;
+                format!(
+                    "stands in for {} on port {port} other than service {} stands in for it",
+                    one.host, other.service
+                )
+            };
+            Some(Violation {
+                location: format!("service {}.stand_ins", one.service),
+                message,
+            })
+        })
+        .collect()
 }
 
 /// What is wrong with any stand-in the services of `manifest` name beneath `root`.

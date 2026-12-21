@@ -8,7 +8,8 @@ use crate::app::Ctx;
 use crate::model::SubtitleFlagging;
 use crate::ports::media::Kind;
 use crate::ports::service::{
-    EpisodeNumbers, FoundItem, SubtitleFlag, SubtitleFlagged, SubtitlePlacement, SubtitledItem,
+    CuratorId, EpisodeNumbers, FoundItem, SubtitleFlag, SubtitleFlagged, SubtitlePlacement,
+    SubtitledItem,
 };
 use crate::test_support::adapted::{answered, asked_at, refusing};
 use crate::test_support::curators::{curating, TELEVISION};
@@ -31,7 +32,7 @@ fn filed(held: &[(i64, Option<i64>)]) -> Answer {
     let found: Vec<FoundItem> = held
         .iter()
         .map(|(id, reference)| FoundItem {
-            id: *id,
+            id: crate::ports::service::CuratorId::integer(*id),
             title: format!("title {id}"),
             year: None,
             monitored: true,
@@ -110,7 +111,7 @@ fn asked_flags(http: &Fake) -> Vec<SubtitleFlag> {
 fn the_episode(id: i64) -> SubtitledItem {
     SubtitledItem {
         which: Kind::Tv,
-        id,
+        id: lemonfiber_ports::service::CuratorId::from(id),
         episode: Some(SECOND),
     }
 }
@@ -192,6 +193,28 @@ async fn no_item_or_more_than_one_under_the_reference_flags_nothing() {
         assert!(asked_placed(&http).is_empty(), "{tag}");
         assert!(asked_flags(&http).is_empty(), "{tag}");
     }
+}
+
+#[tokio::test]
+async fn an_item_its_curator_files_by_text_is_not_flagged_through_an_older_finder() {
+    let ctx = stack("flagging-text-id");
+    let library = answered(&[FoundItem {
+        id: CuratorId::from("5f0c3b8e"),
+        title: "title".to_owned(),
+        year: None,
+        monitored: true,
+        has_file: Some(true),
+        reference: Some(SERIES),
+    }]);
+    let http = Finder::of(&ctx, library, answered(&[placement("en")])).http();
+
+    assert_eq!(flagged(&ctx, &http, EPISODE).await, Err(Unflagged));
+    assert_eq!(
+        asked_at(&http.requests(), curating(TELEVISION, "library")).len(),
+        1
+    );
+    assert!(asked_placed(&http).is_empty());
+    assert!(asked_flags(&http).is_empty());
 }
 
 #[tokio::test]

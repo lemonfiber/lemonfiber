@@ -11,7 +11,7 @@ use crate::app::healing::gathering::{Curator, Gathered, Item};
 use crate::config::Healing;
 use crate::model::{Act, Wedge};
 use crate::ports::media::TitleKind;
-use crate::ports::service::{Download, DownloadState, Downloading, TransferState};
+use crate::ports::service::{CuratorId, Download, DownloadState, Downloading, TransferState};
 use crate::queue::healing::Struck;
 
 /// The curator every entry is queued with.
@@ -40,14 +40,14 @@ fn healing() -> Healing {
 /// `download_id`.
 fn entry(release: &str, queued: Option<i64>, download_id: Option<&str>) -> Downloading {
     Downloading {
-        title_id: 9,
+        title_id: CuratorId::from(9),
         release: release.to_owned(),
         bytes: 100,
         left: 60,
         expected: None,
         state: DownloadState::Downloading,
         download_id: download_id.map(str::to_owned),
-        queued,
+        queued: queued.map(CuratorId::from),
         episode: None,
     }
 }
@@ -84,7 +84,7 @@ fn gathered(entries: Vec<Downloading>, items: Vec<Item>) -> Gathered {
             kind: TitleKind::Tv,
             asked: Arc::new(asked),
             entries,
-            titles: BTreeMap::from([(9, "The Office".to_owned())]),
+            titles: BTreeMap::from([(CuratorId::from(9), "The Office".to_owned())]),
             held_back: None,
         }],
         items,

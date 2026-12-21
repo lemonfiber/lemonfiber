@@ -158,7 +158,8 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         stream: None,
         stop: None,
         pass: None,
-        item_id: takes(TAKES_ITEM_ID).then_some(ITEM_ID),
+        item_id: takes(TAKES_ITEM_ID)
+            .then(|| lemonfiber_core::ports::service::CuratorId::from(ITEM_ID)),
         language: takes(TAKES_LANGUAGE).then(|| "en".to_owned()),
         code: takes(TAKES_CODE).then(|| Handed("123456".to_owned())),
         password: takes(TAKES_PASSWORD).then(|| Handed("a password".to_owned())),
