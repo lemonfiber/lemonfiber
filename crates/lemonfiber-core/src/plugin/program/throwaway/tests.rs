@@ -135,17 +135,31 @@ fn a_file_is_read_through_no_link_at_its_name_and_only_from_beneath_its_director
     let _ = std::os::unix::fs::symlink(inside.join("recyclarr.yml"), inside.join("named.yml"));
     let inside = std::fs::canonicalize(&inside).unwrap_or_default();
     assert_eq!(
-        super::read(&inside.join("recyclarr.yml"), &inside, "recyclarr.yml", 8),
+        super::read(
+            &inside.join("recyclarr.yml"),
+            &inside,
+            "recyclarr.yml",
+            8,
+            &super::STARTING
+        ),
         Ok(b"x".to_vec())
     );
-    assert!(super::read(&inside.join("named.yml"), &inside, "named.yml", 8).is_err());
+    assert!(super::read(
+        &inside.join("named.yml"),
+        &inside,
+        "named.yml",
+        8,
+        &super::STARTING
+    )
+    .is_err());
     let elsewhere = Scratch::new("throwaway-read-elsewhere");
     let elsewhere = std::fs::canonicalize(elsewhere.path()).unwrap_or_default();
     assert!(super::read(
         &inside.join("recyclarr.yml"),
         &elsewhere,
         "recyclarr.yml",
-        8
+        8,
+        &super::STARTING
     )
     .is_err());
 }
@@ -676,3 +690,5 @@ fn files_laid_over_a_copy_replace_a_starting_file_and_never_a_directory() {
         "a directory standing where a file is laid is refused"
     );
 }
+
+mod recorded;
