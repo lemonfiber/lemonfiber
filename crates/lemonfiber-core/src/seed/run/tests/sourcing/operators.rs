@@ -297,32 +297,72 @@ async fn an_indexer_lemonfiber_may_not_reach_is_not_asked_its_categories() {
     assert!(!http.asked_for("t=caps"));
 }
 
-#[tokio::test]
-async fn a_third_party_search_is_never_handed_the_operators_key() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-stranger");
-    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
+/// The search a third-party plugin's, declaring `indexer.search@1.5`, its plugin holding
+/// the operator's grant of the indexer key where `granted`.
+fn third_party(project: &std::path::Path, granted: bool) -> crate::wiring::Fillers {
     let mut search = contracted(SEARCHING, SEARCH, "indexer.search");
     for placed in &mut search.services {
         placed.speaks = vec!["indexer.search@1.5".to_owned()];
     }
-    let fillers = fillers_trusting(Vec::new(), &[search], &project, &[]);
+    if granted {
+        search.granted = vec![crate::plugin::Grant {
+            credential: crate::wiring::INDEXER_KEY.setting.to_owned(),
+            owner: crate::plugin::Owner::Operator,
+            serves: crate::wiring::INDEXER_KEY.capability.to_owned(),
+            asks: Some(SEARCH.to_owned()),
+            at: Some(crate::instant::Instant::from_seconds(1)),
+        }];
+    }
+    fillers_trusting(Vec::new(), &[search], project, &[])
+}
+
+#[tokio::test]
+async fn a_third_party_search_waits_for_the_operators_grant_of_the_key() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-stranger");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
 
     let wirings = handing(
         &project,
-        &fillers,
+        &third_party(&project, false),
         (http.clone(), &settings(TORRENTS, "")),
         &mut Baseline::new(),
         |_| {},
     )
     .await;
 
-    assert!(
-        matches!(yours(&wirings).map(|one| &one.state), Some(State::Refused { reason })
-            if reason.contains("third-party") && reason.contains(SEARCHING)),
+    assert_eq!(
+        yours(&wirings).map(|one| &one.state),
+        Some(&State::NotGranted {
+            credential: "INDEXER_APIKEY".to_owned(),
+            cure: format!("lemonfiber credentials grant {SEARCHING} INDEXER_APIKEY"),
+        }),
         "{wirings:?}"
     );
     assert!(!http.asked_for("t=caps"));
     assert!(handed_yours(&http).is_empty());
+}
+
+#[tokio::test]
+async fn a_third_party_search_the_operator_granted_the_key_is_handed_the_indexer() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-granted");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
+
+    let wirings = handing(
+        &project,
+        &third_party(&project, true),
+        (http.clone(), &settings(TORRENTS, "")),
+        &mut Baseline::new(),
+        |_| {},
+    )
+    .await;
+
+    assert_eq!(
+        yours(&wirings).map(|one| &one.state),
+        Some(&State::Wired),
+        "{wirings:?}"
+    );
+    assert_eq!(handed_yours(&http).len(), 1);
+    assert!(!leaks(&wirings, &http));
 }
 
 #[tokio::test]
@@ -527,6 +567,28 @@ async fn a_config_set_the_aggregator_did_not_take_is_reported_not_updated_with_w
         );
         assert!(handed_yours(&http).is_empty());
     }
+}
+
+#[tokio::test]
+async fn a_config_set_names_the_grant_a_third_party_search_waits_for() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("operators-set-stranger");
+    let http = indexing(Answer::reply(200, CAPS), answered(&IndexerAdded::Added));
+
+    let (reached, _) = set_over(
+        &project,
+        &third_party(&project, false),
+        (http.clone(), &settings(TORRENTS, "")),
+    )
+    .await;
+
+    assert!(
+        matches!(reached.as_slice(), [one] if matches!(&one.reach,
+            crate::credential::Reach::Failed { detail } if detail.contains("third-party")
+                && detail.contains(&format!("lemonfiber credentials grant {SEARCHING} INDEXER_APIKEY")))),
+        "{reached:?}"
+    );
+    assert!(!http.asked_for("t=caps"));
+    assert!(handed_yours(&http).is_empty());
 }
 
 #[tokio::test]
