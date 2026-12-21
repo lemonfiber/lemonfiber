@@ -202,6 +202,14 @@ fn crossing(grant: &lemonfiber_core::plugin::Grant) -> String {
             plain(fills),
             plain(&grant.serves),
         ),
+        (Some(asks), Some(of)) if grant.signs_in_as_administrator() => format!(
+            "{}, the username and password of {}'s administrator, carried to {} to sign it in \
+             through {}",
+            plain(&grant.credential),
+            plain(of),
+            plain(asks),
+            plain(of),
+        ),
         (Some(asks), Some(_)) => format!(
             "{}, {owned}, carried to {} for its ask of {}",
             plain(&grant.credential),

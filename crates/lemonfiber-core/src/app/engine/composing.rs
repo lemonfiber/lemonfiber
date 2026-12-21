@@ -133,7 +133,8 @@ pub(super) async fn compose(
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;
     let left = leaving_held.then(|| super::holding::leaving_held(action, &project));
-    let action = left.as_ref().unwrap_or(action);
+    let carried = super::egressed::carried(left.as_ref().unwrap_or(action), &project);
+    let action = &carried;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),

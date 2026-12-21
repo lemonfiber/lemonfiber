@@ -64,11 +64,13 @@ pub(crate) async fn decided(
             "{said} — rehearsed, and nothing was sent or decided"
         ));
     }
-    let unreached = || Box::new(crate::asking::unreachable(NOTHING_DECIDED));
     let at = ctx.stamp();
     match reason {
         None => {
-            let standing = requests.requests().await.map_err(|_| unreached())?;
+            let standing = requests
+                .requests()
+                .await
+                .map_err(|why| crate::asking::unanswered(NOTHING_DECIDED, &why))?;
             let asked = requests
                 .ask(
                     None,
@@ -79,7 +81,7 @@ pub(crate) async fn decided(
                     },
                 )
                 .await
-                .map_err(|_| unreached())?;
+                .map_err(|why| crate::asking::unanswered(NOTHING_DECIDED, &why))?;
             super::approved(&path, named, asked.request, (&standing, at), at)
                 .map_err(|why| Box::new(why.problem()))?;
         }

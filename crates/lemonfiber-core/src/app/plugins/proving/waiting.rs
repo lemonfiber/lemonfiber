@@ -6,7 +6,7 @@ use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
 use super::super::super::Ctx;
-use super::invocation;
+use super::{invocation, Addressed};
 
 /// Stop the containers of a plugin sitting in a profile of its own, leaving them on the
 /// machine, where none of the forms it joins is running: what it waits for, or nothing
@@ -26,12 +26,13 @@ pub(crate) async fn waiting(
     if installed.forms.iter().any(|form| running.contains(form)) {
         return Vec::new();
     }
-    let services = installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .collect();
-    let command = invocation(ctx, installed, stack, &Action::Stop(services));
+    let addressed = Addressed::of(ctx, installed);
+    let command = invocation(
+        ctx,
+        &addressed,
+        stack,
+        &Action::Stop(addressed.services.clone()),
+    );
     if matches!(ctx.seams.runner.run(&command).await, Ok(output) if output.succeeded()) {
         installed.forms.clone()
     } else {

@@ -30,7 +30,8 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             detail,
         };
         let restart = crate::stack::compose::Action::Restart(vec![upstream.clone()]);
-        let command = super::invocation(self.ctx, self.installed, self.stack, &restart);
+        let addressed = super::Addressed::of(self.ctx, self.installed);
+        let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
         match self.ctx.seams.runner.run(&command).await {
             Ok(output) if output.succeeded() => {}
             Ok(refusing) => {
