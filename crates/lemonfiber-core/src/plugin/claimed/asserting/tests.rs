@@ -612,35 +612,25 @@ fn two_verdicts_about_one_assertion_come_to_one() {
 
 mod running;
 
-/// A recording holding no value of its shape at a place its request says varies is
-/// refused and leaves the proof unproven; one holding such a value is run against.
-#[test]
-fn a_recording_is_run_against_only_where_it_holds_each_varying_place_in_its_shape() {
+/// Each recording `cases` names, holding `held` at `/server/id`, judged where its request
+/// says that place varies as `shape`: run against where `passes`, else refused naming the
+/// place and left unproven.
+fn judged_varying(shape: &str, cases: &[(&str, &str, bool)]) {
+    let guarded = r#"[[proof]]
+id      = "guarded"
+title   = "It refuses a read nobody signed in for"
+request = { method = "GET", path = "/api/series""#;
     let varying = changed(&[(
-        r#"[[proof]]
-id      = "guarded"
-title   = "It refuses a read nobody signed in for"
-request = { method = "GET", path = "/api/series" }"#,
-        r#"[[proof]]
-id      = "guarded"
-title   = "It refuses a read nobody signed in for"
-request = { method = "GET", path = "/api/series", varies = { "/server/id" = "[0-9a-f]{40}" } }"#,
+        format!("{guarded} }}").as_str(),
+        format!(r#"{guarded}, varies = {{ "/server/id" = "{shape}" }} }}"#).as_str(),
     )]);
-    for (named, id, passes) in [
-        (
-            "varying-held",
-            "\"946d83ffdbc9067a9ff34de253bff49bec92708f\"",
-            true,
-        ),
-        ("varying-short", "\"946d83ff\"", false),
-        ("varying-number", "40", false),
-    ] {
+    for &(named, held, passes) in cases {
         let at = source(named, 401);
         recorded(
             &at,
             "fixtures/guarded.json",
             401,
-            &format!(r#"{{"server": {{"id": {id}}}}}"#),
+            &format!(r#"{{"server": {{"id": {held}}}}}"#),
         );
         let (asserted, refusals) = proofs(&varying, &at);
         let verdict = asserted.first().map(|one| one.verdict.clone());
@@ -657,4 +647,38 @@ request = { method = "GET", path = "/api/series", varies = { "/server/id" = "[0-
             );
         }
     }
+}
+
+/// A recording holding no value of its shape at a place its request says varies is
+/// refused and leaves the proof unproven; one holding such a value is run against.
+#[test]
+fn a_recording_is_run_against_only_where_it_holds_each_varying_place_in_its_shape() {
+    judged_varying(
+        "[0-9a-f]{40}",
+        &[
+            (
+                "varying-held",
+                "\"946d83ffdbc9067a9ff34de253bff49bec92708f\"",
+                true,
+            ),
+            ("varying-short", "\"946d83ff\"", false),
+            ("varying-number", "40", false),
+        ],
+    );
+}
+
+/// A number at a place its request says varies is held to the shape by its JSON text, and
+/// a boolean or `null` there is held to no shape.
+#[test]
+fn a_recording_holding_a_number_at_a_varying_place_is_held_by_its_json_text() {
+    judged_varying(
+        "[0-9]+",
+        &[
+            ("latency-whole", "1", true),
+            ("latency-fraction", "1.5", false),
+            ("latency-quoted", "\"1\"", true),
+            ("latency-boolean", "true", false),
+            ("latency-null", "null", false),
+        ],
+    );
 }

@@ -71,6 +71,7 @@ impl<'a> Copies<'a> {
                     }),
                     random,
                 )?;
+                copy.recorded(root, &service.recorded_files)?;
                 let data = library(placed, &copy)?;
                 mountable(placed, &copy)?;
                 Ok(((service, placed), copy, data))

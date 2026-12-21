@@ -150,6 +150,7 @@ pub(super) async fn taken(
             std::iter::once(*placed).chain(fronting.map(|fronting| fronting.placed)),
         );
         let ask = Service {
+            declared: service,
             placed,
             health: service.health.as_ref(),
             fronting,
@@ -219,6 +220,8 @@ const fn unrecorded(item: &Item<'_>) -> &'static str {
 /// One service whose recordings are taken together.
 #[derive(Clone, Copy)]
 pub(super) struct Service<'a> {
+    /// What its manifest declares.
+    pub(super) declared: &'a lemonfiber_plugin::Service,
     /// How installing it places it.
     pub(super) placed: &'a Placed,
     /// The health its manifest declares.

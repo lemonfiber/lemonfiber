@@ -53,26 +53,48 @@ fn watching(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
         .with_hosting(manager as Arc<dyn crate::ports::Host>)
 }
 
+/// The carried stack watched as `fillers` settle it, nothing installed.
+fn carried_over(fillers: crate::wiring::Fillers) -> crate::seed::run::Watched {
+    crate::seed::run::Watched {
+        services: carried(),
+        installed: Vec::new(),
+        addressed: fillers,
+    }
+}
+
 /// What the step settled in over [`beside`], where it ran.
 async fn seeded(ctx: &Ctx, project: &std::path::Path) -> Option<State> {
-    seed_watcher(ctx, &carried(), &[], &beside(project))
+    let fillers = beside(project);
+    seed_watcher(ctx, &carried_over(fillers.clone()), &fillers)
         .await
         .map(|wiring| wiring.state)
 }
 
-/// The tag of every provision the watcher was told, in order.
-fn provisioned(http: &Fake) -> Vec<String> {
+/// Every provision the watcher was told, in order.
+fn provisions(http: &Fake) -> Vec<serde_json::Value> {
     http.requests()
         .iter()
         .filter(|one| one.url.ends_with(PROVISION))
         .filter_map(|one| one.body.as_deref())
         .filter_map(|body| serde_json::from_str::<serde_json::Value>(body).ok())
-        .filter_map(|body| {
-            body.pointer("/provision/tag")
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned)
-        })
+        .filter_map(|body| body.get("provision").cloned())
         .collect()
+}
+
+/// The tag of every provision the watcher was told, in order.
+fn provisioned(http: &Fake) -> Vec<String> {
+    provisions(http)
+        .iter()
+        .filter_map(|provision| provision.get("tag").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What the watcher was told to provision under `tag`.
+fn provision_of(http: &Fake, tag: &str) -> Option<serde_json::Value> {
+    provisions(http)
+        .into_iter()
+        .find(|provision| provision.get("tag").and_then(serde_json::Value::as_str) == Some(tag))
 }
 
 /// The tag of every monitor the watcher was told to remove.
@@ -357,11 +379,10 @@ async fn a_stack_nothing_watches_is_not_asked() {
     let http = Fake::by_path(Vec::new());
     let ctx = watching(&project, http.clone());
 
-    assert!(
-        seed_watcher(&ctx, &carried(), &[], &fillers_at(carried(), &project))
-            .await
-            .is_none()
-    );
+    let fillers = fillers_at(carried(), &project);
+    assert!(seed_watcher(&ctx, &carried_over(fillers.clone()), &fillers)
+        .await
+        .is_none());
     assert!(http.requests().is_empty());
 }
 
@@ -415,10 +436,14 @@ async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
         services.iter().any(|service| service.id == WAITING)
     };
     assert!(
-        crate::seed::run::read_watched(&ctx).is_ok_and(
-            |(services, _, fillers)| names(&services) && fillers.service(WAITING).is_none()
-        ),
-        "{WAITING} is watched and fills nothing"
+        crate::seed::run::read_watched(&ctx).is_ok_and(|(watched, fillers)| names(
+            &watched.services
+        ) && watched
+            .addressed
+            .service(WAITING)
+            .is_some()
+            && fillers.service(WAITING).is_none()),
+        "{WAITING} is watched at its address and fills nothing"
     );
     assert!(
         crate::seed::run::managed(&ctx).is_some_and(|(services, _, _)| !names(&services)),
@@ -427,9 +452,14 @@ async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
 
     assert_eq!(remonitor(&ctx).await, Some(State::Wired));
 
-    let tags = provisioned(&http);
-    assert!(
-        tags.contains(&Covers::Service(WAITING.to_owned()).tag()),
-        "{tags:?}"
+    let tag = Covers::Service(WAITING.to_owned()).tag();
+    let asked = provision_of(&http, &tag);
+    assert_eq!(
+        asked
+            .as_ref()
+            .and_then(|provision| provision.pointer("/kind"))
+            .and_then(serde_json::Value::as_str),
+        Some("port"),
+        "{WAITING} is checked at its address, never as a container: {asked:?}"
     );
 }

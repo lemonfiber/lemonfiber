@@ -83,16 +83,18 @@ const SOLVE_DEADLINE: Duration = Duration::from_secs(60);
 /// rather than refusing.
 #[must_use]
 pub fn site_answering() -> lemonfiber_ports::serving::StandIn {
-    use lemonfiber_ports::serving::Said;
+    use lemonfiber_ports::serving::{Host, Hosts, Said};
     lemonfiber_ports::serving::StandIn {
         port: SITE_PORT,
         tls: None,
-        headers: Vec::new(),
-        answers: vec![Said::json(
-            "GET",
-            "/",
-            serde_json::json!({ "name": NAMED }).to_string(),
-        )],
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: vec![Said::json(
+                "GET",
+                "/",
+                serde_json::json!({ "name": NAMED }).to_string(),
+            )],
+        }),
     }
 }
 
@@ -101,27 +103,29 @@ pub fn site_answering() -> lemonfiber_ports::serving::StandIn {
 /// nothing more.
 #[must_use]
 pub fn solver_answering() -> lemonfiber_ports::serving::StandIn {
-    use lemonfiber_ports::serving::Said;
+    use lemonfiber_ports::serving::{Host, Hosts, Said};
     lemonfiber_ports::serving::StandIn {
         port: SOLVER_PORT,
         tls: None,
-        headers: Vec::new(),
-        answers: vec![Said::json(
-            "POST",
-            "/v1",
-            serde_json::json!({
-                "status": "ok",
-                "message": "",
-                "solution": {
-                    "url": format!("http://{SITE_HOST}:{SITE_PORT}/"),
-                    "status": 200,
-                    "cookies": [],
-                    "userAgent": NAMED,
-                    "response": "",
-                },
-            })
-            .to_string(),
-        )],
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: vec![Said::json(
+                "POST",
+                "/v1",
+                serde_json::json!({
+                    "status": "ok",
+                    "message": "",
+                    "solution": {
+                        "url": format!("http://{SITE_HOST}:{SITE_PORT}/"),
+                        "status": 200,
+                        "cookies": [],
+                        "userAgent": NAMED,
+                        "response": "",
+                    },
+                })
+                .to_string(),
+            )],
+        }),
     }
 }
 

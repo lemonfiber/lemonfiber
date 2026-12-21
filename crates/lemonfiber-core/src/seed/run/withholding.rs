@@ -95,6 +95,37 @@ type Listed = (
     Vec<crate::plugin::Installed>,
 );
 
+/// The stack and what is installed here, every service held back kept.
+type Whole = (lemonfiber_manifest::Manifest, Vec<crate::plugin::Installed>);
+
+/// What the outside watcher and the metrics targets are read over: the stack's services and
+/// what is installed here with every service held back kept, and who answers at which
+/// address among them all, which only the watcher's monitors are pointed at.
+#[derive(Debug, Clone)]
+pub(crate) struct Watched {
+    /// The stack's services, every one held back kept.
+    pub(crate) services: Vec<lemonfiber_manifest::Service>,
+    /// What is installed here, every service held back kept.
+    pub(crate) installed: Vec<crate::plugin::Installed>,
+    /// Who fills each ask among them all, read for each service's address alone.
+    pub(crate) addressed: crate::wiring::Fillers,
+}
+
+/// What the outside watcher is read over of `whole`, as [`acted_on`] keeps it, with the
+/// stack's project at `project`.
+pub(super) fn watching(
+    ctx: &crate::app::Ctx,
+    (manifest, installed): Whole,
+    project: Option<&std::path::Path>,
+) -> Watched {
+    let addressed = filled(ctx, &manifest, &installed, project);
+    Watched {
+        services: manifest.services,
+        installed,
+        addressed,
+    }
+}
+
 /// What a pass acts on of `manifest` and what `register` records as installed: each less
 /// what the operator declared unmanaged and every service held back until it is given what
 /// it needs, with a settled line for each one declared unmanaged; and the same with every
@@ -107,14 +138,14 @@ pub(super) fn acted_on(
     register: &crate::plugin::Register,
 ) -> (
     Vec<crate::plugin::Installed>,
-    Listed,
+    Whole,
     Vec<crate::seed::Wiring>,
 ) {
     let mut observed = withheld(&mut manifest.services, &ctx.settings.unmanaged);
     let (mut installed, kept_back) =
         withheld_brought(register.installed(), &ctx.settings.unmanaged);
     observed.extend(kept_back);
-    let watched = (manifest.services.clone(), installed.clone());
+    let watched = (manifest.clone(), installed.clone());
     let waiting = crate::settings::run::waiting(ctx, manifest, &installed);
     held_out(&mut manifest.services, &mut installed, &waiting);
     (installed, watched, observed)
@@ -159,7 +190,7 @@ pub(super) fn filled(
 /// Where the stack or the record of what is installed cannot be read.
 fn read(
     ctx: &crate::app::Ctx,
-) -> Result<(Listed, Listed, crate::wiring::Fillers), Box<crate::error::Problem>> {
+) -> Result<(Listed, Whole, crate::wiring::Fillers), Box<crate::error::Problem>> {
     let mut manifest = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -206,15 +237,10 @@ pub(crate) fn read_managed(
 }
 
 /// [`managed`] with every service held back kept among the services and what is installed,
-/// for the outside watcher and the metrics targets alone: a service that waits is watched,
-/// shown down, and measured, and fills no ask.
-pub(crate) fn watched(
-    ctx: &crate::app::Ctx,
-) -> Option<(
-    Vec<lemonfiber_manifest::Service>,
-    Vec<crate::plugin::Installed>,
-    crate::wiring::Fillers,
-)> {
+/// for the outside watcher and the metrics targets alone, beside who fills each ask as a
+/// pass settles it: a service that waits is watched at its address, shown down, and
+/// measured, and fills no ask.
+pub(crate) fn watched(ctx: &crate::app::Ctx) -> Option<(Watched, crate::wiring::Fillers)> {
     read_watched(ctx).ok()
 }
 
@@ -225,16 +251,11 @@ pub(crate) fn watched(
 /// Where the stack or the record of what is installed cannot be read.
 pub(crate) fn read_watched(
     ctx: &crate::app::Ctx,
-) -> Result<
-    (
-        Vec<lemonfiber_manifest::Service>,
-        Vec<crate::plugin::Installed>,
-        crate::wiring::Fillers,
-    ),
-    Box<crate::error::Problem>,
-> {
-    let (_, (services, installed), fillers) = read(ctx)?;
-    Ok((services, installed, fillers))
+) -> Result<(Watched, crate::wiring::Fillers), Box<crate::error::Problem>> {
+    let (_, whole, fillers) = read(ctx)?;
+    let project =
+        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    Ok((watching(ctx, whole, project.as_deref()), fillers))
 }
 
 /// Who fills each ask as a seed pass settles it, less every service the operator keeps
