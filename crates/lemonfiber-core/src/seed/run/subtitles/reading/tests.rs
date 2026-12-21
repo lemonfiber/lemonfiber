@@ -648,6 +648,60 @@ async fn a_named_item_no_watched_curator_answers_as_an_integer_is_not_handed_to_
 }
 
 #[tokio::test]
+async fn a_named_item_its_curator_answered_as_an_integer_is_fetched_reading_no_library() {
+    let ctx = stack("a_named_item_answered_as_an_integer_is_fetched_reading_no_library");
+    profiled(&ctx, "nl");
+    let http = Finder::proving(&ctx).faked();
+
+    let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(item()) }).await;
+
+    assert_eq!(fetches(&http), [item()]);
+    assert_eq!(library_reads(&http), 0);
+    assert!(matches!(
+        outcome(&report, 0),
+        Some(FetchOutcome::Fetched { .. })
+    ));
+}
+
+#[tokio::test]
+async fn a_named_item_whose_curator_cannot_be_asked_or_read_is_not_handed_to_an_older_finder() {
+    for (tag, stopped) in [
+        ("a_named_item_whose_curator_is_not_running", true),
+        ("a_named_item_whose_curator_library_does_not_answer", false),
+    ] {
+        let mut ctx = stack(tag);
+        profiled(&ctx, "nl");
+        let http = Finder {
+            library: refusing(),
+            ..Finder::proving(&ctx)
+        }
+        .faked();
+        if stopped {
+            ctx.seams.engine = Arc::new(running(&[MOVED]));
+        }
+        let named = SubtitledItem {
+            id: CuratorId::from("7"),
+            ..item()
+        };
+
+        let report = asked(&ctx, &http, SubtitlesAction::Fetch { item: Some(named) }).await;
+
+        assert!(fetches(&http).is_empty(), "{tag}");
+        assert_eq!(library_reads(&http) > 0, !stopped, "{tag}");
+        assert_eq!(
+            outcome(&report, 0),
+            Some(&FetchOutcome::Unanswered {
+                why: "the finder speaks subtitles.fetch below minor 3, which takes only an id a \
+                      curator answered as an integer, and no curator it watches answers tv item \
+                      7 as one"
+                    .to_owned()
+            }),
+            "{tag}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_fetch_for_a_kind_no_watched_curator_files_asks_nothing() {
     let ctx = stack("a_fetch_for_a_kind_no_watched_curator_files_asks_nothing");
     profiled(&ctx, "nl");
