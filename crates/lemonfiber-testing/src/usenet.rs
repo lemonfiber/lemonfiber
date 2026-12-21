@@ -72,16 +72,14 @@ pub const HELD_BY_THE_OPERATOR: &str = "operator-key";
 /// Where the bundle's copy of the plugin does not read.
 #[track_caller]
 pub fn waiting(ctx: &Ctx) {
-    let installed = moved();
-    assert!(installed.is_some(), "the bundle's copy of {PLUGIN} reads");
-    let secret = serde_json::from_value(serde_json::json!({
+    let secret = serde_json::from_value::<lemonfiber_core::plugin::Secret>(serde_json::json!({
         "id": HELD_BY_THE_OPERATOR,
         "of": ADAPTER,
         "why": "The key only the operator holds",
         "needed_to_start": true,
     }));
     assert!(secret.is_ok(), "the secret only the operator holds reads");
-    if let (Some(mut installed), Ok(secret)) = (installed, secret) {
+    let installed = moved().zip(secret.ok()).map(|(mut installed, secret)| {
         installed.declared.secrets.push(secret);
         for placed in installed
             .services
@@ -93,8 +91,12 @@ pub fn waiting(ctx: &Ctx) {
                 HELD_BY_THE_OPERATOR.to_owned(),
             );
         }
-        MOVED.moved_in_as(ctx, installed);
-    }
+        installed
+    });
+    assert!(installed.is_some(), "the bundle's copy of {PLUGIN} reads");
+    installed
+        .into_iter()
+        .for_each(|installed| MOVED.moved_in_as(ctx, installed));
 }
 
 /// [`moved`] recorded beside the env file `ctx`'s settings name, with [`ADAPTER`] keyed
