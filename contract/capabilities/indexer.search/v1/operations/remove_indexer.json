@@ -1,0 +1,114 @@
+{
+  "post": {
+    "operationId": "remove_indexer",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$defs": {
+              "IndexerRemoval": {
+                "additionalProperties": false,
+                "description": "An indexer the core asks the indexer search to take back out, by the name and tag it\nadded it under.",
+                "properties": {
+                  "dry_run": {
+                    "description": "Whether it changes nothing, answering what it would do.",
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "description": "The indexer, by the name the core added it under.",
+                    "type": "string"
+                  },
+                  "tag": {
+                    "description": "The tag the core owns, without which the indexer held by that name is left.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dry_run",
+                  "name",
+                  "tag"
+                ],
+                "type": "object"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "description": "What the operation is asked with.",
+            "properties": {
+              "removal": {
+                "$ref": "#/$defs/IndexerRemoval",
+                "description": "The port's `removal`."
+              }
+            },
+            "required": [
+              "removal"
+            ],
+            "title": "Asked",
+            "type": "object"
+          }
+        }
+      },
+      "required": true
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "What asking the indexer search to take an indexer back out came to.",
+              "oneOf": [
+                {
+                  "const": "removed",
+                  "description": "It held one by that name under the tag, and holds it no longer.",
+                  "type": "string"
+                },
+                {
+                  "const": "absent",
+                  "description": "It holds none by that name.",
+                  "type": "string"
+                },
+                {
+                  "const": "untagged",
+                  "description": "It holds one by that name without the tag, which the core did not add and which is\nleft as it is.",
+                  "type": "string"
+                }
+              ],
+              "title": "IndexerRemoved"
+            }
+          }
+        },
+        "description": "What the operation answers."
+      },
+      "204": {
+        "description": "Answered, with nothing to say."
+      },
+      "400": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "401": {
+        "description": "The plugin's key was absent or wrong."
+      },
+      "404": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "500": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "502": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      },
+      "503": {
+        "$ref": "../openapi.json#/components/responses/Refused"
+      }
+    },
+    "security": [
+      {
+        "key": []
+      }
+    ],
+    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-since": 5
+  }
+}

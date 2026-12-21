@@ -43,7 +43,7 @@
         "allowed": true,
         "cost": "An indexer key is recorded as unverified rather than proven. A key that has rotted then shows up as searches that find nothing, weeks after it stopped working.",
         "destination": [],
-        "purpose": "Prove the indexer key works by making one search with it, so a key that will not work is caught while somebody is still sitting at the setup rather than weeks later.",
+        "purpose": "Prove the indexer key works by making one search with it, so a key that will not work is caught while somebody is still sitting at the setup rather than weeks later, and read the categories the indexer serves, so it is handed to the indexer aggregator with them.",
         "reach": "indexer",
         "sends": "One search, with the API key the operator gave. The indexer sees that search and that key, which is what proving the key means; nothing about this machine goes with it.",
         "switch": "LEMONFIBER_REACH_INDEXER"

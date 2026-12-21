@@ -256,8 +256,9 @@ const INDEXER: Entry = Entry {
     name: "Indexer API key",
     setting: config::INDEXER_APIKEY_KEY,
     consumers: &[
-        Consumer::at_the_service(
+        Consumer::handed_over(
             "the indexer aggregator, which searches the indexer on the stack's behalf",
+            "lemonfiber config set INDEXER_APIKEY",
         ),
         Consumer::read_by_lemonfiber(
             "lemonfiber's own indexer check, which proves the indexer still answers",

@@ -72,6 +72,7 @@
       "HistoryState",
       "IndexerAnswered",
       "IndexerCredential",
+      "IndexerProtocol",
       "ItemFetched",
       "LimitChange",
       "MatchDecision",
@@ -143,6 +144,7 @@
       "ConfigReport",
       "CredentialGranted",
       "CredentialRevoked",
+      "DecisionKey",
       "DeviceKeyAttestation",
       "DeviceKeyBacking",
       "DeviceKeyListing",
@@ -186,7 +188,8 @@
       "Vpn",
       "Wanted",
       "Wired",
-      "WizardReport"
+      "WizardReport",
+      "WizardStep"
     ]
   },
   "reads": {

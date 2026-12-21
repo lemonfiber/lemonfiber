@@ -237,6 +237,15 @@ pub(crate) const INDEXER_URL_KEY: &str = "INDEXER_URL";
 /// The indexer's API key. A secret, held here the way the stack holds its others.
 pub const INDEXER_APIKEY_KEY: &str = "INDEXER_APIKEY";
 
+/// The protocol the operator's indexer serves, `torrent` or `usenet`: read only on a
+/// stack downloading over both, where setup asks it, since a stack downloading over one
+/// downloads over that one alone.
+pub(crate) const INDEXER_PROTOCOL_KEY: &str = "INDEXER_PROTOCOL";
+
+/// The three settings the operator's indexer is handed to the indexer search from.
+pub(crate) const INDEXER_KEYS: [&str; 3] =
+    [INDEXER_URL_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY];
+
 /// Whether the indexer credential was proven against the live service before it
 /// was kept.
 ///
@@ -432,6 +441,7 @@ pub const SETTINGS: &[&str] = &[
     MEDIA_SERVER_MODE_KEY,
     INDEXER_URL_KEY,
     INDEXER_APIKEY_KEY,
+    INDEXER_PROTOCOL_KEY,
     INDEXER_VALIDATED_KEY,
     PROVIDER_HOST_KEY,
     PROVIDER_PORT_KEY,

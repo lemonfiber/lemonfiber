@@ -6,6 +6,7 @@ use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::origin::Origin;
 use lemonfiber_core::platform::Environment;
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::validate::{refused, Credential, Validation};
 use lemonfiber_core::wizard::{Answer, House, Indexer, Library, Plan, Provider};
@@ -467,4 +468,17 @@ fn the_guards_questions_take_a_number_a_value_a_default_or_a_hidden_secret() {
 fn the_container_user_is_read_as_a_pair_or_left_to_the_image() {
     assert_eq!(answered(&["1000:1000"]).service_user(), Some((1000, 1000)));
     assert_eq!(answered(&[""]).service_user(), None);
+}
+
+#[test]
+fn the_protocol_an_indexer_serves_is_asked_until_one_is_named() {
+    assert_eq!(
+        answered(&["1"]).indexer_protocol(),
+        Some(IndexerProtocol::Usenet)
+    );
+    assert_eq!(
+        answered(&["newznab", "torrents"]).indexer_protocol(),
+        Some(IndexerProtocol::Torrent)
+    );
+    assert_eq!(answered(&[]).indexer_protocol(), None);
 }

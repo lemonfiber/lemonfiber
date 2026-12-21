@@ -58,6 +58,17 @@ fn the_container_user_is_asked_only_where_ownership_is_real() {
     }
 }
 
+/// `wizard` given an indexer, so the step asking which protocol it serves applies.
+fn given_an_indexer(wizard: &mut Wizard) {
+    wizard
+        .answer(Answer::Credentials(Some(crate::wizard::Indexer {
+            url: "http://indexer.test/api".to_owned(),
+            key: "the-key".to_owned(),
+            validated: true,
+        })))
+        .unwrap_or(());
+}
+
 #[test]
 fn advancing_walks_the_steps_in_order() {
     let mut wizard = on_native_linux();
@@ -66,6 +77,7 @@ fn advancing_walks_the_steps_in_order() {
     wizard
         .answer(Answer::Protocols(Protocols::both()))
         .unwrap_or(());
+    given_an_indexer(&mut wizard);
     let mut visited = vec![wizard.at()];
     while let Some(step) = wizard.advance() {
         visited.push(step);
@@ -92,6 +104,7 @@ fn going_back_walks_the_steps_in_reverse_and_stops_at_welcome() {
     wizard
         .answer(Answer::Protocols(Protocols::both()))
         .unwrap_or(());
+    given_an_indexer(&mut wizard);
     while wizard.advance().is_some() {}
     assert_eq!(wizard.at(), Step::Review);
     let mut seen = vec![wizard.at()];

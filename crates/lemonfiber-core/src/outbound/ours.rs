@@ -231,7 +231,9 @@ pub fn purpose(reach: Reach) -> &'static str {
         }
         Reach::Indexer => {
             "Prove the indexer key works by making one search with it, so a key that will not \
-             work is caught while somebody is still sitting at the setup rather than weeks later."
+             work is caught while somebody is still sitting at the setup rather than weeks later, \
+             and read the categories the indexer serves, so it is handed to the indexer \
+             aggregator with them."
         }
         Reach::Usenet => {
             "Prove the Usenet login works by making it, so a password that will not work is \

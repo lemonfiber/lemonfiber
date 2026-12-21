@@ -44,6 +44,10 @@
     },
     {
       "type": "string",
+      "const": "INDEXER_PROTOCOL"
+    },
+    {
+      "type": "string",
       "const": "USENET_HOST"
     },
     {
