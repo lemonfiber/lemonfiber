@@ -13,6 +13,7 @@
 mod addressed;
 mod alike;
 mod asked;
+mod discovering;
 mod fenced;
 mod fronted;
 mod joined;
@@ -196,7 +197,9 @@ pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unr
         for running in ran::runs(&manifest) {
             recordings.push(ran::taken(&manifest, running, &root, recorder).await);
         }
-        let (asked, unfailed) = asked::taken(&manifest, &root, recorder, &stood).await;
+        let discovered = discovering::discovered(&manifest);
+        let (asked, unfailed) =
+            asked::taken(&manifest, &root, recorder, (&stood, &discovered)).await;
         recordings.extend(asked);
         failed = unfailed;
         if failed.is_empty() {

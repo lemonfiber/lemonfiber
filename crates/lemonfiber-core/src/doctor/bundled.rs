@@ -14,11 +14,12 @@
 /// second rule exists because the first is a property of two naming conventions
 /// staying disjoint, which is a rule with an undefended edge.
 ///
-/// **A name ending in a dot is a family, and everything under it is taken.** Seven of
+/// **A name ending in a dot is a family, and everything under it is taken.** Eight of
 /// these are: an account, an indexer, a curating service, a credential, a series, a
-/// service claimed first and what the media server holds under a stack service's name each
-/// get a finding of their own, and how many there are is the operator's configuration or
-/// library rather than this build's. The rest are whole names.
+/// service claimed first, an opt-out the account one is claimed through does not hold and
+/// what the media server holds under a stack service's name each get a finding of their
+/// own, and how many there are is the operator's configuration or library rather than this
+/// build's. The rest are whole names.
 ///
 /// Held to the checks themselves by the guard below, which reads the modules that emit
 /// them: a list nobody compares against the code is a list that goes stale in the one
@@ -27,6 +28,7 @@
 pub const BUNDLED_CHECKS: &[&str] = &[
     "config.claimed",
     "config.claimed.",
+    "config.claimed.sharing.",
     "config.compose-retired",
     "config.credential-permissions",
     "config.download-client",
