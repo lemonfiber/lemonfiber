@@ -213,10 +213,10 @@ pub(super) fn read(
 }
 
 /// The bytes of `file` beneath the plugin's source at `root`, to be laid at `path` beneath a
-/// service's configuration directory, read to at most one byte past `room`; refused where
+/// service's configuration directory, read to at most one byte past `most`; refused where
 /// either is not a path beneath where it starts, or where the file is not there, is reached
 /// through a link or is not a plain file.
-pub(crate) fn sourced(root: &Path, file: &str, path: &str, room: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn sourced(root: &Path, file: &str, path: &str, most: u64) -> Result<Vec<u8>, String> {
     if !beneath(path) || !beneath(file) {
         return Err(format!(
             "{file} laid at {path} is not a file beneath the plugin's source laid at a \
@@ -234,7 +234,7 @@ pub(crate) fn sourced(root: &Path, file: &str, path: &str, room: u64) -> Result<
         Ok(kind) if !kind.is_file() => return Err((RECORDED.unkind)(file)),
         Ok(_) => {}
     }
-    read(&at, root, file, room, &RECORDED)
+    read(&at, root, file, most, &RECORDED)
 }
 
 /// `at`, opened for reading, refusing a link at its name and refusing to wait where the
