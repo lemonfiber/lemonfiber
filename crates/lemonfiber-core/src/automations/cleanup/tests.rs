@@ -187,6 +187,20 @@ fn a_series_is_judged_file_by_file_so_a_recent_episode_keeps_only_its_own_file()
 }
 
 #[test]
+fn a_title_holds_its_candidates_by_file_whatever_order_the_curator_answered_them_in() {
+    let plays = [
+        played(Kind::Tv, SERIES, Some(episode(1)), 200),
+        played(Kind::Tv, SERIES, Some(episode(2)), 200),
+        played(Kind::Tv, SERIES, Some(episode(3)), 200),
+    ];
+    let mut reversed = series();
+    reversed.files.reverse();
+
+    assert_eq!(weigh(&plays, &[], &[], &[reversed]), [31, 33]);
+    assert_eq!(weigh(&plays, &[], &[], &[series()]), [31, 33]);
+}
+
+#[test]
 fn an_open_request_for_the_title_keeps_every_file_of_it() {
     let plays = [played(Kind::Movies, FILM, None, 200)];
     assert!(weigh(&plays, &[], &[asked(400, "ben", true)], &[film()]).is_empty());
