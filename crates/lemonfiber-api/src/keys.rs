@@ -94,6 +94,7 @@ struct Minting {
 #[schemars(rename = "KeyCollecting")]
 struct Collecting {
     /// The claim the key link carried.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     claim: String,
 }
 

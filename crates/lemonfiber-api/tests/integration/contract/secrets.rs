@@ -5,7 +5,7 @@ use serde_json::Value;
 use lemonfiber_error::withheld::SECRET_MARK;
 
 /// Each definition and body holding a secret, with the property that holds it.
-const HELD: [(&str, &str); 19] = [
+const HELD: [(&str, &str); 22] = [
     ("defs/Admitted.json", "/properties/token"),
     ("defs/MintedKey.json", "/properties/secret"),
     ("defs/GrantReport.json", "/properties/token"),
@@ -14,6 +14,7 @@ const HELD: [(&str, &str); 19] = [
     ("defs/PlayReport.json", "/properties/stream_from"),
     ("defs/SignInCode.json", "/properties/code"),
     ("defs/SignInCode.json", "/properties/waiting"),
+    ("defs/KeyClaim.json", "/properties/link"),
     ("defs/Indexer.json", "/properties/key"),
     ("defs/Provider.json", "/properties/pass"),
     ("defs/SetupGuarded.json", "/properties/secrets"),
@@ -21,7 +22,9 @@ const HELD: [(&str, &str); 19] = [
     ("defs/Invitation.json", "/properties/decline"),
     ("bodies/session.json", "/properties/password"),
     ("bodies/session.json", "/properties/claim"),
+    ("bodies/session-code.json", "/properties/waiting"),
     ("bodies/keys.json", "/properties/password"),
+    ("bodies/keys-claim.json", "/properties/claim"),
     ("bodies/device-keys.json", "/properties/password"),
     ("bodies/device-keys-metadata.json", "/properties/password"),
     ("bodies/push-endpoints.json", "/properties/auth"),

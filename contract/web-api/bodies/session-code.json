@@ -10,7 +10,8 @@
         "string",
         "null"
       ],
-      "default": null
+      "default": null,
+      "x-lemonfiber-secret": true
     }
   },
   "additionalProperties": false

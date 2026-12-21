@@ -9617,7 +9617,8 @@
           },
           "link": {
             "description": "The key link: `lemonfiber://key` with the address, the certificate fingerprint,\nthe stack, when the claim lapses and the claim. Shown once, and drawn as a code.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "name": {
             "description": "The name it was minted under.",
@@ -28996,7 +28997,8 @@
         "properties": {
           "claim": {
             "description": "The claim the key link carried.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -29145,7 +29147,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           }
         },
         "title": "SignInByCode",
