@@ -57,8 +57,9 @@ crates/
 │                              own tests compile the same file as a module, since
 │                              depending on this crate would build the core twice.
 │
-├── lemonfiber-plugin/    lib — plugin.toml parse, and the vocabularies a plugin
-│                              is written against. Depends on the manifest only.
+├── lemonfiber-plugin/    lib — plugin.toml parse, the vocabularies a plugin is
+│                              written against, and the conformance judge run over
+│                              a plugin's own source from its tests.
 │
 ├── lemonfiber-ports/     lib — the traits the outside world is reached through,
 │                              and the vocabulary that crosses them. Depends on

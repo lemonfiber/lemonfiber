@@ -17,6 +17,15 @@ pub const RECORDINGS: &str = "conformance";
 /// The method every operation is asked with.
 pub const ASKED_WITH: &str = "POST";
 
+/// Why a recording whose author left its note empty establishes nothing.
+const UNNOTED: &str = "carries no note of its author's saying why it is the evidence";
+
+/// Why a recording that answers no case establishes nothing.
+const UNOWED: &str = "answers no case an adapter of the plugin is asked";
+
+/// What a recording's name ends with.
+const RECORDED_AS: &str = ".json";
+
 /// What one case's recording came to.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -131,7 +140,8 @@ pub fn owed<'c>(speakers: &[Speaker], published: &'c [Capability]) -> Vec<Owed<'
     owed
 }
 
-/// Every recording `speakers` owe, as the recording beneath `root` answers it.
+/// Every recording `speakers` owe, as the recording beneath `root` answers it, then every
+/// file beneath its recordings that answers none of them, unproven.
 pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability]) -> Vec<Judged> {
     let owed = owed(speakers, published);
     let mut judged = Vec::new();
@@ -153,6 +163,7 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
             verdict,
         });
     }
+    judged.extend(unowed(root, &owed));
     judged
 }
 
@@ -168,16 +179,68 @@ pub fn judged_now(
     speakers: &[Speaker],
     published: &[Capability],
 ) -> std::io::Result<Vec<Judged>> {
-    let runtime = tokio::runtime::Builder::new_current_thread()
+    tokio::runtime::Builder::new_current_thread()
         .enable_time()
-        .build()?;
-    Ok(runtime.block_on(judged(root, speakers, published)))
+        .build()
+        .map(|runtime| runtime.block_on(judged(root, speakers, published)))
 }
 
 /// Where the recording of `case` of `contract` sits, beneath the plugin's source.
 #[must_use]
 pub fn recording_of(contract: &str, case: &str) -> String {
-    format!("{RECORDINGS}/{contract}/{case}.json")
+    format!("{RECORDINGS}/{contract}/{case}{RECORDED_AS}")
+}
+
+/// Each file beneath `root`'s recordings that is the recording of no case `owed` names,
+/// unproven for it, in the order of its name.
+fn unowed(root: &Path, owed: &[Owed<'_>]) -> Vec<Judged> {
+    held(root)
+        .into_iter()
+        .map(|named| (format!("{RECORDINGS}/{named}"), named))
+        .filter(|(recording, _)| owed.iter().all(|one| one.recording != *recording))
+        .map(|(recording, named)| {
+            let (contract, file) = named.rsplit_once('/').unwrap_or(("", &named));
+            Judged {
+                contract: contract.to_owned(),
+                case: file.strip_suffix(RECORDED_AS).unwrap_or(file).to_owned(),
+                recording,
+                verdict: unproven(UNOWED),
+            }
+        })
+        .collect()
+}
+
+/// Every file beneath `root`'s recordings, by its path beneath them, sorted. A link is
+/// listed where it stands and never followed, the recordings' own directory included.
+fn held(root: &Path) -> Vec<String> {
+    let mut held = Vec::new();
+    let mut waiting = vec![String::new()];
+    while let Some(dir) = waiting.pop() {
+        let at = if dir.is_empty() {
+            root.join(RECORDINGS)
+        } else {
+            root.join(RECORDINGS).join(&dir)
+        };
+        let entries = std::fs::symlink_metadata(&at)
+            .ok()
+            .filter(std::fs::Metadata::is_dir)
+            .and_then(|_| std::fs::read_dir(&at).ok());
+        for entry in entries.into_iter().flatten().flatten() {
+            let name = entry.file_name();
+            let named = if dir.is_empty() {
+                name.to_string_lossy().into_owned()
+            } else {
+                format!("{dir}/{}", name.to_string_lossy())
+            };
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                waiting.push(named);
+            } else {
+                held.push(named);
+            }
+        }
+    }
+    held.sort();
+    held
 }
 
 /// The highest minor among the operations of `one`'s contract its adapter holds a
@@ -221,6 +284,9 @@ async fn verdict_of(one: &Owed<'_>, recording: &Recording) -> Verdict {
             recording::said(&asked.method, &asked.path, asked.accept.as_deref()),
             recording::said(ASKED_WITH, &path, Some(JSON))
         ));
+    }
+    if recording::authored(&recording.note).is_empty() {
+        return unproven(UNNOTED);
     }
     match case.expect {
         Expect::Status(statuses) if statuses.contains(&response.status) => Verdict::Passed,
