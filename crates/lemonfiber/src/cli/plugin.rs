@@ -14,7 +14,7 @@ use clap::Subcommand;
 
 /// A value given for a recipe's input, written `NAME=VALUE`, which is never in what is
 /// debugged, since what follows the `=` may be a secret.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Given(pub String);
 
 impl std::str::FromStr for Given {
