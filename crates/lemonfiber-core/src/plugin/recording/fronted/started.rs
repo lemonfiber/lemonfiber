@@ -6,7 +6,7 @@ use std::sync::Arc;
 use lemonfiber_contract::Contracted;
 
 use super::super::addressed::Addressed;
-use super::super::discovering::Discovered;
+use super::super::discovering::Discovering;
 use super::super::fenced::Fences;
 use super::super::joined;
 use super::super::served::{answering, healthy};
@@ -31,7 +31,7 @@ pub(super) async fn fenced<'a>(
     recorder: Recorder<'a>,
     prepared: &Prepared<'_>,
     (serve, rehearsal, apart): (&Serve, Option<&Serve>, Option<&Serve>),
-    (passes, stood, discovered): (&[Pass], &[Stood], &Discovered),
+    (passes, stood, discovered): (&[Pass], &[Stood], &[Discovering]),
 ) -> Result<(Fences<'a>, Served, Vec<Served>), (Faulted, Vec<String>)> {
     let names: Vec<&str> = prepared
         .siblings

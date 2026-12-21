@@ -150,6 +150,7 @@ that it is a fault of the stack.
 | `CONFIG-9` | `OVERLAY_RETIRED` | warning | 1 | 500 | 0.18.0 | Raised where a path is still recorded under the retired overlay setting, which is no longer read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONFIG-10` | `COMPOSE_RETIRED` | warning | 1 | 500 | 0.18.0 | Raised where the project directory still holds a Compose file of the stack's own that lemonfiber no longer reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONFIG-11` | `PART_UNCLAIMED` | warning | 1 | 500 | 0.18.0 | Raised where a part that belongs to whoever claims it first is held by nobody, is held by somebody other than lemonfiber, or could not be asked who holds it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONFIG-12` | `ACCOUNT_SHARING` | warning | 1 | 500 | 0.20.0 | Raised where the outside account a part is claimed through still shares data the outside service collects that lemonfiber asked it to opt out of. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `CRED` — credentials a service refuses
 

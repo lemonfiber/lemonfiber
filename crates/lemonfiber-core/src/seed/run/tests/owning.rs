@@ -674,8 +674,18 @@ fn claimer_at(minor: u32) -> crate::plugin::Installed {
 /// `minor` and answering `opt_out` with `unheld`, and every request it was asked at
 /// `opt_out`.
 async fn claimed_at(minor: u32, unheld: Answer) -> (Vec<crate::seed::Wiring>, usize) {
+    acted_at(minor, unheld, false).await
+}
+
+/// As [`claimed_at`], or, where `reset`, the wirings a confirmed reset comes to claiming
+/// back the part lemonfiber claimed before and nobody holds now.
+async fn acted_at(minor: u32, unheld: Answer, reset: bool) -> (Vec<crate::seed::Wiring>, usize) {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-opted");
-    let http = Fake::by_path(vec![(CLAIM, holding("ours")), (OPT_OUT, unheld)]);
+    let http = Fake::by_path(vec![
+        (OWNER, holding("open")),
+        (CLAIM, holding("ours")),
+        (OPT_OUT, unheld),
+    ]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
     let installed = claimer_at(minor);
     let fillers = fillers_trusting(
@@ -684,13 +694,12 @@ async fn claimed_at(minor: u32, unheld: Answer) -> (Vec<crate::seed::Wiring>, us
         &project,
         &first_party(PLUGIN),
     );
-    let wirings = super::super::owning::owned(
-        &ctx,
-        &fillers,
-        std::slice::from_ref(&installed),
-        &mut Baseline::new(),
-    )
-    .await;
+    let installed = std::slice::from_ref(&installed);
+    let wirings = if reset {
+        super::super::owning::put_back(&ctx, &fillers, installed, &recorded(), true).await
+    } else {
+        super::super::owning::owned(&ctx, &fillers, installed, &mut Baseline::new()).await
+    };
     (wirings, asked_at(&http, OPT_OUT))
 }
 
@@ -719,19 +728,29 @@ async fn a_part_just_claimed_is_asked_to_opt_out_and_each_miss_is_warned_of_but_
 }
 
 #[tokio::test]
-async fn a_part_holding_every_opt_out_or_speaking_no_minor_declaring_it_is_settled() {
-    let (wirings, asked) = claimed_at(2, Answer::reply(200, "[]")).await;
-    assert_eq!(asked, 1);
-    assert_eq!(
-        wirings.first().map(|one| &one.severity),
-        Some(&crate::seed::Severity::Informational)
+async fn a_part_holding_every_opt_out_keeping_none_or_declaring_no_opt_out_is_settled() {
+    let unsupported = Answer::served(
+        500,
+        crate::ports::http::PROBLEM,
+        r#"{"type":"unsupported","detail":"it is held with no outside account"}"#,
     );
-    let (wirings, asked) = claimed_at(1, Answer::reply(200, "[]")).await;
-    assert_eq!(asked, 0);
-    assert_eq!(
-        wirings.first().map(|one| &one.severity),
-        Some(&crate::seed::Severity::Informational)
-    );
+    for (minor, answer, times) in [
+        (2, Answer::reply(200, "[]"), 1),
+        (2, unsupported, 1),
+        (1, Answer::reply(200, "[]"), 0),
+    ] {
+        let said = format!("{minor} {answer:?}");
+        let (wirings, asked) = claimed_at(minor, answer).await;
+        assert_eq!(asked, times, "{said}");
+        assert_eq!(
+            wirings.first().map(|one| (&one.state, &one.severity)),
+            Some((
+                &crate::seed::State::Wired,
+                &crate::seed::Severity::Informational
+            )),
+            "{said}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -744,6 +763,27 @@ async fn a_part_just_claimed_that_cannot_be_asked_to_opt_out_is_warned_of_but_cl
     assert!(
         matches!(wirings.first().map(|one| &one.severity), Some(crate::seed::Severity::Warning { breakage, .. })
             if breakage.contains("could not be asked to opt its account out")),
+        "{wirings:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_part_a_reset_claimed_back_is_asked_to_opt_out_again() {
+    let (wirings, asked) = acted_at(
+        2,
+        Answer::reply(
+            200,
+            r#"[{"opt_out":"optOutLibraryStats","status":null,"answer":"timed out"}]"#,
+        ),
+        true,
+    )
+    .await;
+    assert_eq!(asked, 1);
+    assert!(
+        matches!(wirings.first().map(|one| (&one.state, &one.severity)), Some((
+            crate::seed::State::Wired,
+            crate::seed::Severity::Warning { breakage, .. },
+        )) if breakage.contains("it answered with no status: timed out")),
         "{wirings:?}"
     );
 }

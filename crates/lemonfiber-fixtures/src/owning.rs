@@ -181,6 +181,7 @@ impl Ownership for Part {
             Opting::Unheld(unheld) => Ok(unheld.clone()),
             Opting::Unsupported => Err(Failure::Unsupported {
                 service: SERVICE.to_owned(),
+                detail: "it is held with no outside account".to_owned(),
             }),
             Opting::Unanswered => Err(Failure::Unavailable {
                 service: SERVICE.to_owned(),

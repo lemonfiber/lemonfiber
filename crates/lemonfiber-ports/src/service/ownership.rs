@@ -54,7 +54,6 @@ pub struct Unheld {
     /// The opt-out, by the name the outside service gives it.
     pub opt_out: String,
     /// The status the outside service answered with, where it answered at all.
-    #[serde(default)]
     pub status: Option<u16>,
     /// What the outside service answered, or why it could not be asked, never a token.
     pub answer: String,

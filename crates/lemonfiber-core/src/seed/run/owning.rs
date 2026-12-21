@@ -204,8 +204,7 @@ pub(super) async fn owned(
             .as_ref()
             .filter(|_| !ctx.dry_run)
             .map(|coded| coded.lapse(ctx));
-        let opting = asked.clone().filter(|_| opts(claimable.speaker));
-        let wiring = match (lapsed, asked) {
+        let wiring = match (lapsed, asked.as_ref()) {
             (Some(Err(detail)), _) => Wiring::settled(connection(name), State::Failed { detail }),
             (_, None) => Wiring::settled(connection(name), unasked(name)),
             (_, Some(asked)) => {
@@ -214,15 +213,15 @@ pub(super) async fn owned(
                     restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
                 };
                 let reaching = Reaching {
-                    part: &asked,
+                    part: asked,
                     restarts: &restarted,
                 };
                 owning(ctx, claimable, reaching, recorded, coded.as_ref()).await
             }
         };
-        let wiring = match opting {
-            Some(asked) if wiring.state == State::Wired => opted(name, wiring, &asked).await,
-            _ => wiring,
+        let wiring = match &asked {
+            Some(asked) => opted(claimable, wiring, asked).await,
+            None => wiring,
         };
         if matches!(wiring.state, State::Wired | State::AlreadyWired) {
             baseline.record(id, FIELD, OURS, at);
@@ -234,10 +233,14 @@ pub(super) async fn owned(
     wirings
 }
 
-/// `wiring`, of `name` just claimed, warning of each opt-out `asked` answers its account
-/// does not hold, or that it could not be asked; as it is where every one is held or the
-/// part keeps none.
-async fn opted(name: &str, mut wiring: Wiring, asked: &claim::Adapter) -> Wiring {
+/// `wiring`, warning, where it is a part just claimed whose speaker declares `opt_out`, of
+/// each opt-out `asked` answers its account does not hold, or that it could not be asked;
+/// as it is anywhere else, and where every one is held or the part keeps none.
+async fn opted(claimable: Claimable<'_>, mut wiring: Wiring, asked: &claim::Adapter) -> Wiring {
+    if wiring.state != State::Wired || !opts(claimable.speaker) {
+        return wiring;
+    }
+    let name = claimable.part.name.as_str();
     let breakage = match asked.opt_out().await {
         Ok(unheld) => unheld
             .iter()
@@ -370,7 +373,8 @@ pub(super) async fn put_back(
             Ok(Owner::Ours) => continue,
             Ok(Owner::Open) if confirm => {
                 if let Some(coded) = Coded::of(installed, claimable.speaker) {
-                    wirings.push(claimed_with(ctx, claimable, reaching, &coded).await);
+                    let wiring = claimed_with(ctx, claimable, reaching, &coded).await;
+                    wirings.push(opted(claimable, wiring, &asked).await);
                     continue;
                 }
                 answered(claimable, claimed(reaching).await)
@@ -381,7 +385,8 @@ pub(super) async fn put_back(
             },
             other => answered(claimable, other),
         };
-        wirings.push(Wiring::settled(connection(&claimable.part.name), state));
+        let wiring = Wiring::settled(connection(&claimable.part.name), state);
+        wirings.push(opted(claimable, wiring, &asked).await);
     }
     wirings
 }

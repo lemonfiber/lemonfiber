@@ -6,6 +6,7 @@
 //! refused fails the service at the step it was refused in, so no recording holds what a
 //! host outside the recording answered.
 
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use crate::fence::asking::{asked, probed, Engine, REPORTING};
@@ -15,7 +16,7 @@ use crate::plugin::standing_in::Stood;
 use crate::ports::serving::{Network, Serve, Served, Serving, Standing};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
-use super::discovering::Discovered;
+use super::discovering::{dropped, Discovering};
 use super::reached::{Reached, REACHED};
 use super::served::{until, Awaited};
 use super::Recorder;
@@ -56,7 +57,7 @@ pub(super) struct Fences<'a> {
     fence: Serve,
     held: Mutex<Vec<Held>>,
     reached: Reached,
-    discovered: Discovered,
+    dropped: BTreeMap<String, String>,
 }
 
 impl<'a> Fences<'a> {
@@ -66,13 +67,13 @@ impl<'a> Fences<'a> {
     /// `names` alone and letting through to `passes` and to each stand-in among `stood`
     /// that one of `names` reaches, answering until the fences are ended, each container
     /// reaching one over TLS trusting the authority its stand-ins answer under, and each
-    /// service's fence dropping the discovery `discovered` names for it. The step and why,
-    /// otherwise.
+    /// fence dropping what the containers it holds declare among `discovered`. The step and
+    /// why, otherwise.
     pub(super) async fn readied(
         recorder: Recorder<'a>,
         names: &[&str],
         passes: &[Pass],
-        (stood, discovered): (&[Stood], &Discovered),
+        (stood, discovered): (&[Stood], &[Discovering]),
     ) -> Result<Self, (&'static str, String)> {
         let image = recorder.fence.ok_or_else(|| {
             (
@@ -139,7 +140,7 @@ impl<'a> Fences<'a> {
             fence,
             held: Mutex::new(Vec::new()),
             reached,
-            discovered: discovered.clone(),
+            dropped: dropped(discovered, names),
         })
     }
 
@@ -193,7 +194,7 @@ impl<'a> Fences<'a> {
                         .iter()
                         .cloned()
                         .chain(
-                            self.discovered
+                            self.dropped
                                 .get(&serve.alias)
                                 .map(|entries| format!("{}={entries}", crate::fence::DISCOVERY)),
                         )

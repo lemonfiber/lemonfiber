@@ -254,8 +254,9 @@ pub struct Service {
     /// case as recorded rather than reaching the host, and still requires its recording.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub outside: std::collections::BTreeMap<String, String>,
-    /// Each host outside the stack it reaches, a DNS name, to the JSON file beneath the
-    /// plugin's source standing in for it while `plugin record` takes its recordings.
+    /// Each host outside the stack it reaches, a DNS name or `*.` before one for every name
+    /// one label beneath it, to the JSON file beneath the plugin's source standing in for it
+    /// while `plugin record` takes its recordings.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub stand_ins: std::collections::BTreeMap<String, String>,
     /// The absolute path in the container of the certificate bundle its image trusts, where

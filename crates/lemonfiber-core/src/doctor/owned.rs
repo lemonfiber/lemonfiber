@@ -86,22 +86,20 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
     let mut findings = Vec::with_capacity(check.parts.len());
     for (part, owner) in &check.parts {
         let held = match owner.as_deref() {
-            Some(owner) => owner.owner().await,
-            None => Err(Failure::Unsupported {
-                service: part.name.clone(),
-            }),
+            Some(owner) => Some(owner.owner().await),
+            None => None,
         };
-        let ours = matches!(held, Ok(Owner::Ours));
+        let opts = part.opts && matches!(held, Some(Ok(Owner::Ours)));
         findings.push(
             Finding::in_category(
                 Category::Config,
                 &format!("{FAMILY}{}", part.id),
                 &format!("Who holds {}", part.name),
-                asked(part, owner.is_some(), held),
+                asked(part, held),
             )
             .about(&part.id),
         );
-        if let Some(owner) = owner.as_deref().filter(|_| ours && part.opts) {
+        if let Some(owner) = owner.as_deref().filter(|_| opts) {
             findings.extend(sharing(part, owner.opt_out().await));
         }
     }
@@ -111,7 +109,7 @@ async fn ran(check: &OwnedCheck) -> Vec<Finding> {
 /// What `part`, held by lemonfiber, answered being asked to opt its account out: a finding
 /// for each opt-out it does not hold, none where it holds every one, and one saying so where
 /// it keeps none or could not be asked.
-pub(crate) fn sharing(part: &Part, answered: Result<Vec<Unheld>, Failure>) -> Vec<Finding> {
+fn sharing(part: &Part, answered: Result<Vec<Unheld>, Failure>) -> Vec<Finding> {
     let name = part.name.as_str();
     let finding = |id: &str, verdict| {
         Finding::in_category(
@@ -176,13 +174,13 @@ pub(crate) fn shared(name: &str, unheld: &Unheld) -> Problem {
     .with_detail(format!("it answered with {status}: {}", unheld.answer))
 }
 
-/// Who holds `part`, as a verdict, where `contracted` says whether it could be asked over
-/// its contract and `held` is what it answered.
-fn asked(part: &Part, contracted: bool, held: Result<Owner, Failure>) -> Verdict {
+/// Who holds `part`, as a verdict, where it answered `held`, or nothing where it cannot be
+/// asked over its contract.
+fn asked(part: &Part, held: Option<Result<Owner, Failure>>) -> Verdict {
     let name = part.name.as_str();
-    if !contracted {
+    let Some(held) = held else {
         return Verdict::Warn(unknown(name, "it cannot be asked over its contract"));
-    }
+    };
     match held {
         Ok(Owner::Ours) => Verdict::Pass {
             note: Some(format!(

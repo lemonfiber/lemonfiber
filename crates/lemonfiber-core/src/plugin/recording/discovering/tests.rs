@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use lemonfiber_plugin::Manifest;
 
-use super::discovered;
+use super::{discovered, dropped};
 
 const PLUGIN: &str = r#"
 schema_version = 1
@@ -48,38 +50,50 @@ fn plugin(discovery: Option<&str>) -> Option<Manifest> {
     .ok()
 }
 
+/// What each fence of a run of `manifest` starting `running` drops.
+fn dropping(manifest: Option<&Manifest>, running: &[&str]) -> Option<BTreeMap<String, String>> {
+    manifest.map(|manifest| dropped(&discovered(manifest), running))
+}
+
+/// `held`, as what each fence drops is held.
+fn held(held: &[(&str, &str)]) -> Option<BTreeMap<String, String>> {
+    Some(
+        held.iter()
+            .map(|(holder, entries)| ((*holder).to_owned(), (*entries).to_owned()))
+            .collect(),
+    )
+}
+
 #[test]
 fn a_service_declaring_discovery_is_handed_each_entry_by_its_kind() {
     let manifest = plugin(Some(
         r#"{ udp = ["239.255.255.250:1900", "255.255.255.255:65001"], igmp = ["224.0.0.22"] }"#,
     ));
     assert_eq!(
-        manifest.as_ref().map(discovered),
-        Some(
-            [(
-                "sonarr".to_owned(),
-                "igmp:224.0.0.22,udp:239.255.255.250:1900,udp:255.255.255.255:65001".to_owned()
-            )]
-            .into_iter()
-            .collect()
-        )
+        dropping(manifest.as_ref(), &["sonarr"]),
+        held(&[(
+            "sonarr",
+            "igmp:224.0.0.22,udp:239.255.255.250:1900,udp:255.255.255.255:65001"
+        )])
     );
 }
 
 #[test]
 fn a_service_declaring_none_is_handed_nothing() {
+    assert_eq!(dropping(plugin(None).as_ref(), &["sonarr"]), held(&[]));
     assert_eq!(
-        plugin(None).as_ref().map(discovered),
-        Some(super::Discovered::new())
+        dropping(plugin(Some("{}")).as_ref(), &["sonarr"]),
+        held(&[])
     );
     assert_eq!(
-        plugin(Some("{}")).as_ref().map(discovered),
-        Some(super::Discovered::new())
+        dropping(plugin(Some("{ udp = [] }")).as_ref(), &["sonarr"]),
+        held(&[])
     );
 }
 
-#[test]
-fn a_service_in_the_network_of_the_one_it_fronts_is_handed_to_that_one_s_fence() {
+/// The plugin declaring SSDP, and an adapter fronting its service that declares mDNS beside
+/// it, with `network` in the adapter's table.
+fn fronted(network: &str) -> Option<Manifest> {
     let service = PLUGIN
         .split("[[service]]")
         .nth(1)
@@ -89,41 +103,36 @@ fn a_service_in_the_network_of_the_one_it_fronts_is_handed_to_that_one_s_fence()
             "id          = \"sonarr-adapter\"",
         )
         .replace("replaces    = \"sonarr\"\n", "");
-    let adapter = |network: &str| {
-        format!(
-            "[[service]]{service}fronts      = \"sonarr\"\n{network}discovery   = {{ udp = \
-             [\"224.0.0.251:5353\", \"239.255.255.250:1900\"] }}\n"
+    Manifest::from_toml(&format!(
+        "{}[[service]]{service}fronts      = \"sonarr\"\n{network}discovery   = {{ udp = \
+         [\"224.0.0.251:5353\", \"239.255.255.250:1900\"] }}\n",
+        PLUGIN.replace(
+            "media_types = [\"tv\"]\n",
+            "media_types = [\"tv\"]\ndiscovery = { udp = [\"239.255.255.250:1900\"] }\n"
         )
-    };
-    let manifest = |network: &str| {
-        Manifest::from_toml(&format!(
-            "{}{}",
-            PLUGIN.replace(
-                "media_types = [\"tv\"]\n",
-                "media_types = [\"tv\"]\ndiscovery = { udp = [\"239.255.255.250:1900\"] }\n"
-            ),
-            adapter(network)
-        ))
-        .ok()
-    };
+    ))
+    .ok()
+}
+
+#[test]
+fn a_service_in_the_network_of_the_one_it_fronts_is_handed_to_that_one_s_fence_where_both_run() {
+    let inside = fronted("network     = { fronted = true }\n");
+    let own = "udp:239.255.255.250:1900";
+    let both = "udp:224.0.0.251:5353,udp:239.255.255.250:1900";
     assert_eq!(
-        manifest("network     = { fronted = true }\n")
-            .as_ref()
-            .map(discovered),
-        Some(
-            [(
-                "sonarr".to_owned(),
-                "udp:224.0.0.251:5353,udp:239.255.255.250:1900".to_owned()
-            )]
-            .into_iter()
-            .collect()
-        )
+        dropping(inside.as_ref(), &["sonarr", "sonarr-adapter"]),
+        held(&[("sonarr", both)])
     );
     assert_eq!(
-        manifest("")
-            .as_ref()
-            .map(discovered)
-            .map(|held| held.into_keys().collect::<Vec<_>>()),
-        Some(vec!["sonarr".to_owned(), "sonarr-adapter".to_owned()])
+        dropping(inside.as_ref(), &["sonarr"]),
+        held(&[("sonarr", own)])
+    );
+    assert_eq!(
+        dropping(inside.as_ref(), &["sonarr-adapter"]),
+        held(&[("sonarr-adapter", both)])
+    );
+    assert_eq!(
+        dropping(fronted("").as_ref(), &["sonarr", "sonarr-adapter"]),
+        held(&[("sonarr", own), ("sonarr-adapter", both)])
     );
 }
