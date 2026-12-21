@@ -183,3 +183,24 @@ async fn owed_proofs_on_a_machine_with_no_stack_directory_are_said_unasked_with_
     );
     assert!(owing.proved.is_empty());
 }
+
+#[test]
+fn proofs_that_held_where_the_project_cannot_be_written_are_said_unsettled_with_why() {
+    let mut ctx = ctx("owing-unwritten");
+    ctx.stack = crate::test_support::unguarded_embedded();
+    let blocked = record_of(&ctx).with_file_name("stack-is-a-file");
+    assert!(blocked
+        .parent()
+        .is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(std::fs::write(&blocked, "not a directory").is_ok());
+    ctx.settings.stack_dir = Some(blocked);
+
+    let paid = super::paid(&ctx, &crate::plugin::Register::empty());
+
+    assert!(
+        paid.as_ref().is_err_and(
+            |why| why.starts_with("the proofs held, and the project could not be written: ")
+        ),
+        "{paid:?}"
+    );
+}

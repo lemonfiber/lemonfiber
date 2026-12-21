@@ -105,16 +105,17 @@ fn paid(ctx: &Ctx, register: &crate::plugin::Register) -> Result<(), String> {
     };
     super::super::record::keep(super::kept_at(ctx).as_deref(), register)
         .map_err(|problem| unkept("the record of what is installed", problem))?;
-    let manifest =
-        super::writing::stack_manifest(ctx).map_err(|problem| unkept("the project", problem))?;
-    super::super::project::rewritten(
-        ctx,
-        &manifest,
-        register.installed(),
-        crate::settings::OPERATION,
-        ctx.stamp(),
-    )
-    .map_err(|problem| unkept("the project", problem))
+    super::writing::stack_manifest(ctx)
+        .and_then(|manifest| {
+            super::super::project::rewritten(
+                ctx,
+                &manifest,
+                register.installed(),
+                crate::settings::OPERATION,
+                ctx.stamp(),
+            )
+        })
+        .map_err(|problem| unkept("the project", problem))
 }
 
 /// `services` of `one` stopped; why not, where the engine did not stop them.
