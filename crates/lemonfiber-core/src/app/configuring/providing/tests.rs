@@ -372,7 +372,8 @@ async fn words_a_client_answers_with_never_carry_the_login() {
 }
 
 #[tokio::test]
-async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_why() {
+async fn an_unapproved_third_party_usenet_client_is_never_handed_the_login_and_is_named_with_the_cure(
+) {
     let http = answering(&[at(&a_login())]);
     let ctx = a_stack("stranger", Arc::clone(&http), true);
 
@@ -380,13 +381,16 @@ async fn a_third_party_usenet_client_is_never_handed_the_login_and_is_named_as_w
     let reached = propagated(&ctx, &trusting(&ctx, &[])).await;
 
     assert!(
-        matches!(found.first().map(|one| &one.reached), Some(Reached::Withheld(plugin)) if plugin == usenet::PLUGIN),
+        matches!(found.first().map(|one| &one.reached), Some(Reached::Withheld(withheld)) if withheld.plugin == usenet::PLUGIN),
         "{}",
         found.len()
     );
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(
-        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains("third-party plugin")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail })
+            if detail.contains("third-party plugin")
+                && detail.contains("lemonfiber credentials grant sabnzbd USENET_PASS")
+                && !detail.contains("the-password")),
         "{reached:?}"
     );
 }
@@ -463,4 +467,111 @@ async fn a_usenet_client_waiting_for_its_setup_is_handed_no_login_until_it_is_gi
         matches!(consumers.first(), Some(client) if client.consumer.contains("the Usenet client")),
         "{consumers:?}"
     );
+}
+
+/// The shipped stack, its Usenet client moved into a third-party plugin holding `granted`.
+fn granted(ctx: &Ctx, granted: &[crate::plugin::Grant]) -> crate::wiring::Fillers {
+    let Ok(manifest) = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK) else {
+        unreachable!("the shipped stack reads")
+    };
+    let installed: Vec<_> = usenet::moved()
+        .into_iter()
+        .map(|mut one| {
+            granted.clone_into(&mut one.granted);
+            one
+        })
+        .collect();
+    let project = crate::app::project::directory(ctx);
+    crate::test_support::stack_fillers(manifest.services, &installed, project.as_deref(), &[])
+}
+
+#[tokio::test]
+async fn a_third_party_usenet_client_the_operator_approved_is_handed_the_login() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("approved", Arc::clone(&http), true);
+    let fillers = granted(
+        &ctx,
+        &[crate::plugin::Grant {
+            credential: crate::config::PROVIDER_PASS_KEY.to_owned(),
+            owner: crate::plugin::Owner::Operator,
+            serves: crate::wiring::USENET_LOGIN.capability.to_owned(),
+            asks: Some(usenet::PLUGIN.to_owned()),
+            at: None,
+        }],
+    );
+
+    let reached = propagated(&ctx, &fillers).await;
+
+    assert!(http.asked_for(usenet::operation("set_provider")));
+    assert_eq!(
+        reached.first().map(|one| &one.reach),
+        Some(&Reach::Updated),
+        "{reached:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_grant_of_another_services_credential_hands_a_third_party_client_no_login() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("misgranted", Arc::clone(&http), true);
+    let fillers = granted(
+        &ctx,
+        &[crate::plugin::Grant {
+            credential: crate::config::PROVIDER_PASS_KEY.to_owned(),
+            owner: crate::plugin::Owner::Service("sabnzbd".to_owned()),
+            serves: crate::wiring::USENET_LOGIN.capability.to_owned(),
+            asks: None,
+            at: None,
+        }],
+    );
+
+    let reached = propagated(&ctx, &fillers).await;
+
+    assert!(!http.asked_for(usenet::operation("set_provider")));
+    assert!(
+        matches!(
+            reached.first().map(|one| &one.reach),
+            Some(Reach::Failed { .. })
+        ),
+        "{reached:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_doctor_reads_the_login_a_third_party_client_waits_for_until_it_is_granted() {
+    use crate::doctor::withheld::Grants;
+    let ctx = a_stack("waits", answering(&[]), false);
+    let (Ok(stack), Some(mut client)) = (
+        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK),
+        usenet::moved(),
+    ) else {
+        unreachable!("the shipped stack and the Usenet client's plugin read")
+    };
+    "built-elsewhere".clone_into(&mut client.tree);
+    let mut register = crate::plugin::Register::default();
+    assert!(register.record(client).is_ok());
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    let waiting = crate::app::plugins::granting::OperatorsWaiting::of(&ctx, &stack);
+
+    let withheld = waiting.withheld().await;
+    assert!(
+        matches!(withheld.as_deref(), Ok([one])
+            if one.credential == "USENET_PASS" && one.plugin == usenet::PLUGIN && one.of.is_none()),
+        "{withheld:?}"
+    );
+
+    assert!(register.regrant(
+        usenet::PLUGIN,
+        &crate::plugin::Grant {
+            credential: crate::config::PROVIDER_PASS_KEY.to_owned(),
+            owner: crate::plugin::Owner::Operator,
+            serves: crate::wiring::USENET_LOGIN.capability.to_owned(),
+            asks: Some(usenet::PLUGIN.to_owned()),
+            at: None,
+        },
+        true
+    ));
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    assert_eq!(waiting.withheld().await, Ok(Vec::new()));
 }

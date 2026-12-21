@@ -658,7 +658,7 @@ fn a_grant_put_back_is_said_by_its_credential_and_plugin() {
                 plugin: "komga".to_owned(),
                 grant: lemonfiber_core::plugin::Grant {
                     credential: "SONARR_API_KEY".to_owned(),
-                    of: "sonarr".to_owned(),
+                    owner: lemonfiber_core::plugin::Owner::Service("sonarr".to_owned()),
                     serves: "media.serve".to_owned(),
                     asks: None,
                     at: Some(Instant::from_seconds(1)),

@@ -10,7 +10,7 @@ use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::first_party::{holds, FirstParty};
-use crate::plugin::{Grant, Holding, Installed, Register};
+use crate::plugin::{Grant, Holding, Installed, Owner, Register};
 
 use super::super::Ctx;
 
@@ -55,9 +55,10 @@ pub(crate) fn aimed(would: &Installed, trusted: &[FirstParty]) -> Result<(), Box
 /// service it declares, by the setting that service's credential is held under here, with
 /// the capability it is for; then every credential a connection made for one of its asks
 /// would carry, as the wiring the act would leave settles it, each once for each
-/// credential and service whose it is and none a secret already asks. Nothing for a
-/// first-party plugin, which the stack's credentials reach whole, and nothing for a service
-/// holding no credential here.
+/// credential and service whose it is and none a secret already asks; then each credential
+/// of the operator's the core hands the filler of a capability a service of it would fill,
+/// whether or not the settings hold it. Nothing for a first-party plugin, which the stack's
+/// credentials reach whole, and nothing for a service holding no credential here.
 pub(crate) fn asked(
     ctx: &Ctx,
     stack: &Manifest,
@@ -101,7 +102,7 @@ pub(crate) fn asked(
         };
         ask(Grant {
             credential,
-            of: secret.of.clone(),
+            owner: Owner::Service(secret.of.clone()),
             serves,
             asks: None,
             at: None,
@@ -111,9 +112,20 @@ pub(crate) fn asked(
         if carried.plugin == would.plugin {
             ask(Grant {
                 credential: carried.credential,
-                of: carried.of,
+                owner: Owner::Service(carried.of),
                 serves: carried.capability,
                 asks: Some(carried.asks),
+                at: None,
+            });
+        }
+    }
+    for entrusted in crate::wiring::ENTRUSTED {
+        if let Some(filling) = filled_by(&fillers, entrusted, &would.plugin) {
+            ask(Grant {
+                credential: entrusted.setting.to_owned(),
+                owner: Owner::Operator,
+                serves: entrusted.capability.to_owned(),
+                asks: Some(filling),
                 at: None,
             });
         }
@@ -298,7 +310,7 @@ pub(crate) async fn revoke(
     let (Some(one), Some(grant)) = (one, grant) else {
         return Err(Box::new(no_grant(plugin, credential, one, &[])));
     };
-    let restarts = readers(one, &grant.of);
+    let restarts = readers(one, &grant.owner);
     let offer = crate::agreement::parted(&[
         &[&serde_json::to_string(grant).unwrap_or_default()],
         &[&restarts.join("\n")],
@@ -370,7 +382,7 @@ pub(crate) async fn grant(
             .collect();
         return Err(Box::new(no_grant(plugin, credential, one, &waiting)));
     };
-    let restarts = readers(one, &grant.of);
+    let restarts = readers(one, &grant.owner);
     let offer = crate::agreement::parted(&[
         &[&serde_json::to_string(grant).unwrap_or_default()],
         &[&restarts.join("\n")],
@@ -409,24 +421,26 @@ pub(crate) async fn grant(
 /// Where `grant`'s credential is read from once it crosses: the secret store, where
 /// lemonfiber minted it, and otherwise the setting it is held under.
 fn crossing_as(ctx: &Ctx, stack: &Manifest, after: &Register, grant: &Grant) -> Holding {
-    crate::wiring::Fillers::of(
+    let fillers = crate::wiring::Fillers::of(
         stack,
         after.installed(),
         &crate::app::targets::chosen_fillers(ctx),
         None,
-    )
-    .service(&grant.of)
-    .and_then(|owner| owner.minted.clone())
-    .map_or_else(
-        || Holding::Crossing(grant.credential.clone()),
-        Holding::Store,
-    )
+    );
+    grant
+        .of()
+        .and_then(|of| fillers.service(of))
+        .and_then(|owner| owner.minted.clone())
+        .map_or_else(
+            || Holding::Crossing(grant.credential.clone()),
+            Holding::Store,
+        )
 }
 
-/// Every credential a third-party plugin of `installed` asks for, by a secret or an ask,
-/// that no grant it holds covers, each with the plugin waiting for it: declined, or of a
-/// service its asks came to reach after its install or that replaced the one its grant
-/// was given for.
+/// Every credential a third-party plugin of `installed` asks for, by a secret, an ask or a
+/// service filling what an operator's credential is handed for, that no grant it holds
+/// covers, each with the plugin waiting for it: declined, never asked, or of a service its
+/// asks came to reach after its install or that replaced the one its grant was given for.
 pub(crate) fn waiting(
     ctx: &Ctx,
     stack: &Manifest,
@@ -444,13 +458,17 @@ pub(crate) fn waiting(
         .collect()
 }
 
-/// Each service of `one` whose environment reads a secret of `of`.
-fn readers(one: &Installed, of: &str) -> Vec<String> {
+/// Each service of `one` whose environment reads a secret of the service `owner` names:
+/// none for the operator's own, which crosses over a contract and never in an environment.
+fn readers(one: &Installed, owner: &Owner) -> Vec<String> {
+    let Owner::Service(of) = owner else {
+        return Vec::new();
+    };
     let crossing: Vec<&str> = one
         .declared
         .secrets
         .iter()
-        .filter(|secret| secret.of == of)
+        .filter(|secret| secret.of == *of)
         .map(|secret| secret.id.as_str())
         .collect();
     one.services
@@ -506,7 +524,9 @@ fn crossing(would: &Installed) -> impl Iterator<Item = &crate::plugin::Secret> {
 }
 
 mod lapses;
+mod operators;
 pub(crate) use lapses::{ended, ending, ending_now, lapsing, removed_with};
+pub(crate) use operators::{filled_by, OperatorsWaiting};
 
 #[cfg(test)]
 mod tests;

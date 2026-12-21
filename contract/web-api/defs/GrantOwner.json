@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Whose credential a grant carries, as every surface reads it.",
+  "oneOf": [
+    {
+      "description": "Another service's, which `of` names.",
+      "type": "string",
+      "const": "service"
+    },
+    {
+      "description": "The operator's own, with no `of`.",
+      "type": "string",
+      "const": "operator"
+    }
+  ]
+}

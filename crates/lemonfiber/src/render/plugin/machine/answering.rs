@@ -191,21 +191,26 @@ pub(super) fn granting(would: &Installed, acted: bool) -> Lines {
     lines
 }
 
-/// One credential that crosses or would: whose it is, and the capability it is for or the
-/// plugin's service that asks for it.
+/// One credential that crosses or would: whose it is, and the capability it is for, the
+/// plugin's service that asks for it, or the plugin's service it is handed to.
 fn crossing(grant: &lemonfiber_core::plugin::Grant) -> String {
-    match &grant.asks {
-        Some(asks) => format!(
-            "{}, {}'s, carried to {} for its ask of {}",
+    let owned = crate::render::credentials::owned(grant.of());
+    match (&grant.asks, grant.of()) {
+        (Some(fills), None) => format!(
+            "{}, {owned}, handed to {}, which fills {}",
             plain(&grant.credential),
-            plain(&grant.of),
+            plain(fills),
+            plain(&grant.serves),
+        ),
+        (Some(asks), Some(_)) => format!(
+            "{}, {owned}, carried to {} for its ask of {}",
+            plain(&grant.credential),
             plain(asks),
             plain(&grant.serves),
         ),
-        None => format!(
-            "{}, {}'s, for {}",
+        (None, _) => format!(
+            "{}, {owned}, for {}",
             plain(&grant.credential),
-            plain(&grant.of),
             plain(&grant.serves),
         ),
     }

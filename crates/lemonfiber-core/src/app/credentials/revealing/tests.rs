@@ -119,7 +119,7 @@ async fn a_credential_with_nothing_recorded_says_so_rather_than_showing_an_empty
 
 #[tokio::test]
 async fn a_plugins_secret_the_store_holds_is_printed_and_one_it_does_not_is_not() {
-    let ctx = keeping("plugin");
+    let ctx = keeping("plugin-held");
     let secret = a_value();
     let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
     let keeping = [crate::settings::Keeping {
