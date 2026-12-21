@@ -7,7 +7,7 @@ use lemonfiber_plugin::{Manifest, Run};
 use super::written::{before, written, Varying};
 use super::{placed, Recorder, Retaking, Taken, Took};
 use crate::plugin::program::{performed_from, pinned, recorded, Asking, Came, Operator, Starting};
-use crate::plugin::recorded::{Of, Recording, RunAsked, RunResult};
+use crate::plugin::recorded::{authored, Of, Recording, RunAsked, RunResult};
 
 /// One run a manifest names a recording for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +126,7 @@ fn kept(
         before.recorded_from == pinned
             && matches!(&before.of, Of::Run { run: was, result: had } if was.args == run.args && *had == result)
     }) {
-        return if before.note.is_empty() {
+        return if authored(&before.note).is_empty() {
             Took::Unnoted
         } else {
             Took::Reproduced

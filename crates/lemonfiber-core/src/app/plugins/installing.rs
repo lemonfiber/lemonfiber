@@ -480,7 +480,7 @@ pub(super) async fn accepted(
     }
     let unpassed: Vec<String> = lemonfiber_conformance::judged(
         &crate::plugin::root(path),
-        &crate::plugin::conforming::speakers(&manifest),
+        &manifest.speakers(),
         &lemonfiber_contract::capabilities::all(),
     )
     .await
