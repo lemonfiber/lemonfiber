@@ -19,11 +19,11 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
     };
     let item = SubtitledItem {
         which: Kind::Tv,
-        id: 1,
+        id: lemonfiber_ports::service::CuratorId::from(1),
         episode: None,
     };
     let flag = SubtitleFlag {
-        item,
+        item: item.clone(),
         placement: SubtitlePlacement {
             language: "en".to_owned(),
             provider: "opensubtitlescom".to_owned(),
@@ -52,15 +52,15 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
                 })
                 .await
         ),
-        format!("{:?}", finder.fetch(item).await),
+        format!("{:?}", finder.fetch(item.clone()).await),
         format!("{:?}", finder.missing().await),
-        format!("{:?}", finder.placed(item).await),
+        format!("{:?}", finder.placed(item.clone()).await),
         format!(
             "{:?}",
             finder
                 .placed(SubtitledItem {
                     which: Kind::Movies,
-                    id: 7,
+                    id: lemonfiber_ports::service::CuratorId::from(7),
                     episode: None,
                 })
                 .await

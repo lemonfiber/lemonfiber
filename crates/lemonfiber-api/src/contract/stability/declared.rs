@@ -169,6 +169,30 @@ pub const DECLARED: &[Declared] = &[
                   described by the table of those two names; every other service's mode is \
                   the same string, in the same closed set, as before",
     },
+    Declared {
+        under: 1,
+        what: "Action.title",
+        moved: Moved::Retyped,
+        because: CURATOR_IDS,
+    },
+    Declared {
+        under: 1,
+        what: "CleanupFile.id",
+        moved: Moved::Retyped,
+        because: CURATOR_IDS,
+    },
+    Declared {
+        under: 1,
+        what: "CleanupTitle.id",
+        moved: Moved::Retyped,
+        because: CURATOR_IDS,
+    },
+    Declared {
+        under: 1,
+        what: "SubtitledItem.id",
+        moved: Moved::Retyped,
+        because: CURATOR_IDS,
+    },
 ];
 
 /// Why a network may name no capability: a fenced service runs inside its fence, whose
@@ -182,6 +206,12 @@ const FENCED: &str = "a fenced service runs inside its fence rather than a fille
 const ONE_ACT: &str = "a change moves one or more settings in one act, each carried with what \
                        it held, what it is to hold and what moving it costs in its settings; \
                        no release carried the one setting a change used to name";
+
+/// Why an id a curator gave is a curator id rather than a number: a curator names what it
+/// holds in an id of its own, text or a number.
+const CURATOR_IDS: &str = "a curator names what it holds by an id of its own, which is text where \
+                           it speaks library.curate from minor 11 or subtitles.fetch from minor \
+                           3, and the integer it was before where it speaks a lower minor";
 
 /// Why what named an in-process adapter is gone: no service names one.
 const NO_ADAPTER: &str = "no service names an in-process adapter, so there is none to carry";

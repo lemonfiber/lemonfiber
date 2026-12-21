@@ -25,7 +25,7 @@ mod explaining;
 mod reading;
 
 use assembling::assemble;
-use explaining::{not_matched, searchable, searched, unexplained};
+use explaining::{not_matched, searchable, searched, unexplained, untraced_through};
 use reading::{
     account_explainable, asking, beside, library_presence, providers, troubles, Fragments, Reads,
 };
@@ -39,7 +39,9 @@ use crate::model::{StuckEntry, StuckReport, TraceReport};
 ///
 /// Searches each curator's library for a title matching the term; the first match is
 /// followed. No match at all is itself the answer — nobody asked for it, the first stage
-/// the trace tells apart.
+/// the trace tells apart — where every curator could be read. A curator whose library
+/// could not be read is named as one the item could not be traced through, and a trace
+/// matching nothing beside it says whether anybody asked is not known.
 ///
 /// Every read here is a read until `searching`. That one asks the indexers what they
 /// carry, which spends a real search against the daily allowance they hold the operator
@@ -60,9 +62,11 @@ pub(crate) async fn trace(
     let served = filling_serve(ctx, &manifest).await;
     let media_server = filling_serve_named(ctx, &manifest).unwrap_or_default();
 
+    let mut untraced = Vec::new();
     for curator in open_curators(ctx, &manifest).await {
         let (kind, service) = (curator.kind, curator.service);
         let Ok(items) = service.find_items(kind, term).await else {
+            untraced.push(curator.name);
             continue;
         };
         let Some(item) = items.into_iter().next() else {
@@ -71,18 +75,18 @@ pub(crate) async fn trace(
         // Each read that can fail is kept as read-or-not, never collapsed to empty: a
         // history or queue that could not be read is not "nothing happened", so the trace
         // must not infer a stall from a silence it never actually heard.
-        let (events, history) = match service.item_history(kind, item.id).await {
+        let (events, history) = match service.item_history(kind, &item.id).await {
             Ok(events) => (events, true),
             Err(_) => (Vec::new(), false),
         };
-        let (queue, queue_read) = match service.item_queue(kind, item.id).await {
+        let (queue, queue_read) = match service.item_queue(kind, &item.id).await {
             Ok(queue) => (queue, true),
             Err(_) => (Vec::new(), false),
         };
         // An item made of parts — a series — is aggregated per part, so "the show is
         // imported" cannot stand on one episode having landed. A service whose items have
         // no parts answers with none, and the trace reads as it always did.
-        let (parts, parts_read) = match service.item_parts(kind, item.id, season).await {
+        let (parts, parts_read) = match service.item_parts(kind, &item.id, season).await {
             Ok(parts) => (parts, true),
             Err(_) => (Vec::new(), false),
         };
@@ -127,10 +131,11 @@ pub(crate) async fn trace(
             let said = troubles(providers(ctx, &manifest).await);
             report.stall = Some(beside(reason, &said));
         }
+        untraced_through(&mut report, untraced);
         return Ok(report);
     }
 
-    Ok(not_matched(term))
+    Ok(not_matched(term, untraced))
 }
 
 /// The items whose downloads are stuck, across the curators — the landing point queue

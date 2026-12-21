@@ -76,6 +76,22 @@ fn an_unmatched_trace_says_nobody_asked_for_it() {
 }
 
 #[test]
+fn an_unmatched_trace_names_each_curator_it_could_not_be_traced_through() {
+    let report = TraceReport {
+        item: "The Slip".to_owned(),
+        matched: false,
+        stall: Some("whether anybody asked for it is not known".to_owned()),
+        findings: vec!["could not be traced through DroppedNeedle".to_owned()],
+        untraced: vec!["DroppedNeedle".to_owned()],
+        ..TraceReport::default()
+    };
+    assert_eq!(
+        trace(&report).text(),
+        "The Slip\n  whether anybody asked for it is not known\n  ! could not be traced through DroppedNeedle"
+    );
+}
+
+#[test]
 fn a_trace_shows_its_stages_stall_history_and_horizon() {
     let report = TraceReport {
         stages: vec![

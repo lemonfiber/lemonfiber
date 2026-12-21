@@ -5,7 +5,7 @@ use super::store::Kept;
 use crate::instant::{Instant, DAY};
 use crate::model::{CleanupEvidence, CleanupPlan, CleanupRule};
 use crate::ports::media::Kind;
-use crate::ports::service::{CuratedFile, EpisodeNumbers};
+use crate::ports::service::{CuratedFile, CuratorId, EpisodeNumbers};
 
 const NOW: u64 = 1_000 * DAY;
 const IDLE: u64 = 180 * DAY;
@@ -35,11 +35,11 @@ fn film() -> Held {
     Held {
         curator: "radarr".to_owned(),
         kind: Kind::Movies,
-        id: 7,
+        id: CuratorId::from(7),
         title: "The Matrix".to_owned(),
         reference: FILM,
         files: vec![CuratedFile {
-            id: 70,
+            id: CuratorId::from(70),
             episodes: Vec::new(),
             path: "/data/media/movies/The Matrix (1999)/The Matrix.mkv".to_owned(),
             size: 8_000_000_000,
@@ -51,18 +51,18 @@ fn series() -> Held {
     Held {
         curator: "sonarr".to_owned(),
         kind: Kind::Tv,
-        id: 3,
+        id: CuratorId::from(3),
         title: "Breaking Bad".to_owned(),
         reference: SERIES,
         files: vec![
             CuratedFile {
-                id: 31,
+                id: CuratorId::from(31),
                 episodes: vec![episode(1), episode(2)],
                 path: "/data/media/tv/Breaking Bad/S01E01-E02.mkv".to_owned(),
                 size: 3_000_000_000,
             },
             CuratedFile {
-                id: 33,
+                id: CuratorId::from(33),
                 episodes: vec![episode(3)],
                 path: "/data/media/tv/Breaking Bad/S01E03.mkv".to_owned(),
                 size: 1_500_000_000,
@@ -74,7 +74,7 @@ fn series() -> Held {
 fn asked(made: u64, member: &str, open: bool) -> Asked {
     Asked {
         kind: Some(Kind::Movies),
-        item: Some(7),
+        item: Some(CuratorId::from(7)),
         member: Some(member.to_owned()),
         made: Some(days_ago(made)),
         open,
@@ -93,7 +93,12 @@ fn weigh(played: &[Played], unplaced: &[Unplaced], asked: &[Asked], held: &[Held
         held,
     )
     .iter()
-    .flat_map(|title| title.candidates.iter().map(|candidate| candidate.file.id))
+    .flat_map(|title| {
+        title
+            .candidates
+            .iter()
+            .filter_map(|candidate| candidate.file.id.as_str().parse().ok())
+    })
     .collect()
 }
 
@@ -179,6 +184,20 @@ fn a_series_is_judged_file_by_file_so_a_recent_episode_keeps_only_its_own_file()
         played(Kind::Tv, SERIES, Some(episode(3)), 5),
     ];
     assert_eq!(weigh(&plays, &[], &[], &[series()]), [31]);
+}
+
+#[test]
+fn a_title_holds_its_candidates_by_file_whatever_order_the_curator_answered_them_in() {
+    let plays = [
+        played(Kind::Tv, SERIES, Some(episode(1)), 200),
+        played(Kind::Tv, SERIES, Some(episode(2)), 200),
+        played(Kind::Tv, SERIES, Some(episode(3)), 200),
+    ];
+    let mut reversed = series();
+    reversed.files.reverse();
+
+    assert_eq!(weigh(&plays, &[], &[], &[reversed]), [31, 33]);
+    assert_eq!(weigh(&plays, &[], &[], &[series()]), [31, 33]);
 }
 
 #[test]

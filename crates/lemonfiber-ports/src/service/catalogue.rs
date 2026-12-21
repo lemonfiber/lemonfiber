@@ -8,7 +8,7 @@
 
 use async_trait::async_trait;
 
-use super::Failure;
+use super::{CuratorId, Failure};
 use crate::media::Kind;
 
 /// Something the service's catalogue knows about, whether or not it holds it yet.
@@ -28,7 +28,7 @@ pub struct CatalogueEntry {
     pub reference: i64,
     /// The service's own id, where it is already holding this. Its presence *is* the
     /// already-here answer: a walkthrough must detect that rather than acquire it twice.
-    pub held_as: Option<i64>,
+    pub held_as: Option<CuratorId>,
 }
 
 impl CatalogueEntry {
@@ -77,7 +77,7 @@ pub struct AddPlan {
 #[serde(deny_unknown_fields)]
 pub struct Added {
     /// The service's own id for it, which every later read follows it by.
-    pub id: i64,
+    pub id: CuratorId,
     /// What the service calls it, which may be tidier than what was searched for.
     pub title: String,
 }

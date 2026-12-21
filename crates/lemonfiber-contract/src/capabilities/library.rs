@@ -9,11 +9,11 @@
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
     AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Category, Clearing, ClientProbe,
-    Credential, CuratedFile, CuratedTitle, CustomFormats, CutoffUnmet, DeletedFile, DownloadClient,
-    Downloading, FoundItem, Fulfilling, Grabbed, Heard, Identity, Importing, ItemPart, Maintenance,
-    Matched, MusicQuality, Pipeline, Protocol, QualityProfile, QualityReleases, Queue, QueueItem,
-    Queues, Record, Recounting, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder,
-    Scored, StuckItem, TitleRequest, TraceEvent,
+    Credential, CuratedFile, CuratedTitle, CuratorId, CustomFormats, CutoffUnmet, DeletedFile,
+    DownloadClient, Downloading, FoundItem, Fulfilling, Grabbed, Heard, Identity, Importing,
+    ItemPart, Maintenance, Matched, MusicQuality, Pipeline, Protocol, QualityProfile,
+    QualityReleases, Queue, QueueItem, Queues, Record, Recounting, RegisteredClient,
+    RegisteredFolder, ReleaseProbe, RootFolder, Scored, StuckItem, TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::serving::{Host, Hosts, Said};
 use lemonfiber_ports::Client;
@@ -108,8 +108,13 @@ const BY_FOLDER: &str = "register_root_folder";
 /// The field the conformance cases set on a download client.
 const FIELD: &str = "category";
 
-/// An item no curator holds.
+/// A catalogue reference no curator holds.
 const NO_ITEM: i64 = 0;
+
+/// The curator's id for an item no curator holds.
+fn unheld() -> CuratorId {
+    CuratorId::from(NO_ITEM)
+}
 
 /// A download client no curator holds.
 const NO_CLIENT: &str = "0";
@@ -263,9 +268,9 @@ crate::contract! {
         }
         impl Clearing {
             /// Each file it holds of a title.
-            fn files(value kind: Kind, value id: i64) -> Vec<CuratedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: NO_ITEM };
+            fn files(value kind: Kind, refer id: &CuratorId as CuratorId) -> Vec<CuratedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: unheld() };
             /// Delete the files named of a title and no other, keeping the title followed.
-            fn delete_files(value kind: Kind, value id: i64, slice files: &[i64] as i64) -> Vec<DeletedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: NO_ITEM, files: Vec::new() };
+            fn delete_files(value kind: Kind, refer id: &CuratorId as CuratorId, slice files: &[CuratorId] as CuratorId) -> Vec<DeletedFile> where since = 9, asks = Asked { kind: Kind::Tv, id: unheld(), files: Vec::new() };
         }
         impl Importing {
             /// Whether it imports by hard link.
@@ -331,11 +336,11 @@ crate::contract! {
             /// What it holds of one kind for a term.
             fn find_items(value kind: TitleKind, str term: &str) -> Vec<FoundItem> where asks = Asked { kind: TitleKind::Tv, term: NAMED.to_owned() };
             /// What happened to one item.
-            fn item_history(value kind: TitleKind, value id: i64) -> Vec<TraceEvent> where asks = Asked { kind: TitleKind::Tv, id: NO_ITEM };
+            fn item_history(value kind: TitleKind, refer id: &CuratorId as CuratorId) -> Vec<TraceEvent> where asks = Asked { kind: TitleKind::Tv, id: unheld() };
             /// What of one item is queued.
-            fn item_queue(value kind: TitleKind, value id: i64) -> Vec<QueueItem> where asks = Asked { kind: TitleKind::Tv, id: NO_ITEM };
+            fn item_queue(value kind: TitleKind, refer id: &CuratorId as CuratorId) -> Vec<QueueItem> where asks = Asked { kind: TitleKind::Tv, id: unheld() };
             /// The parts of one item, in one season where it has seasons.
-            fn item_parts(value kind: TitleKind, value id: i64, value season: Option<u32>) -> Vec<ItemPart> where asks = Asked { kind: TitleKind::Tv, id: NO_ITEM, season: None };
+            fn item_parts(value kind: TitleKind, refer id: &CuratorId as CuratorId, value season: Option<u32>) -> Vec<ItemPart> where asks = Asked { kind: TitleKind::Tv, id: unheld(), season: None };
             /// What of one kind is stuck.
             fn stuck_items(value kind: TitleKind) -> Vec<StuckItem> where asks = Asked { kind: TitleKind::Tv };
         }
@@ -345,7 +350,7 @@ crate::contract! {
             /// Every title of one kind it holds.
             fn titles(value kind: TitleKind) -> Vec<CuratedTitle> where since = 1, asks = Asked { kind: TitleKind::Tv };
             /// One title of one kind it holds, or none.
-            fn held_title(value kind: Kind, value id: i64) -> Option<CuratedTitle> where since = 1, asks = Asked { kind: Kind::Tv, id: NO_ITEM };
+            fn held_title(value kind: Kind, refer id: &CuratorId as CuratorId) -> Option<CuratedTitle> where since = 1, asks = Asked { kind: Kind::Tv, id: unheld() };
             /// Take a household's request for one title.
             fn request(value kind: Kind, refer request: &TitleRequest as TitleRequest) -> CuratedTitle where since = 1, asks = Asked {
                 kind: Kind::Tv,
@@ -360,15 +365,15 @@ crate::contract! {
                 },
             };
             /// Search for what it wants of one title it holds.
-            fn search(value kind: TitleKind, value id: i64) -> () where since = 1, asks = Asked { kind: TitleKind::Tv, id: NO_ITEM };
+            fn search(value kind: TitleKind, refer id: &CuratorId as CuratorId) -> () where since = 1, asks = Asked { kind: TitleKind::Tv, id: unheld() };
             /// Remove one title it holds, with its files.
-            fn remove(value kind: Kind, value id: i64) -> () where since = 1, asks = Asked { kind: Kind::Tv, id: NO_ITEM };
+            fn remove(value kind: Kind, refer id: &CuratorId as CuratorId) -> () where since = 1, asks = Asked { kind: Kind::Tv, id: unheld() };
             /// What it is downloading of one kind.
             fn downloading(value kind: TitleKind) -> Vec<Downloading> where since = 1, asks = Asked { kind: TitleKind::Tv };
             /// Drop one queue entry from its download client, blocklisting its release where asked.
-            fn unqueue(value kind: TitleKind, value id: i64, value blocklist: bool) -> String where since = 2, asks = Asked { kind: TitleKind::Tv, id: NO_ITEM, blocklist: true };
+            fn unqueue(value kind: TitleKind, refer id: &CuratorId as CuratorId, value blocklist: bool) -> String where since = 2, asks = Asked { kind: TitleKind::Tv, id: unheld(), blocklist: true };
             /// Grab a release again by its fingerprint, lifting its blocklist entry.
-            fn grab(value kind: TitleKind, value id: i64, str release: &str) -> Grabbed where since = 2, asks = Asked { kind: TitleKind::Tv, id: NO_ITEM, release: FINGERPRINT.to_owned() };
+            fn grab(value kind: TitleKind, refer id: &CuratorId as CuratorId, str release: &str) -> Grabbed where since = 2, asks = Asked { kind: TitleKind::Tv, id: unheld(), release: FINGERPRINT.to_owned() };
         }
         impl Recounting {
             /// Send each happening to the core's address, pinning the certificate it presents

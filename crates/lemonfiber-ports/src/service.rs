@@ -22,6 +22,7 @@ mod clearing;
 mod clients;
 mod collecting;
 mod crossseeding;
+mod curator_id;
 mod declaring;
 mod declining;
 mod encrypting;
@@ -94,6 +95,7 @@ pub use crossseeding::{
     CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
     MatchDecision, MatchedItem, TorznabFeed,
 };
+pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
 pub use declaring::{
     joined, spelled_as_a_space, Addressee, Answered, Answers, Bound, BytePath, Declared, Declaring,
     Held, InQuery, LivePath, Locations, Naming, Ports, Presentation, Question, Statuses, Token,

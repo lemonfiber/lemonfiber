@@ -50,7 +50,11 @@ impl Found {
     /// What the next run would do to it: drop it, blocklist it and search again where a
     /// curator holds it by a queue entry, and nothing where none does.
     pub(super) fn next(&self) -> Vec<Act> {
-        if self.entry.as_ref().and_then(|entry| entry.queued).is_some() {
+        if self
+            .entry
+            .as_ref()
+            .is_some_and(|entry| entry.queued.is_some())
+        {
             vec![Act::Remove, Act::Blocklist, Act::Search]
         } else {
             Vec::new()
@@ -136,7 +140,8 @@ pub(super) fn judged(
                     curator.id,
                     entry
                         .queued
-                        .map_or_else(|| entry.release.clone(), |queued| queued.to_string())
+                        .as_ref()
+                        .map_or_else(|| entry.release.clone(), ToString::to_string)
                 )
             });
             let wedge = classify(

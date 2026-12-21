@@ -222,7 +222,7 @@ pub enum Action {
         #[schemars(with = "crate::model::VideoKind")]
         kind: crate::ports::media::TitleKind,
         /// The curator's id for the title.
-        title: i64,
+        title: crate::ports::service::CuratorId,
         /// The release's fingerprint.
         release: String,
     },
