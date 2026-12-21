@@ -17,10 +17,10 @@ use std::path::PathBuf;
 
 use crate::config::env::EnvFile;
 use crate::config::{
-    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, INDEXER_VALIDATED_KEY,
-    MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
-    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PROVIDER_VALIDATED_KEY, PUID_KEY, TORRENT_KEY, USENET_KEY,
-    VPN_KEY, ZONE_KEY,
+    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
+    INDEXER_VALIDATED_KEY, MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY,
+    PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PROVIDER_VALIDATED_KEY, PUID_KEY,
+    TORRENT_KEY, USENET_KEY, VPN_KEY, ZONE_KEY,
 };
 use crate::journal::{Change, Journal, Kind, Undo};
 use crate::platform::Environment;
@@ -149,20 +149,26 @@ impl Wizard {
     /// Whether a step is presented at all in this environment.
     ///
     /// Only `ServiceUser` is conditional on the machine: the container user is worth
-    /// asking about only where file ownership is real rather than mapped. Everything
-    /// else turns on the protocols chosen, which is [`Step::wanted_by`]'s answer —
+    /// asking about only where file ownership is real rather than mapped. Which protocol
+    /// the indexer serves is asked only of an indexer given. Everything else turns on
+    /// the protocols chosen, which is [`Step::wanted_by`]'s answer —
     /// the same one reconfiguration reads to say what adding a protocol opens, so the
     /// walk and the change cannot come to different lists. Nothing chosen yet reads as
     /// nothing configured, which is what leaves the three download steps out of a walk
     /// that has not reached the protocol question.
     #[must_use]
     pub const fn applies(&self, step: Step) -> bool {
+        let protocols = match self.progress.answers.protocols {
+            Some(protocols) => protocols,
+            None => Protocols::none(),
+        };
         match step {
             Step::ServiceUser => self.environment.ownership_is_real(),
-            asked => asked.wanted_by(match self.progress.answers.protocols {
-                Some(protocols) => protocols,
-                None => Protocols::none(),
-            }),
+            Step::IndexerProtocol => {
+                matches!(self.progress.answers.credentials, Credentials::Given(_))
+                    && step.wanted_by(protocols)
+            }
+            asked => asked.wanted_by(protocols),
         }
     }
 
@@ -184,6 +190,9 @@ impl Wizard {
                     Some(indexer) => Credentials::Given(indexer),
                     None => Credentials::Empty,
                 };
+            }
+            Answer::IndexerProtocol(protocol) => {
+                self.progress.answers.indexer_protocol = Some(protocol);
             }
             Answer::Provider(provider) => {
                 self.progress.answers.usenet = match provider {
@@ -274,6 +283,7 @@ impl Wizard {
             Step::Vpn => answers.vpn.is_some(),
             Step::DataLocation => answers.data_location.is_some(),
             Step::Credentials => !matches!(answers.credentials, Credentials::Unanswered),
+            Step::IndexerProtocol => answers.indexer_protocol.is_some(),
             Step::Provider => !matches!(answers.usenet, Usenet::Unanswered),
             Step::ServiceUser => !matches!(answers.service_user, ContainerUser::Unanswered),
             Step::Library => answers.library.is_some(),
@@ -362,6 +372,15 @@ impl Wizard {
                 settings.push((INDEXER_APIKEY_KEY.to_owned(), indexer.key.clone()));
                 settings.push((INDEXER_VALIDATED_KEY.to_owned(), on_off(indexer.validated)));
             }
+        }
+        if let Some(protocol) = answers
+            .indexer_protocol
+            .filter(|_| self.applies(Step::IndexerProtocol))
+        {
+            settings.push((
+                INDEXER_PROTOCOL_KEY.to_owned(),
+                protocol.as_str().to_owned(),
+            ));
         }
         // Gated on the step still applying, so a provider given for a Usenet run
         // that was then changed to torrent-only leaves no stale login behind.

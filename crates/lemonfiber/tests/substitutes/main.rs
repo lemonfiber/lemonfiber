@@ -64,6 +64,10 @@ const BOOKS: &str = lemonfiber_contract::capabilities::books::curate::CAPABILITY
 /// The capability a music curator fills.
 const MUSIC: &str = lemonfiber_contract::capabilities::music::curate::CAPABILITY;
 
+/// The capability an egress guard fills, whose arm runs a household's request for the
+/// media type it names through the torrent client behind the guard.
+const GUARDS: &str = lemonfiber_manifest::container::EGRESS_GUARD;
+
 /// The capability an indexer source fills, whose arm carries its household's request
 /// through the indexer the core hands the source to, so it names the media type asked for.
 const SOURCES: &str = lemonfiber_contract::capabilities::indexer::source::CAPABILITY;
@@ -116,6 +120,8 @@ struct Substitute {
     #[serde(default)]
     settings: BTreeMap<String, String>,
     with: Option<String>,
+    #[serde(default)]
+    minted: Vec<String>,
 }
 
 /// One curator the bundle pins, run live through its own request flow.
@@ -171,6 +177,9 @@ impl Substitute {
             tree: (!bundled)
                 .then(|| std::env::var_os(TREE).map(PathBuf::from))
                 .flatten(),
+            configured: Vec::new(),
+            secrets: Vec::new(),
+            after_what_it_stands_in_for: true,
         }
     }
 }
@@ -201,12 +210,14 @@ enum Runner {
     Applied,
     /// A part a household's request passes through standing in.
     Asking,
+    /// An egress guard standing in.
+    Guarding,
     /// An indexer source standing in.
     Sourcing,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 12] = [
+const RUNNERS: [(Runner, &str); 13] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -252,6 +263,10 @@ const RUNNERS: [(Runner, &str); 12] = [
         "a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it",
     ),
     (
+        Runner::Guarding,
+        "an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone",
+    ),
+    (
         Runner::Sourcing,
         "an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab",
     ),
@@ -270,6 +285,7 @@ impl Substitute {
             live::IDENTIFIES => Some(Runner::Identifying),
             SOLVES => Some(Runner::Solving),
             SEARCHES => Some(Runner::Searching),
+            GUARDS => Some(Runner::Guarding),
             other if downloading(other).is_some() => Some(Runner::Downloading),
             other if applying(other).is_some() => Some(Runner::Applied),
             other if ASKING.contains(&other) => Some(Runner::Asking),
@@ -554,6 +570,14 @@ fn a_part_standing_in_serves_the_table_the_core_applies_to_it_and_undoes_it() {
         return;
     };
     live::applied::run(&scratch(&arm), part, &one.substitution());
+}
+
+#[test]
+fn an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone() {
+    let Some((arm, one, asked)) = standing_in(Runner::Guarding) else {
+        return;
+    };
+    live::guarding::run(&scratch(&arm), asked, &one.substitution(), &one.minted);
 }
 
 #[test]

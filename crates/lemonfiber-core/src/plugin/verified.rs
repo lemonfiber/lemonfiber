@@ -107,6 +107,9 @@ impl Verification {
 /// small for the chosen quality once the plugin's images were pulled is the operator's to
 /// weigh. A warning about any other service, and any failure, still reverses it.
 ///
+/// A part of a check that was skipped whole before, `vpn.tunnel` where `vpn` said the
+/// stack was not running, has nothing to be compared to: failing now, it is unsettled.
+///
 /// Whether a move onto a plugin is on offer is left out: the second reading is taken
 /// before the install is recorded, so it would name the very move being made.
 #[must_use]
@@ -122,7 +125,11 @@ pub fn against(before: &[Finding], after: &[Finding], own: &[&str]) -> Verificat
         let earlier = before
             .iter()
             .find(|one| one.check == finding.check && one.service == finding.service);
-        let was = earlier.map_or(Some(Standing::Held), |one| standing(&one.verdict));
+        let was = match earlier {
+            Some(one) => standing(&one.verdict),
+            None if skipped_whole(before, &finding.check) => None,
+            None => Some(Standing::Held),
+        };
         let changed = || Changed {
             now: finding.clone(),
             before: earlier.map(|one| one.verdict.clone()),
@@ -150,6 +157,17 @@ pub fn against(before: &[Finding], after: &[Finding], own: &[&str]) -> Verificat
         }
     }
     verification
+}
+
+/// Whether `before` holds the check `check` is part of, `vpn` for `vpn.tunnel`, as
+/// skipped whole: a check that did not run its parts read none of them.
+fn skipped_whole(before: &[Finding], check: &str) -> bool {
+    before.iter().any(|one| {
+        matches!(one.verdict, Verdict::Skipped { .. })
+            && check
+                .strip_prefix(one.check.as_str())
+                .is_some_and(|part| part.starts_with('.'))
+    })
 }
 
 /// Where a verdict puts its check on the ladder, or nothing where it says it could

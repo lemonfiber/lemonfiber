@@ -20,6 +20,15 @@ pub(crate) const ANY_OF: &str = "anyOf";
 /// The keyword a schema lists schemas a value matches exactly one of under.
 pub(crate) const ONE_OF: &str = "oneOf";
 
+/// The keyword a schema names the type of a value under.
+pub(crate) const TYPE: &str = "type";
+
+/// The type of a value written as text.
+pub(crate) const TEXT: &str = "string";
+
+/// The type of a value written as a whole number.
+pub(crate) const INTEGER: &str = "integer";
+
 /// How many references a walk follows at one place.
 const REFERRED_MOST: usize = 32;
 

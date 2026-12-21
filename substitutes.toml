@@ -27,6 +27,9 @@
 #   with           the arm of a download client standing in that this arm puts in place
 #                  beside its own substitute, for a capability of its own. None where it
 #                  puts its substitute in place alone.
+#   minted         the secrets of the substitute's plugin it waits for that the job mints
+#                  and enters as the operator enters a secret only they hold, each by its
+#                  id among the plugin's secrets. None where it names none.
 #
 # A substitute the bundle offers is pinned at the revision the bundle offers it at. One
 # standing in for a curator is run live as a curator arm is, put in the curator's place
@@ -80,6 +83,16 @@
 # read for the media server's entry, and the core reads the watcher answering, filled by the
 # substitute, holding monitors and leaving nothing it should cover uncovered.
 #
+# An egress guard standing in is run live as a download client standing in is, through the
+# torrent client behind it. A WireGuard peer is started on the job's machine first, minting
+# the key it knows the guard by. Once the stack is first seeded the VPN is turned on and the
+# guard put in the place of the bundle's, which a stack set up declining the VPN never
+# installed and is not installed first, given its address in the tunnel, the peer's key,
+# the peer's address and port and the resolver it asks, and the minted key entered. Once the
+# grab reaches the client, the core reads the guard's tunnel up, the client runs in the
+# guard's network namespace, what it sends to the machine's own address arrives through the
+# tunnel from the guard's address in it, and with the peer taken down it reaches nothing.
+#
 # An indexer source standing in is run live as a curator arm is, put in the place of the
 # source the bundle offers, installed first, once the stack is first seeded, and given the
 # indexer site as its operator gives it one, the stack's indexer given nothing: the core's
@@ -119,7 +132,7 @@ arm           = "indexer-source"
 capability    = "indexer.source"
 plugin        = "jackett"
 origin        = "https://github.com/lemonfiber-plugins/jackett"
-revision      = "83a5d1cce13f29f48a9982ce5ca52c4f66daf261"
+revision      = "e591b33197b0c698b15a7ba3e2ff6d1c5f576fb4"
 stands_in_for = "trackarr"
 media_type    = "movies"
 claimed       = true
@@ -225,6 +238,17 @@ revision      = "9c50238b317d801b8b3e8c5e94be1a35e5c33245"
 stands_in_for = "qbittorrent"
 media_type    = "movies"
 claimed       = true
+
+[[substitute]]
+arm           = "network-egress-guard"
+capability    = "network.egress-guard"
+plugin        = "wireguard"
+origin        = "https://github.com/lemonfiber-plugins/wireguard"
+revision      = "cb138ebbaa573fbb542c9d8fdc0d845492020764"
+stands_in_for = "gluetun"
+media_type    = "movies"
+claimed       = true
+minted        = ["private-key"]
 
 [[substitute]]
 arm           = "proxy-front"

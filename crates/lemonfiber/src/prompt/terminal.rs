@@ -16,6 +16,7 @@ use lemonfiber_core::error::Problem;
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::platform::Environment;
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::storage::COPY_CONSEQUENCE;
 use lemonfiber_core::wizard::{House, Library};
@@ -316,6 +317,24 @@ impl Prompt for Terminal {
                 .answers
                 .ask("User and group as UID:GID, or blank to keep the image default:"),
         )
+    }
+
+    fn indexer_protocol(&self) -> Option<IndexerProtocol> {
+        say!("\nIs your indexer for Usenet or torrents?");
+        say!(
+            "  lemonfiber hands your indexer to the indexer aggregator as one or the other, \
+             and its searches find what that client downloads."
+        );
+        say!("  1) Usenet");
+        say!("  2) Torrents");
+        loop {
+            match self.answers.ask("Choose 1 or 2:").to_lowercase().as_str() {
+                "" => return None,
+                "1" | "usenet" => return Some(IndexerProtocol::Usenet),
+                "2" | "torrent" | "torrents" => return Some(IndexerProtocol::Torrent),
+                _ => say!("Answer 1 for Usenet or 2 for torrents."),
+            }
+        }
     }
 
     fn library(&self) -> Library {

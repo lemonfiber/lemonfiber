@@ -721,44 +721,4 @@ async fn an_update_over_a_linked_directory_starts_neither_version() {
     );
 }
 
-/// `manifest` with its service standing in for a mirror it reaches and told the mirror's
-/// address in `MIRROR_URL` while it is recorded.
-fn told(manifest: &str) -> String {
-    manifest.replace(
-        "takes_data  = true\n",
-        "takes_data  = true\nstand_ins   = { \"mirror.komga.org\" = \"mirror.json\" }\n\
-         stand_in_env = { MIRROR_URL = \"mirror.komga.org\" }\n",
-    )
-}
-
-/// A source of `manifest` with the stand-in its service names beside it.
-fn told_source(named: &str, manifest: &str) -> lemonfiber_fixtures::scratch::Scratch {
-    let at = source(named, &told(manifest));
-    let _ = std::fs::write(
-        at.join("mirror.json"),
-        r#"{ "port": 80, "tls": false, "headers": {}, "answers": [] }"#,
-    );
-    at
-}
-
-/// A variable a manifest names for a stand-in's address is set in a recording alone: the
-/// install and the update that follows write the service without it.
-#[tokio::test]
-async fn an_install_and_an_update_write_no_variable_told_a_stand_in_s_address() {
-    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
-    let ctx = proving("update-told", runner, answering(200));
-    assert_eq!(
-        counted(installing(&ctx, &told_source("update-told", PROVING)).await),
-        Some(1)
-    );
-    let installed = document(&ctx);
-    assert!(installed.contains(PINNED), "{installed}");
-    assert!(!installed.contains("MIRROR_URL"), "{installed}");
-
-    let done = update(updating(&ctx, &told_source("update-told-next", &next())).await);
-
-    assert_eq!(done.as_ref().map(|one| one.install.recorded), Some(true));
-    let updated = document(&ctx);
-    assert!(updated.contains(REPINNED), "{updated}");
-    assert!(!updated.contains("MIRROR_URL"), "{updated}");
-}
+mod owing;

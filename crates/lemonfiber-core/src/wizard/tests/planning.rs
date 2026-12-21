@@ -1,6 +1,7 @@
 //! What a reviewed setup plans from the answers it gathered.
 
 use super::*;
+use crate::ports::service::IndexerProtocol;
 use crate::wizard::ContainerUser;
 
 #[test]
@@ -40,6 +41,9 @@ fn every_answer_setup_writes_is_catalogued_as_a_decision() {
             key: "the-key".to_owned(),
             validated: true,
         })))
+        .unwrap_or(());
+    wizard
+        .answer(Answer::IndexerProtocol(IndexerProtocol::Usenet))
         .unwrap_or(());
     wizard
         .answer(Answer::Provider(Some(super::super::Provider {
@@ -86,6 +90,9 @@ fn every_setting_a_plan_writes_is_one_lemonfiber_declares() {
         })))
         .unwrap_or(());
     wizard
+        .answer(Answer::IndexerProtocol(IndexerProtocol::Usenet))
+        .unwrap_or(());
+    wizard
         .answer(Answer::Provider(Some(super::super::Provider {
             host: "news.provider.test".to_owned(),
             port: 563,
@@ -128,6 +135,9 @@ fn every_setting_a_step_names_is_one_the_plan_it_belongs_to_writes() {
             key: "the-key".to_owned(),
             validated: true,
         })))
+        .unwrap_or(());
+    wizard
+        .answer(Answer::IndexerProtocol(IndexerProtocol::Usenet))
         .unwrap_or(());
     wizard
         .answer(Answer::Provider(Some(super::super::Provider {
@@ -346,4 +356,37 @@ fn the_house_s_zone_and_locale_are_planned_as_proposed_until_answered() {
         [("LEMONFIBER_LOCALE".to_owned(), "en-US".to_owned())]
     );
     assert!(Step::Preflight.is_question());
+}
+
+#[test]
+fn which_protocol_an_indexer_serves_is_asked_and_written_only_where_both_are_chosen() {
+    let mut wizard = on_native_linux();
+    answer_all(&mut wizard);
+    assert!(
+        !wizard.applies(Step::IndexerProtocol),
+        "no indexer was given"
+    );
+    wizard
+        .answer(Answer::Credentials(Some(super::super::Indexer {
+            url: "http://indexer.test/api".to_owned(),
+            key: "the-key".to_owned(),
+            validated: true,
+        })))
+        .unwrap_or(());
+    assert_eq!(wizard.unanswered(), [Step::IndexerProtocol]);
+
+    wizard
+        .answer(Answer::IndexerProtocol(IndexerProtocol::Torrent))
+        .unwrap_or(());
+    assert!(wizard.ready_for_review());
+    assert_eq!(setting(&wizard.plan(), "INDEXER_PROTOCOL"), Some("torrent"));
+
+    wizard
+        .answer(Answer::Protocols(Protocols {
+            usenet: false,
+            torrent: true,
+        }))
+        .unwrap_or(());
+    assert!(!wizard.applies(Step::IndexerProtocol));
+    assert_eq!(setting(&wizard.plan(), "INDEXER_PROTOCOL"), None);
 }

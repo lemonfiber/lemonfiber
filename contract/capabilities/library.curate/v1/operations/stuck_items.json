@@ -72,6 +72,20 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "Stage": {
                   "description": "A stage in an item's journey, ordered from \"nobody asked for it\" to \"playable\". The\ndeclaration order is the pipeline order, so one stage compares less than a later one.",
                   "oneOf": [
@@ -132,12 +146,15 @@
                   "description": "A stuck item the queue is holding — one queue health reports so it can be traced. Its\ntitle is the human term a trace searches by, so \"3 items stuck\" leads straight to the\nper-item explanation rather than to a count the operator must go and investigate.",
                   "properties": {
                     "queued": {
-                      "description": "The curator's id for its queue entry, from minor 2.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ],
+                      "description": "The curator's id for its queue entry, from minor 2.",
                       "x-lemonfiber-since": 2
                     },
                     "release": {
@@ -157,12 +174,15 @@
                       "type": "string"
                     },
                     "title_id": {
-                      "description": "The curator's id for the title, from minor 2.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
                       ],
+                      "description": "The curator's id for the title, from minor 2.",
                       "x-lemonfiber-since": 2
                     }
                   },

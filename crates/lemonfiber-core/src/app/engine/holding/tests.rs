@@ -1,6 +1,6 @@
 use crate::stack::compose::Action;
 
-/// A project holding back one fenced and one egressing service.
+/// A project holding back one fenced, one egressing and one owed service.
 fn holding_back() -> crate::project::Project {
     crate::project::Project {
         text: String::new(),
@@ -9,6 +9,7 @@ fn holding_back() -> crate::project::Project {
         unegressed: vec![("seerr".to_owned(), crate::egress::Unegressed::Unaddressed)],
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
+        owing: vec!["tunnel".to_owned()],
     }
 }
 
@@ -19,7 +20,10 @@ fn start(services: &[&str]) -> Action {
 #[test]
 fn a_start_lemonfiber_chose_leaves_out_each_service_held_back_and_keeps_the_rest() {
     assert_eq!(
-        super::leaving_held(&start(&["seerr", "navidrome", "solver"]), &holding_back()),
+        super::leaving_held(
+            &start(&["seerr", "navidrome", "solver", "tunnel"]),
+            &holding_back()
+        ),
         start(&["navidrome"])
     );
     assert_eq!(
@@ -34,4 +38,28 @@ fn a_start_lemonfiber_chose_naming_only_held_back_services_stays_as_named() {
         super::leaving_held(&start(&["seerr", "solver"]), &holding_back()),
         start(&["seerr", "solver"])
     );
+}
+
+#[test]
+fn a_start_or_a_restart_naming_an_owed_service_is_refused_and_any_other_action_is_not() {
+    let named = vec!["navidrome".to_owned(), "tunnel".to_owned()];
+    for action in [Action::Start(named.clone()), Action::Restart(named.clone())] {
+        assert_eq!(
+            super::waiting(&action, &holding_back())
+                .err()
+                .map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_OWED),
+            "{action:?}"
+        );
+    }
+    for action in [
+        Action::Up,
+        Action::Start(vec!["navidrome".to_owned()]),
+        Action::Stop(named),
+    ] {
+        assert!(
+            super::waiting(&action, &holding_back()).is_ok(),
+            "{action:?}"
+        );
+    }
 }

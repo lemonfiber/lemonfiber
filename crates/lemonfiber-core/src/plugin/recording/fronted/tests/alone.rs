@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::serving::Serves;
+use lemonfiber_fixtures::serving::{Serves, CHOSEN};
 use serde_json::json;
 
 use super::{failed_at, json_at, posted, read_through, recorded, source};
@@ -136,8 +136,7 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
     assert!(envelope
         .pointer("/guarded/declared/bytes")
         .is_some_and(|bytes| bytes.to_string().contains("Videos")));
-    let stood: Vec<u16> = serving.stood_in().iter().map(|one| one.port).collect();
-    assert_eq!(stood, vec![58_082, 58_081]);
+    each_party_answers_on_a_port_chosen_for_it(&serving);
     assert_eq!(
         json_at(&at, "fixtures/refused.json").pointer("/recorded_from"),
         Some(&json!(PINNED))
@@ -148,6 +147,23 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
         Some(&json!(PINNED))
     );
     assert_eq!(serving.removed().len(), 1);
+}
+
+/// Asserts the media server's and the pass's parties are each stood up on a port the
+/// engine chose, and every fence carries each to its own.
+fn each_party_answers_on_a_port_chosen_for_it(serving: &Serves) {
+    let stood: Vec<u16> = serving.stood_in().iter().map(|one| one.port).collect();
+    assert_eq!(stood, vec![0, 0]);
+    let carried = format!(
+        "LEMONFIBER_FENCE_PASSES=recording-media-server:58082:{CHOSEN},recording-pass:58081:{}",
+        CHOSEN + 1
+    );
+    let fences = serving.fences();
+    assert!(!fences.is_empty());
+    assert!(
+        fences.iter().all(|fence| fence.env.contains(&carried)),
+        "{fences:?}"
+    );
 }
 
 #[tokio::test]

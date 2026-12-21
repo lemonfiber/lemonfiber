@@ -26,6 +26,7 @@ pub(crate) fn installed(services: &[(&str, Option<&str>)]) -> Vec<Installed> {
         contributions: Vec::new(),
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
+        owed: Vec::new(),
         declared: crate::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: String::new(),

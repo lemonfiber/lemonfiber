@@ -16,8 +16,7 @@
     },
     "id": {
       "description": "The curator's id for it.",
-      "type": "integer",
-      "format": "int64"
+      "$ref": "CuratorId.json"
     },
     "kind": {
       "description": "The kind of media it is.",

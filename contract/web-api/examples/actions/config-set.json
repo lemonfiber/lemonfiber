@@ -80,6 +80,13 @@
           "key": "INDEXER_APIKEY"
         },
         {
+          "affects": "whether the indexer is handed to the indexer aggregator as a Usenet or a torrent indexer. It is read only where the stack downloads over both",
+          "cost": "cheap",
+          "credential": false,
+          "held": false,
+          "key": "INDEXER_PROTOCOL"
+        },
+        {
           "affects": "which Usenet provider articles are fetched from. The login is proven before the previous one is discarded",
           "cost": "cheap",
           "credential": false,

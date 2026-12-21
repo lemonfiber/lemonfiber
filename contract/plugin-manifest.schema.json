@@ -784,6 +784,11 @@
           "default": [],
           "items": {"type": "string"}
         },
+        "recorded_files": {
+          "description": "Each path beneath its configuration directory to the file beneath the plugin's\nsource that `plugin record` writes there before the service first starts.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
         "rehearsal": {
           "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
           "anyOf": [

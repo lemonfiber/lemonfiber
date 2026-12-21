@@ -167,7 +167,10 @@ pub(super) fn read(
                     confined: placed.fields.posture == Posture::Confined,
                     publishes: placed.ports().next().is_some()
                         || (placed.listens.is_some() && !placed.speaks.is_empty()),
-                    inside: in_its_guard(placed).or_else(|| inside(&placed.service)),
+                    inside: placed
+                        .inside()
+                        .map(str::to_owned)
+                        .or_else(|| inside(&placed.service)),
                     fronts: placed.fronts.clone(),
                     fence: placed.fields.network.as_ref().and_then(rules),
                     egress_for: placed
@@ -241,17 +244,6 @@ fn vias<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -> Vec<(&'a str,
                 }),
         )
         .collect()
-}
-
-/// The egress guard `placed` fronts, where it runs inside it.
-fn in_its_guard(placed: &crate::plugin::Placed) -> Option<String> {
-    placed
-        .fields
-        .network
-        .as_ref()
-        .is_some_and(|network| network.fronted)
-        .then(|| placed.fronts.clone())
-        .flatten()
 }
 
 /// Where `id` runs inside, as `vias` says it does: the one service its ask of that

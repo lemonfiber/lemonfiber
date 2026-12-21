@@ -8,15 +8,15 @@ use super::super::testing::{items, stack, television_at, unwatching};
 use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
-use crate::ports::service::SubtitledItem;
+use crate::ports::service::{CuratorId, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
 
 const HOUR: u64 = crate::instant::HOUR;
 
-fn ids(held: &[i64]) -> BTreeSet<i64> {
-    held.iter().copied().collect()
+fn ids(held: &[i64]) -> BTreeSet<CuratorId> {
+    held.iter().copied().map(CuratorId::integer).collect()
 }
 
 fn finder(watched: &(String, u16), libraries: Vec<Answer>, forgets: Vec<Answer>) -> Arc<Fake> {
@@ -74,27 +74,81 @@ fn an_item_is_due_only_once_two_reads_an_hour_apart_lack_it() {
     };
     let (missed, due) = settled(&first, ids(&[1]), HOUR, HOUR);
     assert!(due.is_empty());
-    assert_eq!(missed.missed.get(&2), Some(&HOUR));
+    assert_eq!(missed.missed.get(&CuratorId::from(2)), Some(&HOUR));
 
     let (early, due) = settled(&missed, ids(&[1]), 2 * HOUR - 1, HOUR);
     assert!(due.is_empty());
-    assert_eq!(early.missed.get(&2), Some(&HOUR));
+    assert_eq!(early.missed.get(&CuratorId::from(2)), Some(&HOUR));
 
     let (_, due) = settled(&early, ids(&[1]), 2 * HOUR, HOUR);
-    assert_eq!(due, [2]);
+    assert_eq!(due, [CuratorId::from(2)]);
 }
 
 #[test]
 fn an_item_read_again_is_missed_no_longer() {
     let missed = Library {
         held: ids(&[1]),
-        missed: [(2, HOUR)].into(),
+        missed: [(CuratorId::from(2), HOUR)].into(),
     };
 
     let (library, due) = settled(&missed, ids(&[1, 2]), 3 * HOUR, HOUR);
 
     assert!(library.missed.is_empty());
     assert!(due.is_empty());
+}
+
+#[test]
+fn a_kept_library_lists_each_missed_id_in_the_form_its_curator_answered_it() {
+    let kept = Library {
+        held: ids(&[1]),
+        missed: [
+            (CuratorId::integer(2), HOUR),
+            (CuratorId::from("5f0c3b8e"), HOUR),
+        ]
+        .into(),
+    };
+
+    let written = serde_json::to_value(&kept).ok();
+    let read = written
+        .clone()
+        .and_then(|value| serde_json::from_value::<Library>(value).ok());
+
+    assert_eq!(
+        written,
+        Some(serde_json::json!({
+            "held": [1],
+            "missed": [[2, HOUR], ["5f0c3b8e", HOUR]],
+        }))
+    );
+    assert_eq!(
+        read.map(|library| library
+            .missed
+            .keys()
+            .map(CuratorId::answered_as_integer)
+            .collect::<Vec<_>>()),
+        Some(vec![true, false])
+    );
+}
+
+#[test]
+fn a_library_an_earlier_build_kept_by_id_reads_each_key_as_the_json_it_was_written_as() {
+    let read = serde_json::from_value::<Library>(serde_json::json!({
+        "held": [1],
+        "missed": { "2": HOUR, "5f0c3b8e": 2 * HOUR },
+    }))
+    .ok();
+
+    assert_eq!(
+        read.map(|library| library
+            .missed
+            .into_iter()
+            .map(|(id, at)| (id.as_str().to_owned(), id.answered_as_integer(), at))
+            .collect::<Vec<_>>()),
+        Some(vec![
+            ("2".to_owned(), true, HOUR),
+            ("5f0c3b8e".to_owned(), false, 2 * HOUR),
+        ])
+    );
 }
 
 #[tokio::test]
@@ -114,7 +168,7 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
         forgotten(&http),
         [SubtitledItem {
             which: Kind::Tv,
-            id: 2,
+            id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
     );
@@ -324,7 +378,7 @@ async fn the_settle_interval_the_operator_records_paces_the_reads_and_the_forget
         forgotten(&http),
         [SubtitledItem {
             which: Kind::Tv,
-            id: 2,
+            id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
     );

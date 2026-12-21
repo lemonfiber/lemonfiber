@@ -19,7 +19,7 @@ fn the_already_here_test_is_the_services_own_id_and_not_a_title_comparison() {
         title: "Sintel".to_owned(),
         year: Some(2010),
         reference: 45_745,
-        held_as: Some(7),
+        held_as: Some(crate::ports::service::CuratorId::from(7)),
     };
     assert!(held.is_already_here());
     assert!(!CatalogueEntry {

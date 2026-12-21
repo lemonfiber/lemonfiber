@@ -8,6 +8,7 @@ use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
+use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::wizard::{House, Library};
 
@@ -46,6 +47,8 @@ pub trait Prompt {
     /// The credential was refused, so nothing of it was kept: show the refusal and what
     /// to do about it, and ask whether to try again or leave it unset.
     fn credential_refused(&self, refusal: &Problem) -> CredentialChoice;
+    /// Whether the indexer serves Usenet or torrents, or nothing where no answer came.
+    fn indexer_protocol(&self) -> Option<IndexerProtocol>;
     /// The Usenet provider's login, or nothing where the operator has none to give.
     fn usenet_provider(&self) -> Option<ProviderEntry>;
     /// The user and group the containers run as; `None` keeps the image's default.

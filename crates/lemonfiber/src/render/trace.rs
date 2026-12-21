@@ -375,9 +375,11 @@ pub(super) fn trace(report: &TraceReport) -> Lines {
     let mut lines = Lines::default();
     lines.put(report.item.clone());
     if !report.matched {
-        // No monitored item matched — nobody asked for it.
         if let Some(reason) = &report.stall {
             lines.put(format!("  {reason}"));
+        }
+        for finding in &report.findings {
+            lines.put(format!("  ! {finding}"));
         }
         return lines;
     }

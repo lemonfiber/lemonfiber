@@ -3,6 +3,7 @@
   "variants": [
     "\"DATA_ROOT\"",
     "\"INDEXER_APIKEY\"",
+    "\"INDEXER_PROTOCOL\"",
     "\"INDEXER_URL\"",
     "\"LEMONFIBER_FRONT_DOOR\"",
     "\"LEMONFIBER_LOCALE\"",

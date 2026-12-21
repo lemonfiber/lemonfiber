@@ -344,3 +344,29 @@ fn a_replaced_usenet_login_names_each_client_as_it_stands() {
         "{text}"
     );
 }
+
+#[test]
+fn a_replaced_indexer_names_the_aggregator_as_it_stands_beside_lemonfibers_own_check() {
+    let report = ConfigReport {
+        consumers: vec![
+            lemonfiber_core::credential::Propagation::failed(
+                "Prowlarr, the indexer aggregator",
+                "the indexer's categories could not be read: 100: Incorrect user credentials",
+            ),
+            lemonfiber_core::credential::Propagation::updated("lemonfiber's own indexer check"),
+        ],
+        ..proposing(Stance::Applied)
+    };
+
+    let text = settings(&report).text();
+
+    assert!(
+        text.contains("Prowlarr, the indexer aggregator — could not be given it"),
+        "{text}"
+    );
+    assert!(text.contains("Incorrect user credentials"), "{text}");
+    assert!(
+        text.contains("lemonfiber's own indexer check — has it"),
+        "{text}"
+    );
+}

@@ -66,6 +66,12 @@
       ],
       "required": false
     },
+    "owed": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "plugin": {
       "type": [
         "string"

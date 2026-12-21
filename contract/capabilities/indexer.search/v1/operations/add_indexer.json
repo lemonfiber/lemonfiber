@@ -6,16 +6,31 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "IndexerProtocol": {
+                "description": "The protocol an indexer's releases are fetched over, which decides what the indexer\nsearch holds it as.",
+                "oneOf": [
+                  {
+                    "const": "torrent",
+                    "description": "Fetched as torrents: held as a Torznab indexer.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "usenet",
+                    "description": "Fetched from Usenet: held as a Newznab indexer.",
+                    "type": "string"
+                  }
+                ]
+              },
               "TorznabIndexer": {
                 "additionalProperties": false,
-                "description": "A Torznab indexer handed to the indexer search, added under its tag or brought to what it\nis given where the one held by its name carries that tag.",
+                "description": "An indexer handed to the indexer search, added under its tag or brought to what it is\ngiven where the one held by its name carries that tag: a Torznab one, or from minor 5 a\nNewznab one where its protocol is Usenet.",
                 "properties": {
                   "api_key": {
                     "description": "The key the API takes.",
                     "type": "string"
                   },
                   "categories": {
-                    "description": "Each Torznab category it serves, by number.",
+                    "description": "Each category it serves, by number.",
                     "items": {
                       "format": "uint32",
                       "minimum": 0,
@@ -31,6 +46,11 @@
                     "description": "The indexer, named by the core.",
                     "type": "string"
                   },
+                  "protocol": {
+                    "$ref": "#/$defs/IndexerProtocol",
+                    "description": "The protocol its releases are fetched over, from minor 5; left out where it is\ntorrent, which one handed without it is read as.",
+                    "x-lemonfiber-since": 5
+                  },
                   "rekey": {
                     "description": "Whether the key is written over the one held by that name under the tag, whether or\nnot that one can be read, from minor 4; left out where not.",
                     "type": "boolean",
@@ -41,7 +61,7 @@
                     "type": "string"
                   },
                   "url": {
-                    "description": "The whole Torznab API, on the stack's network.",
+                    "description": "The whole Torznab or Newznab API.",
                     "type": "string"
                   }
                 },
@@ -81,7 +101,7 @@
           "application/json": {
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "description": "What handing the indexer search a Torznab indexer came to.",
+              "description": "What handing the indexer search an indexer came to.",
               "oneOf": [
                 {
                   "const": "added",

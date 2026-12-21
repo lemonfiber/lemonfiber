@@ -11,6 +11,13 @@
       "description": "Whether it was written.",
       "type": "boolean"
     },
+    "proved": {
+      "description": "Each proof owed a service it starts, with what asking it came to.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginProving.json"
+      }
+    },
     "regenerates": {
       "description": "Every service whose entry the change regenerates.",
       "type": "array",
@@ -39,12 +46,33 @@
         "type": "string"
       }
     },
+    "stopped": {
+      "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unasked": {
+      "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "unrestarted": {
       "description": "Why the services it restarts were not restarted, where they were not.",
       "type": [
         "string",
         "null"
       ]
+    },
+    "unstopped": {
+      "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
+      }
     },
     "waiting": {
       "description": "The services held back once the change is made, each with what it waits for.",
@@ -61,6 +89,9 @@
     "starts",
     "applied",
     "agreement",
-    "waiting"
+    "waiting",
+    "proved",
+    "stopped",
+    "unstopped"
   ]
 }

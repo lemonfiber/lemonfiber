@@ -245,7 +245,7 @@ pub(super) fn proving(proofs: &[Proving], against: Option<Evidence>, recorded: b
 /// *could not be run* has to go and find out which of a dozen things happened; the
 /// verdict already knows, and the whole reason it is a case rather than a boolean is
 /// so the reason travels with it.
-fn came_to(verdict: &Verdict) -> String {
+pub(in crate::render) fn came_to(verdict: &Verdict) -> String {
     match verdict {
         Verdict::Passed => "held".to_owned(),
         Verdict::Failed { faults } => format!("did not hold: {}", faults.join("; ")),

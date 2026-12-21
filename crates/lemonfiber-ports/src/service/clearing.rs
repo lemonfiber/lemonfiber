@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 
-use super::{EpisodeNumbers, Failure};
+use super::{CuratorId, EpisodeNumbers, Failure};
 use crate::media::Kind;
 
 /// One file a curator holds of a title.
@@ -13,7 +13,7 @@ use crate::media::Kind;
 #[serde(deny_unknown_fields)]
 pub struct CuratedFile {
     /// The curator's id for the file.
-    pub id: i64,
+    pub id: CuratorId,
     /// Each episode it is of, by its season and number; none for a film.
     pub episodes: Vec<EpisodeNumbers>,
     /// Where it is, as the curator holds it.
@@ -41,7 +41,7 @@ pub enum Deletion {
 #[serde(deny_unknown_fields)]
 pub struct DeletedFile {
     /// The curator's id for the file.
-    pub id: i64,
+    pub id: CuratorId,
     /// What deleting it came to.
     pub came_to: Deletion,
 }
@@ -55,7 +55,7 @@ pub trait Clearing: Send + Sync {
     ///
     /// Returns [`Failure::Unsupported`] where it files neither series nor films, and
     /// [`Failure`] where it is unreachable or refuses.
-    async fn files(&self, kind: Kind, id: i64) -> Result<Vec<CuratedFile>, Failure>;
+    async fn files(&self, kind: Kind, id: &CuratorId) -> Result<Vec<CuratedFile>, Failure>;
 
     /// Delete the files `files` names of the title it holds as `id` and no other, stop
     /// monitoring what each was of, and keep the title followed.
@@ -67,7 +67,7 @@ pub trait Clearing: Send + Sync {
     async fn delete_files(
         &self,
         kind: Kind,
-        id: i64,
-        files: &[i64],
+        id: &CuratorId,
+        files: &[CuratorId],
     ) -> Result<Vec<DeletedFile>, Failure>;
 }

@@ -94,7 +94,7 @@ fn curator_address() -> String {
 /// with before it saves one, and nothing more.
 #[must_use]
 pub fn curator_answering() -> lemonfiber_ports::serving::StandIn {
-    use lemonfiber_ports::serving::Said;
+    use lemonfiber_ports::serving::{Host, Hosts, Said};
     use serde_json::json;
     let schema = |implementation: &str, protocol: &str, seeding: &[serde_json::Value]| {
         let mut fields = vec![
@@ -122,47 +122,49 @@ pub fn curator_answering() -> lemonfiber_ports::serving::StandIn {
     lemonfiber_ports::serving::StandIn {
         port: CURATOR_PORT,
         tls: None,
-        headers: vec![("X-Application-Version".to_owned(), CURATOR_VERSION.to_owned())],
-        answers: vec![
-            Said::json(
-                "GET",
-                "/api/v3/system/status",
-                json!({ "appName": "Sonarr", "instanceName": NAMED, "version": CURATOR_VERSION, "urlBase": "" })
+        hosts: Hosts::Any(Host {
+            headers: vec![("X-Application-Version".to_owned(), CURATOR_VERSION.to_owned())],
+            answers: vec![
+                Said::json(
+                    "GET",
+                    "/api/v3/system/status",
+                    json!({ "appName": "Sonarr", "instanceName": NAMED, "version": CURATOR_VERSION, "urlBase": "" })
+                        .to_string(),
+                ),
+                Said::json(
+                    "GET",
+                    "/api/v3/qualityprofile",
+                    json!([{ "id": PROFILE, "name": NAMED }]).to_string(),
+                ),
+                Said::json(
+                    "GET",
+                    "/api/v3/rootfolder",
+                    json!([{ "id": 1, "path": FOLDER, "accessible": true, "freeSpace": 0 }]).to_string(),
+                ),
+                Said::json("GET", "/api/v3/tag", json!([]).to_string()),
+                Said::json(
+                    "GET",
+                    "/api/v3/indexer/schema",
+                    json!([
+                        schema("Newznab", "usenet", &[]),
+                        schema(
+                            "Torznab",
+                            "torrent",
+                            &[
+                                json!({ "order": 7, "name": "minimumSeeders", "value": 1 }),
+                                json!({ "order": 8, "name": "seedCriteria.seedRatio" }),
+                                json!({ "order": 9, "name": "seedCriteria.seedTime" }),
+                                json!({ "order": 10, "name": "seedCriteria.seasonPackSeedTime" }),
+                                json!({ "order": 11, "name": "rejectBlocklistedTorrentHashesWhileGrabbing", "value": false }),
+                            ],
+                        ),
+                    ])
                     .to_string(),
-            ),
-            Said::json(
-                "GET",
-                "/api/v3/qualityprofile",
-                json!([{ "id": PROFILE, "name": NAMED }]).to_string(),
-            ),
-            Said::json(
-                "GET",
-                "/api/v3/rootfolder",
-                json!([{ "id": 1, "path": FOLDER, "accessible": true, "freeSpace": 0 }]).to_string(),
-            ),
-            Said::json("GET", "/api/v3/tag", json!([]).to_string()),
-            Said::json(
-                "GET",
-                "/api/v3/indexer/schema",
-                json!([
-                    schema("Newznab", "usenet", &[]),
-                    schema(
-                        "Torznab",
-                        "torrent",
-                        &[
-                            json!({ "order": 7, "name": "minimumSeeders", "value": 1 }),
-                            json!({ "order": 8, "name": "seedCriteria.seedRatio" }),
-                            json!({ "order": 9, "name": "seedCriteria.seedTime" }),
-                            json!({ "order": 10, "name": "seedCriteria.seasonPackSeedTime" }),
-                            json!({ "order": 11, "name": "rejectBlocklistedTorrentHashesWhileGrabbing", "value": false }),
-                        ],
-                    ),
-                ])
-                .to_string(),
-            ),
-            Said::json("GET", "/api/v3/indexer", json!([]).to_string()),
-            Said::json("POST", "/api/v3/indexer/test", json!({}).to_string()),
-        ],
+                ),
+                Said::json("GET", "/api/v3/indexer", json!([]).to_string()),
+                Said::json("POST", "/api/v3/indexer/test", json!({}).to_string()),
+            ],
+        }),
     }
 }
 
@@ -171,22 +173,24 @@ pub fn curator_answering() -> lemonfiber_ports::serving::StandIn {
 /// it, and nothing more.
 #[must_use]
 pub fn aggregator_answering() -> lemonfiber_ports::serving::StandIn {
-    use lemonfiber_ports::serving::Said;
+    use lemonfiber_ports::serving::{Host, Hosts, Said};
     use serde_json::json;
     lemonfiber_ports::serving::StandIn {
         port: AGGREGATOR_PORT,
         tls: None,
-        headers: vec![("X-Application-Version".to_owned(), AGGREGATOR_VERSION.to_owned())],
-        answers: vec![
-            Said::json(
-                "GET",
-                "/api/v1/system/status",
-                json!({ "appName": "Prowlarr", "instanceName": NAMED, "version": AGGREGATOR_VERSION, "urlBase": "" })
-                    .to_string(),
-            ),
-            Said::json("GET", "/api/v1/indexer", json!([]).to_string()),
-            Said::json("GET", "/api/v1/health", json!([]).to_string()),
-        ],
+        hosts: Hosts::Any(Host {
+            headers: vec![("X-Application-Version".to_owned(), AGGREGATOR_VERSION.to_owned())],
+            answers: vec![
+                Said::json(
+                    "GET",
+                    "/api/v1/system/status",
+                    json!({ "appName": "Prowlarr", "instanceName": NAMED, "version": AGGREGATOR_VERSION, "urlBase": "" })
+                        .to_string(),
+                ),
+                Said::json("GET", "/api/v1/indexer", json!([]).to_string()),
+                Said::json("GET", "/api/v1/health", json!([]).to_string()),
+            ],
+        }),
     }
 }
 
