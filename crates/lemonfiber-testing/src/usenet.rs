@@ -79,7 +79,7 @@ pub fn waiting(ctx: &Ctx) {
         "needed_to_start": true,
     }));
     assert!(secret.is_ok(), "the secret only the operator holds reads");
-    let installed = moved().zip(secret.ok()).map(|(mut installed, secret)| {
+    let recorded = moved().zip(secret.ok()).map(|(mut installed, secret)| {
         installed.declared.secrets.push(secret);
         for placed in installed
             .services
@@ -91,12 +91,12 @@ pub fn waiting(ctx: &Ctx) {
                 HELD_BY_THE_OPERATOR.to_owned(),
             );
         }
-        installed
+        MOVED.moved_in_as(ctx, installed);
     });
-    assert!(installed.is_some(), "the bundle's copy of {PLUGIN} reads");
-    installed
-        .into_iter()
-        .for_each(|installed| MOVED.moved_in_as(ctx, installed));
+    assert!(
+        recorded.is_some(),
+        "the bundle's copy of {PLUGIN} reads and is recorded"
+    );
 }
 
 /// [`moved`] recorded beside the env file `ctx`'s settings name, with [`ADAPTER`] keyed
