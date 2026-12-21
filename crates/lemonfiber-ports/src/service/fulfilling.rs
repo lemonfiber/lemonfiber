@@ -4,7 +4,7 @@
 
 use async_trait::async_trait;
 
-use super::Failure;
+use super::{CuratorId, Failure};
 use crate::media::{Kind, TitleKind};
 
 /// A title as a curator holds it, or as its catalogue knows it where it holds none.
@@ -17,7 +17,7 @@ pub struct CuratedTitle {
     /// 0 for an album or a book.
     pub reference: i64,
     /// The curator's own id for it, where it holds it.
-    pub id: Option<i64>,
+    pub id: Option<CuratorId>,
     /// What it is called.
     pub title: String,
     /// The year it came out, where the catalogue gives one.
@@ -109,7 +109,7 @@ pub struct DownloadedEpisode {
 #[serde(deny_unknown_fields)]
 pub struct Downloading {
     /// The curator's own id for the title.
-    pub title_id: i64,
+    pub title_id: CuratorId,
     /// The release's name.
     pub release: String,
     /// Its size, in bytes.
@@ -126,7 +126,7 @@ pub struct Downloading {
     /// The curator's id for its queue entry, the id `unqueue` takes, from minor 3.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(transform = crate::service::since::<3>)]
-    pub queued: Option<i64>,
+    pub queued: Option<CuratorId>,
     /// The episode it is for, where it is for one.
     pub episode: Option<DownloadedEpisode>,
 }
@@ -155,7 +155,8 @@ pub trait Fulfilling: Send + Sync {
     /// # Errors
     ///
     /// Returns [`Failure`] when the curator is unreachable or refuses.
-    async fn held_title(&self, kind: Kind, id: i64) -> Result<Option<CuratedTitle>, Failure>;
+    async fn held_title(&self, kind: Kind, id: &CuratorId)
+        -> Result<Option<CuratedTitle>, Failure>;
 
     /// Take `request` for a title of `kind`: add it where it holds none, monitoring the
     /// seasons asked and no other; monitor it, those seasons and every unmonitored episode
@@ -173,7 +174,7 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure::Refused`] where it holds no such title, and [`Failure`] when the
     /// curator is unreachable.
-    async fn search(&self, kind: TitleKind, id: i64) -> Result<(), Failure>;
+    async fn search(&self, kind: TitleKind, id: &CuratorId) -> Result<(), Failure>;
 
     /// Remove the title of `kind` it holds as `id`, with its files, excluding nothing from a
     /// later import.
@@ -182,7 +183,7 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure::Refused`] where it holds no such title, and [`Failure`] when the
     /// curator is unreachable.
-    async fn remove(&self, kind: Kind, id: i64) -> Result<(), Failure>;
+    async fn remove(&self, kind: Kind, id: &CuratorId) -> Result<(), Failure>;
 
     /// What it is downloading of `kind`.
     ///
@@ -198,7 +199,12 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure::Refused`] where it holds no such entry, and [`Failure`] when the
     /// curator or its download client is unreachable.
-    async fn unqueue(&self, kind: TitleKind, id: i64, blocklist: bool) -> Result<String, Failure>;
+    async fn unqueue(
+        &self,
+        kind: TitleKind,
+        id: &CuratorId,
+        blocklist: bool,
+    ) -> Result<String, Failure>;
 
     /// Lift the blocklist entry of the release fingerprinted `release` for the title of
     /// `kind` it holds as `id`, search the indexers for the title and grab the release whose
@@ -208,7 +214,12 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure::Refused`] where it holds no such title, and [`Failure`] when the
     /// curator is unreachable.
-    async fn grab(&self, kind: TitleKind, id: i64, release: &str) -> Result<Grabbed, Failure>;
+    async fn grab(
+        &self,
+        kind: TitleKind,
+        id: &CuratorId,
+        release: &str,
+    ) -> Result<Grabbed, Failure>;
 }
 
 /// What grabbing a release again came to.

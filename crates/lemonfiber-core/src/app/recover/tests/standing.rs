@@ -70,7 +70,7 @@ fn a_key_is_left_standing_and_named() {
         (
             Action::Regrab {
                 kind: crate::ports::media::TitleKind::Tv,
-                title: 9,
+                title: crate::ports::service::CuratorId::from(9),
                 release: "9f86d081".to_owned(),
             },
             "a stuck download dropped",

@@ -9,7 +9,7 @@ impl Kind {
     pub(crate) fn cleaned(path: &str) -> Self {
         Self::Cleaned {
             kind: crate::ports::media::Kind::Movies,
-            title: 7,
+            title: crate::ports::service::CuratorId::from(7),
             name: "The Matrix".to_owned(),
             episodes: Vec::new(),
             path: path.to_owned(),

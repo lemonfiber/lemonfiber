@@ -14,7 +14,7 @@ fn assembled(
     accounts: Vec<Member>,
     requests: Vec<HouseholdRequest>,
     libraries: &BTreeMap<String, String>,
-    titles: &BTreeMap<(Kind, i64), Titled>,
+    titles: &BTreeMap<(Kind, crate::ports::service::CuratorId), Titled>,
     member: Option<&str>,
 ) -> HouseholdReport {
     assemble(

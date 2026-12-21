@@ -100,6 +100,10 @@ pub(super) async fn entered(
         restarts,
         starts,
         unrestarted: None,
+        proved: Vec::new(),
+        stopped: Vec::new(),
+        unstopped: Vec::new(),
+        unasked: None,
     };
     if !ctx.dry_run {
         kept(ctx, secret, value, &overwrites)?;
@@ -109,6 +113,10 @@ pub(super) async fn entered(
             &[entering.restarts.clone(), entering.starts.clone()].concat(),
         )
         .await;
+        let owing = crate::app::plugins::owing::asked(ctx, &entering.starts).await;
+        (entering.proved, entering.stopped, entering.unstopped) =
+            (owing.proved, owing.stopped, owing.unstopped);
+        entering.unasked = owing.unasked;
     }
     Ok(SettingsReport {
         entered: Some(entering),

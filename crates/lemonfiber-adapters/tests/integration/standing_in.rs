@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Said, Serving as _, StandIn};
+use lemonfiber_ports::serving::{Host, Hosts, Said, Serving as _, StandIn};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
@@ -26,11 +26,13 @@ fn stand_in(port: u16) -> StandIn {
     StandIn {
         port,
         tls: None,
-        headers: Vec::new(),
-        answers: vec![Said {
-            query: Some(("mode".to_owned(), "version".to_owned())),
-            ..Said::json("GET", "/api", VERSION.to_owned())
-        }],
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: vec![Said {
+                query: Some(("mode".to_owned(), "version".to_owned())),
+                ..Said::json("GET", "/api", VERSION.to_owned())
+            }],
+        }),
     }
 }
 
@@ -283,15 +285,17 @@ async fn what_one_request_says_is_answered_back_to_a_later_one() {
     let keys = StandIn {
         port,
         tls: None,
-        headers: Vec::new(),
-        answers: vec![
-            Said::empty("POST", "/Auth/Keys"),
-            Said::json(
-                "GET",
-                "/Auth/Keys",
-                r#"{"Items":[{"AppName":"{query:App}"}]}"#.to_owned(),
-            ),
-        ],
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: vec![
+                Said::empty("POST", "/Auth/Keys"),
+                Said::json(
+                    "GET",
+                    "/Auth/Keys",
+                    r#"{"Items":[{"AppName":"{query:App}"}]}"#.to_owned(),
+                ),
+            ],
+        }),
     };
     let answering = Daemon::at(&engine.socket).stand_in(&keys).await;
 

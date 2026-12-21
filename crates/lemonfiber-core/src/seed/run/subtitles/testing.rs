@@ -1,6 +1,6 @@
 use crate::app::Ctx;
 use crate::ports::media::Kind;
-use crate::ports::service::FoundItem;
+use crate::ports::service::{CuratorId, FoundItem};
 use crate::test_support::a_context;
 use crate::test_support::adapted::answered;
 use crate::test_support::curators::{self, TELEVISION};
@@ -15,7 +15,7 @@ pub(super) fn found(held: &[i64], has_file: Option<bool>) -> Answer {
     let found: Vec<FoundItem> = held
         .iter()
         .map(|id| FoundItem {
-            id: *id,
+            id: CuratorId::integer(*id),
             title: format!("title {id}"),
             year: None,
             monitored: true,

@@ -38,10 +38,14 @@ impl Action {
 
     /// Ask a curator to grab the release fingerprinted `release` of its `kind` title
     /// `title` again.
-    fn regrab(kind: crate::ports::media::TitleKind, title: i64, release: &str) -> Self {
+    fn regrab(
+        kind: crate::ports::media::TitleKind,
+        title: &crate::ports::service::CuratorId,
+        release: &str,
+    ) -> Self {
         Self::Regrab {
             kind,
-            title,
+            title: title.clone(),
             release: release.to_owned(),
         }
     }
@@ -284,7 +288,7 @@ impl Change {
                 kind,
                 title,
                 release,
-            } => Action::regrab(*kind, *title, release),
+            } => Action::regrab(*kind, title, release),
             Kind::Asked {
                 unit,
                 reference,

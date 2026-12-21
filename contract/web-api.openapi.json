@@ -584,9 +584,8 @@
                 "type": "string"
               },
               "title": {
-                "description": "The curator's id for the title.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/components/schemas/CuratorId",
+                "description": "The curator's id for the title."
               }
             },
             "required": [
@@ -3670,9 +3669,8 @@
         "description": "One file a candidate removes.",
         "properties": {
           "id": {
-            "description": "The curator's id for it.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/CuratorId",
+            "description": "The curator's id for it."
           },
           "path": {
             "description": "Where it is, as the curator holds it.",
@@ -3856,9 +3854,8 @@
             "type": "string"
           },
           "id": {
-            "description": "The curator's id for it.",
-            "format": "int64",
-            "type": "integer"
+            "$ref": "#/components/schemas/CuratorId",
+            "description": "The curator's id for it."
           },
           "kind": {
             "$ref": "#/components/schemas/MediaKind",
@@ -5284,6 +5281,19 @@
           }
         ]
       },
+      "CuratorId": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "format": "int64",
+            "type": "integer"
+          }
+        ],
+        "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+      },
       "DashboardProtocol": {
         "description": "Which protocol a transfer is moving over, since the same download reads\ndifferently on each — a Usenet download has no peers, a torrent has no server.",
         "oneOf": [
@@ -5396,6 +5406,10 @@
           },
           {
             "const": "INDEXER_APIKEY",
+            "type": "string"
+          },
+          {
+            "const": "INDEXER_PROTOCOL",
             "type": "string"
           },
           {
@@ -9106,6 +9120,21 @@
           "credential"
         ],
         "type": "object"
+      },
+      "IndexerProtocol": {
+        "description": "The protocol an indexer's releases are fetched over, which decides what the indexer\nsearch holds it as.",
+        "oneOf": [
+          {
+            "const": "torrent",
+            "description": "Fetched as torrents: held as a Torznab indexer.",
+            "type": "string"
+          },
+          {
+            "const": "usenet",
+            "description": "Fetched from Usenet: held as a Newznab indexer.",
+            "type": "string"
+          }
+        ]
       },
       "Installed": {
         "description": "How this copy of lemonfiber got onto the machine.\n\nNothing known is the default. Every other answer is a claim about somebody's\nmachine, and a value that arrived by nobody filling it in has established none of\nthem.",
@@ -15317,6 +15346,13 @@
               "null"
             ]
           },
+          "owed": {
+            "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "plugin": {
             "description": "The plugin's id: the name it is installed and journalled under.",
             "type": "string"
@@ -20379,6 +20415,13 @@
             "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "restarts": {
             "description": "Every running service that reads it, restarted to read it.",
             "items": {
@@ -20397,12 +20440,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts or starts were not, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "whose": {
             "$ref": "#/components/schemas/Owner",
@@ -20414,7 +20478,10 @@
           "whose",
           "held",
           "restarts",
-          "starts"
+          "starts",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -21891,6 +21958,13 @@
             "description": "Whether it was written.",
             "type": "boolean"
           },
+          "proved": {
+            "description": "Each proof owed a service it starts, with what asking it came to.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "regenerates": {
             "description": "Every service whose entry the change regenerates.",
             "items": {
@@ -21919,12 +21993,33 @@
             },
             "type": "array"
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "unrestarted": {
             "description": "Why the services it restarts were not restarted, where they were not.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "unstopped": {
+            "description": "Every service it started that a proof owed it did not hold for and that could not\nbe stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "waiting": {
             "description": "The services held back once the change is made, each with what it waits for.",
@@ -21941,7 +22036,10 @@
           "starts",
           "applied",
           "agreement",
-          "waiting"
+          "waiting",
+          "proved",
+          "stopped",
+          "unstopped"
         ],
         "type": "object"
       },
@@ -24548,9 +24646,17 @@
             "description": "The one episode of it meant, from minor 2; none for the whole title."
           },
           "id": {
-            "description": "The curator's own id for it.",
-            "format": "int64",
-            "type": "integer"
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              }
+            ],
+            "description": "The curator's own id for it, as text from minor 3."
           },
           "which": {
             "$ref": "#/components/schemas/MediaKind",
@@ -25730,6 +25836,13 @@
               "string",
               "null"
             ]
+          },
+          "untraced": {
+            "description": "Each curator, by its name, whose library could not be read, so the item could not\nbe traced through it: an item none of the others holds may still be one of these.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -26574,6 +26687,24 @@
         "required": [
           "service",
           "why"
+        ],
+        "type": "object"
+      },
+      "Unstopped": {
+        "description": "A service an act started that a proof owed it did not hold for, left running because it\ncould not be stopped again.",
+        "properties": {
+          "because": {
+            "description": "Why it could not be stopped.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "because"
         ],
         "type": "object"
       },
@@ -28798,6 +28929,11 @@
             "type": "string"
           },
           {
+            "const": "indexer-protocol",
+            "description": "Whether the indexer serves Usenet or torrents. Asked only where both were chosen\nand an indexer was given, since a stack downloading over one alone has its\nanswer already.",
+            "type": "string"
+          },
+          {
             "const": "provider",
             "description": "The Usenet provider login, tested over NNTP. Asked only where Usenet was\nchosen.",
             "type": "string"
@@ -29215,6 +29351,19 @@
             },
             "required": [
               "credentials"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Whether the indexer serves Usenet or torrents.",
+            "properties": {
+              "indexer-protocol": {
+                "$ref": "#/components/schemas/IndexerProtocol"
+              }
+            },
+            "required": [
+              "indexer-protocol"
             ],
             "type": "object"
           },
@@ -39571,13 +39720,16 @@
               "schema": {
                 "properties": {
                   "item_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/CuratorId"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
                     "default": null,
-                    "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent.",
-                    "format": "int64",
-                    "type": [
-                      "integer",
-                      "null"
-                    ]
+                    "description": "The curator's own id for the one item a subtitle fetch is for, as the subtitles read\nlists each item missing a language, filed as the media type beside it; every item\nmissing a wanted language where absent."
                   },
                   "media_type": {
                     "default": null,

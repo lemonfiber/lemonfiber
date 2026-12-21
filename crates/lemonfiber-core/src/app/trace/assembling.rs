@@ -129,6 +129,7 @@ pub(crate) fn assemble(
             Confidence::Certain
         },
         searchable: None,
+        untraced: Vec::new(),
     }
 }
 
@@ -176,7 +177,7 @@ pub(crate) fn part_stage(part: &ItemPart, queue: &[QueueItem], events: &[TraceEv
     let mut stage = resting;
     if let Some(live) = queue
         .iter()
-        .filter(|record| record.part == Some(part.id))
+        .filter(|record| record.part.as_ref() == Some(&part.id))
         .map(|record| record.stage)
         .max()
     {
@@ -184,7 +185,7 @@ pub(crate) fn part_stage(part: &ItemPart, queue: &[QueueItem], events: &[TraceEv
     }
     let attempted = events
         .iter()
-        .any(|event| event.part == Some(part.id) && event.outcome == Outcome::Grabbed);
+        .any(|event| event.part.as_ref() == Some(&part.id) && event.outcome == Outcome::Grabbed);
     if resting == Stage::Monitored && attempted {
         stage = stage.max(Stage::Grabbed);
     }

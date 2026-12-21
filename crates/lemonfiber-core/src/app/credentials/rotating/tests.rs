@@ -109,8 +109,9 @@ fn what_a_rehearsed_rotation_reports_is_a_place_and_a_list_of_steps() {
     );
 }
 
-/// A rehearsal owes nothing for a consumer a rotation reaches by itself, so a
-/// credential every consumer of which is reached at once is left with no steps after.
+/// A rehearsal owes nothing for a consumer a rotation reaches by itself: of the indexer
+/// key's, lemonfiber's own check reads the new key as it is, and only the aggregator, handed
+/// the key by a `config set`, is left as a step after.
 #[test]
 fn a_rehearsal_leaves_out_every_consumer_a_rotation_reaches_by_itself() {
     let held = crate::credential::Held {
@@ -128,7 +129,11 @@ fn a_rehearsal_leaves_out_every_consumer_a_rotation_reaches_by_itself() {
 
     assert_eq!(
         rehearsed(&said).map(|(_, afterwards)| afterwards),
-        Some(Vec::new())
+        Some(vec![
+            "the indexer aggregator, which searches the indexer on the stack's behalf — \
+             lemonfiber config set INDEXER_APIKEY"
+                .to_owned()
+        ])
     );
 }
 
@@ -465,4 +470,30 @@ fn the_usenet_password_is_recorded_where_it_is_also_handed_to_every_client() {
 
     assert!(said.contains("lemonfiber config set USENET_PASS"), "{said}");
     assert!(said.contains("sets it on every Usenet client"), "{said}");
+}
+
+#[test]
+fn the_indexer_aggregator_is_never_said_to_hold_a_key_nothing_handed_it() {
+    let consumers = reached(config::INDEXER_APIKEY_KEY);
+
+    assert!(
+        matches!(consumers.as_slice(), [aggregator, check]
+            if matches!(&aggregator.reach, Reach::Pending { detail } if detail.contains("config set INDEXER_APIKEY"))
+                && check.reach == Reach::Updated),
+        "{consumers:?}"
+    );
+}
+
+#[test]
+fn the_indexer_key_is_recorded_where_it_is_also_handed_to_the_aggregator() {
+    let said = super::elsewhere(config::INDEXER_APIKEY_KEY);
+
+    assert!(
+        said.contains("lemonfiber config set INDEXER_APIKEY"),
+        "{said}"
+    );
+    assert!(
+        said.contains("hands it to the indexer aggregator"),
+        "{said}"
+    );
 }

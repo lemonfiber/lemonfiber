@@ -81,7 +81,6 @@ that it is a fault of the stack.
 | `ASKING-8` | `SEARCH_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a search. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-9` | `LOOKUP_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not answer a title's lookup. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-10` | `ASK_UNTAKEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the request service did not take an ask. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `ASKING-11` | `ASK_UNHELD` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where an ask was neither approved nor held for approval. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-12` | `MEMBER_UNLINKED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where a member's account at the request service could not be linked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-13` | `KEPT_UNWRITTEN` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where an ask could not be written down. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `ASKING-14` | `CURATOR_UNANSWERED` | warning | 1 | 503 | 0.18.0 | The cause of a refusal as `WISH-8` where the curator for music or books did not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -719,6 +718,7 @@ that it is a fault of the stack.
 | `STACK-16` | `NETWORK_NOT_MADE` | error | 1 | 500 | 0.18.0 | Raised where a network of the project could not be listed, created or taken away before a start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 
@@ -841,4 +841,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.

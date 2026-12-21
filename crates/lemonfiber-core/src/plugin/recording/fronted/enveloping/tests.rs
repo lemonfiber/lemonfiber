@@ -16,7 +16,10 @@ fn the_envelope_is_the_bundled_media_servers_declaration_behind_stand_ins() {
     assert_eq!(guarded.adapter, None);
     let parties: Vec<(&str, u16, usize)> = super::parties()
         .iter()
-        .map(|(host, stand_in)| (*host, stand_in.port, stand_in.answers.len()))
+        .map(|(host, stand_in)| {
+            let answers = stand_in.answering(None).map_or(0, |one| one.answers.len());
+            (*host, stand_in.port, answers)
+        })
         .collect();
     assert_eq!(
         parties,

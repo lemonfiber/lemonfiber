@@ -111,3 +111,20 @@ fn a_service_inside_a_guard_two_fill_and_none_is_chosen_runs_inside_neither() {
         Some(crate::topology::Placed::Inside(_))
     ));
 }
+
+#[test]
+fn the_profiles_closed_over_take_in_the_host_of_every_service_under_them() {
+    let mut inside = a_placed("client", &[], None);
+    inside.fields.network = Some(inside_the_guard());
+    let manifest = carried();
+    let installed = [an_installed("client", vec![inside])];
+    let topology = project(&manifest, &installed).topology;
+    let client: std::collections::BTreeSet<String> =
+        installed.iter().map(crate::plugin::profile_of).collect();
+    let guard = super::super::hosting(&manifest, &installed, &topology, &["client".to_owned()]);
+
+    let closed = super::super::closed(&manifest, &installed, &topology, client.clone());
+
+    assert!(!guard.is_empty());
+    assert!(client.union(&guard).all(|profile| closed.contains(profile)));
+}

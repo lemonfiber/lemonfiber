@@ -9,7 +9,7 @@ use crate::app::{CleanupAction, Ctx};
 use crate::error::codes::cleanup::NO_WATCH_DATA;
 use crate::instant::DAY;
 use crate::model::{AutomationKind, CleanupState, ProofState};
-use crate::ports::service::{Deletion, FoundItem};
+use crate::ports::service::{CuratorId, Deletion, FoundItem};
 use crate::test_support::adapted::{refused, unavailable};
 use crate::test_support::{curators, media, requests};
 
@@ -251,7 +251,7 @@ async fn a_stack_with_no_request_service_and_a_music_curator_still_draws_its_pla
 async fn a_title_another_film_or_one_holding_no_file_is_passed_over() {
     let found = [
         FoundItem {
-            id: 8,
+            id: CuratorId::integer(8),
             title: "Another".to_owned(),
             year: Some(2001),
             monitored: true,
@@ -259,7 +259,7 @@ async fn a_title_another_film_or_one_holding_no_file_is_passed_over() {
             reference: Some(1),
         },
         FoundItem {
-            id: 9,
+            id: CuratorId::integer(9),
             title: "The Matrix".to_owned(),
             year: Some(1999),
             monitored: true,

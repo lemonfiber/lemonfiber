@@ -59,6 +59,12 @@
         "null|string"
       ],
       "required": false
+    },
+    "untraced": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
     }
   },
   "variants": []

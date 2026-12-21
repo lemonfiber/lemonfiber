@@ -132,6 +132,39 @@ async fn an_adapter_that_speaks_what_it_declares_is_installed() {
     );
 }
 
+/// An adapter held back for a value only the operator gives is not asked at install
+/// whether it speaks what it declares: the plugin is recorded owing that proof.
+#[tokio::test]
+async fn an_adapter_held_back_is_not_asked_what_it_speaks_and_owes_that_proof() {
+    let ctx = adapting(
+        "adapter-held",
+        &[("komga-adapter", "127.0.0.1", 8080)],
+        r#"["media.serve@1"]"#,
+    );
+    let held = speaking().replace(
+        "fronts      = \"komga\"\n",
+        "fronts      = \"komga\"\n\n[service.env]\nADAPTER_TOKEN = { setting = \
+         \"komga:adapter-token\", default = \"\", recorded_with = \"0000\" }\n",
+    );
+
+    let outcome = installing(&ctx, &source("adapter-held", &held)).await;
+
+    assert_eq!(
+        verdicts(outcome)
+            .iter()
+            .map(|verdict| came_to(verdict.as_ref()))
+            .collect::<Vec<_>>(),
+        ["passed", "unasked"]
+    );
+    let owed = report(reading(&ctx).await).map(|one| {
+        one.installed
+            .into_iter()
+            .map(|installed| installed.owed)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(owed, Some(vec![vec!["komga-adapter-speaks".to_owned()]]));
+}
+
 #[tokio::test]
 async fn an_adapter_that_speaks_otherwise_or_cannot_be_reached_is_not_installed() {
     for (name, published, speaks, verdict) in [

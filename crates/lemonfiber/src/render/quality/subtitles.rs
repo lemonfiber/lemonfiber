@@ -111,14 +111,14 @@ fn provider_state(state: &SubtitleProviderState) -> String {
 fn missing(lacking: &MissingSubtitles) -> String {
     format!(
         "  missing {}: {}",
-        item(lacking.item),
+        item(&lacking.item),
         lacking.languages.join(", ")
     )
 }
 
 /// What a fetch for one item came to.
 fn fetch(fetched: &ItemFetched) -> String {
-    let named = item(fetched.item);
+    let named = item(&fetched.item);
     match &fetched.outcome {
         FetchOutcome::Fetched { placed, unfound } => {
             let mut said: Vec<String> = placed
@@ -147,6 +147,6 @@ fn fetch(fetched: &ItemFetched) -> String {
 }
 
 /// An item, by its media type and the curator's own id for it.
-fn item(item: SubtitledItem) -> String {
+fn item(item: &SubtitledItem) -> String {
     format!("{} item {}", item.which.media_type(), item.id)
 }

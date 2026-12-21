@@ -34,6 +34,7 @@ fn a_service(
         first_party: false,
         majors: Vec::new(),
         fronts: None,
+        inside: None,
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         native: Some(kind.name().to_owned()),

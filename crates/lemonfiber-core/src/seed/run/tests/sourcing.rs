@@ -1,7 +1,7 @@
 //! Registering each indexer source with the indexer search through `add_indexer`.
 
 use super::*;
-use crate::ports::service::{Identity, IndexerAdded, TorznabApi, TorznabIndexer};
+use crate::ports::service::{Identity, IndexerAdded, IndexerProtocol, TorznabApi, TorznabIndexer};
 use crate::test_support::adapted::{answered, asked_at, refused};
 use crate::test_support::CONTRACTED_PORT;
 use lemonfiber_contract::capabilities::indexer::SOURCE_TAG;
@@ -194,6 +194,7 @@ async fn a_source_is_handed_to_the_indexer_search_under_the_name_and_tag_the_cor
             categories: api.categories,
             tag: SOURCE_TAG.to_owned(),
             rekey: false,
+            protocol: IndexerProtocol::Torrent,
         }]
     );
     assert!(
@@ -489,3 +490,9 @@ fn a_source_declaring_no_port_is_not_registered_and_the_pass_says_so() {
 
 #[path = "sourcing/rekeying.rs"]
 mod rekeying;
+
+#[path = "sourcing/operators.rs"]
+mod operators;
+
+#[path = "sourcing/removing.rs"]
+mod removing;

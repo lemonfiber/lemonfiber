@@ -6,6 +6,20 @@
         "application/json": {
           "schema": {
             "$defs": {
+              "CuratorId": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-lemonfiber-since": 11
+                  },
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                ],
+                "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+              },
               "TitleKind": {
                 "description": "What kind of title a curator files, a member asks for and a media server holds: a\nseries, a film, music, books, a comic, an audiobook or a podcast.",
                 "oneOf": [
@@ -52,9 +66,8 @@
             "description": "What the operation is asked with.",
             "properties": {
               "id": {
-                "description": "The port's `id`.",
-                "format": "int64",
-                "type": "integer"
+                "$ref": "#/$defs/CuratorId",
+                "description": "The port's `id`."
               },
               "kind": {
                 "$ref": "#/$defs/TitleKind",
@@ -78,17 +91,34 @@
           "application/json": {
             "schema": {
               "$defs": {
+                "CuratorId": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "type": "string",
+                      "x-lemonfiber-since": 11
+                    },
+                    {
+                      "format": "int64",
+                      "type": "integer"
+                    }
+                  ],
+                  "description": "The curator's own id for something it holds: text from minor 11, and the integer an adapter declaring a lower minor answers, asked back as it was answered."
+                },
                 "QueueItem": {
                   "additionalProperties": false,
                   "description": "One record the download queue holds for an item: the stage it is at, and whether it is\nstuck — queued but not progressing, the C7 signal.\n\nA series holds one record per episode, so this is per-record rather than collapsed to\nthe item: an episode downloading now and one grabbed and lost look identical once\nflattened, and telling those apart is the whole value of a trace.",
                   "properties": {
                     "part": {
-                      "description": "The part of the item this record is for — an episode — where the service names\none. A film's queue record names no part; the record is for the whole item.",
-                      "format": "int64",
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/CuratorId"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The part of the item this record is for — an episode — where the service names\none. A film's queue record names no part; the record is for the whole item."
                     },
                     "stage": {
                       "$ref": "#/$defs/Stage",

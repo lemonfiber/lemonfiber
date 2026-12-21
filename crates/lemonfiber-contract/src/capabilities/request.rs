@@ -101,7 +101,7 @@ fn identity_endpoint() -> Endpoint {
 /// holds, the owner and the member the cases link; and nothing more.
 #[must_use]
 pub fn identity_answering() -> lemonfiber_ports::serving::StandIn {
-    use lemonfiber_ports::serving::Said;
+    use lemonfiber_ports::serving::{Host, Hosts, Said};
     use serde_json::json;
     let account = |id: &str, name: &str, administrator: bool| {
         json!({
@@ -125,33 +125,35 @@ pub fn identity_answering() -> lemonfiber_ports::serving::StandIn {
     lemonfiber_ports::serving::StandIn {
         port: IDENTITY_PORT,
         tls: None,
-        headers: Vec::new(),
-        answers: vec![
-            Said::json(
-                "POST",
-                "/Users/AuthenticateByName",
-                json!({ "User": account(OWNER, NAMED, true), "AccessToken": SERVER_KEY, "ServerId": SERVER })
+        hosts: Hosts::Any(Host {
+            headers: Vec::new(),
+            answers: vec![
+                Said::json(
+                    "POST",
+                    "/Users/AuthenticateByName",
+                    json!({ "User": account(OWNER, NAMED, true), "AccessToken": SERVER_KEY, "ServerId": SERVER })
+                        .to_string(),
+                ),
+                Said::empty("POST", "/Auth/Keys"),
+                Said::json(
+                    "GET",
+                    "/Auth/Keys",
+                    json!({
+                        "Items": [{ "Id": 1, "AccessToken": SERVER_KEY, "AppName": "{query:App}", "IsActive": true }],
+                        "TotalRecordCount": 1,
+                        "StartIndex": 0,
+                    })
                     .to_string(),
-            ),
-            Said::empty("POST", "/Auth/Keys"),
-            Said::json(
-                "GET",
-                "/Auth/Keys",
-                json!({
-                    "Items": [{ "Id": 1, "AccessToken": SERVER_KEY, "AppName": "{query:App}", "IsActive": true }],
-                    "TotalRecordCount": 1,
-                    "StartIndex": 0,
-                })
-                .to_string(),
-            ),
-            Said::json("GET", "/System/Info/Public", about.clone()),
-            Said::json("GET", "/System/Info", about),
-            Said::json(
-                "GET",
-                "/Users",
-                json!([account(OWNER, NAMED, true), account(MEMBER, "member", false)]).to_string(),
-            ),
-        ],
+                ),
+                Said::json("GET", "/System/Info/Public", about.clone()),
+                Said::json("GET", "/System/Info", about),
+                Said::json(
+                    "GET",
+                    "/Users",
+                    json!([account(OWNER, NAMED, true), account(MEMBER, "member", false)]).to_string(),
+                ),
+            ],
+        }),
     }
 }
 

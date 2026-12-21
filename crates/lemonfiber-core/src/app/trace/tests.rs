@@ -10,7 +10,7 @@ use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
 use crate::ports::media::TitleKind;
-use crate::ports::service::{FoundItem, ItemPart, QueueItem, StuckItem, TraceEvent};
+use crate::ports::service::{CuratorId, FoundItem, ItemPart, QueueItem, StuckItem, TraceEvent};
 use crate::test_support::curators::{self, answered, curated, curating, refusing, TELEVISION};
 use crate::test_support::{a_context, nowhere};
 use crate::trace::{Coverage, Outcome, Presence, Stage};
@@ -86,7 +86,7 @@ impl Fake {
 /// The library holding one monitored item, with nothing yet done about it.
 fn monitored() -> Answer {
     answered(&[FoundItem {
-        id: 1,
+        id: CuratorId::from(1),
         title: "The Expanse".to_owned(),
         year: None,
         monitored: true,
@@ -175,7 +175,7 @@ fn outstanding(coverage: &Coverage) -> Vec<(u32, u32, Stage)> {
 /// One episode as its service records it.
 fn episode(id: i64, season: u32, number: u32, monitored: bool, has_file: bool) -> ItemPart {
     ItemPart {
-        id,
+        id: CuratorId::from(id),
         season,
         number,
         title: format!("S{season:02}E{number:02}"),
