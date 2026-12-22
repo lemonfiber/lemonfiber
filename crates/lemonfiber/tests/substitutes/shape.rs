@@ -80,6 +80,16 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
                 "{one:?}: the bundle offers it at {offered}"
             );
         }
+        if lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT
+            .contains(&one.capability.as_str())
+        {
+            assert!(
+                bundled_at(&bundle, &one.plugin).is_some()
+                    || pinned_in(&bundle, "offered", &one.plugin).is_some(),
+                "{one:?}: a part stands in for a capability no bundled part declares only where \
+                 the bundle ships or offers it"
+            );
+        }
         if let Some(with) = &one.with {
             let beside = pinned.substitute.iter().find(|other| &other.arm == with);
             assert!(

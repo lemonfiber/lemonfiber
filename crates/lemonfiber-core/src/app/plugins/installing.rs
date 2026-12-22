@@ -31,7 +31,9 @@ async fn verified(
     would: &Installed,
 ) -> crate::plugin::Verification {
     let after = verifying::again(ctx, standing).await;
-    crate::plugin::against(before, &after, &would.service_ids())
+    let own = crate::plugin::brought(would);
+    let own: Vec<&str> = own.iter().map(String::as_str).collect();
+    crate::plugin::against(before, &after, &own)
 }
 
 /// Each of `would`'s services held back until the operator gives what it needs, beside
@@ -156,8 +158,8 @@ pub(super) async fn install(
         let (standing, before) = verifying::looked(ctx).await?;
 
         let asked = super::planned::asked(ctx, &would).await;
-        super::planned::fenced(ctx, &would, &asked)?;
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
+        super::planned::fenced(ctx, &would, &asked)?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
         writing::unlinked(ctx, &would, stack)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
