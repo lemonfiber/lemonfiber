@@ -117,6 +117,31 @@ async fn a_term_the_readable_services_do_not_hold_beside_one_unreadable_is_not_s
 }
 
 #[tokio::test]
+async fn a_curator_whose_adapter_cannot_be_asked_is_named_and_nobody_is_not_said_to_have_asked() {
+    let mut context = ctx(
+        answered(&Vec::<FoundItem>::new()),
+        nothing_happened(),
+        nothing_queued(),
+    );
+    context.seams.engine = Arc::new(curators::running(&[curators::FILM, TELEVISION]));
+
+    let report = trace(&context, "the slip", None, false)
+        .await
+        .unwrap_or_default();
+
+    assert!(!report.matched);
+    assert_eq!(report.untraced, ["Lidarr"]);
+    assert_ne!(report.stall.as_deref(), Stage::NotMonitored.stall());
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.starts_with("could not be traced through Lidarr")),
+        "{report:?}"
+    );
+}
+
+#[tokio::test]
 async fn an_item_matched_beyond_an_unreadable_service_still_names_that_service() {
     let fake = Fake::curator(monitored(), nothing_happened(), nothing_queued());
     let http = Transport::by_path(vec![
