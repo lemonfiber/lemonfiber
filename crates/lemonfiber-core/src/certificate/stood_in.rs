@@ -1,5 +1,5 @@
 //! The certificate authority a recording's TLS stand-ins answer under, and the one
-//! certificate it signs, naming each host stood in for over TLS.
+//! certificate it signs, naming each host stood in for over TLS and the authority's key.
 //!
 //! The authority is made for one run alone. It may vouch for nothing but those hosts, and
 //! its key is never written down, so nothing is signed by it again. The stand-ins are
@@ -59,6 +59,7 @@ pub(crate) fn made(hosts: &[&str]) -> Result<StoodIn, Unkept> {
     let issuer = Issuer::new(authority, signing);
     let mut leaf = CertificateParams::new(named)?;
     leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    leaf.use_authority_key_identifier_extension = true;
     let key = KeyPair::generate_for(MADE_WITH)?;
     let certificate = leaf.signed_by(&key, &issuer)?;
     Ok(StoodIn {
