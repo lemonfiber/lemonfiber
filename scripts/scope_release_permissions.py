@@ -62,7 +62,7 @@ MINT = """      # The declaration above is one this token cannot honour: the def
       # anybody move. 0.9.0 is where that was found.
       - name: Mint a token that may create a release
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_KEY }}
