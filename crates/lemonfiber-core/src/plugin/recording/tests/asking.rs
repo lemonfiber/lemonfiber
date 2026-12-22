@@ -567,3 +567,78 @@ async fn a_recorded_file_that_is_not_there_fails_the_service_before_it_starts() 
         Some(Failed { step, why, .. }) if step == "recorded files" && why.contains("recording/config.xml is not there"))));
     assert!(serving.asked().is_empty());
 }
+
+/// `SERVED` started over `files` in its recordings, each a file beneath the source in place
+/// of the starting file at a path beneath its configuration directory.
+fn replacing(files: &str) -> String {
+    SERVED.replace(
+        "replaces    = \"sonarr\"\n",
+        &format!("replaces    = \"sonarr\"\nrecorded_replacements = {{ {files} }}\n"),
+    )
+}
+
+#[tokio::test]
+async fn a_service_is_started_over_the_file_its_manifest_replaces_a_starting_file_with() {
+    let at = source(
+        "asking-replaced",
+        &replacing("\"app.conf\" = \"recording/app.conf\""),
+    );
+    for (path, text) in [
+        ("config/sonarr/app.conf", "analytics=true"),
+        ("recording/app.conf", "analytics=false"),
+    ] {
+        let file = at.join(path);
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, text);
+    }
+    let serving = sonarr();
+
+    let read = recorded(&at, &serving, &answering("{}")).await;
+
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    let laid: Vec<Vec<u8>> = serving
+        .mounted()
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/app.conf"))
+        .map(|(_, bytes)| bytes)
+        .collect();
+    assert_eq!(laid, vec![b"analytics=false".to_vec()]);
+}
+
+#[tokio::test]
+async fn a_replacement_where_no_starting_file_lies_refuses_the_manifest_and_starts_nothing() {
+    let at = source(
+        "asking-replaced-nothing",
+        &replacing("\"app.conf\" = \"recording/app.conf\""),
+    );
+    let serving = sonarr();
+    let read = recorded(&at, &serving, &answering("{}")).await;
+    assert!(
+        read.as_ref().is_some_and(|read| read
+            .refusals
+            .iter()
+            .any(|one| one.location == "service sonarr.recorded_replacements.app.conf")),
+        "{read:?}"
+    );
+    assert!(serving.asked().is_empty());
+}
+
+#[tokio::test]
+async fn a_replacement_that_is_not_there_fails_the_service_before_it_starts() {
+    let at = source(
+        "asking-replaced-absent",
+        &replacing("\"app.conf\" = \"recording/app.conf\""),
+    );
+    let _ = std::fs::create_dir_all(at.join("config/sonarr"));
+    let _ = std::fs::write(at.join("config/sonarr/app.conf"), "analytics=true");
+    let serving = sonarr();
+    let read = recorded(&at, &serving, &answering("{}")).await;
+    assert!(read.is_some_and(|read| matches!(read.failed.first(),
+        Some(Failed { step, why, .. }) if step == "starting files"
+            && why.contains("recording/app.conf is not there, so nothing is laid at app.conf"))));
+    assert!(serving.asked().is_empty());
+}

@@ -406,3 +406,57 @@ async fn a_lent_adapter_is_started_over_no_file_its_manifest_records_it_over() {
         lent.returned(&ctx).await;
     }
 }
+
+#[tokio::test]
+async fn a_lent_adapter_is_started_over_no_file_that_replaces_a_starting_file_in_its_recordings() {
+    let serves = Arc::new(Serves::on(PUBLISHED));
+    let ready = Fake::by_path(vec![(
+        "/lemonfiber/adapter/v1/ready",
+        Answer::reply(200, "true"),
+    )]);
+    let ctx = lending("replaced", &serves, ready);
+    let (installed, adapter) = sonarr();
+    let kept = crate::app::plugins::kept::root(&ctx, &installed.plugin).unwrap_or_default();
+    assert!(kept.is_absolute(), "{}", kept.display());
+    let manifest = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == TELEVISION.plugin)
+        .map(|one| {
+            one.copy.replacen(
+                "fronts      = \"sonarr\"\n",
+                "fronts      = \"sonarr\"\nrecorded_replacements = { \"told.toml\" = \"recording/told.toml\" }\n",
+                1,
+            )
+        })
+        .unwrap_or_default();
+    assert!(
+        lemonfiber_plugin::Manifest::from_toml(&manifest).is_ok_and(|read| read
+            .services
+            .iter()
+            .any(|service| !service.recorded_replacements.is_empty())),
+        "the bundle's Sonarr reads with the file its adapter is recorded over"
+    );
+    for (path, text) in [
+        (lemonfiber_bundle::MANIFEST.to_owned(), manifest.as_str()),
+        (format!("config/{}/told.toml", adapter.service), "shipped"),
+        ("recording/told.toml".to_owned(), "recorded"),
+    ] {
+        let file = kept.join(path);
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, text);
+    }
+
+    let lent = lent(&ctx, &borrowing(&installed, &adapter)).await;
+
+    assert!(lent.is_ok(), "{:?}", lent.as_ref().err());
+    let laid: Vec<Vec<u8>> = serves
+        .mounted()
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/told.toml"))
+        .map(|(_, bytes)| bytes)
+        .collect();
+    assert_eq!(laid, vec![b"shipped".to_vec()]);
+    if let Ok(lent) = lent {
+        lent.returned(&ctx).await;
+    }
+}

@@ -22,6 +22,8 @@ use super::placing::{configuration, Lands, Write};
 use super::program::{shipped as held, Starting};
 use super::stating::placeholding;
 
+pub(crate) mod recorded;
+
 /// How many random bytes a minted secret is made of, each written as two of its
 /// [`MINTED_HEX`] hexadecimal digits.
 pub(crate) const MINTED_BYTES: usize = MINTED_HEX / 2;

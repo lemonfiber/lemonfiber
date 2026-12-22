@@ -2,8 +2,8 @@
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::super::{Throwaway, MOST_BYTES, MOST_FILES};
-use super::{of, put};
+use super::super::{Starting, Throwaway, MOST_BYTES, MOST_FILES};
+use super::{of, put, SERVICE};
 
 /// What `copy` holds at `relative`.
 fn held_at(copy: &Throwaway, relative: &str) -> Option<Vec<u8>> {
@@ -213,4 +213,111 @@ fn a_recorded_file_that_cannot_be_looked_at_or_read_is_refused_rather_than_taken
             "{laid:?}"
         );
     }
+}
+
+/// A copy of the files `source` ships, recorded over each of `replaced`, a path among them
+/// to a file beneath the source.
+fn replacing(source: &Scratch, replaced: &[(&str, &str)]) -> Result<Throwaway, String> {
+    Throwaway::recording(
+        Starting {
+            root: source,
+            service: SERVICE,
+        },
+        &recording(replaced),
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+    )
+}
+
+#[test]
+fn a_replaced_starting_file_is_written_from_its_replacement_with_each_secret_it_names() {
+    let source = Scratch::new("throwaway-replaced");
+    put(
+        &source,
+        lemonfiber_bundle::MANIFEST,
+        crate::plugin::program::tests::declaring_a_key().as_bytes(),
+    );
+    let shipped = b"dht: true\nkey: {{secret:api-key}}\n";
+    put(&source, "config/recyclarr/inner/app.yml", shipped);
+    put(
+        &source,
+        "config/recyclarr/other.yml",
+        b"key: {{secret:api-key}}\n",
+    );
+    put(
+        &source,
+        "recording/app.yml",
+        b"dht: false\nkey: {{secret:api-key}}\n",
+    );
+
+    let copy = replacing(&source, &[("inner/app.yml", "recording/app.yml")]);
+
+    assert!(copy.is_ok(), "{copy:?}");
+    let Ok(copy) = copy else { return };
+    let minted = copy
+        .written()
+        .find(|(secret, _)| *secret == "api-key")
+        .map(|(_, value)| value.to_owned())
+        .unwrap_or_default();
+    assert_eq!(minted.len(), 32, "{minted:?}");
+    assert_eq!(
+        held_at(&copy, "inner/app.yml"),
+        Some(format!("dht: false\nkey: {minted}\n").into_bytes())
+    );
+    assert_eq!(
+        held_at(&copy, "other.yml"),
+        Some(format!("key: {minted}\n").into_bytes())
+    );
+    assert_eq!(
+        std::fs::read(source.join("config/recyclarr/inner/app.yml")).ok(),
+        Some(shipped.to_vec()),
+        "the plugin's own starting file is left as shipped"
+    );
+}
+
+#[test]
+fn a_replacement_where_no_starting_file_lies_or_that_is_not_there_is_refused_naming_the_path() {
+    let source = Scratch::new("throwaway-replaced-nothing");
+    put(&source, "config/recyclarr/includes/a.yml", b"a\n");
+    put(&source, "recording/a.yml", b"b\n");
+    for path in ["absent.yml", "includes", "../recyclarr/includes/a.yml"] {
+        let refused = replacing(&source, &[(path, "recording/a.yml")]);
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains(path) && why.contains("no starting file lies there")),
+            "{path}: {refused:?}"
+        );
+    }
+    let absent = replacing(&source, &[("includes/a.yml", "recording/absent.yml")]);
+    assert!(
+        absent.as_ref().is_err_and(|why| why
+            .contains("recording/absent.yml is not there, so nothing is laid at includes/a.yml")),
+        "{absent:?}"
+    );
+}
+
+#[test]
+fn starting_files_stay_within_the_bytes_they_may_weigh_once_one_is_replaced() {
+    let source = Scratch::new("throwaway-replaced-heavy");
+    let half = usize::try_from(MOST_BYTES / 2).unwrap_or_default();
+    put(&source, "config/recyclarr/a.bin", &vec![0; half]);
+    put(&source, "config/recyclarr/b.bin", b"b");
+    put(&source, "recording/fits.bin", &vec![0; half]);
+    put(&source, "recording/over.bin", &vec![0; half + 1]);
+    put(&source, "recording/beside.bin", b"c");
+
+    let over = replacing(&source, &[("b.bin", "recording/over.bin")]);
+    assert!(
+        over.as_ref().is_err_and(|why| why.contains("bytes")),
+        "{over:?}"
+    );
+
+    let fits = replacing(&source, &[("b.bin", "recording/fits.bin")]);
+    assert!(fits.is_ok(), "{fits:?}");
+    let beside = fits
+        .and_then(|copy| copy.recorded(&source, &recording(&[("c.bin", "recording/beside.bin")])));
+    assert!(
+        beside.as_ref().is_err_and(|why| why.contains("bytes")),
+        "a recorded file is weighed beside what the replacement weighs: {beside:?}"
+    );
 }

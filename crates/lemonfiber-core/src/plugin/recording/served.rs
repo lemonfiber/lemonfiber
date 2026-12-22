@@ -59,11 +59,12 @@ pub(super) async fn answers(
             log: Vec::new(),
         }
     };
-    let copy = Throwaway::of(
-        Some(Starting {
+    let copy = Throwaway::recording(
+        Starting {
             root,
             service: &placed.service,
-        }),
+        },
+        &service.declared.recorded_replacements,
         recorder.random,
     )
     .map_err(failing("starting files"))?;
