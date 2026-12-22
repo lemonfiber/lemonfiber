@@ -16,7 +16,15 @@ fn a_service_owed_a_proof_is_held_out_of_what_a_pass_asks_and_restarts() {
 
     let kept: Vec<(&str, Vec<&str>)> = installed
         .iter()
-        .map(|one| (one.plugin.as_str(), one.service_ids()))
+        .map(|one| {
+            (
+                one.plugin.as_str(),
+                one.services
+                    .iter()
+                    .map(|placed| placed.service.as_str())
+                    .collect(),
+            )
+        })
         .collect();
     assert_eq!(
         kept,
