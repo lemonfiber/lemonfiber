@@ -60,6 +60,12 @@
       ],
       "required": false
     },
+    "marked": {
+      "type": [
+        "array[ref:PluginMark]"
+      ],
+      "required": false
+    },
     "name": {
       "type": [
         "null|string"

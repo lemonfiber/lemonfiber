@@ -82,13 +82,8 @@ fn a_reads_parameters_are_what_the_table_lets_it_take() {
     assert!(published(table::VERSION).is_some_and(|read| read.parameters.is_empty()));
 }
 
-/// However a read is asked, it answers under a kind it is published under.
-///
-/// Every parameter a read could be given, each set alone on the plainest request, and
-/// every command that reaches: a fork the published list missed would be a kind a
-/// client was never told to expect.
-#[test]
-fn however_a_read_is_asked_it_answers_under_a_published_kind() {
+/// Every parameter a read could be given, each set alone on the plainest request.
+fn every_asking() -> Vec<Wanted> {
     let plainest = Wanted::naming_everything;
     let mut asked: Vec<Wanted> = vec![
         Wanted {
@@ -136,6 +131,16 @@ fn however_a_read_is_asked_it_answers_under_a_published_kind() {
             ..plainest()
         });
     }
+    asked
+}
+
+/// However a read is asked, it answers under a kind it is published under.
+///
+/// Every command each of [`every_asking`] reaches: a fork the published list missed
+/// would be a kind a client was never told to expect.
+#[test]
+fn however_a_read_is_asked_it_answers_under_a_published_kind() {
+    let asked = every_asking();
     for read in every() {
         for given in &asked {
             let Ok(command) = table::named(read.path, given.clone()) else {
@@ -150,4 +155,30 @@ fn however_a_read_is_asked_it_answers_under_a_published_kind() {
             }
         }
     }
+}
+
+/// No read, however asked, installs, updates, removes, proves or runs a plugin: a key's
+/// reading door admits whatever a read names, so a read that named one of those acts would
+/// answer a key with the record it settles.
+#[test]
+fn no_read_is_an_act_on_a_plugin() {
+    use lemonfiber_core::app::plugins::Asked;
+    use lemonfiber_core::app::Command;
+    let asked = every_asking();
+    let mut reached = 0;
+    let mut listed = 0;
+    for read in every() {
+        for given in &asked {
+            let Ok(command) = table::named(read.path, given.clone()) else {
+                continue;
+            };
+            reached += 1;
+            if let Command::Plugins(plugins) = &command {
+                assert_eq!(*plugins, Asked::Installed, "{}", read.path);
+                listed += 1;
+            }
+        }
+    }
+    assert!(reached > 0);
+    assert!(listed > 0);
 }

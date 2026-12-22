@@ -4,7 +4,9 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, Network, Serve, Served, Serving, StandIn, Standing};
+use lemonfiber_ports::serving::{
+    Answering, Asked, Network, Serve, Served, Serving, StandIn, Standing,
+};
 
 /// Serves every service the same way, and keeps what it was asked.
 pub struct Serves {
@@ -18,6 +20,7 @@ pub struct Serves {
     removed: Mutex<Vec<Served>>,
     stood_in: Mutex<Vec<StandIn>>,
     unanswering: Option<Unran>,
+    heard: Vec<Asked>,
     fencing: Fencing,
 }
 
@@ -51,8 +54,9 @@ fn beneath(directory: &std::path::Path, landing: &str, found: &mut Vec<(String, 
     }
 }
 
-/// A stand-in that answers nothing, standing for one the engine would answer.
-struct Answers(u16);
+/// A stand-in that answers nothing, standing for one the engine would answer, and says it
+/// was asked what a test gave it.
+struct Answers(u16, Vec<Asked>);
 
 /// The first port a fixture's stand-in that lets the machine choose its port answers on, the
 /// next one after it the next, and so on.
@@ -61,6 +65,10 @@ pub const CHOSEN: u16 = 49_400;
 impl Answering for Answers {
     fn port(&self) -> u16 {
         self.0
+    }
+
+    fn asked(&self) -> Vec<Asked> {
+        self.1.clone()
     }
 }
 
@@ -79,6 +87,7 @@ impl Serves {
             removed: Mutex::new(Vec::new()),
             stood_in: Mutex::new(Vec::new()),
             unanswering: None,
+            heard: Vec::new(),
             fencing: Fencing::default(),
         }
     }
@@ -220,6 +229,7 @@ impl Serves {
                 Some(stand_in.port)
                     .filter(|port| *port != 0)
                     .unwrap_or(chosen),
+                self.heard.clone(),
             ))),
         }
     }
@@ -231,6 +241,12 @@ impl Serves {
             unanswering: Some(unran),
             ..self
         }
+    }
+
+    /// Every stand-in it answers says it was asked `heard`.
+    #[must_use]
+    pub fn hearing(self, heard: Vec<Asked>) -> Self {
+        Self { heard, ..self }
     }
 
     /// Every stand-in it was asked to answer, in the order asked.

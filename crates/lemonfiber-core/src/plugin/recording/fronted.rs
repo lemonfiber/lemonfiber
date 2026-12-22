@@ -110,6 +110,7 @@ pub(super) async fn answers(
         step: fault.step,
         why: crate::text::plain(&fault.why),
         log: Vec::new(),
+        asked: Vec::new(),
     };
     let prepared = Prepared::of(recorder, root, service, adapter).map_err(failing)?;
     let envelope = enveloping::guards(adapter.placed)
@@ -181,6 +182,7 @@ pub(super) async fn answers(
             };
             Err(Failed {
                 log: scrub.text(&log).lines().map(crate::text::plain).collect(),
+                asked: fences.asked(&scrub),
                 ..failing(Faulted::new(
                     &scrub.text(&fault.step),
                     scrub.text(&fault.why),

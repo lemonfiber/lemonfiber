@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One proof a mark names, with what asking it came to.",
+  "type": "object",
+  "properties": {
+    "came_to": {
+      "description": "What asking it came to.",
+      "$ref": "PluginVerdict.json"
+    },
+    "establishes": {
+      "description": "What it establishes, in one line.",
+      "type": "string"
+    },
+    "of": {
+      "description": "Which of the plugin's services it asks.",
+      "type": "string"
+    },
+    "proof": {
+      "description": "The proof's id.",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "proof",
+    "establishes",
+    "of",
+    "came_to"
+  ]
+}

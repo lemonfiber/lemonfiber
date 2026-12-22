@@ -1,5 +1,6 @@
-//! A plugin whose service is fenced, installed where the engine has not yet been asked
-//! whether its containers hold a fence's rules or what its host's addresses are.
+//! A plugin whose service is fenced or held inside the stack, installed where the engine
+//! has not yet been asked whether its containers hold a fence's rules, what its host's
+//! addresses are, or the subnet of any network the plugin brings.
 
 use lemonfiber_fixtures::proving::Proving;
 
@@ -11,6 +12,15 @@ fn fenced() -> String {
     PROVING.replacen(
         "config_path = \"/app/data\"\n",
         "config_path = \"/app/data\"\nnetwork     = { fenced = true }\n",
+        1,
+    )
+}
+
+/// The proving manifest, its service held inside the stack.
+fn held_inside() -> String {
+    PROVING.replacen(
+        "config_path = \"/app/data\"\n",
+        "config_path = \"/app/data\"\nnetwork     = { internal = true }\n",
         1,
     )
 }
@@ -56,6 +66,40 @@ async fn an_install_asks_the_engines_host_its_addresses_and_writes_the_fence_bes
             .is_ok_and(|text| text.contains("komga-fence")
                 && text.contains("network_mode: service:komga-fence")),
         "{written:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_install_holding_its_service_inside_the_stack_hands_the_fence_the_networks_it_brings() {
+    let name = "held-inside-installed";
+    let program = Proving::commanded(
+        vec![(
+            crate::app::project::FENCE_PROBED,
+            Proving::exited(0, crate::fence::HOLDS),
+        )],
+        Proving::exited(0, "203.0.113.7\n"),
+    );
+    let ctx = machine(name, &program);
+    let held = stack_of(&ctx).join(crate::fence::NETWORKS_HELD);
+    assert!(!held.exists());
+
+    let outcome = installing(&ctx, &source(name, &held_inside())).await;
+
+    assert_eq!(counted(outcome), Some(1));
+    let networks = std::fs::read_to_string(&held).unwrap_or_default();
+    let own = crate::fence::answered(&networks)
+        .into_iter()
+        .find(|(declared, _)| declared.contains("komga-fence"))
+        .map(|(_, answered)| crate::fence::networks([&answered]));
+    let written = std::fs::read_to_string(stack_of(&ctx).join(crate::project::FILE));
+    assert!(
+        own.as_deref()
+            .is_some_and(|own| written.as_deref().is_ok_and(|text| {
+                text.contains("network_mode: service:komga-fence")
+                    && text.contains(crate::fence::NETWORKS)
+                    && text.contains(own)
+            })),
+        "{own:?} {networks} {written:?}"
     );
 }
 

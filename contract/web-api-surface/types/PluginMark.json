@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "proofs": {
+      "type": [
+        "array|null[ref:PluginMarkedProof]"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "stands": {
+      "type": [
+        "ref:PluginMarkStands"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

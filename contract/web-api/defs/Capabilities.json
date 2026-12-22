@@ -20,6 +20,13 @@
         "string",
         "null"
       ]
+    },
+    "stalled": {
+      "description": "Each of a household member's own acts not working right now because a service it\nneeds carries a mark, told in the household's words; absent to every other\ncredential, and while no mark stalls an act this member may do.",
+      "type": "array",
+      "items": {
+        "$ref": "StalledAct.json"
+      }
     }
   },
   "required": [

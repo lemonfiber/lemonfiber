@@ -174,6 +174,13 @@ pub struct StatusReport {
     /// Beside the services, as what was filtered is: one that is not there is listed
     /// here and nowhere else, because it is waiting rather than failing to start.
     pub waiting: Vec<crate::model::Waiting>,
+    /// Each mark a proof owed a service that did not hold left on it, those left running
+    /// first: whether the service was stopped again or left running and why, with each
+    /// such proof and what it came to.
+    ///
+    /// Beside the services, as what waits is, because a service stopped again may have no
+    /// container to be listed by.
+    pub marked: Vec<crate::plugin::Mark>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

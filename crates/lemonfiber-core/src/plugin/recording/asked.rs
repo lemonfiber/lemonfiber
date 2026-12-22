@@ -266,6 +266,7 @@ async fn recorded(
             step: format!("writing {fixture}"),
             why,
             log: Vec::new(),
+            asked: Vec::new(),
         })?;
     }
     let (answered, cases) = match service.fronting {

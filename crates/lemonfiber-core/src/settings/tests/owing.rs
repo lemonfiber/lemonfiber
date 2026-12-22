@@ -12,7 +12,7 @@ use crate::model::Unstopped;
 use crate::plugin::{Register, Verdict};
 use crate::stack::compose::Action;
 
-const SECRET: &str = "answering:private-key";
+pub(super) const SECRET: &str = "answering:private-key";
 
 const PLUGIN: &str = r#"
 schema_version = 1
@@ -58,12 +58,12 @@ expect  = { status = 200 }
 
 /// A machine with the answering plugin installed, its one service held back for its key and
 /// its proof owed, asked over HTTP answered with `status`.
-fn owing(name: &str, status: u16) -> Machine {
+pub(super) fn owing(name: &str, status: u16) -> Machine {
     let mut machine = holding(&format!("owing-{name}"), running(&["answering"]), PLUGIN);
     let record = machine.env.with_file_name(crate::config::paths::PLUGINS);
     let mut register =
         crate::app::plugins::read(&machine.ctx).unwrap_or_else(|_| Register::empty());
-    register.owing("answering", |owed| *owed = vec!["answers".to_owned()]);
+    register.changing("answering", |one| one.owed = vec!["answers".to_owned()]);
     assert!(std::fs::write(
         &record,
         serde_json::to_string(&register).unwrap_or_default()
@@ -254,7 +254,7 @@ async fn changing_what_a_service_owed_a_proof_reads_starts_it_and_asks_that_proo
 }
 
 /// [`owing`], over a runner whose stop answers `stop` and every other call succeeds.
-fn unstoppable(name: &str, stop: Result<Output, Failure>) -> (Machine, Arc<Keyed>) {
+pub(super) fn unstoppable(name: &str, stop: Result<Output, Failure>) -> (Machine, Arc<Keyed>) {
     let mut machine = owing(name, 503);
     let runner = Keyed::answering(
         vec![("stop", stop)],

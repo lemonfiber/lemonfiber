@@ -87,11 +87,12 @@ fn adapting(
     root: &Path,
     adapter: Fronting<'_>,
 ) -> Result<Throwaway, Faulted> {
-    let apart = Throwaway::of(
-        Some(Starting {
+    let apart = Throwaway::recording(
+        Starting {
             root,
             service: &adapter.placed.service,
-        }),
+        },
+        &adapter.service.recorded_replacements,
         recorder.random,
     )
     .map_err(refused("adapter's starting files"))?;
@@ -121,6 +122,7 @@ fn rehearsing(
                     root,
                     service: &sibling.service,
                 },
+                &declared.recorded_replacements,
                 recorder.random,
                 copy,
             )
@@ -156,11 +158,12 @@ impl<'a> Prepared<'a> {
         let stood = stand_ins
             .settings(upstream, recorder.random)
             .map_err(refused(STAND_INS))?;
-        let copy = Throwaway::of(
-            Some(Starting {
+        let copy = Throwaway::recording(
+            Starting {
                 root,
                 service: &upstream.service,
-            }),
+            },
+            &manifested.recorded_replacements,
             recorder.random,
         )
         .map_err(refused("starting files"))?;

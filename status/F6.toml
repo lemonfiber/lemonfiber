@@ -5,7 +5,7 @@ requirement = [
   { id = "F6-R1", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/stating.rs", "crates/lemonfiber-plugin/src/refusing/reaching.rs"] },
   { id = "F6-R2", state = "done", evidence = ["crates/lemonfiber-core/src/rollback.rs", "crates/lemonfiber-core/src/plugin/placing.rs", "crates/lemonfiber-core/src/app/plugins.rs"] },
   { id = "F6-R3", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/judging.rs", "crates/lemonfiber-core/src/app/putting_back.rs"] },
-  { id = "F6-R4", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/verified.rs", "crates/lemonfiber-core/src/app/engine/diagnosis.rs"] },
+  { id = "F6-R4", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/verified.rs", "crates/lemonfiber-core/src/app/engine/diagnosis.rs", "crates/lemonfiber-core/src/plugin/verified/tests.rs::a_caveat_about_the_fence_beside_its_own_service_is_reported_and_keeps_the_install"] },
   { id = "F6-R5", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/verified.rs", "crates/lemonfiber-core/src/app/engine/diagnosis.rs"] },
   { id = "F6-R6", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/verified.rs", "crates/lemonfiber-core/src/app/engine/diagnosis.rs"] },
   { id = "F6-R7", state = "done", evidence = ["crates/lemonfiber-core/src/plugin/owning.rs", "crates/lemonfiber-core/src/journal.rs", "crates/lemonfiber-core/src/rollback.rs"] },

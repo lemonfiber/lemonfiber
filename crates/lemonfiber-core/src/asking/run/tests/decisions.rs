@@ -252,6 +252,42 @@ async fn a_choice_about_one_person_refuses_on_any_of_its_three_calls() {
     }
 }
 
+/// A request service that cannot be signed into refuses with why: none to ask, or what
+/// it answered instead of taking lemonfiber's key.
+#[tokio::test]
+async fn a_request_service_that_cannot_be_signed_into_says_why() {
+    let chosen = Chosen {
+        member: None,
+        policy: Some(Policy::Trusted),
+        quota: None,
+    };
+
+    let absent = allowing(&crate::test_support::a_context().build(), &chosen)
+        .await
+        .err();
+    let refused = allowing(&refusing("nokey", vec![intake("answers")]), &chosen)
+        .await
+        .err();
+
+    assert_eq!(
+        absent.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::quota::UNREACHABLE)
+    );
+    assert_eq!(
+        absent.and_then(|problem| problem.detail).as_deref(),
+        Some(crate::household::run::NO_REQUEST_SERVICE),
+        "a stack with no request service did not say there was none"
+    );
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::quota::UNREACHABLE)
+    );
+    assert!(
+        refused.and_then(|problem| problem.cause).is_some(),
+        "a refused key dropped what the service answered"
+    );
+}
+
 /// A name with no media server behind it is refused rather than searched.
 ///
 /// Who is in the household is that server's fact, so where there is none there is
@@ -267,11 +303,16 @@ async fn a_name_with_no_media_server_behind_it_is_refused() {
     let Ok(manifest) = household.stack.manifest() else {
         unreachable!("the shipped stack does not read");
     };
-    let refused = found(&household, &manifest, "alex").await;
+    let refused = found(&household, &manifest, "alex").await.err();
 
     assert_eq!(
-        refused.err().map(|problem| problem.code),
+        refused.as_ref().map(|problem| problem.code),
         Some(crate::error::codes::quota::UNREACHABLE)
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail).as_deref(),
+        Some(super::super::NO_MEDIA_SERVER),
+        "a stack with no media server did not say there was none"
     );
 }
 

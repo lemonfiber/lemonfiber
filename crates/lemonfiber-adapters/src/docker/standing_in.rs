@@ -3,7 +3,7 @@
 //! sharing its port by the name it is asked by where it names them, and refusing
 //! everything else.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::pin::Pin;
@@ -19,7 +19,7 @@ use tokio::sync::Mutex;
 use tokio_rustls::TlsAcceptor;
 
 use lemonfiber_ports::program::Unran;
-use lemonfiber_ports::serving::{Answering, Body, Host, Hosts, Said, StandIn, Tls};
+use lemonfiber_ports::serving::{Answering, Asked, Body, Host, Hosts, Said, StandIn, Tls};
 
 use super::program::refused;
 use super::Daemon;
@@ -50,6 +50,15 @@ const HEARD: &str = "{query:";
 /// The header naming the host a request over plain HTTP asks for.
 const HOST: &str = "host";
 
+/// The header naming what a request takes in answer.
+const ACCEPT: &str = "accept";
+
+/// The most requests a stand-in keeps of what it was asked, the oldest let go first.
+const KEPT: usize = 256;
+
+/// Each request a stand-in was asked, oldest first, as many of the last as [`KEPT`].
+type Kept = std::sync::Mutex<VecDeque<Asked>>;
+
 /// The value each query parameter held the last time a request to one host carried it.
 type Heard = BTreeMap<String, String>;
 
@@ -60,17 +69,27 @@ type HeardBy = BTreeMap<Option<String>, Heard>;
 /// Each connection a stand-in is asked on, as it is taken.
 type Accepted = Pin<Box<dyn Stream<Item = std::io::Result<TcpStream>> + Send>>;
 
-/// The task answering a stand-in, stopped when it is dropped, and the port it answers on.
+/// The task answering a stand-in, stopped when it is dropped, the port it answers on and
+/// what it was asked.
 struct Answered {
     /// The task.
     task: tokio::task::JoinHandle<()>,
     /// The port.
     port: u16,
+    /// What it was asked.
+    kept: Arc<Kept>,
 }
 
 impl Answering for Answered {
     fn port(&self) -> u16 {
         self.port
+    }
+
+    fn asked(&self) -> Vec<Asked> {
+        self.kept
+            .lock()
+            .map(|kept| kept.iter().cloned().collect())
+            .unwrap_or_default()
     }
 }
 
@@ -102,13 +121,16 @@ pub(super) async fn stood_in(
         let taken = listener.accept().await.map(|(stream, _)| stream);
         Some((taken, listener))
     });
+    let kept = Arc::new(Kept::default());
     Ok(Box::new(Answered {
         task: tokio::spawn(answering(
             Box::pin(accepted),
             Arc::new(stand_in.clone()),
             acceptor,
+            Arc::clone(&kept),
         )),
         port,
+        kept,
     }))
 }
 
@@ -122,24 +144,32 @@ fn accepting(tls: &Tls) -> Result<TlsAcceptor, Unran> {
 }
 
 /// Answer each connection `accepted` yields as `stand_in` says, over TLS where `acceptor`
-/// is given, pausing after one that could not be taken.
-async fn answering(mut accepted: Accepted, stand_in: Arc<StandIn>, acceptor: Option<TlsAcceptor>) {
+/// is given, pausing after one that could not be taken, each request it is asked kept in
+/// `kept`.
+async fn answering(
+    mut accepted: Accepted,
+    stand_in: Arc<StandIn>,
+    acceptor: Option<TlsAcceptor>,
+    kept: Arc<Kept>,
+) {
     let heard = Arc::new(Mutex::new(HeardBy::new()));
     while let Some(taken) = accepted.next().await {
         match taken {
             Ok(stream) => {
                 let stand_in = Arc::clone(&stand_in);
                 let heard = Arc::clone(&heard);
+                let kept = Arc::clone(&kept);
                 let acceptor = acceptor.clone();
                 tokio::spawn(async move {
+                    let hearing = (&*heard, &*kept);
                     match acceptor {
                         Some(acceptor) => {
                             if let Ok(stream) = acceptor.accept(stream).await {
                                 let opened = stream.get_ref().1.server_name().map(str::to_owned);
-                                answered(stream, &stand_in, |_| opened, &heard).await;
+                                answered(stream, &stand_in, |_| opened, hearing).await;
                             }
                         }
-                        None => answered(stream, &stand_in, std::convert::identity, &heard).await,
+                        None => answered(stream, &stand_in, std::convert::identity, hearing).await,
                     }
                 });
             }
@@ -179,17 +209,19 @@ async fn gateway(docker: &Docker) -> Result<IpAddr, Unran> {
 /// `stand_in` it asks for says, closing after: the host `naming` makes of the request's
 /// `Host` header, which over TLS is the name the connection was opened for. What cannot be
 /// read is answered as far as it was read, a question for a host the stand-in does not
-/// answer is closed unanswered, and a connection that cannot be written to is left.
+/// answer is closed unanswered, and a connection that cannot be written to is left. Each
+/// request is kept in what `hearing` keeps, with what it was answered.
 async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     stand_in: &StandIn,
     naming: impl FnOnce(Option<String>) -> Option<String>,
-    heard: &Mutex<HeardBy>,
+    (heard, kept): (&Mutex<HeardBy>, &Kept),
 ) {
     let mut reading = BufReader::new((&mut stream).take(MOST));
     let mut first = Vec::new();
     let mut header = Vec::new();
     let mut named = None;
+    let mut accept = None;
     let _ = reading.read_until(b'\n', &mut first).await;
     while reading
         .read_until(b'\n', &mut header)
@@ -198,18 +230,34 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
         && !header.trim_ascii().is_empty()
     {
         named = named.or_else(|| host_of(&header));
+        accept = accept.or_else(|| valued(&header, ACCEPT));
         header.clear();
     }
     let name = naming(named);
-    let Some(host) = stand_in.answering(name.as_deref()) else {
-        let _ = stream.shutdown().await;
-        return;
-    };
     let first = String::from_utf8_lossy(&first);
     let mut asked = first.split(' ');
     let method = asked.next().unwrap_or_default();
     let target = asked.next().unwrap_or_default();
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let hearing = |status| Asked {
+        host: name.clone(),
+        method: method.to_owned(),
+        path: path.to_owned(),
+        query: query.to_owned(),
+        accept: accept.clone(),
+        status,
+    };
+    let Some(host) = stand_in.answering(name.as_deref()) else {
+        keep(kept, hearing(None));
+        let _ = stream.shutdown().await;
+        return;
+    };
+    keep(
+        kept,
+        hearing(Some(
+            answer(host, method, path, query).map_or(UNANSWERED, |said| said.status),
+        )),
+    );
     let by = match &stand_in.hosts {
         Hosts::Any(_) => None,
         Hosts::Named(_) => name.map(|name| name.to_ascii_lowercase()),
@@ -224,15 +272,31 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
     let _ = stream.shutdown().await;
 }
 
+/// `asked` kept in `kept`, the oldest let go where it already holds [`KEPT`].
+fn keep(kept: &Kept, asked: Asked) {
+    let mut kept = kept
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if kept.len() >= KEPT {
+        kept.pop_front();
+    }
+    kept.push_back(asked);
+}
+
+/// What a request's header line `line` holds, trimmed, where it is the header `named`.
+fn valued(line: &[u8], named: &str) -> Option<String> {
+    let line = String::from_utf8_lossy(line);
+    let (name, value) = line.split_once(':')?;
+    name.trim()
+        .eq_ignore_ascii_case(named)
+        .then(|| value.trim().to_owned())
+}
+
 /// The host a request's header line `line` asks for, without its port, where it is the
 /// `Host` header.
 fn host_of(line: &[u8]) -> Option<String> {
-    let line = String::from_utf8_lossy(line);
-    let (name, value) = line.split_once(':')?;
-    if !name.trim().eq_ignore_ascii_case(HOST) {
-        return None;
-    }
-    let value = value.trim();
+    let value = valued(line, HOST)?;
+    let value = value.as_str();
     let host = value
         .rsplit_once(':')
         .filter(|(_, port)| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()))

@@ -82,7 +82,8 @@ impl Rehearsable for Arc<Streaming> {
     }
 }
 
-/// What `polled` answers through dispatch, said as `event`, where it answers at all.
+/// What `polled` answers through dispatch, said as `event`, where it answers at all: as a
+/// key is answered with it where every listener may hear that event.
 pub(crate) async fn read(
     ctx: &Ctx,
     polled: Polled,
@@ -91,6 +92,10 @@ pub(crate) async fn read(
     let outcome = dispatch(Command::Surface(Surfacing::Polled(polled)), ctx)
         .await
         .ok()?;
+    let outcome = match event.audience() {
+        Audience::Anyone => outcome.for_a_key(),
+        _ => outcome,
+    };
     wire::Rendered::of(event, &outcome)
 }
 

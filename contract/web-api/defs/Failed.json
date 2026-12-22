@@ -3,6 +3,13 @@
   "description": "A service none of whose recordings was written, and why.",
   "type": "object",
   "properties": {
+    "asked": {
+      "description": "Each request each stand-in it reached was asked, oldest first, scrubbed, with every\ncredential it could carry withheld and nothing a terminal obeys.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "log": {
       "description": "The last lines its container wrote, scrubbed and with nothing a terminal obeys.",
       "type": "array",
@@ -27,6 +34,7 @@
     "service",
     "step",
     "why",
-    "log"
+    "log",
+    "asked"
   ]
 }

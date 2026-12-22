@@ -364,3 +364,56 @@ fn a_part_of_a_check_skipped_whole_before_is_unsettled_rather_than_broken() {
     let verification = against(&ran, &[finding("vpn.tunnel", raised(true))], &[]);
     assert_eq!(named(&verification.broke), vec!["vpn.tunnel"]);
 }
+
+/// A plugin whose tracker is held inside the stack and published on the network, beside
+/// an application that is neither fenced nor held.
+fn tracking() -> crate::plugin::Installed {
+    let mut tracker = crate::test_support::a_placed("trackarr-tracker", &[], Some(6969));
+    tracker.fields.network = Some(lemonfiber_manifest::container::Network {
+        internal: true,
+        ..lemonfiber_manifest::container::Network::default()
+    });
+    crate::test_support::an_installed(
+        "trackarr",
+        vec![
+            crate::test_support::a_placed("trackarr-app", &[], Some(3030)),
+            tracker,
+        ],
+    )
+}
+
+/// The fence written beside a service the plugin brings publishes that service's ports,
+/// so a caveat about where it listens is the plugin's own and keeps the install, as one
+/// about the service itself does; a failure about it still reverses it.
+#[test]
+fn a_caveat_about_the_fence_beside_its_own_service_is_reported_and_keeps_the_install() {
+    let own = super::brought(&tracking());
+    assert_eq!(
+        own,
+        ["trackarr-app", "trackarr-tracker", "trackarr-tracker-fence"]
+    );
+    let own: Vec<&str> = own.iter().map(String::as_str).collect();
+
+    let caveat = against(
+        &[],
+        &[about(
+            "network.bindings",
+            "trackarr-tracker-fence",
+            raised(false),
+        )],
+        &own,
+    );
+    let failing = against(
+        &[],
+        &[about(
+            "network.bindings",
+            "trackarr-tracker-fence",
+            raised(true),
+        )],
+        &own,
+    );
+
+    assert!(caveat.held());
+    assert_eq!(named(&caveat.unsettled), ["network.bindings"]);
+    assert_eq!(named(&failing.broke), ["network.bindings"]);
+}

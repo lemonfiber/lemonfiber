@@ -1,5 +1,5 @@
 //! The certificate authority the request gate answers for plex.tv under, in `fronted` mode,
-//! and the one certificate it signs.
+//! and the one certificate it signs, naming the authority's key.
 //!
 //! The authority is made for the gate alone. It signs one certificate naming only plex.tv
 //! and discover.provider.plex.tv, it may vouch for nothing outside plex.tv, and its key is
@@ -92,6 +92,7 @@ pub fn made() -> Result<Fronted, Unkept> {
     let issuer = Issuer::new(authority, signing);
     let mut leaf = CertificateParams::new(HOSTS.map(str::to_owned).to_vec())?;
     leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    leaf.use_authority_key_identifier_extension = true;
     let key = KeyPair::generate_for(MADE_WITH)?;
     let certificate = leaf.signed_by(&key, &issuer)?;
     Ok(Fronted {

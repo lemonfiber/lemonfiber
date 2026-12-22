@@ -1,26 +1,25 @@
 //! What survives an install, so nothing later has to read the manifest again.
 //!
-//! Not [`crate::self_update::installed`], which answers how this binary arrived on
-//! the machine. This is the record of what installing somebody else's plugin
-//! decided, and it is the only memory of it: the manifest is the author's file and
-//! may be edited, moved or deleted the moment the install is done, and a run that
-//! re-read it would be answering a question about a document rather than about the
-//! machine.
+//! Not [`crate::self_update::installed`], which answers how this binary arrived on the
+//! machine. This is the record of what installing somebody else's plugin decided, and it is
+//! the only memory of it: the manifest is the author's file and may be edited, moved or
+//! deleted the moment the install is done, and a run that re-read it would be answering a
+//! question about a document rather than about the machine.
 //!
-//! **It holds what was decided, never what can be worked out.** The compose profile
-//! is the plugin's id with a word in front of it; the address behind a published port
-//! is the tier rendered by lemonfiber's own rule; the source of the configuration
-//! mount is lemonfiber's own directory named for the service. None of those is here,
-//! because a copy of a derivation is free to disagree with the derivation. What is
-//! here is the set of facts nothing can recover: which image, pinned to which digest,
-//! on which tier, with its own directory mounted where.
+//! **It holds what was decided, never what can be worked out.** The compose profile is the
+//! plugin's id with a word in front of it; the address behind a published port is the tier
+//! rendered by lemonfiber's own rule; the source of the configuration mount is lemonfiber's
+//! own directory named for the service. None of those is here, because a copy of a
+//! derivation is free to disagree with the derivation. What is here is the set of facts
+//! nothing can recover: which image, pinned to which digest, on which tier, with its own
+//! directory mounted where.
 //!
-//! **Two defaults are resolved on the way in, and one is not.** Where a manifest
-//! names no configuration directory the published fallback is written down, because
-//! the record says where the directory *is* and a fallback that later moved would
-//! make the record disagree with the container. The same goes for the label a service
-//! answers on. Which dashboard group a tier belongs to is the stack's answer rather
-//! than the format's, so nothing declared is kept as nothing declared.
+//! **Two defaults are resolved on the way in, and one is not.** Where a manifest names no
+//! configuration directory the published fallback is written down, because the record says
+//! where the directory *is* and a fallback that later moved would make the record disagree
+//! with the container. The same goes for the label a service answers on. Which dashboard
+//! group a tier belongs to is the stack's answer rather than the format's, so nothing
+//! declared is kept as nothing declared.
 
 use std::collections::BTreeMap;
 
@@ -30,6 +29,7 @@ use serde::{Deserialize, Serialize};
 
 mod answering;
 mod asking;
+mod marked;
 mod owing;
 mod proved;
 mod publishing;
@@ -40,6 +40,7 @@ pub use answering::answering;
 use asking::asks;
 pub(crate) use asking::implied;
 pub use asking::Asking;
+pub use marked::{marks, stalled, undetailed, Mark, MarkedProof, Stands};
 pub use proved::{RequestProof, RunProof};
 pub use reached::Reached;
 pub use spelling::spelled_alike;
@@ -319,11 +320,13 @@ pub struct Installed {
     /// Every proof it declares that asks one of its services a question.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub request_proofs: Vec<RequestProof>,
-    /// Each of its proofs, by its id, asked of a service held back until the operator gives
-    /// what it needs when it was installed or updated: asked by the act that gives the last
-    /// of that and starts it, and owed until one asks it and it holds.
+    /// Each of its proofs, by its id, asked of a service an install or an update held back:
+    /// owed until an act that starts that service asks it and it holds.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owed: Vec<String>,
+    /// Each mark a proof owed one of its services that did not hold left on that service.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marked: Vec<Mark>,
     /// What the plugin declared about itself: where it is published, whether it was
     /// reviewed, what it claims, what it may change, where it may reach and what it
     /// will hold.
@@ -388,15 +391,6 @@ pub struct Installed {
 }
 
 impl Installed {
-    /// The ids of the services it brings.
-    #[must_use]
-    pub fn service_ids(&self) -> Vec<&str> {
-        self.services
-            .iter()
-            .map(|placed| placed.service.as_str())
-            .collect()
-    }
-
     /// The service of this plugin `speaker` answers its contracts for: the one it
     /// `fronts`, or itself where it fronts none.
     #[must_use]
@@ -459,6 +453,7 @@ impl Installed {
             run_proofs: proved::run_proofs(manifest),
             request_proofs: proved::request_proofs(manifest),
             owed: Vec::new(),
+            marked: Vec::new(),
             declared: super::declared::Declaration::of(manifest),
             recipes: super::recipes::declared(manifest),
             from: String::new(),
