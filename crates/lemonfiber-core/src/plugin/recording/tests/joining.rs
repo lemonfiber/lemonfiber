@@ -206,3 +206,43 @@ async fn a_sibling_whose_starting_files_will_not_be_copied_fails_its_service_bef
     );
     assert!(serving.asked().is_empty());
 }
+
+#[tokio::test]
+async fn a_joined_sibling_is_started_over_the_file_that_replaces_its_starting_file() {
+    let at = source(
+        "joining-replaced",
+        &joining().replace(
+            "args        = [\"redis-server\", \"/config/redis.conf\"]\n",
+            "args        = [\"redis-server\", \"/config/redis.conf\"]\n\
+             recorded_replacements = { \"redis.conf\" = \"recording/redis.conf\" }\n",
+        ),
+    );
+    seeded(&at);
+    let _ = std::fs::create_dir_all(at.join("recording"));
+    let _ = std::fs::write(
+        at.join("recording/redis.conf"),
+        "save \"\"\nrequirepass {{secret:redis-password}}\n",
+    );
+    let serving = sonarr();
+
+    let read = recorded(&at, &serving).await;
+
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.refusals.is_empty() && read.failed.is_empty()),
+        "{read:?}"
+    );
+    let password = serving
+        .asked()
+        .last()
+        .map(|asking| variable(&asking.env, "REDIS_PASSWORD"))
+        .unwrap_or_default();
+    assert!(!password.is_empty());
+    let laid: Vec<String> = serving
+        .mounted()
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/redis.conf"))
+        .map(|(_, bytes)| String::from_utf8_lossy(&bytes).into_owned())
+        .collect();
+    assert_eq!(laid, vec![format!("save \"\"\nrequirepass {password}\n")]);
+}

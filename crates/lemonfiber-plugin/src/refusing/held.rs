@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::bundled;
 
 /// Where a part's copy keeps its services' configuration.
-const CONFIGURED: &str = "config/";
+pub(super) const CONFIGURED: &str = "config/";
 
 /// The kind of file the proxy's configuration is written in.
 const CONFIGURATION: &str = ".json";
