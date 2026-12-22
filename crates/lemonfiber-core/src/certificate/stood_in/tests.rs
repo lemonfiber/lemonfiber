@@ -70,3 +70,16 @@ fn a_host_standing_beneath_a_suffix_is_named_as_written_and_the_authority_held_t
     named.sort();
     assert_eq!(named, ["*.hash.plex.direct", "plex.tv"]);
 }
+
+#[test]
+fn the_certificate_names_the_key_of_the_authority_that_signed_it() {
+    let Ok(made) = made(&["www.openlibrary.org", "plex.tv"]) else {
+        unreachable!("the stand-in's certificate is made");
+    };
+    let authority = der(&made.authority, CERTIFIED).unwrap_or_default();
+    let named = super::super::tests::authority_key_named(&made.tls.certificate);
+    let own = super::super::tests::own_key_named(&authority);
+
+    assert!(named.is_some(), "the certificate names no authority key");
+    assert_eq!(named, own);
+}

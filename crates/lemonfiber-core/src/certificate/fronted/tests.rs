@@ -6,6 +6,7 @@ use std::process::Command;
 use lemonfiber_adapters::Disk;
 use lemonfiber_fixtures::scratch::Scratch;
 
+use super::super::{der, CERTIFIED};
 use super::{kept, kept_or_made, made, withdrawn, written, Beneath, AUTHORITY, CERTIFICATE, KEY};
 
 /// The gate's and the request service's configuration directories beneath `scratch`.
@@ -197,4 +198,18 @@ fn an_authority_that_cannot_be_made_is_said_to_be_unmade() {
         super::Unkept::from(rcgen::Error::RingUnspecified),
         super::Unkept::Unmade(why) if why.starts_with("a certificate could not be made: ")
     ));
+}
+
+#[test]
+fn the_certificate_names_the_key_of_the_authority_that_signed_it() {
+    let Ok(made) = made() else {
+        unreachable!("the gate's certificate is made");
+    };
+    let certificate = der(&made.certificate, CERTIFIED).unwrap_or_default();
+    let authority = der(&made.authority, CERTIFIED).unwrap_or_default();
+    let named = super::super::tests::authority_key_named(&certificate);
+    let own = super::super::tests::own_key_named(&authority);
+
+    assert!(named.is_some(), "the certificate names no authority key");
+    assert_eq!(named, own);
 }
