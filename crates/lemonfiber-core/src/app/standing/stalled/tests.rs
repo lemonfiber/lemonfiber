@@ -9,7 +9,7 @@ fn filling(provides: &[&str], marked: bool) -> crate::plugin::Installed {
         one.mark(vec![Mark {
             service: "filler".to_owned(),
             stands: Stands::Stopped,
-            proofs: Vec::new(),
+            proofs: Some(Vec::new()),
         }]);
     }
     one
