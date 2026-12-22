@@ -41,6 +41,12 @@ pub(crate) fn said(read: &Recorded) -> Lines {
                 lines.put(format!("    {line}"));
             }
         }
+        if !failed.asked.is_empty() {
+            lines.put("  What its stand-ins were asked, oldest first:");
+            for line in &failed.asked {
+                lines.put(format!("    {line}"));
+            }
+        }
     }
     lines.spaced(if read.holds && read.recordings.is_empty() {
         "It names no recording, so there is nothing to take."

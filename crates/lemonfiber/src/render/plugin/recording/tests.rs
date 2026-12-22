@@ -108,6 +108,9 @@ fn a_service_that_failed_is_said_with_its_step_why_and_the_last_lines_it_wrote()
             step: "health".to_owned(),
             why: "it exited 3 before its health passed".to_owned(),
             log: vec!["starting".to_owned(), "crashed".to_owned()],
+            asked: vec![
+                "GET https://servers.plex.tv/api/v2/release_channels, Accept application/xml, answered 404".to_owned(),
+            ],
         }],
         ..read(Vec::new(), false)
     };
@@ -115,6 +118,7 @@ fn a_service_that_failed_is_said_with_its_step_why_and_the_last_lines_it_wrote()
     for words in [
         "sonarr failed at health: it exited 3 before its health passed. None of its recordings was written.",
         "  The last 2 lines it wrote:\n    starting\n    crashed",
+        "  What its stand-ins were asked, oldest first:\n    GET https://servers.plex.tv/api/v2/release_channels, Accept application/xml, answered 404",
     ] {
         assert!(said.contains(words), "{words}: {said}");
     }
@@ -128,6 +132,7 @@ fn a_service_that_failed_before_it_wrote_anything_is_said_without_lines() {
             step: "container".to_owned(),
             why: "no engine".to_owned(),
             log: Vec::new(),
+            asked: Vec::new(),
         }],
         ..read(Vec::new(), false)
     };
@@ -137,4 +142,5 @@ fn a_service_that_failed_before_it_wrote_anything_is_said_without_lines() {
         "{said}"
     );
     assert!(!said.contains("lines it wrote"), "{said}");
+    assert!(!said.contains("stand-ins were asked"), "{said}");
 }

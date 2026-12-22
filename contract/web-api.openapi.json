@@ -6824,6 +6824,13 @@
       "Failed": {
         "description": "A service none of whose recordings was written, and why.",
         "properties": {
+          "asked": {
+            "description": "Each request each stand-in it reached was asked, oldest first, scrubbed, with every\ncredential it could carry withheld and nothing a terminal obeys.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "log": {
             "description": "The last lines its container wrote, scrubbed and with nothing a terminal obeys.",
             "items": {
@@ -6848,7 +6855,8 @@
           "service",
           "step",
           "why",
-          "log"
+          "log",
+          "asked"
         ],
         "type": "object"
       },

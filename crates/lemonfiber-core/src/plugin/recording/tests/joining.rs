@@ -184,6 +184,7 @@ async fn a_sibling_that_exits_before_its_health_passes_fails_its_service_with_it
             step: "joined sibling".to_owned(),
             why: "sonarr-redis: it exited 1 before its health passed".to_owned(),
             log: vec!["redis refused <redacted>".to_owned()],
+            asked: Vec::new(),
         }]
     );
     assert_eq!(serving.asked().len(), 1);
