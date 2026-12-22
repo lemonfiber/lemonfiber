@@ -17,6 +17,7 @@ mod member;
 pub mod serving;
 mod site;
 pub mod solving;
+pub mod sourcing;
 mod substitute;
 
 pub use self::substitute::Substitution;
@@ -637,6 +638,29 @@ fn indexer(core: &Core) -> Option<(String, u16)> {
     Some((key?, port?))
 }
 
+/// `asked`'s release served by `site` and the core's trace of it reaching a grab, each
+/// waited for.
+///
+/// # Panics
+///
+/// Where either does not come within [`GRAB_WITHIN`].
+fn grabbed(core: &Core, site: &Site, asked: &Asked) {
+    assert!(
+        waited(GRAB_WITHIN, || site.grabbed()),
+        "the site never served {}",
+        asked.release
+    );
+    assert!(
+        waited(GRAB_WITHIN, || {
+            strings_under(&core.run(&["trace", asked.traced], "").said, "furthest")
+                .iter()
+                .any(|stage| GRABBED.contains(&stage.as_str()))
+        }),
+        "no trace of {} reached a grab",
+        asked.traced
+    );
+}
+
 /// The newest change the run made, undone.
 ///
 /// # Panics
@@ -715,21 +739,7 @@ fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[S
     step(&core.run(&["seed"], ""), "seed after the indexer");
 
     member_asked(core, asked);
-
-    assert!(
-        waited(GRAB_WITHIN, || site.grabbed()),
-        "the site never served the release's {:?}",
-        downloads.carried
-    );
-    assert!(
-        waited(GRAB_WITHIN, || {
-            strings_under(&core.run(&["trace", asked.traced], "").said, "furthest")
-                .iter()
-                .any(|stage| GRABBED.contains(&stage.as_str()))
-        }),
-        "no trace of {} reached a grab",
-        asked.traced
-    );
+    grabbed(core, &site, asked);
     for substitution in substitutions.iter().filter(|one| one.downloads()) {
         let client = providing(&substitution.plugin, &substitution.capability);
         assert!(client.is_some(), "{substitution:?}");
