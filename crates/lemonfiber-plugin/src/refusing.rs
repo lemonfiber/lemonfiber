@@ -226,7 +226,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         egress::declared(manifest, service, found);
         rehearsing::rehearsed(manifest, service, found);
         joining::joined(manifest, service, found);
-        replacing::replaced(service, found);
+        replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);
     }
 }

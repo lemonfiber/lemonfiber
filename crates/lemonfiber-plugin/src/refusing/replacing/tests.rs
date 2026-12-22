@@ -83,3 +83,83 @@ fn a_service_replacing_the_stack_service_takes_only_the_name_the_proxy_routes_to
         "got: {other:?}"
     );
 }
+
+/// The id of every plugin the bundle this build carries offers, in the order it pins them.
+fn offered() -> Vec<&'static str> {
+    lemonfiber_bundled::PINNED
+        .iter()
+        .filter(|pinned| pinned.stage == Some(lemonfiber_bundled::Stage::Offered))
+        .map(|pinned| pinned.first_party.plugin)
+        .collect()
+}
+
+/// The fixture as the plugin `plugin`, with its service taken over as `id` and `added`
+/// after its id.
+fn as_plugin(plugin: &str, id: &str, added: &str) -> Vec<String> {
+    said(&taken_over(id, 25600, added).replacen(
+        "[plugin]\nid          = \"komga\"",
+        &format!("[plugin]\nid          = \"{plugin}\""),
+        1,
+    ))
+}
+
+#[test]
+fn the_bundle_offers_at_least_two_plugins_these_tests_can_name() {
+    assert!(offered().len() >= 2, "{:?}", offered());
+    assert!(INSTALLABLE.contains("[plugin]\nid          = \"komga\""));
+}
+
+#[test]
+fn a_service_of_an_offered_plugin_may_replace_the_plugins_own_id() {
+    for plugin in offered() {
+        let replacing = format!("replaces    = \"{plugin}\"");
+        let said = as_plugin(plugin, plugin, &replacing);
+        assert!(
+            !names(&said, &[&format!("service {plugin}.replaces")]),
+            "{plugin}: {said:?}"
+        );
+        let elsewhere = as_plugin("komga", plugin, &replacing);
+        assert!(
+            names(&elsewhere, &[&format!("service {plugin}.replaces")]),
+            "{plugin}: {elsewhere:?}"
+        );
+    }
+}
+
+#[test]
+fn a_service_naming_an_offered_plugin_it_is_not_part_of_is_refused() {
+    let Some(&plugin) = offered().first() else {
+        return;
+    };
+    let said = standing_in(plugin, 25600, &format!("replaces    = \"{plugin}\""));
+    assert!(
+        names(
+            &said,
+            &[&format!("service {plugin}.replaces"), "does not declare"]
+        ),
+        "got: {said:?}"
+    );
+}
+
+#[test]
+fn a_service_of_an_offered_plugin_naming_another_offered_plugin_is_refused() {
+    let named = offered();
+    let (Some(&plugin), Some(&other)) = (named.first(), named.get(1)) else {
+        return;
+    };
+    let said = as_plugin(plugin, plugin, &format!("replaces    = \"{other}\""));
+    assert!(
+        names(
+            &said,
+            &[&format!("service {plugin}.replaces"), other, "its own"]
+        ),
+        "got: {said:?}"
+    );
+    assert!(
+        names(
+            &said,
+            &[&format!("service {plugin}.replaces"), "does not declare"]
+        ),
+        "got: {said:?}"
+    );
+}
