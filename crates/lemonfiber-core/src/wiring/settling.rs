@@ -16,7 +16,9 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::{Manifest, Wiring};
 
-use crate::filling::{fills, Claimant, Filling, Shown, ASKED_BY_THE_CORE_ALONE};
+use crate::filling::{
+    fills, Claimant, Filling, Shown, ASKED_BY_THE_CORE_ALONE, ASKED_OF_EACH_BY_THE_CORE,
+};
 use crate::origin::Origin;
 use crate::plugin::first_party::FirstParty;
 use crate::plugin::{Asking, Installed, Placed};
@@ -326,11 +328,12 @@ pub(crate) fn asked_by_the_core(wired: &Wired) -> bool {
             if ASKED_BY_THE_CORE_ALONE.contains(&capability.as_str()))
 }
 
-/// A link of the stack's asking for `capability`, narrowed by nothing.
+/// A link of the stack's asking for `capability`, narrowed by nothing, of every filler at
+/// once where the core asks that of each.
 fn stack_ask(capability: &str) -> Asking {
     Asking {
         capability: capability.to_owned(),
-        each: false,
+        each: ASKED_OF_EACH_BY_THE_CORE.contains(&capability),
         native: None,
         files: None,
         media_types: Vec::new(),

@@ -8,7 +8,7 @@ fn a_plugin_services_ask_nothing_fills_for_a_capability_awaiting_its_declarer_jo
     let mut asker = a_placed("prowlarr", &[], None);
     asker.asks = vec![crate::plugin::Asking {
         native: None,
-        capability: "indexer.source".to_owned(),
+        capability: "status.watch".to_owned(),
         each: true,
         files: None,
         media_types: Vec::new(),
@@ -20,7 +20,7 @@ fn a_plugin_services_ask_nothing_fills_for_a_capability_awaiting_its_declarer_jo
             .topology
             .networks
             .keys()
-            .any(|name| name.contains("indexer.source")),
+            .any(|name| name.contains("status.watch")),
         "{:?}",
         asking.topology.networks.keys()
     );

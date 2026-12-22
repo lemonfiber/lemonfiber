@@ -22,9 +22,9 @@
 /// preset, points the subtitle finder at them, unpacks what a download client finished,
 /// guards the household's streams, opens the request service, hands an invitation's
 /// refusal to the service that declines it, carries a member's ask for music or books to
-/// the curator that files it, and holds the outside watcher to the monitors the stack owes
-/// it.
-pub const ASKED_BY_THE_CORE_ALONE: [&str; 9] = [
+/// the curator that files it, holds the outside watcher to the monitors the stack owes it,
+/// and hands every indexer source to the indexer search.
+pub const ASKED_BY_THE_CORE_ALONE: [&str; 10] = [
     lemonfiber_contract::capabilities::quality::sync::CAPABILITY,
     lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY,
     lemonfiber_contract::capabilities::archive::extract::CAPABILITY,
@@ -34,7 +34,13 @@ pub const ASKED_BY_THE_CORE_ALONE: [&str; 9] = [
     lemonfiber_contract::capabilities::music::curate::CAPABILITY,
     lemonfiber_contract::capabilities::books::curate::CAPABILITY,
     lemonfiber_contract::capabilities::status::watch::CAPABILITY,
+    lemonfiber_contract::capabilities::indexer::source::CAPABILITY,
 ];
+
+/// Those of them the core asks of every filler at once rather than of one: it hands each
+/// indexer source to the indexer search.
+pub const ASKED_OF_EACH_BY_THE_CORE: [&str; 1] =
+    [lemonfiber_contract::capabilities::indexer::source::CAPABILITY];
 
 /// How far a claim has been shown.
 ///
