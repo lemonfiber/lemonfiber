@@ -31,7 +31,9 @@ async fn verified(
     would: &Installed,
 ) -> crate::plugin::Verification {
     let after = verifying::again(ctx, standing).await;
-    crate::plugin::against(before, &after, &would.service_ids())
+    let own = crate::plugin::brought(would);
+    let own: Vec<&str> = own.iter().map(String::as_str).collect();
+    crate::plugin::against(before, &after, &own)
 }
 
 /// Each of `would`'s services held back until the operator gives what it needs, beside
