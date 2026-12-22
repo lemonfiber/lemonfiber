@@ -18,6 +18,7 @@ use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
 use super::discovering::{dropped, Discovering};
 use super::reached::{Reached, REACHED};
+use super::scrubbed::Scrub;
 use super::served::{until, Awaited};
 use super::Recorder;
 
@@ -306,6 +307,16 @@ impl<'a> Fences<'a> {
             self.serving.removed(fence).await;
         }
         self.serving.network_removed(&self.network).await;
+    }
+
+    /// Each request each stand-in of the run was asked, oldest first, with `scrub` taken
+    /// out of it and nothing a terminal obeys.
+    pub(super) fn asked(&self, scrub: &Scrub) -> Vec<String> {
+        self.reached
+            .asked()
+            .iter()
+            .map(|line| crate::text::plain(&scrub.text(line)))
+            .collect()
     }
 
     /// `done`, where no fence of the run has refused anything or stopped; and otherwise

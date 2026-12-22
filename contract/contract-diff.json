@@ -157,6 +157,7 @@
       "DeviceKeyBacking",
       "DeviceKeyListing",
       "Disposition",
+      "Failed",
       "GrantReport",
       "GuardQuestion",
       "Indexer",

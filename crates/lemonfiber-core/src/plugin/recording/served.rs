@@ -57,6 +57,7 @@ pub(super) async fn answers(
             step: step.to_owned(),
             why: crate::text::plain(&why),
             log: Vec::new(),
+            asked: Vec::new(),
         }
     };
     let copy = Throwaway::recording(
@@ -144,6 +145,7 @@ async fn fenced(
             step: step.to_owned(),
             why: crate::text::plain(&why),
             log: Vec::new(),
+            asked: Vec::new(),
         })?;
     let (served, up) = match joined::started_after(recorder, &fences, siblings, serve, seeded).await
     {
@@ -155,6 +157,7 @@ async fn fenced(
                 step: unstarted.step.to_owned(),
                 why: unstarted.why,
                 log: unstarted.log,
+                asked: Vec::new(),
             });
         }
     };
@@ -181,6 +184,7 @@ async fn fenced(
                 step: scrub.text(&step),
                 why: crate::text::plain(&scrub.text(&why)),
                 log: scrub.text(&log).lines().map(crate::text::plain).collect(),
+                asked: fences.asked(&scrub),
             })
         }
     };

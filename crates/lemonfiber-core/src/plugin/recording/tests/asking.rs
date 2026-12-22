@@ -416,6 +416,7 @@ async fn a_service_that_fails_anywhere_writes_none_of_its_recordings_and_is_remo
                 "starting".to_owned(),
                 "[31mcrashed in <redacted>".to_owned(),
             ],
+            asked: Vec::new(),
         }]
     );
     assert!(read.recordings.iter().all(|one| matches!(&one.took,

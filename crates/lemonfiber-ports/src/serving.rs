@@ -216,10 +216,45 @@ impl Said {
     }
 }
 
+/// One request a stand-in was asked, as it heard it, and what it answered.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Asked {
+    /// The host it was asked for, by the name a connection over TLS was opened for or the
+    /// `Host` header of one in the clear, where it named one.
+    pub host: Option<String>,
+    /// The method it was asked with.
+    pub method: String,
+    /// The path it was asked at, without its query.
+    pub path: String,
+    /// Its query as it was written, empty where it had none.
+    pub query: String,
+    /// What its `Accept` header held, where it carried one.
+    pub accept: Option<String>,
+    /// The status it was answered with, or none where it asked for a host the stand-in
+    /// does not answer and was closed unanswered.
+    pub status: Option<u16>,
+}
+
+impl std::fmt::Debug for Asked {
+    /// Everything but its query, whose values a credential can be among.
+    fn fmt(&self, into: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        into.debug_struct("Asked")
+            .field("host", &self.host)
+            .field("method", &self.method)
+            .field("path", &self.path)
+            .field("accept", &self.accept)
+            .field("status", &self.status)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A stand-in answering, which stops answering when it is dropped.
 pub trait Answering: Send + Sync {
     /// The port it answers on.
     fn port(&self) -> u16;
+
+    /// Each request it was asked, oldest first, as many of the last as it keeps.
+    fn asked(&self) -> Vec<Asked>;
 }
 
 /// A directory on the engine's machine, mounted at a path inside the container.
