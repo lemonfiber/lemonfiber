@@ -369,10 +369,16 @@ fn withheld_query(text: &str, query: Option<&str>) -> String {
 /// The attributes after the first `;` of a `Set-Cookie` are not read. They govern
 /// sharing and lifetime, and this store is already stricter than any of them would
 /// ask for — it shares with nothing and lives no longer than the process.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct PerOrigin {
     /// The cookies each origin set, by name, so a later value replaces an earlier one.
     held: Mutex<BTreeMap<String, BTreeMap<String, String>>>,
+}
+
+impl std::fmt::Debug for PerOrigin {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("PerOrigin").finish_non_exhaustive()
+    }
 }
 
 impl reqwest::cookie::CookieStore for PerOrigin {

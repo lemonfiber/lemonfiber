@@ -475,7 +475,7 @@ fn the_words_about_this_machine_become_commands() {
         recipe: "rescan".to_owned(),
         offer: Some("1a2b3c4d".to_owned()),
         approved: vec!["token@metadata.example.org".to_owned()],
-        inputs: vec!["code=1234".to_owned()],
+        inputs: vec![lemonfiber::cli::Given("code=1234".to_owned())],
     });
     let expected = plugins::Asked::Run {
         plugin: "komga".to_owned(),
@@ -520,7 +520,10 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
         offer: None,
         approved: Vec::new(),
         declined: Vec::new(),
-        inputs: inputs.iter().map(|one| (*one).to_owned()).collect(),
+        inputs: inputs
+            .iter()
+            .map(|one| lemonfiber::cli::Given((*one).to_owned()))
+            .collect(),
     };
     let carried = match door(install(&["claim=a=b", " code =x"])) {
         Some(Command::Plugins(plugins::Asked::Install { consent, .. })) => {
@@ -546,7 +549,7 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
         offer: None,
         approved: Vec::new(),
         declined: Vec::new(),
-        inputs: vec!["s3cret".to_owned()],
+        inputs: vec![lemonfiber::cli::Given("s3cret".to_owned())],
     };
     assert!(matches!(
         super::super::plugin(update),

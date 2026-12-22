@@ -5,7 +5,8 @@
 //! manifest into types, refuses one it cannot read, and holds the published sets a
 //! manifest names things from. Deciding what to *do* with a plugin belongs to
 //! `lemonfiber-core`, which is what lets both be tested with no Docker, no terminal
-//! and no configuration.
+//! and no configuration. The one thing it runs is [`conformance`]: the judge, over
+//! the recordings a plugin's source holds, for that plugin's own tests.
 //!
 //! The three artefacts this crate is the source of are generated from these types
 //! rather than written beside them — the schema from [`Manifest`], the capability
@@ -14,6 +15,7 @@
 
 pub mod addressing;
 pub mod claiming;
+pub mod conformance;
 mod conforming;
 mod declining;
 mod error;

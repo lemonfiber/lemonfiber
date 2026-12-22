@@ -889,7 +889,8 @@
           },
           "token": {
             "description": "The secret this session is carried by, sent in the header the per-run token is.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "until": {
             "$ref": "#/components/schemas/Instant",
@@ -4722,7 +4723,7 @@
         "type": "object"
       },
       "CredentialGrantState": {
-        "description": "Whether a credential of another service crosses to a third-party plugin.",
+        "description": "Whether a credential crosses to a third-party plugin.",
         "oneOf": [
           {
             "const": "granted",
@@ -4731,16 +4732,16 @@
           },
           {
             "const": "waiting",
-            "description": "An ask or a secret of the plugin would carry it, and no grant lets it cross: it was\ndeclined, or the service whose credential it is came to be reached after the\nplugin's install or replaced the one its grant was given for.",
+            "description": "An ask or a secret of the plugin would carry it, or a service of the plugin fills the\ncapability an operator's credential is handed for, and no grant lets it cross: it\nwas declined, never asked, or the service whose credential it is came to be reached\nafter the plugin's install or replaced the one its grant was given for.",
             "type": "string"
           }
         ]
       },
       "CredentialGranted": {
-        "description": "A credential of another service granted to a third-party plugin, named by the setting it\nis held under and never by its value.",
+        "description": "A credential granted to a third-party plugin, another service's or the operator's own,\nnamed by the setting it is held under and never by its value.",
         "properties": {
           "asks": {
-            "description": "The plugin's service whose ask a connection carries it for; absent on a grant a\nsecret asks.",
+            "description": "The plugin's service whose ask a connection carries it for, or which fills the\ncapability an operator's credential is handed for; absent on a grant a secret asks.",
             "type": [
               "string",
               "null"
@@ -4766,8 +4767,15 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
           },
           "plugin": {
             "description": "The plugin it is granted to.",
@@ -4781,7 +4789,7 @@
         "required": [
           "plugin",
           "credential",
-          "of",
+          "owner",
           "for",
           "state"
         ],
@@ -7613,6 +7621,21 @@
         ],
         "type": "object"
       },
+      "GrantOwner": {
+        "description": "Whose credential a grant carries, as every surface reads it.",
+        "oneOf": [
+          {
+            "const": "service",
+            "description": "Another service's, which `of` names.",
+            "type": "string"
+          },
+          {
+            "const": "operator",
+            "description": "The operator's own, with no `of`.",
+            "type": "string"
+          }
+        ]
+      },
       "GrantReport": {
         "description": "A grant to play on a member's own account, the token the device plays with, and how\nlong it lasts.",
         "properties": {
@@ -7637,7 +7660,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -9024,7 +9048,8 @@
         "properties": {
           "key": {
             "description": "The API key it authenticates with.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "url": {
             "description": "The indexer's API base URL.",
@@ -9321,7 +9346,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "hours": {
             "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
@@ -9333,7 +9359,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "linked": {
             "$ref": "#/components/schemas/Linked",
@@ -9631,7 +9658,8 @@
           },
           "link": {
             "description": "The key link: `lemonfiber://key` with the address, the certificate fingerprint,\nthe stack, when the claim lapses and the claim. Shown once, and drawn as a code.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "name": {
             "description": "The name it was minted under.",
@@ -11722,7 +11750,8 @@
           },
           "secret": {
             "$ref": "#/components/schemas/Secret",
-            "description": "The secret, sent in `X-Lemonfiber-Token`. It is not shown again."
+            "description": "The secret, sent in `X-Lemonfiber-Token`. It is not shown again.",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -14229,7 +14258,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "unlocated": {
             "anyOf": [
@@ -14992,10 +15022,10 @@
       },
       "PluginGrant": {
         "additionalProperties": false,
-        "description": "A credential of another service the operator granted a third-party plugin, named by\nthe setting it is held under and never by its value.",
+        "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
         "properties": {
           "asks": {
-            "description": "The plugin's service whose ask a connection carries the credential for; absent on\na grant a secret asks.",
+            "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
             "type": [
               "string",
               "null"
@@ -15021,13 +15051,20 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "default": "service",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written."
           }
         },
         "required": [
           "credential",
-          "of",
           "for"
         ],
         "type": "object"
@@ -15040,7 +15077,7 @@
             "type": "string"
           },
           "asks": {
-            "description": "The plugin's service whose ask a connection would carry it for; absent on a grant\na secret asks.",
+            "description": "The plugin's service whose ask a connection would carry it for, or which would fill\nthe capability an operator's credential is handed for; absent on a grant a secret\nasks.",
             "type": [
               "string",
               "null"
@@ -15055,13 +15092,20 @@
             "type": "string"
           },
           "of": {
-            "description": "The service whose credential it is.",
-            "type": "string"
+            "description": "The service whose credential it is; absent on the operator's own.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "$ref": "#/components/schemas/GrantOwner",
+            "description": "Whose credential it is: a service's, which `of` names, or the operator's own."
           }
         },
         "required": [
           "credential",
-          "of",
+          "owner",
           "for",
           "approval"
         ],
@@ -17519,7 +17563,8 @@
           },
           "pass": {
             "description": "The account password.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "port": {
             "description": "The port it answers NNTP on.",
@@ -22561,7 +22606,8 @@
             },
             "default": {},
             "description": "Each of its secrets given, by the name the secret store holds it under, with its\nvalue.",
-            "type": "object"
+            "type": "object",
+            "x-lemonfiber-secret": true
           },
           "settings": {
             "additionalProperties": {
@@ -22895,7 +22941,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "lapses_at": {
             "$ref": "#/components/schemas/Instant",
@@ -22903,7 +22950,8 @@
           },
           "waiting": {
             "description": "The handle that finishes signing in by the code.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -25991,7 +26039,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "fingerprint": {
             "description": "SHA-256 over the certificate the door presents, lower-case hex, which a client\npins.",
@@ -26029,7 +26078,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "unlocated": {
             "anyOf": [
@@ -28961,7 +29011,8 @@
           },
           "password": {
             "description": "The operator's password, given again.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "public_key": {
             "default": null,
@@ -28989,7 +29040,8 @@
           },
           "password": {
             "description": "The operator's password, given again.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -29058,7 +29110,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "purpose": {
             "description": "What it is for: `home-assistant`, `mcp` or `other`.",
@@ -29091,7 +29144,8 @@
         "properties": {
           "claim": {
             "description": "The claim the key link carried.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -29160,7 +29214,8 @@
         "properties": {
           "auth": {
             "description": "The phone's `WebPush` secret, in base64url.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           },
           "endpoint": {
             "description": "The `https` address the phone's `UnifiedPush` distributor gave.",
@@ -29206,7 +29261,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           },
           "name": {
             "default": null,
@@ -29218,7 +29274,8 @@
           },
           "password": {
             "description": "What was typed: at a claim, the password they chose.",
-            "type": "string"
+            "type": "string",
+            "x-lemonfiber-secret": true
           }
         },
         "required": [
@@ -29237,7 +29294,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-lemonfiber-secret": true
           }
         },
         "title": "SignInByCode",
@@ -36012,7 +36070,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -36126,7 +36185,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   },
                   "wait": {
                     "default": false,
@@ -36420,7 +36480,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -37805,7 +37866,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"
@@ -37968,7 +38030,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -38181,7 +38244,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -38276,7 +38340,8 @@
                     "items": {
                       "type": "string"
                     },
-                    "type": "array"
+                    "type": "array",
+                    "x-lemonfiber-secret": true
                   },
                   "offer": {
                     "default": null,
@@ -39328,7 +39393,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "x-lemonfiber-secret": true
                   }
                 },
                 "type": "object"

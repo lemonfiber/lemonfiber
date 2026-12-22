@@ -344,12 +344,21 @@ pub struct Settings {
 }
 
 /// An indexer credential as configuration holds it: where it is, and the key.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Indexer {
     /// The indexer's API base URL.
     pub url: String,
     /// The API key it authenticates with.
     pub key: String,
+}
+
+impl std::fmt::Debug for Indexer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Indexer")
+            .field("url", &self.url)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Settings {

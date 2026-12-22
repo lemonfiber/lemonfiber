@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "owner.claim/v1/openapi.json",
-      "sha256": "e722d2218ad59e97600a54fbd5c67b777e3ad8048d50d0b7407d1d104d3919dc"
+      "sha256": "7393a8301a345a268b843fb6af8e7e12ee476ba5f9cc3ae78e2d8df61c1b5c17"
     },
     {
       "path": "owner.claim/v1/operations/owner.json",
@@ -18,12 +18,16 @@
       "sha256": "cd3640ff2f16cfde2894506e4a3158d75b0257f5d638026a52b001586c811f3d"
     },
     {
+      "path": "owner.claim/v1/operations/opt_out.json",
+      "sha256": "ad05cab9b7a1a40285b1d59dbc8be11a5659896d90b61c30596e7e67c640f2db"
+    },
+    {
       "path": "owner.claim/v1/holds.json",
       "sha256": "041375aefba9f3998b3bd39ec6e5e74811e0fd6e9aabdb854526047423a46a3e"
     },
     {
       "path": "owner.claim/v1/conformance.json",
-      "sha256": "9dd11ccceb30f308fb87d9e0dbad9e8c74008db72f206fb3f4175eec83c364bd"
+      "sha256": "a7f9321b3c0bf5c193dad53256b5234ecd5561f5327e05f3399766303902ddc3"
     }
   ],
   "major": 1

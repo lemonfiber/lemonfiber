@@ -52,11 +52,12 @@ pub(super) async fn seed_provider(
                 ));
                 continue;
             }
-            Reached::Withheld(plugin) => {
+            Reached::Withheld(withheld) => {
                 wirings.push(Wiring::settled(
                     connection,
-                    State::Refused {
-                        reason: providing::withheld(&one.name, plugin),
+                    State::NotGranted {
+                        credential: withheld.setting.to_owned(),
+                        cure: withheld.cure(),
                     },
                 ));
                 continue;
@@ -97,7 +98,8 @@ pub(super) async fn provided(
     let set = last_set(baseline, asked.id);
     let tag = providing::tag(ctx, login, !ctx.dry_run);
     let kept = baseline.expected(asked.id, LOGIN);
-    let tagged = matches!((kept, &tag), (Some(kept), Some(now)) if providing::matches(kept, now));
+    let tagged =
+        matches!((kept, &tag), (Some(kept), Some(now)) if crate::ports::digest::same(kept, now));
     let state = match &holds {
         Some(at) if providing::same(at, login) && tagged => State::AlreadyWired,
         Some(at) if drifted(at, login, set.as_ref()) => State::Drifted,

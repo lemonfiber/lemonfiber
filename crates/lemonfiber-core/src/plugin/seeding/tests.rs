@@ -289,6 +289,42 @@ fn the_bcrypt_form_is_a_salted_cost_ten_hash_of_the_value_that_verifies() {
     );
 }
 
+/// A value bcrypt would not hash whole is refused rather than cut short, whether the file
+/// is written or one line of it replaced, and the refusal never quotes the value.
+#[test]
+fn a_value_bcrypt_would_cut_short_is_refused_and_one_byte_less_is_hashed() {
+    let longest = "a".repeat(71);
+    let too_long = "b".repeat(72);
+    let salt = || Chance::exactly(Some(vec![3_u8; 16]));
+    let template = b"auth-users: [\"lemonfiber:{{secret:api-key|bcrypt}}:admin\"]\n";
+    let current = b"auth-users: [\"lemonfiber:old:admin\"]\n";
+
+    let whole = super::written(
+        b"{{secret:api-key|bcrypt}}",
+        &|_| Some(longest.clone()),
+        &salt(),
+    )
+    .ok()
+    .and_then(|bytes| String::from_utf8(bytes).ok())
+    .unwrap_or_default();
+    assert!(bcrypt::verify(&longest, &whole).unwrap_or(false));
+
+    let refused = [
+        super::written(
+            b"{{secret:api-key|bcrypt}}",
+            &|_| Some(too_long.clone()),
+            &salt(),
+        )
+        .err(),
+        super::replaced(template, current, "api-key", &too_long, &salt()).err(),
+    ];
+    for refusal in refused {
+        let said = refusal.unwrap_or_default();
+        assert!(said.contains("secret api-key in the bcrypt form") && said.contains("72 bytes"));
+        assert!(!said.contains(&too_long));
+    }
+}
+
 #[test]
 fn a_replaced_bcrypt_hash_is_made_afresh_and_none_without_random_bytes() {
     let crypting = |random: &Chance| {

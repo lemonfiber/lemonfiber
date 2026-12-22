@@ -59,11 +59,12 @@ pub(super) async fn answers(
             log: Vec::new(),
         }
     };
-    let copy = Throwaway::of(
-        Some(Starting {
+    let copy = Throwaway::recording(
+        Starting {
             root,
             service: &placed.service,
-        }),
+        },
+        &service.declared.recorded_replacements,
         recorder.random,
     )
     .map_err(failing("starting files"))?;
@@ -136,7 +137,7 @@ async fn fenced(
         .chain([serve])
         .map(|one| one.alias.as_str())
         .collect();
-    let fences = Fences::readied(recorder, &names, &[], service.stood)
+    let fences = Fences::readied(recorder, &names, &[], (service.stood, service.discovered))
         .await
         .map_err(|(step, why)| Failed {
             service: placed.service.clone(),

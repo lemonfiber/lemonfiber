@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use lemonfiber_platform::fs;
+use lemonfiber_plugin::standing_in::beneath;
 
 /// Whether a directory is there, reached from a root through no link.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,7 +155,7 @@ pub(super) struct Refusals {
 pub(super) const STARTING: Refusals = Refusals { unkind, unread };
 
 /// A walk to a file a service is started over in its recordings alone.
-pub(super) const RECORDED: Refusals = Refusals {
+const RECORDED: Refusals = Refusals {
     unkind: |named| format!("{named} is a link or a device, and no recorded file may be either"),
     unread: |at, why| {
         format!(
@@ -209,6 +210,31 @@ pub(super) fn read(
             (refusals.unread)(at, &why)
         }
     })
+}
+
+/// The bytes of `file` beneath the plugin's source at `root`, to be laid at `path` beneath a
+/// service's configuration directory, read to at most one byte past `most`; refused where
+/// either is not a path beneath where it starts, or where the file is not there, is reached
+/// through a link or is not a plain file.
+pub(crate) fn sourced(root: &Path, file: &str, path: &str, most: u64) -> Result<Vec<u8>, String> {
+    if !beneath(path) || !beneath(file) {
+        return Err(format!(
+            "{file} laid at {path} is not a file beneath the plugin's source laid at a \
+             path beneath the configuration directory"
+        ));
+    }
+    let at = root.join(file);
+    let absent = format!("{file} is not there, so nothing is laid at {path}");
+    if linkless(root, at.parent().unwrap_or(root), &RECORDED)? == Reached::Absent {
+        return Err(absent);
+    }
+    match std::fs::symlink_metadata(&at) {
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Err(absent),
+        Err(why) => return Err((RECORDED.unread)(&at, &why)),
+        Ok(kind) if !kind.is_file() => return Err((RECORDED.unkind)(file)),
+        Ok(_) => {}
+    }
+    read(&at, root, file, most, &RECORDED)
 }
 
 /// `at`, opened for reading, refusing a link at its name and refusing to wait where the

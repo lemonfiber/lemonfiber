@@ -9,6 +9,7 @@ use lemonfiber_plugin::vocabulary::Credential;
 use lemonfiber_plugin::{Manifest, Request};
 use tokio::time::Instant;
 
+use super::discovering::Discovering;
 use super::fronted::{self, Fronting};
 use super::joined::{self, Sibling};
 use super::scrubbed::Scrub;
@@ -110,7 +111,7 @@ pub(super) async fn taken(
     manifest: &Manifest,
     root: &Path,
     recorder: Recorder<'_>,
-    stood: &[Stood],
+    (stood, discovered): (&[Stood], &[Discovering]),
 ) -> (Vec<Taken>, Vec<Failed>) {
     let items = items(manifest);
     let placements = Installed::of(manifest).services;
@@ -158,6 +159,7 @@ pub(super) async fn taken(
             built: recorder.taking.built_for(&manifest.plugin.id, placed),
             siblings: &siblings,
             stood,
+            discovered,
         };
         let took = match recorded(root, recorder, ask, &mine).await {
             Ok((written, cases)) => {
@@ -236,6 +238,8 @@ pub(super) struct Service<'a> {
     pub(super) siblings: &'a [Sibling<'a>],
     /// Each stand-in the plugin's services name for a host outside the stack.
     pub(super) stood: &'a [Stood],
+    /// Each of the plugin's services declaring discovery, which the fence holding it drops.
+    pub(super) discovered: &'a [Discovering],
 }
 
 /// One service's request recordings and the conformance cases of the adapter fronting

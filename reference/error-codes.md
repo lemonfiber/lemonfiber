@@ -150,6 +150,7 @@ that it is a fault of the stack.
 | `CONFIG-9` | `OVERLAY_RETIRED` | warning | 1 | 500 | 0.18.0 | Raised where a path is still recorded under the retired overlay setting, which is no longer read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONFIG-10` | `COMPOSE_RETIRED` | warning | 1 | 500 | 0.18.0 | Raised where the project directory still holds a Compose file of the stack's own that lemonfiber no longer reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CONFIG-11` | `PART_UNCLAIMED` | warning | 1 | 500 | 0.18.0 | Raised where a part that belongs to whoever claims it first is held by nobody, is held by somebody other than lemonfiber, or could not be asked who holds it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CONFIG-12` | `ACCOUNT_SHARING` | warning | 1 | 500 | 0.20.0 | Raised where the outside account a part is claimed through still shares data the outside service collects that lemonfiber asked it to opt out of. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `CRED` — credentials a service refuses
 
@@ -476,6 +477,7 @@ that it is a fault of the stack.
 | `PLUGIN-54` | `UNSIGNED_AS_NAMED` | error | 1 | 400 | 0.19.2 | Raised when an image a plugin pins carries a signature that verifies against none of the keys named for that image. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-55` | `NAMED_KEY_UNREADABLE` | error | 1 | 400 | 0.19.2 | Raised when a key named for a plugin's images is not one lemonfiber reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 

@@ -43,16 +43,6 @@ pub(super) fn owing(proof: &Proving, held: &[String]) -> bool {
     proof.of.as_ref().is_some_and(|of| held.contains(of))
 }
 
-/// The ids of `installed`'s services but each of `held`.
-pub(super) fn unheld_services(installed: &Installed, held: &[String]) -> Vec<String> {
-    installed
-        .services
-        .iter()
-        .map(|placed| placed.service.clone())
-        .filter(|service| !held.contains(service))
-        .collect()
-}
-
 /// `installed` with each of its services but those of `held`.
 pub(super) fn unheld(installed: &Installed, held: &[String]) -> Installed {
     Installed {

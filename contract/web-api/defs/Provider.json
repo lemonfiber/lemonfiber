@@ -9,7 +9,8 @@
     },
     "pass": {
       "description": "The account password.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     },
     "port": {
       "description": "The port it answers NNTP on.",

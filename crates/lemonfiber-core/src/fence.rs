@@ -31,6 +31,10 @@ pub const NAMES: &str = "LEMONFIBER_FENCE_NAMES";
 /// new connection through to from.
 pub const PASSES: &str = "LEMONFIBER_FENCE_PASSES";
 
+/// The variable a fence reporting its refusals reads the link-local discovery its service
+/// sends from, which it drops unreported.
+pub const DISCOVERY: &str = "LEMONFIBER_FENCE_DISCOVERY";
+
 /// The variable asking a fence holding its service inside the stack to report each
 /// question and connection it refuses.
 pub const REPORTED: &str = "LEMONFIBER_FENCE_REPORTED";

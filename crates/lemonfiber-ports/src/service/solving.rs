@@ -7,9 +7,7 @@ use async_trait::async_trait;
 use super::{Failure, Protocol};
 
 /// A cookie a site set while a page was fetched.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Cookie {
     /// Its name.
@@ -18,6 +16,16 @@ pub struct Cookie {
     pub value: String,
     /// The domain it is sent to.
     pub domain: String,
+}
+
+impl std::fmt::Debug for Cookie {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Cookie")
+            .field("name", &self.name)
+            .field("domain", &self.domain)
+            .finish_non_exhaustive()
+    }
 }
 
 /// A page fetched past its challenge.

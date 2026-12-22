@@ -13,6 +13,7 @@
 mod addressed;
 mod alike;
 mod asked;
+mod discovering;
 mod fenced;
 mod fronted;
 mod joined;
@@ -183,6 +184,7 @@ pub struct Recorded {
 pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unreadable> {
     let (root, manifest) = sourced(path)?;
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    refusals.extend(super::seeding::recorded::refused(&manifest, &root));
     let stood = crate::plugin::standing_in::stood(&manifest, &root, recorder.confined)
         .unwrap_or_else(|unread| {
             refusals.extend(unread);
@@ -196,7 +198,9 @@ pub async fn record(path: &Path, recorder: Recorder<'_>) -> Result<Recorded, Unr
         for running in ran::runs(&manifest) {
             recordings.push(ran::taken(&manifest, running, &root, recorder).await);
         }
-        let (asked, unfailed) = asked::taken(&manifest, &root, recorder, &stood).await;
+        let discovered = discovering::discovered(&manifest);
+        let (asked, unfailed) =
+            asked::taken(&manifest, &root, recorder, (&stood, &discovered)).await;
         recordings.extend(asked);
         failed = unfailed;
         if failed.is_empty() {

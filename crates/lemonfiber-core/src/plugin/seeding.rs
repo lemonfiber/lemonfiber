@@ -22,6 +22,8 @@ use super::placing::{configuration, Lands, Write};
 use super::program::{shipped as held, Starting};
 use super::stating::placeholding;
 
+pub(crate) mod recorded;
+
 /// How many random bytes a minted secret is made of, each written as two of its
 /// [`MINTED_HEX`] hexadecimal digits.
 pub(crate) const MINTED_BYTES: usize = MINTED_HEX / 2;
@@ -385,11 +387,23 @@ fn hashed(value: &str, random: &dyn Random) -> Option<String> {
 
 /// `value` as a service reading a bcrypt hash reads it: cost [`BCRYPT_COST`] over a fresh
 /// salt, written `$2b$10$…`.
-fn bcrypt_hashed(value: &str, random: &dyn Random) -> Option<String> {
-    let salt: [u8; BCRYPT_SALT_BYTES] = random.bytes(BCRYPT_SALT_BYTES)?.try_into().ok()?;
-    bcrypt::hash_with_salt(value, BCRYPT_COST, salt)
-        .ok()
+///
+/// # Errors
+///
+/// Where the machine supplies no random bytes for the salt, or `value` is 72 bytes or
+/// more, which bcrypt does not hash whole: anything beginning with its first 72 bytes
+/// would match. The service checks what it is sent against the hash, so the value
+/// cannot be shortened or hashed first here.
+fn bcrypt_hashed(value: &str, random: &dyn Random, named: &str) -> Result<String, String> {
+    let salt: [u8; BCRYPT_SALT_BYTES] = random
+        .bytes(BCRYPT_SALT_BYTES)
+        .and_then(|bytes| bytes.try_into().ok())
+        .ok_or_else(|| UNMINTED.to_owned())?;
+    bcrypt::non_truncating_hash_with_salt(value, BCRYPT_COST, salt)
         .map(|parts| parts.format_for_version(bcrypt::Version::TwoB))
+        .map_err(|_| {
+            format!("{named} holds a value of 72 bytes or more, which bcrypt does not hash whole")
+        })
 }
 
 /// `bytes` with each secret they name written as `value` holds it, in the form named.
@@ -413,7 +427,7 @@ pub(crate) fn written(
         match placeholder.form {
             Form::Plain => Ok(held),
             Form::Pbkdf2 => hashed(&held, random).ok_or_else(|| UNMINTED.to_owned()),
-            Form::Bcrypt => bcrypt_hashed(&held, random).ok_or_else(|| UNMINTED.to_owned()),
+            Form::Bcrypt => bcrypt_hashed(&held, random, &placeholder.named()),
         }
     })
     .map(String::into_bytes)
@@ -466,7 +480,7 @@ pub(crate) fn replaced(
         let written = match placeholder.form {
             Form::Plain => value.to_owned(),
             Form::Pbkdf2 => hashed(value, random).ok_or_else(|| UNMINTED.to_owned())?,
-            Form::Bcrypt => bcrypt_hashed(value, random).ok_or_else(|| UNMINTED.to_owned())?,
+            Form::Bcrypt => bcrypt_hashed(value, random, &placeholder.named())?,
         };
         now = anchored(&now, before, after, &written).ok_or_else(|| {
             format!("the line holding {secret} is not where the service keeps it now")

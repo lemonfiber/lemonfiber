@@ -254,8 +254,9 @@ pub struct Service {
     /// case as recorded rather than reaching the host, and still requires its recording.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub outside: std::collections::BTreeMap<String, String>,
-    /// Each host outside the stack it reaches, a DNS name, to the JSON file beneath the
-    /// plugin's source standing in for it while `plugin record` takes its recordings.
+    /// Each host outside the stack it reaches, a DNS name or `*.` before one for every name
+    /// one label beneath it, to the JSON file beneath the plugin's source standing in for it
+    /// while `plugin record` takes its recordings.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub stand_ins: std::collections::BTreeMap<String, String>,
     /// The absolute path in the container of the certificate bundle its image trusts, where
@@ -267,10 +268,19 @@ pub struct Service {
     /// service it fronts.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub stand_in_env: std::collections::BTreeMap<String, String>,
+    /// The link-local discovery it sends that no setting of its image stops, which the fence
+    /// `plugin record` holds it inside drops: `udp`, each `<address>:<port>` it sends UDP
+    /// datagrams to, and `igmp`, each address it sends IGMP to.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub discovery: std::collections::BTreeMap<String, Vec<String>>,
     /// Each path beneath its configuration directory to the file beneath the plugin's
     /// source that `plugin record` writes there before the service first starts.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub recorded_files: std::collections::BTreeMap<String, String>,
+    /// Each starting file it ships, by its path beneath its configuration directory, to the
+    /// file beneath the plugin's source that `plugin record` starts it over in its place.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub recorded_replacements: std::collections::BTreeMap<String, String>,
     /// Each field of the `upstream.json` lemonfiber writes for this adapter, to the secret
     /// it holds.
     #[serde(default)]

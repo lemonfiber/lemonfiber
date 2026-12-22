@@ -115,6 +115,23 @@ async fn a_client_nothing_here_can_open_is_named_as_not_reached() {
 }
 
 #[tokio::test]
+async fn a_client_waiting_for_its_setup_is_asked_nothing_and_named_nowhere() {
+    let transport = a_client(Answered::Stopped);
+    let ctx = a_stack("waiting", transport.clone());
+    crate::test_support::usenet::waiting(&ctx);
+    let paused = pausing(&ctx, Pausing::Pause, None).await;
+    let clients = paused.map(|paused| paused.clients).unwrap_or_default();
+    assert!(transport.asked_for(torrent::operation("stop")));
+    assert!(!transport.asked_for(crate::test_support::usenet::operation("stop")));
+    assert!(
+        clients
+            .iter()
+            .all(|client| client.client != crate::test_support::usenet::ADAPTER),
+        "{clients:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_client_that_will_not_answer_is_named_in_its_own_words() {
     let ctx = a_stack("silent", Fake::silent());
     let paused = pausing(&ctx, Pausing::Pause, None).await;

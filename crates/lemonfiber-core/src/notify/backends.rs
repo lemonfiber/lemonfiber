@@ -118,7 +118,7 @@ pub(crate) struct Secrets {
 }
 
 /// What one back-end is reached with.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Held {
     /// What it is posted with: an ntfy access token, a gotify application token.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +126,12 @@ pub(crate) struct Held {
     /// What its history is read with, where that is another: a gotify client token.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reader: Option<String>,
+}
+
+impl std::fmt::Debug for Held {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("Held").finish_non_exhaustive()
+    }
 }
 
 /// Where the back-ends are kept, where anywhere is configured.
@@ -209,3 +215,6 @@ pub(crate) fn hold(path: &Path, id: &str, held: Option<&Held>) -> Result<(), Fai
         Ok(())
     })
 }
+
+#[cfg(test)]
+mod tests;

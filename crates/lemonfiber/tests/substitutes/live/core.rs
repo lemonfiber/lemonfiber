@@ -34,7 +34,7 @@ const APPROVALS: &str = "approvals";
 /// The key an install's reading lists each privileged shape it would take under.
 const TAKING: &str = "taking";
 
-/// The key an install's reading lists each credential it would carry on a grant under.
+/// The key an install's reading lists each credential it would grant the plugin under.
 const GRANTING: &str = "granting";
 
 /// One lemonfiber, kept beneath a directory of its own.
@@ -335,7 +335,7 @@ fn installs_in(said: &serde_json::Value) -> Vec<String> {
 }
 
 /// Every approval the installs a reading `said` offers list, and each shape an install's
-/// reading would take and each credential it would carry on a grant names, once each.
+/// reading would take and each credential it would grant name, once each.
 fn asked_in(said: &serde_json::Value) -> Vec<String> {
     let offered = offered_in(said)
         .into_iter()
@@ -421,21 +421,26 @@ fn every_approval_an_offered_install_lists_is_approved_once() {
 }
 
 #[test]
+fn every_credential_an_install_would_grant_is_approved_once() {
+    let reading = serde_json::json!({"kind": "install", "data": {"install": {"granting": [
+        {"credential": "radarr:upstream-key", "of": "radarr", "for": "library.curate", "asks": "ombi", "approval": "radarr:upstream-key@ombi"},
+        {"credential": "sonarr:upstream-key", "of": "sonarr", "for": "library.curate", "asks": "ombi", "approval": "sonarr:upstream-key@ombi"}
+    ], "taking": [{"service": "ombi", "shape": "render", "approval": "render@ombi"}]}}});
+    assert_eq!(
+        asked_in(&reading),
+        [
+            "radarr:upstream-key@ombi",
+            "render@ombi",
+            "sonarr:upstream-key@ombi"
+        ]
+    );
+}
+
+#[test]
 fn every_shape_an_install_would_take_is_approved_once() {
     let reading = serde_json::json!({"kind": "install", "data": {"install": {"taking": [
         {"service": "emby", "shape": "render", "approval": "render@emby"},
         {"service": "emby-transcoder", "shape": "render", "approval": "render@emby"}
     ], "would": {"services": [{"shape": "render"}]}}}});
     assert_eq!(asked_in(&reading), ["render@emby"]);
-}
-
-#[test]
-fn every_credential_an_install_would_carry_on_a_grant_is_approved_once() {
-    let reading = serde_json::json!({"kind": "install", "data": {"install": {"granting": [
-        {"credential": "api-key", "of": "sabnzbd", "asks": "lazylibrarian", "for": "download.usenet",
-         "approval": "api-key@lazylibrarian"},
-        {"credential": "api-key", "of": "sabnzbd", "asks": null, "for": "download.usenet",
-         "approval": "api-key@lazylibrarian"}
-    ], "taking": []}}});
-    assert_eq!(asked_in(&reading), ["api-key@lazylibrarian"]);
 }

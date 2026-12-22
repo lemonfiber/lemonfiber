@@ -194,6 +194,68 @@ pub fn sync_directory(_at: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Write `bytes` whole beside `at` and move them into place, owner-only, or leave `at` as
+/// it was.
+///
+/// Never written in place: a file truncated and then refused the rest of its bytes by a
+/// full disk or a stop part-way is gone. So the bytes go to a staging file beside `at`,
+/// are flushed to the disk, and only then renamed over `at`, which the filesystem does in
+/// one step: a reader sees the old file or the new one and never a part of either. The
+/// directory is then flushed, so the rename survives a power cut too; a flush that fails
+/// is not the write's failure, because the file is in place and reads back whole. A write
+/// that fails removes its staging file.
+///
+/// Nothing here goes through a name somebody else could have put something at. Whatever
+/// is at the staging name is unlinked first, which removes a link rather than following
+/// it, and the staging file is then created new, which the kernel refuses through a link
+/// or over anything already there. It is made owner-only through its own handle rather
+/// than by its name. The rename replaces what was at `at` rather than writing through it,
+/// so a link there is replaced rather than followed.
+///
+/// The staging name is the file's own with `.writing` after it, beside it because a
+/// rename is one step only within one filesystem. Whoever can write the directory can
+/// therefore make the write fail, by keeping something at that name that will not be
+/// unlinked; nothing outside the directory is ever followed, emptied or changed.
+///
+/// # Errors
+///
+/// Where the staging file cannot be created, written or flushed, or not moved into place.
+pub fn write_owner_only(at: &Path, bytes: &[u8]) -> io::Result<()> {
+    use std::io::Write as _;
+    let (staging, mut file) = staged(at)?;
+    let moved = file
+        .write_all(bytes)
+        .and_then(|()| set_mode(&file, OWNER_FILE))
+        .and_then(|()| file.sync_all())
+        .and_then(|()| std::fs::rename(&staging, at));
+    if moved.is_err() {
+        let _ = std::fs::remove_file(&staging);
+        return moved;
+    }
+    let parent = at
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let _ = sync_directory(parent);
+    Ok(())
+}
+
+/// The staging file beside `at`: its name cleared of whatever was there, and a file
+/// created new under it.
+fn staged(at: &Path) -> io::Result<(PathBuf, File)> {
+    let mut name = at.file_name().unwrap_or_default().to_os_string();
+    name.push(".writing");
+    let staging = at.with_file_name(name);
+    let _ = std::fs::remove_file(&staging);
+    created(&staging).map(|file| (staging, file))
+}
+
+/// A file made new at `at`, owner-only from the moment it exists where the platform
+/// tracks a file mode.
+fn created(at: &Path) -> io::Result<File> {
+    owner_only(OpenOptions::new().write(true).create_new(true)).open(at)
+}
+
 /// When the file `meta` reads last changed, in nanoseconds since the epoch: its change
 /// time, which moves on a write and on a change of mode or owner alike.
 #[cfg(unix)]

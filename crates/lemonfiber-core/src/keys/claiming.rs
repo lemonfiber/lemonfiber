@@ -100,6 +100,7 @@ pub struct Claimed {
     pub purpose: Purpose,
     /// The key link: `lemonfiber://key` with the address, the certificate fingerprint,
     /// the stack, when the claim lapses and the claim. Shown once, and drawn as a code.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub link: String,
     /// When the claim stops collecting the key.
     pub lapses: Instant,

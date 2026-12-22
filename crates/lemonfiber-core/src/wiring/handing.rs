@@ -31,12 +31,22 @@ impl Fillers {
     #[must_use]
     pub fn hands(&self, owner: &Filler, recipient: &Filler) -> bool {
         crosses(owner.holder(), recipient.holder())
-            || self.credential(owner).is_some_and(|credential| {
-                recipient
-                    .granted
-                    .iter()
-                    .any(|(setting, of)| *setting == credential && *of == owner.id)
-            })
+            || self
+                .credential(owner)
+                .is_some_and(|credential| granted(recipient, &credential, owner))
+    }
+
+    /// Whether `owner` holds a credential under `setting`: the one [`Self::credential`]
+    /// names, or its administrator's password, which a request service signs in through a
+    /// media server with.
+    #[must_use]
+    pub fn holds(&self, owner: &Filler, setting: &str) -> bool {
+        [
+            self.credential(owner),
+            self.setting(owner, crate::config::ADMIN_PASSWORD_SUFFIX),
+        ]
+        .iter()
+        .any(|held| held.as_deref() == Some(setting))
     }
 
     /// The name `owner`'s credential is held under: the secret lemonfiber minted for it,
@@ -48,6 +58,16 @@ impl Fillers {
             .clone()
             .or_else(|| self.setting(owner, crate::config::API_KEY_SUFFIX))
     }
+}
+
+/// Whether the operator granted `recipient`'s plugin `setting` as `owner`'s credential: a
+/// grant given for another service's credential, or another setting, is not this one.
+#[must_use]
+pub fn granted(recipient: &Filler, setting: &str, owner: &Filler) -> bool {
+    recipient
+        .granted
+        .iter()
+        .any(|(held, of)| held == setting && of.service() == Some(owner.id.as_str()))
 }
 
 /// Who holds a credential, as whether it may cross to another is judged.

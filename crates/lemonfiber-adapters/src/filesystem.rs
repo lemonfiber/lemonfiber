@@ -143,32 +143,16 @@ async fn claimed(path: &Path, contents: &str) -> bool {
 
 /// Write the file, making its directory first where it has one.
 ///
-/// Owner-only where the platform tracks a file mode, set as the file is created and
-/// again on one that was there: what lands here is lemonfiber's own record or an export
-/// of the stack's logs, and neither is for another user on the same machine to read.
+/// Owner-only, staged beside the file and moved into place by
+/// [`fs::write_owner_only`]: what lands here is lemonfiber's own record or an export of
+/// the stack's logs, neither is for another user on the same machine to read, and a stop
+/// part-way through leaves the old file or the new one rather than a part of either. On a
+/// thread that may block, because the write is flushed to the disk.
 async fn written(path: &Path, contents: &str) {
     made_room_for(path).await;
-    let _ = private(path, contents).await;
-}
-
-/// Write `contents` to a file readable by its owner alone, where the platform keeps a
-/// mode.
-///
-/// Never through a link at its name, and tightened through the handle rather than by the
-/// name, so a link put there after the open cannot turn the mode change onto another file.
-async fn private(path: &Path, contents: &str) -> std::io::Result<()> {
-    use tokio::io::AsyncWriteExt as _;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    fs::owner_only(&mut options);
-    fs::unfollowed(&mut options);
-    let mut file = tokio::fs::OpenOptions::from(options).open(path).await?;
-    file.write_all(contents.as_bytes()).await?;
-    file.flush().await?;
-    let file = file.into_std().await;
-    tokio::task::spawn_blocking(move || fs::set_mode(&file, fs::OWNER_FILE))
-        .await
-        .map_err(std::io::Error::other)?
+    let (path, contents) = (path.to_path_buf(), contents.to_owned());
+    let _ =
+        tokio::task::spawn_blocking(move || fs::write_owner_only(&path, contents.as_bytes())).await;
 }
 
 /// The directory a file is about to go in, where the path names one.

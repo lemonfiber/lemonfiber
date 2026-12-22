@@ -19,7 +19,8 @@
     },
     "token": {
       "description": "The secret this session is carried by, sent in the header the per-run token is.",
-      "type": "string"
+      "type": "string",
+      "x-lemonfiber-secret": true
     },
     "until": {
       "description": "When it stops being one.",

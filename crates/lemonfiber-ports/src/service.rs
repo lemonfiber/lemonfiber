@@ -132,7 +132,7 @@ pub use monitoring::{
     Reach, TAG_PREFIX,
 };
 pub use notices::Noticing;
-pub use ownership::{Claim, Owner, Ownership};
+pub use ownership::{Claim, Owner, Ownership, Unheld};
 pub use peering::Peering;
 pub use providers::{
     Feeding, IndexerUse, Indexers, Limits, ProviderAt, ProviderLogin, Recorded, Standing,

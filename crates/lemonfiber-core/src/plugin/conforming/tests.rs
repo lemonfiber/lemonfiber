@@ -208,6 +208,25 @@ async fn a_recording_of_another_build_or_another_request_is_unproven_and_one_abs
 }
 
 #[tokio::test]
+async fn a_recording_whose_author_left_its_note_empty_is_unproven_and_does_not_conform() {
+    let unnoted: Vec<(&str, String)> = conforming()
+        .into_iter()
+        .map(|(case, text)| (case, text.replace("what the case asks", "")))
+        .collect();
+    let read = judged(&source("unnoted", MANIFEST, &unnoted)).await;
+
+    assert!(!read.conforms);
+    let unproven = read
+        .cases
+        .iter()
+        .filter(|one| {
+            matches!(&one.verdict, Verdict::Unproven { why } if why.contains("carries no note"))
+        })
+        .count();
+    assert_eq!(unproven, unnoted.len(), "{read:?}");
+}
+
+#[tokio::test]
 async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_judged_unproven() {
     let unfronted = MANIFEST.replace("fronts      = \"subber\"\n", "fronts      = \"nowhere\"\n");
     let first = fetch_adding(&[]);
@@ -239,7 +258,16 @@ async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_ju
         "speaks      = [\"subtitles.fetch@9\"]",
     );
     let read = judged(&source("unspoken", &unspoken, &conforming())).await;
-    assert!(!read.conforms && read.cases.is_empty() && !read.refusals.is_empty());
+    assert!(!read.conforms && !read.refusals.is_empty());
+    assert!(
+        read.cases.len() == conforming().len()
+            && read.cases.iter().all(|one| matches!(
+                &one.verdict,
+                Verdict::Unproven { why } if why.contains("answers no case")
+            )),
+        "a recording of a contract no adapter speaks answers no case: {:?}",
+        read.cases
+    );
 
     assert!(conformed(&Scratch::named("conforming-nothing-here"))
         .await

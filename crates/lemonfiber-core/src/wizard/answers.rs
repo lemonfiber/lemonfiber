@@ -58,11 +58,12 @@ impl Library {
 /// `validated` records that the live test accepted the key before this was kept, since
 /// setup keeps no other. One an earlier version kept unproven carries it off, and the
 /// credential inventory reports that one as kept without being proven.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Indexer {
     /// The indexer's API base URL.
     pub url: String,
     /// The API key it authenticates with.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub key: String,
     /// Whether a live test proved the key before it was kept.
     ///
@@ -70,6 +71,16 @@ pub struct Indexer {
     /// what was entered; what a test decided is not a caller's to assert.
     #[serde(default)]
     pub validated: bool,
+}
+
+impl std::fmt::Debug for Indexer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Indexer")
+            .field("url", &self.url)
+            .field("validated", &self.validated)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Whether a VPN carries the torrent traffic, and where none does, that the
@@ -104,6 +115,7 @@ pub struct Guarded {
     /// Each of its secrets given, by the name the secret store holds it under, with its
     /// value.
     #[serde(default)]
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub secrets: BTreeMap<String, String>,
 }
 
@@ -205,7 +217,7 @@ impl From<Option<(u32, u32)>> for ContainerUser {
 /// records that the live login took before it was kept, since setup keeps no other.
 /// One an earlier version kept unproven carries it off, and the credential inventory
 /// reports that one as kept without being proven.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Provider {
     /// The provider's hostname.
     pub host: String,
@@ -214,6 +226,7 @@ pub struct Provider {
     /// The account username.
     pub user: String,
     /// The account password.
+    #[schemars(transform = lemonfiber_error::withheld::secret)]
     pub pass: String,
     /// Whether to connect over TLS, as it must be to carry the password.
     pub tls: bool,
@@ -222,6 +235,19 @@ pub struct Provider {
     /// Defaulted when it is absent, for the same reason the indexer's is.
     #[serde(default)]
     pub validated: bool,
+}
+
+impl std::fmt::Debug for Provider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Provider")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("tls", &self.tls)
+            .field("validated", &self.validated)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Where the Usenet-provider step stands: the same three states the credentials

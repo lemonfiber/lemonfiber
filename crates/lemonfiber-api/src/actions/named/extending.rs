@@ -19,7 +19,7 @@ use lemonfiber_core::app::plugins::{Asked, Consent, Inputs};
 use lemonfiber_core::app::{Asking, Command, Filling, Linking};
 use lemonfiber_core::plugin::Source;
 
-use super::{filled, Arguments, Refused};
+use super::{filled, Arguments, Handed, Refused};
 
 /// Every act on what extends the stack.
 const ABOUT: [&str; 9] = [
@@ -100,7 +100,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         agreement,
         approved,
         declined,
-        inputs: supplied(&inputs)?,
+        inputs: supplied(inputs)?,
     };
     let source = filled(source).map(|written| Source::named(&written));
     let plugin = filled(plugin);
@@ -139,8 +139,9 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
 ///
 /// Where one is written without its `=`, said without repeating what was written,
 /// since what follows a name may be a secret.
-fn supplied(written: &[String]) -> Result<Inputs, Refused> {
-    Inputs::written(written).ok_or_else(|| Refused::Unrecognised {
+fn supplied(written: Vec<Handed>) -> Result<Inputs, Refused> {
+    let written: Vec<String> = written.into_iter().map(|Handed(value)| value).collect();
+    Inputs::written(&written).ok_or_else(|| Refused::Unrecognised {
         argument: "inputs".to_owned(),
         offered: "an input is written as its name, \"=\", and its value, and one was written \
                   without the \"=\""

@@ -34,6 +34,7 @@ use crate::instant::Instant;
 mod carrying;
 mod chosen;
 mod curating;
+mod entrusting;
 mod fillers;
 mod handing;
 mod installing;
@@ -43,7 +44,8 @@ mod settling;
 
 pub use carrying::LeftBehind;
 pub use chosen::{Chosen, REASON_MOST};
-pub use fillers::{crosses, Address, Ask, Filler, Fillers, Holder};
+pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
+pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
 pub use installing::{asked_by, contested_by};
 pub use replacing::replaced;
 pub(crate) use settling::asked_by_the_core;

@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A credential of another service the operator granted a third-party plugin, named by\nthe setting it is held under and never by its value.",
+  "description": "A credential the operator granted a third-party plugin, another service's or the\noperator's own, named by the setting it is held under and never by its value.",
   "type": "object",
   "properties": {
     "asks": {
-      "description": "The plugin's service whose ask a connection carries the credential for; absent on\na grant a secret asks.",
+      "description": "The plugin's service whose ask a connection carries the credential for, or which\nfills the capability an operator's credential is handed for; absent on a grant a\nsecret asks.",
       "type": [
         "string",
         "null"
@@ -30,14 +30,21 @@
       "type": "string"
     },
     "of": {
-      "description": "The service whose credential it is.",
-      "type": "string"
+      "description": "The service whose credential it is; absent on the operator's own.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "owner": {
+      "description": "Whose credential it is: a service's, which `of` names, or the operator's own; a\nservice's where it is not written.",
+      "$ref": "GrantOwner.json",
+      "default": "service"
     }
   },
   "additionalProperties": false,
   "required": [
     "credential",
-    "of",
     "for"
   ]
 }

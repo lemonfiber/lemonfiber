@@ -657,6 +657,14 @@
         "criticality": {"description": "How much its absence costs.", "$ref": "#/$defs/PluginCriticality"},
         "data_ro": {"description": "Whether the data mount is read-only, where it takes it.", "type": "boolean", "default": false},
         "digest": {"description": "`sha256:…`. What actually runs.\n\nA tag is not a pin: it is a name the publisher can repoint, so the image\nreviewed and the image run can differ with nothing in the manifest changing.\nThe digest is what lemonfiber writes into the generated entry.", "type": "string"},
+        "discovery": {
+          "description": "The link-local discovery it sends that no setting of its image stops, which the fence\n`plugin record` holds it inside drops: `udp`, each `<address>:<port>` it sends UDP\ndatagrams to, and `igmp`, each address it sends IGMP to.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        },
         "egress": {
           "description": "The hosts outside the machine it reaches, through an egress lemonfiber writes\nbeside it.",
           "anyOf": [
@@ -789,6 +797,11 @@
           "type": "object",
           "additionalProperties": {"type": "string"}
         },
+        "recorded_replacements": {
+          "description": "Each starting file it ships, by its path beneath its configuration directory, to the\nfile beneath the plugin's source that `plugin record` starts it over in its place.",
+          "type": "object",
+          "additionalProperties": {"type": "string"}
+        },
         "rehearsal": {
           "description": "The sibling of its plugin an adapter configures as its upstream's rehearsal\ninstance, and where that sibling's whole configuration directory is mounted.",
           "anyOf": [
@@ -835,7 +848,7 @@
           "additionalProperties": {"type": "string"}
         },
         "stand_ins": {
-          "description": "Each host outside the stack it reaches, a DNS name, to the JSON file beneath the\nplugin's source standing in for it while `plugin record` takes its recordings.",
+          "description": "Each host outside the stack it reaches, a DNS name or `*.` before one for every name\none label beneath it, to the JSON file beneath the plugin's source standing in for it\nwhile `plugin record` takes its recordings.",
           "type": "object",
           "additionalProperties": {"type": "string"}
         },

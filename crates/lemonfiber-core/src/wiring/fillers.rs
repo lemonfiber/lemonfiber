@@ -25,7 +25,7 @@ use crate::plugin::Installed;
 use made::{brought, bundled};
 use naming::keeps_the_stacks_names;
 
-pub use super::handing::{crosses, Holder};
+pub use super::handing::{crosses, granted, Holder};
 use super::{settle_trusting, Chosen, Reaches};
 
 /// Where a service answers inside the stack's network.
@@ -87,9 +87,9 @@ pub struct Filler {
     pub contracts: Vec<String>,
     /// Whether the plugin that brought it is one this build embeds as first-party.
     pub first_party: bool,
-    /// Each credential of another service the operator granted the plugin that brought it:
-    /// the setting it is held under, and the service whose credential it is.
-    pub granted: Vec<(String, String)>,
+    /// Each credential the operator granted the plugin that brought it: the setting it is
+    /// held under, and whose credential it is.
+    pub granted: Vec<(String, crate::plugin::Owner)>,
     /// The secret lemonfiber minted as its credential, by the name the secret store holds it
     /// under, where its plugin declares one.
     pub minted: Option<String>,

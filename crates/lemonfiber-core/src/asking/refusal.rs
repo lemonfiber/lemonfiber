@@ -15,7 +15,7 @@
 use crate::error::codes::quota::{
     NEVER_HERE, NOBODY, NOTHING_AGREED, NOT_WAITING, NO_LIMIT, NO_REASON, TOO_SOON, UNREACHABLE,
 };
-use crate::error::{Problem, Remedy};
+use crate::error::{Diagnose, Problem, Remedy};
 
 /// What is said where whatever answers for an ask could not be asked or would not rule.
 pub(crate) const NOTHING_DECIDED: &str = "nothing was decided";
@@ -34,6 +34,12 @@ pub fn unreachable(doing: &str) -> Problem {
          could be changed and nothing was — what it had before is what it still has",
         Remedy::new("Check the request service is running, then run this again"),
     )
+}
+
+/// [`unreachable`], caused by what the request service answered.
+#[must_use]
+pub fn unanswered(doing: &str, why: &impl Diagnose) -> Box<Problem> {
+    Box::new(unreachable(doing).caused_by(why.problem()))
 }
 
 /// Said where a policy that only means something with a limit was chosen without one.

@@ -470,6 +470,10 @@ pub(super) async fn accepted(
         manifest.services.iter().map(|service| service.id.as_str()),
         &crate::plugin::root(path),
     ));
+    refusals.extend(crate::plugin::seeding::recorded::refused(
+        &manifest,
+        &crate::plugin::root(path),
+    ));
     refusals.extend(crate::plugin::standing_in::refused(
         &manifest,
         &crate::plugin::root(path),
@@ -480,7 +484,7 @@ pub(super) async fn accepted(
     }
     let unpassed: Vec<String> = lemonfiber_conformance::judged(
         &crate::plugin::root(path),
-        &crate::plugin::conforming::speakers(&manifest),
+        &manifest.speakers(),
         &lemonfiber_contract::capabilities::all(),
     )
     .await

@@ -64,11 +64,12 @@ impl<'a> Copies<'a> {
         siblings
             .iter()
             .map(|&(service, placed)| {
-                let copy = Throwaway::of(
-                    Some(Starting {
+                let copy = Throwaway::recording(
+                    Starting {
                         root,
                         service: &placed.service,
-                    }),
+                    },
+                    &service.recorded_replacements,
                     random,
                 )?;
                 copy.recorded(root, &service.recorded_files)?;

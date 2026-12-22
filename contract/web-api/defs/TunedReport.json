@@ -12,7 +12,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "fingerprint": {
       "description": "SHA-256 over the certificate the door presents, lower-case hex, which a client\npins.",
@@ -50,7 +51,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "x-lemonfiber-secret": true
     },
     "unlocated": {
       "description": "Why nothing is located, where nothing is.",

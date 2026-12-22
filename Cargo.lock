@@ -2075,7 +2075,9 @@ dependencies = [
 name = "lemonfiber-plugin"
 version = "0.19.2"
 dependencies = [
+ "lemonfiber-bundle",
  "lemonfiber-bundled",
+ "lemonfiber-conformance",
  "lemonfiber-contract",
  "lemonfiber-manifest",
  "regex",
@@ -2102,6 +2104,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "subtle",
  "thiserror",
  "tokio",
  "url",
@@ -2140,6 +2143,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "subtle",
 ]
 
 [[package]]

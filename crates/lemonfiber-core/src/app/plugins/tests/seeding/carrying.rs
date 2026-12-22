@@ -442,6 +442,7 @@ fn minted_account(
 ) -> Option<(String, String)> {
     let manifest = moving_an_account(reserved, native)?;
     let ctx = seeding(name);
+    crate::test_support::guard::tunnelled(&ctx);
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let _ = crate::config::store::unset(&env, "DOWNLOAD_TORRENT_PASSWORD");
     let _ = crate::settings::dropped(

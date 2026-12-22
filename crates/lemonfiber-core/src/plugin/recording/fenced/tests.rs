@@ -5,6 +5,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
+use super::super::discovering::discovered;
 use super::super::tests::asking::{answering, sonarr, source, SERVED};
 use super::super::tests::FENCE_IMAGE;
 use super::super::{record, Failed, Recorded, Recorder, Took};
@@ -394,7 +395,7 @@ async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_h
         fence: Some(FENCE_IMAGE),
         pull: false,
     };
-    let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[], &[]).await;
+    let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[], (&[], &[])).await;
     assert!(fences.is_ok());
     let Ok(fences) = fences else {
         return;
@@ -444,7 +445,8 @@ async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_ano
         fence: Some(FENCE_IMAGE),
         pull: false,
     };
-    let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[], &[]).await else {
+    let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[], (&[], &[])).await
+    else {
         unreachable!("the fences are readied");
     };
     let mut handed = serve("sonarr", false);
@@ -481,4 +483,58 @@ fn several_are_named_in_a_sentence() {
     assert_eq!(super::and(&["a", "b"]), "a and b");
     assert_eq!(super::and(&["a", "b", "c"]), "a, b and c");
     assert_eq!(super::and::<&str>(&[]), "");
+}
+
+#[tokio::test]
+async fn only_the_fence_of_a_service_declaring_discovery_is_handed_it() {
+    let serving = sonarr();
+    let program = Proving::fencing();
+    let http = answering(WANTED);
+    let shared = || -> Arc<dyn Http> { Arc::clone(&http) as Arc<dyn Http> };
+    let recorder = Recorder {
+        program: program.as_ref(),
+        serving: &serving,
+        transport: &shared,
+        random: &FixedRandom(Some(vec![7; 32])),
+        taking: &crate::plugin::Retaking::default(),
+        confined: &lemonfiber_adapters::Disk,
+        patience: std::time::Duration::from_secs(2),
+        fence: Some(FENCE_IMAGE),
+        pull: false,
+    };
+    let declaring = lemonfiber_plugin::Manifest::from_toml(&SERVED.replace(
+        "media_types = [\"tv\"]\n",
+        "media_types = [\"tv\"]\ndiscovery = { udp = [\"239.255.255.250:1900\"], igmp = \
+         [\"224.0.0.22\"] }\n",
+    ))
+    .map(|manifest| discovered(&manifest))
+    .unwrap_or_default();
+    assert_eq!(declaring.len(), 1, "{declaring:?}");
+    let Ok(fences) =
+        Fences::readied(recorder, &["sonarr", "adapter"], &[], (&[], &declaring)).await
+    else {
+        unreachable!("the fences are readied");
+    };
+    assert!(fences.started(&serve("sonarr", false), None).await.is_ok());
+    assert!(fences.started(&serve("adapter", false), None).await.is_ok());
+    let handed: Vec<Vec<String>> = serving
+        .fences()
+        .iter()
+        .map(|fence| {
+            fence
+                .env
+                .iter()
+                .filter(|one| one.starts_with(crate::fence::DISCOVERY))
+                .cloned()
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        handed,
+        [
+            vec!["LEMONFIBER_FENCE_DISCOVERY=igmp:224.0.0.22,udp:239.255.255.250:1900".to_owned()],
+            Vec::new(),
+        ]
+    );
+    fences.ended().await;
 }

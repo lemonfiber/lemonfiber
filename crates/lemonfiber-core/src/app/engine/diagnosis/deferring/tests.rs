@@ -253,6 +253,7 @@ async fn vpn_asked(
         .build()
         .with_http(http.clone());
     let ctx = guard::keyed(torrent::keyed(ctx));
+    guard::tunnelled(&ctx);
     let manifests: Vec<_> = ctx
         .stack
         .checked_manifest(ctx.today())
