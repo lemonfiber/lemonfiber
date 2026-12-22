@@ -112,7 +112,7 @@ pub struct Capabilities {
     /// Each of a household member's own acts not working right now because a service it
     /// needs carries a mark, told in the household's words; absent to every other
     /// credential, and while no mark stalls an act this member may do.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stalled: Vec<stalled::Stalled>,
 }
 
