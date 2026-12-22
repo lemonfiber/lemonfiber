@@ -17,6 +17,7 @@ skip = [
   { crate = "r-efi@5", reason = "getrandom 0.3, under boon, is on the 5 line" },
   { crate = "syn@2", reason = "several proc-macro crates are on the 2.x line" },
   { crate = "unicode-width@0.1", reason = "lrpar, under promql-parser, is on the 0.1 line" },
+  { crate = "windows-link@0.2", reason = "windows-sys 0.61, windows-core, parking_lot_core and jni are on the 0.2 line" },
   { crate = "windows-sys@0.52", reason = "ring is on the 0.52 line" },
   { crate = "windows-sys@0.59", reason = "rtoolbox, under rpassword, is on the 0.59 line" },
 ]
