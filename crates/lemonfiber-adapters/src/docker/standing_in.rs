@@ -274,12 +274,13 @@ async fn answered<S: AsyncRead + AsyncWrite + Unpin>(
 
 /// `asked` kept in `kept`, the oldest let go where it already holds [`KEPT`].
 fn keep(kept: &Kept, asked: Asked) {
-    if let Ok(mut kept) = kept.lock() {
-        if kept.len() >= KEPT {
-            kept.pop_front();
-        }
-        kept.push_back(asked);
+    let mut kept = kept
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if kept.len() >= KEPT {
+        kept.pop_front();
     }
+    kept.push_back(asked);
 }
 
 /// What a request's header line `line` holds, trimmed, where it is the header `named`.
