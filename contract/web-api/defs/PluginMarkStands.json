@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Where a marked service was left.",
+  "oneOf": [
+    {
+      "description": "Stopped again.",
+      "type": "object",
+      "properties": {
+        "is": {
+          "type": "string",
+          "const": "stopped"
+        }
+      },
+      "required": [
+        "is"
+      ]
+    },
+    {
+      "description": "Still running, because it could not be stopped again.",
+      "type": "object",
+      "properties": {
+        "because": {
+          "description": "Why it could not be stopped.\n\nThe operator's alone, as the proofs a mark names are: absent to every other\ncredential, which is not that there was no reason.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "is": {
+          "type": "string",
+          "const": "running"
+        }
+      },
+      "required": [
+        "is"
+      ]
+    }
+  ]
+}

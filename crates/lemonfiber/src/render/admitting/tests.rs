@@ -118,6 +118,7 @@ fn what_the_web_api_composes_from_is_said_line_by_line() {
         members_mint: true,
         reaches: vec!["media.serve@1/approve_code".to_owned()],
         plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
+        stalled: Vec::new(),
     };
     let said = shaped(&Outcome::Surfaced(
         lemonfiber_core::app::surfacing::Answer::Standing(standing),

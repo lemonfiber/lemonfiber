@@ -229,4 +229,20 @@ codes! {
             it and asks every proof owed it again.",
         household: fault,
     }
+    /// Raised where a household member's act needs a service a mark is on, stopped again or
+    /// left running because a proof owed it did not hold.
+    SERVICE_MARKED = "STACK-20" {
+        severity: Error,
+        status: 503,
+        since: "0.20.0",
+        meaning: "A proof owed the service was asked by the act that started it and did not \
+            hold, so the service was stopped again, or left running where it could not be \
+            stopped, and it is marked until those proofs are asked again and hold. A household \
+            member is told that an act of theirs it serves is not working right now.",
+        remedy: "Run lemonfiber status, which names the service, each proof that did not hold \
+            and what it came to. Give it what it waits for with lemonfiber settings secret, or \
+            change what it reads with lemonfiber settings set: either starts it and asks every \
+            proof owed it again.",
+        household: fault,
+    }
 }

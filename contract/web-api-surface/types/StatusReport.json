@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "marked": {
+      "type": [
+        "array[ref:PluginMark]"
+      ],
+      "required": true
+    },
     "scheduled": {
       "type": [
         "array[ref:ScheduledService]"

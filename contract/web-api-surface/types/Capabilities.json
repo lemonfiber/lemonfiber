@@ -17,6 +17,12 @@
         "null|string"
       ],
       "required": false
+    },
+    "stalled": {
+      "type": [
+        "array[ref:StalledAct]"
+      ],
+      "required": false
     }
   },
   "variants": []

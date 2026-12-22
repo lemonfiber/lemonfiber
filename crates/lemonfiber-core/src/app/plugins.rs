@@ -89,6 +89,8 @@ pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;
 pub(crate) mod kept;
+// A mark on a service left running, once a stop finds it stopped.
+pub(crate) mod marking;
 mod minting;
 // The yes to an install, an update or a removal, and the approval of what a recipe sends.
 mod offering;

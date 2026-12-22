@@ -258,11 +258,11 @@ impl Register {
         self.installed.retain(|one| one.plugin != plugin);
     }
 
-    /// Change the proofs `plugin` owes by `change`; a plugin the record does not hold
-    /// changes nothing.
-    pub fn owing(&mut self, plugin: &str, change: impl FnOnce(&mut Vec<String>)) {
+    /// Change `plugin`'s record by `change`; a plugin the record does not hold changes
+    /// nothing.
+    pub fn changing(&mut self, plugin: &str, change: impl FnOnce(&mut Installed)) {
         if let Some(one) = self.installed.iter_mut().find(|one| one.plugin == plugin) {
-            change(&mut one.owed);
+            change(one);
         }
     }
 

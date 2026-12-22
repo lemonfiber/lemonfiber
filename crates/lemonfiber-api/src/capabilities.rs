@@ -42,6 +42,8 @@ use crate::router::Serving;
 use crate::routing::Serves;
 use crate::serve::operator_only;
 
+mod stalled;
+
 /// Where what this stack can do is read.
 pub const CAPABILITIES: &str = "/api/capabilities";
 
@@ -107,6 +109,11 @@ pub struct Capabilities {
     /// What each comes to for the credential that asked. A request this stack does
     /// not have is absent rather than listed as anything.
     pub capabilities: BTreeMap<String, Standing>,
+    /// Each of a household member's own acts not working right now because a service it
+    /// needs carries a mark, told in the household's words; absent to every other
+    /// credential, and while no mark stalls an act this member may do.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stalled: Vec<stalled::Stalled>,
 }
 
 /// The route the capabilities are read at.
@@ -178,15 +185,21 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
                 (path.to_owned(), standing)
             }),
     );
+    let scope = Scope::of(caller);
     Capabilities {
         stack: standing.stack.clone(),
-        scope: Scope::of(caller),
+        scope,
+        stalled: if scope == Scope::Member {
+            stalled::stalled(&standing.stalled, &capabilities)
+        } else {
+            Vec::new()
+        },
         capabilities,
     }
 }
 
 /// The path the action named `action` is served at.
-fn served_at(action: &str) -> String {
+pub(crate) fn served_at(action: &str) -> String {
     ACTION.replace("{action}", action)
 }
 
