@@ -8,7 +8,7 @@ use super::super::testing::{items, stack, television_at, unwatching};
 use super::{forget_settled, settled, Library};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
-use crate::ports::service::{CuratorId, SubtitledItem};
+use crate::ports::service::{CuratorId, FoundItem, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
 use crate::test_support::curators::{curating, TELEVISION};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
@@ -169,6 +169,47 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
         [SubtitledItem {
             which: Kind::Tv,
             id: lemonfiber_ports::service::CuratorId::from(2),
+            episode: None,
+        }]
+    );
+}
+
+#[tokio::test]
+async fn an_item_its_curator_files_by_text_is_not_forgotten_through_an_older_finder() {
+    let ctx = stack("forgetting-text-id");
+    let library = |held: &[&CuratorId]| {
+        answered(
+            &held
+                .iter()
+                .map(|id| FoundItem {
+                    id: (*id).clone(),
+                    title: "title".to_owned(),
+                    year: None,
+                    monitored: true,
+                    has_file: Some(true),
+                    reference: None,
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    let (kept, numbered, named) = (
+        CuratorId::integer(1),
+        CuratorId::integer(2),
+        CuratorId::from("5f0c3b8e"),
+    );
+    let http = finder(
+        &television_at(&ctx),
+        vec![library(&[&kept, &numbered, &named]), library(&[&kept])],
+        vec![taken()],
+    );
+
+    passes(&ctx, &http, &[1, 2, 3, 4]).await;
+
+    assert_eq!(
+        forgotten(&http),
+        [SubtitledItem {
+            which: Kind::Tv,
+            id: numbered,
             episode: None,
         }]
     );
