@@ -158,7 +158,7 @@ pub(crate) async fn update(
     // the old one back rewrites read in the history as the one run they are.
     let coming = Coming {
         manifest: &read.manifest,
-        waiting: &owing::owing(&mut would, &account.install),
+        waiting: &owing::owing(&mut would, &was, &account.install),
         would: &would,
         stack,
         source: &crate::plugin::root(path),

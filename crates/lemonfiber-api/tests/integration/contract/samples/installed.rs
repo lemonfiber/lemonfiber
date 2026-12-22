@@ -59,6 +59,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
         owed: Vec::new(),
+        marked: Vec::new(),
         declared: lemonfiber_core::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: String::new(),

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use crate::plugin::{Installed, Proving, Verdict};
+use crate::plugin::{Installed, Mark, MarkedProof, Proving, Stands, Verdict};
 use crate::stack::compose::Action;
 
 use super::super::Ctx;
@@ -25,9 +25,11 @@ pub(crate) struct Owing {
 }
 
 /// Ask every proof owed one of `started`, which an act just started, and record each that
-/// held as owed no longer. Where one did not hold, every service of its plugin among
-/// `started` is stopped again and its proofs stay owed; where one cannot be stopped, it is
-/// said with why, and so is why none could be asked where they could not.
+/// held as owed no longer, clearing each mark whose proofs all did. Where one did not hold,
+/// every service of its plugin among `started` is stopped again and its proofs stay owed;
+/// where one cannot be stopped, it is said with why, and so is why none could be asked where
+/// they could not. Each such service is marked in the record with the proofs that did not
+/// hold, as stopped again or as left running and why.
 pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
     let mut owing = Owing::default();
     if started.is_empty() {
@@ -48,7 +50,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         return owing;
     };
     let deadline = ctx.seams.clock.now() + ctx.patience;
-    let mut kept = false;
+    let (mut kept, mut marked) = (false, false);
     for one in register.installed().to_vec() {
         let ours: Vec<String> = one
             .services
@@ -70,27 +72,64 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         }
         if proving::held(&proved) {
             let paid: Vec<&str> = proved.iter().map(|one| one.proof.as_str()).collect();
-            register.owing(&one.plugin, |owed| {
-                owed.retain(|id| !paid.contains(&id.as_str()));
+            register.changing(&one.plugin, |one| {
+                one.owed.retain(|id| !paid.contains(&id.as_str()));
+                one.unmark_paid();
             });
             kept = true;
         } else {
-            match stopped(ctx, &one, &stack, &ours).await {
-                Ok(()) => owing.stopped.extend(ours),
-                Err(because) => owing.unstopped.extend(ours.into_iter().map(|service| {
-                    crate::model::Unstopped {
-                        service,
-                        because: because.clone(),
-                    }
-                })),
-            }
+            let stands = match stopped(ctx, &one, &stack, &ours).await {
+                Ok(()) => {
+                    owing.stopped.extend(ours.iter().cloned());
+                    Stands::Stopped
+                }
+                Err(because) => {
+                    owing
+                        .unstopped
+                        .extend(ours.iter().map(|service| crate::model::Unstopped {
+                            service: service.clone(),
+                            because: because.clone(),
+                        }));
+                    Stands::Running { because }
+                }
+            };
+            register.changing(&one.plugin, |one| one.mark(marks(&ours, &stands, &proved)));
+            marked = true;
         }
         owing.proved.extend(proved);
     }
     if kept {
         owing.unasked = paid(ctx, &register).err();
+    } else if marked {
+        owing.unasked = super::super::record::keep(super::kept_at(ctx).as_deref(), &register)
+            .err()
+            .map(|problem| {
+                format!(
+                    "what the proofs came to could not be kept in the record of what is \
+                     installed: {}",
+                    problem.summary
+                )
+            });
     }
     owing
+}
+
+/// The mark each of `services` carries, left as `stands` by proofs `proved` asked of their
+/// plugin: each of those that did not hold.
+fn marks(services: &[String], stands: &Stands, proved: &[Proving]) -> Vec<Mark> {
+    let proofs: Vec<MarkedProof> = proved
+        .iter()
+        .filter(|one| !proving::held(std::slice::from_ref(one)))
+        .filter_map(MarkedProof::of)
+        .collect();
+    services
+        .iter()
+        .map(|service| Mark {
+            service: service.clone(),
+            stands: stands.clone(),
+            proofs: proofs.clone(),
+        })
+        .collect()
 }
 
 /// `register`, each proof that held owed no longer, kept, and the project it comes to

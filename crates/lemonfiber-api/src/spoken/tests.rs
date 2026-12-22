@@ -126,6 +126,7 @@ fn logged() -> [Outcome; 2] {
             services: Vec::new(),
             disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
             waiting: Vec::new(),
+            marked: Vec::new(),
             scheduled: vec![ScheduledService {
                 id: "configarr".to_owned(),
                 name: "Configarr".to_owned(),

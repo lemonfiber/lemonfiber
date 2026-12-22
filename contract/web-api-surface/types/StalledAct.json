@@ -1,0 +1,17 @@
+{
+  "fields": {
+    "act": {
+      "type": [
+        "ref:MemberAct"
+      ],
+      "required": true
+    },
+    "obstacle": {
+      "type": [
+        "ref:Obstacle"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

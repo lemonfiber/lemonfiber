@@ -50,6 +50,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
+    let marked = crate::plugin::marks(&installed);
     let replaced = crate::wiring::replaced(
         &manifest,
         &installed,
@@ -82,6 +83,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         active_forms,
         filtered,
         waiting,
+        marked,
         condition,
         undeclared: undeclared_beside(&manifest, &beside, &containers, &halted)
             .into_iter()

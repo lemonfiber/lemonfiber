@@ -717,6 +717,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
         owed: Vec::new(),
+        marked: Vec::new(),
         declared: crate::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: String::new(),

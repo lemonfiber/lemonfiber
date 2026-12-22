@@ -1,0 +1,21 @@
+{
+  "fields": {
+    "because": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "is": {
+      "type": [
+        "const:\"running\"",
+        "const:\"stopped\""
+      ],
+      "required": true
+    }
+  },
+  "variants": [
+    "\"running\"",
+    "\"stopped\""
+  ]
+}

@@ -255,6 +255,7 @@ fn a_key_reads_a_run_and_a_status_without_the_lines_and_anything_else_as_it_was(
         active_forms: Vec::new(),
         filtered: Vec::new(),
         waiting: Vec::new(),
+        marked: Vec::new(),
         condition: crate::docker::Condition::Active,
         services: Vec::new(),
         undeclared: Vec::new(),
