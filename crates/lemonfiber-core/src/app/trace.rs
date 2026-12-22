@@ -30,7 +30,7 @@ use reading::{
     account_explainable, asking, beside, library_presence, providers, troubles, Fragments, Reads,
 };
 
-use super::targets::{filling_serve, filling_serve_named, open_curators};
+use super::targets::{every_curator, filling_serve, filling_serve_named, open_curators};
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::model::{StuckEntry, StuckReport, TraceReport};
@@ -40,7 +40,8 @@ use crate::model::{StuckEntry, StuckReport, TraceReport};
 /// Searches each curator's library for a title matching the term; the first match is
 /// followed. No match at all is itself the answer — nobody asked for it, the first stage
 /// the trace tells apart — where every curator could be read. A curator whose library
-/// could not be read is named as one the item could not be traced through, and a trace
+/// could not be read, or whose adapter cannot be asked yet, is named as one the item
+/// could not be traced through, and a trace
 /// matching nothing beside it says whether anybody asked is not known.
 ///
 /// Every read here is a read until `searching`. That one asks the indexers what they
@@ -62,8 +63,9 @@ pub(crate) async fn trace(
     let served = filling_serve(ctx, &manifest).await;
     let media_server = filling_serve_named(ctx, &manifest).unwrap_or_default();
 
-    let mut untraced = Vec::new();
-    for curator in open_curators(ctx, &manifest).await {
+    let curators = every_curator(ctx, &manifest).await;
+    let mut untraced = curators.unasked;
+    for curator in curators.open {
         let (kind, service) = (curator.kind, curator.service);
         let Ok(items) = service.find_items(kind, term).await else {
             untraced.push(curator.name);

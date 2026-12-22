@@ -62,7 +62,7 @@ async fn put_back(name: &str, owed: bool) -> (usize, Option<(String, bool)>) {
     if owed {
         let mut register =
             crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-        register.owing("komga", |owed| *owed = vec!["answers".to_owned()]);
+        register.changing("komga", |one| one.owed = vec!["answers".to_owned()]);
         assert!(
             crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register)
                 .is_ok()

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One of a household member's own acts a service the stack runs can stall.",
+  "oneOf": [
+    {
+      "description": "Playing what the house holds.",
+      "type": "string",
+      "const": "play"
+    },
+    {
+      "description": "Asking for something.",
+      "type": "string",
+      "const": "ask"
+    },
+    {
+      "description": "Watching live TV.",
+      "type": "string",
+      "const": "live-tv"
+    },
+    {
+      "description": "Signing in.",
+      "type": "string",
+      "const": "sign-in"
+    }
+  ]
+}

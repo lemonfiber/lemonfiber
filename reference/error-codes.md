@@ -720,6 +720,7 @@ that it is a fault of the stack.
 | `STACK-17` | `CONTAINER_NOT_RENEWED` | error | 1 | 500 | 0.18.0 | Raised where a container a start creates again could not be taken away first. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-20` | `SERVICE_MARKED` | error | 1 | 503 | 0.20.0 | Raised where a household member's act needs a service a mark is on, stopped again or left running because a proof owed it did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

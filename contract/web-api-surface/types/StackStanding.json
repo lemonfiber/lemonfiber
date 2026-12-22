@@ -24,6 +24,12 @@
       ],
       "required": false
     },
+    "stalled": {
+      "type": [
+        "array[ref:MemberAct]"
+      ],
+      "required": true
+    },
     "switched_off": {
       "type": [
         "array[string]"

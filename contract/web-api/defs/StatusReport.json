@@ -32,6 +32,13 @@
         "type": "string"
       }
     },
+    "marked": {
+      "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginMark.json"
+      }
+    },
     "scheduled": {
       "description": "Each run-and-exit service, with how its last run ended.\n\nApart from the services, which are kept running: one of these has a container\nonly while a run of it is going, and its health is the exit of its last run.",
       "type": "array",
@@ -66,6 +73,7 @@
     "active_forms",
     "filtered",
     "waiting",
+    "marked",
     "condition",
     "services",
     "undeclared",

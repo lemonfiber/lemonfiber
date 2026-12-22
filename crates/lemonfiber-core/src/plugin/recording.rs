@@ -158,6 +158,9 @@ pub struct Failed {
     pub why: String,
     /// The last lines its container wrote, scrubbed and with nothing a terminal obeys.
     pub log: Vec<String>,
+    /// Each request each stand-in it reached was asked, oldest first, scrubbed, with every
+    /// credential it could carry withheld and nothing a terminal obeys.
+    pub asked: Vec<String>,
 }
 
 /// Every recording a plugin's manifest names, taken again.
@@ -250,6 +253,7 @@ fn unbuildable(manifest: &Manifest, taking: &Retaking) -> Option<Failed> {
         step: "--built".to_owned(),
         why: why.to_owned(),
         log: Vec::new(),
+        asked: Vec::new(),
     })
 }
 

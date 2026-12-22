@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One of a household member's own acts not working right now, and what they are told.",
+  "type": "object",
+  "properties": {
+    "act": {
+      "description": "The act.",
+      "$ref": "MemberAct.json"
+    },
+    "obstacle": {
+      "description": "That it is not working right now and whoever runs the house has been told, with\nwhat the member can do, in the household's words.",
+      "$ref": "Obstacle.json"
+    }
+  },
+  "required": [
+    "act",
+    "obstacle"
+  ]
+}

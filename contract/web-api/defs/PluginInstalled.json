@@ -82,6 +82,13 @@
       "type": "string",
       "default": ""
     },
+    "marked": {
+      "description": "Each mark a proof owed one of its services that did not hold left on that service.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginMark.json"
+      }
+    },
     "name": {
       "description": "What the plugin calls itself, for a person to read.\n\nAbsent on a record written before it was kept, and never filled in from the id:\na name is the author's, and one made up here would be lemonfiber's.",
       "type": [
@@ -91,7 +98,7 @@
       "default": null
     },
     "owed": {
-      "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+      "description": "Each of its proofs, by its id, asked of a service an install or an update held back:\nowed until an act that starts that service asks it and it holds.",
       "type": "array",
       "items": {
         "type": "string"

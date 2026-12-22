@@ -34,6 +34,7 @@ mod hosting;
 mod invitation;
 mod keys;
 pub(crate) mod logs;
+mod marked;
 mod migration;
 pub(crate) mod moving;
 mod news;

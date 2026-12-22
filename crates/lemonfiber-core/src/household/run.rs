@@ -276,6 +276,52 @@ async fn shown_to_the_household(
     findings
 }
 
+/// Said where there is no request service to ask, or it cannot be asked over its
+/// contract yet.
+pub(crate) const NO_REQUEST_SERVICE: &str = "there is no request service to ask, or it \
+    cannot be asked yet";
+
+/// Why the request service could not be signed into.
+pub(crate) enum Unreached {
+    /// There is none to ask, or it cannot be asked over its contract yet.
+    Absent,
+    /// It was asked, and answered this rather than taking lemonfiber's key.
+    Refused(crate::ports::service::Failure),
+}
+
+impl Unreached {
+    /// The reason a reading of the household carries beside what it could not show.
+    fn obstacle(self) -> Obstacle {
+        match self {
+            Self::Absent => Obstacle::new(
+                NOT_SET_UP,
+                format!("{NO_REQUEST_SERVICE}, so what the household has asked for is not shown"),
+            ),
+            Self::Refused(_) => Obstacle::new(
+                UNREACHABLE,
+                "the request service would not accept lemonfiber's key, so what it has been \
+                 asked for is not shown",
+            ),
+        }
+    }
+}
+
+/// The request service, signed in — or why it could not be, with what it answered.
+pub(crate) async fn signed_in(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> Result<crate::app::targets::HouseholdAccess, Unreached> {
+    let access = household_requests(ctx, manifest)
+        .await
+        .ok_or(Unreached::Absent)?;
+    access
+        .requests
+        .answers()
+        .await
+        .map_err(Unreached::Refused)?;
+    Ok(access)
+}
+
 /// The request service, signed in — or in plain words why it could not be asked.
 ///
 /// A reason rather than an error: none of these stops the household being listed, and
@@ -284,23 +330,7 @@ pub(crate) async fn reaching(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Result<crate::app::targets::HouseholdAccess, Obstacle> {
-    let Some(access) = household_requests(ctx, manifest).await else {
-        return Err(Obstacle::new(
-            NOT_SET_UP,
-            "there is no request service to ask, or it cannot be asked yet, so what the \
-             household has asked for is not shown",
-        ));
-    };
-
-    if access.requests.answers().await.is_err() {
-        return Err(Obstacle::new(
-            UNREACHABLE,
-            "the request service would not accept lemonfiber's key, so what it has been \
-             asked for is not shown",
-        ));
-    }
-
-    Ok(access)
+    signed_in(ctx, manifest).await.map_err(Unreached::obstacle)
 }
 
 /// The household, member by member, with what each asked for joined onto them.
