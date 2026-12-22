@@ -90,7 +90,10 @@ fn two_profiles_claiming_one_protocol_is_caught() {
 
 #[test]
 fn a_form_naming_an_undeclared_profile_is_caught() {
-    let text = edited(r#"profiles = ["search"]"#, r#"profiles = ["telly"]"#);
+    let text = edited(
+        r#"profiles = ["usenet", "torrent"]"#,
+        r#"profiles = ["telly"]"#,
+    );
     assert!(messages(&text)
         .iter()
         .any(|m| m.contains("names profile telly, which is not declared")));
