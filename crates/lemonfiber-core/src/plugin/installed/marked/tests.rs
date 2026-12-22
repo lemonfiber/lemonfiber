@@ -17,13 +17,13 @@ fn mark(service: &str, stands: Stands, proofs: &[&str]) -> Mark {
     Mark {
         service: service.to_owned(),
         stands,
-        proofs: proofs.iter().map(|id| proof(id)).collect(),
+        proofs: Some(proofs.iter().map(|id| proof(id)).collect()),
     }
 }
 
 fn running() -> Stands {
     Stands::Running {
-        because: "busy".to_owned(),
+        because: Some("busy".to_owned()),
     }
 }
 
@@ -168,6 +168,35 @@ fn a_proof_is_named_by_a_mark_only_where_it_was_asked_of_a_service() {
     assert_eq!(MarkedProof::of(&unasked), None);
     let unsettled = Proving { of: None, ..asked };
     assert_eq!(MarkedProof::of(&unsettled), None);
+}
+
+#[test]
+fn a_mark_told_to_any_but_the_operator_keeps_how_it_stands_and_drops_its_detail() {
+    let mut one = an_installed("guard", Vec::new());
+    one.mark(vec![
+        mark("relay", Stands::Stopped, &["speaks"]),
+        mark("tunnel", running(), &["answers"]),
+    ]);
+    let told = one.undetailed();
+    assert_eq!(
+        told.marked,
+        vec![
+            Mark {
+                service: "relay".to_owned(),
+                stands: Stands::Stopped,
+                proofs: None,
+            },
+            Mark {
+                service: "tunnel".to_owned(),
+                stands: Stands::Running { because: None },
+                proofs: None,
+            },
+        ]
+    );
+    assert_eq!(
+        serde_json::to_string(&told.marked).unwrap_or_default(),
+        r#"[{"service":"relay","stands":{"is":"stopped"}},{"service":"tunnel","stands":{"is":"running"}}]"#
+    );
 }
 
 #[test]

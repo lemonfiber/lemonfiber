@@ -26,7 +26,7 @@ fn marks(machine: &Machine) -> Vec<Mark> {
 fn refused(marks: &[Mark], stands: fn(&Stands) -> bool) -> bool {
     matches!(
         marks,
-        [Mark { service, stands: stood, proofs }]
+        [Mark { service, stands: stood, proofs: Some(proofs) }]
             if service == "answering"
                 && stands(stood)
                 && matches!(
@@ -105,7 +105,7 @@ async fn a_service_left_running_is_marked_with_why_and_as_stopped_again_once_a_s
     let running = |stood: &Stands| {
         *stood
             == Stands::Running {
-                because: "the container engine would not stop it: busy".to_owned(),
+                because: Some("the container engine would not stop it: busy".to_owned()),
             }
     };
     assert!(refused(&marks(&machine), running), "{:?}", marks(&machine));

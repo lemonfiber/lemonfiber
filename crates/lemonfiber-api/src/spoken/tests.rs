@@ -206,3 +206,99 @@ fn a_refusal_carries_retry_after_only_where_its_code_declares_a_wait() {
     );
     assert!(silent.headers().get(header::RETRY_AFTER).is_none());
 }
+
+/// A status read and a reading of what is installed, each carrying one mark on a service
+/// left running, with the proof that did not hold and why it could not be stopped.
+fn marked() -> [Outcome; 2] {
+    let mark = serde_json::json!({
+        "service": "tunnel",
+        "stands": { "is": "running", "because": "the container engine would not stop it: busy" },
+        "proofs": [{
+            "proof": "answers",
+            "establishes": "it answers",
+            "of": "tunnel",
+            "came_to": { "outcome": "failed", "faults": ["answered 401"] }
+        }]
+    });
+    let installed: Result<lemonfiber_core::plugin::Installed, _> =
+        serde_json::from_value(serde_json::json!({
+            "plugin": "guard",
+            "version": "1.0.0",
+            "services": [],
+            "marked": [mark.clone()]
+        }));
+    let marks: Vec<lemonfiber_core::plugin::Mark> =
+        serde_json::from_value(serde_json::json!([mark])).unwrap_or_default();
+    [
+        Outcome::Status(StatusReport {
+            forms: Vec::new(),
+            active_forms: Vec::new(),
+            filtered: Vec::new(),
+            condition: lemonfiber_core::docker::Condition::Inactive,
+            undeclared: Vec::new(),
+            services: Vec::new(),
+            disturbs: Disturbances::all(lemonfiber_core::app::PATIENCE),
+            waiting: Vec::new(),
+            marked: marks,
+            scheduled: Vec::new(),
+        }),
+        Outcome::Plugins(lemonfiber_core::plugin::Installs {
+            installed: installed.into_iter().collect(),
+            ..lemonfiber_core::plugin::Installs::default()
+        }),
+    ]
+}
+
+/// The marks `outcome` carries, as its JSON says them.
+fn marks(outcome: &Outcome) -> serde_json::Value {
+    let marks = match outcome {
+        Outcome::Status(report) => report.marked.clone(),
+        Outcome::Plugins(installs) => installs
+            .installed
+            .iter()
+            .flat_map(|one| one.marked.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    serde_json::to_value(marks).unwrap_or_default()
+}
+
+#[test]
+fn a_marks_proofs_and_why_its_service_runs_reach_the_operator_alone() {
+    let key = |scope| {
+        Caller::Key(crate::admission::Keyed {
+            name: "home-assistant".to_owned(),
+            scope,
+        })
+    };
+    let undetailed = serde_json::json!([{ "service": "tunnel", "stands": { "is": "running" } }]);
+    for outcome in marked() {
+        let detailed = marks(&outcome);
+        assert_eq!(
+            detailed.pointer("/0/proofs/0/proof"),
+            Some(&serde_json::json!("answers"))
+        );
+        assert_eq!(
+            detailed.pointer("/0/stands/because"),
+            Some(&serde_json::json!(
+                "the container engine would not stop it: busy"
+            ))
+        );
+        for caller in [Caller::Machine, Caller::Operator] {
+            let told = Audience::of(&caller).outcome(outcome.clone());
+            assert_eq!(marks(&told), detailed, "{caller:?}");
+        }
+        for caller in [
+            key(lemonfiber_core::keys::Scope::Read),
+            key(lemonfiber_core::keys::Scope::Act),
+            key(lemonfiber_core::keys::Scope::Member {
+                id: "ana".to_owned(),
+                name: "Ana".to_owned(),
+            }),
+            Caller::Member("ana".to_owned()),
+        ] {
+            let told = Audience::of(&caller).outcome(outcome.clone());
+            assert_eq!(marks(&told), undetailed, "{caller:?}");
+        }
+    }
+}

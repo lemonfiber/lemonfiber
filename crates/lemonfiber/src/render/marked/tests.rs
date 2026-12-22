@@ -15,18 +15,18 @@ fn each_mark_names_its_service_where_it_was_left_and_every_proof_with_what_it_ca
         Mark {
             service: "tunnel".to_owned(),
             stands: Stands::Running {
-                because: "the container engine would not stop it: busy".to_owned(),
+                because: Some("the container engine would not stop it: busy".to_owned()),
             },
-            proofs: vec![proof(Verdict::Failed {
+            proofs: Some(vec![proof(Verdict::Failed {
                 faults: vec!["answered 401".to_owned()],
-            })],
+            })]),
         },
         Mark {
             service: "torrents".to_owned(),
             stands: Stands::Stopped,
-            proofs: vec![proof(Verdict::Unproven {
+            proofs: Some(vec![proof(Verdict::Unproven {
                 why: "it did not answer".to_owned(),
-            })],
+            })]),
         },
     ];
     assert_eq!(
@@ -49,4 +49,26 @@ fn each_mark_names_its_service_where_it_was_left_and_every_proof_with_what_it_ca
 #[test]
 fn nothing_marked_says_nothing() {
     assert!(super::marked(&[]).text().is_empty());
+}
+
+#[test]
+fn a_mark_read_without_its_detail_says_how_the_service_stands_and_nothing_more() {
+    let marks = lemonfiber_core::plugin::undetailed(vec![Mark {
+        service: "tunnel".to_owned(),
+        stands: Stands::Running {
+            because: Some("busy".to_owned()),
+        },
+        proofs: Some(vec![proof(Verdict::Failed {
+            faults: vec!["answered 401".to_owned()],
+        })]),
+    }]);
+    assert_eq!(
+        super::marked(&marks).text(),
+        "\nMarked because a proof owed them did not hold:\n\
+         \x20 tunnel is still running: it could not be stopped again\n\
+         \x20   stop it with lemonfiber stop tunnel\n\
+         A mark clears once its proofs are asked again and hold: give what a service waits \
+         for with lemonfiber settings secret, or change what it reads with lemonfiber settings \
+         set."
+    );
 }

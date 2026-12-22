@@ -16,8 +16,12 @@ pub struct Mark {
     pub service: String,
     /// Whether it was stopped again, or left running and why.
     pub stands: Stands,
-    /// Each proof owed it that did not hold, with what asking it came to.
-    pub proofs: Vec<MarkedProof>,
+    /// Each proof owed it that did not hold, with what asking it came to: at least one.
+    ///
+    /// The operator's alone, by the per-run token or the operator's session: absent to every
+    /// other credential, which is not that none failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proofs: Option<Vec<MarkedProof>>,
 }
 
 /// Where a marked service was left.
@@ -30,7 +34,11 @@ pub enum Stands {
     /// Still running, because it could not be stopped again.
     Running {
         /// Why it could not be stopped.
-        because: String,
+        ///
+        /// The operator's alone, as the proofs a mark names are: absent to every other
+        /// credential, which is not that there was no reason.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        because: Option<String>,
     },
 }
 
@@ -89,6 +97,23 @@ pub fn stalled(installed: &[Installed]) -> Vec<String> {
     stalled
 }
 
+/// Each of `marks` as a credential other than the operator's is told it: the service and
+/// how it stands, without the proofs it names or why it could not be stopped.
+#[must_use]
+pub fn undetailed(marks: Vec<Mark>) -> Vec<Mark> {
+    marks
+        .into_iter()
+        .map(|mark| Mark {
+            service: mark.service,
+            stands: match mark.stands {
+                Stands::Running { .. } => Stands::Running { because: None },
+                Stands::Stopped => Stands::Stopped,
+            },
+            proofs: None,
+        })
+        .collect()
+}
+
 impl MarkedProof {
     /// `proving` as a mark names it, where it was asked of one of the plugin's services.
     #[must_use]
@@ -116,8 +141,20 @@ impl Installed {
     /// that held.
     pub fn unmark_paid(&mut self) {
         let owed = &self.owed;
-        self.marked
-            .retain(|mark| mark.proofs.iter().any(|one| owed.contains(&one.proof)));
+        self.marked.retain(|mark| {
+            mark.proofs
+                .iter()
+                .flatten()
+                .any(|one| owed.contains(&one.proof))
+        });
+    }
+
+    /// The record as a credential other than the operator's is told it: each mark without
+    /// the proofs it names or why its service could not be stopped.
+    #[must_use]
+    pub fn undetailed(mut self) -> Self {
+        self.marked = undetailed(self.marked);
+        self
     }
 
     /// Each mark it carries on one of `services`.

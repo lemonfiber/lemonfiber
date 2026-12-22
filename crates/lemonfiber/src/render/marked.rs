@@ -6,7 +6,8 @@ use lemonfiber_core::plugin::{Mark, Stands};
 
 use super::Lines;
 
-/// Each mark, with every proof it names and what that came to, and how each is cleared.
+/// Each mark, with every proof it names and what that came to where the read carried them,
+/// and how each is cleared.
 pub(super) fn marked(marks: &[Mark]) -> Lines {
     let mut lines = Lines::default();
     if marks.is_empty() {
@@ -17,14 +18,17 @@ pub(super) fn marked(marks: &[Mark]) -> Lines {
         match &mark.stands {
             Stands::Running { because } => {
                 lines.put(format!(
-                    "  {} is still running: it could not be stopped again: {because}",
-                    mark.service
+                    "  {} is still running: it could not be stopped again{}",
+                    mark.service,
+                    because
+                        .as_deref()
+                        .map_or_else(String::new, |because| format!(": {because}"))
                 ));
                 lines.put(format!("    stop it with lemonfiber stop {}", mark.service));
             }
             Stands::Stopped => lines.put(format!("  {} was stopped again", mark.service)),
         }
-        for one in &mark.proofs {
+        for one in mark.proofs.iter().flatten() {
             lines.put(format!(
                 "    proof {} ({}) — {}",
                 one.proof,

@@ -40,7 +40,7 @@ pub use answering::answering;
 use asking::asks;
 pub(crate) use asking::implied;
 pub use asking::Asking;
-pub use marked::{marks, stalled, Mark, MarkedProof, Stands};
+pub use marked::{marks, stalled, undetailed, Mark, MarkedProof, Stands};
 pub use proved::{RequestProof, RunProof};
 pub use reached::Reached;
 pub use spelling::spelled_alike;

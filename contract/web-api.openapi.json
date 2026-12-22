@@ -15603,11 +15603,14 @@
         "description": "What a proof owed a service that did not hold left on it.",
         "properties": {
           "proofs": {
-            "description": "Each proof owed it that did not hold, with what asking it came to.",
+            "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
             "items": {
               "$ref": "#/components/schemas/PluginMarkedProof"
             },
-            "type": "array"
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "service": {
             "description": "The service it is on.",
@@ -15620,8 +15623,7 @@
         },
         "required": [
           "service",
-          "stands",
-          "proofs"
+          "stands"
         ],
         "type": "object"
       },
@@ -15645,8 +15647,11 @@
             "description": "Still running, because it could not be stopped again.",
             "properties": {
               "because": {
-                "description": "Why it could not be stopped.",
-                "type": "string"
+                "description": "Why it could not be stopped.\n\nThe operator's alone, as the proofs a mark names are: absent to every other\ncredential, which is not that there was no reason.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "is": {
                 "const": "running",
@@ -15654,8 +15659,7 @@
               }
             },
             "required": [
-              "is",
-              "because"
+              "is"
             ],
             "type": "object"
           }

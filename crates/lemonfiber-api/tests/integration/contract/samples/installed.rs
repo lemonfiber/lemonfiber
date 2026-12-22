@@ -40,13 +40,9 @@ fn komga_placed() -> lemonfiber_core::plugin::Placed {
     }
 }
 
-/// One plugin, installed, with its one service on the wider tier.
-///
-/// Carrying the install beside the listing rather than only the listing: the
-/// two halves of the report are what a surface branches on, and a sample with
-/// one of them absent would compare the shape of the other to nothing.
-pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
-    let one = lemonfiber_core::plugin::Installed {
+/// The one plugin the sample holds, as the record carries it.
+fn komga_installed() -> lemonfiber_core::plugin::Installed {
+    lemonfiber_core::plugin::Installed {
         granted: Vec::new(),
         declined: Vec::new(),
         plugin: "komga".to_owned(),
@@ -79,7 +75,16 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         tree: String::new(),
         installed_at: None,
         forms: Vec::new(),
-    };
+    }
+}
+
+/// One plugin, installed, with its one service on the wider tier.
+///
+/// Carrying the install beside the listing rather than only the listing: the
+/// two halves of the report are what a surface branches on, and a sample with
+/// one of them absent would compare the shape of the other to nothing.
+pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
+    let one = komga_installed();
     lemonfiber_core::plugin::Installs {
         demand: None,
         nonconforming: Vec::new(),

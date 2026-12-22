@@ -2,9 +2,9 @@
   "fields": {
     "because": {
       "type": [
-        "string"
+        "null|string"
       ],
-      "required": true
+      "required": false
     },
     "is": {
       "type": [

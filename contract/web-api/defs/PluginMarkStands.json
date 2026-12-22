@@ -20,8 +20,11 @@
       "type": "object",
       "properties": {
         "because": {
-          "description": "Why it could not be stopped.",
-          "type": "string"
+          "description": "Why it could not be stopped.\n\nThe operator's alone, as the proofs a mark names are: absent to every other\ncredential, which is not that there was no reason.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "is": {
           "type": "string",
@@ -29,8 +32,7 @@
         }
       },
       "required": [
-        "is",
-        "because"
+        "is"
       ]
     }
   ]

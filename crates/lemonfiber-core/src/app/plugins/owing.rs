@@ -90,7 +90,9 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
                             service: service.clone(),
                             because: because.clone(),
                         }));
-                    Stands::Running { because }
+                    Stands::Running {
+                        because: Some(because),
+                    }
                 }
             };
             register.changing(&one.plugin, |one| one.mark(marks(&ours, &stands, &proved)));
@@ -127,7 +129,7 @@ fn marks(services: &[String], stands: &Stands, proved: &[Proving]) -> Vec<Mark> 
         .map(|service| Mark {
             service: service.clone(),
             stands: stands.clone(),
-            proofs: proofs.clone(),
+            proofs: Some(proofs.clone()),
         })
         .collect()
 }

@@ -4,8 +4,11 @@
   "type": "object",
   "properties": {
     "proofs": {
-      "description": "Each proof owed it that did not hold, with what asking it came to.",
-      "type": "array",
+      "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
+      "type": [
+        "array",
+        "null"
+      ],
       "items": {
         "$ref": "PluginMarkedProof.json"
       }
@@ -22,7 +25,6 @@
   "additionalProperties": false,
   "required": [
     "service",
-    "stands",
-    "proofs"
+    "stands"
   ]
 }

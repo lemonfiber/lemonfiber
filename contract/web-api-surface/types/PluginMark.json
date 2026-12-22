@@ -2,9 +2,9 @@
   "fields": {
     "proofs": {
       "type": [
-        "array[ref:PluginMarkedProof]"
+        "array|null[ref:PluginMarkedProof]"
       ],
-      "required": true
+      "required": false
     },
     "service": {
       "type": [
