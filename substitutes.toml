@@ -13,8 +13,8 @@
 #   revision       the full 40-hex commit it is proved at, on the origin's default
 #                  branch. The train moves it on its rolling pin pull request.
 #   stands_in_for  the plugin the bundle fills the capability with, which it replaces, or,
-#                  for a capability only the core asks or no part fills, one the bundle
-#                  offers, installed before the substitute.
+#                  for a capability only the core asks, one the bundle offers, installed
+#                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
 #                  quality sync and an outside watcher file none and name none.
@@ -93,12 +93,6 @@
 # guard's network namespace, what it sends to the machine's own address arrives through the
 # tunnel from the guard's address in it, and with the peer taken down it reaches nothing.
 #
-# An indexer source standing in is run live as a curator arm is, put in the place of the
-# source the bundle offers, installed first, once the stack is first seeded, and given the
-# indexer site as its operator gives it one, the stack's indexer given nothing: the core's
-# wiring pass hands the source to the indexer under the core's tag, the household member's
-# request reaches a grab through it, and the run undone takes it back out of the indexer.
-#
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
 #
@@ -125,16 +119,6 @@ origin        = "https://github.com/lemonfiber-plugins/nzbhydra2"
 revision      = "071bae2b9d2bd9180d6673e66298184a94b1fb0b"
 stands_in_for = "prowlarr"
 media_type    = "tv"
-claimed       = true
-
-[[substitute]]
-arm           = "indexer-source"
-capability    = "indexer.source"
-plugin        = "jackett"
-origin        = "https://github.com/lemonfiber-plugins/jackett"
-revision      = "e591b33197b0c698b15a7ba3e2ff6d1c5f576fb4"
-stands_in_for = "trackarr"
-media_type    = "movies"
 claimed       = true
 
 [[substitute]]

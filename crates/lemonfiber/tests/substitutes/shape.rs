@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES, TREE, WORKFLOW,
+    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -33,8 +33,7 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
                 || FURTHER.contains(&one.capability.as_str())
                 || ASKING.contains(&one.capability.as_str())
                 || downloading(&one.capability).is_some()
-                || one.capability == GUARDS
-                || one.capability == SOURCES,
+                || one.capability == GUARDS,
             "{one:?}"
         );
         let minted: BTreeSet<&str> = one.minted.iter().map(String::as_str).collect();
@@ -56,11 +55,8 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         if pinned_in(&bundle, "offered", &one.stands_in_for).is_some() {
             assert!(
                 lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE
-                    .contains(&one.capability.as_str())
-                    || lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT
-                        .contains(&one.capability.as_str()),
-                "{one:?}: only what the core alone asks or no part fills is stood in for where \
-                 the bundle offers it"
+                    .contains(&one.capability.as_str()),
+                "{one:?}: only what the core alone asks is stood in for where the bundle offers it"
             );
             assert!(one.with.is_none(), "{one:?}");
         } else {
@@ -82,6 +78,16 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
             assert_eq!(
                 offered, one.revision,
                 "{one:?}: the bundle offers it at {offered}"
+            );
+        }
+        if lemonfiber_contract::capabilities::AWAITING_A_BUNDLED_CLAIMANT
+            .contains(&one.capability.as_str())
+        {
+            assert!(
+                bundled_at(&bundle, &one.plugin).is_some()
+                    || pinned_in(&bundle, "offered", &one.plugin).is_some(),
+                "{one:?}: a part stands in for a capability no bundled part declares only where \
+                 the bundle ships or offers it"
             );
         }
         if let Some(with) = &one.with {

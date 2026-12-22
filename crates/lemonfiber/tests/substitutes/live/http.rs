@@ -81,55 +81,6 @@ pub fn call_as(
     )
 }
 
-/// `method` on `path` of the service on loopback at `port`, signed in with the session
-/// `cookie` its sign-in handed out, and sending `body` as JSON where there is one.
-///
-/// # Errors
-///
-/// Where the service cannot be reached or answers nothing HTTP.
-pub fn call_signed_in(
-    method: &str,
-    port: u16,
-    path: &str,
-    cookie: &str,
-    body: Option<&str>,
-) -> Result<Answered, String> {
-    sent(
-        method,
-        port,
-        path,
-        &format!("Cookie: {cookie}"),
-        body,
-        PATIENCE,
-    )
-}
-
-/// The session cookie the service on loopback at `port` hands out once `form` is posted to
-/// `path` and it answers with a redirect, as its web interface signs a browser in.
-///
-/// # Errors
-///
-/// Where the service cannot be reached, answers anything but a redirect, or hands out no
-/// cookie.
-pub fn signed_in(port: u16, path: &str, form: &str) -> Result<String, String> {
-    let (head, _) = exchanged(
-        ("POST", port, path),
-        "Content-Type: application/x-www-form-urlencoded",
-        form,
-        PATIENCE,
-    )?;
-    let status = status_of(&head);
-    if status / 100 != 3 {
-        return Err(format!("POST {path}: {status}"));
-    }
-    head.lines()
-        .filter_map(|line| line.split_once(':'))
-        .find(|(name, _)| name.eq_ignore_ascii_case("set-cookie"))
-        .and_then(|(_, value)| value.split(';').next())
-        .map(|cookie| cookie.trim().to_owned())
-        .ok_or_else(|| format!("POST {path}: no cookie handed out"))
-}
-
 /// `method` on `path` of the service on loopback at `port`, presenting `presented` as a
 /// header, waiting up to `patience` for the answer.
 fn sent(
@@ -140,33 +91,14 @@ fn sent(
     body: Option<&str>,
     patience: Duration,
 ) -> Result<Answered, String> {
-    let (head, body) = exchanged(
-        (method, port, path),
-        &format!("{presented}\r\nContent-Type: application/json"),
-        body.unwrap_or_default(),
-        patience,
-    )?;
-    Ok(Answered {
-        status: status_of(&head),
-        body,
-    })
-}
-
-/// `method` on `path` of the service on loopback at `port`, with `headers` and `sent`,
-/// waiting up to `patience`: the head it answered and its body, unchunked.
-fn exchanged(
-    (method, port, path): (&str, u16, &str),
-    headers: &str,
-    sent: &str,
-    patience: Duration,
-) -> Result<(String, String), String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port))
         .map_err(|why| format!("127.0.0.1:{port}: {why}"))?;
     let _ = stream.set_read_timeout(Some(patience));
+    let sent = body.unwrap_or_default();
     write!(
         stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{headers}\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{sent}",
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n{presented}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sent}",
         sent.len()
     )
     .map_err(|why| format!("{method} {path}: {why}"))?;
@@ -175,9 +107,11 @@ fn exchanged(
         .read_to_string(&mut answer)
         .map_err(|why| format!("{method} {path}: {why}"))?;
     let (head, rest) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
-    if status_of(head) == 0 {
-        return Err(format!("{method} {path}: no status in {head}"));
-    }
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .ok_or_else(|| format!("{method} {path}: no status in {head}"))?;
     let chunked = head.lines().any(|line| {
         line.to_ascii_lowercase()
             .starts_with("transfer-encoding: chunked")
@@ -187,15 +121,7 @@ fn exchanged(
     } else {
         rest.to_owned()
     };
-    Ok((head.to_owned(), body))
-}
-
-/// The status code `head` starts with, or 0 where it names none.
-fn status_of(head: &str) -> u16 {
-    head.split_whitespace()
-        .nth(1)
-        .and_then(|code| code.parse().ok())
-        .unwrap_or_default()
+    Ok(Answered { status, body })
 }
 
 /// A chunked body, its chunks joined.
