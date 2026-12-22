@@ -159,6 +159,18 @@ fn what_only_the_plugin_reads_stays_out_of_the_kept_service() {
 }
 
 #[test]
+fn an_installed_part_whose_service_joins_its_siblings_is_kept_without_them() {
+    let copy = PLAYER.replace(
+        "replaces = \"player\"\n",
+        "replaces = \"player\"\njoins = [\"player-db\"]\n",
+    );
+    assert!(copy.contains("joins = [\"player-db\"]"));
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert_eq!(field(&player, "image"), Some("example.invalid/player"));
+    assert!(player.get("joins").is_none(), "{player:?}");
+}
+
+#[test]
 fn a_secret_only_the_operator_holds_is_kept_as_declared_and_a_minted_one_is_not() {
     let copy = PLAYER
         .replace(

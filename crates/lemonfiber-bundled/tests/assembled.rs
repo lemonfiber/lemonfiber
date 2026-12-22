@@ -163,6 +163,42 @@ fn an_installed_part_is_embedded_as_its_copy_declares_the_service_it_takes_the_p
 }
 
 #[test]
+fn an_installed_part_whose_service_joins_its_siblings_is_embedded_without_them_and_validated() {
+    let joining: Vec<String> = held()
+        .into_iter()
+        .filter(|one| one.pin.stage == Some(lemonfiber_bundle::Stage::Installed))
+        .filter(|one| {
+            services(&one.copy)
+                .iter()
+                .any(|service| id(service) == one.pin.id && service.contains_key("joins"))
+        })
+        .map(|one| one.pin.id)
+        .collect();
+    assert!(!joining.is_empty());
+    let embedded = services(lemonfiber_bundled::STACK);
+    for joins in &joining {
+        let kept = embedded.iter().find(|service| id(service) == joins);
+        assert!(
+            kept.is_some_and(|kept| !kept.contains_key("joins")),
+            "{joins}: {kept:?}"
+        );
+    }
+    let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK);
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let today = i64::try_from(lemonfiber_manifest::TODAY)
+        .ok()
+        .and_then(lemonfiber_manifest::Date::from_unix_seconds);
+    assert!(today.is_some());
+    if let (Ok(manifest), Some(today)) = (manifest, today) {
+        let said: Vec<String> = lemonfiber_manifest::validate(&manifest, today)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(said.is_empty(), "{said:?}");
+    }
+}
+
+#[test]
 fn every_variable_a_part_takes_from_a_secret_is_embedded_as_named() {
     let found: BTreeSet<(String, String, String)> = services(lemonfiber_bundled::STACK)
         .iter()
