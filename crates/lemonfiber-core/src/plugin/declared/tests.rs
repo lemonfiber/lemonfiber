@@ -129,6 +129,28 @@ fn a_captured_secret_is_awaited() {
     );
 }
 
+/// A value only the operator holds, which the service reading it needs to start, is
+/// awaited beside a captured one: an `upstream.json` leaves it out until the operator
+/// gives it.
+#[test]
+fn a_secret_only_the_operator_holds_is_awaited() {
+    let declared = Manifest::from_toml(&DECLARING.replace(
+        "[[override]]",
+        "[[secret]]\nid            = \"operator-key\"\nof            = \"komga\"\n\
+         recorded_with = \"0000\"\nwhy           = \"Copied from Komga's settings\"\n\n\
+         [[override]]",
+    ))
+    .ok()
+    .map(|manifest| Declaration::of(&manifest).awaited());
+    assert_eq!(
+        declared,
+        Some(std::collections::BTreeSet::from([
+            "api-key".to_owned(),
+            "operator-key".to_owned()
+        ]))
+    );
+}
+
 /// A record written before any of this was kept reads as a plugin that declared
 /// nothing, rather than being refused.
 #[test]

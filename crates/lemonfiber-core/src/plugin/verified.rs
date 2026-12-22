@@ -100,9 +100,9 @@ impl Verification {
 /// what is promised to be the same across two runs: one check may raise a finding for
 /// each of several services.
 ///
-/// A warning raised about one of `own`, the services the plugin brings, is reported
-/// among the unsettled rather than reversing it: the operator chose that service, and a
-/// caveat about it is the service's own rather than something it broke. So is a warning
+/// A warning raised about one of `own`, what the plugin brings as [`brought`] names it,
+/// is reported among the unsettled rather than reversing it: the operator chose that
+/// service, and a caveat about it is the service's own rather than something it broke. So is a warning
 /// about no service, about the machine rather than a part of the stack: a disk that became
 /// small for the chosen quality once the plugin's images were pulled is the operator's to
 /// weigh. A warning about any other service, and any failure, still reverses it.
@@ -157,6 +157,26 @@ pub fn against(before: &[Finding], after: &[Finding], own: &[&str]) -> Verificat
         }
     }
     verification
+}
+
+/// The ids of what `installed` brings that a check may name: each of its services, and the
+/// fence written beside each that declares itself fenced or held inside the stack, which
+/// holds that service's networks and publishes its ports.
+#[must_use]
+pub fn brought(installed: &crate::plugin::Installed) -> Vec<String> {
+    installed
+        .services
+        .iter()
+        .flat_map(|placed| {
+            let fenced = placed
+                .fields
+                .network
+                .as_ref()
+                .is_some_and(|network| network.fenced || network.internal);
+            std::iter::once(placed.service.clone())
+                .chain(fenced.then(|| crate::fence::of(&placed.service)))
+        })
+        .collect()
 }
 
 /// Whether `before` holds the check `check` is part of, `vpn` for `vpn.tunnel`, as

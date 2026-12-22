@@ -334,6 +334,38 @@ fn a_seeded_write_naming_a_secret_nothing_holds_writes_nothing() {
     assert!(!stack_of(&ctx).join("config/komga/application.yml").exists());
 }
 
+/// The seeded plugin with its adapter's key one only the operator holds, copied from
+/// Komga once it runs, rather than one lemonfiber mints.
+fn awaiting_the_operator() -> String {
+    seeded().replace("minted = true\n", "recorded_with = \"0000\"\n")
+}
+
+#[test]
+fn an_adapter_waiting_for_a_key_only_the_operator_holds_is_written_an_upstream_without_it() {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(&awaiting_the_operator());
+    assert!(manifest.is_ok(), "{manifest:?}");
+    let Ok(manifest) = manifest else {
+        return;
+    };
+    let ctx = seeding("seeded-awaiting");
+    let _ = std::fs::create_dir_all(stack_of(&ctx));
+    let installed = crate::plugin::Installed::of(&manifest);
+    let at = stack_of(&ctx).join("config/komga-adapter/upstream.json");
+    let planned = [crate::plugin::Write {
+        path: at.clone(),
+        lands: crate::plugin::Lands::Upstream {
+            fields: [("api_key".to_owned(), "upstream-key".to_owned())].into(),
+            awaited: installed.declared.awaited(),
+        },
+    }];
+
+    let carried =
+        super::super::writing::carry_out(&ctx, "komga", Instant::from_seconds(1), &planned);
+
+    assert!(carried.is_ok(), "{carried:?}");
+    assert_eq!(read(&at), "{}");
+}
+
 #[test]
 fn nothing_is_minted_where_the_secret_store_cannot_be_written() {
     let manifest = lemonfiber_plugin::Manifest::from_toml(&seeded());

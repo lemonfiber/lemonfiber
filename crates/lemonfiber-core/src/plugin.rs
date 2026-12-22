@@ -130,7 +130,7 @@ pub use stating::{
     speaking, taking, Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing,
     Taking,
 };
-pub use verified::{against, Changed, Verification};
+pub use verified::{against, brought, Changed, Verification};
 
 // Re-exported so a surface rendering one of these reads it through the module that
 // publishes it, rather than reaching past this crate for a type it was handed. The
