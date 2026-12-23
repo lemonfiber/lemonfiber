@@ -1,6 +1,6 @@
 //! A start waits on no service the stack holds back until the operator gives what it needs
 //! to start, nor on one that runs through it, and names each, with what it waits for,
-//! beside the services rather than among them (`B2-R25`).
+//! beside the services rather than among them.
 //!
 //! From here rather than from a `#[cfg(test)]` module because the start is `async`, and an
 //! async path exercised only in-crate has its coverage counted from the copy that never ran.

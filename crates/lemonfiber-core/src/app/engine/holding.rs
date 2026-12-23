@@ -31,7 +31,7 @@ pub(super) fn held_back_by(
 
 /// Each service of `manifest`'s and every installed plugin's held back until the operator
 /// gives what it needs to start, and each held back with one, with everything it waits
-/// for, as status names them: what a start neither starts nor waits on (`B2-R25`).
+/// for, as status names them: what a start neither starts nor waits on.
 pub(crate) fn wanting(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<Waiting> {
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())

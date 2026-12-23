@@ -38,7 +38,7 @@ const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 ///
 /// A service the start did not address that has no container is not waited for: nothing
 /// is going to start it. Nor is one of `held`, held back until the operator gives what it
-/// needs to start, which the start does not start (`B2-R25`).
+/// needs to start, which the start does not start.
 async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -111,7 +111,7 @@ async fn settle(
 }
 
 /// `services` without each of `held` the engine holds no container for: it was not started,
-/// and is named among what waits rather than as a service that fell short (`B2-R25`).
+/// and is named among what waits rather than as a service that fell short.
 fn unheld(services: Vec<Service>, held: &[Waiting]) -> Vec<Service> {
     services
         .into_iter()

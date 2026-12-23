@@ -11,10 +11,9 @@ use crate::stack::compose::Action;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Hold<'a> {
     /// A proof its plugin owes was asked of it and did not hold, or it runs with one that
-    /// owes one (`ARCH-R958`).
+    /// owes one.
     Owed,
-    /// It waits for what only the operator gives, or runs through or beside one that does
-    /// (`ARCH-R351`, `ARCH-R979`).
+    /// It waits for what only the operator gives, or runs through or beside one that does.
     Waiting,
     /// No fence can be written for it, and why.
     Unfenced(&'a crate::fence::Unfenced),
@@ -135,7 +134,7 @@ fn owed(service: &str) -> Box<Problem> {
 }
 
 /// The refusal of an action naming `service`, held back until the operator gives what it
-/// needs, naming everything it waits for as `wanting` says, never by value (`ARCH-R351`).
+/// needs, naming everything it waits for as `wanting` says, never by value.
 fn waiting(service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {
     let said = wanting()
         .iter()

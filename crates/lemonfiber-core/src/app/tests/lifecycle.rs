@@ -103,7 +103,7 @@ async fn starting_named_services_is_the_start_compose_spells_that_way() {
         .with_patience(std::time::Duration::ZERO);
     let command = Command::Start {
         forms: vec!["dl".to_owned()],
-        services: vec!["qbittorrent".to_owned()],
+        services: vec!["sabnzbd".to_owned()],
     };
     let produced = report(dispatch(command, &ctx).await);
 
@@ -116,7 +116,7 @@ async fn starting_named_services_is_the_start_compose_spells_that_way() {
         "it is a start, and reports as one"
     );
     assert!(
-        produced.is_some_and(|report| report.command.contains(&"qbittorrent".to_owned())),
+        produced.is_some_and(|report| report.command.contains(&"sabnzbd".to_owned())),
         "and the command it ran names the service rather than the form"
     );
 }
@@ -434,7 +434,7 @@ async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_
     ctx.narrator = heard.clone();
     let command = Command::Start {
         forms: vec!["dl".to_owned()],
-        services: vec!["qbittorrent".to_owned()],
+        services: vec!["sabnzbd".to_owned()],
     };
 
     let refused = dispatch(command, &ctx).await.err();
