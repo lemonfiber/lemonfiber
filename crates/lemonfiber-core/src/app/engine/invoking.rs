@@ -2,7 +2,7 @@
 //! themselves: a start of services alone, and an invocation as each chooser chose it.
 
 use super::composing::{compose, Composed};
-use super::{addressed, before, gate, registry};
+use super::{addressed, before, gate, registry, Renewal};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::StackEdit;

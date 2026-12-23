@@ -61,7 +61,7 @@ pub use installing::{
     offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
 };
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
-pub(crate) use invoking::{invocation, invocation_proving, started_alone, Invocation};
+pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim};
 pub(crate) use recreated::came_up;
 pub use recreated::Containers;
