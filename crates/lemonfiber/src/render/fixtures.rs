@@ -219,7 +219,7 @@ pub(super) fn some_forms() -> FormsReport {
             FormReport {
                 id: "search".to_owned(),
                 name: "Search".to_owned(),
-                description: "Find things. Nothing else runs.".to_owned(),
+                description: "Find things. Only the indexers and the proxy run.".to_owned(),
                 composable: true,
             },
             FormReport {
