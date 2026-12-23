@@ -321,3 +321,27 @@ async fn a_service_the_engine_refuses_to_stop_is_said_still_running_with_its_wor
     );
     assert_eq!(owed(&machine), vec!["answers".to_owned()]);
 }
+
+#[tokio::test]
+async fn a_start_or_a_restart_naming_a_service_waiting_for_its_key_is_refused_naming_the_key() {
+    let machine = holding("owing-unkeyed", running(&["answering"]), PLUGIN);
+    assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+
+    for action in [
+        Action::Start(vec!["answering".to_owned()]),
+        Action::Restart(vec!["answering".to_owned()]),
+    ] {
+        let refused = crate::app::engine::lifecycle(&machine.ctx, &[], &action)
+            .await
+            .err();
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_WAITING),
+            "{action:?}"
+        );
+        let detail = refused
+            .and_then(|problem| problem.detail)
+            .unwrap_or_default();
+        assert!(detail.contains(SECRET), "{action:?}: {detail}");
+    }
+}

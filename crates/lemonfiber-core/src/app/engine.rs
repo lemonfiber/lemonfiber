@@ -297,8 +297,8 @@ async fn readied(
         _ => None,
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
-    let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
+    let (unfenced, unegressed) = holding::held_back_by(action, &project, (&waiting, leaving_held))?;
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,

@@ -48,8 +48,12 @@ pub const FILE: &str = "compose.generated.yml";
 pub const WAITING: &str = "lemonfiber.waiting";
 
 /// Every refusal a start or a restart answers with for a service held back under
-/// [`WAITING`] until a proof owed it holds: one it names.
-pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_OWED];
+/// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what
+/// it needs to start.
+pub const REFUSALS: [crate::error::Code; 2] = [
+    crate::error::codes::stack::SERVICE_OWED,
+    crate::error::codes::stack::SERVICE_WAITING,
+];
 
 /// The profile a part a choice of filler replaced is written under, its configuration and
 /// data kept where they are: one no start activates, and no form or plugin can be named.

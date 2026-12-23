@@ -4,7 +4,7 @@
 
 use super::{egressed, fenced, starts};
 use crate::app::Ctx;
-use crate::error::codes::stack::SERVICE_OWED;
+use crate::error::codes::stack::{SERVICE_OWED, SERVICE_WAITING};
 use crate::error::{Problem, Remedy};
 use crate::model::Waiting;
 use crate::project::Project;
@@ -16,18 +16,73 @@ use crate::stack::compose::Action;
 /// # Errors
 ///
 /// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
-/// refuse it, or a start or a restart names one a proof is owed, as [`waiting`] refuses it.
+/// refuse it, or a start or a restart names one a proof is owed, as [`waiting`] refuses it,
+/// or, unless lemonfiber `chose` the start itself, which leaves it out instead, one waiting
+/// for what only the operator gives, as [`valued`] refuses it with what `wanting` says it
+/// waits for.
 pub(super) fn held_back_by(
     action: &Action,
     project: &Project,
+    (wanting, chose): (&[Waiting], bool),
 ) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
     waiting(action, project)?;
+    if !chose {
+        valued(action, project, wanting)?;
+    }
     if !starts(action) {
         return Ok((Vec::new(), Vec::new()));
     }
     Ok((
         fenced::held_back(action, project)?,
         egressed::held_back(action, project)?,
+    ))
+}
+
+/// Nothing where `action` names no service `project` holds back until the operator gives
+/// what it needs to start, each with what it waits for as `wanting` names it.
+///
+/// # Errors
+///
+/// Where a start or a restart names one: the engine starts a service a command names
+/// whatever profile it is written under, so a start naming it would start it without them
+/// (`ARCH-R351`).
+pub(super) fn valued(
+    action: &Action,
+    project: &Project,
+    wanting: &[Waiting],
+) -> Result<(), Box<Problem>> {
+    let named = match action {
+        Action::Start(services) | Action::Restart(services) => services.as_slice(),
+        _ => &[],
+    };
+    let Some(service) = named
+        .iter()
+        .find(|service| project.waiting.contains(service) && !project.owing.contains(service))
+    else {
+        return Ok(());
+    };
+    let said = wanting
+        .iter()
+        .find(|one| &one.service == service)
+        .map_or_else(
+            || format!("{service} waits for what only the operator gives"),
+            Waiting::said,
+        );
+    Err(Box::new(
+        Problem::new(
+            SERVICE_WAITING,
+            format!(
+                "{service} is held back until the operator gives what it needs, so it was not \
+                 started"
+            ),
+            "It waits for a setting or a secret only the operator gives, or runs through or \
+             beside a service that does.",
+            Remedy::new(
+                "Give it what it waits for with lemonfiber settings set or lemonfiber settings \
+                 secret: that starts it where a form holding it runs",
+            ),
+        )
+        .with_detail(said),
     ))
 }
 

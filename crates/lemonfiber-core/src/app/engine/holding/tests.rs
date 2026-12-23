@@ -74,3 +74,48 @@ fn a_service_is_held_where_no_fence_or_no_egress_is_written_for_it_or_it_waits()
     }
     assert!(!super::held(&project, "navidrome"));
 }
+
+#[test]
+fn a_start_or_a_restart_the_operator_names_a_service_waiting_for_a_value_is_refused() {
+    let wanting = [crate::model::Waiting {
+        service: "reader".to_owned(),
+        wants: vec![crate::model::Wanted::Secret {
+            secret: "reader:key".to_owned(),
+        }],
+    }];
+    let named = vec!["navidrome".to_owned(), "reader".to_owned()];
+    for action in [Action::Start(named.clone()), Action::Restart(named.clone())] {
+        let refused = super::held_back_by(&action, &holding_back(), (&wanting, false)).err();
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_WAITING),
+            "{action:?}"
+        );
+        assert_eq!(
+            refused.and_then(|problem| problem.detail).as_deref(),
+            Some("reader waits for the secret reader:key"),
+            "{action:?}"
+        );
+    }
+    for action in [Action::Up, start(&["navidrome"]), Action::Stop(named)] {
+        assert!(
+            super::valued(&action, &holding_back(), &wanting).is_ok(),
+            "{action:?}"
+        );
+    }
+}
+
+#[test]
+fn a_start_lemonfiber_chose_is_not_refused_for_a_service_waiting_for_a_value() {
+    assert!(super::held_back_by(
+        &start(&["navidrome", "reader"]),
+        &holding_back(),
+        (&[], true)
+    )
+    .is_ok());
+}
+
+#[test]
+fn a_service_owed_a_proof_is_refused_as_owed_and_never_as_waiting() {
+    assert!(super::valued(&start(&["tunnel"]), &holding_back(), &[]).is_ok());
+}
