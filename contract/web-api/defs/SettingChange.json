@@ -11,6 +11,13 @@
       "description": "Whether it was written.",
       "type": "boolean"
     },
+    "deferred": {
+      "description": "Every service held back that the change releases while no running form holds it,\nwhich the next start of a form holding it starts.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "proved": {
       "description": "Each proof owed a service it starts, with what asking it came to.",
       "type": "array",

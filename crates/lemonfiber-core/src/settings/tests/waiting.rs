@@ -249,11 +249,9 @@ fn profile(machine: &super::changing::Machine) -> Option<String> {
         .map(str::to_owned)
 }
 
-#[tokio::test]
-async fn a_service_held_back_is_written_apart_and_started_by_the_act_giving_its_last_need() {
-    let machine =
-        super::changing::holding("waiting-released", super::changing::running(&[]), GUARD);
-    assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+/// The change giving the guard's service the last thing it waits for on `machine`, made:
+/// its key held first, then its account given and agreed to.
+async fn released(machine: &super::changing::Machine) -> Option<crate::model::SettingChange> {
     let at = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
     let keeping = [crate::settings::Keeping {
         name: "guard:wireguard-key",
@@ -268,26 +266,114 @@ async fn a_service_held_back_is_written_apart_and_started_by_the_act_giving_its_
         &|_| Ok(())
     )
     .is_ok());
-
     let given = [("guard:account", Some("me"))];
     let offer = super::changing::change(super::changing::asking(&machine.ctx, &given, None).await)
         .map(|one| one.agreement)
         .unwrap_or_default();
-    let made =
-        super::changing::change(super::changing::asking(&machine.ctx, &given, Some(&offer)).await);
+    super::changing::change(super::changing::asking(&machine.ctx, &given, Some(&offer)).await)
+}
+
+/// Whether `machine`'s runner was asked to bring the guard's service up.
+fn upped(machine: &super::changing::Machine) -> bool {
+    machine.runner.seen().iter().any(|argv| {
+        argv.iter().any(|word| word == "up") && argv.last().map(String::as_str) == Some("tunnel")
+    })
+}
+
+#[tokio::test]
+async fn a_service_held_back_is_written_apart_and_started_by_the_act_giving_its_last_need() {
+    let machine = super::changing::holding(
+        "waiting-released",
+        super::changing::running(&["console"]),
+        GUARD,
+    );
+    assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+
+    let made = released(&machine).await;
+
     assert_eq!(made.as_ref().map(|one| one.applied), Some(true));
     assert_eq!(
-        made.as_ref().map(|one| one.starts.clone()),
-        Some(vec!["tunnel".to_owned()])
+        made.as_ref()
+            .map(|one| (one.starts.clone(), one.deferred.clone())),
+        Some((vec!["tunnel".to_owned()], Vec::new()))
     );
     assert_eq!(made.map(|one| guarded(one.waiting)), Some(Vec::new()));
     assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
-    assert!(machine
-        .runner
-        .seen()
-        .iter()
-        .any(|argv| argv.iter().any(|word| word == "up")
-            && argv.last().map(String::as_str) == Some("tunnel")));
+    assert!(upped(&machine));
+}
+
+#[tokio::test]
+async fn a_service_released_while_no_form_runs_is_not_started_and_waits_for_its_form() {
+    let machine =
+        super::changing::holding("waiting-unformed", super::changing::running(&[]), GUARD);
+
+    let made = released(&machine).await;
+
+    assert_eq!(made.as_ref().map(|one| one.applied), Some(true));
+    assert_eq!(
+        made.as_ref()
+            .map(|one| (one.starts.clone(), one.deferred.clone())),
+        Some((Vec::new(), vec!["tunnel".to_owned()]))
+    );
+    assert_eq!(made.map(|one| guarded(one.waiting)), Some(Vec::new()));
+    assert_ne!(profile(&machine).as_deref(), Some(crate::project::WAITING));
+    assert!(!upped(&machine), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test]
+async fn a_service_released_after_the_stack_was_stopped_waits_for_its_form() {
+    let machine = super::changing::holding(
+        "waiting-stopped",
+        super::changing::running(&["console"]),
+        GUARD,
+    );
+    let mut returning = crate::autostart::Returning::default();
+    returning.started(&[]);
+    returning.stopped();
+    crate::autostart::run::save(&machine.ctx, &returning);
+
+    let made = released(&machine).await;
+
+    assert_eq!(
+        made.as_ref()
+            .map(|one| (one.starts.clone(), one.deferred.clone())),
+        Some((Vec::new(), vec!["tunnel".to_owned()]))
+    );
+    assert!(!upped(&machine), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test]
+async fn a_part_on_offer_to_install_is_never_started_by_a_release_with_its_form_running() {
+    let machine = super::changing::holding(
+        "waiting-offered",
+        super::changing::running(&["console"]),
+        GUARD,
+    );
+    let manifest = machine.ctx.stack.checked_manifest(machine.ctx.today());
+    let register = crate::app::plugins::read(&machine.ctx);
+    let (Ok(manifest), Ok(register)) = (manifest, register) else {
+        unreachable!("the machine holds its stack and its register");
+    };
+    assert!(manifest.services.iter().any(|one| one.id == "caddy"));
+    if let Some(project) = machine.document.parent() {
+        let _ = std::fs::remove_dir_all(crate::plugin::configuration(project, "caddy"));
+    }
+    assert!(!crate::app::plugins::moving_in::Ran::here(&machine.ctx)
+        .await
+        .has_run("caddy"));
+
+    let parted = super::super::forming::parted(
+        &machine.ctx,
+        &manifest,
+        register.installed(),
+        vec!["caddy".to_owned(), "tunnel".to_owned()],
+    )
+    .await;
+
+    assert_eq!(
+        parted,
+        (vec!["tunnel".to_owned()], vec!["caddy".to_owned()])
+    );
 }
 
 #[tokio::test]

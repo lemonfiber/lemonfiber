@@ -447,7 +447,7 @@ async fn worked(
 /// lifecycle command and a streamed pull resolve the same names the same way
 /// and refuse them in the same words — three paths to one answer is three ways
 /// for them to differ about which services a form holds.
-pub(super) fn resolved(
+pub(crate) fn resolved(
     ctx: &Ctx,
     forms: &[String],
 ) -> Result<(lemonfiber_manifest::Manifest, Plan), Box<Problem>> {

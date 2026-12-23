@@ -313,6 +313,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
             unasked: None,
             waiting: Vec::new(),
             starts: Vec::new(),
+            deferred: Vec::new(),
         }),
         entered: None,
         rehearsed: false,
