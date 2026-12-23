@@ -261,7 +261,7 @@ arm           = "proxy-front"
 capability    = "proxy.front"
 plugin        = "traefik"
 origin        = "https://github.com/lemonfiber-plugins/traefik"
-revision      = "2fb227293e651aeac831769df409ec8ac72184e8"
+revision      = "95fd3ed8269c9d85d4b13f6883415182d2f528a4"
 stands_in_for = "caddy"
 claimed       = true
 
