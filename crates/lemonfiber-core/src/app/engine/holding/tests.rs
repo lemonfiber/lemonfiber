@@ -75,17 +75,21 @@ fn a_service_is_held_where_no_fence_or_no_egress_is_written_for_it_or_it_waits()
     assert!(!super::held(&project, "navidrome"));
 }
 
-#[test]
-fn a_start_or_a_restart_the_operator_names_a_service_waiting_for_a_value_is_refused() {
-    let wanting = [crate::model::Waiting {
+/// What `reader` waits for.
+fn wanting() -> Vec<crate::model::Waiting> {
+    vec![crate::model::Waiting {
         service: "reader".to_owned(),
         wants: vec![crate::model::Wanted::Secret {
             secret: "reader:key".to_owned(),
         }],
-    }];
+    }]
+}
+
+#[test]
+fn a_start_or_a_restart_naming_a_service_waiting_for_a_value_is_refused_whoever_chose_it() {
     let named = vec!["navidrome".to_owned(), "reader".to_owned()];
     for action in [Action::Start(named.clone()), Action::Restart(named.clone())] {
-        let refused = super::held_back_by(&action, &holding_back(), (&wanting, false)).err();
+        let refused = super::gated(&action, &holding_back(), wanting).err();
         assert_eq!(
             refused.as_ref().map(|problem| problem.code),
             Some(crate::error::codes::stack::SERVICE_WAITING),
@@ -99,23 +103,50 @@ fn a_start_or_a_restart_the_operator_names_a_service_waiting_for_a_value_is_refu
     }
     for action in [Action::Up, start(&["navidrome"]), Action::Stop(named)] {
         assert!(
-            super::valued(&action, &holding_back(), &wanting).is_ok(),
+            super::gated(&action, &holding_back(), wanting).is_ok(),
             "{action:?}"
         );
     }
 }
 
 #[test]
-fn a_start_lemonfiber_chose_is_not_refused_for_a_service_waiting_for_a_value() {
-    assert!(super::held_back_by(
-        &start(&["navidrome", "reader"]),
-        &holding_back(),
-        (&[], true)
-    )
-    .is_ok());
+fn a_start_lemonfiber_chose_passes_once_it_leaves_out_what_waits_and_never_widens() {
+    let project = holding_back();
+    let left = super::leaving_held(&start(&["navidrome", "reader"]), &project);
+    assert_eq!(left, start(&["navidrome"]));
+    assert!(super::gated(&left, &project, wanting).is_ok());
+
+    let only = super::leaving_held(&start(&["reader"]), &project);
+    assert_eq!(
+        only,
+        start(&["reader"]),
+        "a start naming only what waits never names none"
+    );
+    assert_eq!(
+        super::gated(&only, &project, wanting)
+            .err()
+            .map(|problem| problem.code),
+        Some(crate::error::codes::stack::SERVICE_WAITING)
+    );
+}
+
+#[test]
+fn a_start_naming_a_service_no_fence_or_egress_is_written_for_is_refused_at_the_gate() {
+    for (held, code) in [
+        ("solver", crate::error::codes::stack::SERVICE_UNFENCED),
+        ("seerr", crate::error::codes::stack::SERVICE_UNEGRESSED),
+    ] {
+        assert_eq!(
+            super::gated(&start(&[held]), &holding_back(), Vec::new)
+                .err()
+                .map(|problem| problem.code),
+            Some(code),
+            "{held}"
+        );
+    }
 }
 
 #[test]
 fn a_service_owed_a_proof_is_refused_as_owed_and_never_as_waiting() {
-    assert!(super::valued(&start(&["tunnel"]), &holding_back(), &[]).is_ok());
+    assert!(super::valued(&start(&["tunnel"]), &holding_back(), Vec::new).is_ok());
 }

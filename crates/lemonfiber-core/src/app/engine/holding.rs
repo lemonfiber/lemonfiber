@@ -16,19 +16,12 @@ use crate::stack::compose::Action;
 /// # Errors
 ///
 /// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
-/// refuse it, or a start or a restart names one a proof is owed, as [`waiting`] refuses it,
-/// or, unless lemonfiber `chose` the start itself, which leaves it out instead, one waiting
-/// for what only the operator gives, as [`valued`] refuses it with what `wanting` says it
-/// waits for.
+/// refuse it, or a start or a restart names one a proof is owed, as [`waiting`] refuses it.
 pub(super) fn held_back_by(
     action: &Action,
     project: &Project,
-    (wanting, chose): (&[Waiting], bool),
 ) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
     waiting(action, project)?;
-    if !chose {
-        valued(action, project, wanting)?;
-    }
     if !starts(action) {
         return Ok((Vec::new(), Vec::new()));
     }
@@ -36,6 +29,28 @@ pub(super) fn held_back_by(
         fenced::held_back(action, project)?,
         egressed::held_back(action, project)?,
     ))
+}
+
+/// Nothing where `action`, as every path to the engine composes it, starts or restarts by
+/// name no service `project` holds back until the operator gives what it needs, nor starts
+/// by name one no fence or no egress can be written for: the one gate every start passes,
+/// whoever chose it.
+///
+/// # Errors
+///
+/// Where it names one, as [`valued`], [`fenced::held_back`] and [`egressed::held_back`]
+/// refuse it, `wanting` saying what each held back waits for.
+pub(super) fn gated(
+    action: &Action,
+    project: &Project,
+    wanting: impl FnOnce() -> Vec<Waiting>,
+) -> Result<(), Box<Problem>> {
+    valued(action, project, wanting)?;
+    if starts(action) {
+        fenced::held_back(action, project)?;
+        egressed::held_back(action, project)?;
+    }
+    Ok(())
 }
 
 /// Nothing where `action` names no service `project` holds back until the operator gives
@@ -49,7 +64,7 @@ pub(super) fn held_back_by(
 pub(super) fn valued(
     action: &Action,
     project: &Project,
-    wanting: &[Waiting],
+    wanting: impl FnOnce() -> Vec<Waiting>,
 ) -> Result<(), Box<Problem>> {
     let named = match action {
         Action::Start(services) | Action::Restart(services) => services.as_slice(),
@@ -61,7 +76,7 @@ pub(super) fn valued(
     else {
         return Ok(());
     };
-    let said = wanting
+    let said = wanting()
         .iter()
         .find(|one| &one.service == service)
         .map_or_else(

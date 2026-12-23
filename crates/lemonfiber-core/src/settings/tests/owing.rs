@@ -345,3 +345,30 @@ async fn a_start_or_a_restart_naming_a_service_waiting_for_its_key_is_refused_na
         assert!(detail.contains(SECRET), "{action:?}: {detail}");
     }
 }
+
+#[tokio::test]
+async fn every_path_to_the_engine_refuses_a_start_naming_a_service_waiting_for_its_key() {
+    let machine = holding("owing-unkeyed-paths", running(&["answering"]), PLUGIN);
+    let answering = vec!["answering".to_owned()];
+    let waiting = Some(crate::error::codes::stack::SERVICE_WAITING);
+
+    let alone = crate::app::engine::started_alone(&machine.ctx, &answering).await;
+    assert_eq!(
+        alone.err().map(|problem| problem.code),
+        waiting,
+        "started alone"
+    );
+    for action in [
+        Action::Start(answering.clone()),
+        Action::Restart(answering.clone()),
+    ] {
+        let invoked = crate::app::engine::invocation(&machine.ctx, &[], &action).await;
+        assert_eq!(
+            invoked.err().map(|problem| problem.code),
+            waiting,
+            "{action:?}"
+        );
+    }
+    let booted = crate::app::engine::booted(&machine.ctx, &[], &Action::Start(answering)).await;
+    assert_eq!(booted.err().map(|problem| problem.code), waiting, "booted");
+}

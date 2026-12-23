@@ -141,6 +141,7 @@ pub(super) async fn compose(
     let left = leaving_held.then(|| super::holding::leaving_held(&accompanied, &project));
     let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
     let action = &carried;
+    super::holding::gated(action, &project, || super::holding::wanting(ctx, &manifest))?;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),
