@@ -554,8 +554,48 @@ fn started(
     started_with(root, (forms, &[]), protocol, substitutions)
 }
 
+/// The setting Trackarr waits for until the operator gives it: the address peers outside
+/// the machine announce to.
+const ANNOUNCE_URL: &str = "trackarr:announce-url";
+
+/// The port Trackarr's tracker answers announces on.
+const TRACKER_PORT: u16 = 6969;
+
+/// Whether `forms` hold the profile the stack runs Trackarr in, as the stack this build
+/// embeds declares both.
+fn runs_trackarr(forms: &[&str]) -> bool {
+    let stack: toml::Table = toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default();
+    let listed = |table: &str| {
+        stack
+            .get(table)
+            .and_then(toml::Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let profile = listed("service")
+        .iter()
+        .find(|service| service.get("id").and_then(toml::Value::as_str) == Some("trackarr"))
+        .and_then(|service| service.get("profile")?.as_str().map(str::to_owned));
+    assert!(profile.is_some(), "the stack runs no trackarr");
+    listed("form").iter().any(|form| {
+        forms.contains(
+            &form
+                .get("id")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default(),
+        ) && form
+            .get("profiles")
+            .and_then(toml::Value::as_array)
+            .is_some_and(|profiles| {
+                profiles
+                    .iter()
+                    .any(|one| one.as_str() == profile.as_deref())
+            })
+    })
+}
+
 /// As [`started`], with each of `settings` given its value beside the household's address
-/// before the stack is first started.
+/// before the stack is first started, and Trackarr's announce URL where the forms run it.
 ///
 /// # Panics
 ///
@@ -596,8 +636,11 @@ fn started_with(
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let household = household?;
+    let announced = format!("http://{household}:{TRACKER_PORT}/announce");
+    let announcing = runs_trackarr(forms).then_some((ANNOUNCE_URL, announced.as_str()));
     let addressed: Vec<String> =
         std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
+            .chain(announcing)
             .chain(settings.iter().copied())
             .map(|(setting, value)| format!("{setting}={value}"))
             .collect();
