@@ -91,21 +91,21 @@ fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving
 /// A plugin whose tracker is held inside the stack and joins the database and the cache
 /// its application joins too.
 fn sealed_tracker() -> Installed {
-    let mut app = a_placed("trackarr", &[], Some(3000));
-    app.fields.joins = vec!["trackarr-postgres".to_owned(), "trackarr-redis".to_owned()];
-    let mut tracker = a_placed("trackarr-tracker", &[], Some(8080));
+    let mut app = a_placed("tracklog", &[], Some(3000));
+    app.fields.joins = vec!["tracklog-postgres".to_owned(), "tracklog-redis".to_owned()];
+    let mut tracker = a_placed("tracklog-tracker", &[], Some(8080));
     tracker.fields.joins = app.fields.joins.clone();
     tracker.fields.network = Some(Network {
         internal: true,
         ..Network::default()
     });
     an_installed(
-        "trackarr",
+        "tracklog",
         vec![
             app,
             tracker,
-            a_placed("trackarr-postgres", &[], None),
-            a_placed("trackarr-redis", &[], None),
+            a_placed("tracklog-postgres", &[], None),
+            a_placed("tracklog-redis", &[], None),
         ],
     )
 }
@@ -116,32 +116,32 @@ fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_ne
     let installed = [sealed_tracker()];
     let networks = answered(
         &written(&installed, &BTreeMap::new()),
-        "trackarr-tracker-fence",
+        "tracklog-tracker-fence",
     );
-    assert!(networks.contains_key("joins__trackarr"), "{networks:?}");
+    assert!(networks.contains_key("joins__tracklog"), "{networks:?}");
     let project = written(&installed, &networks);
-    let tracker = entry(&project, "trackarr-tracker");
-    let fence = entry(&project, "trackarr-tracker-fence");
+    let tracker = entry(&project, "tracklog-tracker");
+    let fence = entry(&project, "tracklog-tracker-fence");
 
     assert!(project.unfenced.is_empty());
     assert_eq!(
         text(&tracker, "network_mode"),
-        "service:trackarr-tracker-fence"
+        "service:tracklog-tracker-fence"
     );
     let joined = fence
         .get("networks")
         .and_then(Yaml::as_mapping)
-        .and_then(|networks| networks.get("joins__trackarr"))
+        .and_then(|networks| networks.get("joins__tracklog"))
         .cloned()
         .unwrap_or_default();
-    assert!(sequence(&joined, "aliases").contains(&"trackarr-tracker".to_owned()));
+    assert!(sequence(&joined, "aliases").contains(&"tracklog-tracker".to_owned()));
     assert_eq!(
         environment(&fence, crate::fence::NETWORKS),
         crate::fence::networks(networks.values())
     );
     let names = environment(&fence, crate::fence::NAMES);
     let names: Vec<&str> = names.split(',').collect();
-    for sibling in ["trackarr", "trackarr-postgres", "trackarr-redis"] {
+    for sibling in ["tracklog", "tracklog-postgres", "tracklog-redis"] {
         assert!(names.contains(&sibling), "{sibling} in {names:?}");
     }
     assert!(ports(&tracker).is_empty());

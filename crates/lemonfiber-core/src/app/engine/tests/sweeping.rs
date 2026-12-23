@@ -51,7 +51,7 @@ fn machine(name: &str, networks: &Arc<Networked>, runner: Arc<dyn Runner>) -> (S
     let ctx = crate::test_support::a_context()
         .runner(runner)
         .engine(Arc::new(lemonfiber_fixtures::support::Reporting::holding(
-            &["prowlarr", "flaresolverr", "nzbhydra2"],
+            &["prowlarr", "flaresolverr", "nzbhydra2", "trackarr", "caddy"],
             crate::ports::docker::Lifecycle::Running,
             crate::ports::docker::Health::Healthy,
         )))
