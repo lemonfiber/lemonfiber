@@ -12,6 +12,7 @@ use beside::{beside_readied, Beside};
 pub(crate) use composing::Renewal;
 use composing::{compose, Composed};
 
+mod accompanied;
 mod beside;
 mod composing;
 mod declared;

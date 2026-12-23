@@ -132,8 +132,12 @@ pub(super) async fn compose(
     edits.extend(prepared.edits);
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;
-    let left = leaving_held.then(|| super::holding::leaving_held(action, &project));
-    let carried = super::egressed::carried(left.as_ref().unwrap_or(action), &project);
+    let installed = super::super::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    let accompanied = super::accompanied::carried(action, &installed);
+    let left = leaving_held.then(|| super::holding::leaving_held(&accompanied, &project));
+    let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
     let action = &carried;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
