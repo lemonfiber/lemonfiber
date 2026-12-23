@@ -91,5 +91,25 @@ pub(super) fn leaving_held(action: &Action, project: &Project) -> Action {
     }
 }
 
+/// The moves on offer and the services held back, each with what it waits for, where
+/// `action` starts the stack `manifest` declares; neither otherwise.
+pub(super) async fn moved_and_waiting(
+    ctx: &Ctx,
+    action: &crate::stack::compose::Action,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> (
+    Vec<crate::app::plugins::moving_in::MoveOffered>,
+    Vec<crate::model::Waiting>,
+) {
+    if super::starts(action) {
+        (
+            crate::app::plugins::moving_in::on_offer(ctx, manifest).await,
+            wanting(ctx, manifest),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    }
+}
+
 #[cfg(test)]
 mod tests;

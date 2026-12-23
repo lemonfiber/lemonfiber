@@ -297,6 +297,7 @@ async fn readied(
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
+    let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let report = LifecycleReport {
         action: action.name().to_owned(),
         plan,
@@ -314,11 +315,7 @@ async fn readied(
         held: None,
         offer,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: if starts(action) {
-            crate::app::plugins::moving_in::on_offer(ctx, &manifest).await
-        } else {
-            Vec::new()
-        },
+        moves,
         guards,
         installing,
         swept: networking
@@ -333,11 +330,7 @@ async fn readied(
         fencing: beside.fencing,
         unfenced,
         unegressed,
-        waiting: if starts(action) {
-            holding::wanting(ctx, &manifest)
-        } else {
-            Vec::new()
-        },
+        waiting,
         rendering: beside.rendering,
         unrendered: if starts(action) {
             super::project::unrendered(&project)
