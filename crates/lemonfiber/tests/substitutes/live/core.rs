@@ -37,12 +37,24 @@ const TAKING: &str = "taking";
 /// The key an install's reading lists each credential it would grant the plugin under.
 const GRANTING: &str = "granting";
 
+/// Where `plugin installed` lists every answer kept as given outside a contract.
+const KEPT_OUTSIDE: &str = "/data/nonconforming";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
     config: PathBuf,
     /// Where its data is kept.
     data: PathBuf,
+}
+
+/// A run that panics says what the install kept against each adapter as it fails.
+impl Drop for Core {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!("{}", self.kept_outside());
+        }
+    }
 }
 
 /// What one run of it said, debugged as it is printed.
@@ -86,6 +98,14 @@ impl Core {
     /// what it said.
     #[must_use]
     pub fn withholding(&self, args: &[&str], typed: &str, withheld: &[&str]) -> Ran {
+        let ran = self.quietly(args, typed, withheld);
+        println!("{}", ran.printed);
+        ran
+    }
+
+    /// As [`Self::withholding`], printing nothing.
+    #[must_use]
+    fn quietly(&self, args: &[&str], typed: &str, withheld: &[&str]) -> Ran {
         let child = Command::new(env!("CARGO_BIN_EXE_lemonfiber"))
             .arg("--json")
             .args(self.dirs())
@@ -120,16 +140,32 @@ impl Core {
             .copied()
             .chain(held.iter().map(String::as_str))
             .collect();
-        let ran = Ran {
+        Ran {
             succeeded: output.status.success(),
             printed: shown(
                 format!("$ lemonfiber {}\n{stdout}\n{stderr}", args.join(" ")),
                 &every,
             ),
             said,
-        };
-        println!("{}", ran.printed);
-        ran
+        }
+    }
+
+    /// Every answer an installed plugin's adapter gave outside its contract that the
+    /// install keeps, as `plugin installed` reads it: the plugin, the capability, the
+    /// operation, why, and when.
+    #[must_use]
+    pub fn kept_outside(&self) -> String {
+        let read = self.quietly(&["plugin", "installed"], "", &[]);
+        match read.said.pointer(KEPT_OUTSIDE) {
+            Some(kept) if read.succeeded => shown(
+                format!("kept as answered outside a contract: {kept}"),
+                &secrets_in(&read.said),
+            ),
+            _ => format!(
+                "what was kept as answered outside a contract could not be read:\n{}",
+                read.printed
+            ),
+        }
     }
 
     /// The arguments that keep a run of it beneath its own directories.
