@@ -1,6 +1,6 @@
 use lemonfiber_manifest::container::Mount;
 
-use super::super::document::sources;
+use super::super::document::{sources, started_with};
 use super::super::{generated, Reading};
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
@@ -43,4 +43,14 @@ fn only_the_configuration_and_mount_trees_are_sources() {
 #[test]
 fn a_document_that_does_not_parse_has_no_sources() {
     assert!(sources(":\n  - [").is_empty());
+}
+
+#[test]
+fn a_start_takes_what_each_service_depends_on_and_the_one_it_runs_inside() {
+    let text = "services:\n  client:\n    network_mode: service:tunnel\n    depends_on:\n      tunnel:\n        condition: service_healthy\n  tunnel:\n    depends_on: [store]\n  reader:\n    depends_on: [store, gone]\n  store: {}\n  alone: {}\n";
+    let started = started_with(text, &["client".to_owned(), "reader".to_owned()]);
+    assert_eq!(
+        started.into_iter().collect::<Vec<_>>(),
+        ["client", "gone", "reader", "store", "tunnel"]
+    );
 }

@@ -8,32 +8,37 @@ use super::super::Ctx;
 use crate::error::codes::life::MOUNT_LINKED;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::filesystem::{Beneath, Lying};
-use crate::project::document::sources;
+use crate::project::document::{sources, started_with};
 use crate::project::FILE;
 
 /// Refuse where the project on disk, or a directory it mounts into any of its services, is
 /// reached through a link beneath the project directory; and otherwise make each such
-/// directory not there yet, as [`super::sourcing::sourced`] does.
+/// directory of a service a start of `addressed` starts that is not there yet, as
+/// [`super::sourcing::sourced`] does.
 ///
 /// # Errors
 ///
 /// [`MOUNT_LINKED`], naming each service and path reached through a link; and what
 /// [`super::sourcing::sourced`] refuses.
-pub(crate) fn unlinked(ctx: &Ctx) -> Result<(), Box<Problem>> {
+pub(crate) fn unlinked(ctx: &Ctx, addressed: &[String]) -> Result<(), Box<Problem>> {
     let Some(directory) = super::directory(ctx) else {
         return Ok(());
     };
     let confined = ctx.seams.confined.as_ref();
     let project = directory.join(FILE);
-    let mounted: Vec<(String, PathBuf)> = match confined.read(&project, &directory) {
-        Beneath::Read(text) => sources(&text)
-            .into_iter()
-            .map(|(service, source)| {
-                let beneath = source.strip_prefix("./").unwrap_or(&source);
-                (service, directory.join(beneath))
-            })
-            .collect(),
-        Beneath::Absent => Vec::new(),
+    let (mounted, started): (Vec<(String, PathBuf)>, _) = match confined.read(&project, &directory)
+    {
+        Beneath::Read(text) => (
+            sources(&text)
+                .into_iter()
+                .map(|(service, source)| {
+                    let beneath = source.strip_prefix("./").unwrap_or(&source);
+                    (service, directory.join(beneath))
+                })
+                .collect(),
+            started_with(&text, addressed),
+        ),
+        Beneath::Absent => (Vec::new(), std::collections::BTreeSet::new()),
         Beneath::Escaped => {
             let linked = [(STACK.to_owned(), project.clone())];
             return Err(Box::new(refused(STACK, &project, &linked)));
@@ -45,7 +50,13 @@ pub(crate) fn unlinked(ctx: &Ctx) -> Result<(), Box<Problem>> {
         .cloned()
         .collect();
     match linked.as_slice() {
-        [] => super::sourcing::sourced(ctx, &directory, &mounted),
+        [] => {
+            let starting: Vec<(String, PathBuf)> = mounted
+                .into_iter()
+                .filter(|(service, _)| started.contains(service))
+                .collect();
+            super::sourcing::sourced(ctx, &directory, &starting)
+        }
         [(whose, path), ..] => Err(Box::new(refused(whose, path, &linked))),
     }
 }

@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+
+use lemonfiber_fixtures::foreign::Foreign;
 
 use crate::app::Ctx;
 use crate::error::codes::life::MOUNT_UNOWNED;
 use crate::journal::Kind;
-use crate::ports::filesystem::{Beneath, Confined, Fault, Lying, Readable};
 use crate::project::FILE;
 use crate::test_support::Holds as _;
 
@@ -27,6 +27,11 @@ fn machine(name: &str) -> (Ctx, PathBuf) {
     let _ = std::fs::create_dir_all(&project);
     let _ = std::fs::write(project.join(FILE), PROJECT);
     (ctx, project)
+}
+
+/// Both services of [`PROJECT`], as a start of the whole of it addresses them.
+fn both() -> Vec<String> {
+    vec!["shelf".to_owned(), "reader".to_owned()]
 }
 
 /// Every directory the journal holds as made, in the order it holds them.
@@ -56,7 +61,7 @@ fn shown(project: &Path, relative: &str) -> String {
 fn each_source_not_there_is_made_before_a_start_and_journalled_parent_first() {
     let (ctx, project) = machine("sourcing-made");
 
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
 
     let sources = ["config/shelf", "mounts/shelf/cache", "config/reader"];
     for source in sources {
@@ -74,7 +79,7 @@ fn each_source_not_there_is_made_before_a_start_and_journalled_parent_first() {
         ]
         .map(|one| shown(&project, one))
     );
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
     assert_eq!(made(&ctx).len(), 6, "nothing is made twice");
 }
 
@@ -85,7 +90,7 @@ fn each_directory_made_is_the_user_lemonfiber_runs_as() {
     let (ctx, project) = machine("sourcing-owned");
     let ours = std::fs::metadata(&project).map(|found| found.uid()).ok();
 
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
 
     for made in [
         "config",
@@ -105,13 +110,28 @@ fn each_directory_made_is_the_user_lemonfiber_runs_as() {
 }
 
 #[test]
+fn a_start_makes_only_the_sources_of_the_services_it_starts() {
+    let (ctx, project) = machine("sourcing-addressed");
+
+    assert!(unlinked(&ctx, &["reader".to_owned()]).is_ok());
+
+    assert!(project.join("config/reader").is_dir());
+    assert!(!project.join("config/shelf").exists());
+    assert!(!project.join("mounts").exists());
+    assert_eq!(
+        made(&ctx),
+        ["config", "config/reader"].map(|one| shown(&project, one))
+    );
+}
+
+#[test]
 fn a_source_that_is_there_is_left_as_it_stands() {
     let (ctx, project) = machine("sourcing-kept");
     let kept = project.join("config/shelf/settings.xml");
     let _ = std::fs::create_dir_all(project.join("config/shelf"));
     let _ = std::fs::write(&kept, "kept");
 
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
 
     assert_eq!(std::fs::read_to_string(&kept).ok().as_deref(), Some("kept"));
     let made = made(&ctx);
@@ -124,7 +144,7 @@ fn a_rehearsal_makes_nothing() {
     let (mut ctx, project) = machine("sourcing-rehearsed");
     ctx.dry_run = true;
 
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
 
     assert!(!project.join("config").exists());
     assert!(made(&ctx).is_empty());
@@ -139,69 +159,9 @@ fn nothing_is_made_where_it_cannot_be_journalled() {
     let _ = std::fs::remove_file(&journal);
     let _ = std::fs::create_dir_all(&journal);
 
-    assert!(unlinked(&ctx).is_err());
+    assert!(unlinked(&ctx, &both()).is_err());
 
     assert!(!project.join("config/shelf").exists());
-}
-
-/// A disk on which the directory `held` is another user's: making it as the writer's own is
-/// refused, as the platform refuses it, and everything else is `inner`'s.
-struct Foreign {
-    inner: Arc<dyn Confined>,
-    held: PathBuf,
-}
-
-impl Confined for Foreign {
-    fn read(&self, path: &Path, within: &Path) -> Beneath {
-        self.inner.read(path, within)
-    }
-
-    fn overwrite(&self, path: &Path, within: &Path, contents: &[u8]) -> Result<(), Fault> {
-        self.inner.overwrite(path, within, contents)
-    }
-
-    fn written(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.written(path, within, contents, readable)
-    }
-
-    fn lies(&self, path: &Path, within: &Path) -> Lying {
-        self.inner.lies(path, within)
-    }
-
-    fn moved(&self, from: &Path, to: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.moved(from, to, within)
-    }
-
-    fn made(&self, path: &Path, within: &Path, readable: Readable) -> Result<(), Fault> {
-        if readable == Readable::Owner && path == self.held {
-            return Err(Fault::new("it is somebody else's"));
-        }
-        self.inner.made(path, within, readable)
-    }
-
-    fn replaced(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.replaced(path, within, contents, readable)
-    }
-
-    fn bytes(&self, path: &Path, within: &Path) -> Result<Option<Vec<u8>>, Fault> {
-        self.inner.bytes(path, within)
-    }
-
-    fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.removed(path, within)
-    }
 }
 
 #[test]
@@ -209,12 +169,9 @@ fn a_directory_of_the_stacks_own_that_is_another_users_refuses_the_start_naming_
     let (mut ctx, project) = machine("sourcing-unowned");
     let held = project.join("mounts");
     let _ = std::fs::create_dir_all(&held);
-    ctx.seams.confined = Arc::new(Foreign {
-        inner: ctx.seams.confined.clone(),
-        held: held.clone(),
-    });
+    ctx.seams.confined = Foreign::holding(ctx.seams.confined.clone(), held.clone());
 
-    let refused = unlinked(&ctx).err();
+    let refused = unlinked(&ctx, &both()).err();
 
     assert_eq!(
         refused.as_ref().map(|problem| problem.code),
@@ -247,12 +204,9 @@ fn a_source_another_user_owns_is_no_refusal() {
     let (mut ctx, project) = machine("sourcing-leaf");
     let leaf = project.join("config/shelf");
     let _ = std::fs::create_dir_all(&leaf);
-    ctx.seams.confined = Arc::new(Foreign {
-        inner: ctx.seams.confined.clone(),
-        held: leaf,
-    });
+    ctx.seams.confined = Foreign::holding(ctx.seams.confined.clone(), leaf);
 
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &both()).is_ok());
 
     assert!(project.join("mounts/shelf/cache").is_dir());
 }

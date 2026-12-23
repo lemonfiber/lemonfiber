@@ -147,11 +147,9 @@ pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
 // are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
 
-/// Every refusal a run on the stack answers with, named by its code: another run holding
-/// it, a registry refusing it, a project the operator edited, a data location the project
-/// cannot be written from, a mount source reached through a link or beneath a directory of
-/// the stack's that is another user's, and a registry refusing an image for its rate limit
-/// after every run again.
+/// Every refusal a run on the stack answers with, by its code: another run holding it, a
+/// registry refusing it, a project the operator edited, a data location it cannot write from,
+/// a mount source linked or beneath another user's directory, and a registry's lasting rate limit.
 pub const REFUSALS: [Code; 7] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,

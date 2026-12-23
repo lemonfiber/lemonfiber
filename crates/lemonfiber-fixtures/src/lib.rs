@@ -47,6 +47,7 @@ pub mod dialled;
 pub mod erasing;
 pub mod files;
 pub mod filing;
+pub mod foreign;
 pub mod gating;
 pub mod git;
 pub mod guarded;

@@ -1,6 +1,7 @@
-//! Each directory the project on disk mounts from the configuration or mount tree, made
-//! before a start as the user lemonfiber runs as where it is not there, and a start refused
-//! where a directory of those trees on the way to one is another user's.
+//! Each directory the project on disk mounts from the configuration or mount tree into a
+//! service a start starts, made before it as the user lemonfiber runs as where it is not
+//! there, and the start refused where a directory of those trees on the way to one is
+//! another user's.
 //!
 //! The engine makes a bind mount's missing source itself, as the user it runs as, and
 //! lemonfiber can then make nothing beside it. A source that is there is left as it stands,
