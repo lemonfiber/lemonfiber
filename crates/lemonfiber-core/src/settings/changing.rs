@@ -91,11 +91,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         &after,
     )?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
-    let starts = [
-        released(&super::run::waiting(ctx, &manifest, installed), &waiting),
-        owed_again(installed, &regenerates, &waiting),
-    ]
-    .concat();
+    let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
     let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
@@ -103,6 +99,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         regenerates,
         restarts,
         starts,
+        deferred,
         applied: false,
         agreement: standing.clone(),
         unrestarted: None,
@@ -385,6 +382,24 @@ fn owed_again(installed: &[Installed], regenerates: &[String], waiting: &[Waitin
         .filter(|service| regenerates.contains(service))
         .filter(|service| !waiting.iter().any(|still| still.service == *service))
         .collect()
+}
+
+/// What a change leaving `waiting` held back starts: each service it releases that a
+/// running form holds, and each it regenerates that is owed a proof; and each it releases
+/// that no running form holds, which the next start of such a form starts.
+async fn starting(
+    ctx: &Ctx,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &[Installed]),
+    regenerates: &[String],
+    waiting: &[Waiting],
+) -> (Vec<String>, Vec<String>) {
+    let before = super::run::waiting(ctx, manifest, installed);
+    let (formed, deferred) =
+        super::forming::parted(ctx, manifest, installed, released(&before, waiting)).await;
+    (
+        [formed, owed_again(installed, regenerates, waiting)].concat(),
+        deferred,
+    )
 }
 
 /// Each of `services` not among `starts`.
