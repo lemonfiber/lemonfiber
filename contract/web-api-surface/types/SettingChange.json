@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "deferred": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "proved": {
       "type": [
         "array[ref:PluginProving]"
