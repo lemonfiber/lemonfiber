@@ -79,7 +79,8 @@ pub(super) async fn entered(
         return Err(Box::new(unwritable(secret)));
     }
     let after = super::run::waiting_entered(ctx, &manifest, installed, secret);
-    let starts = released(&before, &after);
+    let (starts, deferred) =
+        super::forming::parted(ctx, &manifest, installed, released(&before, &after)).await;
     let overwrites = writing::regenerated(
         ctx,
         &manifest,
@@ -99,6 +100,7 @@ pub(super) async fn entered(
         held: false,
         restarts,
         starts,
+        deferred,
         unrestarted: None,
         proved: Vec::new(),
         stopped: Vec::new(),

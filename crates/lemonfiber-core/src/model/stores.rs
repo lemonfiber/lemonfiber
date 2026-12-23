@@ -82,6 +82,10 @@ pub struct SecretEntered {
     pub restarts: Vec<String>,
     /// Every service held back that it starts, having given the last thing it waited for.
     pub starts: Vec<String>,
+    /// Every service held back that it releases while no running form holds it, which the
+    /// next start of a form holding it starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deferred: Vec<String>,
     /// Why the services it restarts or starts were not, where they were not.
     pub unrestarted: Option<String>,
     /// Each proof owed a service it starts, with what asking it came to.
@@ -178,6 +182,10 @@ pub struct SettingChange {
     /// Every service held back that the change starts, having given the last thing it
     /// waited for.
     pub starts: Vec<String>,
+    /// Every service held back that the change releases while no running form holds it,
+    /// which the next start of a form holding it starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deferred: Vec<String>,
     /// Whether it was written.
     pub applied: bool,
     /// What this reading names itself, part by part.
