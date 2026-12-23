@@ -101,6 +101,7 @@ fn change(value: Option<&str>, applied: bool) -> SettingChange {
         unasked: None,
         waiting: Vec::new(),
         starts: Vec::new(),
+        deferred: Vec::new(),
     }
 }
 
@@ -175,6 +176,48 @@ fn a_clear_made_says_the_default_is_written_again_and_what_was_not_restarted() {
          \n\
          The change is made, and what reads it was not restarted: the engine is not running"
     );
+}
+
+#[test]
+fn a_release_no_running_form_holds_says_the_next_start_of_its_form_starts_it() {
+    let mut made = change(Some("Belgium"), true);
+    made.deferred = vec!["trackarr".to_owned(), "trackarr-tracker".to_owned()];
+    let text = super::settings(&SettingsReport {
+        change: Some(made),
+        ..listing()
+    })
+    .text();
+    assert!(
+        text.ends_with(
+            "\n\nNot started, as no form holding it is running; the next start of one starts \
+             it: trackarr, trackarr-tracker"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("  starts "), "{text}");
+
+    let entered = SettingsReport {
+        entered: Some(lemonfiber_core::model::SecretEntered {
+            secret: "trackarr:key".to_owned(),
+            whose: Owner::Namespace {
+                namespace: "trackarr".to_owned(),
+            },
+            held: true,
+            restarts: Vec::new(),
+            starts: Vec::new(),
+            deferred: vec!["trackarr-adapter".to_owned()],
+            unrestarted: None,
+            proved: Vec::new(),
+            stopped: Vec::new(),
+            unstopped: Vec::new(),
+            unasked: None,
+        }),
+        ..listing()
+    };
+    assert!(super::settings(&entered).text().contains(
+        "Not started, as no form holding it is running; the next start of one starts it: \
+         trackarr-adapter"
+    ));
 }
 
 #[test]
@@ -558,6 +601,7 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             held,
             restarts: Vec::new(),
             starts: vec!["wireguard".to_owned()],
+            deferred: Vec::new(),
             unrestarted: unrestarted.map(str::to_owned),
             proved: Vec::new(),
             stopped: Vec::new(),
@@ -620,6 +664,7 @@ fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_le
                 held: true,
                 restarts: Vec::new(),
                 starts: vec!["wireguard-adapter".to_owned()],
+                deferred: Vec::new(),
                 unrestarted: None,
                 proved: vec![proof(Some(lemonfiber_core::plugin::Verdict::Failed {
                     faults: vec!["it answered 503".to_owned()],
@@ -670,6 +715,7 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
             held: true,
             restarts: Vec::new(),
             starts: vec!["wireguard-adapter".to_owned()],
+            deferred: Vec::new(),
             unrestarted: None,
             proved: vec![lemonfiber_core::plugin::Proving {
                 proof: "wireguard-adapter-speaks".to_owned(),

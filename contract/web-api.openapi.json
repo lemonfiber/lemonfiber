@@ -20563,6 +20563,13 @@
       "SecretEntered": {
         "description": "A secret the operator entered for a service waiting for it, never with its value.",
         "properties": {
+          "deferred": {
+            "description": "Every service held back that it releases while no running form holds it, which the\nnext start of a form holding it starts.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "held": {
             "description": "Whether a value is held now: false only on a rehearsal, which keeps nothing.",
             "type": "boolean"
@@ -22109,6 +22116,13 @@
           "applied": {
             "description": "Whether it was written.",
             "type": "boolean"
+          },
+          "deferred": {
+            "description": "Every service held back that the change releases while no running form holds it,\nwhich the next start of a form holding it starts.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "proved": {
             "description": "Each proof owed a service it starts, with what asking it came to.",

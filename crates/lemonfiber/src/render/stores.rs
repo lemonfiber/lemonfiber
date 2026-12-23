@@ -185,6 +185,7 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     if !entered.starts.is_empty() {
         lines.put(format!("  starts       {}", entered.starts.join(", ")));
     }
+    lines.extend(deferred(&entered.deferred));
     if let Some(why) = &entered.unrestarted {
         lines.put(format!(
             "The value is kept, and what reads it was not restarted: {why}"
@@ -317,6 +318,7 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     if !change.starts.is_empty() {
         lines.put(format!("  starts       {}", change.starts.join(", ")));
     }
+    lines.extend(deferred(&change.deferred));
     for consequence in change
         .settings
         .iter()
@@ -412,6 +414,19 @@ fn answering(change: &SettingChange, rehearsed: bool) -> Lines {
         "  lemonfiber settings {verb} --offer {}",
         change.agreement
     ));
+    lines
+}
+
+/// The line naming each service an act released that no running form holds, which the
+/// next start of a form holding it starts; nothing where there is none.
+fn deferred(services: &[String]) -> Lines {
+    let mut lines = Lines::default();
+    if !services.is_empty() {
+        lines.spaced(format!(
+            "Not started, as no form holding it is running; the next start of one starts it: {}",
+            services.join(", ")
+        ));
+    }
     lines
 }
 
