@@ -37,12 +37,24 @@ const TAKING: &str = "taking";
 /// The key an install's reading lists each credential it would grant the plugin under.
 const GRANTING: &str = "granting";
 
+/// Where `plugin installed` lists every answer kept as given outside a contract.
+const KEPT_OUTSIDE: &str = "/data/nonconforming";
+
 /// One lemonfiber, kept beneath a directory of its own.
 pub struct Core {
     /// Where its configuration is kept.
     config: PathBuf,
     /// Where its data is kept.
     data: PathBuf,
+}
+
+/// A run that panics says what the install kept against each adapter as it fails.
+impl Drop for Core {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            eprintln!("{}", self.kept_outside());
+        }
+    }
 }
 
 /// What one run of it said, debugged as it is printed.
@@ -130,6 +142,55 @@ impl Core {
         };
         println!("{}", ran.printed);
         ran
+    }
+
+    /// Every answer an installed plugin's adapter gave outside its contract that the
+    /// install keeps, as `plugin installed` lists it, one line each naming the plugin, the
+    /// capability, the operation, why, and when; or, where the list could not be read,
+    /// how the read ended.
+    #[must_use]
+    pub fn kept_outside(&self) -> String {
+        let read = Command::new(env!("CARGO_BIN_EXE_lemonfiber"))
+            .arg("--json")
+            .args(self.dirs())
+            .args(["plugin", "installed"])
+            .output();
+        let listed = read
+            .as_ref()
+            .ok()
+            .filter(|output| output.status.success())
+            .and_then(|output| serde_json::from_slice::<serde_json::Value>(&output.stdout).ok());
+        let Some(kept) = listed
+            .as_ref()
+            .and_then(|said| said.pointer(KEPT_OUTSIDE))
+            .and_then(serde_json::Value::as_array)
+        else {
+            return format!(
+                "what was kept as answered outside a contract could not be read: {}",
+                read.map_or_else(
+                    |why| why.kind().to_string(),
+                    |output| output.status.to_string()
+                )
+            );
+        };
+        let lines: Vec<String> = kept
+            .iter()
+            .map(|one| {
+                format!(
+                    "{} as {}, asked {}: {} (at {})",
+                    text_of(one, "plugin"),
+                    text_of(one, "capability"),
+                    text_of(one, "operation"),
+                    text_of(one, "why"),
+                    one.get("at").map_or_else(String::new, ToString::to_string)
+                )
+            })
+            .collect();
+        format!(
+            "kept as answered outside a contract ({}):\n{}",
+            lines.len(),
+            lines.join("\n")
+        )
     }
 
     /// The arguments that keep a run of it beneath its own directories.
@@ -369,6 +430,13 @@ fn uninstalled(named: &[String], listed: &serde_json::Value) -> Vec<String> {
         .filter(|plugin| !installed.contains(&plugin.as_str()))
         .cloned()
         .collect()
+}
+
+/// The text `one` holds under `name`, or `?` where it holds none.
+fn text_of<'a>(one: &'a serde_json::Value, name: &str) -> &'a str {
+    one.get(name)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("?")
 }
 
 /// Every string in `said` under a key named `key`, wherever it is.
