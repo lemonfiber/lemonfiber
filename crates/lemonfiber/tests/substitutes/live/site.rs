@@ -91,6 +91,9 @@ pub struct Release {
     pub size: u64,
     /// What it is fetched as.
     pub carried: Carried,
+    /// The NZB it is fetched by, where a news server holds its articles; none where the
+    /// site writes one naming articles nobody holds.
+    pub nzb: Option<String>,
 }
 
 /// The site, listening.
@@ -188,7 +191,11 @@ fn answer(mut stream: TcpStream, release: &Release, served: &Mutex<Vec<String>>)
             .unwrap_or_else(PoisonError::into_inner)
             .push(ID.to_owned());
         let file = match carried {
-            Carried::Nzb => nzb(release).into_bytes(),
+            Carried::Nzb => release
+                .nzb
+                .clone()
+                .unwrap_or_else(|| nzb(release))
+                .into_bytes(),
             Carried::Torrent => torrent(release),
         };
         (carried.media_type(), file)

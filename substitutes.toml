@@ -17,7 +17,8 @@
 #                  before the substitute.
 #   media_type     the media type the arm exercises the capability for, where the
 #                  capability files media. A challenge solver, a proxy, a dashboard, a
-#                  quality sync and an outside watcher file none and name none.
+#                  quality sync, an outside watcher and a subtitle finder file none and
+#                  name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
 #                  outside the house and runs unclaimed, so its arm proves install and the
 #                  reading that names it `Open` alone.
@@ -27,6 +28,10 @@
 #   with           the arm of a download client standing in that this arm puts in place
 #                  beside its own substitute, for a capability of its own. None where it
 #                  puts its substitute in place alone.
+#   imports        `true` where the arm carries its grab on to the release downloaded and
+#                  imported: the Usenet client is pointed at a news server the run holds
+#                  the release's files on, and the files are read in the curator's
+#                  library. `false` where none is named, the grab proving the arm.
 #   minted         the secrets of the substitute's plugin it waits for that the job mints
 #                  and enters as the operator enters a secret only they hold, each by its
 #                  id among the plugin's secrets. None where it names none.
@@ -73,15 +78,16 @@
 # carried through it to a grab, and undone. One the bundle neither ships nor offers is
 # installed from the job's checkout of it.
 #
-# A proxy, a dashboard, a quality sync or an outside watcher standing in is run live on a
-# stack started with the forms its part runs in, put in the place of the bundle's, or of the
-# watcher the bundle offers, installed first, once the stack is first seeded:
-# every service of the part it replaced is read back stopped, a seed run again reads back
-# the table the core applies to it (the proxy's routes, the dashboard's panels, each
-# curator's quality profiles, the watcher's monitors) as held, the request service's status
-# is asked for through the proxy's TLS port at its household name, the dashboard's page is
-# read for the media server's entry, and the core reads the watcher answering, filled by the
-# substitute, holding monitors and leaving nothing it should cover uncovered.
+# A proxy, a dashboard, a quality sync, an outside watcher or a subtitle finder standing
+# in is run live on a stack started with the forms its part runs in, put in the place of
+# the bundle's, or of the watcher the bundle offers, installed first, once the stack is
+# first seeded: every service of the part it replaced is read back stopped, a seed run
+# again reads back the table the core applies to it (the proxy's routes, the dashboard's
+# panels, each curator's quality profiles, the watcher's monitors, each curator the
+# subtitle finder watches) as held, the request service's status is asked for through the
+# proxy's TLS port at its household name, the dashboard's page is read for the media
+# server's entry, and the core reads the watcher answering, filled by the substitute,
+# holding monitors and leaving nothing it should cover uncovered.
 #
 # An egress guard standing in is run live as a download client standing in is, through the
 # torrent client behind it. A WireGuard peer is started on the job's machine first, minting
@@ -279,6 +285,36 @@ revision      = "e115971416b842f7bca1f65f712511eb062e236c"
 stands_in_for = "seerr"
 media_type    = "movies"
 claimed       = true
+
+[[substitute]]
+arm           = "subtitles-fetch"
+capability    = "subtitles.fetch"
+plugin        = "sublarr"
+origin        = "https://github.com/lemonfiber-plugins/sublarr"
+revision      = "444641c37826630ff3a4dd7ff67a01750be4053a"
+stands_in_for = "bazarr"
+claimed       = true
+
+[[substitute]]
+arm           = "books-curate"
+capability    = "books.curate"
+plugin        = "lazylibrarian"
+origin        = "https://github.com/lemonfiber-plugins/lazylibrarian"
+revision      = "71e75185c2e920e65613a0fcc943b5b2566aa333"
+stands_in_for = "bindery"
+media_type    = "books"
+claimed       = true
+
+[[substitute]]
+arm           = "music-curate"
+capability    = "music.curate"
+plugin        = "droppedneedle"
+origin        = "https://github.com/lemonfiber-plugins/droppedneedle"
+revision      = "817370d67791b8ccf56d5a9460f415c8624dba17"
+stands_in_for = "lidarr"
+media_type    = "music"
+claimed       = true
+imports       = true
 
 [[curator]]
 arm        = "curator-radarr"

@@ -6,14 +6,22 @@
 //! [`site`] serves: the grab is proved where it serves the release's NZB or torrent, and
 //! again where the core's own trace of the title reaches a grab. A download client standing
 //! in is then paused and resumed with every other one.
+//!
+//! An arm whose substitute imports goes on past the grab: a news server, [`news`], holds
+//! the articles of the release's files, [`album`]'s tracks, and the Usenet client is
+//! pointed at it as the operator points it at their provider. The release is downloaded,
+//! the core's trace reaches the import, and the files are read in the curator's library.
 
+mod album;
 pub mod applied;
 pub mod core;
 mod fixture;
 pub mod guarding;
 mod http;
 mod hydra;
+mod importing;
 mod member;
+mod news;
 pub mod serving;
 mod site;
 pub mod solving;
@@ -82,14 +90,17 @@ pub const IDENTIFIES: &str = lemonfiber_contract::capabilities::identity::source
 /// How long the request may take to reach a grab, and the grab the queue.
 const GRAB_WITHIN: Duration = Duration::from_secs(20 * 60);
 
+/// Every stage a trace reports once a release was imported.
+const IMPORTED: [&str; 2] = ["imported", "available"];
+
 /// Every stage a trace reports once a release was sent to the download client.
 const GRABBED: [&str; 6] = [
     "grabbed",
     "downloading",
     "downloaded",
     "importing",
-    "imported",
-    "available",
+    IMPORTED[0],
+    IMPORTED[1],
 ];
 
 /// How often a wait looks again.
@@ -145,6 +156,8 @@ pub struct Asked {
     pub category: &'static str,
     /// The release's size in bytes.
     pub size: u64,
+    /// The album the release is made of, where an arm downloads and imports it.
+    pub album: Option<&'static album::Album>,
 }
 
 /// What each media type's household asks for.
@@ -159,6 +172,7 @@ pub const ASKED: [Asked; 4] = [
         release: "Big.Buck.Bunny.2008.1080p.BluRay.x264-LEMONFIBER",
         category: "2000",
         size: FILM,
+        album: None,
     },
     Asked {
         media: "tv",
@@ -170,6 +184,7 @@ pub const ASKED: [Asked; 4] = [
         release: "Game.of.Thrones.S01.1080p.BluRay.x264-LEMONFIBER",
         category: "5000",
         size: SEASON,
+        album: None,
     },
     Asked {
         media: "music",
@@ -185,6 +200,7 @@ pub const ASKED: [Asked; 4] = [
         release: "Nine Inch Nails - The Slip (2008) [FLAC]",
         category: "3000",
         size: ALBUM,
+        album: Some(&album::THE_SLIP),
     },
     Asked {
         media: "books",
@@ -200,6 +216,7 @@ pub const ASKED: [Asked; 4] = [
         release: "Jane Austen - Pride and Prejudice (1813) [EPUB]",
         category: "7020",
         size: BOOK,
+        album: None,
     },
 ];
 
@@ -657,7 +674,8 @@ fn undone(core: &Core) {
 
 /// Run `asked` live through a stack this build sets up beneath `root`, downloading as
 /// `downloads` says, and each of `substitutions` put in place once it is first seeded;
-/// each download client standing in is paused and resumed once the grab is made.
+/// each download client standing in is paused and resumed once the grab is made, and an
+/// arm whose substitute imports carries the grab on to the import.
 ///
 /// # Panics
 ///
@@ -671,24 +689,25 @@ pub fn run(
     let Some(core) = started(root, asked.forms, downloads.protocol, substitutions) else {
         return;
     };
-    carried(&core, asked, downloads, substitutions);
+    carried(root, &core, asked, downloads, substitutions);
     undone(&core);
 }
 
-/// `asked` carried through the stack `core` runs, downloading as `downloads` says, from the
-/// indexer site to a grab; each download client among `substitutions` is paused and resumed
-/// once the grab is made.
+/// `asked` carried through the stack `core` runs beneath `root`, downloading as `downloads`
+/// says, from the indexer site to a grab; each download client among `substitutions` is
+/// paused and resumed once the grab is made, and an arm whose substitute imports carries the
+/// grab on to the import.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
-fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[Substitution]) {
-    let site = Site::serving(Release {
-        title: asked.release.to_owned(),
-        category: asked.category,
-        size: asked.size,
-        carried: downloads.carried,
-    });
+fn carried(
+    root: &std::path::Path,
+    core: &Core,
+    asked: &Asked,
+    downloads: &Downloads,
+    substitutions: &[Substitution],
+) {
     let searching = if substitutions.iter().any(|one| one.plugin == hydra::PLUGIN) {
         hydra::PLUGIN
     } else {
@@ -702,6 +721,18 @@ fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[S
     let Some(gateway) = gateway else {
         return;
     };
+    let news = substitutions
+        .iter()
+        .any(|one| one.imports)
+        .then(|| importing::news_served(&gateway, asked, downloads))
+        .flatten();
+    let site = Site::serving(Release {
+        title: asked.release.to_owned(),
+        category: asked.category,
+        size: asked.size,
+        carried: downloads.carried,
+        nzb: news.as_ref().map(|news| news.nzb.clone()),
+    });
     let at = format!("http://{gateway}:{}", site.port);
     let added = if searching == hydra::PLUGIN {
         hydra::site_added(core, &at, site::KEY)
@@ -713,6 +744,9 @@ fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[S
     };
     assert!(added.is_ok(), "{added:?}");
     step(&core.run(&["seed"], ""), "seed after the indexer");
+    if let Some(news) = &news {
+        importing::pointed_at(core, news);
+    }
 
     member_asked(core, asked);
 
@@ -730,6 +764,9 @@ fn carried(core: &Core, asked: &Asked, downloads: &Downloads, substitutions: &[S
         "no trace of {} reached a grab",
         asked.traced
     );
+    if let Some(news) = &news {
+        importing::imported(core, root, asked, news);
+    }
     for substitution in substitutions.iter().filter(|one| one.downloads()) {
         let client = providing(&substitution.plugin, &substitution.capability);
         assert!(client.is_some(), "{substitution:?}");
