@@ -6,10 +6,12 @@ use super::super::super::Ctx;
 use super::super::proving;
 
 /// Each of `would`'s services held back until the operator gives what it needs, with each
-/// proof `install` states that is asked of one of them recorded in `would` as owed.
-pub(super) fn owing(would: &mut Installed, install: &Install) -> Vec<String> {
+/// proof `install` states that is asked of one of them recorded in `would` as owed, and each
+/// mark `was`, the version it replaces, carries on one of them kept in `would`.
+pub(super) fn owing(would: &mut Installed, was: &Installed, install: &Install) -> Vec<String> {
     let waiting = proving::held_back(&install.waiting, would);
     would.owed = proving::owed(&install.proofs, &waiting);
+    would.marked = was.marks_on(&waiting);
     waiting
 }
 

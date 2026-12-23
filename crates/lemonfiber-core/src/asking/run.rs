@@ -58,7 +58,12 @@ pub(crate) async fn allowing(ctx: &Ctx, chosen: &Chosen) -> Result<HouseholdRepo
 /// What is said where the service could not be asked what it holds.
 const NOTHING_SET: &str = "what the household may ask for was not changed";
 
-/// The request service, signed in, or the refusal that nothing was changed.
+/// Why a member could not be found: no media server to ask who is in the household.
+const NO_MEDIA_SERVER: &str =
+    "there is no media server to ask who is in the household, or it cannot be asked yet";
+
+/// The request service, signed in, or the refusal that nothing was changed, carrying
+/// why it could not be signed into.
 ///
 /// Its own step because both halves of this module begin with it, and because the
 /// reading next door treats the same failure as a gap in a report rather than as a
@@ -68,9 +73,15 @@ async fn reached(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Result<HouseholdAccess, Box<Problem>> {
-    crate::household::run::reaching(ctx, manifest)
+    use crate::household::run::{signed_in, Unreached, NO_REQUEST_SERVICE};
+    signed_in(ctx, manifest)
         .await
-        .map_err(|_| Box::new(crate::asking::unreachable(NOTHING_SET)))
+        .map_err(|unreached| match unreached {
+            Unreached::Absent => {
+                Box::new(crate::asking::unreachable(NOTHING_SET).with_detail(NO_REQUEST_SERVICE))
+            }
+            Unreached::Refused(why) => crate::asking::unanswered(NOTHING_SET, &why),
+        })
 }
 
 /// What the household is to be left holding, from what was chosen and what it holds.
@@ -274,7 +285,9 @@ async fn found(
     name: &str,
 ) -> Result<Member, Box<Problem>> {
     let Some(server) = identity(ctx, manifest).await else {
-        return Err(Box::new(crate::asking::unreachable(NOTHING_SET)));
+        return Err(Box::new(
+            crate::asking::unreachable(NOTHING_SET).with_detail(NO_MEDIA_SERVER),
+        ));
     };
     let accounts = server
         .household()

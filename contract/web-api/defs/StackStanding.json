@@ -32,6 +32,13 @@
         "null"
       ]
     },
+    "stalled": {
+      "description": "Each of a household member's own acts a service carrying a mark stalls, by the core\ncapability it fills, until the mark is cleared.",
+      "type": "array",
+      "items": {
+        "$ref": "MemberAct.json"
+      }
+    },
     "switched_off": {
       "description": "Each setting a command is refused without that is off on this machine.",
       "type": "array",
@@ -53,6 +60,7 @@
     "told",
     "waiting",
     "members_mint",
-    "reaches"
+    "reaches",
+    "stalled"
   ]
 }

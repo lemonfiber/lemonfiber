@@ -71,7 +71,12 @@ pub(super) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) {
 /// Read off the engine after the stop rather than assumed from the command, so what is
 /// written is the containers that are actually down, by the ids the engine will report
 /// them under next time. An engine that will not answer leaves the record as it was.
+/// After a stop or a teardown, a service a mark says was left running that is now
+/// stopped is marked as stopped again.
 pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String]) {
+    if matches!(action, Action::Stop(_) | Action::Down) {
+        crate::app::plugins::marking::stopped(ctx).await;
+    }
     if !matches!(action, Action::Stop(_)) {
         return;
     }

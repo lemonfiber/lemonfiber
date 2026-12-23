@@ -151,6 +151,7 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
         owed: Vec::new(),
+        marked: Vec::new(),
         declared: crate::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: source.to_owned(),

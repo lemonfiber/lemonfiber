@@ -205,7 +205,7 @@ jobs:
       - name: SonarQube Cloud scan
         id: scan
         if: github.event_name != 'pull_request' || steps.token.outputs.present == 'true'
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         # The report's path is given here rather than in `sonar-project.properties`.
@@ -265,7 +265,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@280838ebe8f8e8504a9772ee88be015c603632b7 # v1.0.209
+    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@80dc8ad5222669598eca5b5402850875859f5833 # v1.0.218
     with:
       # What this repository carries, declared here so it can be read without a
       # SonarCloud login. A ceiling rather than an allowance: it may not rise past

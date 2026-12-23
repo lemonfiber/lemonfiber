@@ -1,5 +1,11 @@
 {
   "fields": {
+    "asked": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "log": {
       "type": [
         "array[string]"

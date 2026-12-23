@@ -160,3 +160,32 @@ fn a_link_planted_where_the_certificate_or_its_key_is_kept_is_never_followed() {
     assert!(std::fs::symlink_metadata(at.join(KEY)).is_ok_and(|meta| meta.is_file()));
     assert!(kept(disk, &at).is_ok_and(|kept| kept.is_some()));
 }
+
+/// The key identifier the certificate `der` names its issuer's key by, where it names one.
+pub(super) fn authority_key_named(der: &[u8]) -> Option<Vec<u8>> {
+    let (_, certificate) = x509_parser::parse_x509_certificate(der).ok()?;
+    certificate
+        .extensions()
+        .iter()
+        .find_map(|extension| match extension.parsed_extension() {
+            x509_parser::extensions::ParsedExtension::AuthorityKeyIdentifier(named) => named
+                .key_identifier
+                .as_ref()
+                .map(|identifier| identifier.0.to_vec()),
+            _ => None,
+        })
+}
+
+/// The key identifier the certificate `der` names its own key by, where it names one.
+pub(super) fn own_key_named(der: &[u8]) -> Option<Vec<u8>> {
+    let (_, certificate) = x509_parser::parse_x509_certificate(der).ok()?;
+    certificate
+        .extensions()
+        .iter()
+        .find_map(|extension| match extension.parsed_extension() {
+            x509_parser::extensions::ParsedExtension::SubjectKeyIdentifier(identifier) => {
+                Some(identifier.0.to_vec())
+            }
+            _ => None,
+        })
+}

@@ -7,6 +7,8 @@ use tokio::net::{TcpListener, TcpStream};
 use super::{accepting, answer, answering, filled, host_of, response, Heard};
 use crate::AFTER_A_FAILED_ACCEPT;
 
+mod kept;
+
 const VERSION: &str = r#"{"version":"4.5.1"}"#;
 
 const OTHER: &str = r#"{"other":true}"#;
@@ -64,7 +66,12 @@ async fn served(
         Some((listener.accept().await.map(|(stream, _)| stream), listener))
     });
     Some((
-        tokio::spawn(answering(Box::pin(accepted), Arc::new(stand_in), acceptor)),
+        tokio::spawn(answering(
+            Box::pin(accepted),
+            Arc::new(stand_in),
+            acceptor,
+            Arc::default(),
+        )),
         at,
     ))
 }
@@ -221,6 +228,7 @@ async fn a_connection_that_could_not_be_taken_is_waited_past_and_the_next_one_an
         Box::pin(tokio_stream::iter([failed, next])),
         Arc::new(a_stand_in()),
         None,
+        Arc::default(),
     )
     .await;
     let waited = started.elapsed();
@@ -313,6 +321,7 @@ async fn a_stand_in_given_a_certificate_answers_over_tls_under_it_and_nothing_in
         Box::pin(accepted),
         Arc::new(a_stand_in()),
         acceptor.ok(),
+        Arc::default(),
     ));
 
     let said = asked_over_tls(at, &tls).await.unwrap_or_default();

@@ -44,6 +44,8 @@ pub struct Substitution {
     pub settings: Vec<(String, String)>,
     /// The checkout it is installed from, where the bundle neither ships nor offers it.
     pub tree: Option<PathBuf>,
+    /// Whether its arm carries the grab on to the release downloaded and imported.
+    pub imports: bool,
     /// Each of the core's own settings set before it is put in place, as `config set`
     /// names it, with its value.
     pub configured: Vec<(String, String)>,
@@ -71,6 +73,7 @@ impl std::fmt::Debug for Substitution {
             .field("stands_in_for", &self.stands_in_for)
             .field("settings", &withheld(&self.settings))
             .field("tree", &self.tree)
+            .field("imports", &self.imports)
             .field("configured", &self.configured)
             .field("secrets", &withheld(&self.secrets))
             .field(

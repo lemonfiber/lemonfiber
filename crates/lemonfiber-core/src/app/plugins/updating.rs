@@ -158,7 +158,7 @@ pub(crate) async fn update(
     // the old one back rewrites read in the history as the one run they are.
     let coming = Coming {
         manifest: &read.manifest,
-        waiting: &owing::owing(&mut would, &account.install),
+        waiting: &owing::owing(&mut would, &was, &account.install),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -411,10 +411,11 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     if !proving::held_but_owed(&install.proofs, &coming.would.owed) {
         return Came::NotHeld;
     }
+    let own = crate::plugin::brought(coming.would);
     let checked = crate::plugin::against(
         coming.before,
         &verifying::again(ctx, coming.standing).await,
-        &coming.would.service_ids(),
+        &own.iter().map(String::as_str).collect::<Vec<_>>(),
     );
     let held = checked.held();
     install.verified = Some(checked);

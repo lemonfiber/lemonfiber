@@ -129,6 +129,7 @@ fn recorded() -> Recorded {
             step: "health".to_owned(),
             why: "it exited 3 before its health passed".to_owned(),
             log: vec!["starting".to_owned()],
+            asked: Vec::new(),
         }],
         holds: false,
     }

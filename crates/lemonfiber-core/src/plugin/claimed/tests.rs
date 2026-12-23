@@ -597,3 +597,33 @@ expect  = { status = 200"#,
         ])
     );
 }
+
+#[test]
+fn a_check_refuses_a_replacement_for_a_recording_where_no_starting_file_lies() {
+    let replacing = MANIFEST.replace(
+        "provides    = [\"media.serve\", \"kavita:opds\"]\n",
+        "provides    = [\"media.serve\", \"kavita:opds\"]\n\
+         recorded_replacements = { \"app.conf\" = \"recording/app.conf\" }\n",
+    );
+    let at = source(
+        "replacing",
+        &replacing,
+        &[
+            ("fixtures/guarded.json", guarded()),
+            ("fixtures/catalogue.json", catalogue()),
+        ],
+    );
+    let refused = || {
+        claimed(&at).ok().map(|read| {
+            read.refusals
+                .iter()
+                .any(|one| one.location == "service kavita.recorded_replacements.app.conf")
+        })
+    };
+    assert_eq!(refused(), Some(true));
+    assert_eq!(claimed(&at).ok().map(|read| read.installable), Some(false));
+
+    let _ = std::fs::create_dir_all(at.join("config/kavita"));
+    let _ = std::fs::write(at.join("config/kavita/app.conf"), "dht=true\n");
+    assert_eq!(refused(), Some(false));
+}

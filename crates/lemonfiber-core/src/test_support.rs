@@ -357,6 +357,7 @@ pub(crate) fn an_installed(
         run_proofs: Vec::new(),
         request_proofs: Vec::new(),
         owed: Vec::new(),
+        marked: Vec::new(),
         declared: crate::plugin::Declaration::default(),
         recipes: Vec::new(),
         from: String::new(),

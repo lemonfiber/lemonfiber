@@ -255,6 +255,7 @@ fn a_key_reads_a_run_and_a_status_without_the_lines_and_anything_else_as_it_was(
         active_forms: Vec::new(),
         filtered: Vec::new(),
         waiting: Vec::new(),
+        marked: Vec::new(),
         condition: crate::docker::Condition::Active,
         services: Vec::new(),
         undeclared: Vec::new(),
@@ -290,4 +291,32 @@ fn a_key_reads_a_run_and_a_status_without_the_lines_and_anything_else_as_it_was(
         vec![Some(Vec::new())]
     );
     assert_eq!(other.clone().for_a_key(), other);
+}
+
+#[test]
+fn what_is_installed_reaches_a_key_with_each_mark_and_none_of_its_detail() {
+    use crate::app::Outcome;
+    use crate::plugin::{Installs, Mark, Stands};
+    let marked = |stands: Stands, proofs| {
+        let mut one = crate::test_support::an_installed("guard", Vec::new());
+        one.mark(vec![Mark {
+            service: "tunnel".to_owned(),
+            stands,
+            proofs,
+        }]);
+        Outcome::Plugins(Installs {
+            installed: vec![one],
+            ..Installs::default()
+        })
+    };
+    let detailed = marked(
+        Stands::Running {
+            because: Some("busy".to_owned()),
+        },
+        Some(Vec::new()),
+    );
+    assert_eq!(
+        detailed.for_a_key(),
+        marked(Stands::Running { because: None }, None)
+    );
 }

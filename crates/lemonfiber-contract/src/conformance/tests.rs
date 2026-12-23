@@ -484,7 +484,16 @@ fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_f
 /// What each case of the curator contract asking `operation` posts to an adapter declaring
 /// `minor`.
 fn posted_to(minor: u32, operation: &str) -> Vec<Value> {
-    declared_at(&crate::capabilities::library::capability(), minor)
+    asked_of(
+        &crate::capabilities::library::capability(),
+        minor,
+        operation,
+    )
+}
+
+/// What each case of `capability` asking `operation` posts to an adapter declaring `minor`.
+fn asked_of(capability: &crate::Capability, minor: u32, operation: &str) -> Vec<Value> {
+    declared_at(capability, minor)
         .operations
         .into_iter()
         .filter(|one| one.name == operation)
@@ -581,6 +590,37 @@ fn a_curator_below_minor_eleven_is_posted_its_ids_as_integers_and_one_at_eleven_
         assert!(
             !at.is_empty() && at.iter().all(|id| *id == Some(serde_json::json!("0"))),
             "{operation}: {at:?}"
+        );
+    }
+}
+
+#[test]
+fn a_finder_below_minor_three_is_posted_its_items_ids_as_integers_and_one_at_three_as_text() {
+    let finder = crate::capabilities::subtitles::fetch::capability();
+    for (operation, at) in [
+        ("fetch", "/item/id"),
+        ("placed", "/item/id"),
+        ("forget", "/item/id"),
+        ("flag", "/flag/item/id"),
+    ] {
+        let ids = |minor: u32| -> Vec<Option<Value>> {
+            asked_of(&finder, minor, operation)
+                .iter()
+                .map(|asks| asks.pointer(at).cloned())
+                .collect()
+        };
+        let below = ids(2);
+        let at_three = ids(3);
+        assert!(
+            !below.is_empty() && below.iter().all(|id| *id == Some(serde_json::json!(0))),
+            "{operation}: {below:?}"
+        );
+        assert!(
+            !at_three.is_empty()
+                && at_three
+                    .iter()
+                    .all(|id| *id == Some(serde_json::json!("0"))),
+            "{operation}: {at_three:?}"
         );
     }
 }

@@ -44,28 +44,47 @@ pub(crate) struct OpenCurator<K = TitleKind> {
     pub service: Arc<dyn curate::Fills>,
 }
 
+/// Every curator filing a kind: those that can be asked, and the name of each whose
+/// adapter cannot be asked yet.
+pub(crate) struct Curators {
+    /// Each curator that can be asked, ready to be asked something.
+    pub open: Vec<OpenCurator>,
+    /// The name of each curator whose adapter cannot be asked yet.
+    pub unasked: Vec<String>,
+}
+
+/// Every curator filing a kind, split into those that can be asked and those that cannot
+/// be asked yet.
+pub(crate) async fn every_curator(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Curators {
+    let fillers = fillers_here(ctx, manifest);
+    let mut curators = Curators {
+        open: Vec::new(),
+        unasked: Vec::new(),
+    };
+    let filing = curator_targets(ctx, &fillers).await.into_iter();
+    for (kind, target) in filing.filter_map(|target| Some((target.kind?, target))) {
+        match target.asked {
+            Some(service) => curators.open.push(OpenCurator {
+                name: target.name,
+                kind,
+                service,
+            }),
+            None => curators.unasked.push(target.name),
+        }
+    }
+    curators
+}
+
 /// Every curator that can be asked, ready to be asked something.
 ///
-/// One whose adapter cannot be asked yet is left out. That is deliberately not a failed
-/// read: a service still coming up holds nothing to report, so its absence understates
-/// nothing — the convention every caller here follows, stated once rather than
-/// re-derived at each of them.
+/// One whose adapter cannot be asked yet is left out: a service still coming up holds
+/// nothing to report to the callers here. A trace, which names each curator it could not
+/// read, asks [`every_curator`] instead.
 pub(crate) async fn open_curators(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Vec<OpenCurator> {
-    let fillers = fillers_here(ctx, manifest);
-    let mut open = Vec::new();
-    for target in curator_targets(ctx, &fillers).await {
-        if let (Some(kind), Some(service)) = (target.kind, target.asked) {
-            open.push(OpenCurator {
-                name: target.name,
-                kind,
-                service,
-            });
-        }
-    }
-    open
+    every_curator(ctx, manifest).await.open
 }
 
 /// Every curator of video that can be asked, as [`open_curators`] opens it.

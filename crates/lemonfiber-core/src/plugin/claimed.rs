@@ -306,6 +306,7 @@ pub fn claimed(path: &Path) -> Result<Claimed, Unreadable> {
     let published = capabilities()?;
 
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    refusals.extend(super::seeding::recorded::refused(&manifest, &root));
     let mut capabilities = Vec::new();
     for service in &manifest.services {
         for name in &service.provides {

@@ -2750,6 +2750,13 @@
               "string",
               "null"
             ]
+          },
+          "stalled": {
+            "description": "Each of a household member's own acts not working right now because a service it\nneeds carries a mark, told in the household's words; absent to every other\ncredential, and while no mark stalls an act this member may do.",
+            "items": {
+              "$ref": "#/components/schemas/StalledAct"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -6824,6 +6831,13 @@
       "Failed": {
         "description": "A service none of whose recordings was written, and why.",
         "properties": {
+          "asked": {
+            "description": "Each request each stand-in it reached was asked, oldest first, scrubbed, with every\ncredential it could carry withheld and nothing a terminal obeys.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "log": {
             "description": "The last lines its container wrote, scrubbed and with nothing a terminal obeys.",
             "items": {
@@ -6848,7 +6862,8 @@
           "service",
           "step",
           "why",
-          "log"
+          "log",
+          "asked"
         ],
         "type": "object"
       },
@@ -11029,6 +11044,31 @@
           "disabled"
         ],
         "type": "object"
+      },
+      "MemberAct": {
+        "description": "One of a household member's own acts a service the stack runs can stall.",
+        "oneOf": [
+          {
+            "const": "play",
+            "description": "Playing what the house holds.",
+            "type": "string"
+          },
+          {
+            "const": "ask",
+            "description": "Asking for something.",
+            "type": "string"
+          },
+          {
+            "const": "live-tv",
+            "description": "Watching live TV.",
+            "type": "string"
+          },
+          {
+            "const": "sign-in",
+            "description": "Signing in.",
+            "type": "string"
+          }
+        ]
       },
       "MemberAsking": {
         "description": "What one member may ask for, where the request service could be asked.\n\nBoth counts, because the service keeps them apart and folding them would report a\nhousehold as within its limit while the half that matters is spent: television is\ncounted a season at a time, so one ask for a six-season series spends six.",
@@ -15346,6 +15386,13 @@
             "description": "The SHA-256 of the manifest it was installed from, in lower-case hexadecimal.",
             "type": "string"
           },
+          "marked": {
+            "description": "Each mark a proof owed one of its services that did not hold left on that service.",
+            "items": {
+              "$ref": "#/components/schemas/PluginMark"
+            },
+            "type": "array"
+          },
           "name": {
             "default": null,
             "description": "What the plugin calls itself, for a person to read.\n\nAbsent on a record written before it was kept, and never filled in from the id:\na name is the author's, and one made up here would be lemonfiber's.",
@@ -15355,7 +15402,7 @@
             ]
           },
           "owed": {
-            "description": "Each of its proofs, by its id, asked of a service held back until the operator gives\nwhat it needs when it was installed or updated: asked by the act that gives the last\nof that and starts it, and owed until one asks it and it holds.",
+            "description": "Each of its proofs, by its id, asked of a service an install or an update held back:\nowed until an act that starts that service asks it and it holds.",
             "items": {
               "type": "string"
             },
@@ -15556,6 +15603,102 @@
         "required": [
           "installed",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "PluginMark": {
+        "additionalProperties": false,
+        "description": "What a proof owed a service that did not hold left on it.",
+        "properties": {
+          "proofs": {
+            "description": "Each proof owed it that did not hold, with what asking it came to: at least one.\n\nThe operator's alone, by the per-run token or the operator's session: absent to every\nother credential, which is not that none failed.",
+            "items": {
+              "$ref": "#/components/schemas/PluginMarkedProof"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "The service it is on.",
+            "type": "string"
+          },
+          "stands": {
+            "$ref": "#/components/schemas/PluginMarkStands",
+            "description": "Whether it was stopped again, or left running and why."
+          }
+        },
+        "required": [
+          "service",
+          "stands"
+        ],
+        "type": "object"
+      },
+      "PluginMarkStands": {
+        "description": "Where a marked service was left.",
+        "oneOf": [
+          {
+            "description": "Stopped again.",
+            "properties": {
+              "is": {
+                "const": "stopped",
+                "type": "string"
+              }
+            },
+            "required": [
+              "is"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Still running, because it could not be stopped again.",
+            "properties": {
+              "because": {
+                "description": "Why it could not be stopped.\n\nThe operator's alone, as the proofs a mark names are: absent to every other\ncredential, which is not that there was no reason.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "is": {
+                "const": "running",
+                "type": "string"
+              }
+            },
+            "required": [
+              "is"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "PluginMarkedProof": {
+        "additionalProperties": false,
+        "description": "One proof a mark names, with what asking it came to.",
+        "properties": {
+          "came_to": {
+            "$ref": "#/components/schemas/PluginVerdict",
+            "description": "What asking it came to."
+          },
+          "establishes": {
+            "description": "What it establishes, in one line.",
+            "type": "string"
+          },
+          "of": {
+            "description": "Which of the plugin's services it asks.",
+            "type": "string"
+          },
+          "proof": {
+            "description": "The proof's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proof",
+          "establishes",
+          "of",
+          "came_to"
         ],
         "type": "object"
       },
@@ -23440,6 +23583,13 @@
               "null"
             ]
           },
+          "stalled": {
+            "description": "Each of a household member's own acts a service carrying a mark stalls, by the core\ncapability it fills, until the mark is cleared.",
+            "items": {
+              "$ref": "#/components/schemas/MemberAct"
+            },
+            "type": "array"
+          },
           "switched_off": {
             "description": "Each setting a command is refused without that is off on this machine.",
             "items": {
@@ -23461,7 +23611,8 @@
           "told",
           "waiting",
           "members_mint",
-          "reaches"
+          "reaches",
+          "stalled"
         ],
         "type": "object"
       },
@@ -23682,6 +23833,24 @@
           }
         ]
       },
+      "StalledAct": {
+        "description": "One of a household member's own acts not working right now, and what they are told.",
+        "properties": {
+          "act": {
+            "$ref": "#/components/schemas/MemberAct",
+            "description": "The act."
+          },
+          "obstacle": {
+            "$ref": "#/components/schemas/Obstacle",
+            "description": "That it is not working right now and whoever runs the house has been told, with\nwhat the member can do, in the household's words."
+          }
+        },
+        "required": [
+          "act",
+          "obstacle"
+        ],
+        "type": "object"
+      },
       "Stance": {
         "description": "Where a proposed change stands once it has been read against what is in force.",
         "oneOf": [
@@ -23803,6 +23972,13 @@
             },
             "type": "array"
           },
+          "marked": {
+            "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
+            "items": {
+              "$ref": "#/components/schemas/PluginMark"
+            },
+            "type": "array"
+          },
           "scheduled": {
             "description": "Each run-and-exit service, with how its last run ended.\n\nApart from the services, which are kept running: one of these has a container\nonly while a run of it is going, and its health is the exit of its last run.",
             "items": {
@@ -23837,6 +24013,7 @@
           "active_forms",
           "filtered",
           "waiting",
+          "marked",
           "condition",
           "services",
           "undeclared",

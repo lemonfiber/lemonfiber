@@ -70,7 +70,7 @@ jobs:
     needs: version
     permissions:
       contents: read
-    uses: lemonfiber/spec/.github/workflows/tell.yml@280838ebe8f8e8504a9772ee88be015c603632b7 # v1.0.209
+    uses: lemonfiber/spec/.github/workflows/tell.yml@80dc8ad5222669598eca5b5402850875859f5833 # v1.0.218
     with:
       repos: spec
       event: release-published

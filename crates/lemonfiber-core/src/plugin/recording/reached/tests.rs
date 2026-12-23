@@ -8,6 +8,8 @@ use crate::certificate::Unkept;
 use crate::ports::program::Unran;
 use crate::ports::serving::{Body, Host, Hosts, Said};
 
+mod heard;
+
 const TRUSTS: &str = "/etc/ssl/certs/ca-certificates.crt";
 
 const SKYHOOK: &str = r#"{

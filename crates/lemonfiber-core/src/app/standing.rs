@@ -4,6 +4,10 @@ use serde::Serialize;
 
 use super::Ctx;
 
+mod stalled;
+
+pub use stalled::{stalled, Act};
+
 /// What the web API composes its routes and its answers from.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct StackStanding {
@@ -24,6 +28,9 @@ pub struct StackStanding {
     /// The origin a browser plays a title from, which the page's policy allows, where
     /// the core knows one: built from the stack's front door, never from a request.
     pub plays_from: Option<crate::screening::Origin>,
+    /// Each of a household member's own acts a service carrying a mark stalls, by the core
+    /// capability it fills, until the mark is cleared.
+    pub stalled: Vec<Act>,
 }
 
 /// What the web API composes its routes and its answers from, on the machine `ctx` runs.
@@ -36,6 +43,9 @@ pub(crate) fn standing(ctx: &Ctx) -> StackStanding {
         members_mint: crate::keys::run::members_may_mint(ctx),
         reaches: super::needing::reached(ctx),
         plays_from: crate::screening::plays_from(ctx),
+        stalled: super::plugins::read(ctx)
+            .map(|register| stalled(register.installed()))
+            .unwrap_or_default(),
     }
 }
 

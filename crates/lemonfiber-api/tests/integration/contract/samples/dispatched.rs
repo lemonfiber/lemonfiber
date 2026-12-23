@@ -85,6 +85,7 @@ fn described() -> Vec<Outcome> {
             members_mint: false,
             reaches: vec!["media.serve@1/approve_code".to_owned()],
             plays_from: lemonfiber_core::screening::Origin::of("https://watch.home.lan"),
+            stalled: vec![lemonfiber_core::app::standing::Act::Play],
         })),
         Outcome::Surfaced(Surfaced::Heard(Heard {
             service: "sonarr".to_owned(),

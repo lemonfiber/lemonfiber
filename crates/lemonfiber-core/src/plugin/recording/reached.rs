@@ -1,15 +1,17 @@
 //! Each host outside the stack a recording's services reach, answered by its stand-in on
 //! this machine on a port it chooses, one for every port the hosts are reached on, each
 //! host by the name it is asked by; and the authority its TLS stand-ins answer under,
-//! mounted where each service reaching one over TLS trusts it.
+//! mounted where each service reaching one over TLS trusts it; and each request each of them
+//! was asked, said with every credential it could carry withheld.
 
 use std::collections::BTreeMap;
 
 use crate::certificate::stood_in;
+use crate::error::withheld::{is_secret, without_credentials, REDACTED as WITHHELD};
 use crate::fence::Pass;
 use crate::plugin::program::Throwaway;
 use crate::plugin::standing_in::Stood;
-use crate::ports::serving::{Answering, Body, Bound, Host, Hosts, Said, StandIn};
+use crate::ports::serving::{Answering, Asked, Body, Bound, Host, Hosts, Said, StandIn};
 
 use super::Recorder;
 
@@ -19,11 +21,14 @@ pub(super) const REACHED: &str = "hosts outside the stack";
 /// What the authority's certificate is called in the throwaway it is mounted from.
 const AUTHORITY: &str = "authority.pem";
 
+/// What a request naming no host is said to have asked for in place of one.
+const NAMELESS: &str = "(no host named)";
+
 /// Each stand-in answering for one run, removed with it.
 #[derive(Default)]
 pub(super) struct Reached {
-    /// Each one answering, which stops when it is dropped.
-    answering: Vec<Box<dyn Answering>>,
+    /// Each one answering, which stops when it is dropped, and whether over TLS.
+    answering: Vec<(bool, Box<dyn Answering>)>,
     /// Each host a fence of the run lets through to the one answering for it.
     pub(super) passes: Vec<Pass>,
     /// Where the authority's certificate is held, where a stand-in answers over TLS.
@@ -72,6 +77,7 @@ impl Reached {
             Some(made.tls)
         };
         for (port, sharing) in by_port(&mine) {
+            let tls = made.is_some() && sharing.iter().any(|one| one.stand_in.tls);
             let stand_in = StandIn {
                 port: 0,
                 tls: made
@@ -111,7 +117,7 @@ impl Reached {
                     }
                 }
             }
-            reached.answering.push(answering);
+            reached.answering.push((tls, answering));
         }
         for one in &mine {
             let address = one.address();
@@ -143,6 +149,19 @@ impl Reached {
             })
     }
 
+    /// Each request each stand-in was asked, oldest first, one stand-in after another, as
+    /// [`heard`] says it.
+    pub(super) fn asked(&self) -> Vec<String> {
+        self.answering
+            .iter()
+            .flat_map(|(tls, one)| {
+                one.asked()
+                    .into_iter()
+                    .map(move |asked| heard(*tls, &asked))
+            })
+            .collect()
+    }
+
     /// Each variable the service `alias` is told a stand-in's address in, as `NAME=address`.
     pub(super) fn told<'r>(&'r self, alias: &'r str) -> impl Iterator<Item = String> + 'r {
         self.telling
@@ -150,6 +169,41 @@ impl Reached {
             .filter(move |(service, _)| service == alias)
             .map(|(_, variable)| variable.clone())
     }
+}
+
+/// `asked`, asked of a stand-in over TLS where `tls` holds, as one line: its method, the
+/// address it asked at with any login and any path segment that is a key withheld, its
+/// query with each value withheld but one under a name that names no secret, what its
+/// `Accept` header held, and the status it was answered with or that it was closed
+/// unanswered.
+pub(super) fn heard(tls: bool, asked: &Asked) -> String {
+    let scheme = if tls { "https" } else { "http" };
+    let host = asked.host.as_deref().unwrap_or(NAMELESS);
+    let address = without_credentials(&format!("{scheme}://{host}{}", asked.path));
+    let query: Vec<String> = asked
+        .query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| match pair.split_once('=') {
+            Some((name, _)) if is_secret(name) => format!("{name}={WITHHELD}"),
+            Some(_) => pair.to_owned(),
+            None => WITHHELD.to_owned(),
+        })
+        .collect();
+    let query = if query.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", query.join("&"))
+    };
+    let accept = asked.accept.as_deref().map_or_else(
+        || "no Accept".to_owned(),
+        |accept| format!("Accept {accept}"),
+    );
+    let answered = asked.status.map_or_else(
+        || "closed unanswered, as a host it does not answer".to_owned(),
+        |status| format!("answered {status}"),
+    );
+    format!("{} {address}{query}, {accept}, {answered}", asked.method)
 }
 
 /// Each of `mine` by the port it is reached on, a host named more than once on a port
