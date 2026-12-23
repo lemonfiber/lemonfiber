@@ -119,6 +119,7 @@ impl Asking<'_> {
             },
             answer: Answer::clone(&answer),
             answered: case.operation.answered.as_value().clone(),
+            issued: case.operation.secret,
             left: Some(host),
         }
     }

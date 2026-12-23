@@ -677,6 +677,7 @@ mod recorded_files;
 mod rehearsing;
 mod scheduled;
 mod sharing;
+mod sourcing;
 mod spoken;
 mod standing_in;
 mod unoffered;

@@ -94,7 +94,7 @@
       ],
       "openapi": "indexer.source/v1/openapi.json",
       "operations": 2,
-      "sha256": "767e37e59c2df0df2c13df5e097ae834e45a6308884ecf27fbd50408dcdb985c"
+      "sha256": "55ec2226e0d2073136a9f2e19bc9fe1f221a928d45f0687a6b7374fee8b6fa03"
     },
     {
       "capability": "subtitles.fetch",
