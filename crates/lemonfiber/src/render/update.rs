@@ -148,6 +148,13 @@ fn carried(report: &Report) -> Lines {
     if let Some(halted) = &report.halted {
         lines.spaced(halted.clone());
     }
+    if !report.held.is_empty() {
+        lines.spaced(format!(
+            "Not moved, as each is held back: {}. Each stays on offer here, and its first start \
+             runs the version this build pins.",
+            report.held.join(", ")
+        ));
+    }
     for edit in &report.stack_edits {
         lines.spaced(format!(
             "{} is yours — it was left exactly as you set it, and this is what was held back:",

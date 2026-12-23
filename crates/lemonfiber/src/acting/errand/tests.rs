@@ -267,6 +267,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         stack_edits: Vec::new(),
         applied: Vec::new(),
         halted: None,
+        held: Vec::new(),
         changelog: lemonfiber_core::changelog::Notes::unread(),
         offer: String::new(),
         unvetted: None,

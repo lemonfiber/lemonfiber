@@ -86,6 +86,11 @@ pub struct Report {
     /// say that it is still down.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub halted: Option<String>,
+    /// Each service a change moves that the stack holds back, so the run moved none of
+    /// them: each stays a change the next update offers, and its first start runs it on
+    /// the release it is pinned to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<String>,
     /// What the release that brought these pins changed.
     ///
     /// The stack this would move to is the one this build carries, and the release
@@ -147,6 +152,7 @@ impl Report {
             stack_edits: Vec::new(),
             applied: Vec::new(),
             halted: None,
+            held: Vec::new(),
             changelog: brought(),
             offer: String::new(),
             unvetted: None,

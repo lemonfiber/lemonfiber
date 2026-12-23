@@ -68,7 +68,13 @@ pub(super) async fn apply(
     // Built while nothing has been touched, so a stack that cannot be resolved or
     // written stops the run before the first service is stopped rather than after a
     // backup has been taken and half of them have moved.
-    let taking = steps(ctx, manifest, taking).await?;
+    let (taking, held) = steps(ctx, manifest, taking).await?;
+    if taking.is_empty() {
+        return Ok(Report {
+            held,
+            ..Report::proposed(changes, Vec::new(), true)
+        });
+    }
 
     // Asked before anything stops, because stopping is what would interrupt them.
     let active = named(&engine::in_flight(ctx, &[], &[]).await);
@@ -114,6 +120,7 @@ pub(super) async fn apply(
         stack_edits: edits,
         applied,
         halted,
+        held,
         changelog: super::brought(),
         offer: String::new(),
         unvetted: None,
@@ -186,8 +193,8 @@ struct Step {
     renewal: engine::Renewal,
 }
 
-/// Each change with the invocation that takes it, or why none could be built, leaving out
-/// each change to a service the stack holds back, which its first start takes up.
+/// Each change with the invocation that takes it, or why none could be built; and each
+/// service a change moves that the stack holds back, which no step takes.
 ///
 /// # Errors
 ///
@@ -196,13 +203,10 @@ async fn steps(
     ctx: &Ctx,
     manifest: &Manifest,
     taking: Vec<Change>,
-) -> Result<Vec<Step>, Box<Problem>> {
-    let held = engine::held_now(ctx, manifest);
+) -> Result<(Vec<Step>, Vec<String>), Box<Problem>> {
+    let (held, taking) = held_apart(taking, engine::held_now(ctx, manifest));
     let mut steps = Vec::with_capacity(taking.len());
-    for change in taking
-        .into_iter()
-        .filter(|change| !held(change.service.as_str()))
-    {
+    for change in taking {
         let started = Action::Start(vec![change.service.clone()]);
         let invocation = engine::invocation(ctx, &[], &started).await?;
         steps.push(Step {
@@ -211,7 +215,19 @@ async fn steps(
             renewal: invocation.renewal,
         });
     }
-    Ok(steps)
+    Ok((steps, held))
+}
+
+/// Each service of `taking` that `held` says the stack holds back, and every change to
+/// one it does not, in order.
+fn held_apart(taking: Vec<Change>, held: impl Fn(&str) -> bool) -> (Vec<String>, Vec<Change>) {
+    let (kept, taken): (Vec<Change>, Vec<Change>) = taking
+        .into_iter()
+        .partition(|change| held(change.service.as_str()));
+    (
+        kept.into_iter().map(|change| change.service).collect(),
+        taken,
+    )
 }
 
 /// Stop, capture, and move — the three that must happen in that order.
@@ -267,10 +283,14 @@ async fn moved(
 /// way it always has. A machine where fetching is switched off fetches nothing here,
 /// and its starts are told never to.
 async fn fetched(ctx: &Ctx, taking: &[Step]) {
-    let services = taking
+    let services: Vec<String> = taking
         .iter()
         .map(|step| step.change.service.clone())
         .collect();
+    // A pull naming nothing pulls the whole stack.
+    if services.is_empty() {
+        return;
+    }
     if let Ok(invocation) = engine::invocation(ctx, &[], &Action::Pull(services)).await {
         let _ = ctx.seams.runner.run(&invocation.command).await;
     }
@@ -442,3 +462,6 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
         tokio::time::sleep(POLL).await;
     }
 }
+
+#[cfg(test)]
+mod tests;
