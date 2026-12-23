@@ -51,8 +51,7 @@ impl Besides<'_> {
     fn closed(&self, named: &[String], starting: bool, held: &dyn Fn(&str) -> bool) -> Vec<String> {
         let mut all = named.to_vec();
         let mut at = 0;
-        while at < all.len() {
-            let one = all[at].clone();
+        while let Some(one) = all.get(at).cloned() {
             let following = self.0.iter().filter_map(|(service, with)| {
                 if *with == one {
                     Some(*service)

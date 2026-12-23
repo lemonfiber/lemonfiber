@@ -51,8 +51,8 @@ impl<'a> Hold<'a> {
         match self {
             Self::Owed => owed(service),
             Self::Waiting => waiting(service, wanting),
-            Self::Unfenced(why) => super::fenced::refused(service, why),
-            Self::Unegressed(why) => super::egressed::refused(service, why),
+            Self::Unfenced(why) => super::fenced::refused(service, *why),
+            Self::Unegressed(why) => super::egressed::refused(service, *why),
         }
     }
 }

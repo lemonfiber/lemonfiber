@@ -145,16 +145,7 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let mut switched = moved(&running, &plan.services);
-    if !switched.stopped.is_empty() {
-        switched.stop_command = Some(build(
-            &leaving(&manifest, &switched.stopped),
-            &ctx.settings,
-            &stack,
-            &Action::Stop(switched.stopped.clone()),
-            ctx.environment,
-        ));
-    }
+    let switched = stopping_off(ctx, (&manifest, &stack), &running, &plan.services);
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -239,6 +230,27 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
     let addressed = report.plan.services.clone();
     settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
     Ok(report)
+}
+
+/// What a switch moves, given what is running and what the new closure holds, with the
+/// command stopping what it leaves behind where it leaves anything.
+fn stopping_off(
+    ctx: &Ctx,
+    (manifest, stack): (&Manifest, &std::path::Path),
+    running: &[Service],
+    holds: &[String],
+) -> Switched {
+    let mut switched = moved(running, holds);
+    if !switched.stopped.is_empty() {
+        switched.stop_command = Some(build(
+            &leaving(manifest, &switched.stopped),
+            &ctx.settings,
+            stack,
+            &Action::Stop(switched.stopped.clone()),
+            ctx.environment,
+        ));
+    }
+    switched
 }
 
 /// What a switch moves, given what is running and what the new closure holds.

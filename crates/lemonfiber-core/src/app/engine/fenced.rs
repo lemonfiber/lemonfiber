@@ -23,7 +23,7 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .find(|(service, _)| named.contains(service))
     {
-        return Err(refused(service, why));
+        return Err(refused(service, *why));
     }
     Ok(project
         .unfenced
@@ -34,7 +34,7 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
 
 /// The refusal of a start or a restart naming `service`, held back because no fence can be
 /// written for it.
-pub(super) fn refused(service: &str, why: &crate::fence::Unfenced) -> Box<Problem> {
+pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem> {
     Box::new(
         Problem::new(
             SERVICE_UNFENCED,
