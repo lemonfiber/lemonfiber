@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use lemonfiber_ports::filesystem::{Beneath, Confined, Fault, Lying, Readable};
 
-/// A disk on which the directory `held` is another user's: making it as the writer's own
-/// is refused, as the platform refuses it, and everything else is `inner`'s.
+/// A disk on which the directory `held` is another user's: making it, in any mode, is
+/// refused, as the platform refuses it, and everything else is `inner`'s.
 pub struct Foreign {
     inner: Arc<dyn Confined>,
     held: PathBuf,
@@ -48,7 +48,7 @@ impl Confined for Foreign {
     }
 
     fn made(&self, path: &Path, within: &Path, readable: Readable) -> Result<(), Fault> {
-        if readable == Readable::Owner && path == self.held {
+        if path == self.held {
             return Err(Fault::new("it is somebody else's"));
         }
         self.inner.made(path, within, readable)
@@ -72,3 +72,6 @@ impl Confined for Foreign {
         self.inner.removed(path, within)
     }
 }
+
+#[cfg(test)]
+mod tests;

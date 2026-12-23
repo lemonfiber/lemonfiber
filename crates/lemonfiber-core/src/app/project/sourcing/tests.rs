@@ -4,6 +4,7 @@ use lemonfiber_fixtures::foreign::Foreign;
 
 use crate::app::Ctx;
 use crate::error::codes::life::MOUNT_UNOWNED;
+use crate::error::codes::stack::STACK_NOT_WRITTEN;
 use crate::journal::Kind;
 use crate::project::FILE;
 use crate::test_support::Holds as _;
@@ -209,4 +210,30 @@ fn a_source_another_user_owns_is_no_refusal() {
     assert!(unlinked(&ctx, &both()).is_ok());
 
     assert!(project.join("mounts/shelf/cache").is_dir());
+}
+
+#[test]
+fn a_source_that_cannot_be_made_refuses_the_start_with_the_platforms_reason() {
+    let (mut ctx, project) = machine("sourcing-unmade");
+    let source = project.join("config/shelf");
+    ctx.seams.confined = Foreign::holding(ctx.seams.confined.clone(), source.clone());
+
+    let refused = unlinked(&ctx, &both()).err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(STACK_NOT_WRITTEN)
+    );
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.summary.clone()),
+        Some(format!(
+            "The stack could not be written to {}",
+            source.display()
+        ))
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail),
+        Some("it is somebody else's".to_owned())
+    );
+    assert!(!source.exists());
 }
