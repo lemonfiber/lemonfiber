@@ -152,9 +152,14 @@ pub async fn pull_progress(
     ctx: &Ctx,
     forms: &[String],
 ) -> Result<Receiver<Progress>, Box<Problem>> {
-    let command = Box::pin(compose(ctx, forms, &Action::Pull(Vec::new()), false))
-        .await?
-        .command;
+    let command = Box::pin(compose(
+        ctx,
+        forms,
+        &Action::Pull(Vec::new()),
+        super::gate::Chooser::Naming,
+    ))
+    .await?
+    .command;
     ctx.seams
         .runner
         .stream(&command)

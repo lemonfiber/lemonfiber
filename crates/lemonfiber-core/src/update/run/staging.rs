@@ -68,7 +68,7 @@ pub(super) async fn apply(
     // Built while nothing has been touched, so a stack that cannot be resolved or
     // written stops the run before the first service is stopped rather than after a
     // backup has been taken and half of them have moved.
-    let taking = steps(ctx, taking).await?;
+    let taking = steps(ctx, manifest, taking).await?;
 
     // Asked before anything stops, because stopping is what would interrupt them.
     let active = named(&engine::in_flight(ctx, &[], &[]).await);
@@ -186,14 +186,23 @@ struct Step {
     renewal: engine::Renewal,
 }
 
-/// Each change with the invocation that takes it, or why none could be built.
+/// Each change with the invocation that takes it, or why none could be built, leaving out
+/// each change to a service the stack holds back, which its first start takes up.
 ///
 /// # Errors
 ///
 /// Returns the [`Problem`] for a stack that cannot be resolved or written.
-async fn steps(ctx: &Ctx, taking: Vec<Change>) -> Result<Vec<Step>, Box<Problem>> {
+async fn steps(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    taking: Vec<Change>,
+) -> Result<Vec<Step>, Box<Problem>> {
+    let held = engine::held_now(ctx, manifest);
     let mut steps = Vec::with_capacity(taking.len());
-    for change in taking {
+    for change in taking
+        .into_iter()
+        .filter(|change| !held(change.service.as_str()))
+    {
         let started = Action::Start(vec![change.service.clone()]);
         let invocation = engine::invocation(ctx, &[], &started).await?;
         steps.push(Step {

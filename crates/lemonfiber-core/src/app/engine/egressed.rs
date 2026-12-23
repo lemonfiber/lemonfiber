@@ -24,29 +24,35 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .find(|(service, _)| named.contains(service))
     {
-        return Err(Box::new(
-            Problem::new(
-                SERVICE_UNEGRESSED,
-                format!(
-                    "{service} declares egress, and no egress can be written for it, so it was \
-                     not started"
-                ),
-                "It reaches outside the machine only through the egress lemonfiber writes \
-                 beside it, which carries it to the hosts it names and to no other.",
-                Remedy::new(
-                    "Where this build's bundle pins no egress image, update lemonfiber to a \
-                     release whose bundle pins one; where another service holds the egress's \
-                     name, remove that service, then start again",
-                ),
-            )
-            .with_detail(why.why(service)),
-        ));
+        return Err(refused(service, why));
     }
     Ok(project
         .unegressed
         .iter()
         .map(|(service, why)| why.why(service))
         .collect())
+}
+
+/// The refusal of a start or a restart naming `service`, held back because no egress can be
+/// written for it.
+pub(super) fn refused(service: &str, why: &crate::egress::Unegressed) -> Box<Problem> {
+    Box::new(
+        Problem::new(
+            SERVICE_UNEGRESSED,
+            format!(
+                "{service} declares egress, and no egress can be written for it, so it was \
+                 not started"
+            ),
+            "It reaches outside the machine only through the egress lemonfiber writes \
+             beside it, which carries it to the hosts it names and to no other.",
+            Remedy::new(
+                "Where this build's bundle pins no egress image, update lemonfiber to a \
+                 release whose bundle pins one; where another service holds the egress's \
+                 name, remove that service, then start again",
+            ),
+        )
+        .with_detail(why.why(service)),
+    )
 }
 
 /// `action`, where it starts services by name, starting the egress written beside each of

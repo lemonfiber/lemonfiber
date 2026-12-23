@@ -111,7 +111,7 @@ pub(crate) async fn brought_up(
 /// entry moved; why not, where it could not be.
 async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
     let action = Action::Start(kept);
-    let invocation = crate::app::engine::invocation(ctx, &[], &action)
+    let invocation = crate::app::engine::invocation_proving(ctx, &action)
         .await
         .map_err(|problem| problem.summary)?;
     crate::app::engine::before(ctx, &action, &invocation.addressed)

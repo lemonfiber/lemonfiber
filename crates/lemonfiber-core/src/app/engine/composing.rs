@@ -93,7 +93,7 @@ pub(super) async fn compose(
     ctx: &Ctx,
     forms: &[String],
     action: &Action,
-    leaving_held: bool,
+    chooser: super::gate::Chooser,
 ) -> Result<Composed, Box<Problem>> {
     // First, because it is the one refusal that has to reach every path that builds
     // an invocation. An engine the reads cannot use must not become one the writes
@@ -138,10 +138,13 @@ pub(super) async fn compose(
     let accompanied = super::accompanied::carried(action, &installed, &|service| {
         super::holding::held(&project, service)
     });
-    let left = leaving_held.then(|| super::holding::leaving_held(&accompanied, &project));
+    let left = (chooser == super::gate::Chooser::Leaving)
+        .then(|| super::holding::leaving_held(&accompanied, &project));
     let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
     let action = &carried;
-    super::holding::gated(action, &project, || super::holding::wanting(ctx, &manifest))?;
+    super::gate::gated(action, &project, chooser, || {
+        super::holding::wanting(ctx, &manifest)
+    })?;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),
