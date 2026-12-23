@@ -251,8 +251,9 @@ crate::contract! {
         impl Sourcing {
             /// Its own name for itself and the version it reports.
             fn identity() -> Identity where asks = Asked {};
-            /// The Torznab API it serves, on the stack's network.
-            fn torznab() -> TorznabApi where asks = Asked {};
+            /// The Torznab API it serves, on the stack's network, its key a credential the
+            /// source may issue itself.
+            fn torznab() -> TorznabApi where secret = &["/api_key"], asks = Asked {};
         }
     }
 }
