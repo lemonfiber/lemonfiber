@@ -313,6 +313,16 @@
         ]
       },
       {
+        "service": "trackarr",
+        "wants": [
+          {
+            "choices": null,
+            "kind": "setting",
+            "setting": "trackarr:announce-url"
+          }
+        ]
+      },
+      {
         "service": "qbittorrent",
         "wants": [
           {

@@ -201,6 +201,15 @@
         "upstream": "https://github.com/Sonarr/Sonarr"
       },
       {
+        "digest": "sha256:4ba3a9b0bce2bbe8ed4ea579ae8370fd2e0dbcd3f9070f7c53552fc599cba8f1",
+        "id": "trackarr",
+        "image": "ghcr.io/lemonfiber-plugins/trackarr/trackarr",
+        "license": "MIT",
+        "name": "Trackarr",
+        "pinned": "v1.6.2-bebc0bcd3e24",
+        "upstream": "https://github.com/florianjs/trackarr"
+      },
+      {
         "digest": "sha256:724c702e81727e3d90c42cf2b3d900674203906a6d135ba07416c9a3f9f67fbb",
         "id": "unpackerr",
         "image": "ghcr.io/hotio/unpackerr",

@@ -810,6 +810,33 @@
       {
         "choices": null,
         "default": null,
+        "environment": null,
+        "name": "trackarr:announce-url",
+        "readers": [
+          {
+            "default": "http://localhost:6969/announce",
+            "met": true,
+            "needs": {},
+            "service": "trackarr",
+            "variable": "NUXT_PUBLIC_TRACKER_HTTP_URL"
+          },
+          {
+            "default": "http://localhost:6969/announce",
+            "met": true,
+            "needs": {},
+            "service": "trackarr",
+            "variable": "TRACKER_HTTP_URL"
+          }
+        ],
+        "value": null,
+        "whose": {
+          "namespace": "trackarr",
+          "of": "namespace"
+        }
+      },
+      {
+        "choices": null,
+        "default": null,
         "environment": "UMASK",
         "name": "unpackerr:umask",
         "readers": [
@@ -859,6 +886,16 @@
             "choices": null,
             "kind": "setting",
             "setting": "gluetun:addresses"
+          }
+        ]
+      },
+      {
+        "service": "trackarr",
+        "wants": [
+          {
+            "choices": null,
+            "kind": "setting",
+            "setting": "trackarr:announce-url"
           }
         ]
       },

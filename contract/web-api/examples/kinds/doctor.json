@@ -405,7 +405,7 @@
           "cause": null,
           "code": "SETTING-8",
           "detail": null,
-          "meaning": "gluetun waits for the setting gluetun:provider, one of fastestvpn, ivpn, mullvad, nordvpn, protonvpn, surfshark, windscribe, airvpn, custom; the setting gluetun:vpn-type, one of wireguard, openvpn; the setting gluetun:addresses. qbittorrent waits for gluetun, which it runs through. The rest of the stack runs; each starts once the last thing it waits for is given.",
+          "meaning": "gluetun waits for the setting gluetun:provider, one of fastestvpn, ivpn, mullvad, nordvpn, protonvpn, surfshark, windscribe, airvpn, custom; the setting gluetun:vpn-type, one of wireguard, openvpn; the setting gluetun:addresses. trackarr waits for the setting trackarr:announce-url. qbittorrent waits for gluetun, which it runs through. The rest of the stack runs; each starts once the last thing it waits for is given.",
           "outcome": "warn",
           "remedies": [
             {
@@ -415,7 +415,7 @@
           ],
           "severity": "warning",
           "state": "guided",
-          "summary": "gluetun, qbittorrent are held back until you give what they need to start"
+          "summary": "gluetun, trackarr, qbittorrent are held back until you give what they need to start"
         }
       },
       {
@@ -465,6 +465,20 @@
         "title": "What each service reaches outside the machine",
         "verdict": {
           "note": "seerr reaches api.themoviedb.org through its egress, and nothing else outside the machine. Plex sign-in is closed; it opens while PLEX_LINK_MODE is owner. TheTVDB metadata is closed; it opens while seerr:tvdb is on. Ratings is closed; it opens while seerr:ratings is on. Plex watchlist is closed; it opens while seerr:watchlist is on. Anime list is closed; it opens while seerr:anime_list is on. Artwork cache is closed; it opens while seerr:image_cache is on. TheTVDB artwork is closed; it opens while seerr:tvdb and seerr:image_cache are on",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.egress",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "trackarr",
+        "service_name": "Trackarr",
+        "title": "What each service reaches outside the machine",
+        "verdict": {
+          "note": "trackarr reaches  through its egress, and nothing else outside the machine. Screenshot hosting on pixhost.to is closed; it opens while trackarr:screenshots is on",
           "outcome": "pass"
         }
       },

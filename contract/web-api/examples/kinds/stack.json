@@ -65,6 +65,10 @@
       },
       {
         "because": "lemonfiber installs it from this build before the stack first starts, and plain Compose installs nothing",
+        "part": "trackarr"
+      },
+      {
+        "because": "lemonfiber installs it from this build before the stack first starts, and plain Compose installs nothing",
         "part": "unpackerr"
       }
     ],

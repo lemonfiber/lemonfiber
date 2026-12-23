@@ -360,6 +360,15 @@
         "service": "sonarr"
       },
       {
+        "destination": "pixhost.to, a third-party image host, only while you turn on trackarr:screenshots",
+        "origin": {
+          "origin": "bundled"
+        },
+        "purpose": "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:6969/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots.",
+        "recorded": true,
+        "service": "trackarr"
+      },
+      {
         "destination": "",
         "origin": {
           "origin": "bundled"
