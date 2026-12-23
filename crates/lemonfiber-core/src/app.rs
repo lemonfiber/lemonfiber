@@ -149,14 +149,16 @@ pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, named by its code: another run holding
 /// it, a registry refusing it, a project the operator edited, a data location the project
-/// cannot be written from, a mount source reached through a link, and a registry refusing
-/// an image for its rate limit after every run again.
-pub const REFUSALS: [Code; 6] = [
+/// cannot be written from, a mount source reached through a link or beneath a directory of
+/// the stack's that is another user's, and a registry refusing an image for its rate limit
+/// after every run again.
+pub const REFUSALS: [Code; 7] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
     crate::error::codes::storage::ROOT_REFUSED,
     crate::error::codes::life::MOUNT_LINKED,
+    crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
 ];
 
