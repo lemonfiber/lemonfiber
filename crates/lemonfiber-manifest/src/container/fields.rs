@@ -39,6 +39,10 @@ macro_rules! container_fields {
             /// each a joined sibling.
             #[serde(default)]
             pub joins: ::std::vec::Vec<::std::string::String>,
+            /// The other service of its plugin it runs only beside: started, stopped and held
+            /// back with it.
+            #[serde(default)]
+            pub with: ::std::option::Option<::std::string::String>,
             /// Paths beneath its configuration directory it rebuilds when they are missing,
             /// which every backup leaves out.
             #[serde(default)]

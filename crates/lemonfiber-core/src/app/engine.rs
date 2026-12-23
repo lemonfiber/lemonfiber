@@ -333,6 +333,11 @@ async fn readied(
         fencing: beside.fencing,
         unfenced,
         unegressed,
+        waiting: if starts(action) {
+            holding::wanting(ctx, &manifest)
+        } else {
+            Vec::new()
+        },
         rendering: beside.rendering,
         unrendered: if starts(action) {
             super::project::unrendered(&project)

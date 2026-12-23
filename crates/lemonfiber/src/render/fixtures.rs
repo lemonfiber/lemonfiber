@@ -289,6 +289,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         fencing: None,
         unfenced: Vec::new(),
         unegressed: Vec::new(),
+        waiting: Vec::new(),
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),

@@ -144,6 +144,18 @@ fn an_installed_part_s_kept_service_provides_what_the_part_provides() {
 }
 
 #[test]
+fn an_installed_part_whose_service_runs_beside_a_sibling_is_kept_without_it() {
+    let copy = PLAYER.replace(
+        "replaces = \"player\"\n",
+        "replaces = \"player\"\nwith = \"player-db\"\n",
+    );
+    assert!(copy.contains("with = \"player-db\""));
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert_eq!(field(&player, "image"), Some("example.invalid/player"));
+    assert!(player.get("with").is_none(), "{player:?}");
+}
+
+#[test]
 fn what_only_the_plugin_reads_stays_out_of_the_kept_service() {
     let player = player(&stack(&[held("player", Stage::Installed, PLAYER)]));
     assert_eq!(field(&player, "replaces"), None);

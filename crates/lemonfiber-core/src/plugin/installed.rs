@@ -174,6 +174,7 @@ impl Placed {
                 shares_config: service.shares_config.clone(),
                 rehearsal: service.rehearsal.clone(),
                 joins: service.joins.clone(),
+                with: service.with.clone(),
                 checked: service
                     .health
                     .as_ref()

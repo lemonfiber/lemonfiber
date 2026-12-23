@@ -34,6 +34,9 @@ pub struct Fields {
     /// The other services of its plugin it shares the plugin's one network with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joins: Vec<String>,
+    /// The other service of its plugin it runs only beside.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
     /// The paths beneath its configuration directory it rebuilds when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,

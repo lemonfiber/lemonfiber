@@ -247,6 +247,16 @@ fn joins_on_a_service_of_the_stack_is_refused() {
     );
 }
 
+#[test]
+fn with_on_a_service_of_the_stack_is_refused() {
+    let said = added(r#"with = "bazarr""#);
+    assert!(
+        said.iter().any(|m| m.contains("service prowlarr")
+            && m.contains("declares with, which names a sibling of one plugin")),
+        "{said:?}"
+    );
+}
+
 /// The line every service in the shipped stack has, which these cases add to.
 const AN_ID: &str = "id = \"prowlarr\"";
 

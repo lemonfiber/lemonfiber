@@ -153,6 +153,11 @@ pub struct LifecycleReport {
     /// for it, in words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unegressed: Vec<String>,
+    /// Each service a start holds back until the operator gives what it needs to start, and
+    /// each held back with one, with everything it waits for and never a value: neither
+    /// started nor waited on, and not among the services. Empty for every other action.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<crate::model::Waiting>,
     /// Why the group owning the render devices of the engine's host was not asked or not
     /// kept, where a service takes `render` and it was not. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]

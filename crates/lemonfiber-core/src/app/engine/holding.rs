@@ -1,10 +1,12 @@
 //! Which services a start holds back because no fence or no egress can be written for
-//! them, or because a proof owed them did not hold, and what a start lemonfiber chose
-//! itself leaves out because of it.
+//! them, because a proof owed them did not hold, or until the operator gives what they
+//! need to start, and what a start lemonfiber chose itself leaves out because of it.
 
 use super::{egressed, fenced, starts};
+use crate::app::Ctx;
 use crate::error::codes::stack::SERVICE_OWED;
 use crate::error::{Problem, Remedy};
+use crate::model::Waiting;
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -56,6 +58,16 @@ pub(super) fn waiting(action: &Action, project: &Project) -> Result<(), Box<Prob
         ))),
         None => Ok(()),
     }
+}
+
+/// Each service of `manifest`'s and every installed plugin's held back until the operator
+/// gives what it needs to start, and each held back with one, with everything it waits
+/// for, as status names them: what a start neither starts nor waits on (`B2-R25`).
+pub(crate) fn wanting(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<Waiting> {
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    crate::settings::run::waiting(ctx, manifest, &installed)
 }
 
 /// `action` with each service `project` holds back left out of the services a start names,

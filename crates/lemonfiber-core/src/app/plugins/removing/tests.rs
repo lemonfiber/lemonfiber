@@ -83,6 +83,7 @@ fn bundled(id: &str, provides: &[&str]) -> lemonfiber_manifest::Service {
         shares_config: None,
         rehearsal: None,
         joins: Vec::new(),
+        with: None,
         rebuilt: Vec::new(),
     }
 }

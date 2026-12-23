@@ -14,7 +14,7 @@ use super::waiting;
 use crate::docker::{condition, survey_beside, unsettled, Service};
 use crate::error::Problem;
 use crate::error::{Diagnose, Remedy, State};
-use crate::model::LifecycleReport;
+use crate::model::{LifecycleReport, Waiting};
 use crate::ports::docker::{LogLine, LogQuery};
 
 /// How often the engine is asked whether anything has changed.
@@ -37,12 +37,13 @@ const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 /// silence exactly where they have most reason to think the command has hung.
 ///
 /// A service the start did not address that has no container is not waited for: nothing
-/// is going to start it.
+/// is going to start it. Nor is one of `held`, held back until the operator gives what it
+/// needs to start, which the start does not start (`B2-R25`).
 async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     profiles: &[String],
-    addressed: &[String],
+    (addressed, held): (&[String], &[Waiting]),
 ) -> Result<Vec<Service>, Box<Problem>> {
     let began = ctx.seams.clock.now();
     let deadline = began + ctx.patience;
@@ -58,13 +59,16 @@ async fn settle(
             .list(&ctx.settings.project)
             .await
             .map_err(|err| Box::new(err.problem()))?;
-        let services = survey_beside(
-            manifest,
-            &beside,
-            profiles,
-            &containers,
-            &super::halted::load(ctx),
-            ctx.settings.supported(),
+        let services = unheld(
+            survey_beside(
+                manifest,
+                &beside,
+                profiles,
+                &containers,
+                &super::halted::load(ctx),
+                ctx.settings.supported(),
+            ),
+            held,
         );
 
         let waiting: Vec<String> = unsettled(&services)
@@ -72,6 +76,7 @@ async fn settle(
             .filter(|service| {
                 service.state != crate::docker::State::Absent || addressed.contains(&service.id)
             })
+            .filter(|service| !held.iter().any(|one| one.service == service.id))
             .map(|service| service.id.clone())
             .collect();
         if waiting.is_empty() {
@@ -103,6 +108,18 @@ async fn settle(
 
         tokio::time::sleep(POLL).await;
     }
+}
+
+/// `services` without each of `held` the engine holds no container for: it was not started,
+/// and is named among what waits rather than as a service that fell short (`B2-R25`).
+fn unheld(services: Vec<Service>, held: &[Waiting]) -> Vec<Service> {
+    services
+        .into_iter()
+        .filter(|service| {
+            service.state != crate::docker::State::Absent
+                || !held.iter().any(|one| one.service == service.id)
+        })
+        .collect()
 }
 
 /// What the operator loses while these services are not running, in the stack's own
@@ -271,7 +288,7 @@ pub(crate) async fn settled_into(
     (addressed, before): (&[String], &Containers),
 ) -> Result<(), Box<Problem>> {
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let settled = settle(ctx, manifest, &profiles, addressed).await?;
+    let settled = settle(ctx, manifest, &profiles, (addressed, &report.waiting)).await?;
     super::recreated::answered(ctx, manifest, before).await;
     report.condition = Some(condition(&settled));
     report.services = settled;
@@ -312,13 +329,16 @@ pub(crate) async fn fell_short_into(
         return;
     };
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let read = survey_beside(
-        manifest,
-        &crate::app::plugins::profiled(ctx),
-        &profiles,
-        &containers,
-        &super::halted::load(ctx),
-        ctx.settings.supported(),
+    let read = unheld(
+        survey_beside(
+            manifest,
+            &crate::app::plugins::profiled(ctx),
+            &profiles,
+            &containers,
+            &super::halted::load(ctx),
+            ctx.settings.supported(),
+        ),
+        &report.waiting,
     );
     report.condition = Some(condition(&read));
     report.services = read;

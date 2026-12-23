@@ -307,6 +307,12 @@ pub enum Wanted {
         /// That service.
         service: String,
     },
+    /// The service of its plugin it runs beside, which is held back itself: the one it is
+    /// declared `with`, or the first of those naming it in `joins`.
+    Beside {
+        /// That service.
+        service: String,
+    },
 }
 
 impl Wanted {
@@ -334,6 +340,7 @@ impl Wanted {
             } => format!("the setting {setting}"),
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
+            Self::Beside { service } => format!("{service}, which it runs beside"),
         }
     }
 }
