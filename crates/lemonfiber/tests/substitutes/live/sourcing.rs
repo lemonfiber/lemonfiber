@@ -64,6 +64,7 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
         category: asked.category,
         size: asked.size,
         carried: TORRENT.carried,
+        nzb: None,
     });
     let Some(core) = started(
         root,

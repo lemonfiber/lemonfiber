@@ -100,6 +100,9 @@ jobs:
           - quality-sync
           - status-watch
           - request-intake
+          - subtitles-fetch
+          - books-curate
+          - music-curate
           - curator-radarr
           - curator-lidarr
           - curator-bindery

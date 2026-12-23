@@ -11,4 +11,4 @@ jobs:
     permissions:
       contents: read
       issues: write
-    uses: lemonfiber/spec/.github/workflows/label-sync.yml@5631321ee08585c9e85a29daf708f5861658f640 # v1.0.217
+    uses: lemonfiber/spec/.github/workflows/label-sync.yml@80dc8ad5222669598eca5b5402850875859f5833 # v1.0.218

@@ -173,7 +173,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Mint a token that can commit here
         id: token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.RELEASE_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_KEY }}
@@ -206,7 +206,7 @@ jobs:
 
   pull-request:
     needs: committed
-    uses: lemonfiber/spec/.github/workflows/rolling-pull-request.yml@5631321ee08585c9e85a29daf708f5861658f640 # v1.0.217
+    uses: lemonfiber/spec/.github/workflows/rolling-pull-request.yml@80dc8ad5222669598eca5b5402850875859f5833 # v1.0.218
     with:
       branch: release/record
       head: ${{ needs.committed.outputs.head }}

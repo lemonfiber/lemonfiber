@@ -391,7 +391,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let Some(core) = started(root, asked.forms, TORRENT.protocol, substitutions) else {
         return;
     };
-    carried(&core, asked, &TORRENT, substitutions);
+    carried(root, &core, asked, &TORRENT, substitutions);
 
     let guard = guard_of(&substitution);
     let client = torrent_client();
