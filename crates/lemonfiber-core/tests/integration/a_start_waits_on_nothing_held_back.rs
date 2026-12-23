@@ -12,8 +12,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{started, Containers, Ctx};
+use lemonfiber_core::app::{dispatch, started, Command, Containers, Ctx};
 use lemonfiber_core::config::{Protocols, Settings};
+use lemonfiber_core::error::codes::stack::SERVICE_WAITING;
 use lemonfiber_core::model::Wanted;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::Narrator;
@@ -125,4 +126,28 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
         report.services
     );
     assert_eq!(heard.said(), Vec::<String>::new(), "nothing was waited on");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_naming_a_service_held_back_is_refused_naming_what_it_waits_for() {
+    let ctx = ctx(&[]);
+
+    let refused = dispatch(
+        Command::Start {
+            forms: vec![FORM.to_owned()],
+            services: vec!["qbittorrent".to_owned()],
+        },
+        &ctx,
+    )
+    .await
+    .err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(SERVICE_WAITING)
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail).as_deref(),
+        Some("qbittorrent waits for gluetun, which it runs through")
+    );
 }

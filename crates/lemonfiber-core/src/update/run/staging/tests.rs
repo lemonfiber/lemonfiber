@@ -1,11 +1,5 @@
-use std::sync::Arc;
-
-use lemonfiber_fixtures::support::Recording;
-
-use super::{fetched, held_apart};
+use super::held_apart;
 use crate::migration::version::Jump;
-use crate::ports::process::{Output, Runner};
-use crate::test_support::a_context;
 use crate::update::Change;
 
 /// A change moving `service` a minor step.
@@ -37,17 +31,4 @@ fn every_change_held_leaves_no_step_and_never_an_empty_list_to_name() {
     let (held, taken) = held_apart(vec![change("gluetun")], |_| true);
     assert_eq!(held, vec!["gluetun".to_owned()]);
     assert!(taken.is_empty());
-}
-
-#[tokio::test]
-async fn a_fetch_over_no_step_runs_nothing_rather_than_pulling_the_whole_stack() {
-    let runner = Arc::new(Recording::answering(Ok(Output {
-        status: Some(0),
-        stdout: String::new(),
-        stderr: String::new(),
-    })));
-    let mut ctx = a_context().build();
-    ctx.seams.runner = Arc::clone(&runner) as Arc<dyn Runner>;
-    fetched(&ctx, &[]).await;
-    assert_eq!(runner.seen(), Vec::<Vec<String>>::new());
 }

@@ -223,4 +223,5 @@ fn recording(machine: &Arc<Machine>, archive: &Arc<Kept>, name: &str) -> (Ctx, P
 mod capturing;
 mod checking;
 mod finishing;
+mod holding;
 mod restarting;

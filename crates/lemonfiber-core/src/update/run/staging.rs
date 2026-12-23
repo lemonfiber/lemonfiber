@@ -281,16 +281,13 @@ async fn moved(
 /// Best effort, and nothing is reported from it: a fetch that did not land leaves the
 /// start that follows to fetch for itself, which reports what it could not fetch the
 /// way it always has. A machine where fetching is switched off fetches nothing here,
-/// and its starts are told never to.
+/// and its starts are told never to. `taking` holds a step: an update left with none
+/// returns before it fetches.
 async fn fetched(ctx: &Ctx, taking: &[Step]) {
-    let services: Vec<String> = taking
+    let services = taking
         .iter()
         .map(|step| step.change.service.clone())
         .collect();
-    // A pull naming nothing pulls the whole stack.
-    if services.is_empty() {
-        return;
-    }
     if let Ok(invocation) = engine::invocation(ctx, &[], &Action::Pull(services)).await {
         let _ = ctx.seams.runner.run(&invocation.command).await;
     }
