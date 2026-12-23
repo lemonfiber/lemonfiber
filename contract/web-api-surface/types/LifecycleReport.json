@@ -168,6 +168,12 @@
       ],
       "required": false
     },
+    "waiting": {
+      "type": [
+        "array[ref:Waiting]"
+      ],
+      "required": false
+    },
     "watched": {
       "type": [
         "null|string"

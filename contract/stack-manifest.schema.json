@@ -673,6 +673,11 @@
           ],
           "default": null
         },
+        "with": {
+          "description": "The other service of its plugin it runs only beside: started, stopped and held\nback with it.",
+          "type": ["string", "null"],
+          "default": null
+        },
         "without_it": {"description": "The consequence of not running it.", "type": "string"}
       },
       "additionalProperties": false,

@@ -10215,6 +10215,13 @@
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run starts, and held to nothing lemonfiber vets."
           },
+          "waiting": {
+            "description": "Each service a start holds back until the operator gives what it needs to start, and\neach held back with one, with everything it waits for and never a value: neither\nstarted nor waited on, and not among the services. Empty for every other action.",
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "type": "array"
+          },
           "watched": {
             "description": "What holding the outside watcher to the stack's monitors came to, where it was\nmore than held already: given them, or why not. Absent where it already held them\nor nothing fills `status.watch`.",
             "type": [
@@ -21616,6 +21623,13 @@
               }
             ],
             "description": "Who it runs as, where declared."
+          },
+          "with": {
+            "description": "The other service of its plugin it runs only beside.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -28319,6 +28333,24 @@
             "properties": {
               "kind": {
                 "const": "service",
+                "type": "string"
+              },
+              "service": {
+                "description": "That service.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The service of its plugin it runs beside, which is held back itself: the one it is\ndeclared `with`, or the first of those naming it in `joins`.",
+            "properties": {
+              "kind": {
+                "const": "beside",
                 "type": "string"
               },
               "service": {

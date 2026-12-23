@@ -72,6 +72,24 @@
         "kind",
         "service"
       ]
+    },
+    {
+      "description": "The service of its plugin it runs beside, which is held back itself: the one it is\ndeclared `with`, or the first of those naming it in `joins`.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "beside"
+        },
+        "service": {
+          "description": "That service.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "service"
+      ]
     }
   ]
 }

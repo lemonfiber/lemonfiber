@@ -208,6 +208,13 @@
         }
       ]
     },
+    "waiting": {
+      "description": "Each service a start holds back until the operator gives what it needs to start, and\neach held back with one, with everything it waits for and never a value: neither\nstarted nor waited on, and not among the services. Empty for every other action.",
+      "type": "array",
+      "items": {
+        "$ref": "Waiting.json"
+      }
+    },
     "watched": {
       "description": "What holding the outside watcher to the stack's monitors came to, where it was\nmore than held already: given them, or why not. Absent where it already held them\nor nothing fills `status.watch`.",
       "type": [

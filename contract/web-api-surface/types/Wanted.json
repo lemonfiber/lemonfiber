@@ -14,6 +14,7 @@
     },
     "kind": {
       "type": [
+        "const:\"beside\"",
         "const:\"secret\"",
         "const:\"service\"",
         "const:\"setting\""
@@ -40,6 +41,7 @@
     }
   },
   "variants": [
+    "\"beside\"",
     "\"secret\"",
     "\"service\"",
     "\"setting\""

@@ -125,6 +125,12 @@
         "anyOf(null,ref:ServiceUserModeWritten)"
       ],
       "required": false
+    },
+    "with": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []
