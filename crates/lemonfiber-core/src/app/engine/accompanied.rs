@@ -1,14 +1,20 @@
 //! A start, a stop or a restart naming services, carrying each service of `installed`
 //! declared `with` one it names, and a start naming services carrying each service one it
-//! names is declared `with`: such a service runs only beside the one it names.
+//! names is declared `with`: such a service runs only beside the one it names. A start or a
+//! restart carries none the stack holds back.
 
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
 /// `action`, where it names services, naming too every service of `installed` declared
 /// `with` one of them, and, where it starts them, every service one of them is declared
-/// `with`, each followed as far as it leads; `action` itself otherwise.
-pub(super) fn carried(action: &Action, installed: &[Installed]) -> Action {
+/// `with`, each followed as far as it leads; `action` itself otherwise. A start or a restart
+/// adds no service `held` holds back, nor follows one; a stop adds each, held or not.
+pub(super) fn carried(
+    action: &Action,
+    installed: &[Installed],
+    held: &dyn Fn(&str) -> bool,
+) -> Action {
     let besides: Vec<(&str, &str)> = installed
         .iter()
         .flat_map(|one| &one.services)
@@ -20,40 +26,51 @@ pub(super) fn carried(action: &Action, installed: &[Installed]) -> Action {
                 .map(|with| (placed.service.as_str(), with))
         })
         .collect();
+    let besides = Besides(&besides);
     match action {
-        Action::Start(named) if !named.is_empty() => Action::Start(closed(named, &besides, true)),
-        Action::Stop(named) if !named.is_empty() => Action::Stop(closed(named, &besides, false)),
+        Action::Start(named) if !named.is_empty() => {
+            Action::Start(besides.closed(named, true, held))
+        }
+        Action::Stop(named) if !named.is_empty() => {
+            Action::Stop(besides.closed(named, false, &|_| false))
+        }
         Action::Restart(named) if !named.is_empty() => {
-            Action::Restart(closed(named, &besides, false))
+            Action::Restart(besides.closed(named, false, held))
         }
         other => other.clone(),
     }
 }
 
-/// `named`, then each service `besides` declares `with` one already there, and, where
-/// `starting`, each one already there is declared `with`, until none is left to add.
-fn closed(named: &[String], besides: &[(&str, &str)], starting: bool) -> Vec<String> {
-    let mut all = named.to_vec();
-    let mut at = 0;
-    while at < all.len() {
-        let one = all[at].clone();
-        let following = besides.iter().filter_map(|(service, with)| {
-            if *with == one {
-                Some(*service)
-            } else if starting && *service == one {
-                Some(*with)
-            } else {
-                None
+/// Each service declared `with` another, and that other.
+struct Besides<'a>(&'a [(&'a str, &'a str)]);
+
+impl Besides<'_> {
+    /// `named`, then each service declared `with` one already there, and, where `starting`,
+    /// each one already there is declared `with`, leaving out each `held` holds back, until
+    /// none is left to add.
+    fn closed(&self, named: &[String], starting: bool, held: &dyn Fn(&str) -> bool) -> Vec<String> {
+        let mut all = named.to_vec();
+        let mut at = 0;
+        while at < all.len() {
+            let one = all[at].clone();
+            let following = self.0.iter().filter_map(|(service, with)| {
+                if *with == one {
+                    Some(*service)
+                } else if starting && *service == one {
+                    Some(*with)
+                } else {
+                    None
+                }
+            });
+            for next in following {
+                if !held(next) && !all.iter().any(|there| there == next) {
+                    all.push(next.to_owned());
+                }
             }
-        });
-        for next in following {
-            if !all.iter().any(|held| held == next) {
-                all.push(next.to_owned());
-            }
+            at += 1;
         }
-        at += 1;
+        all
     }
-    all
 }
 
 #[cfg(test)]

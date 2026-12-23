@@ -154,6 +154,9 @@ pub struct Project {
     /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
     /// of it and did not hold, and each placed inside one: started by no start that names it.
     pub owing: Vec<String>,
+    /// Each service held back under [`WAITING`]: each waiting for a value only the operator
+    /// gives, each of [`Self::owing`], and each held back with one of those.
+    pub waiting: Vec<String>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -257,6 +260,7 @@ pub fn generated(
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
+        waiting,
     }
 }
 

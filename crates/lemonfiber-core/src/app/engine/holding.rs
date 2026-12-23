@@ -70,17 +70,26 @@ pub(crate) fn wanting(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Ve
     crate::settings::run::waiting(ctx, manifest, &installed)
 }
 
+/// Whether `project` holds `service` back: no fence or no egress can be written for it, or
+/// it waits under [`crate::project::WAITING`] for a value, for a proof owed it, or with one
+/// that does.
+pub(super) fn held(project: &Project, service: &str) -> bool {
+    project.unfenced.iter().any(|(one, _)| one == service)
+        || project.unegressed.iter().any(|(one, _)| one == service)
+        || project.owing.iter().any(|one| one == service)
+        || project.waiting.iter().any(|one| one == service)
+}
+
 /// `action` with each service `project` holds back left out of the services a start names,
 /// or `action` itself where it names nothing else, since a start naming none is the whole plan.
 pub(super) fn leaving_held(action: &Action, project: &Project) -> Action {
-    let held = |service: &String| {
-        project.unfenced.iter().any(|(one, _)| one == service)
-            || project.unegressed.iter().any(|(one, _)| one == service)
-            || project.owing.contains(service)
-    };
     match action {
         Action::Start(services) => {
-            let kept: Vec<String> = services.iter().filter(|one| !held(one)).cloned().collect();
+            let kept: Vec<String> = services
+                .iter()
+                .filter(|one| !held(project, one))
+                .cloned()
+                .collect();
             if kept.is_empty() {
                 action.clone()
             } else {

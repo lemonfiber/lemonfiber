@@ -135,7 +135,9 @@ pub(super) async fn compose(
     let installed = super::super::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
-    let accompanied = super::accompanied::carried(action, &installed);
+    let accompanied = super::accompanied::carried(action, &installed, &|service| {
+        super::holding::held(&project, service)
+    });
     let left = leaving_held.then(|| super::holding::leaving_held(&accompanied, &project));
     let carried = super::egressed::carried(left.as_ref().unwrap_or(&accompanied), &project);
     let action = &carried;
