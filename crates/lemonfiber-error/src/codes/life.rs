@@ -199,4 +199,19 @@ codes! {
             again.",
         household: fault,
     }
+    /// Raised when a start finds a directory of the stack's own on the way to a service's
+    /// mount source that is another user's.
+    MOUNT_UNOWNED = "LIFE-17" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A directory of the stack's configuration or mount tree, on the way to a \
+            directory the stack mounts into a service, belongs to another user, often the one \
+            the container engine runs as, which made it where lemonfiber had not. lemonfiber \
+            could make nothing beside it, so nothing was started; the message names the \
+            service and the directory.",
+        remedy: "Hand the directory named back to the user lemonfiber runs as, then start \
+            again.",
+        household: fault,
+    }
 }

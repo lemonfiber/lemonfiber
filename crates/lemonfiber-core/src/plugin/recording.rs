@@ -16,6 +16,7 @@ mod asked;
 mod discovering;
 mod fenced;
 mod fronted;
+mod issued;
 mod joined;
 mod left;
 mod minted;

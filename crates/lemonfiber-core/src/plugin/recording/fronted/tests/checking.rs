@@ -14,7 +14,12 @@ use crate::ports::http::Http;
 const BUILT: &str = "plugin-jellyfin:pull-request";
 const STRAY: &str = "conformance/subtitles.fetch@1/retired-case.json";
 
-async fn checked(at: &Path, serving: &Serves, http: &Arc<Fake>, adapter: Option<&str>) -> Recorded {
+pub(super) async fn checked(
+    at: &Path,
+    serving: &Serves,
+    http: &Arc<Fake>,
+    adapter: Option<&str>,
+) -> Recorded {
     let program = Proving::fencing();
     let shared = || -> Arc<dyn Http> { Arc::clone(http) as Arc<dyn Http> };
     let taking = Retaking {

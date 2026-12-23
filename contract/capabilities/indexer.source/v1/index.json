@@ -11,7 +11,7 @@
     },
     {
       "path": "indexer.source/v1/operations/torznab.json",
-      "sha256": "08c50ba2f27de95ff2512ba86cc0bb318eba1c84b48a30d5ea638ab56677f968"
+      "sha256": "fb73ca45de432736dba5c4e83762b97f0366e3d1c85fc5133d3b727aedcf0e2e"
     },
     {
       "path": "indexer.source/v1/holds.json",

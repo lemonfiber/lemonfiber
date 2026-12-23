@@ -107,7 +107,7 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
         action,
         Action::Up | Action::Start(_) | Action::Restart(_) | Action::Once(_)
     ) {
-        super::project::unlinked(ctx)?;
+        super::project::unlinked(ctx, addressed)?;
     }
     halted::before(ctx, action, addressed);
     Ok(())

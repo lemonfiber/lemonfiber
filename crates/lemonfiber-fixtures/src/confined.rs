@@ -4,13 +4,17 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use lemonfiber_ports::filesystem::{Beneath, Confined, Fault, Lying, Readable};
+use lemonfiber_ports::filesystem::{Beneath, Confined};
+
+use crate::over::{Answers, Over};
 
 /// A disk holding one key for each of its services, at the same file under each
-/// service's directory wherever that is, and reading every other file as `inner` does:
-/// for a stack whose directory a test cannot write.
-pub struct Keyed {
-    inner: Arc<dyn Confined>,
+/// service's directory wherever that is, and reading every other file as the disk beneath
+/// does: for a stack whose directory a test cannot write.
+pub type Keyed = Over<Keys>;
+
+/// The key a [`Keyed`] disk holds, where it holds it, and for how many reads.
+pub struct Keys {
     held: Vec<PathBuf>,
     key: String,
     reads: Option<AtomicUsize>,
@@ -25,15 +29,17 @@ impl Keyed {
         file: &str,
         key: &str,
     ) -> Arc<Self> {
-        Arc::new(Self {
+        Self::new(
             inner,
-            held: services
-                .iter()
-                .map(|service| Path::new(service).join(file))
-                .collect(),
-            key: key.to_owned(),
-            reads: None,
-        })
+            Keys {
+                held: services
+                    .iter()
+                    .map(|service| Path::new(service).join(file))
+                    .collect(),
+                key: key.to_owned(),
+                reads: None,
+            },
+        )
     }
 
     /// `inner`, holding `key` at `file` under the directory of `service` for only `reads`
@@ -46,14 +52,18 @@ impl Keyed {
         key: &str,
         reads: usize,
     ) -> Arc<Self> {
-        Arc::new(Self {
+        Self::new(
             inner,
-            held: vec![Path::new(service).join(file)],
-            key: key.to_owned(),
-            reads: Some(AtomicUsize::new(reads)),
-        })
+            Keys {
+                held: vec![Path::new(service).join(file)],
+                key: key.to_owned(),
+                reads: Some(AtomicUsize::new(reads)),
+            },
+        )
     }
+}
 
+impl Keys {
     /// Whether one more read of a key is left.
     fn read_left(&self) -> bool {
         self.reads.as_ref().is_none_or(|reads| {
@@ -66,58 +76,15 @@ impl Keyed {
     }
 }
 
-impl Confined for Keyed {
-    fn read(&self, path: &Path, within: &Path) -> Beneath {
-        if self.held.iter().any(|held| path.ends_with(held)) {
-            if !self.read_left() {
-                return Beneath::Absent;
-            }
-            return Beneath::Read(self.key.clone());
+impl Answers for Keys {
+    fn read(&self, path: &Path) -> Option<Beneath> {
+        if !self.held.iter().any(|held| path.ends_with(held)) {
+            return None;
         }
-        self.inner.read(path, within)
-    }
-
-    fn overwrite(&self, path: &Path, within: &Path, contents: &[u8]) -> Result<(), Fault> {
-        self.inner.overwrite(path, within, contents)
-    }
-
-    fn written(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.written(path, within, contents, readable)
-    }
-
-    fn lies(&self, path: &Path, within: &Path) -> Lying {
-        self.inner.lies(path, within)
-    }
-
-    fn moved(&self, from: &Path, to: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.moved(from, to, within)
-    }
-
-    fn made(&self, path: &Path, within: &Path, readable: Readable) -> Result<(), Fault> {
-        self.inner.made(path, within, readable)
-    }
-
-    fn replaced(
-        &self,
-        path: &Path,
-        within: &Path,
-        contents: &[u8],
-        readable: Readable,
-    ) -> Result<(), Fault> {
-        self.inner.replaced(path, within, contents, readable)
-    }
-
-    fn bytes(&self, path: &Path, within: &Path) -> Result<Option<Vec<u8>>, Fault> {
-        self.inner.bytes(path, within)
-    }
-
-    fn removed(&self, path: &Path, within: &Path) -> Result<(), Fault> {
-        self.inner.removed(path, within)
+        Some(if self.read_left() {
+            Beneath::Read(self.key.clone())
+        } else {
+            Beneath::Absent
+        })
     }
 }

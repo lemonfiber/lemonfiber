@@ -17,6 +17,7 @@ mod profiled;
 mod rendering;
 mod retiring;
 mod secrets;
+mod sourcing;
 mod sweeping;
 
 use std::collections::BTreeSet;

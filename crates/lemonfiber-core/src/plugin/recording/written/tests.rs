@@ -161,7 +161,7 @@ fn household_held_to(status: u16, held: &Value, taken: Value) -> Took {
         Some(&written),
         &answered_with(status, taken),
         false,
-        Varying::answered(&household),
+        Varying::answered(&household, &[]),
     )
 }
 

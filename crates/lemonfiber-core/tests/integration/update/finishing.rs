@@ -134,8 +134,8 @@ async fn a_run_asked_to_wait_lets_what_is_coming_down_finish_first() {
     assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
 }
 
-/// Every further mount source of the stack's services beneath its project, as a machine
-/// that has started its stack before holds them.
+/// Every configuration directory and further mount source of the stack's services beneath
+/// its project, as a machine that has started its stack before holds them.
 fn mounted(context: &Ctx) {
     let Source::External(project) = context.stack else {
         return;
@@ -146,6 +146,7 @@ fn mounted(context: &Ctx) {
         .map(|manifest| manifest.services)
         .unwrap_or_default()
     {
+        assert!(std::fs::create_dir_all(project.join("config").join(&service.id)).is_ok());
         for mount in &service.mount {
             let at = project.join("mounts").join(&service.id).join(&mount.from);
             assert!(std::fs::create_dir_all(at).is_ok());

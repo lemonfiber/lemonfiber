@@ -80,6 +80,33 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each of `addressed` and every service of the document `text` the engine starts with one
+/// of them: each it depends on, and the one whose network it runs inside, and theirs in
+/// turn.
+pub(crate) fn started_with(text: &str, addressed: &[String]) -> BTreeSet<String> {
+    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let services = document.get("services");
+    let mut started: BTreeSet<String> = BTreeSet::new();
+    let mut next: Vec<String> = addressed.to_vec();
+    while let Some(service) = next.pop() {
+        if !started.insert(service.clone()) {
+            continue;
+        }
+        let Some(entry) = services.and_then(|all| all.get(service.as_str())) else {
+            continue;
+        };
+        next.extend(entry.get("depends_on").map(keys).unwrap_or_default());
+        next.extend(
+            entry
+                .get("network_mode")
+                .and_then(serde_norway::Value::as_str)
+                .and_then(|mode| mode.strip_prefix(INSIDE))
+                .map(str::to_owned),
+        );
+    }
+    started
+}
+
 /// The options every NFS library volume is mounted with, after the server's address:
 /// version 4, read and write, and blocking until a dropped server returns rather than
 /// handing a service a short read it would record as a corrupt import.

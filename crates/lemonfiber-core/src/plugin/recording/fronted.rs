@@ -17,6 +17,7 @@ use serde_json::Value;
 
 use super::asked::{answered, kept, Item, Service};
 use super::fenced::Fences;
+use super::issued::{issued, redacted};
 use super::scrubbed::Scrub;
 use super::served::{LOG_LINES, WAITING};
 use super::{Failed, Recorder};
@@ -68,6 +69,9 @@ pub(super) struct Case {
     pub(super) answer: Answer,
     /// The schema of what the case's operation answers.
     pub(super) answered: Value,
+    /// Each place its operation's contract names the answer holding a credential the
+    /// upstream issues.
+    pub(super) issued: &'static [&'static str],
     /// The host outside the stack it reaches, where it is left as recorded.
     pub(super) left: Option<String>,
 }
@@ -361,7 +365,8 @@ impl Asking<'_> {
     /// One case and what the adapter answered it: what the first run heard where it asked
     /// the case under the key already, and the case asked with its placeholders filled
     /// otherwise. Every credential the contract says the answer holds is kept among what
-    /// the run made, so it is scrubbed.
+    /// the run made, so it is scrubbed, and written as `<redacted>` at its place where it
+    /// is a string that is not empty.
     async fn case(
         &self,
         reached: &Reached,
@@ -379,6 +384,10 @@ impl Asking<'_> {
         };
         let answer: Value = serde_json::from_str(&response.body).unwrap_or(Value::Null);
         filling.made.extend(issued(case.operation.secret, &answer));
+        let mut written = kept(&response);
+        written.json = written
+            .json
+            .map(|json| redacted(case.operation.secret, json));
         filling
             .answers
             .insert(format!("{spoken}/{}", case.case), answer);
@@ -391,8 +400,9 @@ impl Asking<'_> {
                 accept: Some(JSON.to_owned()),
                 headers: std::collections::BTreeMap::new(),
             },
-            answer: kept(&response),
+            answer: written,
             answered: case.operation.answered.as_value().clone(),
+            issued: case.operation.secret,
             left: None,
         })
     }
@@ -479,15 +489,6 @@ impl Asking<'_> {
         }
         Ok((upstream, cases))
     }
-}
-
-/// The string at each of `secret`'s pointers in `answer`, where it holds one.
-fn issued(secret: &[&str], answer: &Value) -> Vec<String> {
-    secret
-        .iter()
-        .filter_map(|pointer| answer.pointer(pointer).and_then(Value::as_str))
-        .map(str::to_owned)
-        .collect()
 }
 
 #[cfg(test)]

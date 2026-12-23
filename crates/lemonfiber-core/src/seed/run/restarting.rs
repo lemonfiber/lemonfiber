@@ -131,7 +131,7 @@ pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
         })
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
-    crate::app::project::unlinked(ctx).map_err(|refused| refused.summary)?;
+    crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
     journalled(
         ctx,
         id,
