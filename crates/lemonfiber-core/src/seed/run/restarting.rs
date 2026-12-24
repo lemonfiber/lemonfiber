@@ -5,6 +5,7 @@
 use lemonfiber_contract::Contracted;
 
 use super::Ctx;
+use crate::app::engine::Chooser;
 use crate::journal::{Change, Kind};
 use crate::ports::service::{Applied, Failure};
 use crate::seed::State;
@@ -61,7 +62,7 @@ impl Restarting {
     pub(super) async fn taken_up(&self, ctx: &Ctx, applied: Result<Applied, Failure>) -> State {
         match applied {
             Ok(Applied::Now) => State::Wired,
-            Ok(Applied::OnRestart) => match self.restarted(ctx).await {
+            Ok(Applied::OnRestart) => match self.restarted(ctx, Chooser::Naming).await {
                 Ok(()) => State::Restarted {
                     service: self.started_again(),
                 },
@@ -77,12 +78,13 @@ impl Restarting {
         }
     }
 
-    /// The upstream and its rehearsal sibling started again, each journalled first, and its
-    /// adapter waited on until it says the upstream answers.
-    pub(super) async fn restarted(&self, ctx: &Ctx) -> Result<(), String> {
-        restart(ctx, &self.upstream).await?;
+    /// The upstream and its rehearsal sibling started again where the one gate passes them
+    /// as `chooser` chose them, each journalled first, and its adapter waited on until it
+    /// says the upstream answers.
+    pub(super) async fn restarted(&self, ctx: &Ctx, chooser: Chooser) -> Result<(), String> {
+        restart_as(ctx, &self.upstream, chooser).await?;
         if let Some(rehearsal) = &self.rehearsal {
-            restart(ctx, rehearsal).await?;
+            restart_as(ctx, rehearsal, chooser).await?;
         }
         answering(&self.adapter).await;
         Ok(())
@@ -120,8 +122,14 @@ pub(super) fn journalled(ctx: &Ctx, target: &str, kind: Kind, what: &str) -> Res
 }
 
 /// Start the service `id` of the stack written to disk again, journalled first, where the
-/// one gate passes it.
+/// one gate passes a restart a seed names.
 pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
+    restart_as(ctx, id, Chooser::Naming).await
+}
+
+/// Start the service `id` of the stack written to disk again, journalled first, where the
+/// one gate passes it as `chooser` chose it.
+async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String> {
     let (profile, stack) = ctx
         .stack
         .checked_manifest(ctx.today())
@@ -133,8 +141,7 @@ pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
     crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
-    let naming = crate::app::engine::Chooser::Naming;
-    crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, naming)
+    crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, chooser)
         .map_err(|refused| refused.summary)?;
     journalled(
         ctx,

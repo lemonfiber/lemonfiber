@@ -15,6 +15,13 @@ pub(crate) trait Restarts: Sync {
     ///
     /// The [`Failure`] naming the upstream, where it could not be started again.
     async fn restarted(&self) -> Result<(), Failure>;
+
+    /// The upstream, left open once it started again, stopped again with each service
+    /// started with it, and why, where a part left so is stopped; nothing where it is
+    /// reported and left running.
+    async fn stopped_again(&self) -> Option<Failure> {
+        None
+    }
 }
 
 /// A part as a claim reaches it: over `owner.claim`, and its upstream started again where
@@ -27,8 +34,9 @@ pub(crate) struct Reaching<'a> {
     pub(crate) restarts: &'a dyn Restarts,
 }
 
-/// The upstream a seed's adapter fronts, started again as a seed starts any service again:
-/// journalled first.
+/// The upstream a seed's adapter fronts, started again as a seed starts any service again,
+/// journalled first, where the one gate passes it as a claim's restart, which comes before
+/// any proof owed it is asked; and stopped again where it is still open.
 pub(crate) struct Restarted<'c> {
     /// The run it is started again in.
     pub(crate) ctx: &'c Ctx,
@@ -40,11 +48,19 @@ pub(crate) struct Restarted<'c> {
 impl Restarts for Restarted<'_> {
     async fn restarted(&self) -> Result<(), Failure> {
         self.restarting
-            .restarted(self.ctx)
+            .restarted(self.ctx, crate::app::engine::Chooser::Proving)
             .await
             .map_err(|detail| Failure::Refused {
                 service: self.restarting.upstream().to_owned(),
                 detail,
             })
+    }
+
+    async fn stopped_again(&self) -> Option<Failure> {
+        let upstream = self.restarting.upstream();
+        Some(Failure::Refused {
+            service: upstream.to_owned(),
+            detail: crate::app::engine::first::stopped_open(self.ctx, upstream).await,
+        })
     }
 }

@@ -127,7 +127,8 @@ async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<
 /// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
 /// takes the claim only once its upstream restarts, once that has started again, and
 /// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again.
+/// once it answers again. A part still open once its upstream started again is stopped
+/// again, where what restarted it stops one so, and refused saying so.
 ///
 /// # Errors
 ///
@@ -137,7 +138,14 @@ pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
         Ok(Claim::Held(owner)) => settled(reaching.part, Ok(owner)).await,
         Ok(Claim::Restarting(_)) => {
             reaching.restarts.restarted().await?;
-            held(reaching.part).await
+            match held(reaching.part).await {
+                Ok(Owner::Open) => reaching
+                    .restarts
+                    .stopped_again()
+                    .await
+                    .map_or(Ok(Owner::Open), Err),
+                other => other,
+            }
         }
         Err(Failure::Unavailable { .. }) => settled(reaching.part, Ok(Owner::Settling)).await,
         Err(refused) => Err(refused),
