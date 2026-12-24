@@ -1,6 +1,8 @@
 //! Claiming the parts in front of the services a first start started, as a seed claims
 //! them.
 
+use futures_util::future::OptionFuture;
+
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
 use crate::ports::service::Owner;
@@ -50,10 +52,10 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
     for claimable in claimables(&fillers)
         .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
     {
-        if let Some(adapter) = asked(ctx, claimable.speaker).await {
-            if matches!(super::held(&adapter).await, Ok(Owner::Ours | Owner::Theirs)) {
-                held.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
-            }
+        let adapter = asked(ctx, claimable.speaker).await;
+        let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(one))).await;
+        if matches!(owner, Some(Ok(Owner::Ours | Owner::Theirs))) {
+            held.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
         }
     }
     Ok(held)

@@ -80,10 +80,10 @@ fn units(ctx: &Ctx, manifest: &Manifest, started: &[String]) -> Vec<Vec<String>>
         let speaker = fillers
             .services()
             .find(|filler| &filler.id == service)
-            .map_or_else(
-                || service.clone(),
-                |filler| fillers.fronting(filler).unwrap_or(filler).id.clone(),
-            );
+            .map_or(service, |filler| {
+                &fillers.fronting(filler).unwrap_or(filler).id
+            })
+            .clone();
         units.entry(speaker).or_default().push(service.clone());
     }
     units.into_values().collect()
