@@ -395,7 +395,7 @@ async fn a_claim_that_leaves_the_part_open_or_goes_unanswered_records_nothing() 
         );
         if name == "open" {
             assert!(
-                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("lemonfiber does not hold it")),
+                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("neither lemonfiber nor somebody else holds")),
                 "{wirings:?}"
             );
         }

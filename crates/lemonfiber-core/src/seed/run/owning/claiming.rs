@@ -27,9 +27,9 @@ async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<
 /// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
 /// takes the claim only once its upstream restarts, once that has started again, and
 /// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again. A part not then held by lemonfiber or by somebody else is
-/// stopped again, where what restarted it stops one so, and refused saying so, as is one
-/// whose claim was refused that its adapter does not then say is held.
+/// once it answers again; where it was refused, who its adapter then says holds it. A
+/// part not then held by lemonfiber or by somebody else is stopped again, where what
+/// restarted it stops one so, and refused saying so.
 ///
 /// # Errors
 ///
@@ -58,7 +58,7 @@ pub(super) async fn claimed_answering(reaching: Reaching<'_>) -> (bool, Result<O
             (false, closed(reaching, owner).await)
         }
         Err(refused) => match held(reaching.part).await {
-            Ok(Owner::Ours | Owner::Theirs) => (false, Err(refused)),
+            Ok(owner @ (Owner::Ours | Owner::Theirs)) => (false, Ok(owner)),
             _ => (false, closed(reaching, Err(refused)).await),
         },
     }
@@ -66,18 +66,46 @@ pub(super) async fn claimed_answering(reaching: Reaching<'_>) -> (bool, Result<O
 
 /// `owner`, where lemonfiber or somebody else holds the part; otherwise the part stopped
 /// again and refused, where what restarted it stops one so.
-async fn closed(reaching: Reaching<'_>, owner: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    let why = match &owner {
-        Ok(Owner::Ours | Owner::Theirs) => return owner,
-        Ok(Owner::Open) => "it answers that anybody may still take it".to_owned(),
-        Ok(Owner::Settling) => "it was still taking up its claim".to_owned(),
-        Err(failure) => failure.to_string(),
+pub(super) async fn closed(
+    reaching: Reaching<'_>,
+    owner: Result<Owner, Failure>,
+) -> Result<Owner, Failure> {
+    let Some(why) = unheld(&owner) else {
+        return owner;
     };
     reaching
         .restarts
         .stopped_again(&why)
         .await
         .map_or(owner, Err)
+}
+
+/// `kept`, how the part `part` stands, where nothing says it is held by nobody lemonfiber
+/// trusts; otherwise, where `stops`, the part stopped again with each service started with
+/// it, as `why` says, and the stop said.
+pub(super) async fn closed_unclaimed(
+    ctx: &crate::app::Ctx,
+    (part, stops): (&str, bool),
+    why: Option<String>,
+    kept: crate::seed::State,
+) -> crate::seed::State {
+    let Some(why) = why else {
+        return kept;
+    };
+    super::restarts::shut(ctx, (part, stops), &why)
+        .await
+        .map_or(kept, |stopped| crate::seed::unreached(&stopped))
+}
+
+/// Why nobody `owner` says lemonfiber trusts holds the part; nothing where lemonfiber or
+/// somebody else does.
+pub(super) fn unheld(owner: &Result<Owner, Failure>) -> Option<String> {
+    match owner {
+        Ok(Owner::Ours | Owner::Theirs) => None,
+        Ok(Owner::Open) => Some("it answers that anybody may still take it".to_owned()),
+        Ok(Owner::Settling) => Some("it was still taking up its claim".to_owned()),
+        Err(failure) => Some(failure.to_string()),
+    }
 }
 
 /// Who holds `part` once it has settled, changing nothing.

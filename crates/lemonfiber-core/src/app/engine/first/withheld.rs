@@ -169,8 +169,11 @@ fn state(held: Option<&[String]>, state: State) -> State {
             credential: said(&credential),
             cure: said(&cure),
         },
+        State::Restarted { service, left } => State::Restarted {
+            service,
+            left: maybe(left),
+        },
         unworded @ (State::Wired
-        | State::Restarted { .. }
         | State::AlreadyWired
         | State::Drifted
         | State::Stale

@@ -35,10 +35,12 @@ pub(crate) struct Reaching<'a> {
     pub(crate) restarts: &'a dyn Restarts,
 }
 
-/// The upstream a seed's adapter fronts, started again as a seed starts any service again,
-/// journalled first, where the one gate passes it as a claim's restart, which comes before
-/// any proof owed it is asked; and stopped again where lemonfiber does not then hold it,
-/// unless a first start that stops what it could not claim itself is what claims it.
+/// The upstream a claim's adapter fronts, started again as a seed starts any service
+/// again, journalled first, where the one gate passes it: as a first start's restart,
+/// which comes before any proof owed it is asked, where a first start claims it, and as
+/// a service named otherwise; and stopped again where lemonfiber does not then hold it,
+/// unless a first start that stops what it could not claim itself is what claims it. A
+/// sibling the gate holds is left as it is, and said so.
 pub(crate) struct Restarted<'c> {
     /// The run it is started again in.
     pub(crate) ctx: &'c Ctx,
@@ -51,14 +53,7 @@ pub(crate) struct Restarted<'c> {
 #[async_trait]
 impl Restarts for Restarted<'_> {
     async fn restarted(&self) -> Result<(), Failure> {
-        self.restarting
-            .restarted(self.ctx, crate::app::engine::Chooser::Proving)
-            .await
-            .map(|_| ())
-            .map_err(|detail| Failure::Refused {
-                service: self.restarting.upstream().to_owned(),
-                detail,
-            })
+        restarted(self).await
     }
 
     async fn stopped_again(&self, why: &str) -> Option<Failure> {
@@ -66,16 +61,48 @@ impl Restarts for Restarted<'_> {
     }
 }
 
-/// `restarted`'s upstream stopped again with each service started with it, and refused as
-/// `why` says, where it stops a part lemonfiber does not then hold itself; nothing where
-/// what started it stops it.
+/// `restarted`'s upstream started again, passed as a first start's restart where it does
+/// not stop what it could not claim itself and as a service named otherwise, and each
+/// sibling it left as it is said.
+async fn restarted(restarted: &Restarted<'_>) -> Result<(), Failure> {
+    let chooser = if restarted.stops {
+        crate::app::engine::Chooser::Naming
+    } else {
+        crate::app::engine::Chooser::Proving
+    };
+    let left = restarted
+        .restarting
+        .restarted(restarted.ctx, chooser)
+        .await
+        .map_err(|detail| Failure::Refused {
+            service: restarted.restarting.upstream().to_owned(),
+            detail,
+        })?;
+    if let Some(left) = left {
+        restarted.ctx.narrator.say(&left).await;
+    }
+    Ok(())
+}
+
+/// `restarted`'s upstream stopped again as [`shut`] says.
 async fn stopped_again(restarted: &Restarted<'_>, why: &str) -> Option<Failure> {
-    if !restarted.stops {
+    shut(
+        restarted.ctx,
+        (restarted.restarting.upstream(), restarted.stops),
+        why,
+    )
+    .await
+}
+
+/// `part`, not held by lemonfiber or by somebody else as `why` says, stopped again with
+/// each service started with it, and refused saying so, where it `stops` a part left so
+/// and the run is not one that only says what it would do; nothing otherwise.
+pub(super) async fn shut(ctx: &Ctx, (part, stops): (&str, bool), why: &str) -> Option<Failure> {
+    if !stops || ctx.dry_run {
         return None;
     }
-    let upstream = restarted.restarting.upstream();
     Some(Failure::Refused {
-        service: upstream.to_owned(),
-        detail: crate::app::engine::first::stopped_open(restarted.ctx, upstream, why).await,
+        service: part.to_owned(),
+        detail: crate::app::engine::first::stopped_open(ctx, part, why).await,
     })
 }

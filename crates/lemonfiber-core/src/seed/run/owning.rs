@@ -8,7 +8,8 @@
 //! account issues instead, asked of the operator only when a claim finds the part open.
 //!
 //! A part found open again where lemonfiber recorded claiming it is claimed back by the
-//! next start of it; a seed says it as drift. A part somebody else holds is never taken.
+//! next start of it; a seed says it as drift and stops it again, as it stops every part it
+//! finds held by nobody it trusts. A part somebody else holds is never taken.
 
 mod claiming;
 mod coded;
@@ -28,10 +29,10 @@ use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
-use claiming::claimed_answering;
 pub(crate) use claiming::{claimed, held};
+use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
-use restarts::Restarted;
+pub(super) use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
 pub(crate) use starting::{claimed_at_start, held_among, unrecorded};
 
@@ -196,9 +197,22 @@ async fn one(
         .as_ref()
         .filter(|_| !ctx.dry_run)
         .map(|coded| coded.lapse(ctx));
+    let unreached = (id, !reclaiming);
     let wiring = match (lapsed, asked.as_ref()) {
-        (Some(Err(detail)), _) => Wiring::settled(connection(name), State::Failed { detail }),
-        (_, None) => Wiring::settled(connection(name), unasked(name)),
+        (Some(Err(detail)), asked) => {
+            let why = match asked {
+                Some(asked) => unheld(&held(asked).await),
+                None => Some(not_known(name)),
+            };
+            let failed = State::Failed { detail };
+            let state = closed_unclaimed(ctx, unreached, why, failed).await;
+            Wiring::settled(connection(name), state)
+        }
+        (_, None) => {
+            let why = Some(not_known(name));
+            let state = closed_unclaimed(ctx, unreached, why, unasked(name)).await;
+            Wiring::settled(connection(name), state)
+        }
         (_, Some(asked)) => {
             let restarted = Restarted {
                 ctx,
@@ -284,17 +298,22 @@ async fn owning(
         };
         return match held(reaching.part).await {
             Ok(Owner::Open) => claimed_with(ctx, claimable, reaching, coded).await,
-            other => Wiring::settled(connection(name), answered(claimable, other)),
+            other => Wiring::settled(
+                connection(name),
+                answered(claimable, closed(reaching, other).await),
+            ),
         };
     }
     let state = match held(reaching.part).await {
         Ok(Owner::Ours) => State::AlreadyWired,
-        Ok(Owner::Open) if recorded => return drifted(name),
+        Ok(Owner::Open) if recorded => {
+            return drifted(name, closed(reaching, Ok(Owner::Open)).await)
+        }
         Ok(Owner::Open) => State::WouldWire {
             yours: Some(NOBODY.to_owned()),
             ours: None,
         },
-        other => answered(claimable, other),
+        other => answered(claimable, closed(reaching, other).await),
     };
     Wiring::settled(connection(name), state)
 }
@@ -354,14 +373,20 @@ pub(super) async fn put_back(
 ) -> Vec<Wiring> {
     let mut wirings = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
-        let Some(asked) = asked.filter(|_| baseline.expected(&claimable.part.id, FIELD).is_some())
-        else {
+        let (id, name) = (claimable.part.id.as_str(), claimable.part.name.as_str());
+        if baseline.expected(id, FIELD).is_none() {
+            continue;
+        }
+        let Some(asked) = asked else {
+            let why = Some(not_known(name));
+            let state = closed_unclaimed(ctx, (id, confirm), why, unasked(name)).await;
+            wirings.push(Wiring::settled(connection(name), state));
             continue;
         };
         let restarted = Restarted {
             ctx,
             restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
-            stops: true,
+            stops: confirm,
         };
         let reaching = Reaching {
             part: &asked,
@@ -381,9 +406,9 @@ pub(super) async fn put_back(
                 yours: Some(NOBODY.to_owned()),
                 ours: None,
             },
-            other => answered(claimable, other),
+            other => answered(claimable, closed(reaching, other).await),
         };
-        let wiring = Wiring::settled(connection(&claimable.part.name), state);
+        let wiring = Wiring::settled(connection(name), state);
         wirings.push(opted(claimable, wiring, &asked).await);
     }
     wirings
@@ -454,13 +479,15 @@ pub(crate) fn unclaimed(name: &str, owner: Owner, secrets: &[String]) -> Option<
     }
 }
 
-/// A part lemonfiber claimed that anybody may take again.
-fn drifted(name: &str) -> Wiring {
+/// A part lemonfiber claimed that anybody may take again, saying what stopping it again
+/// came to where `closed` says it was stopped.
+fn drifted(name: &str, closed: Result<Owner, Failure>) -> Wiring {
     let mut wiring = Wiring::settled(connection(name), State::Drifted);
-    wiring.escalate(
-        opened(name),
-        "run lemonfiber reset to claim it back".to_owned(),
-    );
+    let breakage = match closed {
+        Err(Failure::Refused { detail, .. }) => detail,
+        _ => opened(name),
+    };
+    wiring.escalate(breakage, "run lemonfiber reset to claim it back".to_owned());
     wiring
 }
 
@@ -472,11 +499,17 @@ pub(crate) fn opened(name: &str) -> String {
 /// A part speaking `owner.claim` that cannot be asked over it.
 fn unasked(name: &str) -> State {
     State::Failed {
-        detail: format!(
-            "{name} speaks {} and could not be asked over it, so who holds it is not known",
-            lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR)
-        ),
+        detail: not_known(name),
     }
+}
+
+/// Why who holds the part called `name` is not known, where it cannot be asked over
+/// `owner.claim`.
+fn not_known(name: &str) -> String {
+    format!(
+        "{name} speaks {} and could not be asked over it, so who holds it is not known",
+        lemonfiber_contract::spoken(claim::CAPABILITY, claim::MAJOR)
+    )
 }
 
 /// Why lemonfiber leaves `name`, which somebody else holds, as it is, naming the settings

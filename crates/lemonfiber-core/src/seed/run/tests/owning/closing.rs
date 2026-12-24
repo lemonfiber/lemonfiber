@@ -13,9 +13,19 @@ fn closing_ctx(
     http: Arc<Fake>,
     runner: Arc<dyn crate::ports::process::Runner>,
 ) -> Ctx {
+    keyed_ctx(project, http, runner, true)
+}
+
+/// As [`closing_ctx`], the adapter holding the key it is asked with only where `keyed`.
+fn keyed_ctx(
+    project: &std::path::Path,
+    http: Arc<Fake>,
+    runner: Arc<dyn crate::ports::process::Runner>,
+    keyed: bool,
+) -> Ctx {
     let env = project.join(".env");
     assert!(std::fs::write(&env, "").is_ok());
-    let ctx = crate::test_support::contracted_context(project, SERVICE, true)
+    let ctx = crate::test_support::contracted_context(project, SERVICE, keyed)
         .settings(Settings {
             env_file: Some(env),
             ..Settings::default()
@@ -38,22 +48,51 @@ fn done() -> Arc<Recording> {
 
 /// How the part stands after one seed over `http`, and what was run.
 async fn seeded(name: &str, http: Arc<Fake>) -> (Vec<crate::seed::Wiring>, Vec<Vec<String>>) {
+    seeded_over(name, http, &mut Baseline::new()).await
+}
+
+/// As [`seeded`], over `baseline`.
+async fn seeded_over(
+    name: &str,
+    http: Arc<Fake>,
+    baseline: &mut Baseline,
+) -> (Vec<crate::seed::Wiring>, Vec<Vec<String>>) {
     let project = lemonfiber_fixtures::scratch::Scratch::new(name);
     let runner = done();
     let ctx = closing_ctx(&project, http, runner.clone());
-    let wirings = owned_over(&project, &ctx).await;
+    let wirings = owned_over(&project, &ctx, baseline).await;
     (wirings, runner.seen())
 }
 
-/// How the part stands after one seed of the project at `project`, run as `ctx` runs it.
-async fn owned_over(project: &std::path::Path, ctx: &Ctx) -> Vec<crate::seed::Wiring> {
+/// How the part stands after one seed of the project at `project` over `baseline`, run
+/// as `ctx` runs it.
+async fn owned_over(
+    project: &std::path::Path,
+    ctx: &Ctx,
+    baseline: &mut Baseline,
+) -> Vec<crate::seed::Wiring> {
     super::super::super::owning::owned(
         ctx,
         &beside(project, &first_party(PLUGIN)),
         &[claimer()],
-        &mut Baseline::new(),
+        baseline,
     )
     .await
+}
+
+/// The state of the one claim in `wirings`.
+fn the_state(wirings: &[crate::seed::Wiring]) -> Option<&crate::seed::State> {
+    match wirings {
+        [one] => Some(&one.state),
+        _ => None,
+    }
+}
+
+/// Whether `state` says the part was stopped again because neither lemonfiber nor somebody
+/// else holds it, as `why` says.
+fn stopped_saying(state: Option<&crate::seed::State>, why: &str) -> bool {
+    matches!(state, Some(crate::seed::State::Failed { detail })
+        if detail.contains("neither lemonfiber nor somebody else holds") && detail.contains(why))
 }
 
 /// Whether any of `seen` stops the part.
@@ -72,7 +111,7 @@ async fn a_claim_held_at_once_that_settles_open_stops_the_part_again() {
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
             crate::seed::State::Failed { detail }
-                if detail.contains("lemonfiber does not hold it"))),
+                if detail.contains("neither lemonfiber nor somebody else holds"))),
         "{wirings:?}"
     );
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -90,7 +129,7 @@ async fn a_claim_taken_on_restart_that_leaves_the_part_open_stops_it_again() {
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
             crate::seed::State::Failed { detail }
-                if detail.contains("lemonfiber does not hold it"))),
+                if detail.contains("neither lemonfiber nor somebody else holds"))),
         "{wirings:?}"
     );
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -121,9 +160,24 @@ async fn a_refused_claim_stops_a_part_nobody_holds_and_leaves_one_somebody_else_
     let (wirings, seen) = seeded("owning-closing-refused-theirs", http).await;
 
     assert!(
-        wirings
-            .first()
-            .is_some_and(|one| !matches!(one.state, crate::seed::State::Wired)),
+        matches!(
+            the_state(&wirings),
+            Some(crate::seed::State::Refused { .. })
+        ),
+        "{wirings:?}"
+    );
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+
+    let http = Fake::by_path(vec![
+        (CLAIM, Answer::reply(403, "no")),
+        (OWNER, holding("ours")),
+    ]);
+
+    let (wirings, seen) = seeded("owning-closing-refused-ours", http).await;
+
+    assert_eq!(
+        the_state(&wirings),
+        Some(&crate::seed::State::Wired),
         "{wirings:?}"
     );
     assert!(!stopped_the_part(&seen), "{seen:?}");
@@ -151,7 +205,7 @@ async fn a_part_whose_stop_fails_is_said_still_running_and_why() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-unstopped");
     let ctx = closing_ctx(&project, http, runner.clone());
 
-    let wirings = owned_over(&project, &ctx).await;
+    let wirings = owned_over(&project, &ctx, &mut Baseline::new()).await;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
@@ -159,5 +213,145 @@ async fn a_part_whose_stop_fails_is_said_still_running_and_why() {
                 if detail.contains("so lemonfiber stops it again, which failed: "))),
         "{wirings:?}"
     );
-    assert!(runner.ran("stop"), "{:?}", runner.seen());
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_stays_settling_stops_the_part_again() {
+    let http = Fake::by_path(vec![
+        (CLAIM, holding("settling")),
+        (OWNER, holding("settling")),
+    ]);
+
+    let (wirings, seen) = seeded("owning-closing-settling", http).await;
+
+    assert!(
+        stopped_saying(the_state(&wirings), "still taking up its claim"),
+        "{wirings:?}"
+    );
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_cannot_be_asked_is_said_unknown_and_stopped_again() {
+    let http = Fake::by_path(vec![(CLAIM, holding("ours")), (OWNER, holding("ours"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-unasked");
+    let runner = done();
+    let ctx = keyed_ctx(&project, http.clone(), runner.clone(), false);
+
+    let wirings = owned_over(&project, &ctx, &mut Baseline::new()).await;
+
+    assert!(
+        stopped_saying(the_state(&wirings), "who holds it is not known"),
+        "{wirings:?}"
+    );
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_and_found_open_is_said_drifted_and_stopped_again() {
+    let http = Fake::by_path(vec![(OWNER, holding("open"))]);
+
+    let (wirings, seen) =
+        seeded_over("owning-closing-drifted", http.clone(), &mut recorded()).await;
+
+    let drifted = wirings.first();
+    assert_eq!(
+        drifted.map(|one| &one.state),
+        Some(&crate::seed::State::Drifted),
+        "{wirings:?}"
+    );
+    assert!(
+        drifted.is_some_and(|one| matches!(&one.severity,
+            crate::seed::Severity::Warning { breakage, .. }
+                if breakage.contains("so lemonfiber stops it again"))),
+        "{wirings:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_whose_adapter_cannot_say_who_holds_it_is_stopped_again() {
+    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+
+    let (wirings, seen) =
+        seeded_over("owning-closing-recorded-unsure", http, &mut recorded()).await;
+
+    assert!(stopped_saying(the_state(&wirings), ""), "{wirings:?}");
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_and_still_held_is_left_running() {
+    let http = Fake::by_path(vec![(OWNER, holding("ours"))]);
+
+    let (wirings, seen) = seeded_over("owning-closing-recorded-held", http, &mut recorded()).await;
+
+    assert_eq!(
+        the_state(&wirings),
+        Some(&crate::seed::State::AlreadyWired),
+        "{wirings:?}"
+    );
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+/// What a reset of the project at `project` came to, run as `ctx` runs it, confirmed
+/// where `confirm`, the part recorded as claimed.
+async fn put_back_over(
+    project: &std::path::Path,
+    ctx: &Ctx,
+    confirm: bool,
+) -> Vec<crate::seed::Wiring> {
+    super::super::super::owning::put_back(
+        ctx,
+        &beside(project, &first_party(PLUGIN)),
+        &[claimer()],
+        &recorded(),
+        confirm,
+    )
+    .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_whose_adapter_cannot_be_asked_says_so_and_stops_the_part_only_once_confirmed() {
+    let http = Fake::by_path(vec![(OWNER, holding("ours"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-unasked");
+    let runner = done();
+    let ctx = keyed_ctx(&project, http, runner.clone(), false);
+
+    let previewed = put_back_over(&project, &ctx, false).await;
+
+    assert!(
+        matches!(the_state(&previewed), Some(crate::seed::State::Failed { detail })
+            if !detail.contains("neither lemonfiber nor somebody else holds")),
+        "{previewed:?}"
+    );
+    assert!(!stopped_the_part(&runner.seen()));
+
+    let reset = put_back_over(&project, &ctx, true).await;
+
+    assert!(
+        stopped_saying(the_state(&reset), "who holds it is not known"),
+        "{reset:?}"
+    );
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_whose_adapter_cannot_say_who_holds_the_part_stops_it_again() {
+    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-unsure");
+    let runner = done();
+    let ctx = closing_ctx(&project, http, runner.clone());
+
+    let reset = put_back_over(&project, &ctx, true).await;
+
+    assert!(stopped_saying(the_state(&reset), ""), "{reset:?}");
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }

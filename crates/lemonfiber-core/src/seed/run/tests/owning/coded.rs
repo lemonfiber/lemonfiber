@@ -611,3 +611,47 @@ async fn a_part_never_claimed_and_left_open_is_asked_for_its_code_again_on_the_n
     assert_eq!(typing.asked().len(), 1);
     assert_eq!(asked_at(&http, CLAIM), 1);
 }
+
+#[tokio::test]
+async fn a_refused_claim_of_a_part_somebody_else_then_holds_drops_the_code_and_says_refused() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-refused-theirs");
+    let http = Fake::by_path_in_turn(vec![
+        (OWNER, vec![holding("open"), holding("theirs")]),
+        (CLAIM, vec![Answer::reply(403, "no")]),
+    ]);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED));
+
+    let wirings = seeded(&ctx, &project).await;
+
+    assert!(
+        matches!(
+            wirings.first().map(|one| &one.state),
+            Some(crate::seed::State::Refused { .. })
+        ),
+        "{wirings:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert_eq!(kept(&ctx), None);
+    assert_eq!(handed(&ctx), "{}");
+}
+
+#[tokio::test]
+async fn a_coded_part_whose_adapter_cannot_say_who_holds_it_is_stopped_again_and_asks_no_code() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-unsure");
+    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+    let typing = Typing::answering(TYPED);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, typing.clone());
+
+    let wirings = seeded(&ctx, &project).await;
+
+    assert!(
+        matches!(
+            wirings.first().map(|one| &one.state),
+            Some(crate::seed::State::Failed { detail })
+                if detail.contains("so lemonfiber stops it again")
+        ),
+        "{wirings:?}"
+    );
+    assert!(typing.asked().is_empty());
+    assert_eq!(asked_at(&http, CLAIM), 0);
+}

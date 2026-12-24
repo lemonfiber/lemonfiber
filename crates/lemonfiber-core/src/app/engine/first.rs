@@ -493,13 +493,11 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
     Box::new((*problem).with_detail(detail.join("; ")))
 }
 
-/// Why `part`, not held by lemonfiber or by somebody else once it was asked to take up its
-/// claim, as `because` says, was stopped again with each service started with it, and
-/// that the stop failed where it did.
+/// Why `part`, held by neither lemonfiber nor somebody else, as `because` says, was stopped
+/// again with each service started with it, and that the stop failed where it did.
 pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> String {
     let because = withheld::text(withheld::held(ctx).as_deref(), because);
-    let why =
-        format!("{part} was asked to take up its claim and lemonfiber does not hold it: {because}");
+    let why = format!("neither lemonfiber nor somebody else holds {part}: {because}");
     let mut first = FirstStart::default();
     stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
     let failed = first
