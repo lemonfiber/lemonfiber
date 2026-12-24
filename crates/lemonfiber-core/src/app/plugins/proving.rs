@@ -26,6 +26,7 @@ mod declaring;
 mod healthy;
 mod inside;
 mod owed;
+mod readying;
 mod restarting;
 mod waiting;
 
@@ -34,6 +35,7 @@ pub(super) use asking::answering;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
+use readying::{pulled, readied};
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -89,7 +91,14 @@ pub(crate) async fn started(
     }
     let start = Action::Start(services.clone());
     let command = invocation(ctx, &addressed, stack, &start);
-    let answered = match readied(ctx, (&addressed, stack), (&start, &services), displaced).await {
+    let answered = match readied(
+        ctx,
+        (installed, &addressed, stack),
+        (&start, &services),
+        displaced,
+    )
+    .await
+    {
         Ok(()) => match pulled(ctx, &command).await {
             Ok(output) if output.succeeded() => return Ok(()),
             Ok(refused) => Ok(refused),
@@ -132,7 +141,14 @@ pub(crate) async fn up(
         return None;
     }
     let start = Action::Start(services.clone());
-    if let Err(refused) = readied(ctx, (&addressed, stack), (&start, &services), &[]).await {
+    if let Err(refused) = readied(
+        ctx,
+        (installed, &addressed, stack),
+        (&start, &services),
+        &[],
+    )
+    .await
+    {
         return Some(refused.summary);
     }
     match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
@@ -143,41 +159,6 @@ pub(crate) async fn up(
         )),
         Err(why) => Some(why.to_string()),
     }
-}
-
-/// What starting the plugin's services with `command` came to, run again while a registry
-/// refuses an image for its rate limit.
-///
-/// # Errors
-///
-/// Where the program could not be run, or the registry still refused after every try.
-async fn pulled(
-    ctx: &Ctx,
-    command: &[String],
-) -> Result<crate::ports::process::Output, crate::app::engine::registry::Unrun> {
-    crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command))
-        .await
-}
-
-/// Let go of what `start` of `services` of `addressed` addresses, bring every container of
-/// the project onto its service's networks, and take away first each one the start creates
-/// again, those of `displaced` among them.
-///
-/// # Errors
-///
-/// Where what the start addresses could not be let go of, or a container it creates again
-/// could not be taken away.
-async fn readied(
-    ctx: &Ctx,
-    (addressed, stack): (&Addressed, &Path),
-    (start, services): (&Action, &[String]),
-    displaced: &[String],
-) -> Result<(), Box<Problem>> {
-    crate::app::engine::before(ctx, start, services)?;
-    crate::app::project::renewed(ctx, services, displaced, |gone| {
-        invocation(ctx, addressed, stack, &Action::Remove(gone))
-    })
-    .await
 }
 
 /// Take the plugin's containers back off the machine.

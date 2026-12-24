@@ -448,3 +448,36 @@ async fn a_restart_of_a_part_stopped_unclaimed_claims_it_or_stops_it_again() {
         stops + 1
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_start_or_restart_lemonfiber_builds_itself_passes_the_one_gate() {
+    let machine = claiming("gated-door", answering(&["ours"], &["ours"]));
+    let named = vec!["answering".to_owned()];
+
+    for action in [Action::Restart(named.clone()), Action::Start(named.clone())] {
+        let refused = crate::app::engine::admitted(&machine.ctx, &action, None).err();
+        assert_eq!(
+            refused.map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_WAITING),
+            "{action:?}"
+        );
+    }
+    assert!(entered(&machine).await.is_ok());
+    assert!(crate::app::engine::admitted(&machine.ctx, &Action::Restart(named), None).is_ok());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_or_restart_lemonfiber_builds_is_refused_where_what_is_installed_cannot_be_read() {
+    let machine = claiming("gated-unread", answering(&["ours"], &["ours"]));
+    let register = machine.env.with_file_name(crate::config::paths::PLUGINS);
+    assert!(std::fs::remove_file(&register).is_ok());
+    assert!(std::fs::create_dir_all(&register).is_ok());
+
+    let refused = crate::app::engine::admitted(
+        &machine.ctx,
+        &Action::Restart(vec!["answering".to_owned()]),
+        None,
+    );
+
+    assert!(refused.is_err());
+}

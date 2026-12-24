@@ -119,7 +119,8 @@ pub(super) fn journalled(ctx: &Ctx, target: &str, kind: Kind, what: &str) -> Res
         .map_err(|failure| format!("the {what} could not be journalled: {failure}"))
 }
 
-/// Start the service `id` of the stack written to disk again, journalled first.
+/// Start the service `id` of the stack written to disk again, journalled first, where the
+/// one gate passes it.
 pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
     let (profile, stack) = ctx
         .stack
@@ -132,6 +133,8 @@ pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
     crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
+    crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None)
+        .map_err(|refused| refused.summary)?;
     journalled(
         ctx,
         id,
