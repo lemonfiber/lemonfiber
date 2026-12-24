@@ -138,25 +138,42 @@ async fn a_part_still_settling_is_waited_on_and_claimed() {
     assert_eq!(asked_at(&http, CLAIM), 1);
 }
 
+/// Where the engine cannot say what runs either, the part is named still running, since
+/// stopping it needs what is installed or what runs.
 #[tokio::test(start_paused = true)]
 async fn a_start_that_cannot_read_what_is_installed_to_ask_leaves_the_part_unclaimed() {
-    let http = answering(&["ours"], &["ours"]);
-    let mut machine = claiming("unrelated-unread", http.clone());
-    let (unread, _) = what_ran_before(&machine).await;
-    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::at(0);
-    assert!(machine.ctx.stack.manifest().is_ok());
-    assert!(crate::seed::run::read_watched(&machine.ctx).is_err());
+    for (name, unlisted) in [
+        ("unrelated-unread", false),
+        ("unrelated-unread-unlisted", true),
+    ] {
+        let http = answering(&["ours"], &["ours"]);
+        let mut machine = claiming(name, http.clone());
+        let (unread, _) = what_ran_before(&machine).await;
+        machine.ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::at(0);
+        if unlisted {
+            machine.ctx.seams.engine = Arc::new(Reporting::absent().refusing(&[Question::List]));
+        }
+        assert!(machine.ctx.stack.manifest().is_ok());
+        assert!(crate::seed::run::read_watched(&machine.ctx).is_err());
 
-    let first = started(&machine.ctx, &unread, &["elsewhere".to_owned()]).await;
+        let first = started(&machine.ctx, &unread, &["elsewhere".to_owned()]).await;
 
-    assert!(
-        first.unclaimed.iter().any(|one| one.service == "answering"
-            && one.why.starts_with("who holds it could not be asked")),
-        "{first:?}"
-    );
-    assert_eq!(asked_at(&http, CLAIM), 0);
-    let seen = machine.runner.seen();
-    assert!(stopped_the_part(&seen), "{seen:?}");
+        assert!(
+            first.unclaimed.iter().any(|one| one.service == "answering"
+                && one.why.starts_with("who holds it could not be asked")),
+            "{name}: {first:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        let seen = machine.runner.seen();
+        if unlisted {
+            assert!(
+                first.unstopped.iter().any(|one| one.service == "answering"),
+                "{name}: {first:?}"
+            );
+        } else {
+            assert!(stopped_the_part(&seen), "{name}: {seen:?}");
+        }
+    }
 }
 
 #[tokio::test(start_paused = true)]
