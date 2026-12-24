@@ -1,0 +1,85 @@
+//! A reset over a part claimed over `owner.claim` that lemonfiber recorded as its own: a
+//! part it cannot claim back is stopped again and reported beside the rest, and the offer
+//! it was agreed to names each such part.
+
+use super::{answering, asked_at, claiming_from, stopped_the_part, Machine, CLAIM};
+use crate::app::{dispatch, Command, Outcome};
+use crate::error::codes::stack::RESET_MOVED;
+use crate::seed::State;
+
+/// The answering machine over `http`, its part recorded as lemonfiber's.
+fn recorded(name: &str, http: std::sync::Arc<lemonfiber_fixtures::http::Fake>) -> Machine {
+    let machine = claiming_from(name, http, &super::unheld::needing_nothing());
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(
+        "answering",
+        crate::seed::run::owning::FIELD,
+        "ours",
+        machine.ctx.stamp(),
+    );
+    crate::seed::run::save_baseline(&machine.ctx, &baseline);
+    machine
+}
+
+/// What a reset of `machine` answering `agreement` came to.
+async fn reset(
+    machine: &Machine,
+    agreement: Option<String>,
+) -> Result<crate::model::ResetReport, Box<crate::error::Problem>> {
+    match dispatch(Command::Reset { agreement }, &machine.ctx).await {
+        Ok(Outcome::Reset(report)) => Ok(report),
+        Ok(other) => unreachable!("a reset answers with its report: {other:?}"),
+        Err(problem) => Err(problem),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_that_cannot_claim_a_part_back_stops_it_and_reports_it_beside_the_rest() {
+    let http = answering(&["open"], &["open"]);
+    let machine = recorded("resetting-open", http.clone());
+
+    let Ok(read) = reset(&machine, None).await else {
+        unreachable!("a reading of a reset is made")
+    };
+    let confirmed = reset(&machine, Some(read.offer)).await;
+
+    let Ok(report) = confirmed else {
+        unreachable!("the reset ran: {confirmed:?}")
+    };
+    assert!(report.confirmed);
+    assert!(
+        matches!(report.not_put_back.as_slice(), [one]
+            if matches!(&one.state, State::Failed { detail }
+                if detail.contains("so lemonfiber stops it again"))),
+        "{report:?}"
+    );
+    assert!(report.unstopped.is_empty(), "{report:?}");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_agreed_to_before_a_part_it_could_not_claim_back_came_or_went_is_refused() {
+    for (name, owner) in [
+        ("resetting-came", ["ours", "theirs"]),
+        ("resetting-went", ["theirs", "ours"]),
+    ] {
+        let http = answering(&[], &owner);
+        let machine = recorded(name, http.clone());
+
+        let Ok(read) = reset(&machine, None).await else {
+            unreachable!("{name}: a reading of a reset is made")
+        };
+        let confirmed = reset(&machine, Some(read.offer)).await;
+
+        assert_eq!(
+            confirmed.as_ref().err().map(|problem| problem.code),
+            Some(RESET_MOVED),
+            "{name}: {confirmed:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        let seen = machine.runner.seen();
+        assert!(!stopped_the_part(&seen), "{name}: {seen:?}");
+    }
+}

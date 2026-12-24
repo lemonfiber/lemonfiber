@@ -22,6 +22,7 @@ fn passed(wirings: Vec<Wiring>) -> Report {
         wirings,
         assessment: Assessment::Assessed,
         rehearsed: false,
+        unstopped: Vec::new(),
     }
 }
 

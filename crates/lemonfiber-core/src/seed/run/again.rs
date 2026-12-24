@@ -46,7 +46,8 @@ pub(super) fn unanswered(wiring: &Wiring) -> bool {
     matches!(&wiring.state, State::Skipped { reason } if reason == NOT_ANSWERING)
 }
 
-/// What `first` found, each connection it found not answering as `later` found it.
+/// What `first` found, each connection it found not answering as `later` found it, and
+/// each service a stop of either left running.
 pub(super) fn retried(first: Report, later: &Report) -> Report {
     let wirings = first
         .wirings
@@ -63,10 +64,20 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
                 .unwrap_or(wiring)
         })
         .collect();
+    let mut unstopped = first.unstopped;
+    unstopped.extend(
+        later
+            .unstopped
+            .iter()
+            .filter(|one| !unstopped.iter().any(|seen| seen.service == one.service))
+            .cloned()
+            .collect::<Vec<_>>(),
+    );
     Report {
         wirings,
         assessment: first.assessment,
         rehearsed: first.rehearsed,
+        unstopped,
     }
 }
 

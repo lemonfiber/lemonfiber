@@ -359,31 +359,37 @@ async fn a_code_whose_upstream_cannot_be_written_again_fails_lapsing_and_droppin
 #[tokio::test]
 async fn a_lapsed_code_the_store_cannot_drop_fails_the_claim_before_it_is_asked() {
     use std::os::unix::fs::PermissionsExt as _;
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-unkept");
-    let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);
-    let ctx = coded_ctx(
-        &project,
-        http.clone(),
-        FIRST + u64::from(LAPSES_S),
-        Typing::answering(TYPED),
-    );
-    entered(&ctx, FIRST);
-    let directory = crate::settings::secrets_at(&ctx)
-        .and_then(|at| at.parent().map(Path::to_path_buf))
-        .unwrap_or_default();
-    let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o500));
+    for (owner, keyed, stopped) in [
+        ("open", true, true),
+        ("ours", true, false),
+        ("theirs", true, false),
+        ("open", false, true),
+    ] {
+        let name = format!("owning-coded-unkept-{owner}-{keyed}");
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&name);
+        let http = Fake::by_path(vec![(OWNER, holding(owner)), (CLAIM, holding("ours"))]);
+        let mut ctx = contracted_ctx(&project, SERVICE, keyed, http.clone())
+            .with_asking(Typing::answering(TYPED));
+        ctx.seams.clock =
+            lemonfiber_fixtures::ports::Stopped::into_today(FIRST + u64::from(LAPSES_S));
+        entered(&ctx, FIRST);
+        let directory = crate::settings::secrets_at(&ctx)
+            .and_then(|at| at.parent().map(Path::to_path_buf))
+            .unwrap_or_default();
+        let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o500));
 
-    let wirings = seeded(&ctx, &project).await;
+        let wirings = seeded(&ctx, &project).await;
 
-    let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
-    assert!(
-        wirings
-            .first()
-            .is_some_and(|one| matches!(one.state, crate::seed::State::Failed { .. })),
-        "{wirings:?}"
-    );
-    assert_eq!(asked_at(&http, CLAIM), 0);
-    assert_eq!(kept(&ctx).as_deref(), Some(TYPED));
+        let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
+        assert!(
+            wirings.first().is_some_and(|one| matches!(&one.state,
+                crate::seed::State::Failed { detail }
+                    if detail.contains("so lemonfiber stops it again") == stopped)),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        assert_eq!(kept(&ctx).as_deref(), Some(TYPED), "{name}");
+    }
 }
 
 #[tokio::test]
@@ -520,7 +526,7 @@ async fn a_claim_brings_the_part_onto_the_household_and_finding_it_open_again_ta
         FIRST + 10,
         Typing::answering(TYPED),
     );
-    let wirings = owned(&later, &fillers, &[coded()], &mut baseline).await;
+    let wirings = owned(&later, &fillers, &[coded()], &mut baseline).await.0;
     assert_eq!(
         wirings.first().map(|one| &one.state),
         Some(&crate::seed::State::Drifted),

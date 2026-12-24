@@ -299,6 +299,7 @@ async fn a_claim_restart_that_leaves_a_held_sibling_says_so() {
             ..restarting()
         },
         stops: true,
+        left: &crate::seed::run::owning::Left::default(),
     };
 
     let restarted = crate::seed::run::owning::Restarts::restarted(&claimed).await;

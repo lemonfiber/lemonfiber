@@ -13,7 +13,11 @@ use crate::model::{ResetReport, StackEdit, Unstopped};
 use super::Ctx;
 
 /// The parts a reset's offer is named over, in the order it is built.
-const OFFERED: [&str; 2] = ["the edits it reverts", "the connections it reverts"];
+const OFFERED: [&str; 3] = [
+    "the edits it reverts",
+    "the connections it reverts",
+    "the parts it could not claim back",
+];
 
 /// Revert the stack to lemonfiber's state, or — until its offer is answered — preview what
 /// that would discard.
@@ -29,7 +33,7 @@ pub(crate) async fn reset(
 ) -> Result<ResetReport, Box<Problem>> {
     let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
         reading(ctx, false).await?;
-    let standing = offer(&reverted, &reverted_connections);
+    let standing = offer(&reverted, &reverted_connections, &not_put_back);
     let Some(answered) = agreement else {
         return Ok(ResetReport {
             rehearsed: false,
@@ -60,14 +64,32 @@ pub(crate) async fn reset(
     })
 }
 
-/// The offer a reading of a reset makes: each edit it reverts, then each connection.
-fn offer(reverted: &[StackEdit], connections: &[String]) -> String {
+/// The offer a reading of a reset makes: each edit it reverts, then each connection, then
+/// each part it could not claim back, with how it stands.
+fn offer(
+    reverted: &[StackEdit],
+    connections: &[String],
+    not_put_back: &[crate::seed::Wiring],
+) -> String {
     let edits: Vec<&str> = reverted
         .iter()
         .flat_map(|edit| [edit.path.as_str(), edit.diff.as_str()])
         .collect();
     let connections: Vec<&str> = connections.iter().map(String::as_str).collect();
-    crate::agreement::parted(&[&edits, &connections])
+    let unput: Vec<&str> = not_put_back
+        .iter()
+        .flat_map(|wiring| [wiring.connection.as_str(), standing(&wiring.state)])
+        .collect();
+    crate::agreement::parted(&[&edits, &connections, &unput])
+}
+
+/// How a part a reset could not claim back stands, as its offer names it.
+const fn standing(state: &crate::seed::State) -> &'static str {
+    match state {
+        crate::seed::State::Refused { .. } => "refused",
+        crate::seed::State::Skipped { .. } => "skipped",
+        _ => "failed",
+    }
 }
 
 /// A reset answering a reading of it that has since moved.

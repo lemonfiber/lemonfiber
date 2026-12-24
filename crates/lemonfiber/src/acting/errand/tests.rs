@@ -575,6 +575,8 @@ fn a_reset_reverts_nothing_until_its_reading_is_answered() {
         rehearsed: false,
         reverted: Vec::new(),
         reverted_connections: vec!["sonarr → sabnzbd".to_owned()],
+        not_put_back: Vec::new(),
+        unstopped: Vec::new(),
         confirmed: false,
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),

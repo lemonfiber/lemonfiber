@@ -22,6 +22,7 @@ mod drifted;
 mod fronting;
 mod owed;
 mod ready;
+mod resetting;
 mod restarted;
 mod seeding;
 mod switching;

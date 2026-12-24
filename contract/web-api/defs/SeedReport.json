@@ -11,6 +11,13 @@
       "description": "Whether this pass only said what it would do.\n\nA flag rather than a second shape, because every connection above means the\nsame thing either way: what the service holds is what it holds, and what\nlemonfiber would write is what it would write. What changes is that two of the\nstates are reachable only here, and that the last line of the report is an\ninstruction to run it for real rather than to run it again.",
       "type": "boolean"
     },
+    "unstopped": {
+      "description": "Each service a stop of a part the seed could not claim left running, with why;\nnone where every such part was stopped.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
+      }
+    },
     "wirings": {
       "description": "Every connection attempted, and how each turned out.",
       "type": "array",

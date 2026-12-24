@@ -20,8 +20,9 @@
 #                  quality sync, an outside watcher and a subtitle finder file none and
 #                  name none.
 #   claimed        `false` where the substitute's upstream is claimed against an account
-#                  outside the house and runs unclaimed, so its arm proves install and the
-#                  reading that names it `Open` alone.
+#                  outside the house and is installed unclaimed, so its arm proves install,
+#                  the reading that names it `Open`, and a seed with no code given stopping
+#                  it again.
 #   settings       the settings the substitute is installed with, each one a service of
 #                  its plugin takes, as a value the setting takes. None where it names
 #                  none.

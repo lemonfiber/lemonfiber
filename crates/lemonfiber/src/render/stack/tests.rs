@@ -15,6 +15,8 @@ fn a_reset_names_every_change_it_would_revert() {
             diff: "-yours\n+ours\n".to_owned(),
         }],
         reverted_connections: vec!["sonarr → sabnzbd".to_owned()],
+        not_put_back: Vec::new(),
+        unstopped: Vec::new(),
         offer: "00000000-00000000".to_owned(),
         confirmed: false,
         guards: Vec::new(),
@@ -35,6 +37,8 @@ fn a_reset_names_every_change_it_would_revert() {
         rehearsed: false,
         reverted: Vec::new(),
         reverted_connections: Vec::new(),
+        not_put_back: Vec::new(),
+        unstopped: Vec::new(),
         offer: "00000000-00000000".to_owned(),
         confirmed: false,
         guards: Vec::new(),
@@ -792,6 +796,40 @@ fn a_preview_that_could_not_read_what_is_running_says_so() {
     .text();
     assert!(
         text.contains("whether any of these are already running could not be read"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
+    let report = ResetReport {
+        rehearsed: false,
+        reverted: Vec::new(),
+        reverted_connections: Vec::new(),
+        not_put_back: vec![wiring(
+            "Answering claimed",
+            lemonfiber_core::seed::State::Failed {
+                detail: "neither lemonfiber nor somebody else holds answering".to_owned(),
+            },
+        )],
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "answering".to_owned(),
+            because: "it would not stop".to_owned(),
+        }],
+        offer: "00000000-00000000-00000000".to_owned(),
+        confirmed: true,
+        guards: Vec::new(),
+    };
+
+    let text = reset(&report).text();
+
+    assert!(!text.contains("Nothing to reset"), "{text}");
+    assert!(text.contains("Answering claimed"), "{text}");
+    assert!(
+        text.contains(
+            "LIFE-19: answering could not be claimed and is still running, since stopping it \
+             again failed: it would not stop"
+        ),
         "{text}"
     );
 }

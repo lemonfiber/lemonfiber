@@ -12,7 +12,7 @@ use crate::seed::State;
 use crate::stack::compose::Action;
 
 /// The answering plugin, its service needing nothing of the operator to start.
-fn needing_nothing() -> String {
+pub(super) fn needing_nothing() -> String {
     let plugin = PLUGIN
         .replace("[service.env]\nPRIVATE_KEY = { secret = \"private-key\" }\n", "")
         .replace(
@@ -228,4 +228,51 @@ async fn a_part_recorded_as_lemonfibers_a_seed_finds_open_is_stopped_and_claimed
         .unwrap_or_default();
     assert_eq!(claimed, vec![State::Wired], "{started:?}");
     assert_eq!(asked_at(&http, CLAIM), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_still_taking_up_its_claim_on_a_start_of_it_is_stopped_again_unclaimed() {
+    let http = answering(&["settling"], &["open", "settling"]);
+
+    let (started, seen) = started("unheld-settling", http.clone()).await;
+
+    assert!(left_the_part_unclaimed(&started), "{started:?}");
+    assert!(
+        format!("{started:?}").contains("was still taking up its claim after"),
+        "{started:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsed_seed_says_a_part_recorded_as_lemonfibers_found_open_drifted_and_stops_nothing()
+{
+    let http = answering(&["ours"], &["open"]);
+    let machine = claiming_from("unheld-rehearsed", http.clone(), &needing_nothing());
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(
+        "answering",
+        crate::seed::run::owning::FIELD,
+        "ours",
+        machine.ctx.stamp(),
+    );
+    crate::seed::run::save_baseline(&machine.ctx, &baseline);
+    let rehearsing = machine.ctx.clone().rehearsing();
+
+    let seeded = crate::app::dispatch(crate::app::Command::Seed, &rehearsing).await;
+
+    let Ok(crate::app::Outcome::Seed(report)) = seeded else {
+        unreachable!("the seed ran to a report: {seeded:?}")
+    };
+    assert!(
+        report
+            .wirings
+            .iter()
+            .any(|one| matches!(one.state, State::Drifted)),
+        "{report:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    let seen = machine.runner.seen();
+    assert!(!stopped_the_part(&seen), "{seen:?}");
 }
