@@ -17,7 +17,7 @@ use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
 mod ready;
-mod withheld;
+pub(crate) mod withheld;
 
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where its container runs, is paused or is restarting now and the start reached it: the
@@ -419,6 +419,7 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
 /// claim, as `because` says, was stopped again with each service started with it, and
 /// that the stop failed where it did.
 pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> String {
+    let because = withheld::text(withheld::held(ctx).as_deref(), because);
     let why =
         format!("{part} was asked to take up its claim and lemonfiber does not hold it: {because}");
     let mut first = FirstStart::default();

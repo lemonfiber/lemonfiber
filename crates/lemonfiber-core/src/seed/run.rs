@@ -334,7 +334,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         crate::seed::Assessment::Assessed
     };
     Ok(crate::seed::Report {
-        wirings,
+        wirings: crate::app::engine::first::withheld::wirings(ctx, wirings),
         assessment,
         rehearsed: ctx.dry_run,
     })

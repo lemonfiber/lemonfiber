@@ -60,7 +60,7 @@ pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> Vec<crate::se
     if confirm {
         save_baseline(ctx, &records);
     }
-    wirings
+    crate::app::engine::first::withheld::wirings(ctx, wirings)
 }
 
 /// One curator's side of a connection reset: on confirm, revert each drifted

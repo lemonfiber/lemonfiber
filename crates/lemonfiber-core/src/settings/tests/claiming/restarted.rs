@@ -112,4 +112,17 @@ async fn a_part_still_open_once_its_claim_restarted_it_is_stopped_again_and_refu
         argv.iter().any(|word| word == "stop") && argv.iter().any(|word| word == "answering")
     });
     assert!(restart.is_some() && stop > restart, "{seen:?}");
+    let stops: Vec<&Vec<String>> = seen
+        .iter()
+        .filter(|argv| {
+            argv.iter().any(|word| word == "stop") && argv.iter().any(|word| word == "answering")
+        })
+        .collect();
+    assert_eq!(stops.len(), 1, "{seen:?}");
+    assert!(
+        stops
+            .iter()
+            .all(|argv| argv.iter().any(|word| word == ADAPTER)),
+        "{seen:?}"
+    );
 }
