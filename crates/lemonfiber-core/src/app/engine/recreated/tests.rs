@@ -221,3 +221,26 @@ async fn a_service_that_runs_on_a_schedule_and_exits_is_not_waited_on() {
     assert_eq!(brought(&ctx, &["configarr"]).await, Vec::new());
     assert_eq!(readied(&http), 0);
 }
+
+#[tokio::test]
+async fn a_container_running_paused_or_restarting_is_live_and_no_other_is() {
+    for (lifecycle, live) in [
+        (Lifecycle::Created, false),
+        (Lifecycle::Running, true),
+        (Lifecycle::Paused, true),
+        (Lifecycle::Restarting, true),
+        (Lifecycle::Exited, false),
+        (Lifecycle::Removing, false),
+        (Lifecycle::Dead, false),
+    ] {
+        let ctx = machine(
+            &format!("recreated-live-{lifecycle:?}"),
+            Fake::by_path(Vec::new()),
+            Reporting::holding(&[media::ADAPTER], lifecycle, Health::None),
+        );
+
+        let containers = Containers::read(&ctx).await;
+
+        assert_eq!(containers.live(media::ADAPTER), live, "{lifecycle:?}");
+    }
+}
