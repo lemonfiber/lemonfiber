@@ -96,13 +96,20 @@ async fn stopped_again(restarted: &Restarted<'_>, why: &str) -> Option<Failure> 
 
 /// `part`, not held by lemonfiber or by somebody else as `why` says, stopped again with
 /// each service started with it, and refused saying so, where it `stops` a part left so
-/// and the run is not one that only says what it would do; nothing otherwise.
-pub(super) async fn shut(ctx: &Ctx, (part, stops): (&str, bool), why: &str) -> Option<Failure> {
-    if !stops || ctx.dry_run {
-        return None;
-    }
-    Some(Failure::Refused {
-        service: part.to_owned(),
-        detail: crate::app::engine::first::stopped_open(ctx, part, why).await,
+/// and the run is not one that only says what it would do; nothing otherwise. Boxed: the
+/// stop runs the engine, whose start claims parts as this does.
+pub(super) fn shut<'a>(
+    ctx: &'a Ctx,
+    (part, stops): (&'a str, bool),
+    why: &'a str,
+) -> futures_util::future::BoxFuture<'a, Option<Failure>> {
+    Box::pin(async move {
+        if !stops || ctx.dry_run {
+            return None;
+        }
+        Some(Failure::Refused {
+            service: part.to_owned(),
+            detail: crate::app::engine::first::stopped_open(ctx, part, why).await,
+        })
     })
 }
