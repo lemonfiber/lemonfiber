@@ -7,7 +7,6 @@ use super::{claiming, stopped_the_part, CLAIM, OWNER, READY};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 
-#[cfg(unix)]
 #[tokio::test(start_paused = true)]
 async fn a_start_over_a_store_that_cannot_be_read_withholds_every_word_an_adapter_wrote() {
     use std::os::unix::fs::PermissionsExt as _;

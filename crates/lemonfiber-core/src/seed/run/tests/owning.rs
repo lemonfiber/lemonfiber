@@ -331,6 +331,40 @@ async fn a_reset_claims_back_a_part_lemonfiber_claimed_once_confirmed() {
 }
 
 #[tokio::test]
+async fn a_reset_whose_adapter_cannot_say_who_holds_a_part_leaves_it_unchecked_on_its_record() {
+    for (holder, unchecked) in [("ours", true), ("not-ours", false)] {
+        let project =
+            lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-reset-unsure-{holder}"));
+        let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+        let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
+        let mut baseline = Baseline::new();
+        baseline.record(
+            SERVICE,
+            super::super::owning::FIELD,
+            holder,
+            Instant::from_seconds(1_792_886_400),
+        );
+
+        let wirings = super::super::owning::put_back(
+            &ctx,
+            &beside(&project, &first_party(PLUGIN)),
+            &[claimer()],
+            &baseline,
+            false,
+        )
+        .await;
+
+        assert!(
+            matches!(wirings.as_slice(), [one] if matches!(&one.state,
+                crate::seed::State::Failed { detail }
+                    if detail.contains("could not be checked") == unchecked)),
+            "{holder}: {wirings:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{holder}");
+    }
+}
+
+#[tokio::test]
 async fn a_reset_owes_a_part_lemonfiber_never_claimed_nothing() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-reset-unrecorded");
     let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);

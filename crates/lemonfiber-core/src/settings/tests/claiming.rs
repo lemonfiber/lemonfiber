@@ -25,6 +25,7 @@ mod ready;
 mod recorded;
 mod switching;
 mod unheld;
+#[cfg(unix)]
 mod unreadable;
 mod unrelated;
 mod waiting;
