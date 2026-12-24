@@ -400,19 +400,19 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
     Box::new((*problem).with_detail(detail.join("; ")))
 }
 
-/// Why `part`, started again to take up its claim and still open, was stopped again with
-/// each service started with it, and that the stop failed where it did.
+/// Why `part`, not held by lemonfiber or by somebody else once it was asked to take up its
+/// claim, was stopped again with each service started with it, and that the stop failed
+/// where it did.
 pub(crate) async fn stopped_open(ctx: &Ctx, part: &str) -> String {
-    let why = format!(
-        "{part} was started again to take up its claim and answers that anybody may still take it"
-    );
+    let why = format!("{part} was asked to take up its claim and lemonfiber does not hold it");
     let mut first = FirstStart::default();
     stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
-    let failed: String = first
+    let failed = first
         .unstopped
         .iter()
         .map(|one| format!(", which failed: {}", one.because))
-        .collect();
+        .collect::<Vec<_>>()
+        .concat();
     format!("{why}, so lemonfiber stops it again{failed}")
 }
 

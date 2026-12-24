@@ -159,6 +159,28 @@ async fn a_claim_left_unanswered_keeps_the_code_until_it_lapses_and_is_then_drop
 }
 
 #[tokio::test]
+async fn a_claim_taken_on_restart_that_leaves_the_part_open_drops_the_code_and_says_so() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-restarted-open");
+    let http = Fake::by_path(vec![
+        (OWNER, holding("open")),
+        (CLAIM, holding("on-restart")),
+    ]);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED));
+
+    let wirings = seeded(&ctx, &project).await;
+
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert!(
+        wirings
+            .first()
+            .is_some_and(|one| !matches!(one.state, crate::seed::State::Wired)),
+        "{wirings:?}"
+    );
+    assert_eq!(kept(&ctx), None);
+    assert_eq!(handed(&ctx), "{}");
+}
+
+#[tokio::test]
 async fn a_code_entered_longer_ago_than_it_holds_is_asked_for_afresh() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-afresh");
     let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);

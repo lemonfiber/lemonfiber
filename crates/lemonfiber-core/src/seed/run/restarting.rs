@@ -78,13 +78,18 @@ impl Restarting {
         }
     }
 
-    /// The upstream and its rehearsal sibling started again where the one gate passes them
-    /// as `chooser` chose them, each journalled first, and its adapter waited on until it
-    /// says the upstream answers.
+    /// The upstream started again where the one gate passes it as `chooser` chose it, and
+    /// its rehearsal sibling where the gate passes a restart a seed names, each journalled
+    /// first; a sibling it does not pass is left as it is. Its adapter is then waited on
+    /// until it says the upstream answers.
     pub(super) async fn restarted(&self, ctx: &Ctx, chooser: Chooser) -> Result<(), String> {
         restart_as(ctx, &self.upstream, chooser).await?;
-        if let Some(rehearsal) = &self.rehearsal {
-            restart_as(ctx, rehearsal, chooser).await?;
+        let sibling = self.rehearsal.iter().find(|rehearsal| {
+            let restart = Action::Restart(vec![(*rehearsal).clone()]);
+            crate::app::engine::admitted(ctx, &restart, None, Chooser::Naming).is_ok()
+        });
+        if let Some(rehearsal) = sibling {
+            restart(ctx, rehearsal).await?;
         }
         answering(&self.adapter).await;
         Ok(())

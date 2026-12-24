@@ -127,28 +127,43 @@ async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<
 /// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
 /// takes the claim only once its upstream restarts, once that has started again, and
 /// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again. A part still open once its upstream started again is stopped
-/// again, where what restarted it stops one so, and refused saying so.
+/// once it answers again. Where its upstream was started again, or the claim went
+/// unanswered, a part not then held by lemonfiber or by somebody else is stopped again,
+/// where what restarted it stops one so, and refused saying so.
 ///
 /// # Errors
 ///
 /// Returns [`Failure`] where it could not be asked, or its upstream not started again.
 pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
+    claimed_answering(reaching).await.1
+}
+
+/// [`claimed`], beside whether the part answered the claim, so taking up any code it
+/// was handed.
+async fn claimed_answering(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure>) {
     match reaching.part.claim().await {
-        Ok(Claim::Held(owner)) => settled(reaching.part, Ok(owner)).await,
+        Ok(Claim::Held(owner)) => (true, settled(reaching.part, Ok(owner)).await),
         Ok(Claim::Restarting(_)) => {
-            reaching.restarts.restarted().await?;
-            match held(reaching.part).await {
-                Ok(Owner::Open) => reaching
-                    .restarts
-                    .stopped_again()
-                    .await
-                    .map_or(Ok(Owner::Open), Err),
-                other => other,
-            }
+            let owner = match reaching.restarts.restarted().await {
+                Ok(()) => held(reaching.part).await,
+                Err(unrestarted) => Err(unrestarted),
+            };
+            (true, closed(reaching, owner).await)
         }
-        Err(Failure::Unavailable { .. }) => settled(reaching.part, Ok(Owner::Settling)).await,
-        Err(refused) => Err(refused),
+        Err(Failure::Unavailable { .. }) => {
+            let owner = settled(reaching.part, Ok(Owner::Settling)).await;
+            (false, closed(reaching, owner).await)
+        }
+        Err(refused) => (false, Err(refused)),
+    }
+}
+
+/// `owner`, where lemonfiber or somebody else holds the part; otherwise the part stopped
+/// again and refused, where what restarted it stops one so.
+async fn closed(reaching: Reaching<'_>, owner: Result<Owner, Failure>) -> Result<Owner, Failure> {
+    match owner {
+        Ok(Owner::Ours | Owner::Theirs) => owner,
+        other => reaching.restarts.stopped_again().await.map_or(other, Err),
     }
 }
 
@@ -467,9 +482,9 @@ async fn claimed_with(
             return wiring;
         }
         Ok(true) => {
-            let owner = claimed(reaching).await;
-            match owner.as_ref().map(|_| coded.removed(ctx)) {
-                Ok(Err(detail)) => State::Failed { detail },
+            let (taken, owner) = claimed_answering(reaching).await;
+            match (taken || owner.is_ok()).then(|| coded.removed(ctx)) {
+                Some(Err(detail)) => State::Failed { detail },
                 _ => answered(claimable, owner),
             }
         }

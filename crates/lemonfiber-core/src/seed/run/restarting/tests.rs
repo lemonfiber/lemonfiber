@@ -5,6 +5,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 
 use super::Restarting;
+use crate::app::engine::Chooser;
 use crate::app::Ctx;
 use crate::journal::Kind;
 use crate::ports::process::Output;
@@ -199,4 +200,52 @@ fn an_adapter_restarts_the_upstream_it_fronts_and_a_service_fronting_none_itself
 
     assert_eq!(upstream_of("server-adapter").as_deref(), Some("server"));
     assert_eq!(upstream_of("server").as_deref(), Some("server"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_whatever_passed_its_upstream() {
+    let runner = ran();
+    let ctx = machine("restarting-held-sibling", runner.clone());
+    let at = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .map(|env| env.with_file_name(crate::config::paths::PLUGINS))
+        .unwrap_or_default();
+    let mut register = std::fs::read_to_string(&at)
+        .ok()
+        .and_then(|text| crate::plugin::Register::parse(&text).ok())
+        .unwrap_or_else(crate::plugin::Register::empty);
+    let plugin = register
+        .installed()
+        .iter()
+        .find(|one| {
+            one.services
+                .iter()
+                .any(|placed| placed.service == "jellyfin-adapter")
+        })
+        .map(|one| one.plugin.clone())
+        .unwrap_or_default();
+    register.changing(&plugin, |one| {
+        one.owed = vec![crate::plugin::speaking("jellyfin-adapter").proof];
+    });
+    assert!(std::fs::write(&at, register.to_json().unwrap_or_default()).is_ok());
+    let restart = crate::stack::compose::Action::Restart(vec!["jellyfin-adapter".to_owned()]);
+    let named = crate::app::engine::admitted(&ctx, &restart, None, Chooser::Naming);
+    assert!(named.is_err(), "the sibling is not held");
+    let sibling = Restarting {
+        rehearsal: Some("jellyfin-adapter".to_owned()),
+        ..restarting()
+    };
+
+    let restarted = sibling.restarted(&ctx, Chooser::Proving).await;
+
+    assert_eq!(restarted, Ok(()));
+    assert_eq!(restarts(&runner), 1);
+    assert_eq!(
+        journalled(&ctx),
+        vec![Kind::Restarted {
+            service: "jellyfin".to_owned()
+        }]
+    );
 }

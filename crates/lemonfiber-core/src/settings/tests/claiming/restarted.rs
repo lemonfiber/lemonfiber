@@ -89,7 +89,7 @@ async fn a_part_still_open_once_its_claim_restarted_it_is_stopped_again_and_refu
             .as_ref()
             .and_then(|problem| problem.detail.as_deref())
             .is_some_and(|detail| detail
-                .contains("was started again to take up its claim and answers that anybody")),
+                .contains("was asked to take up its claim and lemonfiber does not hold it")),
         "{refused:?}"
     );
     let seen = machine.runner.seen();

@@ -16,9 +16,10 @@ pub(crate) trait Restarts: Sync {
     /// The [`Failure`] naming the upstream, where it could not be started again.
     async fn restarted(&self) -> Result<(), Failure>;
 
-    /// The upstream, left open once it started again, stopped again with each service
-    /// started with it, and why, where a part left so is stopped; nothing where it is
-    /// reported and left running.
+    /// The upstream, not held by lemonfiber or by somebody else once it started again or
+    /// its claim went unanswered, stopped again with each service started with it, and
+    /// why, where a part left so is stopped; nothing where it is reported and left
+    /// running.
     async fn stopped_again(&self) -> Option<Failure> {
         None
     }
