@@ -381,7 +381,7 @@ async fn worked(
     // than an approximation of it.
     if ctx.dry_run {
         if starts(action) || matches!(action, Action::Restart(_)) {
-            report.first = first::rehearsed(ctx, &report.plan.services).await;
+            report.first = first::rehearsed(ctx, &addressed(action, &report.plan)).await;
         }
         return Ok(report);
     }

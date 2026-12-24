@@ -491,3 +491,27 @@ async fn a_start_or_restart_lemonfiber_builds_is_refused_where_what_is_installed
 
     assert!(refused.is_err());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsed_restart_names_the_claim_it_would_ask_and_asks_none() {
+    let http = answering(&["ours"], &["ours"]);
+    let machine = claiming("rehearsed-restart", http.clone());
+    assert!(entered(&machine).await.is_ok());
+    let asked = asked_at(&http, CLAIM);
+    let ctx = machine.ctx.clone().rehearsing();
+
+    let restarted =
+        crate::app::engine::lifecycle(&ctx, &[], &Action::Restart(vec!["answering".to_owned()]))
+            .await;
+
+    let first = restarted.map(|report| report.first).unwrap_or_default();
+    assert!(
+        first
+            .claimed
+            .iter()
+            .all(|wiring| matches!(wiring.state, State::WouldWire { .. })),
+        "{first:?}"
+    );
+    assert_eq!(first.claimed.len(), 1, "{first:?}");
+    assert_eq!(asked_at(&http, CLAIM), asked);
+}

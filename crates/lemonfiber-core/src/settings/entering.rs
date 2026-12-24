@@ -109,7 +109,8 @@ pub(super) async fn entered(
         claimed: Vec::new(),
     };
     if ctx.dry_run {
-        let rehearsed = crate::app::engine::first::rehearsed(ctx, &entering.starts).await;
+        let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
+        let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
         (entering.claimed, entering.proved) = (rehearsed.claimed, rehearsed.proved);
     } else {
         kept(ctx, secret, value, &overwrites)?;

@@ -110,7 +110,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         waiting,
         claimed: Vec::new(),
     };
-    let rehearsed = crate::app::engine::first::rehearsed(ctx, &change.starts).await;
+    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
     (change.claimed, change.proved) = (rehearsed.claimed, rehearsed.proved);
     let Some(answered) = asked.agreement else {
         return Ok(SettingsReport {
