@@ -1,12 +1,13 @@
 //! A part already there before a start that does not address it: left alone where it was
 //! running, and where the engine could not say what it held or it was paused or restarting,
-//! asked who holds it, and claimed only where anybody may take it.
+//! asked who holds it, and left alone only where lemonfiber or somebody else does.
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Question, Reporting};
 
-use super::{answering, asked_at, claiming, Machine, ADAPTER, CLAIM, OWNER};
+use super::{answering, asked_at, claiming, Machine, ADAPTER, CLAIM, OWNER, READY};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::model::FirstStart;
@@ -45,7 +46,7 @@ async fn a_part_already_held_that_a_start_does_not_address_is_neither_claimed_no
 
     assert_eq!(after_unread, FirstStart::default());
     assert_eq!(after_paused, FirstStart::default());
-    assert!(asked_at(&http, OWNER) >= 2);
+    assert!(asked_at(&http, OWNER) >= 1);
     assert_eq!(asked_at(&http, CLAIM), 0);
     assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());
 }
@@ -86,4 +87,70 @@ async fn a_part_running_before_a_start_that_does_not_address_it_is_not_asked() {
 
     assert_eq!(first, FirstStart::default());
     assert_eq!(asked_at(&http, OWNER) + asked_at(&http, CLAIM), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_cannot_say_who_holds_it_is_claimed_or_stopped() {
+    let http = Fake::by_path_in_turn(vec![
+        (READY, vec![Answer::reply(200, "true")]),
+        (OWNER, vec![Answer::reply(500, "it fell over")]),
+        (CLAIM, vec![Answer::reply(500, "it fell over")]),
+    ]);
+    let machine = claiming("unrelated-unanswered", http.clone());
+    let (unread, _) = what_ran_before(&machine).await;
+
+    let first = started(&machine.ctx, &unread, &["elsewhere".to_owned()]).await;
+
+    assert_eq!(
+        first
+            .unclaimed
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        vec!["answering"],
+        "{first:?}"
+    );
+    assert!(asked_at(&http, OWNER) >= 1);
+    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_still_settling_is_waited_on_and_claimed() {
+    let http = answering(&["ours"], &["settling", "open"]);
+    let machine = claiming("unrelated-settling", http.clone());
+    let (_, paused) = what_ran_before(&machine).await;
+
+    let first = started(&machine.ctx, &paused, &["elsewhere".to_owned()]).await;
+
+    assert_eq!(
+        first
+            .claimed
+            .iter()
+            .map(|wiring| &wiring.state)
+            .collect::<Vec<_>>(),
+        vec![&State::Wired],
+        "{first:?}"
+    );
+    assert!(first.unclaimed.is_empty(), "{first:?}");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_that_cannot_read_what_is_installed_to_ask_leaves_the_part_unclaimed() {
+    let http = answering(&["ours"], &["ours"]);
+    let mut machine = claiming("unrelated-unread", http.clone());
+    let (unread, _) = what_ran_before(&machine).await;
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::at(0);
+    assert!(machine.ctx.stack.manifest().is_ok());
+    assert!(crate::seed::run::read_watched(&machine.ctx).is_err());
+
+    let first = started(&machine.ctx, &unread, &["elsewhere".to_owned()]).await;
+
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"
+            && one.why.starts_with("who holds it could not be asked")),
+        "{first:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
 }

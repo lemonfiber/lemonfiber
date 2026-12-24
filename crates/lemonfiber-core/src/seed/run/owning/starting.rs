@@ -35,22 +35,28 @@ impl Asked {
 }
 
 /// Each of `services` that is a part claimed over `owner.claim`, or the adapter in front
-/// of one, whose part answers that anybody may take it; none whose adapter cannot be asked.
-pub(crate) async fn open_among(ctx: &Ctx, services: &[String]) -> Vec<String> {
+/// of one, whose adapter answers that lemonfiber or somebody else holds the part; none
+/// whose adapter cannot be asked, does not answer, or answers that the part is open
+/// or still settling.
+///
+/// # Errors
+///
+/// Returns why, where the stack or what is installed cannot be read.
+pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<String>, String> {
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
-        .unwrap_or_default();
-    let mut open = Vec::new();
+        .map_err(|problem| problem.summary)?;
+    let mut held = Vec::new();
     for claimable in claimables(&fillers)
         .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
     {
         if let Some(adapter) = asked(ctx, claimable.speaker).await {
-            if matches!(super::held(&adapter).await, Ok(Owner::Open)) {
-                open.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
+            if matches!(super::held(&adapter).await, Ok(Owner::Ours | Owner::Theirs)) {
+                held.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
             }
         }
     }
-    open
+    Ok(held)
 }
 
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of

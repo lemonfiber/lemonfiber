@@ -22,7 +22,7 @@ mod withheld;
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where its container runs, is paused or is restarting now and the start reached it: the
 /// start `addressed` it, `before` held no container of it, or, where `before` could not
-/// say or held it paused or restarting, its part answers that anybody may take it.
+/// say or held it paused or restarting, its adapter does not answer that its part is held.
 /// Each part, with the adapter in front of it, is waited on within install's patience
 /// until it answers its health and the adapter says its upstream answers, and claimed as
 /// soon as it does, whatever else is still starting; one whose wait runs out is not asked
@@ -49,14 +49,19 @@ pub(crate) async fn halting(
     match (firsts(ctx), Containers::listed(ctx).await) {
         (Ok((manifest, firsts)), Ok(now)) => {
             let live: Vec<String> = firsts.into_iter().filter(|one| now.live(one)).collect();
-            let started = reached(ctx, before, addressed, live).await;
-            let (first, mut halted) = ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
+            let (started, unasked) = reached(ctx, before, addressed, live).await;
+            let (mut first, mut halted) =
+                ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
             halted.extend(first.stopped.iter().cloned());
+            halted.extend(stop_again(ctx, &mut first, unasked).await);
             (first, halted)
         }
         (Ok((_, firsts)), Err(_)) => {
-            let started = reached(ctx, before, addressed, firsts.into_iter().collect()).await;
-            (ran(ctx, &started).await, BTreeSet::new())
+            let (started, unasked) =
+                reached(ctx, before, addressed, firsts.into_iter().collect()).await;
+            let mut first = ran(ctx, &started).await;
+            let halted = stop_again(ctx, &mut first, unasked).await;
+            (first, halted.into_iter().collect())
         }
         (Err(why), _) => {
             let unread: Vec<String> = addressed
@@ -78,22 +83,32 @@ pub(crate) async fn halting(
 /// Each of `firsts` a start that `addressed` some services reached, `before` holding what
 /// the engine held before it: each it addressed, and each with no container before it;
 /// none that was running; and, where the engine could not say what it held or one was
-/// paused or restarting, each whose part answers that anybody may take it.
+/// paused or restarting, each but those whose adapter answers that lemonfiber or somebody
+/// else holds its part, the claim then judging each as it judges every other. Beside them,
+/// each of those last left unclaimed, where what is installed could not be read to ask.
 async fn reached(
     ctx: &Ctx,
     before: &Containers,
     addressed: &[String],
     firsts: Vec<String>,
-) -> Vec<String> {
+) -> (Vec<String>, Vec<Unclaimed>) {
     let sure = |one: &String| addressed.contains(one) || !(before.unread() || before.live(one));
     let (sure, unsure): (Vec<String>, Vec<String>) = firsts
         .into_iter()
         .filter(|one| addressed.contains(one) || before.unread() || !before.ran(one))
         .partition(sure);
-    let open = crate::seed::run::owning::open_among(ctx, &unsure).await;
-    sure.into_iter()
-        .chain(unsure.into_iter().filter(|one| open.contains(one)))
-        .collect()
+    match crate::seed::run::owning::held_among(ctx, &unsure).await {
+        Ok(held) => (
+            sure.into_iter()
+                .chain(unsure.into_iter().filter(|one| !held.contains(one)))
+                .collect(),
+            Vec::new(),
+        ),
+        Err(why) => (
+            sure,
+            unknown(&unsure, &format!("who holds it could not be asked: {why}")),
+        ),
+    }
 }
 
 /// What a start of `services` would ask, said and asked of nothing, whatever `ctx` is:
