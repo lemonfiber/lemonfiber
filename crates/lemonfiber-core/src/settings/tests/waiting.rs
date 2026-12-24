@@ -170,6 +170,7 @@ fn a_service_running_through_one_held_back_is_held_back_waiting_for_it() {
             ("seeding", "torrents"),
             ("free", "elsewhere"),
         ]),
+        &[],
     );
     found.sort_by(|one, other| one.service.cmp(&other.service));
     let mut expected = tunnel.clone();
@@ -177,7 +178,7 @@ fn a_service_running_through_one_held_back_is_held_back_waiting_for_it() {
     expected.sort_by(|one, other| one.service.cmp(&other.service));
     assert_eq!(found, expected);
     assert_eq!(
-        super::super::waiting::through(Vec::new(), &placed(&[("torrents", "tunnel")])),
+        super::super::waiting::through(Vec::new(), &placed(&[("torrents", "tunnel")]), &[]),
         Vec::new()
     );
 }

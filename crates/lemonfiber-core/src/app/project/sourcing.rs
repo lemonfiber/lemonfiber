@@ -13,6 +13,7 @@ use super::super::Ctx;
 use super::moving::{change, missing, shown};
 use crate::error::codes::life::MOUNT_UNOWNED;
 use crate::error::{Diagnose, Problem, Remedy, State};
+use crate::instant::Instant;
 use crate::journal::Kind;
 use crate::ports::filesystem::{Lying, Readable};
 use crate::stack::Failure;
@@ -42,26 +43,42 @@ pub(super) fn sourced(
         if confined.lies(source, directory) != Lying::Absent {
             continue;
         }
-        let changes: Vec<_> = missing(source)
-            .into_iter()
-            .chain(std::iter::once(source.clone()))
-            .map(|path| change(stamp, Kind::Made { path: shown(&path) }, &path))
-            .collect();
-        crate::app::recover::journalled(&paths.journal(), &changes)
-            .map_err(|failure| Box::new(failure.problem()))?;
-        confined
-            .made(source, directory, Readable::Shared)
-            .map_err(|fault| {
-                Box::new(
-                    Failure::NotWritten {
-                        path: source.clone(),
-                        reason: fault.message,
-                    }
-                    .problem(),
-                )
-            })?;
+        made(ctx, (&paths.journal(), directory), stamp, source)?;
     }
     Ok(())
+}
+
+/// Make `source` beneath `directory` as the stack's own, with every directory missing above
+/// it, journalling each in `journal` before it is made.
+///
+/// # Errors
+///
+/// Where the journal cannot be written, or the directory cannot be made.
+pub(super) fn made(
+    ctx: &Ctx,
+    (journal, directory): (&Path, &Path),
+    stamp: Instant,
+    source: &Path,
+) -> Result<(), Box<Problem>> {
+    let changes: Vec<_> = missing(source)
+        .into_iter()
+        .chain(std::iter::once(source.to_path_buf()))
+        .map(|path| change(stamp, Kind::Made { path: shown(&path) }, &path))
+        .collect();
+    crate::app::recover::journalled(journal, &changes)
+        .map_err(|failure| Box::new(failure.problem()))?;
+    ctx.seams
+        .confined
+        .made(source, directory, Readable::Shared)
+        .map_err(|fault| {
+            Box::new(
+                Failure::NotWritten {
+                    path: source.to_path_buf(),
+                    reason: fault.message,
+                }
+                .problem(),
+            )
+        })
 }
 
 /// The first directory there beneath `directory` and above a source of `mounted` that is

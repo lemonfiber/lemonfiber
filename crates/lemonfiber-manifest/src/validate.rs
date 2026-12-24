@@ -220,6 +220,7 @@ fn check_services(
             .chain(outbound(service))
             .chain(offered(service))
             .chain(joined(service))
+            .chain(beside(service))
             .chain(contained(service));
 
         let location = format!("service {}", service.id);
@@ -411,6 +412,14 @@ fn offered(service: &Service) -> Vec<String> {
 fn joined(service: &Service) -> Option<String> {
     (!service.joins.is_empty()).then(|| {
         "declares joins, which names siblings of one plugin, and a service of the stack has none"
+            .to_owned()
+    })
+}
+
+/// `with`, which names a sibling of one plugin, on a service of the stack, which has none.
+fn beside(service: &Service) -> Option<String> {
+    service.with.as_ref().map(|_| {
+        "declares with, which names a sibling of one plugin, and a service of the stack has none"
             .to_owned()
     })
 }

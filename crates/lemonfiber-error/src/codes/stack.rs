@@ -245,4 +245,19 @@ codes! {
             proof owed it again.",
         household: fault,
     }
+    /// Raised where a start or a restart names a service held back until the operator gives
+    /// what it needs to start.
+    SERVICE_WAITING = "STACK-21" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The service is held back: it waits for a setting or a secret only the operator \
+            gives, or runs through or beside a service that does, and lemonfiber starts it only \
+            once it has them, so it was not started. The message names the service and everything \
+            it waits for, never by value.",
+        remedy: "Give it what it waits for with lemonfiber settings set or lemonfiber settings \
+            secret: that starts it where a form holding it runs, and the next start of such a form \
+            starts it otherwise.",
+        household: fault,
+    }
 }

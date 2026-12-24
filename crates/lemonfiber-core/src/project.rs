@@ -16,17 +16,16 @@ mod inputs;
 pub mod overlay;
 mod profiled;
 mod proxying;
+mod reading;
 
 pub use hosted::closed;
+pub use reading::Reading;
 
 use std::collections::BTreeMap;
-use std::net::IpAddr;
-use std::path::PathBuf;
 
 use lemonfiber_manifest::container::{Shape, UrlOf, UserMode, Value};
 use lemonfiber_manifest::{Manifest, Service};
 
-use crate::config::storage::Export;
 use crate::egress::Unegressed;
 use crate::fence::Unfenced;
 use crate::model::MovedReport;
@@ -48,8 +47,12 @@ pub const FILE: &str = "compose.generated.yml";
 pub const WAITING: &str = "lemonfiber.waiting";
 
 /// Every refusal a start or a restart answers with for a service held back under
-/// [`WAITING`] until a proof owed it holds: one it names.
-pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_OWED];
+/// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what
+/// it needs to start.
+pub const REFUSALS: [crate::error::Code; 2] = [
+    crate::error::codes::stack::SERVICE_OWED,
+    crate::error::codes::stack::SERVICE_WAITING,
+];
 
 /// The profile a part a choice of filler replaced is written under, its configuration and
 /// data kept where they are: one no start activates, and no form or plugin can be named.
@@ -66,72 +69,6 @@ pub const UNEGRESSED: &str = "lemonfiber.unegressed";
 /// The file each service's label naming the digest of its entry is written to, beneath the
 /// project directory, layered over the project by every start.
 pub const LABELS: &str = "compose.labels.yml";
-
-/// What the project's values are read from beyond the manifest and the register.
-pub struct Reading<'a> {
-    /// The operator's value for the named setting, where one is recorded.
-    pub setting: &'a dyn Fn(&str) -> Option<String>,
-    /// The named service's secrets file, where it names a secret and has somewhere to keep one.
-    pub secrets_file: &'a dyn Fn(&str) -> Option<PathBuf>,
-    /// The group that owns the host's render devices, where the host has them.
-    pub render_group: Option<u32>,
-    /// The NFS export the library is kept on, where it is kept on one.
-    pub nfs: Option<&'a Export>,
-    /// Where standing beside an existing setup moved each service's published port.
-    pub moved: &'a [MovedReport],
-    /// The project's name, which Compose labels everything it makes for it with.
-    pub name: &'a str,
-    /// The operator's value for a variable of their environment file, where one is
-    /// written: who the services run as, the time zone, where the library is kept and
-    /// the interface the household tier is published on. Never a secret.
-    pub operator: &'a dyn Fn(&str) -> Option<String>,
-    /// The image the pass service runs, pinned by its digest, where one is pinned for this release.
-    pub pass: Option<&'a str>,
-    /// Whether a secret, by its name in the secret store, holds a value.
-    pub held: &'a dyn Fn(&str) -> bool,
-    /// The image a fence runs, pinned by its digest, where this build's bundle pins one.
-    pub fence: Option<&'a str>,
-    /// The image an egress runs, pinned by its digest, where this build's bundle pins one.
-    pub egress: Option<&'a str>,
-    /// The addresses of the engine's host, as the engine last answered them.
-    pub host: &'a [IpAddr],
-    /// Each network of the project, by declared name, as the engine last answered it.
-    pub networks: &'a BTreeMap<String, crate::fence::Answered>,
-    /// Whether the engine's containers held the rules a fence installs, as the engine
-    /// last answered.
-    pub nftables: bool,
-    /// The user and group owning the stack directory, root's handed to the fallback user,
-    /// where that owner can be read.
-    pub owner: Option<(u32, u32)>,
-}
-
-/// No network answered by the engine.
-static NO_NETWORKS: BTreeMap<String, crate::fence::Answered> = BTreeMap::new();
-
-impl Reading<'_> {
-    /// Nothing recorded, no secrets file, no render devices, the library on this machine,
-    /// nothing moved and the project named for the product.
-    #[must_use]
-    pub const fn bare() -> Reading<'static> {
-        Reading {
-            setting: &|_| None,
-            secrets_file: &|_| None,
-            render_group: None,
-            nfs: None,
-            moved: &[],
-            name: crate::PRODUCT,
-            operator: &|_| None,
-            pass: None,
-            held: &|_| false,
-            fence: None,
-            egress: None,
-            host: &[],
-            networks: &NO_NETWORKS,
-            nftables: false,
-            owner: None,
-        }
-    }
-}
 
 /// The generated project: its text and the networks it places every service on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +91,9 @@ pub struct Project {
     /// Each service held back under [`WAITING`] because a proof its plugin owes was asked
     /// of it and did not hold, and each placed inside one: started by no start that names it.
     pub owing: Vec<String>,
+    /// Each service held back under [`WAITING`]: each waiting for a value only the operator
+    /// gives, each of [`Self::owing`], and each held back with one of those.
+    pub waiting: Vec<String>,
 }
 
 /// The project `manifest`'s services and `installed`'s come to, wired as `chosen`
@@ -257,6 +197,7 @@ pub fn generated(
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
+        waiting,
     }
 }
 

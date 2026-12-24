@@ -12,13 +12,10 @@ use std::path::{Path, PathBuf};
 use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
-use super::moving::{change, missing, shown};
-use crate::error::{Diagnose, Problem};
-use crate::journal::Kind;
+use crate::error::Problem;
 use crate::plugin::Installed;
-use crate::ports::filesystem::{Lying, Readable};
+use crate::ports::filesystem::Lying;
 use crate::project::entry::{mounts, MOUNT_TREE};
-use crate::stack::Failure;
 
 /// Make every further mount source not there yet of each stack service the project
 /// writes beside `installed`, journalling each directory it makes first.
@@ -40,25 +37,7 @@ pub(crate) fn made(
     };
     let stamp = ctx.stamp();
     for source in absent(ctx, &directory, manifest, installed) {
-        let changes: Vec<_> = missing(&source)
-            .into_iter()
-            .chain(std::iter::once(source.clone()))
-            .map(|path| change(stamp, Kind::Made { path: shown(&path) }, &path))
-            .collect();
-        crate::app::recover::journalled(&paths.journal(), &changes)
-            .map_err(|failure| Box::new(failure.problem()))?;
-        ctx.seams
-            .confined
-            .made(&source, &directory, Readable::Shared)
-            .map_err(|fault| {
-                Box::new(
-                    Failure::NotWritten {
-                        path: source.clone(),
-                        reason: fault.message,
-                    }
-                    .problem(),
-                )
-            })?;
+        super::sourcing::made(ctx, (&paths.journal(), &directory), stamp, &source)?;
     }
     Ok(())
 }

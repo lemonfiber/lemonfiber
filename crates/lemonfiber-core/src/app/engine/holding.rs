@@ -1,10 +1,11 @@
 //! Which services a start holds back because no fence or no egress can be written for
-//! them, or because a proof owed them did not hold, and what a start lemonfiber chose
-//! itself leaves out because of it.
+//! them, because a proof owed them did not hold, or until the operator gives what they
+//! need to start, and what a start lemonfiber chose itself leaves out because of it.
 
 use super::{egressed, fenced, starts};
-use crate::error::codes::stack::SERVICE_OWED;
-use crate::error::{Problem, Remedy};
+use crate::app::Ctx;
+use crate::error::Problem;
+use crate::model::Waiting;
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -14,12 +15,11 @@ use crate::stack::compose::Action;
 /// # Errors
 ///
 /// Where a start names one of them, as [`fenced::held_back`] and [`egressed::held_back`]
-/// refuse it, or a start or a restart names one a proof is owed, as [`waiting`] refuses it.
+/// refuse it.
 pub(super) fn held_back_by(
     action: &Action,
     project: &Project,
 ) -> Result<(Vec<String>, Vec<String>), Box<Problem>> {
-    waiting(action, project)?;
     if !starts(action) {
         return Ok((Vec::new(), Vec::new()));
     }
@@ -29,46 +29,33 @@ pub(super) fn held_back_by(
     ))
 }
 
-/// Nothing where `action` names no service `project` holds back until a proof owed it holds.
-///
-/// # Errors
-///
-/// Where a start or a restart names one: the engine starts a service a command names
-/// whatever profile it is written under, so a start naming it would start it before a proof
-/// owed it holds.
-pub(super) fn waiting(action: &Action, project: &Project) -> Result<(), Box<Problem>> {
-    let named = match action {
-        Action::Start(services) | Action::Restart(services) => services.as_slice(),
-        _ => &[],
-    };
-    match named.iter().find(|service| project.owing.contains(service)) {
-        Some(service) => Err(Box::new(Problem::new(
-            SERVICE_OWED,
-            format!(
-                "{service} is held back until every proof owed it holds, so it was not started"
-            ),
-            "A proof its plugin owes was asked of it and did not hold.",
-            Remedy::new(
-                "Give it what it waits for with lemonfiber settings secret, or change what it \
-                 reads with lemonfiber settings set: either starts it and asks every proof owed \
-                 it again",
-            ),
-        ))),
-        None => Ok(()),
-    }
+/// Each service of `manifest`'s and every installed plugin's held back until the operator
+/// gives what it needs to start, and each held back with one, with everything it waits
+/// for, as status names them: what a start neither starts nor waits on.
+pub(crate) fn wanting(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<Waiting> {
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    crate::settings::run::waiting(ctx, manifest, &installed)
+}
+
+/// Whether `project` holds `service` back: no fence or no egress can be written for it, or
+/// it waits under [`crate::project::WAITING`] for a value, for a proof owed it, or with one
+/// that does.
+pub(super) fn held(project: &Project, service: &str) -> bool {
+    !super::gate::Hold::of(project, service).is_empty()
 }
 
 /// `action` with each service `project` holds back left out of the services a start names,
 /// or `action` itself where it names nothing else, since a start naming none is the whole plan.
 pub(super) fn leaving_held(action: &Action, project: &Project) -> Action {
-    let held = |service: &String| {
-        project.unfenced.iter().any(|(one, _)| one == service)
-            || project.unegressed.iter().any(|(one, _)| one == service)
-            || project.owing.contains(service)
-    };
     match action {
         Action::Start(services) => {
-            let kept: Vec<String> = services.iter().filter(|one| !held(one)).cloned().collect();
+            let kept: Vec<String> = services
+                .iter()
+                .filter(|one| !held(project, one))
+                .cloned()
+                .collect();
             if kept.is_empty() {
                 action.clone()
             } else {
@@ -79,5 +66,38 @@ pub(super) fn leaving_held(action: &Action, project: &Project) -> Action {
     }
 }
 
+/// The moves on offer and the services held back, each with what it waits for, where
+/// `action` starts the stack `manifest` declares; neither otherwise.
+pub(super) async fn moved_and_waiting(
+    ctx: &Ctx,
+    action: &crate::stack::compose::Action,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> (
+    Vec<crate::app::plugins::moving_in::MoveOffered>,
+    Vec<crate::model::Waiting>,
+) {
+    if super::starts(action) {
+        (
+            crate::app::plugins::moving_in::on_offer(ctx, manifest).await,
+            wanting(ctx, manifest),
+        )
+    } else {
+        (Vec::new(), Vec::new())
+    }
+}
+
+/// Whether the stack, as this machine would write it now from `manifest`, holds a service
+/// back for any reason: what a start lemonfiber makes of one service alone leaves out.
+pub(crate) fn held_now(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> impl Fn(&str) -> bool {
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    let project = crate::app::project::current(ctx, manifest, &installed);
+    move |service: &str| held(&project, service)
+}
+
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

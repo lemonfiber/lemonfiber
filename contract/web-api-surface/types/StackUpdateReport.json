@@ -42,6 +42,12 @@
       ],
       "required": false
     },
+    "held": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "in_flight": {
       "type": [
         "array[string]"

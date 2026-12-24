@@ -10215,6 +10215,13 @@
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run starts, and held to nothing lemonfiber vets."
           },
+          "waiting": {
+            "description": "Each service a start holds back until the operator gives what it needs to start, and\neach held back with one, with everything it waits for and never a value: neither\nstarted nor waited on, and not among the services. Empty for every other action.",
+            "items": {
+              "$ref": "#/components/schemas/Waiting"
+            },
+            "type": "array"
+          },
           "watched": {
             "description": "What holding the outside watcher to the stack's monitors came to, where it was\nmore than held already: given them, or why not. Absent where it already held them\nor nothing fills `status.watch`.",
             "type": [
@@ -21623,6 +21630,13 @@
               }
             ],
             "description": "Who it runs as, where declared."
+          },
+          "with": {
+            "description": "The other service of its plugin it runs only beside.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -23675,6 +23689,13 @@
               "string",
               "null"
             ]
+          },
+          "held": {
+            "description": "Each service a change moves that the stack holds back, so the run moved none of\nthem: each stays a change the next update offers, and its first start runs it on\nthe release it is pinned to.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "in_flight": {
             "description": "What the download clients are still working on, named so an operator can\ntell whether the thing they have been waiting for is among them.",
@@ -28333,6 +28354,24 @@
             "properties": {
               "kind": {
                 "const": "service",
+                "type": "string"
+              },
+              "service": {
+                "description": "That service.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The service of its plugin it runs beside, which is held back itself: the one it is\ndeclared `with`, or the first of those naming it in `joins`.",
+            "properties": {
+              "kind": {
+                "const": "beside",
                 "type": "string"
               },
               "service": {

@@ -153,8 +153,8 @@ fn wanted(
     wants
 }
 
-/// Every service held back, each with what it waits for, and every service placed inside
-/// one of them as `topology` places it, waiting for that one.
+/// Every service held back, each with what it waits for, and every service held back with
+/// one of them, waiting for that one, as [`through`] holds it.
 pub(crate) fn held_back(
     manifest: &Manifest,
     installed: &[Installed],
@@ -162,34 +162,93 @@ pub(crate) fn held_back(
     held: &dyn Fn(&str) -> bool,
     topology: &Topology,
 ) -> Vec<Waiting> {
-    through(waiting(manifest, installed, recorded, held), topology)
+    through(
+        waiting(manifest, installed, recorded, held),
+        topology,
+        installed,
+    )
 }
 
-/// `waiting`, with every service placed inside one of them, as `topology` places it,
-/// held back too, waiting for the service it runs through.
-pub(crate) fn through(mut waiting: Vec<Waiting>, topology: &Topology) -> Vec<Waiting> {
+/// `waiting`, with every service held back with one of them held back too, waiting for
+/// that one: each `topology` places inside one, each of `installed` declared `with` one,
+/// and each joined sibling of `installed` where every service naming it in `joins` is.
+pub(crate) fn through(
+    mut waiting: Vec<Waiting>,
+    topology: &Topology,
+    installed: &[Installed],
+) -> Vec<Waiting> {
     loop {
-        let more: Vec<Waiting> = topology
-            .placed
-            .iter()
-            .filter_map(|(service, placed)| match placed {
-                Placed::Inside(host) => Some((service, host)),
-                _ => None,
-            })
-            .filter(|(service, host)| {
-                waiting.iter().any(|one| one.service == **host)
-                    && !waiting.iter().any(|one| one.service == **service)
-            })
-            .map(|(service, host)| Waiting {
-                service: service.clone(),
-                wants: vec![Wanted::Service {
-                    service: host.clone(),
-                }],
-            })
-            .collect();
+        let mut more: Vec<Waiting> = Vec::new();
+        for (service, wanted) in held_with(&waiting, topology, installed) {
+            let known = |one: &Waiting| one.service == service;
+            if !waiting.iter().any(known) && !more.iter().any(known) {
+                more.push(Waiting {
+                    service: service.to_owned(),
+                    wants: vec![wanted],
+                });
+            }
+        }
         if more.is_empty() {
             return waiting;
         }
         waiting.extend(more);
     }
+}
+
+/// Each service held back with one of `waiting`, and the one it waits for: each `topology`
+/// places inside one, each of `installed` declared `with` one, and each joined sibling of
+/// `installed` every service naming it in `joins` is, beside the first of those.
+fn held_with<'a>(
+    waiting: &[Waiting],
+    topology: &'a Topology,
+    installed: &'a [Installed],
+) -> Vec<(&'a str, Wanted)> {
+    let held = |id: &str| waiting.iter().any(|one| one.service == id);
+    let inside = topology
+        .placed
+        .iter()
+        .filter_map(|(service, placed)| match placed {
+            Placed::Inside(host) if held(host.as_str()) => Some((
+                service.as_str(),
+                Wanted::Service {
+                    service: host.clone(),
+                },
+            )),
+            _ => None,
+        });
+    let beside = installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter_map(|placed| {
+            let with = placed
+                .fields
+                .with
+                .as_ref()
+                .filter(|with| held(with.as_str()))?;
+            Some((
+                placed.service.as_str(),
+                Wanted::Beside {
+                    service: with.clone(),
+                },
+            ))
+        });
+    let joined = installed.iter().flat_map(move |one| {
+        one.services.iter().filter_map(move |sibling| {
+            let mut naming = one
+                .services
+                .iter()
+                .filter(|placed| placed.fields.joins.contains(&sibling.service));
+            let first = naming.next()?;
+            (held(first.service.as_str()) && naming.all(|placed| held(placed.service.as_str())))
+                .then(|| {
+                    (
+                        sibling.service.as_str(),
+                        Wanted::Beside {
+                            service: first.service.clone(),
+                        },
+                    )
+                })
+        })
+    });
+    inside.chain(beside).chain(joined).collect()
 }

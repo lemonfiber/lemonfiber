@@ -23,25 +23,33 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .find(|(service, _)| named.contains(service))
     {
-        return Err(Box::new(
-            Problem::new(
-                SERVICE_UNFENCED,
-                format!("{service} is fenced, and no fence can be written for it, so it was not started"),
-                "It runs only inside the fence lemonfiber writes beside it, which keeps it \
-                 from every private address and the host's own.",
-                Remedy::new(
-                    "Where the engine's host was not asked its addresses, check the container \
-                     engine is running and the fence's image can be fetched, then start again",
-                ),
-            )
-            .with_detail(why.why(service)),
-        ));
+        return Err(refused(service, *why));
     }
     Ok(project
         .unfenced
         .iter()
         .map(|(service, why)| why.why(service))
         .collect())
+}
+
+/// The refusal of a start or a restart naming `service`, held back because no fence can be
+/// written for it.
+pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem> {
+    Box::new(
+        Problem::new(
+            SERVICE_UNFENCED,
+            format!(
+                "{service} is fenced, and no fence can be written for it, so it was not started"
+            ),
+            "It runs only inside the fence lemonfiber writes beside it, which keeps it \
+             from every private address and the host's own.",
+            Remedy::new(
+                "Where the engine's host was not asked its addresses, check the container \
+                 engine is running and the fence's image can be fetched, then start again",
+            ),
+        )
+        .with_detail(why.why(service)),
+    )
 }
 
 #[cfg(test)]

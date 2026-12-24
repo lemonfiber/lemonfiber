@@ -46,6 +46,13 @@
         "null"
       ]
     },
+    "held": {
+      "description": "Each service a change moves that the stack holds back, so the run moved none of\nthem: each stays a change the next update offers, and its first start runs it on\nthe release it is pinned to.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "in_flight": {
       "description": "What the download clients are still working on, named so an operator can\ntell whether the thing they have been waiting for is among them.",
       "type": "array",
