@@ -116,7 +116,7 @@ fn stopped_it(first: &FirstStart, runner: &Recording) -> bool {
     runner.ran("stop") && first.unstopped.is_empty()
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unclaimed() {
     let env = crate::test_support::env_without_password("first-unread-held");
     let (ctx, runner) = unreadable(&env);
@@ -138,7 +138,7 @@ async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unc
     assert!(refused(&first).is_err());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed() {
     let env = crate::test_support::env_without_password("first-unread-installed");
     let (ctx, runner) = unreadable(&env);
@@ -152,7 +152,7 @@ async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_stopped_without_the_project_is_stopped_by_its_container() {
     let env = crate::test_support::env_without_password("first-halted-alone");
     let (ctx, runner) = unreadable(&env);
@@ -171,7 +171,7 @@ async fn a_part_stopped_without_the_project_is_stopped_by_its_container() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_no_stop_reached_is_named_still_running_and_never_said_stopped() {
     let env = crate::test_support::env_without_password("first-unstoppable");
     let (ctx, runner) = unreadable_answering(&env, 1);
@@ -204,7 +204,7 @@ async fn a_part_no_stop_reached_is_named_still_running_and_never_said_stopped() 
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_rehearsal_on_a_live_context_asks_and_stops_nothing() {
     let env = crate::test_support::env_without_password("first-rehearsed-live");
     let (ctx, runner) = unreadable(&env);
@@ -268,7 +268,7 @@ fn a_start_that_ended_before_it_settled_says_what_it_left_running_and_left_unask
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_start_over_a_stack_that_cannot_be_read_takes_what_it_started_as_unclaimed() {
     let env = crate::test_support::env_without_password("first-unread-stack");
     let (mut ctx, runner) = unreadable(&env);
@@ -286,7 +286,7 @@ async fn a_start_over_a_stack_that_cannot_be_read_takes_what_it_started_as_uncla
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_with_no_container_the_engine_may_bring_up_is_stopped_by_nothing() {
     let env = crate::test_support::env_without_password("first-halted-nothing");
     let (ctx, runner) = unreadable(&env);
@@ -295,7 +295,7 @@ async fn a_part_with_no_container_the_engine_may_bring_up_is_stopped_by_nothing(
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_stopped_by_its_container_is_stopped_on_the_engine_named() {
     let env = crate::test_support::env_without_password("first-halted-there");
     let (mut ctx, runner) = unreadable(&env);
@@ -319,7 +319,7 @@ async fn a_part_stopped_by_its_container_is_stopped_on_the_engine_named() {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_part_on_an_engine_that_cannot_say_what_runs_or_cannot_be_run_is_not_stopped() {
     let env = crate::test_support::env_without_password("first-halted-unlisted");
     let (mut ctx, _) = unreadable(&env);

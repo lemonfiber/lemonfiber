@@ -17,6 +17,12 @@ use crate::model::SettingsReport;
 use crate::seed::State;
 use crate::stack::compose::Action;
 
+mod alone;
+mod fronting;
+mod owed;
+mod switching;
+mod waiting;
+
 /// The adapter in front of the held-back service, declared `with` it.
 const ADAPTER: &str = "answering-adapter";
 

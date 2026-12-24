@@ -6,8 +6,8 @@ use crate::stack::compose::{build, Action};
 
 use super::super::Ctx;
 
-/// Start `service` of the project in `stack` where `running`, and stop it otherwise,
-/// answering why not where it could not be.
+/// Start `service` of the project in `stack` where `running`, first-starting it as every
+/// start does, and stop it otherwise, answering why not where it could not be.
 ///
 /// # Errors
 ///
@@ -40,7 +40,10 @@ pub(crate) async fn ran(
     };
     super::before(ctx, &action, &named).map_err(|refused| refused.summary.clone())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
-    match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await {
+    let before = super::Containers::read(ctx).await;
+    let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
+        .await
+    {
         Ok(output) if output.succeeded() => {
             super::halted::after(ctx, &action, &named).await;
             Ok(())
@@ -50,5 +53,7 @@ pub(crate) async fn ran(
             refused.stderr.trim()
         )),
         Err(why) => Err(why.to_string()),
-    }
+    };
+    let first = super::first::started(ctx, &before, &named).await;
+    super::first::refusal(&first).map_or(ran, Err)
 }

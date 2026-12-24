@@ -34,7 +34,8 @@ impl Asked {
 }
 
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of
-/// them, claimed as a seed claims it, the baseline recording each lemonfiber holds; on a
+/// them, read among every service whether held back or owed a proof, so a part is claimed
+/// before any proof is asked of what fronts it, claimed as a seed claims it, the baseline recording each lemonfiber holds; on a
 /// rehearsal, each named as one it would claim, and none asked.
 ///
 /// # Errors
@@ -42,9 +43,11 @@ impl Asked {
 /// Why not, where the stack or the record of what is installed cannot be read to find
 /// them.
 pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Result<Vec<Asked>, String> {
-    let (_, installed, fillers) =
-        crate::seed::run::read_managed(ctx).map_err(|problem| problem.summary)?;
-    let fronting = |claimable: &Claimable<'_>| started.contains(&claimable.part.id);
+    let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.summary)?;
+    let (installed, fillers) = (watched.installed, watched.addressed);
+    let fronting = |claimable: &Claimable<'_>| {
+        started.contains(&claimable.part.id) || started.contains(&claimable.speaker.id)
+    };
     let found: Vec<Claimable<'_>> = claimables(&fillers).filter(fronting).collect();
     let mut claimed = Vec::new();
     if ctx.dry_run {

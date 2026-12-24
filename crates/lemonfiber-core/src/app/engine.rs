@@ -450,7 +450,7 @@ async fn worked(
         }
     }
     if let Some(before) = restarting {
-        report.first = first::restarted(ctx, &manifest, &before, &addressed).await;
+        report.first = first::started(ctx, &before, &addressed).await;
     }
 
     Ok(report)

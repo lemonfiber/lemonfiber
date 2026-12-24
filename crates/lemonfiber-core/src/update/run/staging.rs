@@ -245,6 +245,7 @@ async fn moved(
     Box<Problem>,
 > {
     fetched(ctx, taking).await;
+    let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // From here the stack is down, so anything that fails before it is brought back
     // has to say so itself: the operator has no other way to learn it.
@@ -273,7 +274,17 @@ async fn moved(
             .err()
             .map(|cause| unrestored(&cause)),
     };
-    Ok((archive.path.display().to_string(), edits, applied, halted))
+    // Whatever came back up that was not running before the update and that a start
+    // holds back or owes a proof is first-started, as any start's is: claimed, or
+    // stopped again and said.
+    let first = engine::first::started(ctx, &before, &[]).await;
+    let unclaimed = engine::first::refusal(&first);
+    Ok((
+        archive.path.display().to_string(),
+        edits,
+        applied,
+        halted.or(unclaimed),
+    ))
 }
 
 /// Fetch the image each step moves onto, while the stack is still running.
