@@ -67,8 +67,8 @@ pub use installing::{
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim};
-pub(crate) use recreated::came_up_within;
 pub use recreated::Containers;
+pub(crate) use recreated::{came_up_within, every_filler};
 pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
 // Reached only by the tests that drive the decision directly rather than through a

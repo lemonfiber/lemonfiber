@@ -1,7 +1,7 @@
 //! A part started on its own, outside any form's start: first-started as every start's
 //! is, claimed or stopped again.
 
-use super::{answering, asked_at, claiming, entered, CLAIM};
+use super::{answering, asked_at, claiming, entered, ADAPTER, CLAIM};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 
 /// Each argument vector the machine's runner was handed that stops something.
@@ -60,6 +60,15 @@ async fn a_part_a_filler_brings_back_that_cannot_be_claimed_is_stopped_again_and
         "{brought:?}"
     );
     assert_eq!(asked_at(&http, CLAIM), 2);
+    let seen = machine.runner.seen();
+    assert!(
+        seen.iter().any(|argv| {
+            argv.iter().any(|word| word == "up")
+                && argv.iter().any(|word| word == "answering")
+                && argv.iter().any(|word| word == ADAPTER)
+        }),
+        "{seen:?}"
+    );
     let after = stops(&machine);
     assert!(
         after

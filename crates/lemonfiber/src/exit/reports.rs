@@ -92,23 +92,22 @@ pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode
 /// third case, and it is `Updated` — the update did work. The code still reports the
 /// failure, because what a script does next is run against the stack.
 ///
-/// A run that brought back a part it could not claim stopped that part again, and exits
-/// as the refusal of the act that would have started it; one that could not stop it
-/// again fails.
+/// A run that could not stop again a part it could not claim fails, as does one that
+/// moved only part of the way; otherwise one that brought back a part it could not claim
+/// stopped that part again, and exits as the refusal of the act that would have started
+/// it.
 pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode {
     use lemonfiber_core::update::State;
 
-    if !report.first.unclaimed.is_empty() {
-        return ExitCode::from(
-            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
-                .exit(),
-        );
-    }
     if !report.first.unstopped.is_empty() {
         return ExitCode::from(FAILURE);
     }
     match report.state {
         State::Partial | State::Failed => ExitCode::from(FAILURE),
+        _ if !report.first.unclaimed.is_empty() => ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
+                .exit(),
+        ),
         // `Updated` is the update having succeeded, which is not the same fact as the
         // stack being up. A run brings back everything it took down for the capture,
         // and a start that would not run leaves that undone and says so here — so a
@@ -178,6 +177,9 @@ pub(super) fn adopting(report: &AdoptReport) -> ExitCode {
 /// the rest running, and exits as the refusal of the act that would have started it; one
 /// that could not stop again a part it was to stop fails.
 pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
+    if !report.first.unstopped.is_empty() && !report.rehearsed {
+        return ExitCode::from(FAILURE);
+    }
     if !report.first.unclaimed.is_empty() {
         return ExitCode::from(
             lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)

@@ -1,5 +1,8 @@
 //! Every value the secret store holds, withheld from the words an adapter may have written
-//! into what a claim came to.
+//! into what a claim came to; every such word withheld whole where the store cannot be read.
+//!
+//! A value under four characters is not withheld, and a value is found only as it is
+//! stored: one an adapter writes encoded, as base64, URL-encoded or JSON-escaped, is left.
 
 use crate::app::Ctx;
 use crate::seed::{Severity, State, Wiring};
@@ -8,15 +11,12 @@ use crate::seed::{Severity, State, Wiring};
 const WITHHELD: &str = "<withheld>";
 
 /// Every value the secret store holds that is long enough to stand for nothing else, the
-/// longest first, so none is left in part where a shorter one is found inside it.
-pub(super) fn held(ctx: &Ctx) -> Vec<String> {
-    longest_first(
-        crate::settings::Stores::of(ctx)
-            .secrets
-            .values()
-            .map(str::to_owned)
-            .collect(),
-    )
+/// longest first, so none is left in part where a shorter one is found inside it; nothing
+/// where the store cannot be read.
+pub(super) fn held(ctx: &Ctx) -> Option<Vec<String>> {
+    crate::settings::Stores::read(ctx)
+        .ok()
+        .map(|stores| longest_first(stores.secrets.values().map(str::to_owned).collect()))
 }
 
 /// `values` of four characters or more, the longest first.
@@ -27,19 +27,26 @@ fn longest_first(mut values: Vec<String>) -> Vec<String> {
     values
 }
 
-/// `text` with each of `held` withheld, the longest first.
-pub(super) fn text(held: &[String], text: &str) -> String {
-    held.iter().fold(text.to_owned(), |text, value| {
-        text.replace(value.as_str(), WITHHELD)
-    })
+/// `text` with each of `held` withheld, the longest first; withheld whole where nothing
+/// says what is held.
+pub(super) fn text(held: Option<&[String]>, text: &str) -> String {
+    held.map_or_else(
+        || WITHHELD.to_owned(),
+        |held| {
+            held.iter().fold(text.to_owned(), |text, value| {
+                text.replace(value.as_str(), WITHHELD)
+            })
+        },
+    )
 }
 
 /// `wiring` with each of `held` withheld from every word in it: what it connects, how it
-/// turned out, and what it breaks and what to do about it.
-pub(super) fn wiring(held: &[String], wiring: Wiring) -> Wiring {
+/// turned out, and what it breaks and what to do about it; where nothing says what is held,
+/// every word but what it connects, which lemonfiber wrote, withheld whole.
+pub(super) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
     let said = |words: &str| text(held, words);
     Wiring {
-        connection: said(&wiring.connection),
+        connection: held.map_or(wiring.connection.clone(), |_| said(&wiring.connection)),
         state: match wiring.state {
             State::Failed { detail } => State::Failed {
                 detail: said(&detail),

@@ -78,7 +78,7 @@ async fn invoked(
 ) -> Result<Invocation, Box<Problem>> {
     let composed = Box::pin(compose(ctx, forms, action, chooser)).await?;
     Ok(Invocation {
-        addressed: addressed(action, &composed.plan),
+        addressed: addressed(&composed.action, &composed.plan),
         command: composed.command,
         stack_edits: composed.stack_edits,
         renewal: composed.renewal,

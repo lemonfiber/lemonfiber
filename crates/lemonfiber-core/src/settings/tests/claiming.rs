@@ -18,10 +18,12 @@ use crate::seed::State;
 use crate::stack::compose::Action;
 
 mod alone;
+mod drifted;
 mod fronting;
 mod owed;
 mod ready;
 mod switching;
+mod unrelated;
 mod waiting;
 
 /// The adapter in front of the held-back service, declared `with` it.
@@ -180,6 +182,26 @@ fn stopped_the_part(seen: &[Vec<String>]) -> bool {
     seen.iter().any(|argv| {
         argv.iter().any(|word| word == "stop") && argv.iter().any(|word| word == "answering")
     })
+}
+
+/// Whether a start of a form came to the part left unclaimed: named so in its report, or
+/// refused as that, where the start then ended before it settled.
+fn left_the_part_unclaimed(started: &Result<crate::model::LifecycleReport, Box<Problem>>) -> bool {
+    match started {
+        Ok(report) => report
+            .first
+            .unclaimed
+            .iter()
+            .map(|one| one.service.as_str())
+            .eq(["answering"]),
+        Err(refused) => {
+            refused.code == UNCLAIMED_STOPPED
+                && refused
+                    .detail
+                    .as_deref()
+                    .is_some_and(|detail| detail.starts_with("answering"))
+        }
+    }
 }
 
 /// Every request the adapter was asked at `path`.
@@ -438,26 +460,30 @@ async fn a_start_that_fails_still_stops_again_each_part_it_could_not_claim() {
 
 #[tokio::test(start_paused = true)]
 async fn a_first_start_on_an_engine_that_cannot_say_what_runs_claims_what_it_started() {
-    let http = answering(&["open"], &["open"]);
+    let http = answering(&["open", "open"], &["open", "open"]);
     let mut machine = claiming("unlisted", http);
+    assert!(entered(&machine).await.is_err());
     machine.ctx.seams.engine = Arc::new(
         crate::test_support::contracted_engine(&["answering", ADAPTER]).refusing(&[Question::List]),
     );
 
-    let refused = entered(&machine).await.err();
+    let started = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
 
-    assert_eq!(
-        refused.as_ref().map(|problem| problem.code),
-        Some(UNCLAIMED_STOPPED)
-    );
+    assert!(left_the_part_unclaimed(&started), "{started:?}");
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_first_started_part_left_restarting_is_stopped_again_and_named_unclaimed() {
-    let http = answering(&["open"], &["open"]);
+    let http = answering(&["open", "open"], &["open", "open"]);
     let mut machine = claiming("restarting", http);
+    assert!(entered(&machine).await.is_err());
     let published: Vec<(&str, &str, u16)> = ["answering", ADAPTER]
         .iter()
         .map(|service| (*service, "127.0.0.1", crate::test_support::CONTRACTED_PORT))
@@ -471,19 +497,14 @@ async fn a_first_started_part_left_restarting_is_stopped_again_and_named_unclaim
         .publishing(&published),
     );
 
-    let refused = entered(&machine).await.err();
+    let started = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
 
-    assert_eq!(
-        refused.as_ref().map(|problem| problem.code),
-        Some(UNCLAIMED_STOPPED)
-    );
-    assert!(
-        refused
-            .as_ref()
-            .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|detail| detail.starts_with("answering")),
-        "{refused:?}"
-    );
+    assert!(left_the_part_unclaimed(&started), "{started:?}");
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
@@ -571,7 +592,7 @@ async fn a_start_or_restart_lemonfiber_builds_is_refused_where_what_is_installed
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_rehearsed_restart_names_the_claim_it_would_ask_and_asks_none() {
+async fn a_rehearsed_restart_of_a_part_already_claimed_names_no_claim_and_asks_none() {
     let http = answering(&["ours"], &["ours"]);
     let machine = claiming("rehearsed-restart", http.clone());
     assert!(entered(&machine).await.is_ok());
@@ -582,15 +603,13 @@ async fn a_rehearsed_restart_names_the_claim_it_would_ask_and_asks_none() {
         crate::app::engine::lifecycle(&ctx, &[], &Action::Restart(vec!["answering".to_owned()]))
             .await;
 
-    let first = restarted.map(|report| report.first).unwrap_or_default();
+    let first = restarted.map(|report| report.first);
     assert!(
         first
-            .claimed
-            .iter()
-            .all(|wiring| matches!(wiring.state, State::WouldWire { .. })),
+            .as_ref()
+            .is_ok_and(|first| first.claimed.is_empty() && first.unclaimed.is_empty()),
         "{first:?}"
     );
-    assert_eq!(first.claimed.len(), 1, "{first:?}");
     assert_eq!(asked_at(&http, CLAIM), asked);
 }
 
