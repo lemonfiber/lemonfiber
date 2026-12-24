@@ -91,9 +91,22 @@ pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode
 /// A run where every step succeeded and the stack then would not come back is the
 /// third case, and it is `Updated` — the update did work. The code still reports the
 /// failure, because what a script does next is run against the stack.
+///
+/// A run that brought back a part it could not claim stopped that part again, and exits
+/// as the refusal of the act that would have started it; one that could not stop it
+/// again fails.
 pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode {
     use lemonfiber_core::update::State;
 
+    if !report.first.unclaimed.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
+                .exit(),
+        );
+    }
+    if !report.first.unstopped.is_empty() {
+        return ExitCode::from(FAILURE);
+    }
     match report.state {
         State::Partial | State::Failed => ExitCode::from(FAILURE),
         // `Updated` is the update having succeeded, which is not the same fact as the

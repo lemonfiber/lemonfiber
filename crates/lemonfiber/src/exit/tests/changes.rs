@@ -119,6 +119,7 @@ fn only_an_update_that_stopped_part_way_is_a_failure() {
             moves: Vec::new(),
             guards: Vec::new(),
             pulled_into: None,
+            first: lemonfiber_core::model::FirstStart::default(),
         })))
     };
 
@@ -159,9 +160,51 @@ fn an_update_that_worked_and_left_the_stack_down_is_not_a_success() {
         moves: Vec::new(),
         guards: Vec::new(),
         pulled_into: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     })));
 
     assert_eq!(left_down, shown(std::process::ExitCode::from(FAILURE)));
+}
+
+/// A run that halted and also brought back a part it could not claim exits as that
+/// refusal: the part was stopped again, and a script reads why from the code.
+#[test]
+fn an_update_that_halted_and_left_a_part_unclaimed_exits_as_the_refusal() {
+    use lemonfiber_core::update::run::Report as Moving;
+    use lemonfiber_core::update::State;
+
+    let first = lemonfiber_core::model::FirstStart {
+        unclaimed: vec![lemonfiber_core::model::Unclaimed {
+            service: "trackarr".to_owned(),
+            adapter: Some("trackarr-adapter".to_owned()),
+            why: "trackarr was claimed and answers that anybody may still take it".to_owned(),
+        }],
+        ..lemonfiber_core::model::FirstStart::default()
+    };
+    let both = shown(settled(&Outcome::Update(Moving {
+        rehearsed: false,
+        state: State::Partial,
+        changes: Vec::new(),
+        in_flight: Vec::new(),
+        confirmed: true,
+        backup: None,
+        stack_edits: Vec::new(),
+        applied: Vec::new(),
+        halted: Some("sonarr did not come back".to_owned()),
+        held: Vec::new(),
+        changelog: lemonfiber_core::changelog::Notes::unread(),
+        offer: String::new(),
+        unvetted: None,
+        moved: Vec::new(),
+        moves: Vec::new(),
+        guards: Vec::new(),
+        pulled_into: None,
+        first,
+    })));
+
+    let refusal = lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED);
+    assert_eq!(both, shown(std::process::ExitCode::from(refusal.exit())));
+    assert_ne!(both, shown(std::process::ExitCode::from(FAILURE)));
 }
 
 #[test]

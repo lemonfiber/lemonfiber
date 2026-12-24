@@ -111,13 +111,13 @@ pub(super) async fn entered(
     let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
     if ctx.dry_run {
         let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
-        (entering.claimed, entering.proved) = (rehearsed.claimed, rehearsed.proved);
+        (entering.claimed, entering.proved, entering.unasked) =
+            (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     } else {
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
-        let before = crate::app::engine::Containers::read(ctx).await;
-        entering.unrestarted = restarting::restarted(ctx, &addressed).await;
-        let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
+        let first;
+        (entering.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
         crate::app::engine::first::refused(&first)?;
         (
             entering.claimed,

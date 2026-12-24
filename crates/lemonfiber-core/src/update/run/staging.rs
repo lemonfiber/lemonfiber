@@ -96,7 +96,7 @@ pub(super) async fn apply(
     let claim = engine::claimed(ctx, OPERATION).await?;
     let run = moved(ctx, manifest, &taking).await;
     engine::released(claim).await;
-    let (backup, edits, applied, halted) = run?;
+    let (backup, edits, applied, halted, first) = run?;
 
     // Recorded before the report is built, so a run that is reported is a run that is
     // in the record. Until this, the largest change this product makes to a machine
@@ -128,6 +128,7 @@ pub(super) async fn apply(
         moved: Vec::new(),
         guards: Vec::new(),
         pulled_into: Some(pulled_into),
+        first,
     })
 }
 
@@ -241,6 +242,7 @@ async fn moved(
         Vec<crate::model::StackEdit>,
         Vec<Applied>,
         Option<String>,
+        crate::model::FirstStart,
     ),
     Box<Problem>,
 > {
@@ -267,23 +269,27 @@ async fn moved(
     // the run meant to take has been taken and each service answered its own probe,
     // so the update is done and there is nothing to undo — and an error in place of
     // the report is what would have somebody reverse a migration that worked.
-    let halted = match halted {
-        stopped @ Some(_) => stopped,
-        None => whole(ctx, &Action::Start(Vec::new()))
-            .await
-            .err()
-            .map(|cause| unrestored(&cause)),
+    let mut addressed: Vec<String> = taking
+        .iter()
+        .map(|step| step.change.service.clone())
+        .collect();
+    let halted = if halted.is_some() {
+        halted
+    } else {
+        let restored = whole(ctx, &Action::Start(Vec::new())).await;
+        addressed.extend(engine::Containers::read(ctx).await.living());
+        restored.err().map(|cause| unrestored(&cause))
     };
-    // Whatever came back up that was not running before the update and that a start
-    // holds back or owes a proof is first-started, as any start's is: claimed, or
-    // stopped again and said.
-    let first = engine::first::started(ctx, &before, &[]).await;
-    let unclaimed = engine::first::refusal(&first);
+    // Whatever came back up that was not running before the update, or that a start of
+    // the run addressed, and that the stack holds back or owes a proof is first-started,
+    // as any start's is: claimed, or stopped again and said.
+    let first = engine::first::started(ctx, &before, &addressed).await;
     Ok((
         archive.path.display().to_string(),
         edits,
         applied,
-        halted.or(unclaimed),
+        halted,
+        first,
     ))
 }
 

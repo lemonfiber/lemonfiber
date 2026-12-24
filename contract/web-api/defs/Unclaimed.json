@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A part a first start could not claim, stopped again with each service started with it\nunless `unstopped` names it still running.",
+  "description": "A part a first start could not claim, stopped again unless `unstopped` names it still\nrunning.",
   "type": "object",
   "properties": {
     "adapter": {

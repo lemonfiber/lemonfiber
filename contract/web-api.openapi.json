@@ -10212,7 +10212,7 @@
             ]
           },
           "unclaimed": {
-            "description": "Each part it could not claim, stopped again with each service started with it unless\n`unstopped` names it.",
+            "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
             "items": {
               "$ref": "#/components/schemas/Unclaimed"
             },
@@ -23728,6 +23728,13 @@
             },
             "type": "array"
           },
+          "claimed": {
+            "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "confirmed": {
             "description": "Whether the steps were agreed to, or only shown.",
             "type": "boolean"
@@ -23778,6 +23785,13 @@
             "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
             "type": "string"
           },
+          "proved": {
+            "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "pulled_into": {
             "anyOf": [
               {
@@ -23803,6 +23817,34 @@
           "state": {
             "$ref": "#/components/schemas/UpdateState",
             "description": "The one word the run comes to."
+          },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came\nto could not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unclaimed": {
+            "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
+            "items": {
+              "$ref": "#/components/schemas/Unclaimed"
+            },
+            "type": "array"
+          },
+          "unstopped": {
+            "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
           },
           "unvetted": {
             "anyOf": [
@@ -26369,7 +26411,7 @@
         "type": "object"
       },
       "Unclaimed": {
-        "description": "A part a first start could not claim, stopped again with each service started with it\nunless `unstopped` names it still running.",
+        "description": "A part a first start could not claim, stopped again unless `unstopped` names it still\nrunning.",
         "properties": {
           "adapter": {
             "description": "The service speaking `owner.claim` in front of it, which was asked to claim it; none\nwhere what is installed or what is held back could not be read to find it.",

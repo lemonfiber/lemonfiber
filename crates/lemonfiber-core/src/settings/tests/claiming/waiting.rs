@@ -3,11 +3,8 @@
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claimed, claiming, CLAIM, OWNER};
+use super::{asked_at, claimed, claiming, CLAIM, OWNER, READY};
 use crate::seed::State;
-
-/// Where the adapter answers whether its upstream answers.
-const READY: &str = "/lemonfiber/adapter/v1/ready";
 
 #[tokio::test(start_paused = true)]
 async fn a_first_start_asks_the_claim_only_once_the_adapter_says_its_upstream_answers() {

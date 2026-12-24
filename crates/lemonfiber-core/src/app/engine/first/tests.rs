@@ -205,7 +205,7 @@ async fn a_part_no_stop_reached_is_named_still_running_and_never_said_stopped() 
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_rehearsal_on_a_live_context_asks_and_stops_nothing() {
+async fn a_rehearsal_that_cannot_read_what_is_held_back_says_so_and_stops_nothing() {
     let env = crate::test_support::env_without_password("first-rehearsed-live");
     let (ctx, runner) = unreadable(&env);
 

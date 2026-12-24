@@ -16,58 +16,67 @@ use crate::model::{FirstStart, Unclaimed, Unstopped};
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
+mod ready;
+
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where it was not running when `before` was read or the start `addressed` it, and its
-/// container runs, is paused or is restarting now: each waited on, within install's
-/// patience, until it answers its health and the adapter in front of it says its upstream
-/// answers, then each claim asked in front of it, each part that could not be claimed stopped again with what
-/// started with it, and each proof owed what is left running. A part that ran unclaimed,
-/// or was stopped unclaimed, is claimed again by the next start of it.
+/// container runs, is paused or is restarting now. Each part, with the adapter in front of
+/// it, is waited on within install's patience until it answers its health and the adapter
+/// says its upstream answers, and claimed as soon as it does, whatever else is still
+/// starting; one whose wait runs out is not asked and is stopped again at once. Each part
+/// that could not be claimed is stopped again with what started with it, and each proof
+/// owed what is left running is asked. A part that ran unclaimed, or was stopped
+/// unclaimed, is claimed again by the next start of it.
 ///
 /// Where what is held back cannot be read, each service the start addressed that was not
 /// running before it is taken as unclaimed and stopped again, saying why; where what runs
 /// cannot be read, each service held back or owed that the start reached is asked.
 pub(crate) async fn started(ctx: &Ctx, before: &Containers, addressed: &[String]) -> FirstStart {
+    halting(ctx, before, addressed).await.0
+}
+
+/// What [`started`] came to, and each service of the project that was running when it
+/// began and is not once it ended: what it stopped again, whatever carried the stop.
+pub(crate) async fn halting(
+    ctx: &Ctx,
+    before: &Containers,
+    addressed: &[String],
+) -> (FirstStart, BTreeSet<String>) {
     let reached = |service: &String| !before.ran(service) || addressed.contains(service);
-    let (manifest, started, listed): (Manifest, Vec<String>, bool) =
-        match (firsts(ctx), Containers::listed(ctx).await) {
-            (Ok((manifest, firsts)), Ok(now)) => (
-                manifest,
-                firsts
-                    .into_iter()
-                    .filter(|service| now.live(service) && reached(service))
-                    .collect(),
-                true,
-            ),
-            (Ok((manifest, firsts)), Err(_)) => (
-                manifest,
-                firsts
-                    .into_iter()
-                    .filter(|service| reached(service))
-                    .collect(),
-                false,
-            ),
-            (Err(why), _) => {
-                let unread: Vec<String> = addressed
-                    .iter()
-                    .filter(|service| !before.ran(service))
-                    .cloned()
-                    .collect();
-                let mut first = FirstStart::default();
-                let unclaimed = unknown(
-                    &unread,
-                    &format!("whether it is held back could not be read: {why}"),
-                );
-                stop_again(ctx, &mut first, unclaimed).await;
-                return first;
-            }
-        };
-    if listed {
-        let patience = crate::patience::Patience::within(ctx.patience);
-        let before = Containers::default();
-        let _ = super::recreated::came_up_within(ctx, &manifest, &before, &started, patience).await;
+    match (firsts(ctx), Containers::listed(ctx).await) {
+        (Ok((manifest, firsts)), Ok(now)) => {
+            let started: Vec<String> = firsts
+                .into_iter()
+                .filter(|service| now.live(service) && reached(service))
+                .collect();
+            let first = ready::claimed_as_ready(ctx, &manifest, &started).await;
+            let after = Containers::read(ctx).await;
+            let halted = now
+                .living()
+                .into_iter()
+                .filter(|service| !after.live(service))
+                .collect();
+            (first, halted)
+        }
+        (Ok((_, firsts)), Err(_)) => {
+            let started: Vec<String> = firsts.into_iter().filter(reached).collect();
+            (ran(ctx, &started).await, BTreeSet::new())
+        }
+        (Err(why), _) => {
+            let unread: Vec<String> = addressed
+                .iter()
+                .filter(|service| !before.ran(service))
+                .cloned()
+                .collect();
+            let mut first = FirstStart::default();
+            let unclaimed = unknown(
+                &unread,
+                &format!("whether it is held back could not be read: {why}"),
+            );
+            let halted = stop_again(ctx, &mut first, unclaimed).await;
+            (first, halted.into_iter().collect())
+        }
     }
-    ran(ctx, &started).await
 }
 
 /// What a start of `services` would ask, said and asked of nothing, whatever `ctx` is:
@@ -133,44 +142,114 @@ async fn ran(ctx: &Ctx, started: &[String]) -> FirstStart {
     if started.is_empty() {
         return first;
     }
+    let stopped = claimed(ctx, &mut first, started, None).await;
+    if ctx.dry_run {
+        first.proved = crate::app::plugins::owing::owed(ctx, started);
+        return first;
+    }
+    let left: Vec<String> = started
+        .iter()
+        .filter(|service| !stopped.contains(service))
+        .cloned()
+        .collect();
+    proved(ctx, &mut first, &left).await;
+    first
+}
+
+/// Each claim in front of `started` asked, or skipped where `unready` says why they did
+/// not come up, recorded in `first`, and each part not claimed stopped again with what
+/// started with it: every service the stop reached. A rehearsal stops nothing.
+async fn claimed(
+    ctx: &Ctx,
+    first: &mut FirstStart,
+    started: &[String],
+    unready: Option<&str>,
+) -> Vec<String> {
     let unclaimed: Vec<Unclaimed> =
-        match crate::seed::run::owning::claimed_at_start(ctx, started).await {
+        match crate::seed::run::owning::claimed_at_start(ctx, started, unready).await {
             Ok(asked) => {
+                let held = held_secrets(ctx);
                 let unclaimed = asked
                     .iter()
                     .filter_map(|one| {
                         one.unheld().map(|why| Unclaimed {
                             service: one.part.clone(),
                             adapter: Some(one.adapter.clone()),
-                            why,
+                            why: withheld(&held, &why),
                         })
                     })
                     .collect();
-                first.claimed = asked
-                    .into_iter()
-                    .map(|one| one.wiring)
-                    .filter(|wiring| wiring.state != crate::seed::State::AlreadyWired)
-                    .collect();
+                first.claimed.extend(
+                    asked
+                        .into_iter()
+                        .map(|one| one.wiring)
+                        .filter(|wiring| wiring.state != crate::seed::State::AlreadyWired)
+                        .map(|mut wiring| {
+                            wiring.state = withheld_from(&held, wiring.state);
+                            wiring
+                        }),
+                );
                 unclaimed
             }
-            Err(why) => unknown(started, &format!("who holds it could not be asked: {why}")),
+            Err(why) => {
+                let why = format!("who holds it could not be asked: {why}");
+                if ctx.dry_run {
+                    first.unasked = Some(why);
+                    return Vec::new();
+                }
+                unknown(started, &why)
+            }
         };
     if ctx.dry_run {
-        first.proved = crate::app::plugins::owing::owed(ctx, started);
-        return first;
+        return Vec::new();
     }
-    let stopped = stop_again(ctx, &mut first, unclaimed).await;
-    let left: Vec<String> = started
-        .iter()
-        .filter(|service| !stopped.contains(service))
-        .cloned()
-        .collect();
-    let owing = crate::app::plugins::owing::asked(ctx, &left).await;
+    stop_again(ctx, first, unclaimed).await
+}
+
+/// Every value the secret store holds that is long enough to stand for nothing else.
+fn held_secrets(ctx: &Ctx) -> Vec<String> {
+    crate::settings::Stores::of(ctx)
+        .secrets
+        .values()
+        .filter(|value| value.chars().count() >= 4)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `text`, which an adapter may have written, with each of `held` withheld.
+fn withheld(held: &[String], text: &str) -> String {
+    held.iter().fold(text.to_owned(), |text, value| {
+        text.replace(value.as_str(), "<withheld>")
+    })
+}
+
+/// `state`, with each of `held` withheld from the words an adapter may have written in it.
+fn withheld_from(held: &[String], state: crate::seed::State) -> crate::seed::State {
+    use crate::seed::State;
+    match state {
+        State::Failed { detail } => State::Failed {
+            detail: withheld(held, &detail),
+        },
+        State::Refused { reason } => State::Refused {
+            reason: withheld(held, &reason),
+        },
+        State::Skipped { reason } => State::Skipped {
+            reason: withheld(held, &reason),
+        },
+        State::Unmatched { reason } => State::Unmatched {
+            reason: withheld(held, &reason),
+        },
+        other => other,
+    }
+}
+
+/// Each proof owed `left` asked, and what it came to recorded in `first`.
+async fn proved(ctx: &Ctx, first: &mut FirstStart, left: &[String]) {
+    let owing = crate::app::plugins::owing::asked(ctx, left).await;
     first.proved = owing.proved;
     first.stopped.extend(owing.stopped);
     first.unstopped.extend(owing.unstopped);
     first.unasked = owing.unasked;
-    first
 }
 
 /// Why `first` refuses, in one sentence, where it left a part unclaimed; nothing otherwise.
@@ -281,7 +360,7 @@ pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
             UNCLAIMED_STOPPED,
             summary,
             "A part nobody holds answers whoever on the network registers first, so lemonfiber \
-             stops it with each service started with it. Every value given was kept.",
+             stops it again. Every value given was kept.",
             Remedy::new(
                 "Put right what stopped the claim, then start a form that holds it: that start \
                  claims it again",

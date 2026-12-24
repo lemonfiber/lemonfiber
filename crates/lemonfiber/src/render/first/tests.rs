@@ -26,16 +26,51 @@ fn each_claim_and_each_part_left_unclaimed_is_said() {
     })
     .text();
 
-    assert!(said.contains("Claimed as it first started:"), "{said}");
-    assert!(said.contains("trackarr claimed"), "{said}");
+    assert!(!said.contains("Claimed as it first started:"), "{said}");
+    assert!(!said.contains("trackarr claimed"), "{said}");
     assert!(
         said.contains(
-            "trackarr was stopped again with each service started with it, since nothing \
-             claimed it through trackarr-adapter: nobody holds it. The next start of a form \
-             holding it claims it again."
+            "trackarr was stopped again, since nothing claimed it through trackarr-adapter: \
+             nobody holds it. The next start of a form holding it claims it again."
         ),
         "{said}"
     );
+}
+
+#[test]
+fn only_a_claim_that_held_is_said_claimed_and_one_somebody_else_holds_is_said_left_running() {
+    let wiring = |name: &str, state| Wiring::settled(name.to_owned(), state);
+    let said = first(&FirstStart {
+        claimed: vec![
+            wiring("trackarr claimed", State::Wired),
+            wiring(
+                "qui claimed",
+                State::Refused {
+                    reason: "somebody else holds it".to_owned(),
+                },
+            ),
+            wiring(
+                "komga claimed",
+                State::Skipped {
+                    reason: "it did not come up".to_owned(),
+                },
+            ),
+        ],
+        ..FirstStart::default()
+    })
+    .text();
+
+    let claimed = said.find("Claimed as it first started:");
+    let theirs = said.find("Held by somebody else, so left running as it is:");
+    assert!(claimed.is_some() && theirs.is_some(), "{said}");
+    let (claimed, theirs) = (claimed.unwrap_or_default(), theirs.unwrap_or_default());
+    let at = |name: &str| said.find(name).unwrap_or_default();
+    assert!(
+        claimed < at("trackarr claimed") && at("trackarr claimed") < theirs,
+        "{said}"
+    );
+    assert!(theirs < at("qui claimed"), "{said}");
+    assert!(!said.contains("komga claimed"), "{said}");
 }
 
 #[test]

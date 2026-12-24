@@ -14,10 +14,10 @@ use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
 use crate::wiring::Filler;
 
-/// The engine's id for the container of each service of the project, and what it was
+/// The engine's id for every container of each service of the project, and what each was
 /// doing, as it stood before a start ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Containers(BTreeMap<String, (String, Lifecycle)>);
+pub struct Containers(BTreeMap<String, Vec<(String, Lifecycle)>>);
 
 impl Containers {
     /// Each service's container as the engine holds it now, and what it is doing: none where
@@ -40,86 +40,105 @@ impl Containers {
             .map_err(|failure| {
                 format!("the container engine could not be asked what runs: {failure}")
             })?;
-        Ok(Self(
-            listed
-                .into_iter()
-                .map(|container| (container.service, (container.id, container.lifecycle)))
-                .collect(),
-        ))
+        let mut held: BTreeMap<String, Vec<(String, Lifecycle)>> = BTreeMap::new();
+        for container in listed {
+            held.entry(container.service)
+                .or_default()
+                .push((container.id, container.lifecycle));
+        }
+        Ok(Self(held))
     }
 
-    /// Whether `service`'s container was running when these were read.
+    /// Whether a container of `service` was running when these were read.
     pub(crate) fn ran(&self, service: &str) -> bool {
-        matches!(self.0.get(service), Some((_, Lifecycle::Running)))
+        self.of(service)
+            .any(|(_, lifecycle)| matches!(lifecycle, Lifecycle::Running))
     }
 
-    /// Whether `service`'s container was one the engine may still bring up or answer from:
-    /// running, paused, or restarting.
+    /// Whether a container of `service` was one the engine may still bring up or answer
+    /// from: running, paused, or restarting.
     pub(crate) fn live(&self, service: &str) -> bool {
-        matches!(
-            self.0.get(service),
-            Some((
-                _,
-                Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
-            ))
-        )
+        self.of(service).any(|(_, lifecycle)| alive(*lifecycle))
     }
 
-    /// The engine's id for the container of each of `services` it may still bring up.
+    /// Each service with a container the engine may still bring up or answer from.
+    pub(crate) fn living(&self) -> BTreeSet<String> {
+        self.0
+            .keys()
+            .filter(|service| self.live(service))
+            .cloned()
+            .collect()
+    }
+
+    /// The engine's id for every container of each of `services` it may still bring up.
     pub(crate) fn live_ids(&self, services: &[String]) -> Vec<String> {
         services
             .iter()
-            .filter(|service| self.live(service))
-            .filter_map(|service| self.0.get(service).map(|(id, _)| id.clone()))
+            .flat_map(|service| self.of(service))
+            .filter(|(_, lifecycle)| alive(*lifecycle))
+            .map(|(id, _)| id.clone())
             .collect()
+    }
+
+    /// Every container of `service`, with what it was doing.
+    fn of(&self, service: &str) -> impl Iterator<Item = &(String, Lifecycle)> {
+        self.0.get(service).into_iter().flatten()
     }
 
     /// Each service whose container `now` holds is another than the one held here.
     fn recreated(&self, now: &Self) -> BTreeSet<String> {
         now.0
             .iter()
-            .filter(|(service, (id, _))| {
-                self.0.get(*service).is_some_and(|(before, _)| before != id)
+            .filter(|(service, containers)| {
+                self.0.get(*service).is_some_and(|before| {
+                    containers
+                        .iter()
+                        .any(|(id, _)| !before.iter().any(|(was, _)| was == id))
+                })
             })
             .map(|(service, _)| service.clone())
             .collect()
     }
 }
 
+/// Whether a container doing `lifecycle` is one the engine may still bring up or answer
+/// from.
+const fn alive(lifecycle: Lifecycle) -> bool {
+    matches!(
+        lifecycle,
+        Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+    )
+}
+
 /// Wait, within a restart's patience each, for every service whose container is another
 /// than `before` held to answer, asked through the adapter in front of it or the one it is;
-/// a service asked over no contract is not waited on.
+/// a service asked over no contract, or one of `halted`, is not waited on.
 pub(crate) async fn answered(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     before: &Containers,
+    halted: &BTreeSet<String>,
 ) {
-    let _ = came_up(ctx, manifest, before, &[]).await;
+    let patience = crate::patience::RESTART;
+    let _ = came_up_within(ctx, manifest, before, &[], patience, halted).await;
 }
 
 /// Each of `started`, and each service whose container is another than `before` held,
-/// but those that run on a schedule and exit, waited on within a restart's patience until the engine reads it healthy, or running
-/// where it declares no probe, and then until the adapter in front of it, or the one it
-/// is, says its upstream answers; each that did not, with why.
-pub(crate) async fn came_up(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    before: &Containers,
-    started: &[String],
-) -> Vec<Unran> {
-    came_up_within(ctx, manifest, before, started, crate::patience::RESTART).await
-}
-
-/// [`came_up`], each waited on within `patience` rather than a restart's.
+/// but those that run on a schedule and exit and those of `halted`, waited on within
+/// `patience` until the engine reads it healthy, or running where it declares no probe,
+/// and then until the adapter in front of it, or the one it is, says its upstream
+/// answers; each that did not, with why.
 pub(crate) async fn came_up_within(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     before: &Containers,
     started: &[String],
     patience: crate::patience::Patience,
+    halted: &BTreeSet<String>,
 ) -> Vec<Unran> {
     let mut brought = before.recreated(&Containers::read(ctx).await);
     brought.extend(started.iter().cloned());
+    brought.retain(|service| !halted.contains(service));
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
