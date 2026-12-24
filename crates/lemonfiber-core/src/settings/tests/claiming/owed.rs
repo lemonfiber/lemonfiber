@@ -79,7 +79,13 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_once_its_adapte
             ],
         ),
         (CLAIM, vec![Answer::reply(200, "\"ours\"")]),
-        (OWNER, vec![Answer::reply(200, "\"ours\"")]),
+        (
+            OWNER,
+            vec![
+                Answer::reply(200, "\"open\""),
+                Answer::reply(200, "\"ours\""),
+            ],
+        ),
         (ABOUT, vec![Answer::reply(200, about)]),
     ]);
     let mut machine = claiming("owed-claimed", http.clone());

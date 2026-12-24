@@ -17,6 +17,19 @@ pub struct Unclaimed {
     pub why: String,
 }
 
+/// A part lemonfiber's record says it holds that a start could not check, left running:
+/// its adapter could not be asked, did not answer, or did not say for certain who holds it
+/// within the start's patience.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Unchecked {
+    /// The service left running.
+    pub service: String,
+    /// The service speaking `owner.claim` in front of it, which was asked who holds it.
+    pub adapter: String,
+    /// Why who holds it could not be checked.
+    pub why: String,
+}
+
 /// What a start that first started services held back, or owed a proof, came to: each
 /// claim it asked, each part it could not claim, and each proof it asked. Empty where it
 /// first started none.
@@ -29,6 +42,10 @@ pub struct FirstStart {
     /// Each part it could not claim, stopped again unless `unstopped` names it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unclaimed: Vec<Unclaimed>,
+    /// Each part lemonfiber's record says it holds whose holder it could not check, left
+    /// running.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unchecked: Vec<Unchecked>,
     /// Each proof owed a service it started, with what asking it came to; on a rehearsal,
     /// each it would ask, with nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

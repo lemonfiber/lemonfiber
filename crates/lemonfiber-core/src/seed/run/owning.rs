@@ -10,11 +10,15 @@
 //! A part found open again where lemonfiber recorded claiming it is claimed back by the
 //! next start of it; a seed says it as drift. A part somebody else holds is never taken.
 
+mod claiming;
 mod coded;
 mod restarts;
 mod starting;
+mod unsure;
 
 use std::collections::BTreeSet;
+
+use futures_util::future::OptionFuture;
 
 use lemonfiber_contract::capabilities::owner::claim;
 
@@ -24,13 +28,15 @@ use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::plugin::Installed;
-use crate::ports::service::{Claim, Failure, Owner, Ownership};
+use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
+pub(crate) use claiming::{claimed, held};
 use coded::Coded;
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
+use unsure::{unchecked, unlapsed};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";
@@ -103,56 +109,6 @@ async fn asked(ctx: &Ctx, speaker: &Filler) -> Option<claim::Adapter> {
     }
 }
 
-/// Who holds `part` once it has settled: `first`, or where that says it is settling,
-/// who holds it after asking again within a restart's patience, through the moments its
-/// upstream does not answer while it starts again.
-async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    if !matches!(first, Ok(Owner::Settling)) {
-        return first;
-    }
-    crate::patience::RESTART
-        .until(
-            || part.owner(),
-            |owner| {
-                !matches!(
-                    owner,
-                    Ok(Owner::Settling) | Err(Failure::Unavailable { .. })
-                )
-            },
-        )
-        .await
-}
-
-/// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
-/// takes the claim only once its upstream restarts, once that has started again, and
-/// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again; where it is refused, as [`after_refusal`] says.
-///
-/// # Errors
-///
-/// Returns [`Failure`] where it could not be asked, or its upstream not started again, or
-/// the refusal where its adapter does not then say who holds it.
-pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
-    match reaching.part.claim().await {
-        Ok(Claim::Held(owner)) => settled(reaching.part, Ok(owner)).await,
-        Ok(Claim::Restarting(_)) => {
-            reaching.restarts.restarted().await?;
-            held(reaching.part).await
-        }
-        Err(Failure::Unavailable { .. }) => settled(reaching.part, Ok(Owner::Settling)).await,
-        Err(refused) => after_refusal(reaching.part, refused).await,
-    }
-}
-
-/// Who holds `part` once a claim of it was `refused`: lemonfiber or somebody else, where
-/// its adapter says so; the refusal otherwise.
-async fn after_refusal(part: &dyn Ownership, refused: Failure) -> Result<Owner, Failure> {
-    match held(part).await {
-        Ok(owner @ (Owner::Ours | Owner::Theirs)) => Ok(owner),
-        _ => Err(refused),
-    }
-}
-
 /// What claiming a part as install proves it came to.
 #[derive(Debug)]
 pub(crate) enum Installing {
@@ -195,15 +151,6 @@ pub(crate) async fn claimed_as_installed(
     }
 }
 
-/// Who holds `part` once it has settled, changing nothing.
-///
-/// # Errors
-///
-/// Returns [`Failure`] where it could not be asked.
-pub(crate) async fn held(part: &dyn Ownership) -> Result<Owner, Failure> {
-    settled(part, part.owner().await).await
-}
-
 /// What the report calls a part's claim.
 fn connection(name: &str) -> String {
     format!("{name} claimed")
@@ -220,30 +167,36 @@ pub(super) async fn owned(
     let at = ctx.stamp();
     let mut wirings = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
-        wirings.push(
-            one(
-                ctx,
-                (fillers, installed),
-                (claimable, asked),
-                (baseline, at),
-                false,
-            )
-            .await,
-        );
+        let held = ours(baseline, &claimable.part.id) && !ctx.dry_run;
+        let (wiring, certain) = one(
+            ctx,
+            (fillers, installed),
+            (claimable, asked),
+            (baseline, at),
+            false,
+        )
+        .await;
+        wirings.push(if held && !certain {
+            unchecked(&claimable.part.name, wiring)
+        } else {
+            wiring
+        });
     }
     wirings
 }
 
-/// One part claimed, where lemonfiber has not claimed it before or, `reclaiming`, where it
-/// finds open a part it claimed before, and how it stands, the baseline recording it held
-/// at `at` where it is lemonfiber's.
+/// One part, asked once who holds it once that has settled, claimed where it is open and
+/// lemonfiber has not claimed it before or, `reclaiming`, where lemonfiber claimed it
+/// before, and how it stands, the baseline recording it held at `at` where it is
+/// lemonfiber's, and not held where it was recorded so and is found open or somebody
+/// else's. Beside it, whether its adapter said for certain who holds it.
 async fn one(
     ctx: &Ctx,
     (fillers, installed): (&Fillers, &[Installed]),
     (claimable, asked): (Claimable<'_>, Option<claim::Adapter>),
     (baseline, at): (&mut Baseline, Instant),
     reclaiming: bool,
-) -> Wiring {
+) -> (Wiring, bool) {
     let name = claimable.part.name.as_str();
     let id = claimable.part.id.as_str();
     let recorded = baseline.expected(id, FIELD).is_some();
@@ -252,10 +205,12 @@ async fn one(
         .as_ref()
         .filter(|_| !ctx.dry_run)
         .map(|coded| coded.lapse(ctx));
-    let wiring = match (lapsed, asked.as_ref()) {
-        (Some(Err(detail)), _) => Wiring::settled(connection(name), State::Failed { detail }),
-        (_, None) => Wiring::settled(connection(name), unasked(name)),
-        (_, Some(asked)) => {
+    let owner = OptionFuture::from(asked.as_ref().map(|asked| held(asked))).await;
+    let certain = matches!(owner, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
+    let wiring = match (lapsed, asked.as_ref(), owner) {
+        (Some(Err(detail)), _, owner) => unlapsed(claimable, owner.as_ref(), detail),
+        (_, None, _) | (_, _, None) => Wiring::settled(connection(name), unasked(name)),
+        (_, Some(asked), Some(owner)) => {
             let restarted = Restarted {
                 ctx,
                 restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
@@ -265,7 +220,7 @@ async fn one(
                 restarts: &restarted,
             };
             let recorded = (recorded, reclaiming);
-            owning(ctx, claimable, reaching, recorded, coded.as_ref()).await
+            owning(ctx, claimable, reaching, (recorded, owner), coded.as_ref()).await
         }
     };
     let wiring = match &asked {
@@ -274,10 +229,10 @@ async fn one(
     };
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
         baseline.record(id, FIELD, OURS, at);
-    } else if coded.is_some() && recorded {
+    } else if coded.is_some() && recorded && certain {
         baseline.record(id, FIELD, NOT_OURS, at);
     }
-    wiring
+    (wiring, certain)
 }
 
 /// `wiring`, warning, where it is a part just claimed whose speaker declares `opt_out`, of
@@ -315,35 +270,31 @@ async fn opted(claimable: Claimable<'_>, mut wiring: Wiring, asked: &claim::Adap
     wiring
 }
 
-/// One part, claimed where lemonfiber has not claimed it before and the run is not one
-/// that only says what it would do, with its `coded` codes where it takes any; where it was
-/// `recorded` as claimed and is found open, said drifted, or claimed again `reclaiming`.
+/// One part, which `owner` says holds it once that has settled: claimed where it is open,
+/// lemonfiber has not claimed it before and the run is not one that only says what it
+/// would do, with its `coded` codes where it takes any; where it was `recorded` as claimed
+/// and is found open, said drifted, or claimed again `reclaiming`. A part lemonfiber or
+/// somebody else holds is asked no claim.
 async fn owning(
     ctx: &Ctx,
     claimable: Claimable<'_>,
     reaching: Reaching<'_>,
-    (recorded, reclaiming): (bool, bool),
+    ((recorded, reclaiming), owner): ((bool, bool), Result<Owner, Failure>),
     coded: Option<&Coded<'_>>,
 ) -> Wiring {
     let name = claimable.part.name.as_str();
-    let open_again = recorded
-        && reclaiming
-        && !ctx.dry_run
-        && matches!(held(reaching.part).await, Ok(Owner::Open));
-    if (!recorded || open_again) && !ctx.dry_run {
-        let Some(coded) = coded else {
-            return Wiring::settled(
-                connection(name),
-                answered(claimable, claimed(reaching).await),
-            );
-        };
-        return match held(reaching.part).await {
-            Ok(Owner::Open) => claimed_with(ctx, claimable, reaching, coded).await,
-            other => Wiring::settled(connection(name), answered(claimable, other)),
-        };
-    }
-    let state = match held(reaching.part).await {
+    let claims = (!recorded || reclaiming) && !ctx.dry_run;
+    let state = match owner {
         Ok(Owner::Ours) => State::AlreadyWired,
+        Ok(Owner::Open) if claims => {
+            let Some(coded) = coded else {
+                return Wiring::settled(
+                    connection(name),
+                    answered(claimable, claimed(reaching).await),
+                );
+            };
+            return claimed_with(ctx, claimable, reaching, coded).await;
+        }
         Ok(Owner::Open) if recorded => return drifted(name),
         Ok(Owner::Open) => State::WouldWire {
             yours: Some(NOBODY.to_owned()),
@@ -435,7 +386,17 @@ pub(super) async fn put_back(
                 yours: Some(NOBODY.to_owned()),
                 ours: None,
             },
-            other => answered(claimable, other),
+            Ok(Owner::Theirs) => answered(claimable, Ok(Owner::Theirs)),
+            other => {
+                let wiring =
+                    Wiring::settled(connection(&claimable.part.name), answered(claimable, other));
+                wirings.push(if ours(baseline, &claimable.part.id) {
+                    unchecked(&claimable.part.name, wiring)
+                } else {
+                    wiring
+                });
+                continue;
+            }
         };
         let wiring = Wiring::settled(connection(&claimable.part.name), state);
         wirings.push(opted(claimable, wiring, &asked).await);

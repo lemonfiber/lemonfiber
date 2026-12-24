@@ -7,7 +7,7 @@ use crate::stack::compose::Action;
 
 #[tokio::test(start_paused = true)]
 async fn a_part_recorded_claimed_and_found_open_is_claimed_again_and_left_running() {
-    let http = answering(&["ours", "ours"], &["open", "ours"]);
+    let http = answering(&["ours", "ours"], &["open", "open", "open", "ours"]);
     let machine = claiming("drifted", http.clone());
     assert!(entered(&machine).await.is_ok());
     let stops = |seen: &[Vec<String>]| {

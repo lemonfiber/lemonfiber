@@ -17,13 +17,34 @@ pub(crate) struct Asked {
     pub(crate) adapter: String,
     /// How the part stands, as a seed reports it.
     pub(crate) wiring: Wiring,
+    /// Whether lemonfiber's record says it holds the part and its adapter did not say for
+    /// certain who does.
+    pub(crate) unconfirmed: bool,
 }
 
 impl Asked {
     /// Why nobody it trusts holds the part, where a start may not leave it running: open
     /// still, a claim that failed, or an adapter that did not answer. Nothing where it is
-    /// lemonfiber's, where somebody else holds it, or where a rehearsal only said so.
+    /// lemonfiber's, where somebody else holds it, where a rehearsal only said so, or where
+    /// lemonfiber's record says it holds it and who does could not be checked.
     pub(crate) fn unheld(&self) -> Option<String> {
+        if self.unconfirmed {
+            return None;
+        }
+        self.judged()
+    }
+
+    /// Why who holds the part could not be checked, where lemonfiber's record says it holds
+    /// it and its adapter did not say for certain who does; a start leaves it running.
+    pub(crate) fn unchecked(&self) -> Option<String> {
+        if !self.unconfirmed {
+            return None;
+        }
+        self.judged()
+    }
+
+    /// Why the part's state says nobody it trusts holds it.
+    fn judged(&self) -> Option<String> {
         match &self.wiring.state {
             State::Wired
             | State::AlreadyWired
@@ -82,7 +103,8 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
 /// recording each lemonfiber holds; on a rehearsal, each named as one it would claim, and
 /// none asked, those the baseline records as lemonfiber's said held already. Where
 /// `unready` says why they did not come up, none is asked, and each is skipped for that
-/// reason.
+/// reason. Each the baseline records as lemonfiber's whose adapter does not say for certain
+/// who holds it is said unconfirmed.
 ///
 /// # Errors
 ///
@@ -114,10 +136,12 @@ pub(crate) async fn claimed_at_start(
             claimed.push(said(
                 claimable,
                 Wiring::settled(connection(&claimable.part.name), state),
+                false,
             ));
         }
         return Ok(claimed);
     }
+    let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     if let Some(why) = unready {
         return Ok(found
             .into_iter()
@@ -125,18 +149,16 @@ pub(crate) async fn claimed_at_start(
                 let state = State::Skipped {
                     reason: why.to_owned(),
                 };
-                said(
-                    claimable,
-                    Wiring::settled(connection(&claimable.part.name), state),
-                )
+                let wiring = Wiring::settled(connection(&claimable.part.name), state);
+                said(claimable, wiring, ours(&baseline, &claimable.part.id))
             })
             .collect());
     }
-    let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let at = ctx.stamp();
     for claimable in found {
+        let recorded = ours(&baseline, &claimable.part.id);
         let speaker = asked(ctx, claimable.speaker).await;
-        let wiring = one(
+        let (wiring, certain) = one(
             ctx,
             (&fillers, &installed),
             (claimable, speaker),
@@ -144,7 +166,7 @@ pub(crate) async fn claimed_at_start(
             true,
         )
         .await;
-        claimed.push(said(claimable, wiring));
+        claimed.push(said(claimable, wiring, recorded && !certain));
     }
     if !lost {
         crate::seed::run::save_baseline(ctx, &baseline);
@@ -152,12 +174,14 @@ pub(crate) async fn claimed_at_start(
     Ok(claimed)
 }
 
-/// `wiring`, the claim of `claimable`.
-fn said(claimable: Claimable<'_>, wiring: Wiring) -> Asked {
+/// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it
+/// holds the part and its adapter did not say for certain who does.
+fn said(claimable: Claimable<'_>, wiring: Wiring, unconfirmed: bool) -> Asked {
     Asked {
         part: claimable.part.id.clone(),
         adapter: claimable.speaker.id.clone(),
         wiring,
+        unconfirmed,
     }
 }
 

@@ -1,0 +1,207 @@
+//! A part a start judges by who holds it: one lemonfiber's record says it holds is stopped
+//! only where its adapter says for certain that anybody may take it, and left running,
+//! said unchecked, where who holds it cannot be checked; one with no such record is stopped
+//! where its adapter does not say lemonfiber or somebody else holds it.
+
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
+
+use super::{asked_at, claiming, stopped_the_part, Machine, CLAIM, OWNER, READY};
+use crate::app::engine::first::started;
+use crate::app::engine::Containers;
+use crate::seed::run::owning::FIELD;
+
+/// The adapter saying its upstream answers, and answering `claim`, and then `owner`, with
+/// each answer in turn.
+fn said(claimed: Vec<Answer>, owner: Vec<Answer>) -> Arc<Fake> {
+    Fake::by_path_in_turn(vec![
+        (READY, vec![Answer::reply(200, "true")]),
+        (CLAIM, claimed),
+        (OWNER, owner),
+    ])
+}
+
+/// Who holds the part, as the adapter says it.
+fn holding(one: &str) -> Answer {
+    Answer::reply(200, format!("\"{one}\""))
+}
+
+/// The machine over `http`, lemonfiber's record saying it holds the part where `recorded`.
+fn machine(name: &str, http: Arc<Fake>, recorded: bool) -> Machine {
+    let machine = claiming(name, http);
+    if recorded {
+        let mut baseline = crate::baseline::Baseline::new();
+        baseline.record("answering", FIELD, "ours", machine.ctx.stamp());
+        crate::seed::run::save_baseline(&machine.ctx, &baseline);
+    }
+    machine
+}
+
+/// What lemonfiber's record says of who holds the part.
+fn recorded_as(machine: &Machine) -> Option<String> {
+    let (baseline, _) = crate::seed::run::load_baseline(&machine.ctx).starting();
+    baseline.expected("answering", FIELD).map(str::to_owned)
+}
+
+/// What a start that brought the part up, nothing having run before it, came to.
+async fn brought_up(machine: &Machine) -> crate::model::FirstStart {
+    started(
+        &machine.ctx,
+        &Containers::default(),
+        &["answering".to_owned()],
+    )
+    .await
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_lemonfiber_holds_by_its_record_whose_adapter_errs_throughout_is_left_running() {
+    for (name, answer) in [
+        ("recorded-silent", Answer::Silent),
+        ("recorded-erring", Answer::reply(500, "")),
+    ] {
+        let http = said(vec![holding("ours")], vec![answer]);
+        let machine = machine(name, http.clone(), true);
+
+        let first = brought_up(&machine).await;
+
+        assert!(first.unclaimed.is_empty(), "{name}: {first:?}");
+        assert!(
+            first
+                .unchecked
+                .iter()
+                .map(|one| (one.service.as_str(), one.adapter.as_str()))
+                .eq([("answering", "answering-adapter")]),
+            "{name}: {first:?}"
+        );
+        assert!(crate::app::engine::first::refused(&first).is_ok(), "{name}");
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        let seen = machine.runner.seen();
+        assert!(!stopped_the_part(&seen), "{name}: {seen:?}");
+        assert_eq!(recorded_as(&machine).as_deref(), Some("ours"), "{name}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_lemonfiber_holds_by_its_record_found_open_is_claimed_or_stopped() {
+    for (name, claimed, stops) in [
+        ("recorded-reclaimed", "ours", false),
+        ("recorded-open", "open", true),
+    ] {
+        let http = said(
+            vec![holding(claimed)],
+            vec![holding("open"), holding(claimed)],
+        );
+        let machine = machine(name, http.clone(), true);
+
+        let first = brought_up(&machine).await;
+
+        assert_eq!(asked_at(&http, CLAIM), 1, "{name}");
+        assert_eq!(!first.unclaimed.is_empty(), stops, "{name}: {first:?}");
+        assert!(first.unchecked.is_empty(), "{name}: {first:?}");
+        let seen = machine.runner.seen();
+        assert_eq!(stopped_the_part(&seen), stops, "{name}: {seen:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_with_no_record_whose_adapter_errs_is_stopped_again_unclaimed() {
+    let http = said(vec![holding("ours")], vec![Answer::Silent]);
+    let machine = machine("unrecorded-silent", http.clone(), false);
+
+    let first = brought_up(&machine).await;
+
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert!(first.unchecked.is_empty(), "{first:?}");
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_first_does_not_answer_and_then_says_lemonfibers_is_left_as_it_is() {
+    let http = said(vec![holding("ours")], vec![Answer::Silent, holding("ours")]);
+    let machine = machine("recorded-late", http.clone(), true);
+
+    let first = brought_up(&machine).await;
+
+    assert_eq!(first, crate::model::FirstStart::default());
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    let seen = machine.runner.seen();
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_running_part_lemonfiber_holds_that_a_start_addresses_is_asked_once_and_left() {
+    let http = said(vec![holding("ours")], vec![holding("ours")]);
+    let machine = machine("recorded-running", http.clone(), true);
+    let before = Containers::read(&machine.ctx).await;
+    assert!(before.ran("answering"));
+
+    let first = started(&machine.ctx, &before, &["answering".to_owned()]).await;
+
+    assert_eq!(first, crate::model::FirstStart::default());
+    assert_eq!(asked_at(&http, OWNER), 1);
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    let seen = machine.runner.seen();
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_the_command_running_the_start_installed_is_not_judged_by_it_and_is_by_the_next() {
+    let http = said(vec![holding("open")], vec![holding("open")]);
+    let machine = machine("installed-by-the-start", http.clone(), false);
+    let before = Containers::read(&machine.ctx).await;
+    let installed = before
+        .clone()
+        .installing(&["answering".to_owned(), "answering-adapter".to_owned()]);
+
+    let first = started(&machine.ctx, &installed, &["answering".to_owned()]).await;
+
+    assert_eq!(first, crate::model::FirstStart::default());
+    assert_eq!(asked_at(&http, OWNER), 0);
+    assert!(!stopped_the_part(&machine.runner.seen()));
+
+    let next = started(&machine.ctx, &before, &["answering".to_owned()]).await;
+
+    assert!(
+        next.unclaimed.iter().any(|one| one.service == "answering"),
+        "{next:?}"
+    );
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_stop_fails_is_named_still_running_with_what_started_with_it() {
+    let http = said(vec![holding("ours")], vec![Answer::Silent]);
+    let mut machine = machine("unrecorded-unstoppable", http, false);
+    let failing = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        lemonfiber_ports::process::Output {
+            status: Some(1),
+            stdout: String::new(),
+            stderr: "it would not".to_owned(),
+        },
+    )));
+    machine.ctx.seams.runner = failing.clone();
+
+    let first = brought_up(&machine).await;
+
+    let mut left: Vec<&str> = first
+        .unstopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    left.sort_unstable();
+    assert_eq!(left, ["answering", "answering-adapter"], "{first:?}");
+    assert!(failing.ran("stop"), "{:?}", failing.seen());
+    assert_eq!(
+        crate::app::engine::first::refused(&first)
+            .err()
+            .map(|problem| problem.code),
+        Some(crate::error::codes::life::UNCLAIMED_RUNNING)
+    );
+}

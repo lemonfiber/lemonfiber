@@ -1,4 +1,4 @@
-use lemonfiber_core::model::{FirstStart, Unclaimed, Unstopped};
+use lemonfiber_core::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use lemonfiber_core::seed::{State, Wiring};
 
 use super::first;
@@ -97,4 +97,52 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_never_said_stopped() {
         "{said}"
     );
     assert!(!said.contains("trackarr was stopped again"), "{said}");
+}
+
+#[test]
+fn what_started_with_a_part_whose_stop_failed_is_said_under_it_and_not_as_a_proof() {
+    let left = |service: &str| Unstopped {
+        service: service.to_owned(),
+        because: "the engine is gone".to_owned(),
+    };
+    let said = first(&FirstStart {
+        unclaimed: vec![Unclaimed {
+            service: "trackarr".to_owned(),
+            adapter: None,
+            why: "nobody holds it".to_owned(),
+        }],
+        unstopped: vec![left("trackarr"), left("trackarr-db")],
+        ..FirstStart::default()
+    })
+    .text();
+
+    assert!(
+        said.contains(
+            "It could not be stopped again: the engine is gone. trackarr-db started with it, \
+             and is still running too."
+        ),
+        "{said}"
+    );
+    assert_eq!(said.matches("trackarr-db").count(), 1, "{said}");
+}
+
+#[test]
+fn a_part_whose_holder_could_not_be_checked_is_said_left_running_as_a_warning() {
+    let said = first(&FirstStart {
+        unchecked: vec![Unchecked {
+            service: "plex".to_owned(),
+            adapter: "plex-adapter".to_owned(),
+            why: "its adapter did not answer".to_owned(),
+        }],
+        ..FirstStart::default()
+    })
+    .text();
+
+    assert!(
+        said.contains(
+            "Warning: who holds plex could not be checked through plex-adapter, so it was left \
+             running, as lemonfiber's record says it holds it: its adapter did not answer."
+        ),
+        "{said}"
+    );
 }

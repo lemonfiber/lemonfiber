@@ -351,14 +351,16 @@ async fn worked(
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    let mut installed = Vec::new();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
                 Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
-            if let Some(offline) =
-                Box::pin(installing::answer(ctx, offline, offer, approved)).await?
-            {
-                return Ok(installing::unstarted(action.name(), report.plan, offline));
+            match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
+                installing::Answered::Unanswered(offline) => {
+                    return Ok(installing::unstarted(action.name(), report.plan, offline));
+                }
+                installing::Answered::Installed(services) => installed = services,
             }
         }
     }
@@ -403,7 +405,7 @@ async fn worked(
     // and a stop the operator asked for must not.
     let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?;
+    let held = renewal.carried_out(ctx).await?.installing(&installed);
     let restarting = match action {
         Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
         _ => None,

@@ -219,9 +219,10 @@ async fn a_part_already_held_is_asked_for_no_code() {
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
-        Some(&crate::seed::State::Wired),
+        Some(&crate::seed::State::AlreadyWired),
         "{wirings:?}"
     );
+    assert_eq!(asked_at(&http, CLAIM), 0);
     assert!(typing.asked().is_empty());
     assert_eq!(asked_at(&http, CLAIM), 0);
 }
@@ -324,6 +325,39 @@ async fn a_code_whose_upstream_cannot_be_written_again_fails_lapsing_and_droppin
             usize::from(name == "dropping"),
             "{name}"
         );
+    }
+}
+
+/// A part whose lapsed code cannot be dropped is held as its adapter says: lemonfiber's or
+/// somebody else's as it is, the code warned of, and failed where anybody may take it.
+#[tokio::test]
+async fn a_part_whose_lapsed_code_cannot_be_dropped_is_held_as_its_adapter_says() {
+    for (name, owner) in [("ours", "ours"), ("theirs", "theirs"), ("open", "open")] {
+        let project =
+            lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-coded-unlapsed-{name}"));
+        let http = Fake::by_path(vec![(OWNER, holding(owner)), (CLAIM, holding("ours"))]);
+        let ctx = coded_ctx(
+            &project,
+            http.clone(),
+            FIRST + u64::from(LAPSES_S),
+            Typing::answering(TYPED),
+        );
+        entered(&ctx, FIRST);
+        let _ = std::fs::create_dir_all(upstream_json(&ctx));
+
+        let wirings = seeded(&ctx, &project).await;
+
+        let first = wirings.first();
+        let warned =
+            first.is_some_and(|one| matches!(one.severity, crate::seed::Severity::Warning { .. }));
+        let held = match first.map(|one| &one.state) {
+            Some(crate::seed::State::AlreadyWired) => name == "ours" && warned,
+            Some(crate::seed::State::Refused { .. }) => name == "theirs" && warned,
+            Some(crate::seed::State::Failed { .. }) => name == "open",
+            _ => false,
+        };
+        assert!(held, "{name}: {wirings:?}");
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
     }
 }
 
@@ -533,13 +567,8 @@ async fn kept_off_after(ctx: &Ctx, project: &Path, baseline: &mut Baseline) -> b
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_part_claimed_before_that_answers_anything_but_ours_is_kept_off_again() {
-    for (name, owner) in [
-        ("theirs", holding("theirs")),
-        ("open", holding("open")),
-        ("settling", holding("settling")),
-        ("failing", Answer::reply(500, "")),
-    ] {
+async fn a_part_claimed_before_found_open_or_somebody_elses_is_kept_off_again() {
+    for (name, owner) in [("theirs", holding("theirs")), ("open", holding("open"))] {
         let project =
             lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-coded-off-{name}"));
         let http = Fake::by_path(vec![(OWNER, owner), (CLAIM, holding("ours"))]);
@@ -560,14 +589,56 @@ async fn a_part_claimed_before_that_answers_anything_but_ours_is_kept_off_again(
     }
 }
 
-#[tokio::test]
-async fn a_part_claimed_before_whose_adapter_cannot_be_asked_is_kept_off_again() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-off-unasked");
-    let mut ctx = contracted_ctx(&project, SERVICE, false, Fake::silent())
-        .with_asking(Typing::answering(TYPED));
-    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(FIRST);
-    let mut baseline = recorded();
-    assert!(kept_off_after(&ctx, &project, &mut baseline).await);
+/// A part lemonfiber's record says it holds, whose adapter cannot say who holds it or
+/// cannot be asked, is said as one that could not be checked, and its record is kept.
+#[tokio::test(start_paused = true)]
+async fn a_part_claimed_before_whose_holder_cannot_be_checked_keeps_its_record() {
+    for (name, http) in [
+        (
+            "settling",
+            Fake::by_path(vec![(OWNER, holding("settling")), (CLAIM, holding("ours"))]),
+        ),
+        (
+            "failing",
+            Fake::by_path(vec![
+                (OWNER, Answer::reply(500, "")),
+                (CLAIM, holding("ours")),
+            ]),
+        ),
+        ("unasked", Fake::silent()),
+    ] {
+        let project =
+            lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-coded-kept-{name}"));
+        let mut ctx = if name == "unasked" {
+            contracted_ctx(&project, SERVICE, false, http.clone())
+                .with_asking(Typing::answering(TYPED))
+        } else {
+            coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED))
+        };
+        ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(FIRST);
+        let mut baseline = recorded();
+        let fillers = coded_beside(&project);
+
+        let wirings =
+            super::super::super::owning::owned(&ctx, &fillers, &[coded()], &mut baseline).await;
+
+        assert!(
+            wirings.first().is_some_and(|one| matches!(&one.state,
+                crate::seed::State::Failed { detail } if detail.contains("could not be checked"))),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        assert_eq!(
+            baseline.expected(SERVICE, super::super::super::owning::FIELD),
+            Some("ours"),
+            "{name}"
+        );
+        assert!(
+            !super::super::super::owning::kept_off(&fillers, &[coded()], &baseline)
+                .contains(SERVICE),
+            "{name}"
+        );
+    }
 }
 
 #[tokio::test]

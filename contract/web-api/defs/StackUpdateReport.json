@@ -132,6 +132,13 @@
         "null"
       ]
     },
+    "unchecked": {
+      "description": "Each part lemonfiber's record says it holds whose holder it could not check, left\nrunning.",
+      "type": "array",
+      "items": {
+        "$ref": "Unchecked.json"
+      }
+    },
     "unclaimed": {
       "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
       "type": "array",

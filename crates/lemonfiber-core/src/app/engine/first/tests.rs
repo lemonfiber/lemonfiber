@@ -43,7 +43,7 @@ fn a_part_left_unclaimed_refuses_naming_it_its_adapter_and_why() {
     );
     assert_eq!(
         problem.as_ref().map(|one| one.summary.as_str()),
-        Some("trackarr could not be claimed when it first started, so it was stopped again")
+        Some("trackarr could not be claimed when it started, so it was stopped again")
     );
     assert_eq!(
         problem.and_then(|one| one.detail),
@@ -67,7 +67,7 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_refused_as_still_running()
     );
     assert_eq!(
         problem.as_ref().map(|one| one.summary.as_str()),
-        Some("trackarr could not be claimed when it first started, and is still running")
+        Some("trackarr could not be claimed when it started, and is still running")
     );
     let detail = problem.and_then(|one| one.detail);
     assert_eq!(
@@ -77,6 +77,26 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_refused_as_still_running()
              running, though it was to be stopped again: the engine is gone"
                 .to_owned()
         )
+    );
+}
+
+#[test]
+fn a_start_that_stopped_every_part_it_could_not_claim_refuses_as_stopped_whatever_a_proof_left() {
+    let mut first = unclaimed("trackarr", "trackarr-adapter", "nobody holds it");
+    first.unstopped = vec![Unstopped {
+        service: "sonarr-adapter".to_owned(),
+        because: "the engine is gone".to_owned(),
+    }];
+
+    let problem = refused(&first).err();
+
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    assert_eq!(
+        problem.map(|one| one.summary),
+        Some("trackarr could not be claimed when it started, so it was stopped again".to_owned())
     );
 }
 
@@ -207,9 +227,7 @@ async fn a_part_no_stop_reached_is_named_still_running_and_never_said_stopped() 
     );
     assert_eq!(
         refused(&first).err().map(|problem| problem.summary),
-        Some(
-            "trackarr could not be claimed when it first started, and is still running".to_owned()
-        )
+        Some("trackarr could not be claimed when it started, and is still running".to_owned())
     );
 }
 
