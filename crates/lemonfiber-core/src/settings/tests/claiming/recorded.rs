@@ -238,11 +238,16 @@ async fn a_part_found_not_lemonfibers_loses_its_record_and_is_then_stopped_when_
 
 #[tokio::test(start_paused = true)]
 async fn a_part_lemonfiber_holds_by_its_record_whose_wait_runs_out_is_asked_who_holds_it() {
-    for (name, owner, stops) in [
-        ("unready-open", holding("open"), true),
-        ("unready-silent", Answer::Silent, false),
+    for (name, owner, (stops, claims)) in [
+        ("unready-open", vec![holding("open")], (true, 1)),
+        ("unready-silent", vec![Answer::Silent], (false, 0)),
+        (
+            "unready-open-then-silent",
+            vec![holding("open"), Answer::Silent],
+            (true, 0),
+        ),
     ] {
-        let http = said(vec![holding("open")], vec![owner]);
+        let http = said(vec![holding("open")], owner);
         let engine = lemonfiber_fixtures::support::Reporting::holding(
             &["answering"],
             lemonfiber_ports::docker::Lifecycle::Running,
@@ -262,8 +267,32 @@ async fn a_part_lemonfiber_holds_by_its_record_whose_wait_runs_out_is_asked_who_
             "{name}: {first:?}"
         );
         assert_eq!(first.unchecked.is_empty(), stops, "{name}: {first:?}");
-        assert_eq!(asked_at(&http, CLAIM), usize::from(stops), "{name}");
+        assert_eq!(asked_at(&http, CLAIM), claims, "{name}");
         let seen = machine.runner.seen();
         assert_eq!(stopped_the_part(&seen), stops, "{name}: {seen:?}");
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_seen_open_before_the_wait_is_never_left_running_on_its_record() {
+    let http = said(vec![holding("open")], vec![holding("open"), Answer::Silent]);
+    let machine = machine("seen-open", http.clone(), true);
+    let mut unlisted = machine.ctx.clone();
+    unlisted.seams.engine = Arc::new(
+        lemonfiber_fixtures::support::Reporting::absent()
+            .refusing(&[lemonfiber_fixtures::support::Question::List]),
+    );
+    let before = Containers::read(&unlisted).await;
+    assert!(before.unread());
+
+    let first = started(&machine.ctx, &before, &[]).await;
+
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert!(first.unchecked.is_empty(), "{first:?}");
+    assert_ne!(recorded_as(&machine).as_deref(), Some("ours"));
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }

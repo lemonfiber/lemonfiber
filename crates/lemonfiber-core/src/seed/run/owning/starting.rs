@@ -5,7 +5,7 @@ use futures_util::future::OptionFuture;
 
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
-use crate::ports::service::Owner;
+use crate::ports::service::{Failure, Owner, Ownership as _};
 use crate::seed::{State, Wiring};
 
 /// One claim a first start asked, or on a rehearsal would ask.
@@ -75,7 +75,9 @@ pub(crate) fn claimable_parts(ctx: &Ctx) -> Result<Vec<String>, String> {
 /// Each of `services` that is a part claimed over `owner.claim`, or the adapter in front
 /// of one, whose adapter answers that lemonfiber or somebody else holds the part; none
 /// whose adapter cannot be asked, does not answer, or answers that the part is open
-/// or still settling.
+/// or still settling. A part the baseline records as lemonfiber's whose adapter answers
+/// open or somebody else's is recorded as not lemonfiber's then, so a later answer that
+/// says nothing cannot leave it running on that record.
 ///
 /// # Errors
 ///
@@ -84,15 +86,21 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
         .map_err(|problem| problem.summary)?;
+    let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
+    let (at, mut revoking) = (ctx.stamp(), false);
     let mut held = Vec::new();
     for claimable in claimables(&fillers)
         .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
     {
         let adapter = asked(ctx, claimable.speaker).await;
         let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(one))).await;
+        revoking |= revoked(&mut baseline, (&claimable.part.id, at), owner.as_ref());
         if matches!(owner, Some(Ok(Owner::Ours | Owner::Theirs))) {
             held.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
         }
+    }
+    if revoking && !lost && !ctx.dry_run {
+        crate::seed::run::save_baseline(ctx, &baseline);
     }
     Ok(held)
 }
@@ -151,7 +159,13 @@ pub(crate) async fn claimed_at_start(
         } else {
             None
         };
-        let answered = unready.is_some() && answers(speaker.as_ref()).await;
+        let read = match (unready, speaker.as_ref()) {
+            (Some(_), Some(speaker)) => Some(speaker.owner().await),
+            _ => None,
+        };
+        revoked(&mut baseline, (&claimable.part.id, at), read.as_ref());
+        let recorded = ours(&baseline, &claimable.part.id);
+        let answered = matches!(read, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
         if let Some(why) = unready.filter(|_| !answered) {
             let state = State::Skipped {
                 reason: why.to_owned(),
@@ -176,16 +190,20 @@ pub(crate) async fn claimed_at_start(
     Ok(claimed)
 }
 
-/// Whether `speaker`, asked once, says for certain who holds the part it stands in front of.
-async fn answers(speaker: Option<&super::claim::Adapter>) -> bool {
-    use crate::ports::service::Ownership as _;
-    match speaker {
-        Some(speaker) => matches!(
-            speaker.owner().await,
-            Ok(Owner::Open | Owner::Ours | Owner::Theirs)
-        ),
-        None => false,
+/// Whether `baseline` was made to record the part `id` as not lemonfiber's at `at`, where
+/// it recorded it as lemonfiber's and `owner` says for certain anybody or somebody else
+/// holds it.
+fn revoked(
+    baseline: &mut crate::baseline::Baseline,
+    (id, at): (&str, crate::instant::Instant),
+    owner: Option<&Result<Owner, Failure>>,
+) -> bool {
+    let definite = matches!(owner, Some(Ok(Owner::Open | Owner::Theirs)));
+    if !definite || !ours(baseline, id) {
+        return false;
     }
+    baseline.record(id, super::FIELD, super::NOT_OURS, at);
+    true
 }
 
 /// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it
