@@ -15,15 +15,22 @@ use crate::ports::service::Failure;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
-/// doing, as it stood before a start ran.
+/// doing, as it stood before a start ran; and whether the engine could not say.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Containers(BTreeMap<String, Vec<(String, Lifecycle)>>);
+pub struct Containers(BTreeMap<String, Vec<(String, Lifecycle)>>, bool);
 
 impl Containers {
-    /// Each service's container as the engine holds it now, and what it is doing: none where
-    /// it cannot say.
+    /// Each service's container as the engine holds it now, and what it is doing: none, and
+    /// said unread, where it cannot say.
     pub(crate) async fn read(ctx: &Ctx) -> Self {
-        Self::listed(ctx).await.unwrap_or_default()
+        Self::listed(ctx)
+            .await
+            .unwrap_or_else(|_| Self(BTreeMap::new(), true))
+    }
+
+    /// Whether the engine could not say what it held when these were read.
+    pub(crate) const fn unread(&self) -> bool {
+        self.1
     }
 
     /// Each service's container as the engine holds it now, and what it is doing.
@@ -46,13 +53,7 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held))
-    }
-
-    /// Whether a container of `service` was running when these were read.
-    pub(crate) fn ran(&self, service: &str) -> bool {
-        self.of(service)
-            .any(|(_, lifecycle)| matches!(lifecycle, Lifecycle::Running))
+        Ok(Self(held, false))
     }
 
     /// Whether a container of `service` was one the engine may still bring up or answer
@@ -166,13 +167,16 @@ pub(crate) async fn came_up_within(
         }
     }
     let unhealthy: BTreeSet<String> = unran.iter().map(|one| one.service.clone()).collect();
-    let project = super::super::project::directory(ctx);
-    let fillers = super::super::targets::host_fillers(ctx, manifest, project.as_deref());
+    let fillers = every_filler(ctx, manifest);
+    let live = Containers::listed(ctx).await.ok();
+    let running = |speaker: &str| {
+        brought.contains(speaker) || live.as_ref().is_none_or(|now| now.live(speaker))
+    };
     let speakers: BTreeSet<&str> = fillers
         .services()
         .filter(|filler| brought.contains(&filler.id) && !unhealthy.contains(&filler.id))
         .map(|filler| fillers.fronting(filler).unwrap_or(filler).id.as_str())
-        .filter(|speaker| !unhealthy.contains(*speaker))
+        .filter(|speaker| !unhealthy.contains(*speaker) && running(speaker))
         .collect();
     for speaker in fillers
         .services()
@@ -186,6 +190,22 @@ pub(crate) async fn came_up_within(
         }
     }
     unran
+}
+
+/// Who fills each ask among every service of the stack and of what is installed, those
+/// held back and those owed a proof kept, so an adapter owed a proof is found in front of
+/// its part; among those a seed acts on, where what is installed cannot be read so.
+pub(crate) fn every_filler(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+) -> crate::wiring::Fillers {
+    crate::seed::run::read_watched(ctx).map_or_else(
+        |_| {
+            let project = super::super::project::directory(ctx);
+            super::super::targets::host_fillers(ctx, manifest, project.as_deref())
+        },
+        |(watched, _)| watched.addressed,
+    )
 }
 
 /// Why `speaker` did not say its upstream answers within `patience`, or nothing

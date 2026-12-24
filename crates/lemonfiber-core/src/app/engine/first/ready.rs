@@ -52,13 +52,13 @@ pub(super) async fn claimed_as_ready(
         let reached = super::claimed(ctx, &mut first, &unit, unready.as_deref()).await;
         if !reached.is_empty() {
             stopped.extend(reached);
-            if let Ok(now) = super::Containers::listed(ctx).await {
-                halted.extend(
-                    live.living()
-                        .into_iter()
-                        .filter(|service| !now.live(service)),
-                );
-            }
+            let gone = super::Containers::listed(ctx).await.map(|now| {
+                live.living()
+                    .into_iter()
+                    .filter(|service| !now.live(service))
+                    .collect::<Vec<_>>()
+            });
+            halted.extend(gone.unwrap_or_default());
         }
     }
     halted.extend(stopped);
@@ -71,10 +71,10 @@ pub(super) async fn claimed_as_ready(
     (first, halted)
 }
 
-/// `started` grouped so each part shares one group with the adapter in front of it.
+/// `started` grouped so each part shares one group with the adapter in front of it, read
+/// among every service, held back and owed a proof kept, as its claim is.
 fn units(ctx: &Ctx, manifest: &Manifest, started: &[String]) -> Vec<Vec<String>> {
-    let project = crate::app::project::directory(ctx);
-    let fillers = crate::app::targets::host_fillers(ctx, manifest, project.as_deref());
+    let fillers = crate::app::engine::every_filler(ctx, manifest);
     let mut units: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for service in started {
         let speaker = fillers

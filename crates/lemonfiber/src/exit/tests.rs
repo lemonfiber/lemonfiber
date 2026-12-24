@@ -169,7 +169,16 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
         service: "trackarr".to_owned(),
         because: "the engine is gone".to_owned(),
     }];
-    assert_ne!(shown(settled(&Outcome::from(unstopped))), success());
+    assert_ne!(shown(settled(&Outcome::from(unstopped.clone()))), success());
+    unstopped.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
+        why: "nobody holds it".to_owned(),
+    }];
+    assert_eq!(
+        shown(settled(&Outcome::from(unstopped))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
 }
 
 #[test]

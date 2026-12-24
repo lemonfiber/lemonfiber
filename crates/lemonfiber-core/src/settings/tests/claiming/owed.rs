@@ -1,14 +1,20 @@
 //! A part whose adapter still owes the proof that it speaks what it says: claimed first,
 //! before that proof is asked, and stopped again and refused where the claim fails.
 
-use super::{answering, asked_at, claiming, entered, ADAPTER, CLAIM};
-use crate::error::codes::life::UNCLAIMED_STOPPED;
+use lemonfiber_fixtures::http::{Answer, Fake};
 
-#[tokio::test(start_paused = true)]
-async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refused_open() {
-    let http = answering(&["open"], &["open"]);
-    let mut machine = claiming("owed-speaking", http.clone());
-    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+use super::{
+    answering, asked_at, claimed, claiming, entered, Machine, ADAPTER, CLAIM, OWNER, READY,
+};
+use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::seed::State;
+
+/// Where the adapter answers what it speaks.
+const ABOUT: &str = "/lemonfiber/adapter/v1/about";
+
+/// `machine`'s record of what is installed, rewritten with the adapter owing the proof
+/// that it speaks what it says.
+fn owing_its_speaking_proof(machine: &Machine) {
     let at = machine.env.with_file_name(crate::config::paths::PLUGINS);
     let mut register = std::fs::read_to_string(&at)
         .ok()
@@ -24,6 +30,14 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
         Some(vec![ADAPTER.to_owned()])
     );
     assert!(std::fs::write(&at, register.to_json().unwrap_or_default()).is_ok());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refused_open() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("owed-speaking", http.clone());
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    owing_its_speaking_proof(&machine);
 
     let refused = entered(&machine).await.err();
 
@@ -43,5 +57,45 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
             .iter()
             .any(|argv| argv.iter().any(|word| word == "answering")),
         "{stops:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_once_its_adapter_says_it_answers()
+{
+    let about =
+        serde_json::json!({ "speaks": ["owner.claim@1"], "upstream": "answering", "releases": [] })
+            .to_string();
+    let http = Fake::by_path_in_turn(vec![
+        (
+            READY,
+            vec![
+                Answer::reply(200, "false"),
+                Answer::reply(200, "false"),
+                Answer::reply(200, "true"),
+            ],
+        ),
+        (CLAIM, vec![Answer::reply(200, "\"ours\"")]),
+        (OWNER, vec![Answer::reply(200, "\"ours\"")]),
+        (ABOUT, vec![Answer::reply(200, about)]),
+    ]);
+    let mut machine = claiming("owed-claimed", http.clone());
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    owing_its_speaking_proof(&machine);
+
+    let states = claimed(&machine).await;
+
+    assert_eq!(states, Some(vec![State::Wired]));
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    let order: Vec<String> = http
+        .requests()
+        .iter()
+        .map(|one| one.url.clone())
+        .filter(|url| url.ends_with(READY) || url.ends_with(CLAIM))
+        .collect();
+    assert_eq!(
+        order.iter().position(|url| url.ends_with(CLAIM)),
+        Some(3),
+        "{order:?}"
     );
 }

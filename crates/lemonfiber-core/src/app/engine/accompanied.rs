@@ -15,17 +15,7 @@ pub(super) fn carried(
     installed: &[Installed],
     held: &dyn Fn(&str) -> bool,
 ) -> Action {
-    let besides: Vec<(&str, &str)> = installed
-        .iter()
-        .flat_map(|one| &one.services)
-        .filter_map(|placed| {
-            placed
-                .fields
-                .with
-                .as_deref()
-                .map(|with| (placed.service.as_str(), with))
-        })
-        .collect();
+    let besides = declared(installed);
     let besides = Besides(&besides);
     match action {
         Action::Start(named) if !named.is_empty() => {
@@ -39,6 +29,33 @@ pub(super) fn carried(
         }
         other => other.clone(),
     }
+}
+
+/// `named`, and each service of `installed` declared `with` one of them, and, where
+/// `starting`, each one of them is declared `with`, each followed as far as it leads and
+/// leaving out each `held` holds back.
+pub(super) fn besides(
+    named: &[String],
+    starting: bool,
+    installed: &[Installed],
+    held: &dyn Fn(&str) -> bool,
+) -> Vec<String> {
+    Besides(&declared(installed)).closed(named, starting, held)
+}
+
+/// Each service of `installed` declared `with` another, and that other.
+fn declared(installed: &[Installed]) -> Vec<(&str, &str)> {
+    installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter_map(|placed| {
+            placed
+                .fields
+                .with
+                .as_deref()
+                .map(|with| (placed.service.as_str(), with))
+        })
+        .collect()
 }
 
 /// Each service declared `with` another, and that other.

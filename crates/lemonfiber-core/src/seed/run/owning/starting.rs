@@ -1,7 +1,7 @@
 //! Claiming the parts in front of the services a first start started, as a seed claims
 //! them.
 
-use super::{asked, claimables, connection, one, Claimable, NOBODY};
+use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
 use crate::seed::{State, Wiring};
 
@@ -37,8 +37,9 @@ impl Asked {
 /// them, read among every service whether held back or owed a proof, so a part is claimed
 /// before any proof is asked of what fronts it, claimed as a seed claims it, the baseline
 /// recording each lemonfiber holds; on a rehearsal, each named as one it would claim, and
-/// none asked. Where `unready` says why they did not come up, none is asked, and each is
-/// skipped for that reason.
+/// none asked, those the baseline records as lemonfiber's said held already. Where
+/// `unready` says why they did not come up, none is asked, and each is skipped for that
+/// reason.
 ///
 /// # Errors
 ///
@@ -57,10 +58,15 @@ pub(crate) async fn claimed_at_start(
     let found: Vec<Claimable<'_>> = claimables(&fillers).filter(fronting).collect();
     let mut claimed = Vec::new();
     if ctx.dry_run {
+        let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
         for claimable in found {
-            let state = State::WouldWire {
-                yours: Some(NOBODY.to_owned()),
-                ours: None,
+            let state = if ours(&baseline, &claimable.part.id) {
+                State::AlreadyWired
+            } else {
+                State::WouldWire {
+                    yours: Some(NOBODY.to_owned()),
+                    ours: None,
+                }
             };
             claimed.push(said(
                 claimable,
@@ -92,6 +98,7 @@ pub(crate) async fn claimed_at_start(
             (&fillers, &installed),
             (claimable, speaker),
             (&mut baseline, at),
+            true,
         )
         .await;
         claimed.push(said(claimable, wiring));

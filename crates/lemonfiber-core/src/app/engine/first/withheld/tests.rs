@@ -15,7 +15,10 @@ fn a_held_value_inside_a_longer_one_leaves_nothing_of_the_longer_one() {
     assert_eq!(held.len(), 2, "{held:?}");
     assert!(long.ends_with("-claim-and-more"));
 
-    let said = text(&held, &format!("signed in as {long}, then as keptforthe"));
+    let said = text(
+        Some(&held),
+        &format!("signed in as {long}, then as keptforthe"),
+    );
 
     assert_eq!(said, "signed in as <withheld>, then as <withheld>");
 }
@@ -32,7 +35,7 @@ fn every_word_of_a_wiring_has_each_held_value_withheld() {
     );
     claimed.escalate(format!("open to {long}"), format!("reset {long}"));
 
-    let said = wiring(&held, claimed);
+    let said = wiring(Some(&held), claimed);
 
     let words = serde_json::to_string(&said).unwrap_or_default();
     assert!(!words.is_empty());
@@ -53,5 +56,80 @@ fn every_word_of_a_wiring_has_each_held_value_withheld() {
             breakage: "open to <withheld>".to_owned(),
             remediation: "reset <withheld>".to_owned(),
         }
+    );
+}
+
+#[test]
+fn where_nothing_says_what_is_held_every_word_an_adapter_wrote_is_withheld_whole() {
+    let mut claimed = Wiring::settled(
+        "Trackarr claimed".to_owned(),
+        State::Refused {
+            reason: "an echo of anything".to_owned(),
+        },
+    );
+    claimed.escalate("open to anything".to_owned(), "reset anything".to_owned());
+
+    let said = wiring(None, claimed);
+
+    assert_eq!(text(None, "an echo of anything"), "<withheld>");
+    assert_eq!(said.connection, "Trackarr claimed");
+    assert_eq!(
+        said.state,
+        State::Refused {
+            reason: "<withheld>".to_owned()
+        }
+    );
+    assert_eq!(
+        said.severity,
+        Severity::Warning {
+            breakage: "<withheld>".to_owned(),
+            remediation: "<withheld>".to_owned(),
+        }
+    );
+}
+
+#[test]
+fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
+    let held = held();
+    let long = held.first().cloned().unwrap_or_default();
+    let states = [
+        State::Failed {
+            detail: format!("refused {long}"),
+        },
+        State::Refused {
+            reason: format!("refused {long}"),
+        },
+        State::Skipped {
+            reason: format!("refused {long}"),
+        },
+        State::Unmatched {
+            reason: format!("refused {long}"),
+        },
+        State::Wired,
+    ];
+    assert_eq!(states.len(), 5);
+
+    let said: Vec<String> = states
+        .into_iter()
+        .map(|state| {
+            wiring(
+                Some(&held),
+                Wiring::settled("Answering claimed".to_owned(), state),
+            )
+        })
+        .map(|wiring| serde_json::to_string(&wiring).unwrap_or_default())
+        .collect();
+
+    assert_eq!(said.len(), 5);
+    assert!(
+        said.iter()
+            .all(|one| !one.is_empty() && !one.contains("keptforthe")),
+        "{said:?}"
+    );
+    assert_eq!(
+        said.iter()
+            .filter(|one| one.contains("refused <withheld>"))
+            .count(),
+        4
     );
 }

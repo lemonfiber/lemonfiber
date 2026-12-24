@@ -159,7 +159,7 @@ async fn a_part_stopped_without_the_project_is_stopped_by_its_container() {
 
     let halted = halted_alone(&ctx, &["trackarr".to_owned(), "gone".to_owned()]).await;
 
-    assert_eq!(halted, Ok(()));
+    assert_eq!(halted, Ok(vec!["trackarr".to_owned(), "gone".to_owned()]));
     assert!(
         runner.seen().contains(&vec![
             "docker".to_owned(),
@@ -220,7 +220,7 @@ async fn a_rehearsal_that_cannot_read_what_is_held_back_says_so_and_stops_nothin
 fn fell_over() -> Box<Problem> {
     Box::new(
         Problem::new(
-            UNCLAIMED_STOPPED,
+            crate::error::codes::life::NEVER_SETTLED,
             "the start fell over",
             "It fell over.",
             Remedy::new("Start it again"),
@@ -230,13 +230,18 @@ fn fell_over() -> Box<Problem> {
 }
 
 #[test]
-fn a_start_that_ended_before_it_settled_says_each_part_it_stopped_unclaimed() {
+fn a_start_that_ended_before_it_settled_refuses_for_each_part_it_stopped_unclaimed() {
     let first = unclaimed("trackarr", "trackarr-adapter", "nobody holds it");
 
+    let refused = carried(fell_over(), &first);
+
+    assert_eq!(refused.code, UNCLAIMED_STOPPED);
     assert_eq!(
-        carried(fell_over(), &first).detail,
+        refused.detail,
         Some(
-            "it fell over; trackarr, claimed through trackarr-adapter: nobody holds it".to_owned()
+            "trackarr, claimed through trackarr-adapter: nobody holds it; the start then ended \
+             before it settled: the start fell over"
+                .to_owned()
         )
     );
     assert_eq!(
@@ -291,7 +296,10 @@ async fn a_part_with_no_container_the_engine_may_bring_up_is_stopped_by_nothing(
     let env = crate::test_support::env_without_password("first-halted-nothing");
     let (ctx, runner) = unreadable(&env);
 
-    assert_eq!(halted_alone(&ctx, &["gone".to_owned()]).await, Ok(()));
+    assert_eq!(
+        halted_alone(&ctx, &["gone".to_owned()]).await,
+        Ok(vec!["gone".to_owned()])
+    );
     assert!(runner.seen().is_empty(), "{:?}", runner.seen());
 }
 
@@ -304,7 +312,10 @@ async fn a_part_stopped_by_its_container_is_stopped_on_the_engine_named() {
         crate::ports::docker::Origin::Variable,
     );
 
-    assert_eq!(halted_alone(&ctx, &["trackarr".to_owned()]).await, Ok(()));
+    assert_eq!(
+        halted_alone(&ctx, &["trackarr".to_owned()]).await,
+        Ok(vec!["trackarr".to_owned()])
+    );
     let seen = runner.seen();
     let stopped = seen.first().cloned().unwrap_or_default();
     assert_eq!(
@@ -343,4 +354,26 @@ async fn a_part_on_an_engine_that_cannot_say_what_runs_or_cannot_be_run_is_not_s
         }),
     );
     assert!(halted_alone(&ctx, &["trackarr".to_owned()]).await.is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn where_what_is_installed_cannot_be_read_the_wait_reads_the_stack_as_a_seed_does() {
+    let env = crate::test_support::env_without_password("first-every-filler");
+    let (ctx, _) = unreadable(&env);
+    let Ok(manifest) = ctx.stack.manifest() else {
+        unreachable!("the shipped stack reads")
+    };
+    let project = crate::app::project::directory(&ctx);
+
+    let every = crate::app::engine::every_filler(&ctx, &manifest);
+    let seeded = crate::app::targets::host_fillers(&ctx, &manifest, project.as_deref());
+
+    let ids = |fillers: &crate::wiring::Fillers| {
+        fillers
+            .services()
+            .map(|one| one.id.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(!ids(&seeded).is_empty());
+    assert_eq!(ids(&every), ids(&seeded));
 }

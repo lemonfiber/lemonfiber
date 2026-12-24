@@ -217,6 +217,7 @@ pub(super) async fn owned(
                 (fillers, installed),
                 (claimable, asked),
                 (baseline, at),
+                false,
             )
             .await,
         );
@@ -224,13 +225,15 @@ pub(super) async fn owned(
     wirings
 }
 
-/// One part claimed, where lemonfiber has not claimed it before, and how it stands, the
-/// baseline recording it held at `at` where it is lemonfiber's.
+/// One part claimed, where lemonfiber has not claimed it before or, `reclaiming`, where it
+/// finds open a part it claimed before, and how it stands, the baseline recording it held
+/// at `at` where it is lemonfiber's.
 async fn one(
     ctx: &Ctx,
     (fillers, installed): (&Fillers, &[Installed]),
     (claimable, asked): (Claimable<'_>, Option<claim::Adapter>),
     (baseline, at): (&mut Baseline, Instant),
+    reclaiming: bool,
 ) -> Wiring {
     let name = claimable.part.name.as_str();
     let id = claimable.part.id.as_str();
@@ -252,6 +255,7 @@ async fn one(
                 part: asked,
                 restarts: &restarted,
             };
+            let recorded = (recorded, reclaiming);
             owning(ctx, claimable, reaching, recorded, coded.as_ref()).await
         }
     };
@@ -303,16 +307,21 @@ async fn opted(claimable: Claimable<'_>, mut wiring: Wiring, asked: &claim::Adap
 }
 
 /// One part, claimed where lemonfiber has not claimed it before and the run is not one
-/// that only says what it would do, with its `coded` codes where it takes any.
+/// that only says what it would do, with its `coded` codes where it takes any; where it was
+/// `recorded` as claimed and is found open, said drifted, or claimed again `reclaiming`.
 async fn owning(
     ctx: &Ctx,
     claimable: Claimable<'_>,
     reaching: Reaching<'_>,
-    recorded: bool,
+    (recorded, reclaiming): (bool, bool),
     coded: Option<&Coded<'_>>,
 ) -> Wiring {
     let name = claimable.part.name.as_str();
-    if !recorded && !ctx.dry_run {
+    let open_again = recorded
+        && reclaiming
+        && !ctx.dry_run
+        && matches!(held(reaching.part).await, Ok(Owner::Open));
+    if (!recorded || open_again) && !ctx.dry_run {
         let Some(coded) = coded else {
             return Wiring::settled(
                 connection(name),
