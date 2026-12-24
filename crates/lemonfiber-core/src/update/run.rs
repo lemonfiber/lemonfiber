@@ -231,12 +231,15 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     })
 }
 
-/// Whether a run left the stack as it means to: nothing halted it, and every part it first
-/// started is claimed or was stopped again. Only such a run takes the moves in place on
-/// offer.
+/// Whether a run left the stack as it means to: nothing halted it, it could say what it
+/// first started, every part it first started is claimed, and nothing it first started was
+/// stopped again for a proof that did not hold. Only such a run takes the moves in place
+/// on offer.
 fn left_whole(report: &Report) -> bool {
     report.halted.is_none()
+        && report.first.unasked.is_none()
         && report.first.unclaimed.is_empty()
+        && report.first.stopped.is_empty()
         && report.first.unstopped.is_empty()
 }
 

@@ -5,6 +5,8 @@
 //! stored: one an adapter writes encoded, as base64, URL-encoded or JSON-escaped, is left.
 
 use crate::app::Ctx;
+use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::plugin::{Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
 
 /// What each withheld value is written as.
@@ -13,7 +15,7 @@ const WITHHELD: &str = "<withheld>";
 /// Every value the secret store holds that is long enough to stand for nothing else, the
 /// longest first, so none is left in part where a shorter one is found inside it; nothing
 /// where the store cannot be read.
-pub(super) fn held(ctx: &Ctx) -> Option<Vec<String>> {
+pub(crate) fn held(ctx: &Ctx) -> Option<Vec<String>> {
     crate::settings::Stores::read(ctx)
         .ok()
         .map(|stores| longest_first(stores.secrets.values().map(str::to_owned).collect()))
@@ -29,7 +31,7 @@ fn longest_first(mut values: Vec<String>) -> Vec<String> {
 
 /// `text` with each of `held` withheld, the longest first; withheld whole where nothing
 /// says what is held.
-pub(super) fn text(held: Option<&[String]>, text: &str) -> String {
+pub(crate) fn text(held: Option<&[String]>, text: &str) -> String {
     held.map_or_else(
         || WITHHELD.to_owned(),
         |held| {
@@ -43,25 +45,11 @@ pub(super) fn text(held: Option<&[String]>, text: &str) -> String {
 /// `wiring` with each of `held` withheld from every word in it: what it connects, how it
 /// turned out, and what it breaks and what to do about it; where nothing says what is held,
 /// every word but what it connects, which lemonfiber wrote, withheld whole.
-pub(super) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
+pub(crate) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
     let said = |words: &str| text(held, words);
     Wiring {
         connection: held.map_or(wiring.connection.clone(), |_| said(&wiring.connection)),
-        state: match wiring.state {
-            State::Failed { detail } => State::Failed {
-                detail: said(&detail),
-            },
-            State::Refused { reason } => State::Refused {
-                reason: said(&reason),
-            },
-            State::Skipped { reason } => State::Skipped {
-                reason: said(&reason),
-            },
-            State::Unmatched { reason } => State::Unmatched {
-                reason: said(&reason),
-            },
-            other => other,
-        },
+        state: state(held, wiring.state),
         severity: match wiring.severity {
             Severity::Warning {
                 breakage,
@@ -72,6 +60,114 @@ pub(super) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
             },
             Severity::Informational => Severity::Informational,
         },
+    }
+}
+
+/// `first` with each of `held` withheld from every word an adapter, an upstream or the
+/// engine may have written into it: each claim, why each part was not claimed or not
+/// stopped, what each proof came to, and why the proofs were not asked.
+pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstStart {
+    let said = |words: &str| text(held, words);
+    FirstStart {
+        claimed: first
+            .claimed
+            .into_iter()
+            .map(|one| wiring(held, one))
+            .collect(),
+        unclaimed: first
+            .unclaimed
+            .into_iter()
+            .map(|one| Unclaimed {
+                why: said(&one.why),
+                ..one
+            })
+            .collect(),
+        proved: first
+            .proved
+            .into_iter()
+            .map(|one| proving(held, one))
+            .collect(),
+        stopped: first.stopped,
+        unstopped: first
+            .unstopped
+            .into_iter()
+            .map(|one| Unstopped {
+                because: said(&one.because),
+                ..one
+            })
+            .collect(),
+        unasked: first.unasked.map(|why| said(&why)),
+    }
+}
+
+/// `proving` with each of `held` withheld from what asking it came to.
+fn proving(held: Option<&[String]>, proving: Proving) -> Proving {
+    let said = |words: &str| text(held, words);
+    let came_to = proving.came_to.map(|verdict| match verdict {
+        Verdict::Failed { faults } => Verdict::Failed {
+            faults: faults.iter().map(|fault| said(fault)).collect(),
+        },
+        Verdict::Unproven { why } => Verdict::Unproven { why: said(&why) },
+        Verdict::Open { why } => Verdict::Open { why: said(&why) },
+        Verdict::FailingAsDeclared { declared } => Verdict::FailingAsDeclared {
+            declared: declared
+                .into_iter()
+                .map(|one| crate::plugin::FailingAsDeclared {
+                    held: said(&one.held),
+                    place: one.place.map(|place| said(&place)),
+                    ..one
+                })
+                .collect(),
+        },
+        Verdict::Passed => Verdict::Passed,
+    });
+    Proving { came_to, ..proving }
+}
+
+/// `state` with each of `held` withheld from every word in it but the id of a service it
+/// names, which lemonfiber wrote.
+fn state(held: Option<&[String]>, state: State) -> State {
+    let said = |words: &str| text(held, words);
+    let maybe = |words: Option<String>| words.map(|words| said(&words));
+    match state {
+        State::Failed { detail } => State::Failed {
+            detail: said(&detail),
+        },
+        State::Refused { reason } => State::Refused {
+            reason: said(&reason),
+        },
+        State::Skipped { reason } => State::Skipped {
+            reason: said(&reason),
+        },
+        State::Unmatched { reason } => State::Unmatched {
+            reason: said(&reason),
+        },
+        State::Observed { reason } => State::Observed {
+            reason: said(&reason),
+        },
+        State::Kept { path } => State::Kept { path: said(&path) },
+        State::Conflicted { yours, ours } => State::Conflicted {
+            yours: maybe(yours),
+            ours: said(&ours),
+        },
+        State::WouldWire { yours, ours } => State::WouldWire {
+            yours: maybe(yours),
+            ours: maybe(ours),
+        },
+        State::NotGranted { credential, cure } => State::NotGranted {
+            credential: said(&credential),
+            cure: said(&cure),
+        },
+        unworded @ (State::Wired
+        | State::Restarted { .. }
+        | State::AlreadyWired
+        | State::Drifted
+        | State::Stale
+        | State::Adopted
+        | State::Unmanaged
+        | State::WouldAdopt
+        | State::TakenBack
+        | State::WouldTakeBack) => unworded,
     }
 }
 

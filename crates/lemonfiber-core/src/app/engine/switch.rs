@@ -219,11 +219,10 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?;
-    let started = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
-        .await
-        .map_err(|unrun| Box::new(unrun.problem()))?;
-    report.status = started.status;
     let addressed = report.plan.services.clone();
+    let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
+    report.status = started.status;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);

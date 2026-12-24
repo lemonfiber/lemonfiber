@@ -2,11 +2,14 @@
 //! before that proof is asked, and stopped again and refused where the claim fails.
 
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::support::Keyed;
 
 use super::{
-    answering, asked_at, claimed, claiming, entered, Machine, ADAPTER, CLAIM, OWNER, READY,
+    answering, asked_at, claimed, claiming, entered, stopped_the_part, Machine, ADAPTER, CLAIM,
+    OWNER, READY,
 };
 use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::ports::process::Output;
 use crate::seed::State;
 
 /// Where the adapter answers what it speaks.
@@ -98,4 +101,42 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_once_its_adapte
         Some(3),
         "{order:?}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_its_stop_left_running_is_asked_none_of_the_proofs_owed_in_front_of_it() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("owed-unstopped", http.clone());
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    owing_its_speaking_proof(&machine);
+    let runner = Keyed::answering(
+        vec![(
+            "stop",
+            Ok(Output {
+                status: Some(1),
+                stdout: String::new(),
+                stderr: "it would not stop".to_owned(),
+            }),
+        )],
+        Ok(Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        }),
+    );
+    machine.ctx.seams.runner = runner.clone();
+
+    let refused = entered(&machine).await.err();
+
+    let detail = refused.as_ref().and_then(|problem| problem.detail.clone());
+    assert!(
+        detail
+            .as_deref()
+            .is_some_and(|said| said.contains("answering is still running")),
+        "{refused:?}"
+    );
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+    assert!(asked_at(&http, CLAIM) >= 1);
+    assert_eq!(asked_at(&http, ABOUT), 0);
 }

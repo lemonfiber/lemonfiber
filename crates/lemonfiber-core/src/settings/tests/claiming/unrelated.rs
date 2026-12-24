@@ -7,7 +7,9 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Question, Reporting};
 
-use super::{answering, asked_at, claiming, Machine, ADAPTER, CLAIM, OWNER, READY};
+use super::{
+    answering, asked_at, claiming, stopped_the_part, Machine, ADAPTER, CLAIM, OWNER, READY,
+};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::model::FirstStart;
@@ -111,7 +113,8 @@ async fn a_part_whose_adapter_cannot_say_who_holds_it_is_claimed_or_stopped() {
         "{first:?}"
     );
     assert!(asked_at(&http, OWNER) >= 1);
-    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -152,7 +155,8 @@ async fn a_start_that_cannot_read_what_is_installed_to_ask_leaves_the_part_uncla
         "{first:?}"
     );
     assert_eq!(asked_at(&http, CLAIM), 0);
-    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -183,5 +187,6 @@ async fn a_part_whose_adapter_cannot_be_asked_who_holds_it_is_stopped_unclaimed(
     );
     assert_eq!(asked_at(&http, OWNER), 0);
     assert_eq!(asked_at(&http, CLAIM), 0);
-    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }

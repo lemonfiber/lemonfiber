@@ -7,9 +7,8 @@
 //! A part claimed against an account outside the house is claimed with a code that
 //! account issues instead, asked of the operator only when a claim finds the part open.
 //!
-//! **What lemonfiber claimed is the operator's to give up.** A part found open again,
-//! where lemonfiber recorded claiming it, is left open and said as drift, and a reset is
-//! what claims it back. A part somebody else holds is never taken from them.
+//! A part found open again where lemonfiber recorded claiming it is claimed back by the
+//! next start of it; a seed says it as drift. A part somebody else holds is never taken.
 
 mod coded;
 mod restarts;
@@ -31,7 +30,7 @@ use crate::wiring::{Filler, Fillers};
 use coded::Coded;
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
-pub(crate) use starting::{claimed_at_start, held_among};
+pub(crate) use starting::{claimed_at_start, held_among, unrecorded};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";
@@ -127,11 +126,12 @@ async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<
 /// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
 /// takes the claim only once its upstream restarts, once that has started again, and
 /// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again.
+/// once it answers again; where it is refused, as [`after_refusal`] says.
 ///
 /// # Errors
 ///
-/// Returns [`Failure`] where it could not be asked, or its upstream not started again.
+/// Returns [`Failure`] where it could not be asked, or its upstream not started again, or
+/// the refusal where its adapter does not then say who holds it.
 pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
     match reaching.part.claim().await {
         Ok(Claim::Held(owner)) => settled(reaching.part, Ok(owner)).await,
@@ -140,7 +140,16 @@ pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
             held(reaching.part).await
         }
         Err(Failure::Unavailable { .. }) => settled(reaching.part, Ok(Owner::Settling)).await,
-        Err(refused) => Err(refused),
+        Err(refused) => after_refusal(reaching.part, refused).await,
+    }
+}
+
+/// Who holds `part` once a claim of it was `refused`: lemonfiber or somebody else, where
+/// its adapter says so; the refusal otherwise.
+async fn after_refusal(part: &dyn Ownership, refused: Failure) -> Result<Owner, Failure> {
+    match held(part).await {
+        Ok(owner @ (Owner::Ours | Owner::Theirs)) => Ok(owner),
+        _ => Err(refused),
     }
 }
 

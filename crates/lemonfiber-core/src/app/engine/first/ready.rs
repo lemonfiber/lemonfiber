@@ -62,11 +62,8 @@ pub(super) async fn claimed_as_ready(
         }
     }
     halted.extend(stopped);
-    let left: Vec<String> = started
-        .iter()
-        .filter(|service| !halted.contains(*service))
-        .cloned()
-        .collect();
+    let gone: Vec<String> = halted.iter().cloned().collect();
+    let left = super::left(started, &gone, &first);
     super::proved(ctx, &mut first, &left).await;
     (first, halted)
 }

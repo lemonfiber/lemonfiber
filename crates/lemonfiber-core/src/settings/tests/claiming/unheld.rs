@@ -1,0 +1,89 @@
+//! A part nothing holds back and nothing owes a proof, claimed over `owner.claim`, whose
+//! claim the record does not hold: judged by every start of it, claimed or stopped again.
+
+use super::{
+    answering, asked_at, claiming_from, left_the_part_unclaimed, stopped_the_part, CLAIM, OWNER,
+    PLUGIN,
+};
+use crate::seed::State;
+use crate::stack::compose::Action;
+
+/// The answering plugin, its service needing nothing of the operator to start.
+fn needing_nothing() -> String {
+    let plugin = PLUGIN
+        .replace("[service.env]\nPRIVATE_KEY = { secret = \"private-key\" }\n", "")
+        .replace(
+            "[[secret]]\nid            = \"private-key\"\nof            = \"answering\"\nwhy           = \"Opens what it answers\"\nrecorded_with = \"minted\"\n",
+            "",
+        );
+    assert!(!plugin.contains("private-key"));
+    plugin
+}
+
+/// What starting the answering service on a machine whose adapter answers over `http`
+/// came to.
+async fn started(
+    name: &str,
+    http: std::sync::Arc<lemonfiber_fixtures::http::Fake>,
+) -> (
+    Result<crate::model::LifecycleReport, Box<crate::error::Problem>>,
+    Vec<Vec<String>>,
+) {
+    let machine = claiming_from(name, http, &needing_nothing());
+    let started = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
+    (started, machine.runner.seen())
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_the_record_does_not_hold_found_open_is_claimed_by_a_start_of_it() {
+    let http = answering(&["ours"], &["open", "ours"]);
+
+    let (started, seen) = started("unheld-claimed", http.clone()).await;
+
+    let claimed: Vec<State> = started
+        .as_ref()
+        .map(|report| {
+            report
+                .first
+                .claimed
+                .iter()
+                .map(|one| one.state.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(claimed, vec![State::Wired], "{started:?}");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_the_record_does_not_hold_that_stays_open_is_stopped_again_and_refused() {
+    let http = answering(&["open"], &["open"]);
+
+    let (started, seen) = started("unheld-open", http).await;
+
+    assert!(left_the_part_unclaimed(&started), "{started:?}");
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_the_record_does_not_hold_that_somebody_holds_is_asked_nothing_more() {
+    let http = answering(&[], &["theirs"]);
+
+    let (started, seen) = started("unheld-theirs", http.clone()).await;
+
+    assert!(
+        started.as_ref().is_ok_and(
+            |report| report.first.claimed.is_empty() && report.first.unclaimed.is_empty()
+        ),
+        "{started:?}"
+    );
+    assert!(asked_at(&http, OWNER) >= 1);
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}

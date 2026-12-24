@@ -23,6 +23,7 @@ mod fronting;
 mod owed;
 mod ready;
 mod switching;
+mod unheld;
 mod unrelated;
 mod waiting;
 
@@ -174,10 +175,13 @@ async fn claimed(machine: &Machine) -> Option<Vec<State>> {
         .map(|one| one.claimed.into_iter().map(|wiring| wiring.state).collect())
 }
 
-/// Whether any of `seen` is a stop naming the part.
+/// Whether any of `seen` is a stop naming the part, by its service or by its container.
 fn stopped_the_part(seen: &[Vec<String>]) -> bool {
     seen.iter().any(|argv| {
-        argv.iter().any(|word| word == "stop") && argv.iter().any(|word| word == "answering")
+        argv.iter().any(|word| word == "stop")
+            && argv
+                .iter()
+                .any(|word| word == "answering" || word == "id-answering")
     })
 }
 
@@ -231,6 +235,53 @@ async fn a_part_somebody_else_holds_is_reported_refused_and_left_running() {
         "{states:?}"
     );
     assert!(!machine.runner.ran("stop"));
+}
+
+/// The adapter saying its upstream answers, refusing the claim, and then answering
+/// `owner` with who holds the part.
+fn refusing_then(owner: &str) -> Arc<Fake> {
+    Fake::by_path_in_turn(vec![
+        (READY, vec![Answer::reply(200, "true")]),
+        (CLAIM, vec![Answer::reply(403, "no")]),
+        (OWNER, vec![Answer::reply(200, format!("\"{owner}\""))]),
+    ])
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_claim_of_a_part_somebody_else_holds_is_said_refused_and_left_running() {
+    let machine = claiming("refused-theirs", refusing_then("theirs"));
+
+    let states = claimed(&machine).await;
+
+    assert!(
+        matches!(states.as_deref(), Some([State::Refused { .. }])),
+        "{states:?}"
+    );
+    assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_claim_of_a_part_lemonfiber_holds_is_said_claimed_and_left_running() {
+    let machine = claiming("refused-ours", refusing_then("ours"));
+
+    let states = claimed(&machine).await;
+
+    assert_eq!(states, Some(vec![State::Wired]));
+    assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_claim_of_a_part_nobody_holds_stops_it_again() {
+    let machine = claiming("refused-open", refusing_then("open"));
+
+    let refused = entered(&machine).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -450,6 +501,38 @@ async fn a_start_that_fails_still_stops_again_each_part_it_could_not_claim() {
             .map(|one| one.service.as_str())
             .collect::<Vec<_>>(),
         vec!["answering"]
+    );
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_a_registry_keeps_refusing_still_stops_again_each_part_it_could_not_claim() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("throttled", http.clone());
+    assert!(entered(&machine).await.is_err());
+    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
+    let runner = Keyed::answering(
+        vec![("up", Ok(lemonfiber_fixtures::support::refused(limited)))],
+        Ok(lemonfiber_fixtures::support::spoke("")),
+    );
+    machine.ctx.seams.runner = runner.clone();
+
+    let up = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
+
+    assert!(left_the_part_unclaimed(&up), "{up:?}");
+    let detail = up
+        .err()
+        .and_then(|problem| problem.detail)
+        .unwrap_or_default();
+    assert!(
+        detail.contains("the start then ended before it settled"),
+        "{detail}"
     );
     let seen = runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
