@@ -154,3 +154,34 @@ async fn a_start_that_cannot_read_what_is_installed_to_ask_leaves_the_part_uncla
     assert_eq!(asked_at(&http, CLAIM), 0);
     assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_cannot_be_asked_who_holds_it_is_stopped_unclaimed() {
+    let http = answering(&["ours"], &["ours"]);
+    let machine = claiming("unrelated-unasked", http.clone());
+    let project = machine
+        .document
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    assert!(std::fs::remove_file(crate::plugin::key_file(&project, ADAPTER)).is_ok());
+    let (unread, _) = what_ran_before(&machine).await;
+
+    let first = started(&machine.ctx, &unread, &["elsewhere".to_owned()]).await;
+
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert_eq!(first.claimed.len(), 1, "{first:?}");
+    assert!(
+        first
+            .claimed
+            .iter()
+            .all(|one| matches!(one.state, State::Skipped { .. })),
+        "{first:?}"
+    );
+    assert_eq!(asked_at(&http, OWNER), 0);
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}
