@@ -11,8 +11,8 @@ use super::{asked_at, claimed, claiming, entered, Machine, ADAPTER, CLAIM, OWNER
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::seed::State;
 
-/// The adapter answering its claim only on a restart, then `owner` for who holds the part,
-/// and what it speaks.
+/// The adapter saying the part is open, answering its claim only on a restart, then `owner`
+/// for who holds the part, and what it speaks.
 fn restarting_then(owner: &str) -> Arc<Fake> {
     let about =
         serde_json::json!({ "speaks": ["owner.claim@1"], "upstream": "answering", "releases": [] })
@@ -20,7 +20,13 @@ fn restarting_then(owner: &str) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         (READY, vec![Answer::reply(200, "true")]),
         (CLAIM, vec![Answer::reply(200, "\"on-restart\"")]),
-        (OWNER, vec![Answer::reply(200, format!("\"{owner}\""))]),
+        (
+            OWNER,
+            vec![
+                Answer::reply(200, "\"open\""),
+                Answer::reply(200, format!("\"{owner}\"")),
+            ],
+        ),
         (
             "/lemonfiber/adapter/v1/about",
             vec![Answer::reply(200, about)],

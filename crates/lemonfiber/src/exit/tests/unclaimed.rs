@@ -66,6 +66,7 @@ fn a_seed_whose_stop_of_a_part_failed_exits_as_a_part_still_running_whatever_els
         assessment: Assessment::Assessed,
         rehearsed: false,
         unstopped: still_running(),
+        stopped: Vec::new(),
     };
 
     assert_eq!(shown(settled(&Outcome::Seed(seed))), shown(running()));

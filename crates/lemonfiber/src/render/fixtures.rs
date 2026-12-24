@@ -34,6 +34,7 @@ pub(super) fn seed_report(wirings: Vec<Wiring>) -> SeedReport {
         assessment: SeedAssessment::Assessed,
         rehearsed: false,
         unstopped: Vec::new(),
+        stopped: Vec::new(),
     }
 }
 

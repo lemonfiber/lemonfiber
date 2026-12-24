@@ -19507,7 +19507,7 @@
             "type": "array"
           },
           "not_put_back": {
-            "description": "Each connection the reset could not put back, and how it stands: a part it could not\nclaim back, which a confirmed reset stops again with each service started with it.",
+            "description": "Each connection the reset could not put back, and how it stands: a part it could not\nclaim back, which a confirmed reset stops again with each service started with it, a\npart whose adapter does not offer to say who holds it, and a service a claim started\nagain beside which a sibling the one gate holds was left as it is.",
             "items": {
               "$ref": "#/components/schemas/Wiring"
             },

@@ -171,27 +171,18 @@ fn what_a_stop_of_either_pass_stopped_or_left_running_is_said_once_for_each_serv
 
     let reported = retried(first, &later);
 
-    let named = |services: Vec<&str>| services;
-    assert_eq!(
-        named(
-            reported
-                .stopped
-                .iter()
-                .map(|one| one.service.as_str())
-                .collect()
-        ),
-        ["trackarr", "plex"]
-    );
-    assert_eq!(
-        named(
-            reported
-                .unstopped
-                .iter()
-                .map(|one| one.service.as_str())
-                .collect()
-        ),
-        ["trackarr", "plex"]
-    );
+    let stopped: Vec<&str> = reported
+        .stopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    let unstopped: Vec<&str> = reported
+        .unstopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!(stopped, ["trackarr", "plex"]);
+    assert_eq!(unstopped, ["trackarr", "plex"]);
 }
 
 /// A later pass that stops on a problem ends the wait with that problem.

@@ -232,7 +232,7 @@ async fn a_part_recorded_as_lemonfibers_a_seed_finds_open_is_stopped_and_claimed
 
 #[tokio::test(start_paused = true)]
 async fn a_part_still_taking_up_its_claim_on_a_start_of_it_is_stopped_again_unclaimed() {
-    let http = answering(&["settling"], &["open", "settling"]);
+    let http = answering(&["settling"], &["open", "open", "settling"]);
 
     let (started, seen) = started("unheld-settling", http.clone()).await;
 

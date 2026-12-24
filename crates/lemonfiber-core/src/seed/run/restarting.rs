@@ -16,7 +16,7 @@ use crate::wiring::{Filler, Fillers};
 /// An adapter, the upstream it fronts and the sibling it configures as that upstream's
 /// rehearsal: the services started again where what it applied is in force only once they
 /// restart.
-pub(super) struct Restarting {
+pub(crate) struct Restarting {
     adapter: Contracted,
     upstream: String,
     rehearsal: Option<String>,

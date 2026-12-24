@@ -29,7 +29,6 @@ use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
-use crate::model::Unstopped;
 use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};

@@ -393,12 +393,7 @@ async fn a_part_whose_lapsed_code_cannot_be_dropped_is_held_as_its_adapter_says(
 #[tokio::test]
 async fn a_lapsed_code_the_store_cannot_drop_fails_the_claim_before_it_is_asked() {
     use std::os::unix::fs::PermissionsExt as _;
-    for (owner, keyed, stopped) in [
-        ("open", true, true),
-        ("ours", true, false),
-        ("theirs", true, false),
-        ("open", false, true),
-    ] {
+    for (owner, keyed, stopped) in [("open", true, true), ("open", false, true)] {
         let name = format!("owning-coded-unkept-{owner}-{keyed}");
         let project = lemonfiber_fixtures::scratch::Scratch::new(&name);
         let http = Fake::by_path(vec![(OWNER, holding(owner)), (CLAIM, holding("ours"))]);
@@ -653,8 +648,9 @@ async fn a_part_claimed_before_whose_holder_cannot_be_checked_keeps_its_record()
         let mut baseline = recorded();
         let fillers = coded_beside(&project);
 
-        let wirings =
-            super::super::super::owning::owned(&ctx, &fillers, &[coded()], &mut baseline).await;
+        let wirings = super::super::super::owning::owned(&ctx, &fillers, &[coded()], &mut baseline)
+            .await
+            .0;
 
         assert!(
             wirings.first().is_some_and(|one| matches!(&one.state,

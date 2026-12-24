@@ -167,6 +167,7 @@ fn a_rehearsed_pass_says_it_wrote_nothing_and_what_running_it_for_real_would_tak
         assessment: SeedAssessment::Assessed,
         rehearsed: true,
         unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     let text = seeding(&waiting).text();
     assert!(text.contains("1 left to wire — run it again without --dry-run."));
@@ -181,6 +182,7 @@ fn a_rehearsed_pass_says_it_wrote_nothing_and_what_running_it_for_real_would_tak
         assessment: SeedAssessment::Assessed,
         rehearsed: true,
         unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     let done = seeding(&settled).text();
     assert!(done.contains("a real run would change nothing"), "{done}");
@@ -252,6 +254,7 @@ fn a_lost_baseline_says_drift_could_not_be_assessed() {
         assessment: SeedAssessment::Unassessable,
         rehearsed: false,
         unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert!(seeding(&report).text().contains("could not be read"));
 }

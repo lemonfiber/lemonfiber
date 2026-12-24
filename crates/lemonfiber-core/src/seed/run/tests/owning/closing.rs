@@ -80,13 +80,14 @@ async fn owned_leaving(
     ctx: &Ctx,
     baseline: &mut Baseline,
 ) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
-    super::super::super::owning::owned(
+    let (wirings, shut) = super::super::super::owning::owned(
         ctx,
         &beside(project, &first_party(PLUGIN)),
         &[claimer()],
         baseline,
     )
-    .await
+    .await;
+    (wirings, shut.left)
 }
 
 /// The state of the one claim in `wirings`.
@@ -161,9 +162,9 @@ async fn a_refused_claim_stops_a_part_nobody_holds_and_leaves_one_somebody_else_
     );
     assert!(stopped_the_part(&seen), "{seen:?}");
 
-    let http = Fake::by_path(vec![
-        (CLAIM, Answer::reply(403, "no")),
-        (OWNER, holding("theirs")),
+    let http = Fake::by_path_in_turn(vec![
+        (CLAIM, vec![Answer::reply(403, "no")]),
+        (OWNER, vec![holding("open"), holding("theirs")]),
     ]);
 
     let (wirings, seen) = seeded("owning-closing-refused-theirs", http).await;
@@ -177,9 +178,9 @@ async fn a_refused_claim_stops_a_part_nobody_holds_and_leaves_one_somebody_else_
     );
     assert!(!stopped_the_part(&seen), "{seen:?}");
 
-    let http = Fake::by_path(vec![
-        (CLAIM, Answer::reply(403, "no")),
-        (OWNER, holding("ours")),
+    let http = Fake::by_path_in_turn(vec![
+        (CLAIM, vec![Answer::reply(403, "no")]),
+        (OWNER, vec![holding("open"), holding("ours")]),
     ]);
 
     let (wirings, seen) = seeded("owning-closing-refused-ours", http).await;
@@ -340,19 +341,8 @@ async fn a_part_recorded_claimed_and_still_held_is_left_running() {
 }
 
 /// What a reset of the project at `project` came to, run as `ctx` runs it, confirmed
-/// where `confirm`, the part recorded as claimed.
-async fn put_back_over(
-    project: &std::path::Path,
-    ctx: &Ctx,
-    confirm: bool,
-) -> Vec<crate::seed::Wiring> {
-    put_back_into(project, ctx, confirm, &mut recorded())
-        .await
-        .0
-}
-
-/// As [`put_back_over`], `records` keeping what the reset came to, with each service a
-/// stop left running.
+/// where `confirm`, the part recorded as claimed, `records` keeping what the reset came
+/// to, with each service a stop left running.
 async fn put_back_into(
     project: &std::path::Path,
     ctx: &Ctx,
