@@ -38,27 +38,22 @@ fn done() -> Arc<Recording> {
 
 /// How the part stands after one seed over `http`, and what was run.
 async fn seeded(name: &str, http: Arc<Fake>) -> (Vec<crate::seed::Wiring>, Vec<Vec<String>>) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
     let runner = done();
-    let wirings = seeded_running(name, http, runner.clone()).await;
+    let ctx = closing_ctx(&project, http, runner.clone());
+    let wirings = owned_over(&project, &ctx).await;
     (wirings, runner.seen())
 }
 
-/// How the part stands after one seed over `http`, running programs as `runner` does.
-async fn seeded_running(
-    name: &str,
-    http: Arc<Fake>,
-    runner: Arc<dyn crate::ports::process::Runner>,
-) -> Vec<crate::seed::Wiring> {
-    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
-    let ctx = closing_ctx(&project, http, runner);
-    let wirings = super::super::super::owning::owned(
-        &ctx,
-        &beside(&project, &first_party(PLUGIN)),
+/// How the part stands after one seed of the project at `project`, run as `ctx` runs it.
+async fn owned_over(project: &std::path::Path, ctx: &Ctx) -> Vec<crate::seed::Wiring> {
+    super::super::super::owning::owned(
+        ctx,
+        &beside(project, &first_party(PLUGIN)),
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
-    wirings
+    .await
 }
 
 /// Whether any of `seen` stops the part.
@@ -153,7 +148,10 @@ async fn a_part_whose_stop_fails_is_said_still_running_and_why() {
         }),
     );
 
-    let wirings = seeded_running("owning-closing-unstopped", http, runner.clone()).await;
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-unstopped");
+    let ctx = closing_ctx(&project, http, runner.clone());
+
+    let wirings = owned_over(&project, &ctx).await;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
