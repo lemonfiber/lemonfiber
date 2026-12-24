@@ -288,7 +288,13 @@ pub(crate) async fn settled_into(
     (addressed, before): (&[String], &Containers),
 ) -> Result<(), Box<Problem>> {
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let settled = settle(ctx, manifest, &profiles, (addressed, &report.waiting)).await?;
+    let settled = match settle(ctx, manifest, &profiles, (addressed, &report.waiting)).await {
+        Ok(settled) => settled,
+        Err(problem) => {
+            let first = super::first::started(ctx, before, addressed).await;
+            return Err(super::first::carried(problem, &first));
+        }
+    };
     super::recreated::answered(ctx, manifest, before).await;
     report.first = super::first::started(ctx, before, addressed).await;
     report.condition = Some(condition(&settled));

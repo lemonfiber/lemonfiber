@@ -36,10 +36,14 @@ pub(super) fn claims(claimed: &[Wiring]) -> Lines {
 fn unclaimed(unclaimed: &[Unclaimed]) -> Lines {
     let mut lines = Lines::default();
     for one in unclaimed {
+        let through = one
+            .adapter
+            .as_ref()
+            .map_or_else(String::new, |adapter| format!(" through {adapter}"));
         lines.spaced(format!(
-            "{} was stopped again with each service started with it, since nothing claimed it \
-             through {}: {}. The next start of a form holding it claims it again.",
-            one.service, one.adapter, one.why
+            "{} was stopped again with each service started with it, since nothing claimed \
+             it{through}: {}. The next start of a form holding it claims it again.",
+            one.service, one.why
         ));
     }
     lines

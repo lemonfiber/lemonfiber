@@ -23,19 +23,32 @@ impl Containers {
     /// Each service's container as the engine holds it now, and whether it runs: none where
     /// it cannot say.
     pub(crate) async fn read(ctx: &Ctx) -> Self {
-        Self(
-            ctx.seams
-                .engine
-                .list(&ctx.settings.project)
-                .await
-                .unwrap_or_default()
+        Self::listed(ctx).await.unwrap_or_default()
+    }
+
+    /// Each service's container as the engine holds it now, and whether it runs.
+    ///
+    /// # Errors
+    ///
+    /// Why not, where the engine cannot be asked what it holds.
+    pub(crate) async fn listed(ctx: &Ctx) -> Result<Self, String> {
+        let listed = ctx
+            .seams
+            .engine
+            .list(&ctx.settings.project)
+            .await
+            .map_err(|failure| {
+                format!("the container engine could not be asked what runs: {failure}")
+            })?;
+        Ok(Self(
+            listed
                 .into_iter()
                 .map(|container| {
                     let running = container.lifecycle == Lifecycle::Running;
                     (container.service, (container.id, running))
                 })
                 .collect(),
-        )
+        ))
     }
 
     /// Whether `service`'s container was running when these were read.

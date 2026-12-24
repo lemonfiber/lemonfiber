@@ -154,7 +154,7 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     let mut unclaimed = lifecycle(Some(0));
     unclaimed.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
-        adapter: "trackarr-adapter".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
         why: "nobody holds it".to_owned(),
     }];
     assert_eq!(

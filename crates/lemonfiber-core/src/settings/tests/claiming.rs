@@ -5,6 +5,8 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_fixtures::support::{Keyed, Question};
+use lemonfiber_ports::process::Output;
 
 use super::changing::{holding, Machine};
 use super::owing::SECRET;
@@ -86,8 +88,13 @@ why    = "The password of the account the adapter claims it for"
 /// adapter in front of it reachable with its key and answering over `http`, and the
 /// password it claims with minted.
 fn claiming(name: &str, http: Arc<Fake>) -> Machine {
+    claiming_from(name, http, PLUGIN)
+}
+
+/// As [`claiming`], with the plugin `plugin` describes.
+fn claiming_from(name: &str, http: Arc<Fake>, plugin: &str) -> Machine {
     let engine = crate::test_support::contracted_engine(&["answering", ADAPTER]);
-    let mut machine = holding(&format!("claiming-{name}"), engine, PLUGIN);
+    let mut machine = holding(&format!("claiming-{name}"), engine, plugin);
     let project = machine
         .document
         .parent()
@@ -263,4 +270,102 @@ async fn nothing_of_the_minted_password_reaches_the_report_or_the_journal() {
         assert!(!said.contains(&minted()), "{name}");
         assert!(!journal.contains(&minted()), "{name}");
     }
+}
+
+/// The answering plugin, its service held back for a region only the operator gives
+/// rather than for its key.
+fn waiting_for_a_region() -> String {
+    PLUGIN
+        .replace(
+            r#"PRIVATE_KEY = { secret = "private-key" }"#,
+            r#"REGION      = { setting = "answering:region", recorded_with = "eu", description = "Where it answers from." }"#,
+        )
+        .replace(
+            "[[secret]]\nid            = \"private-key\"\nof            = \"answering\"\nwhy           = \"Opens what it answers\"\nrecorded_with = \"minted\"\n\n",
+            "",
+        )
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_read_without_its_agreement_claims_stops_and_records_nothing() {
+    let http = answering(&["open"], &["open"]);
+    let machine = claiming_from("unagreed", http.clone(), &waiting_for_a_region());
+    let register = machine.env.with_file_name(crate::config::paths::PLUGINS);
+    let baseline = machine.env.with_file_name(crate::config::paths::BASELINE);
+    let recorded = std::fs::read(&register).unwrap_or_default();
+    let baselined = std::fs::read(&baseline).ok();
+
+    let offered = super::changing::asked(&machine.ctx, "answering:region", Some("eu"), None).await;
+
+    let change = offered.ok().and_then(|report| report.change);
+    assert!(
+        change
+            .as_ref()
+            .is_some_and(|one| one.starts.contains(&"answering".to_owned())),
+        "{change:?}"
+    );
+    assert!(
+        change.as_ref().is_some_and(|one| one
+            .claimed
+            .iter()
+            .all(|wiring| matches!(wiring.state, State::WouldWire { .. }))),
+        "{change:?}"
+    );
+    assert!(http.requests().is_empty());
+    assert!(!machine.runner.ran("stop"));
+    assert_eq!(std::fs::read(&register).unwrap_or_default(), recorded);
+    assert_eq!(std::fs::read(&baseline).ok(), baselined);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_that_fails_still_stops_again_each_part_it_could_not_claim() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("failing", http.clone());
+    assert!(entered(&machine).await.is_err());
+    let runner = Keyed::answering(
+        vec![(
+            "up",
+            Ok(Output {
+                status: Some(1),
+                stdout: String::new(),
+                stderr: "it fell over".to_owned(),
+            }),
+        )],
+        Ok(Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        }),
+    );
+    machine.ctx.seams.runner = runner.clone();
+
+    let up = crate::app::engine::lifecycle(&machine.ctx, &[], &Action::Up).await;
+
+    let first = up.map(|report| report.first).unwrap_or_default();
+    assert_eq!(
+        first
+            .unclaimed
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        vec!["answering"]
+    );
+    assert!(runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_first_start_on_an_engine_that_cannot_say_what_runs_claims_what_it_started() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("unlisted", http);
+    machine.ctx.seams.engine = Arc::new(
+        crate::test_support::contracted_engine(&["answering", ADAPTER]).refusing(&[Question::List]),
+    );
+
+    let refused = entered(&machine).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    assert!(machine.runner.ran("stop"));
 }

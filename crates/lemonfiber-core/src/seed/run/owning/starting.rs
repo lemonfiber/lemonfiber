@@ -36,10 +36,14 @@ impl Asked {
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of
 /// them, claimed as a seed claims it, the baseline recording each lemonfiber holds; on a
 /// rehearsal, each named as one it would claim, and none asked.
-pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Vec<Asked> {
-    let Some((_, installed, fillers)) = crate::seed::run::managed(ctx) else {
-        return Vec::new();
-    };
+///
+/// # Errors
+///
+/// Why not, where the stack or the record of what is installed cannot be read to find
+/// them.
+pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Result<Vec<Asked>, String> {
+    let (_, installed, fillers) =
+        crate::seed::run::read_managed(ctx).map_err(|problem| problem.summary)?;
     let fronting = |claimable: &Claimable<'_>| {
         started
             .iter()
@@ -58,7 +62,7 @@ pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Vec<Asked
                 Wiring::settled(connection(&claimable.part.name), state),
             ));
         }
-        return claimed;
+        return Ok(claimed);
     }
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let at = ctx.stamp();
@@ -76,7 +80,7 @@ pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Vec<Asked
     if !lost {
         crate::seed::run::save_baseline(ctx, &baseline);
     }
-    claimed
+    Ok(claimed)
 }
 
 /// `wiring`, the claim of `claimable`.

@@ -19,7 +19,7 @@ fn each_claim_and_each_part_left_unclaimed_is_said() {
         )],
         unclaimed: vec![Unclaimed {
             service: "trackarr".to_owned(),
-            adapter: "trackarr-adapter".to_owned(),
+            adapter: Some("trackarr-adapter".to_owned()),
             why: "nobody holds it".to_owned(),
         }],
         ..FirstStart::default()

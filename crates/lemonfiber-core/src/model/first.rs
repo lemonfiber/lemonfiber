@@ -7,10 +7,12 @@ use serde::Serialize;
 pub struct Unclaimed {
     /// The service stopped again because nobody it trusts holds it.
     pub service: String,
-    /// The service speaking `owner.claim` in front of it, which was asked to claim it.
-    pub adapter: String,
-    /// Why it is not lemonfiber's: open still, a claim that failed, or an adapter that did
-    /// not answer.
+    /// The service speaking `owner.claim` in front of it, which was asked to claim it; none
+    /// where what is installed or what is held back could not be read to find it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapter: Option<String>,
+    /// Why it is not lemonfiber's: open still, a claim that failed, an adapter that did not
+    /// answer, or what would say so could not be read.
     pub why: String,
 }
 

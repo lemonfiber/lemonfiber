@@ -10014,6 +10014,13 @@
             "description": "The Compose subcommand that was run.",
             "type": "string"
           },
+          "claimed": {
+            "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "command": {
             "description": "The exact command, so what happened is never a matter of trust.",
             "items": {
@@ -10125,6 +10132,13 @@
             },
             "type": "array"
           },
+          "proved": {
+            "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
+            "items": {
+              "$ref": "#/components/schemas/PluginProving"
+            },
+            "type": "array"
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal.",
             "type": "boolean"
@@ -10165,6 +10179,13 @@
               "null"
             ]
           },
+          "stopped": {
+            "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "swept": {
             "description": "Every network the engine holds for the project that the project no longer\ndeclares, by the engine's name: disconnected and taken away before a start, or\nnamed and left by a rehearsal. Empty for every other action.",
             "items": {
@@ -10182,6 +10203,20 @@
               }
             ],
             "description": "What narrowing moved, where the command was a switch. Absent for every\nother action, which is what tells a reader that nothing was left running\non purpose."
+          },
+          "unasked": {
+            "description": "Why the proofs owed the services it started could not be asked, or what they came\nto could not be kept, where it could not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unclaimed": {
+            "description": "Each part it could not claim, stopped again with each service started with it.",
+            "items": {
+              "$ref": "#/components/schemas/Unclaimed"
+            },
+            "type": "array"
           },
           "unegressed": {
             "description": "Each service declaring egress a start holds back because no egress can be written\nfor it, in words naming it and why. Empty for every other action.",
@@ -10201,6 +10236,13 @@
             "description": "Each service taking `render` a start writes without the host's render devices, in\nwords naming it. Empty for every other action.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "unstopped": {
+            "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
             },
             "type": "array"
           },
@@ -20570,6 +20612,13 @@
       "SecretEntered": {
         "description": "A secret the operator entered for a service waiting for it, never with its value.",
         "properties": {
+          "claimed": {
+            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "deferred": {
             "description": "Every service held back that it releases while no running form holds it, which the\nnext start of a form holding it starts.",
             "items": {
@@ -22130,6 +22179,13 @@
           "applied": {
             "description": "Whether it was written.",
             "type": "boolean"
+          },
+          "claimed": {
+            "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
           },
           "deferred": {
             "description": "Every service held back that the change releases while no running form holds it,\nwhich the next start of a form holding it starts.",
@@ -26309,6 +26365,31 @@
           "channel",
           "member",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "Unclaimed": {
+        "description": "A part a first start could not claim, stopped again with each service started with it.",
+        "properties": {
+          "adapter": {
+            "description": "The service speaking `owner.claim` in front of it, which was asked to claim it; none\nwhere what is installed or what is held back could not be read to find it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "description": "The service stopped again because nobody it trusts holds it.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is not lemonfiber's: open still, a claim that failed, an adapter that did not\nanswer, or what would say so could not be read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "why"
         ],
         "type": "object"
       },

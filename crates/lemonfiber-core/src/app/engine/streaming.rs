@@ -272,11 +272,12 @@ pub async fn started(
     // last start through the *other* path named, which is worse than nothing.
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
+    let addressed = super::addressed(&action, &report.plan);
     if status == Some(0) {
-        let addressed = super::addressed(&action, &report.plan);
         settled_into(ctx, &manifest, &mut report, (&addressed, before)).await?;
     } else {
         fell_short_into(ctx, &manifest, &mut report).await;
+        report.first = super::first::started(ctx, before, &addressed).await;
     }
     Ok(report)
 }
