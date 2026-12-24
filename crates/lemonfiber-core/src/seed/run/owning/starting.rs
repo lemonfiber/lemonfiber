@@ -35,14 +35,20 @@ impl Asked {
 
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of
 /// them, read among every service whether held back or owed a proof, so a part is claimed
-/// before any proof is asked of what fronts it, claimed as a seed claims it, the baseline recording each lemonfiber holds; on a
-/// rehearsal, each named as one it would claim, and none asked.
+/// before any proof is asked of what fronts it, claimed as a seed claims it, the baseline
+/// recording each lemonfiber holds; on a rehearsal, each named as one it would claim, and
+/// none asked. Where `unready` says why they did not come up, none is asked, and each is
+/// skipped for that reason.
 ///
 /// # Errors
 ///
 /// Why not, where the stack or the record of what is installed cannot be read to find
 /// them.
-pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Result<Vec<Asked>, String> {
+pub(crate) async fn claimed_at_start(
+    ctx: &Ctx,
+    started: &[String],
+    unready: Option<&str>,
+) -> Result<Vec<Asked>, String> {
     let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.summary)?;
     let (installed, fillers) = (watched.installed, watched.addressed);
     let fronting = |claimable: &Claimable<'_>| {
@@ -62,6 +68,20 @@ pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Result<Ve
             ));
         }
         return Ok(claimed);
+    }
+    if let Some(why) = unready {
+        return Ok(found
+            .into_iter()
+            .map(|claimable| {
+                let state = State::Skipped {
+                    reason: why.to_owned(),
+                };
+                said(
+                    claimable,
+                    Wiring::settled(connection(&claimable.part.name), state),
+                )
+            })
+            .collect());
     }
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let at = ctx.stamp();

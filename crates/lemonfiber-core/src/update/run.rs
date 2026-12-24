@@ -127,6 +127,12 @@ pub struct Report {
     /// nothing for a run that pulled nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pulled_into: Option<crate::space::Room>,
+    /// What first starting each service the run brought back that the stack held back,
+    /// or that was owed a proof, came to: each claim, each part it could not claim and
+    /// stopped again, under `unclaimed`, and each owed proof. Absent where it first
+    /// started none.
+    #[serde(flatten)]
+    pub first: crate::model::FirstStart,
 }
 
 /// What the release carrying this build changed, as every update report says it.
@@ -160,6 +166,7 @@ impl Report {
             moved: Vec::new(),
             guards: Vec::new(),
             pulled_into: None,
+            first: crate::model::FirstStart::default(),
         }
     }
 }

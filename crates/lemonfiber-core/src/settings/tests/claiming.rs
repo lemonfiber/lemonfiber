@@ -20,6 +20,7 @@ use crate::stack::compose::Action;
 mod alone;
 mod fronting;
 mod owed;
+mod ready;
 mod switching;
 mod waiting;
 
@@ -34,6 +35,9 @@ const PROVING: crate::app::engine::Chooser = crate::app::engine::Chooser::Provin
 
 /// Where the adapter answers `owner`.
 const OWNER: &str = "/lemonfiber/owner.claim/v1/owner";
+
+/// Where the adapter answers whether its upstream answers.
+const READY: &str = "/lemonfiber/adapter/v1/ready";
 
 /// The value lemonfiber minted for the account the adapter claims the part with.
 fn minted() -> String {
@@ -103,6 +107,16 @@ fn claiming(name: &str, http: Arc<Fake>) -> Machine {
 /// As [`claiming`], with the plugin `plugin` describes.
 fn claiming_from(name: &str, http: Arc<Fake>, plugin: &str) -> Machine {
     let engine = crate::test_support::contracted_engine(&["answering", ADAPTER]);
+    claiming_over(name, http, plugin, engine)
+}
+
+/// As [`claiming_from`], over `engine`.
+fn claiming_over(
+    name: &str,
+    http: Arc<Fake>,
+    plugin: &str,
+    engine: lemonfiber_fixtures::support::Reporting,
+) -> Machine {
     let mut machine = holding(&format!("claiming-{name}"), engine, plugin);
     let project = machine
         .document
@@ -131,7 +145,8 @@ fn claiming_from(name: &str, http: Arc<Fake>, plugin: &str) -> Machine {
     machine
 }
 
-/// The adapter answering `claim`, and then `owner`, with who holds the part, each in turn.
+/// The adapter saying its upstream answers, and answering `claim`, and then `owner`, with
+/// who holds the part, each in turn.
 fn answering(claimed: &[&str], owner: &[&str]) -> Arc<Fake> {
     let said = |owners: &[&str]| -> Vec<Answer> {
         owners
@@ -139,7 +154,11 @@ fn answering(claimed: &[&str], owner: &[&str]) -> Arc<Fake> {
             .map(|one| Answer::reply(200, format!("\"{one}\"")))
             .collect()
     };
-    Fake::by_path_in_turn(vec![(CLAIM, said(claimed)), (OWNER, said(owner))])
+    Fake::by_path_in_turn(vec![
+        (READY, vec![Answer::reply(200, "true")]),
+        (CLAIM, said(claimed)),
+        (OWNER, said(owner)),
+    ])
 }
 
 /// What entering the key on `machine` answers.
@@ -154,6 +173,13 @@ async fn claimed(machine: &Machine) -> Option<Vec<State>> {
         .ok()
         .and_then(|report| report.entered)
         .map(|one| one.claimed.into_iter().map(|wiring| wiring.state).collect())
+}
+
+/// Whether any of `seen` is a stop naming the part.
+fn stopped_the_part(seen: &[Vec<String>]) -> bool {
+    seen.iter().any(|argv| {
+        argv.iter().any(|word| word == "stop") && argv.iter().any(|word| word == "answering")
+    })
 }
 
 /// Every request the adapter was asked at `path`.
@@ -206,7 +232,8 @@ async fn a_part_still_open_after_its_claim_is_stopped_again_and_the_act_refused_
         detail.contains("answering, claimed through answering-adapter"),
         "{detail}"
     );
-    assert!(machine.runner.ran("stop"));
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
     assert!(crate::settings::Stores::of(&machine.ctx)
         .secrets
         .value(SECRET)
@@ -222,7 +249,8 @@ async fn a_part_whose_adapter_does_not_answer_is_stopped_again_and_the_act_refus
         refused.as_ref().map(|problem| problem.code),
         Some(UNCLAIMED_STOPPED)
     );
-    assert!(machine.runner.ran("stop"));
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -286,6 +314,36 @@ async fn nothing_of_the_minted_password_reaches_the_report_or_the_journal() {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_echoes_the_minted_password_in_its_refusal_has_it_withheld() {
+    let echoed = format!(
+        r#"{{"type":"refused","detail":"could not sign in as {}"}}"#,
+        minted()
+    );
+    let http = Fake::by_path_in_turn(vec![
+        (READY, vec![Answer::reply(200, "true")]),
+        (
+            CLAIM,
+            vec![Answer::served(500, "application/problem+json", echoed)],
+        ),
+    ]);
+    let machine = claiming("echoing", http.clone());
+
+    let refused = entered(&machine).await.err();
+
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    let said = serde_json::to_string(&refused).unwrap_or_default();
+    assert!(
+        !said.contains(&minted()),
+        "the minted password reached the refusal"
+    );
+    assert!(said.contains("could not sign in as <withheld>"), "{said}");
+}
+
 /// The answering plugin, its service held back for a region only the operator gives
 /// rather than for its key.
 fn waiting_for_a_region() -> String {
@@ -316,6 +374,11 @@ async fn a_change_read_without_its_agreement_claims_stops_and_records_nothing() 
         change
             .as_ref()
             .is_some_and(|one| one.starts.contains(&"answering".to_owned())),
+        "{change:?}"
+    );
+    assert_eq!(
+        change.as_ref().map(|one| one.claimed.len()),
+        Some(1),
         "{change:?}"
     );
     assert!(
@@ -369,7 +432,8 @@ async fn a_start_that_fails_still_stops_again_each_part_it_could_not_claim() {
             .collect::<Vec<_>>(),
         vec!["answering"]
     );
-    assert!(runner.ran("stop"));
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -386,7 +450,8 @@ async fn a_first_start_on_an_engine_that_cannot_say_what_runs_claims_what_it_sta
         refused.as_ref().map(|problem| problem.code),
         Some(UNCLAIMED_STOPPED)
     );
-    assert!(machine.runner.ran("stop"));
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]
@@ -419,7 +484,8 @@ async fn a_first_started_part_left_restarting_is_stopped_again_and_named_unclaim
             .is_some_and(|detail| detail.starts_with("answering")),
         "{refused:?}"
     );
-    assert!(machine.runner.ran("stop"));
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
 #[tokio::test(start_paused = true)]

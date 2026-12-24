@@ -112,7 +112,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     };
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
     let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
-    (change.claimed, change.proved) = (rehearsed.claimed, rehearsed.proved);
+    (change.claimed, change.proved, change.unasked) =
+        (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
         return Ok(SettingsReport {
             guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
@@ -204,10 +205,9 @@ async fn written(
         let _ = Box::pin(crate::seed::run::seed(ctx, false)).await;
     }
     change.applied = true;
-    let before = crate::app::engine::Containers::read(ctx).await;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
-    change.unrestarted = restarting::restarted(ctx, &addressed).await;
-    let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
+    let first;
+    (change.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
     crate::app::engine::first::refused(&first)?;
     (
         change.claimed,

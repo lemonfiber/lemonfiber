@@ -205,7 +205,7 @@
       ]
     },
     "unclaimed": {
-      "description": "Each part it could not claim, stopped again with each service started with it unless\n`unstopped` names it.",
+      "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
       "type": "array",
       "items": {
         "$ref": "Unclaimed.json"

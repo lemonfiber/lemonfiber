@@ -3,7 +3,7 @@
 
 use lemonfiber_core::model::{FirstStart, Unclaimed, Unstopped};
 use lemonfiber_core::plugin::Proving;
-use lemonfiber_core::seed::Wiring;
+use lemonfiber_core::seed::{State, Wiring};
 
 use super::Lines;
 
@@ -30,21 +30,35 @@ pub(super) fn first(first: &FirstStart) -> Lines {
     lines
 }
 
-/// Each claim a first start asked, or would ask, as a seed says it.
+/// Each claim a first start made, or would make, as a seed says it, and each part it found
+/// somebody else holds; a claim that did not hold is said where its part is.
 pub(super) fn claims(claimed: &[Wiring]) -> Lines {
     let mut lines = Lines::default();
-    if claimed.is_empty() {
-        return lines;
-    }
-    lines.spaced("Claimed as it first started:");
-    for wiring in claimed {
-        lines.extend(super::seed::connection(wiring));
+    let held = |wiring: &&Wiring| matches!(wiring.state, State::Wired | State::WouldWire { .. });
+    let theirs = |wiring: &&Wiring| matches!(wiring.state, State::Refused { .. });
+    for (heading, said) in [
+        (
+            "Claimed as it first started:",
+            claimed.iter().filter(held).collect::<Vec<_>>(),
+        ),
+        (
+            "Held by somebody else, so left running as it is:",
+            claimed.iter().filter(theirs).collect(),
+        ),
+    ] {
+        if said.is_empty() {
+            continue;
+        }
+        lines.spaced(heading);
+        for wiring in said {
+            lines.extend(super::seed::connection(wiring));
+        }
     }
     lines
 }
 
-/// Each part a first start could not claim, stopped again with what started with it but
-/// where `unstopped` names it still running.
+/// Each part a first start could not claim, stopped again but where `unstopped` names it
+/// still running.
 fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
     let mut lines = Lines::default();
     for one in unclaimed {
@@ -56,7 +70,7 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
         let what = if left.is_some() {
             "could not be claimed and is still running"
         } else {
-            "was stopped again with each service started with it"
+            "was stopped again"
         };
         let unstoppable = left.map_or_else(String::new, |left| {
             format!(" It could not be stopped again: {}.", left.because)

@@ -1,0 +1,82 @@
+//! Each part a first start started claimed as soon as it and the adapter in front of it
+//! are ready, not once everything the start started is.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use futures_util::stream::{FuturesUnordered, StreamExt};
+use lemonfiber_manifest::Manifest;
+
+use crate::app::Ctx;
+use crate::model::FirstStart;
+
+/// What first starting `started` came to. Each part, with the adapter in front of it and
+/// either of them that is one of `started`, is waited on within install's patience, and
+/// its claim asked as soon as its own wait ends; a wait that runs out asks no claim and
+/// stops the part again with why. Every proof owed what is left running is asked once
+/// each claim is.
+pub(super) async fn claimed_as_ready(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    started: &[String],
+) -> FirstStart {
+    let mut first = FirstStart::default();
+    if started.is_empty() {
+        return first;
+    }
+    let patience = crate::patience::Patience::within(ctx.patience);
+    let (none, kept) = (&super::Containers::default(), &BTreeSet::new());
+    let mut waits: FuturesUnordered<_> = units(ctx, manifest, started)
+        .into_iter()
+        .map(|unit| async move {
+            let unran =
+                crate::app::engine::came_up_within(ctx, manifest, none, &unit, patience, kept)
+                    .await;
+            (unit, unran)
+        })
+        .collect();
+    let mut halted: BTreeSet<String> = BTreeSet::new();
+    while let Some((unit, unran)) = waits.next().await {
+        let unit: Vec<String> = unit
+            .into_iter()
+            .filter(|service| !halted.contains(service))
+            .collect();
+        let unready = (!unran.is_empty()).then(|| {
+            unran
+                .iter()
+                .map(|one| format!("{} did not come up: {}", one.service, one.because))
+                .collect::<Vec<_>>()
+                .join("; ")
+        });
+        let stopped = super::claimed(ctx, &mut first, &unit, unready.as_deref()).await;
+        if !stopped.is_empty() {
+            let now = super::Containers::read(ctx).await;
+            halted.extend(stopped);
+            halted.extend(started.iter().filter(|service| !now.live(service)).cloned());
+        }
+    }
+    let left: Vec<String> = started
+        .iter()
+        .filter(|service| !halted.contains(*service))
+        .cloned()
+        .collect();
+    super::proved(ctx, &mut first, &left).await;
+    first
+}
+
+/// `started` grouped so each part shares one group with the adapter in front of it.
+fn units(ctx: &Ctx, manifest: &Manifest, started: &[String]) -> Vec<Vec<String>> {
+    let project = crate::app::project::directory(ctx);
+    let fillers = crate::app::targets::host_fillers(ctx, manifest, project.as_deref());
+    let mut units: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for service in started {
+        let speaker = fillers
+            .services()
+            .find(|filler| &filler.id == service)
+            .map_or_else(
+                || service.clone(),
+                |filler| fillers.fronting(filler).unwrap_or(filler).id.clone(),
+            );
+        units.entry(speaker).or_default().push(service.clone());
+    }
+    units.into_values().collect()
+}

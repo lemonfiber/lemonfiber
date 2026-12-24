@@ -61,6 +61,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
                      does not say how much room is left there"
                 .to_owned(),
         }),
+        first: lemonfiber_core::model::FirstStart::default(),
     }
 }
 

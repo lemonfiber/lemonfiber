@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-/// A part a first start could not claim, stopped again with each service started with it
-/// unless `unstopped` names it still running.
+/// A part a first start could not claim, stopped again unless `unstopped` names it still
+/// running.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct Unclaimed {
     /// The service nobody it trusts holds.
@@ -26,8 +26,7 @@ pub struct FirstStart {
     /// refused and was left running. On a rehearsal, each claim it would ask.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub claimed: Vec<crate::seed::Wiring>,
-    /// Each part it could not claim, stopped again with each service started with it unless
-    /// `unstopped` names it.
+    /// Each part it could not claim, stopped again unless `unstopped` names it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unclaimed: Vec<Unclaimed>,
     /// Each proof owed a service it started, with what asking it came to; on a rehearsal,

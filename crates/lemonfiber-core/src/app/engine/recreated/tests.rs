@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{answered, came_up, Containers};
+use super::{answered, came_up_within, Containers};
 use crate::app::Ctx;
 use crate::model::Unran;
 use crate::ports::docker::{Health, Lifecycle};
@@ -43,7 +43,7 @@ async fn waited(ctx: &Ctx, http: &Fake) -> usize {
     let before = Containers::read(ctx).await;
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     if let Some(manifest) = manifest {
-        answered(ctx, &manifest, &before).await;
+        answered(ctx, &manifest, &before, &std::collections::BTreeSet::new()).await;
     }
     readied(http)
 }
@@ -96,7 +96,10 @@ async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
     let before = Containers::read(ctx).await;
     let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
     match ctx.stack.checked_manifest(ctx.today()) {
-        Ok(manifest) => came_up(ctx, &manifest, &before, &started).await,
+        Ok(manifest) => {
+            let (patience, halted) = (crate::patience::RESTART, std::collections::BTreeSet::new());
+            came_up_within(ctx, &manifest, &before, &started, patience, &halted).await
+        }
         Err(failure) => vec![Unran {
             service: "the stack".to_owned(),
             because: failure.to_string(),

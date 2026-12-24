@@ -275,6 +275,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         moves: Vec::new(),
         guards: Vec::new(),
         pulled_into: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     })
 }
 

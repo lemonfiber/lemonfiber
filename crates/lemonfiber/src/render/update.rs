@@ -148,6 +148,7 @@ fn carried(report: &Report) -> Lines {
     if let Some(halted) = &report.halted {
         lines.spaced(halted.clone());
     }
+    lines.extend(super::first::first(&report.first));
     if !report.held.is_empty() {
         lines.spaced(format!(
             "Not moved, as each is held back: {}. Each stays on offer here, and its first start \
