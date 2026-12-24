@@ -13,15 +13,17 @@ use crate::model::FirstStart;
 /// either of them that is one of `started`, is waited on within install's patience, and
 /// its claim asked as soon as its own wait ends; a wait that runs out asks no claim and
 /// stops the part again with why. Every proof owed what is left running is asked once
-/// each claim is.
+/// each claim is. Beside it, each service a stop addressed, and each the engine, asked
+/// after a stop, says no longer runs of those `live` held running when the start ended.
 pub(super) async fn claimed_as_ready(
     ctx: &Ctx,
     manifest: &Manifest,
     started: &[String],
-) -> FirstStart {
+    live: &super::Containers,
+) -> (FirstStart, BTreeSet<String>) {
     let mut first = FirstStart::default();
     if started.is_empty() {
-        return first;
+        return (first, BTreeSet::new());
     }
     let patience = crate::patience::Patience::within(ctx.patience);
     let (none, kept) = (&super::Containers::default(), &BTreeSet::new());
@@ -34,11 +36,11 @@ pub(super) async fn claimed_as_ready(
             (unit, unran)
         })
         .collect();
-    let mut halted: BTreeSet<String> = BTreeSet::new();
+    let (mut stopped, mut halted): (BTreeSet<String>, BTreeSet<String>) = Default::default();
     while let Some((unit, unran)) = waits.next().await {
         let unit: Vec<String> = unit
             .into_iter()
-            .filter(|service| !halted.contains(service))
+            .filter(|service| !stopped.contains(service))
             .collect();
         let unready = (!unran.is_empty()).then(|| {
             unran
@@ -47,20 +49,26 @@ pub(super) async fn claimed_as_ready(
                 .collect::<Vec<_>>()
                 .join("; ")
         });
-        let stopped = super::claimed(ctx, &mut first, &unit, unready.as_deref()).await;
-        if !stopped.is_empty() {
-            let now = super::Containers::read(ctx).await;
-            halted.extend(stopped);
-            halted.extend(started.iter().filter(|service| !now.live(service)).cloned());
+        let reached = super::claimed(ctx, &mut first, &unit, unready.as_deref()).await;
+        if !reached.is_empty() {
+            stopped.extend(reached);
+            if let Ok(now) = super::Containers::listed(ctx).await {
+                halted.extend(
+                    live.living()
+                        .into_iter()
+                        .filter(|service| !now.live(service)),
+                );
+            }
         }
     }
+    halted.extend(stopped);
     let left: Vec<String> = started
         .iter()
         .filter(|service| !halted.contains(*service))
         .cloned()
         .collect();
     super::proved(ctx, &mut first, &left).await;
-    first
+    (first, halted)
 }
 
 /// `started` grouped so each part shares one group with the adapter in front of it.

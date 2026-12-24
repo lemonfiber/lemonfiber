@@ -17,6 +17,7 @@ use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
 mod ready;
+mod withheld;
 
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where it was not running when `before` was read or the start `addressed` it, and its
@@ -35,8 +36,9 @@ pub(crate) async fn started(ctx: &Ctx, before: &Containers, addressed: &[String]
     halting(ctx, before, addressed).await.0
 }
 
-/// What [`started`] came to, and each service of the project that was running when it
-/// began and is not once it ended: what it stopped again, whatever carried the stop.
+/// What [`started`] came to, and each service it stopped again: each a stop addressed,
+/// and each the engine, asked after a stop, said had stopped of those running when the
+/// start ended.
 pub(crate) async fn halting(
     ctx: &Ctx,
     before: &Containers,
@@ -49,13 +51,8 @@ pub(crate) async fn halting(
                 .into_iter()
                 .filter(|service| now.live(service) && reached(service))
                 .collect();
-            let first = ready::claimed_as_ready(ctx, &manifest, &started).await;
-            let after = Containers::read(ctx).await;
-            let halted = now
-                .living()
-                .into_iter()
-                .filter(|service| !after.live(service))
-                .collect();
+            let (first, mut halted) = ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
+            halted.extend(first.stopped.iter().cloned());
             (first, halted)
         }
         (Ok((_, firsts)), Err(_)) => {
@@ -168,14 +165,14 @@ async fn claimed(
     let unclaimed: Vec<Unclaimed> =
         match crate::seed::run::owning::claimed_at_start(ctx, started, unready).await {
             Ok(asked) => {
-                let held = held_secrets(ctx);
+                let held = withheld::held(ctx);
                 let unclaimed = asked
                     .iter()
                     .filter_map(|one| {
                         one.unheld().map(|why| Unclaimed {
                             service: one.part.clone(),
                             adapter: Some(one.adapter.clone()),
-                            why: withheld(&held, &why),
+                            why: withheld::text(&held, &why),
                         })
                     })
                     .collect();
@@ -184,10 +181,7 @@ async fn claimed(
                         .into_iter()
                         .map(|one| one.wiring)
                         .filter(|wiring| wiring.state != crate::seed::State::AlreadyWired)
-                        .map(|mut wiring| {
-                            wiring.state = withheld_from(&held, wiring.state);
-                            wiring
-                        }),
+                        .map(|wiring| withheld::wiring(&held, wiring)),
                 );
                 unclaimed
             }
@@ -204,43 +198,6 @@ async fn claimed(
         return Vec::new();
     }
     stop_again(ctx, first, unclaimed).await
-}
-
-/// Every value the secret store holds that is long enough to stand for nothing else.
-fn held_secrets(ctx: &Ctx) -> Vec<String> {
-    crate::settings::Stores::of(ctx)
-        .secrets
-        .values()
-        .filter(|value| value.chars().count() >= 4)
-        .map(str::to_owned)
-        .collect()
-}
-
-/// `text`, which an adapter may have written, with each of `held` withheld.
-fn withheld(held: &[String], text: &str) -> String {
-    held.iter().fold(text.to_owned(), |text, value| {
-        text.replace(value.as_str(), "<withheld>")
-    })
-}
-
-/// `state`, with each of `held` withheld from the words an adapter may have written in it.
-fn withheld_from(held: &[String], state: crate::seed::State) -> crate::seed::State {
-    use crate::seed::State;
-    match state {
-        State::Failed { detail } => State::Failed {
-            detail: withheld(held, &detail),
-        },
-        State::Refused { reason } => State::Refused {
-            reason: withheld(held, &reason),
-        },
-        State::Skipped { reason } => State::Skipped {
-            reason: withheld(held, &reason),
-        },
-        State::Unmatched { reason } => State::Unmatched {
-            reason: withheld(held, &reason),
-        },
-        other => other,
-    }
 }
 
 /// Each proof owed `left` asked, and what it came to recorded in `first`.
