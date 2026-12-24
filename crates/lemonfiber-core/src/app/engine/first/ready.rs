@@ -88,3 +88,6 @@ fn units(ctx: &Ctx, manifest: &Manifest, started: &[String]) -> Vec<Vec<String>>
     }
     units.into_values().collect()
 }
+
+#[cfg(test)]
+mod tests;
