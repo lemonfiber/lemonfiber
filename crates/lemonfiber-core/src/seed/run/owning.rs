@@ -38,8 +38,7 @@ pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
 pub(super) use resetting::put_back;
-pub(super) use restarts::Restarted;
-pub(crate) use restarts::{Left, Reaching, Restarts};
+pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 use unsure::{unchecked, unlapsed};
 
@@ -162,13 +161,13 @@ fn connection(name: &str) -> String {
 }
 
 /// Claim every part nobody holds, among the stack's services and `installed`'s, and say
-/// how each stands, and each service a stop of a part it could not claim left running.
+/// how each stands, and what its stops of the parts it could not claim came to.
 pub(super) async fn owned(
     ctx: &Ctx,
     fillers: &Fillers,
     installed: &[Installed],
     baseline: &mut Baseline,
-) -> (Vec<Wiring>, Vec<Unstopped>) {
+) -> (Vec<Wiring>, Shut) {
     let at = ctx.stamp();
     let left = Left::default();
     let mut wirings = Vec::new();

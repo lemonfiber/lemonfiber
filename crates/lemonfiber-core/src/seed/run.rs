@@ -261,8 +261,9 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(sourcing::seed_sources(ctx, &fillers, &mut baseline).await);
     wirings.extend(automating::seed_automations(ctx, &fillers).await);
 
-    let (claimed, unstopped) = owning::owned(ctx, &fillers, &installed, &mut baseline).await;
+    let (claimed, mut shut) = owning::owned(ctx, &fillers, &installed, &mut baseline).await;
     wirings.extend(claimed);
+    wirings.append(&mut shut.held);
     let kept_off = owning::kept_off(&fillers, &installed, &baseline);
 
     // The media server and everything that signs in to it as its administrator.
@@ -338,7 +339,8 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         wirings: crate::app::engine::first::withheld::wirings(ctx, wirings),
         assessment,
         rehearsed: ctx.dry_run,
-        unstopped,
+        stopped: shut.stopped,
+        unstopped: shut.left,
     })
 }
 

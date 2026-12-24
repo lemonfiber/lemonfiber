@@ -18,7 +18,8 @@ use crate::wiring::Fillers;
 
 /// Claim back every part lemonfiber claimed that is open again, among the stack's
 /// services and `installed`'s — what a reset owes it — or, until `confirm`, say that it
-/// would; and each service a stop of a part it could not claim left running. `records`
+/// would, and each upstream a claim started again that left a sibling as it is; and each
+/// service a stop of a part it could not claim left running. `records`
 /// keeps each part found held by somebody lemonfiber is not as not held by lemonfiber.
 pub(in crate::seed::run) async fn put_back(
     ctx: &Ctx,
@@ -86,7 +87,9 @@ pub(in crate::seed::run) async fn put_back(
         let wiring = Wiring::settled(connection(name), state);
         wirings.push(opted(claimable, wiring, &asked).await);
     }
-    (wirings, left.into_inner().unwrap_or_default())
+    let shut = left.into_inner().unwrap_or_default();
+    wirings.extend(shut.held);
+    (wirings, shut.left)
 }
 
 /// `records` keeping the part `id` as lemonfiber's at `at` where `state` says a reset

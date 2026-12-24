@@ -47,7 +47,7 @@ pub(super) fn unanswered(wiring: &Wiring) -> bool {
 }
 
 /// What `first` found, each connection it found not answering as `later` found it, and
-/// each service a stop of either left running.
+/// each part a stop of either stopped and each service it left running.
 pub(super) fn retried(first: Report, later: &Report) -> Report {
     let wirings = first
         .wirings
@@ -64,21 +64,25 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
                 .unwrap_or(wiring)
         })
         .collect();
-    let mut unstopped = first.unstopped;
-    unstopped.extend(
-        later
-            .unstopped
-            .iter()
-            .filter(|one| !unstopped.iter().any(|seen| seen.service == one.service))
-            .cloned()
-            .collect::<Vec<_>>(),
-    );
     Report {
         wirings,
         assessment: first.assessment,
         rehearsed: first.rehearsed,
-        unstopped,
+        unstopped: joined(first.unstopped, &later.unstopped, |one| &one.service),
+        stopped: joined(first.stopped, &later.stopped, |one| &one.service),
     }
+}
+
+/// `first`, then each of `later` whose service, as `service` reads it, none of `first`
+/// names.
+fn joined<T: Clone>(mut first: Vec<T>, later: &[T], service: fn(&T) -> &String) -> Vec<T> {
+    let fresh: Vec<T> = later
+        .iter()
+        .filter(|one| !first.iter().any(|seen| service(seen) == service(one)))
+        .cloned()
+        .collect();
+    first.extend(fresh);
+    first
 }
 
 #[cfg(test)]

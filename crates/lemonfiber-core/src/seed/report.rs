@@ -295,6 +295,10 @@ pub struct Report {
     /// none where every such part was stopped.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unstopped: Vec<crate::model::Unstopped>,
+    /// Each part the seed stopped again because it could not claim it, with why; carried
+    /// to what ran the seed, and never written out, since each is said among `wirings`.
+    #[serde(skip)]
+    pub stopped: Vec<crate::model::Unclaimed>,
 }
 
 impl Report {

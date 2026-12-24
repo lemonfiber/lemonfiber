@@ -23,6 +23,7 @@ fn passed(wirings: Vec<Wiring>) -> Report {
         assessment: Assessment::Assessed,
         rehearsed: false,
         unstopped: Vec::new(),
+        stopped: Vec::new(),
     }
 }
 
@@ -147,4 +148,69 @@ async fn a_pass_with_every_service_answering_is_not_tried_again() {
         Ok(vec![one("SABnzbd into Radarr", State::Wired)])
     );
     assert_eq!(started.elapsed(), std::time::Duration::ZERO);
+}
+
+/// What either pass stopped, and what either left running, is said once for each service.
+#[test]
+fn what_a_stop_of_either_pass_stopped_or_left_running_is_said_once_for_each_service() {
+    let stopped = |service: &str| crate::model::Unclaimed {
+        service: service.to_owned(),
+        adapter: None,
+        why: "open".to_owned(),
+    };
+    let left = |service: &str| crate::model::Unstopped {
+        service: service.to_owned(),
+        because: "it would not stop".to_owned(),
+    };
+    let mut first = passed(Vec::new());
+    first.stopped = vec![stopped("trackarr")];
+    first.unstopped = vec![left("trackarr")];
+    let mut later = passed(Vec::new());
+    later.stopped = vec![stopped("trackarr"), stopped("plex")];
+    later.unstopped = vec![left("trackarr"), left("plex")];
+
+    let reported = retried(first, &later);
+
+    let named = |services: Vec<&str>| services;
+    assert_eq!(
+        named(
+            reported
+                .stopped
+                .iter()
+                .map(|one| one.service.as_str())
+                .collect()
+        ),
+        ["trackarr", "plex"]
+    );
+    assert_eq!(
+        named(
+            reported
+                .unstopped
+                .iter()
+                .map(|one| one.service.as_str())
+                .collect()
+        ),
+        ["trackarr", "plex"]
+    );
+}
+
+/// A later pass that stops on a problem ends the wait with that problem.
+#[tokio::test(start_paused = true)]
+async fn a_later_pass_that_fails_ends_the_wait_with_its_problem() {
+    let first = passed(vec![silent("FlareSolverr into Prowlarr")]);
+
+    let settled = settled(first, UNANSWERED, || async {
+        Err(Box::new(crate::error::Problem::new(
+            crate::error::codes::life::UNCLAIMED_RUNNING,
+            "it fell over",
+            "it fell over",
+            crate::error::Remedy::new("try again"),
+        )))
+    })
+    .await;
+
+    assert_eq!(
+        settled.err().map(|problem| problem.summary),
+        Some("it fell over".to_owned())
+    );
 }

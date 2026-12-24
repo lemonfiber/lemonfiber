@@ -3,9 +3,10 @@
 use async_trait::async_trait;
 
 use crate::app::Ctx;
-use crate::model::Unstopped;
+use crate::model::{Unclaimed, Unstopped};
 use crate::ports::service::{Failure, Ownership};
 use crate::seed::run::restarting::Restarting;
+use crate::seed::{State, Wiring};
 
 /// Starting again the upstream a claimed part's adapter fronts.
 #[async_trait]
@@ -53,9 +54,21 @@ pub(crate) struct Restarted<'c> {
     pub(crate) left: &'c Left,
 }
 
-/// Each service a seed's or a reset's stop of a part it could not claim left running,
-/// with why.
-pub(crate) type Left = std::sync::Mutex<Vec<Unstopped>>;
+/// What a seed's or a reset's stops of the parts it could not claim came to.
+pub(crate) type Left = std::sync::Mutex<Shut>;
+
+/// Each part a seed or a reset stopped again because it could not claim it, each service
+/// such a stop left running, with why, and each upstream a claim started again that left
+/// a sibling the one gate holds as it is.
+#[derive(Debug, Default)]
+pub(crate) struct Shut {
+    /// Each part stopped again, with why lemonfiber could not claim it.
+    pub(crate) stopped: Vec<Unclaimed>,
+    /// Each service a stop left running, with why.
+    pub(crate) left: Vec<Unstopped>,
+    /// Each upstream a claim started again whose sibling was left as it is, and why.
+    pub(crate) held: Vec<Wiring>,
+}
 
 #[async_trait]
 impl Restarts for Restarted<'_> {
@@ -70,7 +83,7 @@ impl Restarts for Restarted<'_> {
 
 /// `restarted`'s upstream started again, passed as a first start's restart where it does
 /// not stop what it could not claim itself and as a service named otherwise, and each
-/// sibling it left as it is said.
+/// sibling it left as it is said and kept among what it `left`.
 async fn restarted(restarted: &Restarted<'_>) -> Result<(), Failure> {
     let chooser = if restarted.stops {
         crate::app::engine::Chooser::Naming
@@ -87,6 +100,16 @@ async fn restarted(restarted: &Restarted<'_>) -> Result<(), Failure> {
         })?;
     if let Some(left) = left {
         restarted.ctx.narrator.say(&left).await;
+        let upstream = restarted.restarting.upstream();
+        if let Ok(mut shut) = restarted.left.lock() {
+            shut.held.push(Wiring::settled(
+                format!("{upstream} started again to take up its claim"),
+                State::Restarted {
+                    service: upstream.to_owned(),
+                    left: Some(left),
+                },
+            ));
+        }
     }
     Ok(())
 }
@@ -113,8 +136,14 @@ pub(super) fn shut<'a>(
             return None;
         }
         let (detail, running) = crate::app::engine::first::stopped_open(ctx, part, why).await;
-        if let Ok(mut left) = left.lock() {
-            left.extend(running);
+        if let Ok(mut shut) = left.lock() {
+            shut.left.extend(running);
+            let held = crate::app::engine::first::withheld::held(ctx);
+            shut.stopped.push(Unclaimed {
+                service: part.to_owned(),
+                adapter: None,
+                why: crate::app::engine::first::withheld::text(held.as_deref(), why),
+            });
         }
         Some(Failure::Refused {
             service: part.to_owned(),

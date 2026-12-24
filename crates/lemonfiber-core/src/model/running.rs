@@ -241,7 +241,9 @@ pub struct ResetReport {
     /// unconfirmed, would be — each named as it reads in a seed report.
     pub reverted_connections: Vec<String>,
     /// Each connection the reset could not put back, and how it stands: a part it could not
-    /// claim back, which a confirmed reset stops again with each service started with it.
+    /// claim back, which a confirmed reset stops again with each service started with it, a
+    /// part whose adapter does not offer to say who holds it, and a service a claim started
+    /// again beside which a sibling the one gate holds was left as it is.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub not_put_back: Vec<crate::seed::Wiring>,
     /// Each service a stop of a part the reset could not claim back left running, with why;

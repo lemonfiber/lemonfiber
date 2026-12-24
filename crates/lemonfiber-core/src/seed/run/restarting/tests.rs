@@ -315,3 +315,32 @@ async fn a_claim_restart_that_leaves_a_held_sibling_says_so() {
         heard.said()
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_claim_that_starts_its_upstream_again_keeps_the_sibling_it_left_for_its_report() {
+    use crate::seed::run::owning::{Left, Restarts as _};
+    let runner = ran();
+    let ctx = machine("restarting-claim-held-sibling", runner.clone());
+    sibling_owing(&ctx);
+    let left = Left::default();
+    let restarted = crate::seed::run::owning::Restarted {
+        ctx: &ctx,
+        restarting: Restarting {
+            rehearsal: Some("jellyfin-adapter".to_owned()),
+            ..restarting()
+        },
+        stops: true,
+        left: &left,
+    };
+
+    let done = restarted.restarted().await;
+
+    assert!(done.is_ok(), "{done:?}");
+    let held = left.into_inner().unwrap_or_default().held;
+    assert!(
+        matches!(held.as_slice(), [one]
+            if matches!(&one.state, State::Restarted { service, left: Some(why) }
+                if service == "jellyfin" && why.starts_with("jellyfin-adapter was left as it is: "))),
+        "{held:?}"
+    );
+}

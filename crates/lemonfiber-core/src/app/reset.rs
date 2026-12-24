@@ -88,6 +88,9 @@ const fn standing(state: &crate::seed::State) -> &'static str {
     match state {
         crate::seed::State::Refused { .. } => "refused",
         crate::seed::State::Skipped { .. } => "skipped",
+        crate::seed::State::Unmatched { .. } => "unmatched",
+        crate::seed::State::NotGranted { .. } => "not granted",
+        crate::seed::State::Restarted { .. } => "left as it is",
         _ => "failed",
     }
 }
@@ -171,6 +174,9 @@ async fn reading(
             crate::seed::State::Failed { .. }
                 | crate::seed::State::Refused { .. }
                 | crate::seed::State::Skipped { .. }
+                | crate::seed::State::Unmatched { .. }
+                | crate::seed::State::NotGranted { .. }
+                | crate::seed::State::Restarted { left: Some(_), .. }
         )
     });
     let reverted_connections = reverting
