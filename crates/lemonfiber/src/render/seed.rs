@@ -114,6 +114,7 @@ pub(super) fn seeding(report: &SeedReport) -> Lines {
     for wiring in &report.wirings {
         lines.extend(connection(wiring));
     }
+    lines.extend(super::first::left_running(&report.unstopped));
     let warnings = report.warnings();
     if !warnings.is_empty() {
         lines.spaced(format!(

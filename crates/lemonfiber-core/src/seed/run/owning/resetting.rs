@@ -1,0 +1,83 @@
+//! Claiming back, as a reset does, every part lemonfiber claimed that is open again.
+
+use super::{
+    answered, claimed, claimed_with, closed, closed_unclaimed, connection, held, not_known, opted,
+    parts, unasked, Coded, Left, Reaching, Restarted, FIELD, NOBODY, NOT_OURS, OURS,
+};
+use crate::app::Ctx;
+use crate::baseline::Baseline;
+use crate::instant::Instant;
+use crate::model::Unstopped;
+use crate::plugin::Installed;
+use crate::ports::service::Owner;
+use crate::seed::run::restarting::Restarting;
+use crate::seed::{State, Wiring};
+use crate::wiring::Fillers;
+
+/// Claim back every part lemonfiber claimed that is open again, among the stack's
+/// services and `installed`'s — what a reset owes it — or, until `confirm`, say that it
+/// would; and each service a stop of a part it could not claim left running. `records`
+/// keeps each part found held by somebody lemonfiber is not as not held by lemonfiber.
+pub(in crate::seed::run) async fn put_back(
+    ctx: &Ctx,
+    (fillers, installed): (&Fillers, &[Installed]),
+    (baseline, records, at): (&Baseline, &mut Baseline, Instant),
+    confirm: bool,
+) -> (Vec<Wiring>, Vec<Unstopped>) {
+    let left = Left::default();
+    let mut wirings = Vec::new();
+    for (claimable, asked) in parts(ctx, fillers).await {
+        let (id, name) = (claimable.part.id.as_str(), claimable.part.name.as_str());
+        if baseline.expected(id, FIELD).is_none() {
+            continue;
+        }
+        let Some(asked) = asked else {
+            let why = Some(not_known(name));
+            let state = closed_unclaimed((ctx, &left), (id, confirm), why, unasked(name)).await;
+            records.record(id, FIELD, NOT_OURS, at);
+            wirings.push(Wiring::settled(connection(name), state));
+            continue;
+        };
+        let restarted = Restarted {
+            ctx,
+            restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
+            stops: confirm,
+            left: &left,
+        };
+        let reaching = Reaching {
+            part: &asked,
+            restarts: &restarted,
+        };
+        let state = match held(&asked).await {
+            Ok(Owner::Ours) => continue,
+            Ok(Owner::Open) if confirm => {
+                if let Some(coded) = Coded::of(installed, claimable.speaker) {
+                    let wiring = claimed_with(ctx, claimable, reaching, &coded).await;
+                    kept(records, (id, at), &wiring.state);
+                    wirings.push(opted(claimable, wiring, &asked).await);
+                    continue;
+                }
+                answered(claimable, claimed(reaching).await)
+            }
+            Ok(Owner::Open) => State::WouldWire {
+                yours: Some(NOBODY.to_owned()),
+                ours: None,
+            },
+            other => answered(claimable, closed(reaching, other).await),
+        };
+        kept(records, (id, at), &state);
+        let wiring = Wiring::settled(connection(name), state);
+        wirings.push(opted(claimable, wiring, &asked).await);
+    }
+    (wirings, left.into_inner().unwrap_or_default())
+}
+
+/// `records` keeping the part `id` as lemonfiber's at `at` where `state` says a reset
+/// claimed it back, and as not lemonfiber's where it says it could not.
+fn kept(records: &mut Baseline, (id, at): (&str, Instant), state: &State) {
+    match state {
+        State::Wired | State::AlreadyWired => records.record(id, FIELD, OURS, at),
+        State::WouldWire { .. } => {}
+        _ => records.record(id, FIELD, NOT_OURS, at),
+    }
+}

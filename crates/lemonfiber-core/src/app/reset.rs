@@ -8,7 +8,7 @@
 
 use crate::error::codes::stack::RESET_MOVED;
 use crate::error::{Diagnose, Problem, Remedy, State};
-use crate::model::{ResetReport, StackEdit};
+use crate::model::{ResetReport, StackEdit, Unstopped};
 
 use super::Ctx;
 
@@ -27,13 +27,16 @@ pub(crate) async fn reset(
     ctx: &Ctx,
     agreement: Option<String>,
 ) -> Result<ResetReport, Box<Problem>> {
-    let (reverted, reverted_connections, manifest) = reading(ctx, false).await?;
+    let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
+        reading(ctx, false).await?;
     let standing = offer(&reverted, &reverted_connections);
     let Some(answered) = agreement else {
         return Ok(ResetReport {
             rehearsed: false,
             reverted,
             reverted_connections,
+            not_put_back,
+            unstopped,
             confirmed: false,
             offer: standing,
             guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
@@ -43,11 +46,14 @@ pub(crate) async fn reset(
     if !moved.is_empty() {
         return Err(Box::new(reset_moved(&moved, &standing)));
     }
-    let (reverted, reverted_connections, manifest) = reading(ctx, true).await?;
+    let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
+        reading(ctx, true).await?;
     Ok(ResetReport {
         rehearsed: false,
         reverted,
         reverted_connections,
+        not_put_back,
+        unstopped,
         confirmed: true,
         offer: standing,
         guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
@@ -80,12 +86,16 @@ fn reset_moved(moved: &[&str], standing: &str) -> Problem {
     .in_state(State::Guided)
 }
 
+/// Each connection a reset reverts, each it could not put back, and each service a stop of
+/// a part it could not claim back left running.
+type Connections = (Vec<String>, Vec<crate::seed::Wiring>, Vec<Unstopped>);
+
 /// What a reset reverts, carried out where `confirm` and only read otherwise, and the
 /// stack it was read against.
 async fn reading(
     ctx: &Ctx,
     confirm: bool,
-) -> Result<(Vec<StackEdit>, Vec<String>, lemonfiber_manifest::Manifest), Box<Problem>> {
+) -> Result<(Vec<StackEdit>, Connections, lemonfiber_manifest::Manifest), Box<Problem>> {
     let record = super::targets::beside_env(ctx, crate::config::paths::MATERIALISED);
     let into = ctx.settings.stack_dir.as_deref();
 
@@ -132,13 +142,25 @@ async fn reading(
 
     // The connections a drifted service value reverts — the download-client categories the
     // operator changed. Read-only unless confirmed, so a preview lists them without writing.
-    let reverted_connections = super::seed::reset_connections(ctx, confirm)
-        .await
+    let (wirings, unstopped) = super::seed::reset_connections(ctx, confirm).await;
+    let (not_put_back, reverting): (Vec<_>, Vec<_>) = wirings.into_iter().partition(|wiring| {
+        matches!(
+            wiring.state,
+            crate::seed::State::Failed { .. }
+                | crate::seed::State::Refused { .. }
+                | crate::seed::State::Skipped { .. }
+        )
+    });
+    let reverted_connections = reverting
         .into_iter()
         .map(|wiring| wiring.connection)
         .collect();
 
-    Ok((reverted, reverted_connections, manifest))
+    Ok((
+        reverted,
+        (reverted_connections, not_put_back, unstopped),
+        manifest,
+    ))
 }
 
 #[cfg(test)]

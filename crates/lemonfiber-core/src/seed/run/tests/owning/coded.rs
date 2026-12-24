@@ -107,6 +107,7 @@ async fn seeded(ctx: &Ctx, project: &Path) -> Vec<crate::seed::Wiring> {
         &mut Baseline::new(),
     )
     .await
+    .0
 }
 
 #[tokio::test]
@@ -205,7 +206,7 @@ async fn a_code_entered_longer_ago_than_it_holds_is_asked_for_afresh() {
 }
 
 #[tokio::test]
-async fn an_open_part_nobody_enters_a_code_for_is_left_open_naming_the_code() {
+async fn an_open_part_nobody_enters_a_code_for_is_said_naming_the_code_and_stopped_again() {
     for (name, asking) in [
         (
             "nobody",
@@ -221,7 +222,8 @@ async fn an_open_part_nobody_enters_a_code_for_is_left_open_naming_the_code() {
 
         assert!(
             wirings.first().is_some_and(|one| matches!(&one.state,
-                crate::seed::State::Skipped { reason } if reason.contains(&setting()))
+                crate::seed::State::Failed { detail } if detail.contains(&setting())
+                    && detail.contains("so lemonfiber stops it again"))
                 && matches!(&one.severity, crate::seed::Severity::Warning { .. })),
             "{name}: {wirings:?}"
         );
@@ -276,12 +278,16 @@ async fn a_reset_claims_back_an_open_part_with_the_code_the_operator_enters() {
 
     let wirings = super::super::super::owning::put_back(
         &ctx,
-        &coded_beside(&project),
-        &[coded()],
-        &recorded(),
+        (&coded_beside(&project), &[coded()]),
+        (
+            &recorded(),
+            &mut crate::baseline::Baseline::new(),
+            ctx.stamp(),
+        ),
         true,
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),

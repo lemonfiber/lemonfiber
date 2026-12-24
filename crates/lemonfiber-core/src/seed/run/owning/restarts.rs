@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 
 use crate::app::Ctx;
+use crate::model::Unstopped;
 use crate::ports::service::{Failure, Ownership};
 use crate::seed::run::restarting::Restarting;
 
@@ -48,7 +49,13 @@ pub(crate) struct Restarted<'c> {
     pub(crate) restarting: Restarting,
     /// Whether it stops a part lemonfiber does not then hold itself.
     pub(crate) stops: bool,
+    /// Each service a stop of it left running, with why.
+    pub(crate) left: &'c Left,
 }
+
+/// Each service a seed's or a reset's stop of a part it could not claim left running,
+/// with why.
+pub(crate) type Left = std::sync::Mutex<Vec<Unstopped>>;
 
 #[async_trait]
 impl Restarts for Restarted<'_> {
@@ -86,30 +93,32 @@ async fn restarted(restarted: &Restarted<'_>) -> Result<(), Failure> {
 
 /// `restarted`'s upstream stopped again as [`shut`] says.
 async fn stopped_again(restarted: &Restarted<'_>, why: &str) -> Option<Failure> {
-    shut(
-        restarted.ctx,
-        (restarted.restarting.upstream(), restarted.stops),
-        why,
-    )
-    .await
+    let part = (restarted.restarting.upstream(), restarted.stops);
+    shut(restarted.ctx, part, why, restarted.left).await
 }
 
 /// `part`, not held by lemonfiber or by somebody else as `why` says, stopped again with
 /// each service started with it, and refused saying so, where it `stops` a part left so
-/// and the run is not one that only says what it would do; nothing otherwise. Boxed: the
-/// stop runs the engine, whose start claims parts as this does.
+/// and the run is not one that only says what it would do, each service the stop left
+/// running added to `left`; nothing otherwise. Boxed: the stop runs the engine, whose
+/// start claims parts as this does.
 pub(super) fn shut<'a>(
     ctx: &'a Ctx,
     (part, stops): (&'a str, bool),
     why: &'a str,
+    left: &'a Left,
 ) -> futures_util::future::BoxFuture<'a, Option<Failure>> {
     Box::pin(async move {
         if !stops || ctx.dry_run {
             return None;
         }
+        let (detail, running) = crate::app::engine::first::stopped_open(ctx, part, why).await;
+        if let Ok(mut left) = left.lock() {
+            left.extend(running);
+        }
         Some(Failure::Refused {
             service: part.to_owned(),
-            detail: crate::app::engine::first::stopped_open(ctx, part, why).await,
+            detail,
         })
     })
 }

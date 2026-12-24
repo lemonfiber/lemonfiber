@@ -12,15 +12,19 @@ use crate::instant::Instant;
 /// Revert every drifted service connection to lemonfiber's own — or, unconfirmed, report
 /// which would be. The connection side of a full reset: for each curator, a download-client
 /// category the operator changed is written back through the update op (on confirm) or
-/// only listed (on preview). Read-only until confirmed, so a preview changes nothing.
-pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> Vec<crate::seed::Wiring> {
+/// only listed (on preview). Read-only until confirmed, so a preview changes nothing. Beside
+/// them, each service a stop of a part the reset could not claim left running.
+pub(crate) async fn reset_connections(
+    ctx: &Ctx,
+    confirm: bool,
+) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     // A register that is there and will not read is a machine that cannot say what fills
     // its asks, and a reset that went on would put back connections to a guess.
     let Ok(register) = crate::app::plugins::read(ctx) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
     let (fillers, held) = reading(ctx, &manifest, register.installed(), project.as_deref()).await;
@@ -54,13 +58,21 @@ pub(crate) async fn reset_connections(ctx: &Ctx, confirm: bool) -> Vec<crate::se
             .await,
         );
     }
-    wirings.extend(
-        super::owning::put_back(ctx, &fillers, register.installed(), &baseline, confirm).await,
-    );
+    let (claimed, unstopped) = super::owning::put_back(
+        ctx,
+        (&fillers, register.installed()),
+        (&baseline, &mut records, at),
+        confirm,
+    )
+    .await;
+    wirings.extend(claimed);
     if confirm {
         save_baseline(ctx, &records);
     }
-    crate::app::engine::first::withheld::wirings(ctx, wirings)
+    (
+        crate::app::engine::first::withheld::wirings(ctx, wirings),
+        unstopped,
+    )
 }
 
 /// One curator's side of a connection reset: on confirm, revert each drifted

@@ -71,6 +71,15 @@ async fn owned_over(
     ctx: &Ctx,
     baseline: &mut Baseline,
 ) -> Vec<crate::seed::Wiring> {
+    owned_leaving(project, ctx, baseline).await.0
+}
+
+/// As [`owned_over`], with each service a stop left running.
+async fn owned_leaving(
+    project: &std::path::Path,
+    ctx: &Ctx,
+    baseline: &mut Baseline,
+) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
     super::super::super::owning::owned(
         ctx,
         &beside(project, &first_party(PLUGIN)),
@@ -205,13 +214,20 @@ async fn a_part_whose_stop_fails_is_said_still_running_and_why() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-unstopped");
     let ctx = closing_ctx(&project, http, runner.clone());
 
-    let wirings = owned_over(&project, &ctx, &mut Baseline::new()).await;
+    let (wirings, left) = owned_leaving(&project, &ctx, &mut Baseline::new()).await;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
             crate::seed::State::Failed { detail }
                 if detail.contains("so lemonfiber stops it again, which failed: "))),
         "{wirings:?}"
+    );
+    assert!(
+        !left.is_empty()
+            && left
+                .iter()
+                .all(|one| one.because.contains("it would not stop")),
+        "{left:?}"
     );
     let seen = runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -306,11 +322,23 @@ async fn put_back_over(
     ctx: &Ctx,
     confirm: bool,
 ) -> Vec<crate::seed::Wiring> {
+    put_back_into(project, ctx, confirm, &mut recorded())
+        .await
+        .0
+}
+
+/// As [`put_back_over`], `records` keeping what the reset came to, with each service a
+/// stop left running.
+async fn put_back_into(
+    project: &std::path::Path,
+    ctx: &Ctx,
+    confirm: bool,
+    records: &mut Baseline,
+) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
     super::super::super::owning::put_back(
         ctx,
-        &beside(project, &first_party(PLUGIN)),
-        &[claimer()],
-        &recorded(),
+        (&beside(project, &first_party(PLUGIN)), &[claimer()]),
+        (&recorded(), records, ctx.stamp()),
         confirm,
     )
     .await
@@ -352,6 +380,85 @@ async fn a_reset_whose_adapter_cannot_say_who_holds_the_part_stops_it_again() {
     let reset = put_back_over(&project, &ctx, true).await;
 
     assert!(stopped_saying(the_state(&reset), ""), "{reset:?}");
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+/// What the record keeps of the part in `baseline`.
+fn kept_as(baseline: &Baseline) -> Option<&str> {
+    baseline.expected(SERVICE, super::super::super::owning::FIELD)
+}
+
+/// A runner every stop it is asked fails, and every other program it runs answers as done.
+fn stopping_fails() -> Arc<Keyed> {
+    Keyed::answering(
+        vec![(
+            "stop",
+            Ok(Output {
+                status: Some(1),
+                stdout: String::new(),
+                stderr: "it would not stop".to_owned(),
+            }),
+        )],
+        Ok(Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        }),
+    )
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_recorded_claimed_that_no_code_guards_found_open_is_kept_as_not_lemonfibers() {
+    let http = Fake::by_path(vec![(OWNER, holding("open"))]);
+    let mut baseline = recorded();
+
+    let (_, seen) = seeded_over("owning-closing-not-ours", http, &mut baseline).await;
+
+    assert_eq!(kept_as(&baseline), Some("not-ours"));
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_that_cannot_claim_a_part_back_stops_it_and_keeps_it_as_not_lemonfibers() {
+    let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("open"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-open");
+    let runner = done();
+    let ctx = closing_ctx(&project, http, runner.clone());
+    let mut records = recorded();
+
+    let (reset, left) = put_back_into(&project, &ctx, true, &mut records).await;
+
+    assert!(
+        stopped_saying(the_state(&reset), "anybody may still take it"),
+        "{reset:?}"
+    );
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(kept_as(&records), Some("not-ours"));
+    let seen = runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_whose_stop_fails_says_each_service_it_left_running() {
+    let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("open"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-unstopped");
+    let runner = stopping_fails();
+    let ctx = closing_ctx(&project, http, runner.clone());
+
+    let (reset, left) = put_back_into(&project, &ctx, true, &mut recorded()).await;
+
+    assert!(
+        stopped_saying(the_state(&reset), "which failed: "),
+        "{reset:?}"
+    );
+    assert!(
+        !left.is_empty()
+            && left
+                .iter()
+                .all(|one| one.because.contains("it would not stop")),
+        "{left:?}"
+    );
     let seen = runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }

@@ -84,6 +84,22 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
     lines
 }
 
+/// Each service a stop of a part lemonfiber could not claim left running, said under
+/// the refusal it raises.
+pub(super) fn left_running(unstopped: &[Unstopped]) -> Lines {
+    let mut lines = Lines::default();
+    for one in unstopped {
+        lines.spaced(format!(
+            "{}: {} could not be claimed and is still running, since stopping it again \
+             failed: {}",
+            lemonfiber_error::codes::life::UNCLAIMED_RUNNING,
+            one.service,
+            one.because
+        ));
+    }
+    lines
+}
+
 /// What asking the proofs owed each service an act started came to: each proof, each
 /// service stopped again because one did not hold, each that could not be, with why, and
 /// why none could be asked where they could not.

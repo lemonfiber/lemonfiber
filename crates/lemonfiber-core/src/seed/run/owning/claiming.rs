@@ -82,9 +82,9 @@ pub(super) async fn closed(
 
 /// `kept`, how the part `part` stands, where nothing says it is held by nobody lemonfiber
 /// trusts; otherwise, where `stops`, the part stopped again with each service started with
-/// it, as `why` says, and the stop said.
+/// it, as `why` says, the stop said, and each service it left running added to `left`.
 pub(super) async fn closed_unclaimed(
-    ctx: &crate::app::Ctx,
+    (ctx, left): (&crate::app::Ctx, &super::restarts::Left),
     (part, stops): (&str, bool),
     why: Option<String>,
     kept: crate::seed::State,
@@ -92,7 +92,7 @@ pub(super) async fn closed_unclaimed(
     let Some(why) = why else {
         return kept;
     };
-    super::restarts::shut(ctx, (part, stops), &why)
+    super::restarts::shut(ctx, (part, stops), &why, left)
         .await
         .map_or(kept, |stopped| crate::seed::unreached(&stopped))
 }

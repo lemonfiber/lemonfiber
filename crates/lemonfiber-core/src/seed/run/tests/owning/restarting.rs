@@ -81,7 +81,8 @@ async fn a_seed_whose_claim_is_taken_on_restart_starts_the_part_again_through_th
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,

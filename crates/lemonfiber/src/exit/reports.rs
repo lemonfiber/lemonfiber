@@ -347,6 +347,12 @@ pub(crate) fn seed_exit(report: &lemonfiber_core::seed::Report) -> ExitCode {
     if report.rehearsed {
         return ExitCode::SUCCESS;
     }
+    if !report.unstopped.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_RUNNING)
+                .exit(),
+        );
+    }
     if report.is_complete() {
         ExitCode::SUCCESS
     } else if report.blocked().is_empty() {
@@ -360,9 +366,20 @@ pub(crate) fn seed_exit(report: &lemonfiber_core::seed::Report) -> ExitCode {
 /// only previewed them — like a held quality choice, it needs the operator's say-so, so
 /// a script sees a non-zero result to act on. Both an edited stack file and a drifted
 /// connection are pending reverts, so either one left unconfirmed is a non-zero result.
-/// Confirmed, or with nothing to revert, it succeeded.
+/// A confirmed reset that left a part it could not claim back running fails as that
+/// refusal does, and one that could not put a connection back fails. Confirmed, with
+/// everything put back, or with nothing to revert, it succeeded.
 pub(crate) fn reset_exit(report: &ResetReport) -> ExitCode {
     let pending = !report.reverted.is_empty() || !report.reverted_connections.is_empty();
+    if report.confirmed && !report.unstopped.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_RUNNING)
+                .exit(),
+        );
+    }
+    if report.confirmed && !report.not_put_back.is_empty() {
+        return ExitCode::from(FAILURE);
+    }
     if !report.confirmed && pending {
         ExitCode::from(VALIDATION)
     } else {

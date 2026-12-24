@@ -13,6 +13,7 @@
 
 mod claiming;
 mod coded;
+mod resetting;
 mod restarts;
 mod starting;
 
@@ -25,6 +26,7 @@ use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
+use crate::model::Unstopped;
 use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
@@ -32,8 +34,9 @@ use crate::wiring::{Filler, Fillers};
 pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
+pub(super) use resetting::put_back;
 pub(super) use restarts::Restarted;
-pub(crate) use restarts::{Reaching, Restarts};
+pub(crate) use restarts::{Left, Reaching, Restarts};
 pub(crate) use starting::{claimed_at_start, held_among, unrecorded};
 
 /// The field of the baseline that records lemonfiber claimed a part.
@@ -155,14 +158,15 @@ fn connection(name: &str) -> String {
 }
 
 /// Claim every part nobody holds, among the stack's services and `installed`'s, and say
-/// how each stands.
+/// how each stands, and each service a stop of a part it could not claim left running.
 pub(super) async fn owned(
     ctx: &Ctx,
     fillers: &Fillers,
     installed: &[Installed],
     baseline: &mut Baseline,
-) -> Vec<Wiring> {
+) -> (Vec<Wiring>, Vec<Unstopped>) {
     let at = ctx.stamp();
+    let left = Left::default();
     let mut wirings = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
         wirings.push(
@@ -171,24 +175,29 @@ pub(super) async fn owned(
                 (fillers, installed),
                 (claimable, asked),
                 (baseline, at),
-                false,
+                Some(&left),
             )
             .await,
         );
     }
-    wirings
+    (wirings, left.into_inner().unwrap_or_default())
 }
 
-/// One part claimed, where lemonfiber has not claimed it before or, `reclaiming`, where it
-/// finds open a part it claimed before, and how it stands, the baseline recording it held
-/// at `at` where it is lemonfiber's.
+/// One part claimed, where lemonfiber has not claimed it before or, a first start's claim
+/// where `stopping` is nothing, where it finds open a part it claimed before, and how it
+/// stands, the baseline recording it held at `at` where it is lemonfiber's and not held
+/// where it was recorded so. Where `stopping`, a part nobody lemonfiber trusts holds is
+/// stopped again, each service that stop left running added to it.
 async fn one(
     ctx: &Ctx,
     (fillers, installed): (&Fillers, &[Installed]),
     (claimable, asked): (Claimable<'_>, Option<claim::Adapter>),
     (baseline, at): (&mut Baseline, Instant),
-    reclaiming: bool,
+    stopping: Option<&Left>,
 ) -> Wiring {
+    let reclaiming = stopping.is_none();
+    let left = Left::default();
+    let left = stopping.unwrap_or(&left);
     let name = claimable.part.name.as_str();
     let id = claimable.part.id.as_str();
     let recorded = baseline.expected(id, FIELD).is_some();
@@ -205,12 +214,12 @@ async fn one(
                 None => Some(not_known(name)),
             };
             let failed = State::Failed { detail };
-            let state = closed_unclaimed(ctx, unreached, why, failed).await;
+            let state = closed_unclaimed((ctx, left), unreached, why, failed).await;
             Wiring::settled(connection(name), state)
         }
         (_, None) => {
             let why = Some(not_known(name));
-            let state = closed_unclaimed(ctx, unreached, why, unasked(name)).await;
+            let state = closed_unclaimed((ctx, left), unreached, why, unasked(name)).await;
             Wiring::settled(connection(name), state)
         }
         (_, Some(asked)) => {
@@ -218,6 +227,7 @@ async fn one(
                 ctx,
                 restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
                 stops: !reclaiming,
+                left,
             };
             let reaching = Reaching {
                 part: asked,
@@ -233,7 +243,7 @@ async fn one(
     };
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
         baseline.record(id, FIELD, OURS, at);
-    } else if coded.is_some() && recorded {
+    } else if recorded {
         baseline.record(id, FIELD, NOT_OURS, at);
     }
     wiring
@@ -361,61 +371,9 @@ pub(crate) fn kept_off_here(ctx: &Ctx, fillers: &Fillers) -> BTreeSet<String> {
     kept_off(fillers, register.installed(), &baseline)
 }
 
-/// Claim back every part lemonfiber claimed that is open again, among the stack's
-/// services and `installed`'s — what a reset owes it — or, until `confirm`, say that it
-/// would.
-pub(super) async fn put_back(
-    ctx: &Ctx,
-    fillers: &Fillers,
-    installed: &[Installed],
-    baseline: &Baseline,
-    confirm: bool,
-) -> Vec<Wiring> {
-    let mut wirings = Vec::new();
-    for (claimable, asked) in parts(ctx, fillers).await {
-        let (id, name) = (claimable.part.id.as_str(), claimable.part.name.as_str());
-        if baseline.expected(id, FIELD).is_none() {
-            continue;
-        }
-        let Some(asked) = asked else {
-            let why = Some(not_known(name));
-            let state = closed_unclaimed(ctx, (id, confirm), why, unasked(name)).await;
-            wirings.push(Wiring::settled(connection(name), state));
-            continue;
-        };
-        let restarted = Restarted {
-            ctx,
-            restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
-            stops: confirm,
-        };
-        let reaching = Reaching {
-            part: &asked,
-            restarts: &restarted,
-        };
-        let state = match held(&asked).await {
-            Ok(Owner::Ours) => continue,
-            Ok(Owner::Open) if confirm => {
-                if let Some(coded) = Coded::of(installed, claimable.speaker) {
-                    let wiring = claimed_with(ctx, claimable, reaching, &coded).await;
-                    wirings.push(opted(claimable, wiring, &asked).await);
-                    continue;
-                }
-                answered(claimable, claimed(reaching).await)
-            }
-            Ok(Owner::Open) => State::WouldWire {
-                yours: Some(NOBODY.to_owned()),
-                ours: None,
-            },
-            other => answered(claimable, closed(reaching, other).await),
-        };
-        let wiring = Wiring::settled(connection(name), state);
-        wirings.push(opted(claimable, wiring, &asked).await);
-    }
-    wirings
-}
-
 /// Claim `part`, found open, with its `coded` codes: each held, or asked of the operator,
-/// and removed once the claim answers. Left open, said as exposed, where none is given.
+/// and removed once the claim answers. Where none is given, or a code cannot be read, said
+/// as exposed, and stopped again where what reaches it stops a part left open.
 async fn claimed_with(
     ctx: &Ctx,
     claimable: Claimable<'_>,
@@ -424,14 +382,23 @@ async fn claimed_with(
 ) -> Wiring {
     let name = claimable.part.name.as_str();
     let state = match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {
-        Err(detail) => State::Failed { detail },
-        Ok(false) => {
-            let mut wiring = Wiring::settled(
-                connection(name),
-                State::Skipped {
-                    reason: coded.unentered(name),
+        Err(detail) => {
+            stopped_or(
+                reaching,
+                &detail,
+                State::Failed {
+                    detail: detail.clone(),
                 },
-            );
+            )
+            .await
+        }
+        Ok(false) => {
+            let reason = coded.unentered(name);
+            let skipped = State::Skipped {
+                reason: reason.clone(),
+            };
+            let state = stopped_or(reaching, &reason, skipped).await;
+            let mut wiring = Wiring::settled(connection(name), state);
             wiring.escalate(
                 opened(name),
                 "run lemonfiber seed at a keyboard with the code at hand".to_owned(),
@@ -447,6 +414,16 @@ async fn claimed_with(
         }
     };
     Wiring::settled(connection(name), state)
+}
+
+/// `kept`, how a part found open stands, where what reaches it leaves one so running;
+/// otherwise the part stopped again as `why` says, and the stop said.
+async fn stopped_or(reaching: Reaching<'_>, why: &str, kept: State) -> State {
+    reaching
+        .restarts
+        .stopped_again(why)
+        .await
+        .map_or(kept, |stopped| crate::seed::unreached(&stopped))
 }
 
 /// How a part stands where `owner` is who holds it after lemonfiber claimed it.

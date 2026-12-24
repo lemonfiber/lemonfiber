@@ -291,6 +291,10 @@ pub struct Report {
     /// states are reachable only here, and that the last line of the report is an
     /// instruction to run it for real rather than to run it again.
     pub rehearsed: bool,
+    /// Each service a stop of a part the seed could not claim left running, with why;
+    /// none where every such part was stopped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstopped: Vec<crate::model::Unstopped>,
 }
 
 impl Report {

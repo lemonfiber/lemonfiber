@@ -494,19 +494,28 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
 }
 
 /// Why `part`, held by neither lemonfiber nor somebody else, as `because` says, was stopped
-/// again with each service started with it, and that the stop failed where it did.
-pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> String {
-    let because = withheld::text(withheld::held(ctx).as_deref(), because);
+/// again with each service started with it, and that the stop failed where it did; and
+/// each service that stop left running, with why.
+pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (String, Vec<Unstopped>) {
+    let held = withheld::held(ctx);
+    let because = withheld::text(held.as_deref(), because);
     let why = format!("neither lemonfiber nor somebody else holds {part}: {because}");
     let mut first = FirstStart::default();
     stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
-    let failed = first
+    let left: Vec<Unstopped> = first
         .unstopped
+        .into_iter()
+        .map(|one| Unstopped {
+            because: withheld::text(held.as_deref(), &one.because),
+            ..one
+        })
+        .collect();
+    let failed = left
         .iter()
         .map(|one| format!(", which failed: {}", one.because))
         .collect::<Vec<_>>()
         .concat();
-    format!("{why}, so lemonfiber stops it again{failed}")
+    (format!("{why}, so lemonfiber stops it again{failed}"), left)
 }
 
 /// `parts` stopped, with each service declared `with` one of them: every service the stop
