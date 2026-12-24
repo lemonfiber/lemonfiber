@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use super::recreated::Containers;
 use crate::app::Ctx;
-use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
 use crate::error::{Problem, Remedy};
 use crate::model::{FirstStart, Unclaimed, Unstopped};
 use crate::stack::compose::Action;
@@ -58,11 +58,11 @@ async fn judged(
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
     match (firsts(ctx), Containers::listed(ctx).await) {
-        (Ok((manifest, firsts, unrecorded)), Ok(now)) => {
-            let unrecorded = unrecorded.unwrap_or_else(|_| unread(before, addressed));
+        (Ok((manifest, firsts, claimable)), Ok(now)) => {
+            let claimable = claimable.unwrap_or_else(|_| unread(before, addressed));
             let live =
                 |set: BTreeSet<String>| set.into_iter().filter(|one| now.live(one)).collect();
-            let candidates = (live(firsts), live(unrecorded));
+            let candidates = (live(firsts), live(claimable));
             let (started, unasked) = reached(ctx, before, addressed, candidates).await;
             let (mut first, mut halted) =
                 ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
@@ -70,11 +70,11 @@ async fn judged(
             halted.extend(stop_again(ctx, &mut first, unasked).await);
             (first, halted)
         }
-        (Ok((_, firsts, unrecorded)), Err(_)) => {
-            let unrecorded = unrecorded.unwrap_or_else(|_| unread(before, addressed));
+        (Ok((_, firsts, claimable)), Err(_)) => {
+            let claimable = claimable.unwrap_or_else(|_| unread(before, addressed));
             let candidates = (
                 firsts.into_iter().collect(),
-                unrecorded.into_iter().collect(),
+                claimable.into_iter().collect(),
             );
             let (started, unasked) = reached(ctx, before, addressed, candidates).await;
             let mut first = ran(ctx, &started).await;
@@ -99,22 +99,23 @@ async fn judged(
 /// none that was running; and, where the engine could not say what it held or one was
 /// paused or restarting, each but those whose adapter answers that lemonfiber or somebody
 /// else holds its part, the claim then judging each as it judges every other. Each of
-/// `unrecorded` the start reached is judged as those last are, whatever started it: the
-/// parts the record does not say are lemonfiber's, or, where what is claimed could not be
-/// read, each service the start addressed that was not running before it. Beside them,
+/// `claimable` the start reached is judged as those last are, whatever started it and
+/// whatever the record says of it: each part claimed over `owner.claim`, or, where what is
+/// claimed could not be read, each service the start addressed that was not running
+/// before it. Beside them,
 /// each of those judged so left unclaimed, where what is installed could not be read to
 /// ask.
 async fn reached(
     ctx: &Ctx,
     before: &Containers,
     addressed: &[String],
-    (firsts, unrecorded): (Vec<String>, Vec<String>),
+    (firsts, claimable): (Vec<String>, Vec<String>),
 ) -> (Vec<String>, Vec<Unclaimed>) {
     let reaching = |one: &String| addressed.contains(one) || before.unread() || !before.ran(one);
     let sure = |one: &String| addressed.contains(one) || !(before.unread() || before.live(one));
     let (sure, mut unsure): (Vec<String>, Vec<String>) =
         firsts.into_iter().filter(reaching).partition(sure);
-    let judged: Vec<String> = unrecorded
+    let judged: Vec<String> = claimable
         .into_iter()
         .filter(|one| reaching(one) && !sure.contains(one) && !unsure.contains(one))
         .collect();
@@ -156,7 +157,7 @@ pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
 
 /// The stack; each service whose start is a first start where it was not running: each
 /// the stack holds back while the operator has given nothing, and each owed a proof; and
-/// each part claimed over `owner.claim` the record does not say is lemonfiber's, or why
+/// each part claimed over `owner.claim`, whose start is judged by who holds it, or why
 /// those could not be read. Why not, where the stack or the record of what is installed
 /// cannot be read.
 fn firsts(ctx: &Ctx) -> Result<Firsts, String> {
@@ -176,13 +177,13 @@ fn firsts(ctx: &Ctx) -> Result<Firsts, String> {
             .flat_map(crate::plugin::Installed::owed_proofs)
             .filter_map(|proof| proof.of),
     );
-    let unrecorded = crate::seed::run::owning::unrecorded(ctx)
-        .map(|unrecorded| unrecorded.into_iter().collect());
-    Ok((manifest, firsts, unrecorded))
+    let claimable = crate::seed::run::owning::claimable_parts(ctx)
+        .map(|claimable| claimable.into_iter().collect());
+    Ok((manifest, firsts, claimable))
 }
 
 /// The stack, each service held back or owed a proof, and each part claimed over
-/// `owner.claim` the record does not say is lemonfiber's, or why those could not be read.
+/// `owner.claim`, or why those could not be read.
 type Firsts = (Manifest, BTreeSet<String>, Result<BTreeSet<String>, String>);
 
 /// Each service `addressed` that `before` did not hold running.
@@ -371,7 +372,8 @@ async fn stopping(ctx: &Ctx, command: &[String]) -> Result<(), String> {
 /// # Errors
 ///
 /// [`UNCLAIMED_STOPPED`], naming each part it could not claim, the adapter asked to claim
-/// it and why it could not, and each that could not be stopped again and is still running.
+/// it and why it could not; [`UNCLAIMED_RUNNING`] in its place where a stop of them failed
+/// too, naming as well each still running and why it could not be stopped.
 pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
     if first.unclaimed.is_empty() {
         return Ok(());
@@ -400,7 +402,7 @@ pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
     .flatten()
     .collect::<Vec<_>>()
     .join("; ");
-    Err(Box::new(
+    let problem = if first.unstopped.is_empty() {
         Problem::new(
             UNCLAIMED_STOPPED,
             summary,
@@ -411,8 +413,19 @@ pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
                  claims it again",
             ),
         )
-        .with_detail(said(first).join("; ")),
-    ))
+    } else {
+        Problem::new(
+            UNCLAIMED_RUNNING,
+            summary,
+            "A part nobody holds answers whoever on the network registers first, and stopping \
+             it again failed, so it is still running. Every value given was kept.",
+            Remedy::new(
+                "Stop what is still running yourself, put right what stopped the claim, then \
+                 start a form that holds it: that start claims it again",
+            ),
+        )
+    };
+    Err(Box::new(problem.with_detail(said(first).join("; "))))
 }
 
 /// Each part `first` could not claim, the adapter asked to claim it and why it could not;

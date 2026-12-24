@@ -36,20 +36,17 @@ impl Asked {
     }
 }
 
-/// Each part claimed over `owner.claim` that the record of what lemonfiber holds does not
-/// say is lemonfiber's: one it never claimed, one somebody else held, and one stopped or
-/// left unclaimed, whatever else says so.
+/// Each part claimed over `owner.claim`, whatever the record of what lemonfiber holds says
+/// of it.
 ///
 /// # Errors
 ///
 /// Returns why, where the stack or what is installed cannot be read.
-pub(crate) fn unrecorded(ctx: &Ctx) -> Result<Vec<String>, String> {
+pub(crate) fn claimable_parts(ctx: &Ctx) -> Result<Vec<String>, String> {
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
         .map_err(|problem| problem.summary)?;
-    let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
     Ok(claimables(&fillers)
-        .filter(|one| !ours(&baseline, &one.part.id))
         .map(|one| one.part.id.clone())
         .collect())
 }

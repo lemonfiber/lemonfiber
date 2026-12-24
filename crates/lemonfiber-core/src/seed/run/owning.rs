@@ -37,7 +37,7 @@ use coded::Coded;
 pub(super) use resetting::put_back;
 pub(super) use restarts::Restarted;
 pub(crate) use restarts::{Left, Reaching, Restarts};
-pub(crate) use starting::{claimed_at_start, held_among, unrecorded};
+pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";
