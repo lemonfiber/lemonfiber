@@ -213,7 +213,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         let active = waiting(ctx, &changes).await;
         Report::proposed(changes, active, false)
     };
-    let moved = if asked.confirm && !ctx.dry_run && report.halted.is_none() {
+    let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
         Box::pin(moving::taken(ctx, &moving_in, &asked.approved)).await
     } else {
         Vec::new()
@@ -229,6 +229,15 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         guards,
         ..report
     })
+}
+
+/// Whether a run left the stack as it means to: nothing halted it, and every part it first
+/// started is claimed or was stopped again. Only such a run takes the moves in place on
+/// offer.
+fn left_whole(report: &Report) -> bool {
+    report.halted.is_none()
+        && report.first.unclaimed.is_empty()
+        && report.first.unstopped.is_empty()
 }
 
 /// The offer an update answers: each step, by the service it moves and the releases
