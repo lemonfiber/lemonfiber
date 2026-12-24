@@ -1,7 +1,9 @@
 //! The one gate every action the engine is composed for passes, whoever chose it: each
 //! service it names to run, refused where the stack holds it back, for whichever reason.
 
-use crate::error::codes::stack::{SERVICE_OWED, SERVICE_WAITING};
+use crate::error::codes::stack::{
+    SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
+};
 use crate::error::{Problem, Remedy};
 use crate::model::Waiting;
 use crate::project::Project;
@@ -118,6 +120,18 @@ pub(super) fn gated(
         }
     }
     Ok(())
+}
+
+/// Whether `refused` is the gate's refusal of a service the project holds back, rather than
+/// one saying the project could not be read.
+pub(crate) fn holds(refused: &Problem) -> bool {
+    [
+        SERVICE_OWED,
+        SERVICE_WAITING,
+        SERVICE_UNFENCED,
+        SERVICE_UNEGRESSED,
+    ]
+    .contains(&refused.code)
 }
 
 /// The refusal of an action naming `service`, held back until every proof owed it holds.

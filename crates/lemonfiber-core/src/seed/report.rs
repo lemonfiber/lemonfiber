@@ -21,6 +21,10 @@ pub enum State {
     Restarted {
         /// The service started again.
         service: String,
+        /// A service started with it that the one gate holds back, left as it was, and
+        /// why; absent where none was left.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        left: Option<String>,
     },
     /// Present and correct; nothing was done.
     AlreadyWired,

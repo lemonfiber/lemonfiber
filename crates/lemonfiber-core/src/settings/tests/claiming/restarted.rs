@@ -1,6 +1,7 @@
 //! A part that takes its claim only once its upstream starts again, while that upstream
 //! and its adapter still owe their proofs: started again as the claim's restart, before
-//! any proof is asked, and stopped again where it is still open once it has.
+//! any proof is asked, and stopped again by the first start where it is still open once
+//! it has.
 
 use std::sync::Arc;
 
@@ -27,8 +28,8 @@ fn restarting_then(owner: &str) -> Arc<Fake> {
     ])
 }
 
-/// `machine`'s record of what is installed, rewritten with the part and its adapter each
-/// owing the proof that it speaks what it says.
+/// `machine`'s record of what is installed, rewritten with the part owing a proof that it
+/// runs and its adapter the proof that it speaks what it says.
 fn both_owing(machine: &mut Machine) {
     machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
     let at = machine.env.with_file_name(crate::config::paths::PLUGINS);
@@ -36,9 +37,21 @@ fn both_owing(machine: &mut Machine) {
         .ok()
         .and_then(|text| crate::plugin::Register::parse(&text).ok())
         .unwrap_or_else(crate::plugin::Register::empty);
+    let run = serde_json::from_str(r#"{ "args": ["--version"] }"#).ok();
     register.changing("answering", |one| {
+        one.run_proofs = run
+            .into_iter()
+            .map(|run| crate::plugin::RunProof {
+                proof: "answering-runs".to_owned(),
+                title: "it runs".to_owned(),
+                why: "a part that does not run holds nothing".to_owned(),
+                service: "answering".to_owned(),
+                run,
+                expect: lemonfiber_plugin::Expect::default(),
+            })
+            .collect();
         one.owed = vec![
-            crate::plugin::speaking("answering").proof,
+            "answering-runs".to_owned(),
             crate::plugin::speaking(ADAPTER).proof,
         ];
     });
@@ -88,8 +101,7 @@ async fn a_part_still_open_once_its_claim_restarted_it_is_stopped_again_and_refu
         refused
             .as_ref()
             .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|detail| detail
-                .contains("was asked to take up its claim and lemonfiber does not hold it")),
+            .is_some_and(|detail| detail.contains("anybody may still take it")),
         "{refused:?}"
     );
     let seen = machine.runner.seen();

@@ -11,6 +11,7 @@
 //! where lemonfiber recorded claiming it, is left open and said as drift, and a reset is
 //! what claims it back. A part somebody else holds is never taken from them.
 
+mod claiming;
 mod coded;
 mod restarts;
 mod starting;
@@ -25,9 +26,11 @@ use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::plugin::Installed;
-use crate::ports::service::{Claim, Failure, Owner, Ownership};
+use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
+use claiming::claimed_answering;
+pub(crate) use claiming::{claimed, held};
 use coded::Coded;
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
@@ -104,69 +107,6 @@ async fn asked(ctx: &Ctx, speaker: &Filler) -> Option<claim::Adapter> {
     }
 }
 
-/// Who holds `part` once it has settled: `first`, or where that says it is settling,
-/// who holds it after asking again within a restart's patience, through the moments its
-/// upstream does not answer while it starts again.
-async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    if !matches!(first, Ok(Owner::Settling)) {
-        return first;
-    }
-    crate::patience::RESTART
-        .until(
-            || part.owner(),
-            |owner| {
-                !matches!(
-                    owner,
-                    Ok(Owner::Settling) | Err(Failure::Unavailable { .. })
-                )
-            },
-        )
-        .await
-}
-
-/// Claim the part `reaching` reaches, and say who holds it once it has settled: where it
-/// takes the claim only once its upstream restarts, once that has started again, and
-/// where the claim went unanswered, as a part restarting to take it up goes, who holds it
-/// once it answers again. Where its upstream was started again, or the claim went
-/// unanswered, a part not then held by lemonfiber or by somebody else is stopped again,
-/// where what restarted it stops one so, and refused saying so.
-///
-/// # Errors
-///
-/// Returns [`Failure`] where it could not be asked, or its upstream not started again.
-pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
-    claimed_answering(reaching).await.1
-}
-
-/// [`claimed`], beside whether the part answered the claim, so taking up any code it
-/// was handed.
-async fn claimed_answering(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure>) {
-    match reaching.part.claim().await {
-        Ok(Claim::Held(owner)) => (true, settled(reaching.part, Ok(owner)).await),
-        Ok(Claim::Restarting(_)) => {
-            let owner = match reaching.restarts.restarted().await {
-                Ok(()) => held(reaching.part).await,
-                Err(unrestarted) => Err(unrestarted),
-            };
-            (true, closed(reaching, owner).await)
-        }
-        Err(Failure::Unavailable { .. }) => {
-            let owner = settled(reaching.part, Ok(Owner::Settling)).await;
-            (false, closed(reaching, owner).await)
-        }
-        Err(refused) => (false, Err(refused)),
-    }
-}
-
-/// `owner`, where lemonfiber or somebody else holds the part; otherwise the part stopped
-/// again and refused, where what restarted it stops one so.
-async fn closed(reaching: Reaching<'_>, owner: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    match owner {
-        Ok(Owner::Ours | Owner::Theirs) => owner,
-        other => reaching.restarts.stopped_again().await.map_or(other, Err),
-    }
-}
-
 /// What claiming a part as install proves it came to.
 #[derive(Debug)]
 pub(crate) enum Installing {
@@ -207,15 +147,6 @@ pub(crate) async fn claimed_as_installed(
             })
         }
     }
-}
-
-/// Who holds `part` once it has settled, changing nothing.
-///
-/// # Errors
-///
-/// Returns [`Failure`] where it could not be asked.
-pub(crate) async fn held(part: &dyn Ownership) -> Result<Owner, Failure> {
-    settled(part, part.owner().await).await
 }
 
 /// What the report calls a part's claim.
@@ -273,6 +204,7 @@ async fn one(
             let restarted = Restarted {
                 ctx,
                 restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
+                stops: !reclaiming,
             };
             let reaching = Reaching {
                 part: asked,
@@ -430,6 +362,7 @@ pub(super) async fn put_back(
         let restarted = Restarted {
             ctx,
             restarting: Restarting::of(fillers, claimable.speaker, asked.0.clone()),
+            stops: true,
         };
         let reaching = Reaching {
             part: &asked,

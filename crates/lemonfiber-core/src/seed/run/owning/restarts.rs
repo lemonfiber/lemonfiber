@@ -16,11 +16,11 @@ pub(crate) trait Restarts: Sync {
     /// The [`Failure`] naming the upstream, where it could not be started again.
     async fn restarted(&self) -> Result<(), Failure>;
 
-    /// The upstream, not held by lemonfiber or by somebody else once it started again or
-    /// its claim went unanswered, stopped again with each service started with it, and
-    /// why, where a part left so is stopped; nothing where it is reported and left
-    /// running.
-    async fn stopped_again(&self) -> Option<Failure> {
+    /// The upstream, not held by lemonfiber or by somebody else once it was claimed, as
+    /// `why` says, stopped again with each service started with it, and why, where what
+    /// claims it stops a part left so itself; nothing where it is reported and left
+    /// running, or where what started it stops it.
+    async fn stopped_again(&self, _why: &str) -> Option<Failure> {
         None
     }
 }
@@ -37,12 +37,15 @@ pub(crate) struct Reaching<'a> {
 
 /// The upstream a seed's adapter fronts, started again as a seed starts any service again,
 /// journalled first, where the one gate passes it as a claim's restart, which comes before
-/// any proof owed it is asked; and stopped again where it is still open.
+/// any proof owed it is asked; and stopped again where lemonfiber does not then hold it,
+/// unless a first start that stops what it could not claim itself is what claims it.
 pub(crate) struct Restarted<'c> {
     /// The run it is started again in.
     pub(crate) ctx: &'c Ctx,
     /// The adapter and the upstream it fronts.
     pub(crate) restarting: Restarting,
+    /// Whether it stops a part lemonfiber does not then hold itself.
+    pub(crate) stops: bool,
 }
 
 #[async_trait]
@@ -51,17 +54,21 @@ impl Restarts for Restarted<'_> {
         self.restarting
             .restarted(self.ctx, crate::app::engine::Chooser::Proving)
             .await
+            .map(|_| ())
             .map_err(|detail| Failure::Refused {
                 service: self.restarting.upstream().to_owned(),
                 detail,
             })
     }
 
-    async fn stopped_again(&self) -> Option<Failure> {
+    async fn stopped_again(&self, why: &str) -> Option<Failure> {
         let upstream = self.restarting.upstream();
+        if !self.stops {
+            return None;
+        }
         Some(Failure::Refused {
             service: upstream.to_owned(),
-            detail: crate::app::engine::first::stopped_open(self.ctx, upstream).await,
+            detail: crate::app::engine::first::stopped_open(self.ctx, upstream, why).await,
         })
     }
 }

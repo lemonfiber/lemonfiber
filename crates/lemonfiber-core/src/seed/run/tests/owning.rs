@@ -395,7 +395,7 @@ async fn a_claim_that_leaves_the_part_open_or_goes_unanswered_records_nothing() 
         );
         if name == "open" {
             assert!(
-                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("anybody may still take it")),
+                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("lemonfiber does not hold it")),
                 "{wirings:?}"
             );
         }
@@ -573,6 +573,7 @@ async fn a_moved_part_somebody_else_holds_is_refused_naming_its_minted_account()
     );
 }
 
+mod closing;
 mod coded;
 
 mod restarting;

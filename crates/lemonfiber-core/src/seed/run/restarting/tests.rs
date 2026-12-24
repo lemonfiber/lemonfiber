@@ -104,7 +104,8 @@ async fn what_is_in_force_once_it_restarts_restarts_the_upstream_journalled_firs
     assert_eq!(
         state,
         State::Restarted {
-            service: "jellyfin".to_owned()
+            service: "jellyfin".to_owned(),
+            left: None,
         }
     );
     assert_eq!(restarts(&runner), 1);
@@ -127,7 +128,8 @@ async fn a_rehearsal_sibling_is_restarted_beside_its_upstream_each_journalled() 
     assert_eq!(
         state,
         State::Restarted {
-            service: "jellyfin and jellyfin-adapter".to_owned()
+            service: "jellyfin and jellyfin-adapter".to_owned(),
+            left: None,
         }
     );
     assert_eq!(restarts(&runner), 2);
@@ -202,10 +204,9 @@ fn an_adapter_restarts_the_upstream_it_fronts_and_a_service_fronting_none_itself
     assert_eq!(upstream_of("server").as_deref(), Some("server"));
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_whatever_passed_its_upstream() {
-    let runner = ran();
-    let ctx = machine("restarting-held-sibling", runner.clone());
+/// `ctx`'s record of what is installed, rewritten with the media server's adapter owing
+/// the proof that it speaks what it says; where it is written.
+fn sibling_owing(ctx: &Ctx) -> std::path::PathBuf {
     let at = ctx
         .settings
         .env_file
@@ -230,9 +231,14 @@ async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_whatever_passed_its
         one.owed = vec![crate::plugin::speaking("jellyfin-adapter").proof];
     });
     assert!(std::fs::write(&at, register.to_json().unwrap_or_default()).is_ok());
-    let restart = crate::stack::compose::Action::Restart(vec!["jellyfin-adapter".to_owned()]);
-    let named = crate::app::engine::admitted(&ctx, &restart, None, Chooser::Naming);
-    assert!(named.is_err(), "the sibling is not held");
+    at
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_and_said_so() {
+    let runner = ran();
+    let ctx = machine("restarting-held-sibling", runner.clone());
+    sibling_owing(&ctx);
     let sibling = Restarting {
         rehearsal: Some("jellyfin-adapter".to_owned()),
         ..restarting()
@@ -240,7 +246,12 @@ async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_whatever_passed_its
 
     let restarted = sibling.restarted(&ctx, Chooser::Proving).await;
 
-    assert_eq!(restarted, Ok(()));
+    assert!(
+        restarted.as_ref().is_ok_and(|left| left
+            .as_deref()
+            .is_some_and(|why| why.starts_with("jellyfin-adapter was left as it is: "))),
+        "{restarted:?}"
+    );
     assert_eq!(restarts(&runner), 1);
     assert_eq!(
         journalled(&ctx),
@@ -248,4 +259,28 @@ async fn a_rehearsal_sibling_the_gate_holds_is_left_as_it_is_whatever_passed_its
             service: "jellyfin".to_owned()
         }]
     );
+
+    let state = sibling.taken_up(&ctx, Ok(Applied::OnRestart)).await;
+
+    assert!(
+        matches!(&state, State::Restarted { service, left: Some(_) } if service == "jellyfin"),
+        "{state:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_sibling_over_a_record_that_cannot_be_read_restarts_nothing() {
+    let runner = ran();
+    let ctx = machine("restarting-unread-sibling", runner.clone());
+    let at = sibling_owing(&ctx);
+    assert!(std::fs::write(&at, "not a record").is_ok());
+    let sibling = Restarting {
+        rehearsal: Some("jellyfin-adapter".to_owned()),
+        ..restarting()
+    };
+
+    let restarted = sibling.restarted(&ctx, Chooser::Proving).await;
+
+    assert!(restarted.is_err(), "{restarted:?}");
+    assert_eq!(restarts(&runner), 0);
 }

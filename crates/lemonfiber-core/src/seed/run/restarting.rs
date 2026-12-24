@@ -63,8 +63,13 @@ impl Restarting {
         match applied {
             Ok(Applied::Now) => State::Wired,
             Ok(Applied::OnRestart) => match self.restarted(ctx, Chooser::Naming).await {
-                Ok(()) => State::Restarted {
-                    service: self.started_again(),
+                Ok(left) => State::Restarted {
+                    service: if left.is_some() {
+                        self.upstream.clone()
+                    } else {
+                        self.started_again()
+                    },
+                    left,
                 },
                 Err(why) => State::Failed {
                     detail: format!(
@@ -80,19 +85,41 @@ impl Restarting {
 
     /// The upstream started again where the one gate passes it as `chooser` chose it, and
     /// its rehearsal sibling where the gate passes a restart a seed names, each journalled
-    /// first; a sibling it does not pass is left as it is. Its adapter is then waited on
-    /// until it says the upstream answers.
-    pub(super) async fn restarted(&self, ctx: &Ctx, chooser: Chooser) -> Result<(), String> {
+    /// first, its adapter then waited on until it says the upstream answers: the sibling
+    /// the gate holds back, left as it is, and why; nothing where none was left.
+    ///
+    /// # Errors
+    ///
+    /// Why not, where either was refused for anything but the sibling being held back, or
+    /// could not be started again.
+    pub(super) async fn restarted(
+        &self,
+        ctx: &Ctx,
+        chooser: Chooser,
+    ) -> Result<Option<String>, String> {
+        let (sibling, left) = match &self.rehearsal {
+            None => (None, None),
+            Some(rehearsal) => {
+                let restart = Action::Restart(vec![rehearsal.clone()]);
+                match crate::app::engine::admitted(ctx, &restart, None, Chooser::Naming) {
+                    Ok(()) => (Some(rehearsal), None),
+                    Err(refused) if crate::app::engine::holds(&refused) => (
+                        None,
+                        Some(format!(
+                            "{rehearsal} was left as it is: {}",
+                            refused.summary
+                        )),
+                    ),
+                    Err(refused) => return Err(refused.summary),
+                }
+            }
+        };
         restart_as(ctx, &self.upstream, chooser).await?;
-        let sibling = self.rehearsal.iter().find(|rehearsal| {
-            let restart = Action::Restart(vec![(*rehearsal).clone()]);
-            crate::app::engine::admitted(ctx, &restart, None, Chooser::Naming).is_ok()
-        });
         if let Some(rehearsal) = sibling {
             restart(ctx, rehearsal).await?;
         }
         answering(&self.adapter).await;
-        Ok(())
+        Ok(left)
     }
 }
 

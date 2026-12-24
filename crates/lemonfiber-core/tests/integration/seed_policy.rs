@@ -102,6 +102,7 @@ fn only_a_wired_preserved_or_stale_connection_is_settled() {
         State::Wired,
         State::Restarted {
             service: "jellyfin".to_owned(),
+            left: None,
         },
         State::AlreadyWired,
         State::Drifted,

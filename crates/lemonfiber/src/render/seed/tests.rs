@@ -284,9 +284,27 @@ fn a_connection_taken_up_by_a_restart_says_what_restarted() {
         "a",
         SeedState::Restarted {
             service: "recyclarr".to_owned(),
+            left: None,
         },
     )]);
     assert!(seeding(&report)
         .text()
         .contains("wired, recyclarr restarted to take it up"));
+}
+
+#[test]
+fn a_restart_that_left_a_sibling_as_it_was_says_why() {
+    let report = seed_report(vec![wiring(
+        "a",
+        SeedState::Restarted {
+            service: "cross-seed".to_owned(),
+            left: Some("cross-seed-rehearsal was left as it is: it is held back".to_owned()),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("wired, cross-seed restarted to take it up")
+            && text.contains("cross-seed-rehearsal was left as it is: it is held back"),
+        "{text}"
+    );
 }

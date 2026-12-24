@@ -22,8 +22,11 @@ pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
     let connection = &wiring.connection;
     match &wiring.state {
         SeedState::Wired => lines.put(format!("  ✓ {connection}   wired")),
-        SeedState::Restarted { service } => {
+        SeedState::Restarted { service, left } => {
             lines.put(format!("  ✓ {connection}   wired, {service} restarted to take it up"));
+            if let Some(left) = left {
+                lines.put(format!("      {left}"));
+            }
         }
         SeedState::AlreadyWired => lines.put(format!("  ✓ {connection}   already wired")),
         SeedState::Drifted => lines.put(format!("  · {connection}   left as you set it")),

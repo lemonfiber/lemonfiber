@@ -15,7 +15,7 @@ use composing::{compose, Composed};
 mod accompanied;
 mod admitting;
 pub(crate) use admitting::admitted;
-pub(crate) use gate::Chooser;
+pub(crate) use gate::{holds, Chooser};
 mod beside;
 mod composing;
 mod declared;
