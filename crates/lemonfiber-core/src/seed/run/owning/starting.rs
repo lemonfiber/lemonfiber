@@ -44,11 +44,7 @@ impl Asked {
 pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Result<Vec<Asked>, String> {
     let (_, installed, fillers) =
         crate::seed::run::read_managed(ctx).map_err(|problem| problem.summary)?;
-    let fronting = |claimable: &Claimable<'_>| {
-        started
-            .iter()
-            .any(|one| *one == claimable.part.id || *one == claimable.speaker.id)
-    };
+    let fronting = |claimable: &Claimable<'_>| started.contains(&claimable.part.id);
     let found: Vec<Claimable<'_>> = claimables(&fillers).filter(fronting).collect();
     let mut claimed = Vec::new();
     if ctx.dry_run {

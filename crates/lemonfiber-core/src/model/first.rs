@@ -47,11 +47,3 @@ pub struct FirstStart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unasked: Option<String>,
 }
-
-impl FirstStart {
-    /// Whether it first started nothing.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self == &Self::default()
-    }
-}

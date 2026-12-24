@@ -11,9 +11,20 @@ use super::Lines;
 pub(super) fn first(first: &FirstStart) -> Lines {
     let mut lines = claims(&first.claimed);
     lines.extend(unclaimed(&first.unclaimed, &first.unstopped));
+    let unproved: Vec<Unstopped> = first
+        .unstopped
+        .iter()
+        .filter(|one| {
+            !first
+                .unclaimed
+                .iter()
+                .any(|part| part.service == one.service)
+        })
+        .cloned()
+        .collect();
     lines.extend(owed(
         &first.proved,
-        (&first.stopped, &first.unstopped),
+        (&first.stopped, &unproved),
         first.unasked.as_deref(),
     ));
     lines
@@ -41,15 +52,18 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
             .adapter
             .as_ref()
             .map_or_else(String::new, |adapter| format!(" through {adapter}"));
-        let running = unstopped.iter().any(|left| left.service == one.service);
-        let what = if running {
+        let left = unstopped.iter().find(|left| left.service == one.service);
+        let what = if left.is_some() {
             "could not be claimed and is still running"
         } else {
             "was stopped again with each service started with it"
         };
+        let unstoppable = left.map_or_else(String::new, |left| {
+            format!(" It could not be stopped again: {}.", left.because)
+        });
         lines.spaced(format!(
-            "{} {what}, since nothing claimed it{through}: {}. The next start of a form \
-             holding it claims it again.",
+            "{} {what}, since nothing claimed it{through}: {}.{unstoppable} The next start of a \
+             form holding it claims it again.",
             one.service, one.why
         ));
     }
@@ -87,7 +101,8 @@ pub(super) fn owed(
     }
     for one in unstopped {
         lines.spaced(format!(
-            "{} is still running, though it was to be stopped again: {}",
+            "{} is still running: a proof owed it did not hold, and it could not be stopped \
+             again: {}",
             one.service, one.because
         ));
     }
