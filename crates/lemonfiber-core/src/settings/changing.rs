@@ -205,12 +205,8 @@ async fn written(
     }
     change.applied = true;
     let before = crate::app::engine::Containers::read(ctx).await;
-    change.unrestarted = restarting::restarted(
-        ctx,
-        &[change.restarts.clone(), change.starts.clone()].concat(),
-    )
-    .await;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    change.unrestarted = restarting::restarted(ctx, &addressed).await;
     let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
     crate::app::engine::first::refused(&first)?;
     (

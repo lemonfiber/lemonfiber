@@ -108,20 +108,15 @@ pub(super) async fn entered(
         unasked: None,
         claimed: Vec::new(),
     };
+    let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
     if ctx.dry_run {
-        let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
         let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
         (entering.claimed, entering.proved) = (rehearsed.claimed, rehearsed.proved);
     } else {
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
         let before = crate::app::engine::Containers::read(ctx).await;
-        entering.unrestarted = restarting::restarted(
-            ctx,
-            &[entering.restarts.clone(), entering.starts.clone()].concat(),
-        )
-        .await;
-        let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
+        entering.unrestarted = restarting::restarted(ctx, &addressed).await;
         let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
         crate::app::engine::first::refused(&first)?;
         (

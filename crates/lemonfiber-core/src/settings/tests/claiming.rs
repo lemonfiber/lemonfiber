@@ -482,3 +482,19 @@ async fn a_rehearsed_restart_names_the_claim_it_would_ask_and_asks_none() {
     assert_eq!(first.claimed.len(), 1, "{first:?}");
     assert_eq!(asked_at(&http, CLAIM), asked);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_first_start_over_a_lost_baseline_claims_the_part_and_leaves_the_record_as_it_was() {
+    let http = answering(&["ours"], &["ours"]);
+    let machine = claiming("lost-baseline", http.clone());
+    let baseline = machine.env.with_file_name(crate::config::paths::BASELINE);
+    assert!(std::fs::write(&baseline, "not a baseline").is_ok());
+
+    let states = claimed(&machine).await;
+
+    assert_eq!(states, Some(vec![State::Wired]));
+    assert_eq!(
+        std::fs::read_to_string(&baseline).ok().as_deref(),
+        Some("not a baseline")
+    );
+}
