@@ -3,6 +3,7 @@
 
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
+use crate::ports::service::Owner;
 use crate::seed::{State, Wiring};
 
 /// One claim a first start asked, or on a rehearsal would ask.
@@ -31,6 +32,25 @@ impl Asked {
             _ => Some(super::opened(&self.part)),
         }
     }
+}
+
+/// Each of `services` that is a part claimed over `owner.claim`, or the adapter in front
+/// of one, whose part answers that anybody may take it; none whose adapter cannot be asked.
+pub(crate) async fn open_among(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let fillers = crate::seed::run::read_watched(ctx)
+        .map(|(watched, _)| watched.addressed)
+        .unwrap_or_default();
+    let mut open = Vec::new();
+    for claimable in claimables(&fillers)
+        .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
+    {
+        if let Some(adapter) = asked(ctx, claimable.speaker).await {
+            if matches!(super::held(&adapter).await, Ok(Owner::Open)) {
+                open.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
+            }
+        }
+    }
+    open
 }
 
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of

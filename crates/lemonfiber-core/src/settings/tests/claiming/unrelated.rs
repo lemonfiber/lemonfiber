@@ -1,20 +1,21 @@
-//! A part already there before a start that does not address it: neither claimed nor
-//! stopped by that start, whether it was paused or the engine could not say what it held.
+//! A part already there before a start that does not address it: left alone where it was
+//! running, and where the engine could not say what it held or it was paused or restarting,
+//! asked who holds it, and claimed only where anybody may take it.
 
 use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{Question, Reporting};
 
-use super::{answering, asked_at, claiming, ADAPTER, CLAIM};
+use super::{answering, asked_at, claiming, Machine, ADAPTER, CLAIM, OWNER};
 use crate::app::engine::first::started;
 use crate::app::engine::Containers;
 use crate::model::FirstStart;
 use crate::ports::docker::{Health, Lifecycle};
+use crate::seed::State;
 
-#[tokio::test(start_paused = true)]
-async fn a_start_that_does_not_address_a_part_already_there_neither_claims_nor_stops_it() {
-    let http = answering(&["ours"], &["ours"]);
-    let machine = claiming("unrelated", http.clone());
+/// What the engine held before a start, as `machine` reads it where the engine cannot say,
+/// and where it holds the part and its adapter paused.
+async fn what_ran_before(machine: &Machine) -> (Containers, Containers) {
     let mut unlisted = machine.ctx.clone();
     unlisted.seams.engine = Arc::new(Reporting::absent().refusing(&[Question::List]));
     let mut pausing = machine.ctx.clone();
@@ -23,10 +24,20 @@ async fn a_start_that_does_not_address_a_part_already_there_neither_claims_nor_s
         Lifecycle::Paused,
         Health::None,
     ));
-    let unread = Containers::read(&unlisted).await;
-    let paused = Containers::read(&pausing).await;
+    let (unread, paused) = (
+        Containers::read(&unlisted).await,
+        Containers::read(&pausing).await,
+    );
     assert!(unread.unread());
-    assert!(!paused.unread() && paused.live("answering"));
+    assert!(!paused.unread() && paused.live("answering") && !paused.ran("answering"));
+    (unread, paused)
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_already_held_that_a_start_does_not_address_is_neither_claimed_nor_stopped() {
+    let http = answering(&["ours"], &["ours"]);
+    let machine = claiming("unrelated-held", http.clone());
+    let (unread, paused) = what_ran_before(&machine).await;
     let elsewhere = ["elsewhere".to_owned()];
 
     let after_unread = started(&machine.ctx, &unread, &elsewhere).await;
@@ -34,6 +45,45 @@ async fn a_start_that_does_not_address_a_part_already_there_neither_claims_nor_s
 
     assert_eq!(after_unread, FirstStart::default());
     assert_eq!(after_paused, FirstStart::default());
+    assert!(asked_at(&http, OWNER) >= 2);
     assert_eq!(asked_at(&http, CLAIM), 0);
     assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_open_part_a_start_does_not_address_is_claimed_where_what_ran_is_not_known() {
+    let http = answering(&["ours", "ours"], &["open", "open"]);
+    let machine = claiming("unrelated-open", http.clone());
+    let (unread, paused) = what_ran_before(&machine).await;
+    let elsewhere = ["elsewhere".to_owned()];
+
+    let after_unread = started(&machine.ctx, &unread, &elsewhere).await;
+    let after_paused = started(&machine.ctx, &paused, &elsewhere).await;
+
+    for first in [&after_unread, &after_paused] {
+        assert_eq!(
+            first
+                .claimed
+                .iter()
+                .map(|wiring| &wiring.state)
+                .collect::<Vec<_>>(),
+            vec![&State::Wired],
+            "{first:?}"
+        );
+        assert!(first.unclaimed.is_empty(), "{first:?}");
+    }
+    assert_eq!(asked_at(&http, CLAIM), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_running_before_a_start_that_does_not_address_it_is_not_asked() {
+    let http = answering(&["ours"], &["open"]);
+    let machine = claiming("unrelated-running", http.clone());
+    let before = Containers::read(&machine.ctx).await;
+    assert!(before.ran("answering"));
+
+    let first = started(&machine.ctx, &before, &["elsewhere".to_owned()]).await;
+
+    assert_eq!(first, FirstStart::default());
+    assert_eq!(asked_at(&http, OWNER) + asked_at(&http, CLAIM), 0);
 }
