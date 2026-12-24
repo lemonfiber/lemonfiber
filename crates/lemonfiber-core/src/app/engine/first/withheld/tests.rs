@@ -133,3 +133,12 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         4
     );
 }
+
+#[test]
+fn held_values_of_one_length_are_each_kept_in_one_order_and_a_short_one_is_not() {
+    let values = ["bbbb", "aaaa", "cc", "dddddd", "aaaa"]
+        .map(str::to_owned)
+        .to_vec();
+
+    assert_eq!(longest_first(values), ["dddddd", "aaaa", "bbbb"]);
+}
