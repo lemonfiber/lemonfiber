@@ -166,6 +166,11 @@ pub struct LifecycleReport {
     /// words naming it. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unrendered: Vec<String>,
+    /// What first starting each service it started that the stack held back, or that was
+    /// owed a proof, came to: each claim, each part it could not claim and stopped again,
+    /// under `unclaimed`, and each owed proof. Absent where it first started none.
+    #[serde(flatten)]
+    pub first: crate::model::FirstStart,
 }
 
 /// The operator's own overlay, named because nothing in it was held to the model.

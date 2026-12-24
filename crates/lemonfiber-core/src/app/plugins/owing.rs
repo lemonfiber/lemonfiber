@@ -182,6 +182,20 @@ async fn stopped(
     }
 }
 
+/// Each proof owed one of `started`, not yet asked: what a rehearsal of the start of them
+/// names, asking none.
+pub(crate) fn owed(ctx: &Ctx, started: &[String]) -> Vec<Proving> {
+    super::read(ctx)
+        .map(|register| {
+            register
+                .installed()
+                .iter()
+                .flat_map(|one| due(one, started))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Each proof `one` owes one of `started`, not yet asked.
 fn due(one: &Installed, started: &[String]) -> Vec<Proving> {
     one.owed_proofs()

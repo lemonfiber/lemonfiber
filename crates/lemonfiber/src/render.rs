@@ -26,6 +26,7 @@ mod credentials;
 mod doctor;
 pub(crate) mod door;
 pub(crate) mod downloads;
+mod first;
 pub(crate) mod glossary;
 mod held;
 mod history;

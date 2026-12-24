@@ -290,6 +290,7 @@ pub(crate) async fn settled_into(
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
     let settled = settle(ctx, manifest, &profiles, (addressed, &report.waiting)).await?;
     super::recreated::answered(ctx, manifest, before).await;
+    report.first = super::first::started(ctx, before, addressed).await;
     report.condition = Some(condition(&settled));
     report.services = settled;
     let project =

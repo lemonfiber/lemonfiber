@@ -1,8 +1,7 @@
 use lemonfiber_core::model::{
     Choosable, Owner, Reader, ReaderDefault, SecretEntered, SecretFrom, SecretRead, SettingChange,
-    SettingDefault, SettingMove, SettingRead, SettingsReport, Unstopped,
+    SettingDefault, SettingMove, SettingRead, SettingsReport,
 };
-use lemonfiber_core::plugin::Proving;
 
 use super::Lines;
 
@@ -191,50 +190,12 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
             "The value is kept, and what reads it was not restarted: {why}"
         ));
     }
-    lines.extend(owed(
+    lines.extend(super::first::claims(&entered.claimed));
+    lines.extend(super::first::owed(
         &entered.proved,
         (&entered.stopped, &entered.unstopped),
         entered.unasked.as_deref(),
     ));
-    lines
-}
-
-/// What asking the proofs owed each service an act started came to: each proof, each
-/// service stopped again because one did not hold, each that could not be, with why, and
-/// why none could be asked where they could not.
-fn owed(
-    proved: &[Proving],
-    (stopped, unstopped): (&[String], &[Unstopped]),
-    unasked: Option<&str>,
-) -> Lines {
-    let mut lines = Lines::default();
-    if let Some(why) = unasked {
-        lines.spaced(format!(
-            "What the proofs owed what it started came to is not settled: {why}"
-        ));
-    }
-    for one in proved {
-        lines.put(format!(
-            "  proved       {} — {}",
-            one.proof,
-            one.came_to
-                .as_ref()
-                .map_or_else(|| "not asked".to_owned(), super::plugin::machine::came_to)
-        ));
-    }
-    if !stopped.is_empty() {
-        lines.spaced(format!(
-            "Stopped again, because a proof owed did not hold, its proofs still owed: {}",
-            stopped.join(", ")
-        ));
-    }
-    for one in unstopped {
-        lines.spaced(format!(
-            "{} is still running: a proof owed it did not hold, and it could not be stopped \
-             again: {}",
-            one.service, one.because
-        ));
-    }
     lines
 }
 
@@ -332,7 +293,8 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
             "The change is made, and what reads it was not restarted: {why}"
         ));
     }
-    lines.extend(owed(
+    lines.extend(super::first::claims(&change.claimed));
+    lines.extend(super::first::owed(
         &change.proved,
         (&change.stopped, &change.unstopped),
         change.unasked.as_deref(),

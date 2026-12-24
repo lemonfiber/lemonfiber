@@ -48,10 +48,12 @@ pub const WAITING: &str = "lemonfiber.waiting";
 
 /// Every refusal a start or a restart answers with for a service held back under
 /// [`WAITING`] that it names: until a proof owed it holds, or until the operator gives what
-/// it needs to start.
-pub const REFUSALS: [crate::error::Code; 2] = [
+/// it needs to start; and the refusal of the act that gives it that, where its first start
+/// could not claim it.
+pub const REFUSALS: [crate::error::Code; 3] = [
     crate::error::codes::stack::SERVICE_OWED,
     crate::error::codes::stack::SERVICE_WAITING,
+    crate::error::codes::life::UNCLAIMED_STOPPED,
 ];
 
 /// The profile a part a choice of filler replaced is written under, its configuration and

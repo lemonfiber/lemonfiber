@@ -17,10 +17,11 @@ use crate::wiring::Filler;
 /// The engine's id for the container of each service of the project, as it stood before a
 /// start ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Containers(BTreeMap<String, String>);
+pub struct Containers(BTreeMap<String, (String, bool)>);
 
 impl Containers {
-    /// Each service's container as the engine holds it now: none where it cannot say.
+    /// Each service's container as the engine holds it now, and whether it runs: none where
+    /// it cannot say.
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self(
             ctx.seams
@@ -29,16 +30,26 @@ impl Containers {
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .map(|container| (container.service, container.id))
+                .map(|container| {
+                    let running = container.lifecycle == Lifecycle::Running;
+                    (container.service, (container.id, running))
+                })
                 .collect(),
         )
+    }
+
+    /// Whether `service`'s container was running when these were read.
+    pub(crate) fn ran(&self, service: &str) -> bool {
+        self.0.get(service).is_some_and(|(_, running)| *running)
     }
 
     /// Each service whose container `now` holds is another than the one held here.
     fn recreated(&self, now: &Self) -> BTreeSet<String> {
         now.0
             .iter()
-            .filter(|(service, id)| self.0.get(*service).is_some_and(|before| before != *id))
+            .filter(|(service, (id, _))| {
+                self.0.get(*service).is_some_and(|(before, _)| before != id)
+            })
             .map(|(service, _)| service.clone())
             .collect()
     }

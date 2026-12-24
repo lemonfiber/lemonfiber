@@ -214,4 +214,20 @@ codes! {
             again.",
         household: fault,
     }
+    /// Raised when the first start of a service the stack held back could not claim the part
+    /// in front of it, and stopped it again.
+    UNCLAIMED_STOPPED = "LIFE-18" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service the stack held back was started for the first time, and lemonfiber \
+            could not claim it as soon as it answered: nobody held it still, the claim failed, or \
+            the adapter in front of it did not answer. A part nobody holds answers whoever on the \
+            network registers first, so it was stopped again with each service started with it, \
+            and every value the operator gave was kept. The message names the service, its \
+            adapter and why.",
+        remedy: "Put right what the message names, then start a form that holds it again: that \
+            start claims it again.",
+        household: fault,
+    }
 }

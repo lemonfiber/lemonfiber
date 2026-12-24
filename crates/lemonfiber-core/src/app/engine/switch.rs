@@ -193,9 +193,11 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
         rendering: beside.rendering,
         unrendered: crate::app::project::unrendered(&project),
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     };
 
     if ctx.dry_run {
+        report.first = super::first::rehearsed(ctx, &report.plan.services).await;
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &report.plan.services)?;

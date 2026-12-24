@@ -108,7 +108,10 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         unstopped: Vec::new(),
         unasked: None,
         waiting,
+        claimed: Vec::new(),
     };
+    let rehearsed = crate::app::engine::first::rehearsed(ctx, &change.starts).await;
+    (change.claimed, change.proved) = (rehearsed.claimed, rehearsed.proved);
     let Some(answered) = asked.agreement else {
         return Ok(SettingsReport {
             guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
@@ -200,15 +203,22 @@ async fn written(
         let _ = Box::pin(crate::seed::run::seed(ctx, false)).await;
     }
     change.applied = true;
+    let before = crate::app::engine::Containers::read(ctx).await;
     change.unrestarted = restarting::restarted(
         ctx,
         &[change.restarts.clone(), change.starts.clone()].concat(),
     )
     .await;
-    let owing = crate::app::plugins::owing::asked(ctx, &change.starts).await;
-    (change.proved, change.stopped, change.unstopped) =
-        (owing.proved, owing.stopped, owing.unstopped);
-    change.unasked = owing.unasked;
+    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
+    crate::app::engine::first::refused(&first)?;
+    (
+        change.claimed,
+        change.proved,
+        change.stopped,
+        change.unstopped,
+    ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+    change.unasked = first.unasked;
     Ok(())
 }
 

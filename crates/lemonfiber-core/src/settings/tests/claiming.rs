@@ -1,0 +1,266 @@
+//! The first start of a service held back for its key, by the act that enters the key:
+//! the part in front of it claimed as soon as it answers, stopped again and the act refused
+//! where it cannot be, and claimed again by the next start of a form holding it.
+
+use std::sync::Arc;
+
+use lemonfiber_fixtures::http::{Answer, Fake};
+
+use super::changing::{holding, Machine};
+use super::owing::SECRET;
+use crate::app::Entered;
+use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::error::Problem;
+use crate::model::SettingsReport;
+use crate::seed::State;
+use crate::stack::compose::Action;
+
+/// The adapter in front of the held-back service, declared `with` it.
+const ADAPTER: &str = "answering-adapter";
+
+/// Where the adapter answers `claim`.
+const CLAIM: &str = "/lemonfiber/owner.claim/v1/claim";
+
+/// Where the adapter answers `owner`.
+const OWNER: &str = "/lemonfiber/owner.claim/v1/owner";
+
+/// The value lemonfiber minted for the account the adapter claims the part with.
+fn minted() -> String {
+    ["minted", "for", "the", "claim"].join("-")
+}
+
+const PLUGIN: &str = r#"
+schema_version = 1
+
+[plugin]
+id          = "answering"
+name        = "Answering"
+version     = "1.0.0"
+description = "Answers once it holds its key"
+without_it  = "Nothing answers"
+upstream    = "https://example.invalid"
+license     = "MIT"
+forms       = ["library"]
+
+[[service]]
+id          = "answering"
+name        = "Answering"
+image       = "example.invalid/answering"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+port        = 18080
+bind        = "lan"
+criticality = "important"
+config_path = "/config"
+
+[service.env]
+PRIVATE_KEY = { secret = "private-key" }
+
+[[service]]
+id          = "answering-adapter"
+name        = "Answering adapter"
+image       = "example.invalid/answering-adapter"
+digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+tag         = "1.0.0"
+criticality = "optional"
+listens     = 8080
+speaks      = ["owner.claim@1"]
+fronts      = "answering"
+with        = "answering"
+upstream    = { password = { secret = "admin-password" } }
+
+[[secret]]
+id            = "private-key"
+of            = "answering"
+why           = "Opens what it answers"
+recorded_with = "minted"
+
+[[secret]]
+id     = "admin-password"
+of     = "answering"
+minted = "password"
+why    = "The password of the account the adapter claims it for"
+"#;
+
+/// A machine with the answering plugin installed, its service held back for its key, the
+/// adapter in front of it reachable with its key and answering over `http`, and the
+/// password it claims with minted.
+fn claiming(name: &str, http: Arc<Fake>) -> Machine {
+    let engine = crate::test_support::contracted_engine(&["answering", ADAPTER]);
+    let mut machine = holding(&format!("claiming-{name}"), engine, PLUGIN);
+    let project = machine
+        .document
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let key = crate::plugin::key_file(&project, ADAPTER);
+    assert!(std::fs::create_dir_all(key.parent().unwrap_or(&key)).is_ok());
+    assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
+    let value = minted();
+    let name = crate::settings::named("answering", "admin-password");
+    let at = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
+    assert!(crate::settings::kept(
+        &at,
+        &[crate::settings::Keeping {
+            name: &name,
+            value: &value,
+            from: crate::settings::Source::Minted,
+            at: 1,
+        }],
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+        &|_| Ok(()),
+    )
+    .is_ok());
+    machine.ctx = machine.ctx.clone().with_http(http);
+    machine
+}
+
+/// The adapter answering `claim`, and then `owner`, with who holds the part, each in turn.
+fn answering(claimed: &[&str], owner: &[&str]) -> Arc<Fake> {
+    let said = |owners: &[&str]| -> Vec<Answer> {
+        owners
+            .iter()
+            .map(|one| Answer::reply(200, format!("\"{one}\"")))
+            .collect()
+    };
+    Fake::by_path_in_turn(vec![(CLAIM, said(claimed)), (OWNER, said(owner))])
+}
+
+/// What entering the key on `machine` answers.
+async fn entered(machine: &Machine) -> Result<SettingsReport, Box<Problem>> {
+    super::super::entering::entered(&machine.ctx, SECRET, &Entered::new("a-key".to_owned())).await
+}
+
+/// Each claim entering the key on `machine` reported, as its state.
+async fn claimed(machine: &Machine) -> Option<Vec<State>> {
+    entered(machine)
+        .await
+        .ok()
+        .and_then(|report| report.entered)
+        .map(|one| one.claimed.into_iter().map(|wiring| wiring.state).collect())
+}
+
+/// Every request the adapter was asked at `path`.
+fn asked_at(http: &Fake, path: &str) -> usize {
+    http.requests()
+        .iter()
+        .filter(|one| one.url.ends_with(path))
+        .count()
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_act_that_first_starts_a_held_back_part_claims_it_as_soon_as_it_answers() {
+    let http = answering(&["ours"], &["ours"]);
+    let machine = claiming("claimed", http.clone());
+
+    assert_eq!(claimed(&machine).await, Some(vec![State::Wired]));
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert!(!machine.runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_somebody_else_holds_is_reported_refused_and_left_running() {
+    let http = answering(&["theirs"], &["theirs"]);
+    let machine = claiming("theirs", http);
+
+    let states = claimed(&machine).await.unwrap_or_default();
+    assert_eq!(states.len(), 1, "{states:?}");
+    assert!(
+        matches!(states.first(), Some(State::Refused { .. })),
+        "{states:?}"
+    );
+    assert!(!machine.runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_still_open_after_its_claim_is_stopped_again_and_the_act_refused_keeping_the_key() {
+    let http = answering(&["open"], &["open"]);
+    let machine = claiming("open", http);
+
+    let refused = entered(&machine).await.err();
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    let detail = refused
+        .as_ref()
+        .and_then(|problem| problem.detail.clone())
+        .unwrap_or_default();
+    assert!(
+        detail.contains("answering, claimed through answering-adapter"),
+        "{detail}"
+    );
+    assert!(machine.runner.ran("stop"));
+    assert!(crate::settings::Stores::of(&machine.ctx)
+        .secrets
+        .value(SECRET)
+        .is_some());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_does_not_answer_is_stopped_again_and_the_act_refused() {
+    let machine = claiming("silent", Fake::by_path(Vec::new()));
+
+    let refused = entered(&machine).await.err();
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    assert!(machine.runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_stopped_unclaimed_is_claimed_again_by_the_next_start_of_its_form() {
+    let http = answering(&["open", "ours"], &["open", "ours"]);
+    let machine = claiming("again", http.clone());
+    assert!(entered(&machine).await.is_err());
+
+    let up = crate::app::engine::lifecycle(&machine.ctx, &[], &Action::Up).await;
+
+    let first = up.map(|report| report.first).unwrap_or_default();
+    assert!(first.unclaimed.is_empty(), "{first:?}");
+    assert_eq!(
+        first
+            .claimed
+            .iter()
+            .map(|wiring| &wiring.state)
+            .collect::<Vec<_>>(),
+        vec![&State::Wired]
+    );
+    assert_eq!(asked_at(&http, CLAIM), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_names_the_claim_it_would_ask_and_asks_none() {
+    let http = answering(&["ours"], &["ours"]);
+    let mut machine = claiming("rehearsed", http.clone());
+    machine.ctx = machine.ctx.clone().rehearsing();
+
+    let states = claimed(&machine).await.unwrap_or_default();
+    assert!(
+        matches!(states.as_slice(), [State::WouldWire { .. }]),
+        "{states:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(!machine.runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_of_the_minted_password_reaches_the_report_or_the_journal() {
+    for (name, claimed) in [("kept-ours", "ours"), ("kept-open", "open")] {
+        let machine = claiming(name, answering(&[claimed], &[claimed]));
+
+        let said = match entered(&machine).await {
+            Ok(report) => serde_json::to_string(&report).unwrap_or_default(),
+            Err(problem) => serde_json::to_string(&problem).unwrap_or_default(),
+        };
+        let journal = crate::app::targets::layout(&machine.ctx)
+            .map(|paths| std::fs::read_to_string(paths.journal()).unwrap_or_default())
+            .unwrap_or_default();
+
+        assert!(!said.is_empty(), "{name}");
+        assert!(!journal.is_empty(), "{name}");
+        assert!(!said.contains(&minted()), "{name}");
+        assert!(!journal.contains(&minted()), "{name}");
+    }
+}

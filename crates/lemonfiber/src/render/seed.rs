@@ -17,7 +17,7 @@ use super::Lines;
 /// Split out of the pass above because that one outgrew the length rule, and this
 /// is the seam it was already written along: everything here is about one wiring,
 /// and everything left there is about the pass as a whole.
-fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
+pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
     let mut lines = Lines::default();
     let connection = &wiring.connection;
     match &wiring.state {

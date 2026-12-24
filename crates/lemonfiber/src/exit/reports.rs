@@ -160,8 +160,18 @@ pub(super) fn adopting(report: &AdoptReport) -> ExitCode {
 ///
 /// This is what `pull` has always done — it returns a failure code on a non-zero exit
 /// — and the two are the same command in every way that matters to a script.
+///
+/// A start that left a part it first started unclaimed stopped that part again and left
+/// the rest running, and exits as the refusal of the act that would have started it; one
+/// that could not stop again a part it was to stop fails.
 pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
-    if report.rehearsed || report.status == Some(0) {
+    if !report.first.unclaimed.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
+                .exit(),
+        );
+    }
+    if report.rehearsed || (report.status == Some(0) && report.first.unstopped.is_empty()) {
         return ExitCode::SUCCESS;
     }
     ExitCode::from(FAILURE)

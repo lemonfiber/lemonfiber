@@ -21,6 +21,7 @@ mod diagnosis;
 mod egressed;
 mod fenced;
 mod fetching;
+pub(crate) mod first;
 mod gate;
 mod grounded;
 pub(crate) mod halted;
@@ -282,6 +283,7 @@ async fn readied(
             Vec::new()
         },
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     };
     Ok(Readied {
         manifest,
@@ -376,6 +378,9 @@ async fn worked(
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
+        if starts(action) {
+            report.first = first::rehearsed(ctx, &report.plan.services).await;
+        }
         return Ok(report);
     }
 

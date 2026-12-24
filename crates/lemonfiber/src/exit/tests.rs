@@ -150,6 +150,29 @@ fn a_start_that_compose_did_not_carry_out_is_not_a_success() {
 }
 
 #[test]
+fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_fails() {
+    let mut unclaimed = lifecycle(Some(0));
+    unclaimed.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: "trackarr-adapter".to_owned(),
+        why: "nobody holds it".to_owned(),
+    }];
+    assert_eq!(
+        shown(settled(&Outcome::from(unclaimed))),
+        shown(std::process::ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
+                .exit()
+        ))
+    );
+    let mut unstopped = lifecycle(Some(0));
+    unstopped.first.unstopped = vec![lemonfiber_core::model::Unstopped {
+        service: "trackarr".to_owned(),
+        because: "the engine is gone".to_owned(),
+    }];
+    assert_ne!(shown(settled(&Outcome::from(unstopped))), success());
+}
+
+#[test]
 fn an_apply_that_stopped_part_way_is_something_to_act_on_rather_than_a_success() {
     // Read back out of the progress file, `Applying` can only mean a previous run
     // died mid-write: what is written is written and what is not is not, and a

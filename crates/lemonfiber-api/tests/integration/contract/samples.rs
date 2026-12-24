@@ -107,6 +107,7 @@ fn running() -> Vec<Outcome> {
             unrendered: Vec::new(),
             guards: Vec::new(),
             forwarded: None,
+            first: lemonfiber_core::model::FirstStart::default(),
         }),
         Outcome::Config(the_configuration()),
         Outcome::Status(StatusReport {

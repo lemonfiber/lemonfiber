@@ -1,0 +1,92 @@
+//! Claiming the parts in front of the services a first start started, as a seed claims
+//! them.
+
+use super::{asked, claimables, connection, one, Claimable, NOBODY};
+use crate::app::Ctx;
+use crate::seed::{State, Wiring};
+
+/// One claim a first start asked, or on a rehearsal would ask.
+#[derive(Debug)]
+pub(crate) struct Asked {
+    /// The service claimed.
+    pub(crate) part: String,
+    /// The service speaking `owner.claim` for it.
+    pub(crate) adapter: String,
+    /// How the part stands, as a seed reports it.
+    pub(crate) wiring: Wiring,
+}
+
+impl Asked {
+    /// Why nobody it trusts holds the part, where a start may not leave it running: open
+    /// still, a claim that failed, or an adapter that did not answer. Nothing where it is
+    /// lemonfiber's, where somebody else holds it, or where a rehearsal only said so.
+    pub(crate) fn unheld(&self) -> Option<String> {
+        match &self.wiring.state {
+            State::Wired
+            | State::AlreadyWired
+            | State::Refused { .. }
+            | State::WouldWire { .. } => None,
+            State::Failed { detail } => Some(detail.clone()),
+            State::Skipped { reason } | State::Unmatched { reason } => Some(reason.clone()),
+            _ => Some(super::opened(&self.part)),
+        }
+    }
+}
+
+/// Each part claimed over `owner.claim` in front of one of `started`, or that is one of
+/// them, claimed as a seed claims it, the baseline recording each lemonfiber holds; on a
+/// rehearsal, each named as one it would claim, and none asked.
+pub(crate) async fn claimed_at_start(ctx: &Ctx, started: &[String]) -> Vec<Asked> {
+    let Some((_, installed, fillers)) = crate::seed::run::managed(ctx) else {
+        return Vec::new();
+    };
+    let fronting = |claimable: &Claimable<'_>| {
+        started
+            .iter()
+            .any(|one| *one == claimable.part.id || *one == claimable.speaker.id)
+    };
+    let found: Vec<Claimable<'_>> = claimables(&fillers).filter(fronting).collect();
+    let mut claimed = Vec::new();
+    if ctx.dry_run {
+        for claimable in found {
+            let state = State::WouldWire {
+                yours: Some(NOBODY.to_owned()),
+                ours: None,
+            };
+            claimed.push(said(
+                claimable,
+                Wiring::settled(connection(&claimable.part.name), state),
+            ));
+        }
+        return claimed;
+    }
+    let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
+    let at = ctx.stamp();
+    for claimable in found {
+        let speaker = asked(ctx, claimable.speaker).await;
+        let wiring = one(
+            ctx,
+            (&fillers, &installed),
+            (claimable, speaker),
+            (&mut baseline, at),
+        )
+        .await;
+        claimed.push(said(claimable, wiring));
+    }
+    if !lost {
+        crate::seed::run::save_baseline(ctx, &baseline);
+    }
+    claimed
+}
+
+/// `wiring`, the claim of `claimable`.
+fn said(claimable: Claimable<'_>, wiring: Wiring) -> Asked {
+    Asked {
+        part: claimable.part.id.clone(),
+        adapter: claimable.speaker.id.clone(),
+        wiring,
+    }
+}
+
+#[cfg(test)]
+mod tests;

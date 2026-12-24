@@ -106,19 +106,30 @@ pub(super) async fn entered(
         stopped: Vec::new(),
         unstopped: Vec::new(),
         unasked: None,
+        claimed: Vec::new(),
     };
-    if !ctx.dry_run {
+    if ctx.dry_run {
+        let rehearsed = crate::app::engine::first::rehearsed(ctx, &entering.starts).await;
+        (entering.claimed, entering.proved) = (rehearsed.claimed, rehearsed.proved);
+    } else {
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
+        let before = crate::app::engine::Containers::read(ctx).await;
         entering.unrestarted = restarting::restarted(
             ctx,
             &[entering.restarts.clone(), entering.starts.clone()].concat(),
         )
         .await;
-        let owing = crate::app::plugins::owing::asked(ctx, &entering.starts).await;
-        (entering.proved, entering.stopped, entering.unstopped) =
-            (owing.proved, owing.stopped, owing.unstopped);
-        entering.unasked = owing.unasked;
+        let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
+        let first = crate::app::engine::first::started(ctx, &before, &addressed).await;
+        crate::app::engine::first::refused(&first)?;
+        (
+            entering.claimed,
+            entering.proved,
+            entering.stopped,
+            entering.unstopped,
+        ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+        entering.unasked = first.unasked;
     }
     Ok(SettingsReport {
         entered: Some(entering),
