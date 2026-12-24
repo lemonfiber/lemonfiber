@@ -62,13 +62,20 @@ impl Restarts for Restarted<'_> {
     }
 
     async fn stopped_again(&self, why: &str) -> Option<Failure> {
-        let upstream = self.restarting.upstream();
-        if !self.stops {
-            return None;
-        }
-        Some(Failure::Refused {
-            service: upstream.to_owned(),
-            detail: crate::app::engine::first::stopped_open(self.ctx, upstream, why).await,
-        })
+        stopped_again(self, why).await
     }
+}
+
+/// `restarted`'s upstream stopped again with each service started with it, and refused as
+/// `why` says, where it stops a part lemonfiber does not then hold itself; nothing where
+/// what started it stops it.
+async fn stopped_again(restarted: &Restarted<'_>, why: &str) -> Option<Failure> {
+    if !restarted.stops {
+        return None;
+    }
+    let upstream = restarted.restarting.upstream();
+    Some(Failure::Refused {
+        service: upstream.to_owned(),
+        detail: crate::app::engine::first::stopped_open(restarted.ctx, upstream, why).await,
+    })
 }
