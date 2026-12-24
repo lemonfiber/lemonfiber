@@ -50,20 +50,19 @@ impl Containers {
 
     /// Whether `service`'s container was running when these were read.
     pub(crate) fn ran(&self, service: &str) -> bool {
-        self.0
-            .get(service)
-            .is_some_and(|(_, lifecycle)| *lifecycle == Lifecycle::Running)
+        matches!(self.0.get(service), Some((_, Lifecycle::Running)))
     }
 
     /// Whether `service`'s container was one the engine may still bring up or answer from:
     /// running, paused, or restarting.
     pub(crate) fn live(&self, service: &str) -> bool {
-        self.0.get(service).is_some_and(|(_, lifecycle)| {
-            matches!(
-                lifecycle,
+        matches!(
+            self.0.get(service),
+            Some((
+                _,
                 Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
-            )
-        })
+            ))
+        )
     }
 
     /// The engine's id for the container of each of `services` it may still bring up.

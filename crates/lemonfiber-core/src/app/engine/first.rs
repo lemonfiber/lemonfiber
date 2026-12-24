@@ -80,16 +80,15 @@ pub(crate) async fn restarted(
 }
 
 /// What a start of `services` would ask, said and asked of nothing, whatever `ctx` is:
-/// each claim in front of each of them that is not running and is held back or owed a
-/// proof, and each proof owed; why it cannot say, where what is held back cannot be read.
+/// each claim in front of each of them that is held back or owed a proof, and each proof
+/// owed; why it cannot say, where what is held back cannot be read.
 pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
     let ctx = &ctx.clone().rehearsing();
-    let now = Containers::listed(ctx).await.unwrap_or_default();
     match firsts(ctx) {
         Ok(firsts) => {
             let started: Vec<String> = firsts
                 .into_iter()
-                .filter(|service| services.contains(service) && !now.ran(service))
+                .filter(|service| services.contains(service))
                 .collect();
             ran(ctx, &started).await
         }
@@ -230,16 +229,21 @@ async fn halted_alone(ctx: &Ctx, parts: &[String]) -> Result<(), String> {
     }
     command.push("stop".to_owned());
     command.extend(ids);
-    let answered = match ctx.seams.runner.run(&command).await {
+    let answered = stopping(ctx, &command).await;
+    super::halted::after(ctx, &Action::Stop(parts.to_vec()), parts).await;
+    answered
+}
+
+/// Nothing where `command` ran and stopped what it names, or why not.
+async fn stopping(ctx: &Ctx, command: &[String]) -> Result<(), String> {
+    match ctx.seams.runner.run(command).await {
         Ok(output) if output.succeeded() => Ok(()),
         Ok(refused) => Err(format!(
             "the container engine would not stop it: {}",
             refused.stderr.trim()
         )),
         Err(why) => Err(why.to_string()),
-    };
-    super::halted::after(ctx, &Action::Stop(parts.to_vec()), parts).await;
-    answered
+    }
 }
 
 /// Nothing where `first` left no part it could not claim.
@@ -340,14 +344,9 @@ async fn stopped(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
     let invocation = super::invocation(ctx, &[], &action)
         .await
         .map_err(|problem| problem.summary)?;
-    let said = match ctx.seams.runner.run(&invocation.command).await {
-        Ok(output) if output.succeeded() => Ok(invocation.addressed.clone()),
-        Ok(refused) => Err(format!(
-            "the container engine would not stop it: {}",
-            refused.stderr.trim()
-        )),
-        Err(why) => Err(why.to_string()),
-    };
+    let said = stopping(ctx, &invocation.command)
+        .await
+        .map(|()| invocation.addressed.clone());
     super::halted::after(ctx, &action, &invocation.addressed).await;
     said
 }

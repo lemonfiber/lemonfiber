@@ -74,12 +74,23 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_named_still_running() {
 /// A context whose record of what is installed cannot be read, beside `env`, the engine
 /// running trackarr, its runner recording every command and answering each with `status`.
 fn unreadable_answering(env: &std::path::Path, status: i32) -> (Ctx, Arc<Recording>) {
+    unreadable_with(
+        env,
+        Ok(Output {
+            status: Some(status),
+            stdout: String::new(),
+            stderr: "it would not".to_owned(),
+        }),
+    )
+}
+
+/// As [`unreadable_answering`], its runner answering every command with `answer`.
+fn unreadable_with(
+    env: &std::path::Path,
+    answer: Result<Output, crate::ports::process::Failure>,
+) -> (Ctx, Arc<Recording>) {
     assert!(std::fs::create_dir_all(env.with_file_name(crate::config::paths::PLUGINS)).is_ok());
-    let runner = Arc::new(Recording::answering(Ok(Output {
-        status: Some(status),
-        stdout: String::new(),
-        stderr: "it would not".to_owned(),
-    })));
+    let runner = Arc::new(Recording::answering(answer));
     let ctx = crate::test_support::a_context()
         .runner(runner.clone())
         .engine(Arc::new(Reporting::holding(
@@ -255,4 +266,81 @@ fn a_start_that_ended_before_it_settled_says_what_it_left_running_and_left_unask
                 .to_owned()
         )
     );
+}
+
+#[tokio::test]
+async fn a_start_over_a_stack_that_cannot_be_read_takes_what_it_started_as_unclaimed() {
+    let env = crate::test_support::env_without_password("first-unread-stack");
+    let (mut ctx, runner) = unreadable(&env);
+    ctx.stack = crate::test_support::nowhere();
+
+    let first = started(&ctx, &Containers::default(), &["trackarr".to_owned()]).await;
+
+    assert!(
+        first.unclaimed.iter().all(|one| one
+            .why
+            .starts_with("whether it is held back could not be read: the stack could not be read")),
+        "{first:?}"
+    );
+    assert_eq!(first.unclaimed.len(), 1);
+    assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
+}
+
+#[tokio::test]
+async fn a_part_with_no_container_the_engine_may_bring_up_is_stopped_by_nothing() {
+    let env = crate::test_support::env_without_password("first-halted-nothing");
+    let (ctx, runner) = unreadable(&env);
+
+    assert_eq!(halted_alone(&ctx, &["gone".to_owned()]).await, Ok(()));
+    assert!(runner.seen().is_empty(), "{:?}", runner.seen());
+}
+
+#[tokio::test]
+async fn a_part_stopped_by_its_container_is_stopped_on_the_engine_named() {
+    let env = crate::test_support::env_without_password("first-halted-there");
+    let (mut ctx, runner) = unreadable(&env);
+    ctx.settings.docker = crate::ports::docker::Target::at(
+        "tcp://nas.local:2376",
+        crate::ports::docker::Origin::Variable,
+    );
+
+    assert_eq!(halted_alone(&ctx, &["trackarr".to_owned()]).await, Ok(()));
+    let seen = runner.seen();
+    let stopped = seen.first().cloned().unwrap_or_default();
+    assert_eq!(
+        stopped.get(1).map(String::as_str),
+        Some("--host"),
+        "{seen:?}"
+    );
+    assert_eq!(
+        stopped.last().map(String::as_str),
+        Some("id-trackarr"),
+        "{seen:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_part_on_an_engine_that_cannot_say_what_runs_or_cannot_be_run_is_not_stopped() {
+    let env = crate::test_support::env_without_password("first-halted-unlisted");
+    let (mut ctx, _) = unreadable(&env);
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["trackarr"], Lifecycle::Running, Health::None)
+            .refusing(&[lemonfiber_fixtures::support::Question::List]),
+    );
+    let unlisted = halted_alone(&ctx, &["trackarr".to_owned()]).await;
+    assert!(
+        unlisted
+            .as_ref()
+            .is_err_and(|why| why.starts_with("the container engine could not be asked what runs")),
+        "{unlisted:?}"
+    );
+
+    let env = crate::test_support::env_without_password("first-halted-unrun");
+    let (ctx, _) = unreadable_with(
+        &env,
+        Err(crate::ports::process::Failure::NotFound {
+            program: "docker".to_owned(),
+        }),
+    );
+    assert!(halted_alone(&ctx, &["trackarr".to_owned()]).await.is_err());
 }

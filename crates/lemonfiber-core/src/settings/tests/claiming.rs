@@ -222,7 +222,12 @@ async fn a_part_stopped_unclaimed_is_claimed_again_by_the_next_start_of_its_form
     let machine = claiming("again", http.clone());
     assert!(entered(&machine).await.is_err());
 
-    let up = crate::app::engine::lifecycle(&machine.ctx, &[], &Action::Up).await;
+    let up = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
 
     let first = up.map(|report| report.first).unwrap_or_default();
     assert!(first.unclaimed.is_empty(), "{first:?}");
@@ -278,7 +283,7 @@ fn waiting_for_a_region() -> String {
     PLUGIN
         .replace(
             r#"PRIVATE_KEY = { secret = "private-key" }"#,
-            r#"REGION      = { setting = "answering:region", recorded_with = "eu", description = "Where it answers from." }"#,
+            r#"REGION      = { setting = "answering:region", default = "nowhere", recorded_with = "eu" }"#,
         )
         .replace(
             "[[secret]]\nid            = \"private-key\"\nof            = \"answering\"\nwhy           = \"Opens what it answers\"\nrecorded_with = \"minted\"\n\n",
@@ -339,7 +344,12 @@ async fn a_start_that_fails_still_stops_again_each_part_it_could_not_claim() {
     );
     machine.ctx.seams.runner = runner.clone();
 
-    let up = crate::app::engine::lifecycle(&machine.ctx, &[], &Action::Up).await;
+    let up = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
 
     let first = up.map(|report| report.first).unwrap_or_default();
     assert_eq!(
