@@ -28,6 +28,7 @@ mod restarted;
 mod seeding;
 mod switching;
 mod unheld;
+#[cfg(unix)]
 mod unreadable;
 mod unrelated;
 mod waiting;

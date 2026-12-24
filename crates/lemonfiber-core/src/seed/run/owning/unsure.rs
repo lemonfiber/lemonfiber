@@ -48,3 +48,6 @@ pub(super) fn unlapsed(
     );
     wiring
 }
+
+#[cfg(test)]
+mod tests;

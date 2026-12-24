@@ -7,7 +7,7 @@ use super::{carried, halted_alone, ran, refused, started};
 use crate::app::Ctx;
 use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
 use crate::error::{Problem, Remedy};
-use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
 
@@ -48,6 +48,30 @@ fn a_part_left_unclaimed_refuses_naming_it_its_adapter_and_why() {
     assert_eq!(
         problem.and_then(|one| one.detail),
         Some("trackarr, claimed through trackarr-adapter: nobody holds it".to_owned())
+    );
+}
+
+#[test]
+fn a_refusal_names_beside_what_it_could_not_claim_each_part_it_could_not_check() {
+    let first = FirstStart {
+        unchecked: vec![Unchecked {
+            service: "plex".to_owned(),
+            adapter: "plex-adapter".to_owned(),
+            why: "it did not answer".to_owned(),
+        }],
+        ..unclaimed("trackarr", "trackarr-adapter", "nobody holds it")
+    };
+
+    let problem = refused(&first).err();
+
+    assert_eq!(
+        problem.and_then(|one| one.detail),
+        Some(
+            "trackarr, claimed through trackarr-adapter: nobody holds it; who holds plex, \
+             asked through plex-adapter, could not be checked, so it was left running: it did \
+             not answer"
+                .to_owned()
+        )
     );
 }
 
