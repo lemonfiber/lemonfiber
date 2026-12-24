@@ -31,7 +31,7 @@ use crate::wiring::{Filler, Fillers};
 use coded::Coded;
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
-pub(crate) use starting::claimed_at_start;
+pub(crate) use starting::{claimed_at_start, open_among};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";

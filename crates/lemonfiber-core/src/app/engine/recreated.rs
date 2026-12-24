@@ -56,6 +56,12 @@ impl Containers {
         Ok(Self(held, false))
     }
 
+    /// Whether a container of `service` was running when these were read.
+    pub(crate) fn ran(&self, service: &str) -> bool {
+        self.of(service)
+            .any(|(_, lifecycle)| matches!(lifecycle, Lifecycle::Running))
+    }
+
     /// Whether a container of `service` was one the engine may still bring up or answer
     /// from: running, paused, or restarting.
     pub(crate) fn live(&self, service: &str) -> bool {
