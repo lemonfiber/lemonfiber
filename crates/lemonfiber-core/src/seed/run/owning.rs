@@ -229,7 +229,7 @@ async fn one(
     };
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
         baseline.record(id, FIELD, OURS, at);
-    } else if coded.is_some() && recorded && certain {
+    } else if recorded && certain {
         baseline.record(id, FIELD, NOT_OURS, at);
     }
     (wiring, certain)

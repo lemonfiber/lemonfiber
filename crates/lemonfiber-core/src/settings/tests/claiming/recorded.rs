@@ -205,3 +205,65 @@ async fn a_part_whose_stop_fails_is_named_still_running_with_what_started_with_i
         Some(crate::error::codes::life::UNCLAIMED_RUNNING)
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_part_found_not_lemonfibers_loses_its_record_and_is_then_stopped_when_unanswered() {
+    let http = said(vec![holding("open")], vec![holding("open"), Answer::Silent]);
+    let machine = machine("revoked", http.clone(), true);
+
+    let first = brought_up(&machine).await;
+
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert_ne!(recorded_as(&machine).as_deref(), Some("ours"));
+    let stops = |seen: &[Vec<String>]| {
+        seen.iter()
+            .filter(|argv| argv.iter().any(|word| word == "stop"))
+            .count()
+    };
+    let stopped_first = stops(&machine.runner.seen());
+    assert!(stopped_first >= 1);
+
+    let next = brought_up(&machine).await;
+
+    assert!(
+        next.unclaimed.iter().any(|one| one.service == "answering"),
+        "{next:?}"
+    );
+    assert!(next.unchecked.is_empty(), "{next:?}");
+    assert!(stops(&machine.runner.seen()) > stopped_first);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_lemonfiber_holds_by_its_record_whose_wait_runs_out_is_asked_who_holds_it() {
+    for (name, owner, stops) in [
+        ("unready-open", holding("open"), true),
+        ("unready-silent", Answer::Silent, false),
+    ] {
+        let http = said(vec![holding("open")], vec![owner]);
+        let engine = lemonfiber_fixtures::support::Reporting::holding(
+            &["answering"],
+            lemonfiber_ports::docker::Lifecycle::Running,
+            lemonfiber_ports::docker::Health::Starting,
+        )
+        .alongside(crate::test_support::contracted_engine(&[super::ADAPTER]));
+        let machine = super::claiming_over(name, http.clone(), super::PLUGIN, engine);
+        let mut baseline = crate::baseline::Baseline::new();
+        baseline.record("answering", FIELD, "ours", machine.ctx.stamp());
+        crate::seed::run::save_baseline(&machine.ctx, &baseline);
+
+        let first = brought_up(&machine).await;
+
+        assert_eq!(
+            first.unclaimed.iter().any(|one| one.service == "answering"),
+            stops,
+            "{name}: {first:?}"
+        );
+        assert_eq!(first.unchecked.is_empty(), stops, "{name}: {first:?}");
+        assert_eq!(asked_at(&http, CLAIM), usize::from(stops), "{name}");
+        let seen = machine.runner.seen();
+        assert_eq!(stopped_the_part(&seen), stops, "{name}: {seen:?}");
+    }
+}

@@ -102,9 +102,10 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
 /// before any proof is asked of what fronts it, claimed as a seed claims it, the baseline
 /// recording each lemonfiber holds; on a rehearsal, each named as one it would claim, and
 /// none asked, those the baseline records as lemonfiber's said held already. Where
-/// `unready` says why they did not come up, none is asked, and each is skipped for that
-/// reason. Each the baseline records as lemonfiber's whose adapter does not say for certain
-/// who holds it is said unconfirmed.
+/// `unready` says why they did not come up, each is skipped for that reason but one the
+/// baseline records as lemonfiber's whose adapter, asked once, says for certain who holds
+/// it, which is claimed as any other. Each the baseline records as lemonfiber's whose
+/// adapter does not say for certain who holds it is said unconfirmed.
 ///
 /// # Errors
 ///
@@ -142,22 +143,23 @@ pub(crate) async fn claimed_at_start(
         return Ok(claimed);
     }
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
-    if let Some(why) = unready {
-        return Ok(found
-            .into_iter()
-            .map(|claimable| {
-                let state = State::Skipped {
-                    reason: why.to_owned(),
-                };
-                let wiring = Wiring::settled(connection(&claimable.part.name), state);
-                said(claimable, wiring, ours(&baseline, &claimable.part.id))
-            })
-            .collect());
-    }
     let at = ctx.stamp();
     for claimable in found {
         let recorded = ours(&baseline, &claimable.part.id);
-        let speaker = asked(ctx, claimable.speaker).await;
+        let speaker = if unready.is_none() || recorded {
+            asked(ctx, claimable.speaker).await
+        } else {
+            None
+        };
+        let answered = unready.is_some() && answers(speaker.as_ref()).await;
+        if let Some(why) = unready.filter(|_| !answered) {
+            let state = State::Skipped {
+                reason: why.to_owned(),
+            };
+            let wiring = Wiring::settled(connection(&claimable.part.name), state);
+            claimed.push(said(claimable, wiring, recorded));
+            continue;
+        }
         let (wiring, certain) = one(
             ctx,
             (&fillers, &installed),
@@ -172,6 +174,18 @@ pub(crate) async fn claimed_at_start(
         crate::seed::run::save_baseline(ctx, &baseline);
     }
     Ok(claimed)
+}
+
+/// Whether `speaker`, asked once, says for certain who holds the part it stands in front of.
+async fn answers(speaker: Option<&super::claim::Adapter>) -> bool {
+    use crate::ports::service::Ownership as _;
+    match speaker {
+        Some(speaker) => matches!(
+            speaker.owner().await,
+            Ok(Owner::Open | Owner::Ours | Owner::Theirs)
+        ),
+        None => false,
+    }
 }
 
 /// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it
