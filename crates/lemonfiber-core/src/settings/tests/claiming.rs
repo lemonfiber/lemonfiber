@@ -22,11 +22,13 @@ mod drifted;
 mod fronting;
 mod owed;
 mod ready;
+mod recorded;
 mod resetting;
 mod restarted;
 mod seeding;
 mod switching;
 mod unheld;
+mod unreadable;
 mod unrelated;
 mod waiting;
 
@@ -221,7 +223,7 @@ fn asked_at(http: &Fake, path: &str) -> usize {
 
 #[tokio::test(start_paused = true)]
 async fn the_act_that_first_starts_a_held_back_part_claims_it_as_soon_as_it_answers() {
-    let http = answering(&["ours"], &["ours"]);
+    let http = answering(&["ours"], &["open", "ours"]);
     let machine = claiming("claimed", http.clone());
 
     assert_eq!(claimed(&machine).await, Some(vec![State::Wired]));
@@ -243,13 +245,19 @@ async fn a_part_somebody_else_holds_is_reported_refused_and_left_running() {
     assert!(!machine.runner.ran("stop"));
 }
 
-/// The adapter saying its upstream answers, refusing the claim, and then answering
-/// `owner` with who holds the part.
+/// The adapter saying its upstream answers and that nobody holds the part, refusing the
+/// claim, and then answering `owner` with who holds the part.
 fn refusing_then(owner: &str) -> Arc<Fake> {
     Fake::by_path_in_turn(vec![
         (READY, vec![Answer::reply(200, "true")]),
         (CLAIM, vec![Answer::reply(403, "no")]),
-        (OWNER, vec![Answer::reply(200, format!("\"{owner}\""))]),
+        (
+            OWNER,
+            vec![
+                Answer::reply(200, "\"open\""),
+                Answer::reply(200, format!("\"{owner}\"")),
+            ],
+        ),
     ])
 }
 
@@ -331,7 +339,7 @@ async fn a_part_whose_adapter_does_not_answer_is_stopped_again_and_the_act_refus
 
 #[tokio::test(start_paused = true)]
 async fn a_part_stopped_unclaimed_is_claimed_again_by_the_next_start_of_its_form() {
-    let http = answering(&["open", "ours"], &["open", "ours"]);
+    let http = answering(&["open", "ours"], &["open"]);
     let machine = claiming("again", http.clone());
     assert!(entered(&machine).await.is_err());
 
@@ -373,7 +381,7 @@ async fn a_rehearsal_names_the_claim_it_would_ask_and_asks_none() {
 #[tokio::test(start_paused = true)]
 async fn nothing_of_the_minted_password_reaches_the_report_or_the_journal() {
     for (name, claimed) in [("kept-ours", "ours"), ("kept-open", "open")] {
-        let machine = claiming(name, answering(&[claimed], &[claimed]));
+        let machine = claiming(name, answering(&[claimed], &["open", claimed]));
 
         let said = match entered(&machine).await {
             Ok(report) => serde_json::to_string(&report).unwrap_or_default(),
@@ -402,6 +410,7 @@ async fn an_adapter_that_echoes_the_minted_password_in_its_refusal_has_it_withhe
             CLAIM,
             vec![Answer::served(500, "application/problem+json", echoed)],
         ),
+        (OWNER, vec![Answer::reply(200, "\"open\"")]),
     ]);
     let machine = claiming("echoing", http.clone());
 
@@ -701,7 +710,7 @@ async fn a_rehearsed_restart_of_a_part_already_claimed_names_no_claim_and_asks_n
 
 #[tokio::test(start_paused = true)]
 async fn a_first_start_over_a_lost_baseline_claims_the_part_and_leaves_the_record_as_it_was() {
-    let http = answering(&["ours"], &["ours"]);
+    let http = answering(&["ours"], &["open", "ours"]);
     let machine = claiming("lost-baseline", http.clone());
     let baseline = machine.env.with_file_name(crate::config::paths::BASELINE);
     assert!(std::fs::write(&baseline, "not a baseline").is_ok());

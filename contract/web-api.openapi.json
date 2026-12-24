@@ -10211,6 +10211,13 @@
               "null"
             ]
           },
+          "unchecked": {
+            "description": "Each part lemonfiber's record says it holds whose holder it could not check, left\nrunning.",
+            "items": {
+              "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
           "unclaimed": {
             "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
             "items": {
@@ -23860,6 +23867,13 @@
               "null"
             ]
           },
+          "unchecked": {
+            "description": "Each part lemonfiber's record says it holds whose holder it could not check, left\nrunning.",
+            "items": {
+              "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
           "unclaimed": {
             "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
             "items": {
@@ -26435,6 +26449,29 @@
           "channel",
           "member",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "Unchecked": {
+        "description": "A part lemonfiber's record says it holds that a start could not check, left running:\nits adapter could not be asked, did not answer, or did not say for certain who holds it\nwithin the start's patience.",
+        "properties": {
+          "adapter": {
+            "description": "The service speaking `owner.claim` in front of it, which was asked who holds it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service left running.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why who holds it could not be checked.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "adapter",
+          "why"
         ],
         "type": "object"
       },

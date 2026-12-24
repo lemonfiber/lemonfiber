@@ -182,6 +182,18 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
 }
 
 #[test]
+fn a_start_that_left_running_a_part_it_could_not_check_still_exits_as_it_ran() {
+    let mut unchecked = lifecycle(Some(0));
+    unchecked.first.unchecked = vec![lemonfiber_core::model::Unchecked {
+        service: "plex".to_owned(),
+        adapter: "plex-adapter".to_owned(),
+        why: "its adapter did not answer".to_owned(),
+    }];
+
+    assert_eq!(shown(settled(&Outcome::from(unchecked))), success());
+}
+
+#[test]
 fn an_apply_that_stopped_part_way_is_something_to_act_on_rather_than_a_success() {
     // Read back out of the progress file, `Applying` can only mean a previous run
     // died mid-write: what is written is written and what is not is not, and a

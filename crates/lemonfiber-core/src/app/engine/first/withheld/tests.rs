@@ -1,5 +1,5 @@
 use super::{first_start, held as held_by, longest_first, text, wiring};
-use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::plugin::{FailingAsDeclared, Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
 
@@ -221,6 +221,11 @@ fn written_into(long: &str) -> FirstStart {
             service: "answering".to_owned(),
             adapter: Some("answering-adapter".to_owned()),
             why: format!("refused {long}"),
+        }],
+        unchecked: vec![Unchecked {
+            service: "answering".to_owned(),
+            adapter: "answering-adapter".to_owned(),
+            why: format!("it said {long}"),
         }],
         proved: vec![
             proving(Verdict::Failed {

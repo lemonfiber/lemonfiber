@@ -168,6 +168,12 @@
       ],
       "required": false
     },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
     "unclaimed": {
       "type": [
         "array[ref:Unclaimed]"

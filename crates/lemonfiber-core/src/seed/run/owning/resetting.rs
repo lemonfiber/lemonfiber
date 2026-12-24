@@ -1,8 +1,10 @@
-//! Claiming back, as a reset does, every part lemonfiber claimed that is open again.
+//! Claiming back, as a reset does, every part lemonfiber claimed that is open again. A
+//! part lemonfiber's record holds whose holder cannot be checked is said so, left as it
+//! is, and keeps its record; one found lemonfiber's again is recorded so.
 
 use super::{
-    answered, claimed, claimed_with, closed, closed_unclaimed, connection, held, not_known, opted,
-    parts, unasked, Coded, Left, Reaching, Restarted, FIELD, NOBODY, NOT_OURS, OURS,
+    answered, claimed, claimed_with, closed, closed_unclaimed, connection, not_known, opted, ours,
+    parts, unasked, unchecked, Coded, Left, Reaching, Restarted, FIELD, NOBODY, NOT_OURS, OURS,
 };
 use crate::app::Ctx;
 use crate::baseline::Baseline;
@@ -31,9 +33,15 @@ pub(in crate::seed::run) async fn put_back(
         if baseline.expected(id, FIELD).is_none() {
             continue;
         }
+        let held = ours(baseline, id);
         let Some(asked) = asked else {
+            let wiring = Wiring::settled(connection(name), unasked(name));
+            if held {
+                wirings.push(unchecked(name, wiring));
+                continue;
+            }
             let why = Some(not_known(name));
-            let state = closed_unclaimed((ctx, &left), (id, confirm), why, unasked(name)).await;
+            let state = closed_unclaimed((ctx, &left), (id, confirm), why, wiring.state).await;
             records.record(id, FIELD, NOT_OURS, at);
             wirings.push(Wiring::settled(connection(name), state));
             continue;
@@ -48,8 +56,11 @@ pub(in crate::seed::run) async fn put_back(
             part: &asked,
             restarts: &restarted,
         };
-        let state = match held(&asked).await {
-            Ok(Owner::Ours) => continue,
+        let state = match super::held(&asked).await {
+            Ok(Owner::Ours) => {
+                records.record(id, FIELD, OURS, at);
+                continue;
+            }
             Ok(Owner::Open) if confirm => {
                 if let Some(coded) = Coded::of(installed, claimable.speaker) {
                     let wiring = claimed_with(ctx, claimable, reaching, &coded).await;
@@ -63,6 +74,12 @@ pub(in crate::seed::run) async fn put_back(
                 yours: Some(NOBODY.to_owned()),
                 ours: None,
             },
+            Ok(Owner::Theirs) => answered(claimable, Ok(Owner::Theirs)),
+            other if held => {
+                let wiring = Wiring::settled(connection(name), answered(claimable, other));
+                wirings.push(unchecked(name, wiring));
+                continue;
+            }
             other => answered(claimable, closed(reaching, other).await),
         };
         kept(records, (id, at), &state);

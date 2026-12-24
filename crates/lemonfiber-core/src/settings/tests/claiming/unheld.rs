@@ -44,7 +44,7 @@ async fn started(
 
 #[tokio::test(start_paused = true)]
 async fn a_part_the_record_does_not_hold_found_open_is_claimed_by_a_start_of_it() {
-    let http = answering(&["ours"], &["open", "ours"]);
+    let http = answering(&["ours"], &["open", "open", "ours"]);
 
     let (started, seen) = started("unheld-claimed", http.clone()).await;
 

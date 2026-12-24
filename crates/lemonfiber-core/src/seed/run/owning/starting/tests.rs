@@ -7,6 +7,7 @@ fn asked(state: State) -> Asked {
         part: "trackarr".to_owned(),
         adapter: "trackarr-adapter".to_owned(),
         wiring: Wiring::settled("trackarr claimed".to_owned(), state),
+        unconfirmed: false,
     }
 }
 
@@ -59,5 +60,28 @@ fn a_part_nobody_trusted_holds_is_said_with_why() {
             Some(why),
             "{state:?}"
         );
+        assert_eq!(asked(state.clone()).unchecked(), None, "{state:?}");
     }
+}
+
+#[test]
+fn a_part_lemonfiber_holds_by_its_record_that_could_not_be_checked_is_said_unchecked() {
+    let failed = State::Failed {
+        detail: "its adapter did not answer".to_owned(),
+    };
+    let unconfirmed = Asked {
+        unconfirmed: true,
+        ..asked(failed)
+    };
+
+    assert_eq!(unconfirmed.unheld(), None);
+    assert_eq!(
+        unconfirmed.unchecked().as_deref(),
+        Some("its adapter did not answer")
+    );
+    let held = Asked {
+        unconfirmed: true,
+        ..asked(State::AlreadyWired)
+    };
+    assert_eq!(held.unchecked(), None);
 }

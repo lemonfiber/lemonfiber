@@ -6,7 +6,7 @@
 //! stored: one an adapter writes encoded, as base64, URL-encoded or JSON-escaped, is left.
 
 use crate::app::Ctx;
-use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::plugin::{Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
 
@@ -75,8 +75,8 @@ pub(crate) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
 }
 
 /// `first` with each of `held` withheld from every word an adapter, an upstream or the
-/// engine may have written into it: each claim, why each part was not claimed or not
-/// stopped, what each proof came to, and why the proofs were not asked.
+/// engine may have written into it: each claim, why each part was not claimed, not
+/// checked or not stopped, what each proof came to, and why the proofs were not asked.
 pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstStart {
     let said = |words: &str| text(held, words);
     FirstStart {
@@ -89,6 +89,14 @@ pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstSt
             .unclaimed
             .into_iter()
             .map(|one| Unclaimed {
+                why: said(&one.why),
+                ..one
+            })
+            .collect(),
+        unchecked: first
+            .unchecked
+            .into_iter()
+            .map(|one| Unchecked {
                 why: said(&one.why),
                 ..one
             })

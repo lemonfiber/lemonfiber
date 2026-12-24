@@ -32,7 +32,7 @@ fn unclaimed(state: SeedState) -> Wiring {
 /// A failed claim, as a stop of the part says it.
 fn failed() -> SeedState {
     SeedState::Failed {
-        detail: "neither lemonfiber nor somebody else holds answering".to_owned(),
+        detail: "nothing says lemonfiber or somebody else holds answering".to_owned(),
     }
 }
 

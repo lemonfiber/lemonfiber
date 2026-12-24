@@ -15,9 +15,14 @@ use crate::ports::service::Failure;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
-/// doing, as it stood before a start ran; and whether the engine could not say.
+/// doing, as it stood before a start ran; whether the engine could not say; and each
+/// service the command running the start installed before it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Containers(BTreeMap<String, Vec<(String, Lifecycle)>>, bool);
+pub struct Containers(
+    BTreeMap<String, Vec<(String, Lifecycle)>>,
+    bool,
+    BTreeSet<String>,
+);
 
 impl Containers {
     /// Each service's container as the engine holds it now, and what it is doing: none, and
@@ -25,12 +30,23 @@ impl Containers {
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx)
             .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true))
+            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new()))
     }
 
     /// Whether the engine could not say what it held when these were read.
     pub(crate) const fn unread(&self) -> bool {
         self.1
+    }
+
+    /// These containers, `installed` named as installed by the command running the start.
+    pub(crate) fn installing(mut self, installed: &[String]) -> Self {
+        self.2.extend(installed.iter().cloned());
+        self
+    }
+
+    /// Whether the command running the start installed `service` before it.
+    pub(crate) fn installed(&self, service: &str) -> bool {
+        self.2.contains(service)
     }
 
     /// Each service's container as the engine holds it now, and what it is doing.
@@ -53,7 +69,7 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false))
+        Ok(Self(held, false, BTreeSet::new()))
     }
 
     /// Whether a container of `service` was running when these were read.

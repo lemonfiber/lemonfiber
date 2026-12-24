@@ -18,7 +18,13 @@ async fn a_first_start_asks_the_claim_only_once_the_adapter_says_its_upstream_an
             ],
         ),
         (CLAIM, vec![Answer::reply(200, "\"ours\"")]),
-        (OWNER, vec![Answer::reply(200, "\"ours\"")]),
+        (
+            OWNER,
+            vec![
+                Answer::reply(200, "\"open\""),
+                Answer::reply(200, "\"ours\""),
+            ],
+        ),
     ]);
     let machine = claiming("slow-boot", http.clone());
 

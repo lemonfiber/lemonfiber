@@ -4,23 +4,24 @@
 use super::Reaching;
 use crate::ports::service::{Claim, Failure, Owner, Ownership};
 
-/// Who holds `part` once it has settled: `first`, or where that says it is settling,
-/// who holds it after asking again within a restart's patience, through the moments its
-/// upstream does not answer while it starts again.
+/// Whether `owner` says nothing yet of who holds a part: it is settling, or its upstream
+/// did not answer.
+fn unsettled(owner: &Result<Owner, Failure>) -> bool {
+    matches!(
+        owner,
+        Ok(Owner::Settling) | Err(Failure::Unavailable { .. })
+    )
+}
+
+/// Who holds `part` once it has settled: `first`, or where that says it is settling or
+/// its upstream did not answer, who holds it after asking again within a restart's
+/// patience, through the moments its upstream does not answer while it starts again.
 async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<Owner, Failure> {
-    if !matches!(first, Ok(Owner::Settling)) {
+    if !unsettled(&first) {
         return first;
     }
     crate::patience::RESTART
-        .until(
-            || part.owner(),
-            |owner| {
-                !matches!(
-                    owner,
-                    Ok(Owner::Settling) | Err(Failure::Unavailable { .. })
-                )
-            },
-        )
+        .until(|| part.owner(), |owner| !unsettled(owner))
         .await
 }
 

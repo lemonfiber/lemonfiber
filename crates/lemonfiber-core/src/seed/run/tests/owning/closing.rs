@@ -101,7 +101,7 @@ fn the_state(wirings: &[crate::seed::Wiring]) -> Option<&crate::seed::State> {
 /// else holds it, as `why` says.
 fn stopped_saying(state: Option<&crate::seed::State>, why: &str) -> bool {
     matches!(state, Some(crate::seed::State::Failed { detail })
-        if detail.contains("neither lemonfiber nor somebody else holds") && detail.contains(why))
+        if detail.contains("nothing says lemonfiber or somebody else holds") && detail.contains(why))
 }
 
 /// Whether any of `seen` stops the part.
@@ -120,7 +120,7 @@ async fn a_claim_held_at_once_that_settles_open_stops_the_part_again() {
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
             crate::seed::State::Failed { detail }
-                if detail.contains("neither lemonfiber nor somebody else holds"))),
+                if detail.contains("nothing says lemonfiber or somebody else holds"))),
         "{wirings:?}"
     );
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -138,7 +138,7 @@ async fn a_claim_taken_on_restart_that_leaves_the_part_open_stops_it_again() {
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state,
             crate::seed::State::Failed { detail }
-                if detail.contains("neither lemonfiber nor somebody else holds"))),
+                if detail.contains("nothing says lemonfiber or somebody else holds"))),
         "{wirings:?}"
     );
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -290,12 +290,36 @@ async fn a_part_recorded_claimed_and_found_open_is_said_drifted_and_stopped_agai
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
+/// Whether `state` says who holds the part could not be checked, and that it is left as
+/// lemonfiber's record says.
+fn unchecked(state: Option<&crate::seed::State>) -> bool {
+    matches!(state, Some(crate::seed::State::Failed { detail })
+        if detail.contains("could not be checked")
+            && !detail.contains("so lemonfiber stops it again"))
+}
+
 #[tokio::test(start_paused = true)]
-async fn a_part_recorded_claimed_whose_adapter_cannot_say_who_holds_it_is_stopped_again() {
+async fn a_part_recorded_claimed_whose_adapter_cannot_say_who_holds_it_is_left_as_it_is() {
+    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+    let mut baseline = recorded();
+
+    let (wirings, seen) = seeded_over("owning-closing-recorded-unsure", http, &mut baseline).await;
+
+    assert!(unchecked(the_state(&wirings)), "{wirings:?}");
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+    assert_eq!(kept_as(&baseline), Some("ours"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_not_recorded_claimed_whose_adapter_cannot_say_who_holds_it_is_stopped_again() {
     let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
 
-    let (wirings, seen) =
-        seeded_over("owning-closing-recorded-unsure", http, &mut recorded()).await;
+    let (wirings, seen) = seeded_over(
+        "owning-closing-unrecorded-unsure",
+        http,
+        &mut Baseline::new(),
+    )
+    .await;
 
     assert!(stopped_saying(the_state(&wirings), ""), "{wirings:?}");
     assert!(stopped_the_part(&seen), "{seen:?}");
@@ -335,53 +359,113 @@ async fn put_back_into(
     confirm: bool,
     records: &mut Baseline,
 ) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
+    put_back_from(project, ctx, (confirm, &recorded()), records).await
+}
+
+/// As [`put_back_into`], the part recorded as `baseline` records it.
+async fn put_back_from(
+    project: &std::path::Path,
+    ctx: &Ctx,
+    (confirm, baseline): (bool, &Baseline),
+    records: &mut Baseline,
+) -> (Vec<crate::seed::Wiring>, Vec<crate::model::Unstopped>) {
     super::super::super::owning::put_back(
         ctx,
         (&beside(project, &first_party(PLUGIN)), &[claimer()]),
-        (&recorded(), records, ctx.stamp()),
+        (baseline, records, ctx.stamp()),
         confirm,
     )
     .await
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_reset_whose_adapter_cannot_be_asked_says_so_and_stops_the_part_only_once_confirmed() {
-    let http = Fake::by_path(vec![(OWNER, holding("ours"))]);
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-unasked");
-    let runner = done();
-    let ctx = keyed_ctx(&project, http, runner.clone(), false);
-
-    let previewed = put_back_over(&project, &ctx, false).await;
-
-    assert!(
-        matches!(the_state(&previewed), Some(crate::seed::State::Failed { detail })
-            if !detail.contains("neither lemonfiber nor somebody else holds")),
-        "{previewed:?}"
+/// The part recorded as claimed and then found not to be lemonfiber's.
+fn not_ours() -> Baseline {
+    let mut baseline = Baseline::new();
+    baseline.record(
+        SERVICE,
+        super::super::super::owning::FIELD,
+        "not-ours",
+        Instant::from_seconds(1_792_886_400),
     );
-    assert!(!stopped_the_part(&runner.seen()));
-
-    let reset = put_back_over(&project, &ctx, true).await;
-
-    assert!(
-        stopped_saying(the_state(&reset), "who holds it is not known"),
-        "{reset:?}"
-    );
-    let seen = runner.seen();
-    assert!(stopped_the_part(&seen), "{seen:?}");
+    baseline
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_reset_whose_adapter_cannot_say_who_holds_the_part_stops_it_again() {
-    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-unsure");
+async fn a_reset_whose_adapter_cannot_be_asked_leaves_a_part_it_holds_and_stops_one_it_does_not() {
+    for (name, baseline, stops) in [
+        ("owning-closing-reset-unasked-ours", recorded(), false),
+        ("owning-closing-reset-unasked-not-ours", not_ours(), true),
+    ] {
+        let http = Fake::by_path(vec![(OWNER, holding("ours"))]);
+        let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+        let runner = done();
+        let ctx = keyed_ctx(&project, http, runner.clone(), false);
+        let mut records = baseline.clone();
+
+        let (previewed, _) = put_back_from(&project, &ctx, (false, &baseline), &mut records).await;
+
+        assert!(
+            matches!(the_state(&previewed), Some(crate::seed::State::Failed { detail })
+                if !detail.contains("nothing says lemonfiber or somebody else holds")),
+            "{name}: {previewed:?}"
+        );
+        assert!(!stopped_the_part(&runner.seen()), "{name}");
+
+        let (reset, _) = put_back_from(&project, &ctx, (true, &baseline), &mut records).await;
+
+        let seen = runner.seen();
+        assert_eq!(stopped_the_part(&seen), stops, "{name}: {seen:?}");
+        if stops {
+            assert!(
+                stopped_saying(the_state(&reset), "who holds it is not known"),
+                "{name}: {reset:?}"
+            );
+        } else {
+            assert!(unchecked(the_state(&reset)), "{name}: {reset:?}");
+            assert_eq!(kept_as(&records), Some("ours"), "{name}");
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_whose_adapter_cannot_say_who_holds_the_part_leaves_it_where_lemonfiber_holds_it() {
+    for (name, baseline, stops) in [
+        ("owning-closing-reset-unsure", recorded(), false),
+        ("owning-closing-reset-unsure-not-ours", not_ours(), true),
+    ] {
+        let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+        let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+        let runner = done();
+        let ctx = closing_ctx(&project, http, runner.clone());
+        let mut records = baseline.clone();
+
+        let (reset, _) = put_back_from(&project, &ctx, (true, &baseline), &mut records).await;
+
+        let seen = runner.seen();
+        assert_eq!(stopped_the_part(&seen), stops, "{name}: {seen:?}");
+        if stops {
+            assert!(stopped_saying(the_state(&reset), ""), "{name}: {reset:?}");
+            assert_eq!(kept_as(&records), Some("not-ours"), "{name}");
+        } else {
+            assert!(unchecked(the_state(&reset)), "{name}: {reset:?}");
+            assert_eq!(kept_as(&records), Some("ours"), "{name}");
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_that_finds_a_part_lemonfiber_holds_again_records_it_so() {
+    let http = Fake::by_path(vec![(OWNER, holding("ours"))]);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-closing-reset-ours-again");
     let runner = done();
     let ctx = closing_ctx(&project, http, runner.clone());
+    let mut records = not_ours();
 
-    let reset = put_back_over(&project, &ctx, true).await;
+    let (reset, _) = put_back_from(&project, &ctx, (true, &not_ours()), &mut records).await;
 
-    assert!(stopped_saying(the_state(&reset), ""), "{reset:?}");
-    let seen = runner.seen();
-    assert!(stopped_the_part(&seen), "{seen:?}");
+    assert!(reset.is_empty(), "{reset:?}");
+    assert_eq!(kept_as(&records), Some("ours"));
+    assert!(!stopped_the_part(&runner.seen()));
 }
 
 /// What the record keeps of the part in `baseline`.

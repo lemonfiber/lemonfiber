@@ -1,23 +1,27 @@
-//! The first start of a service the stack held back until the operator gave what it waits
-//! for, or of one owed a proof: whatever starts it, it is claimed as soon as it answers,
-//! stopped again where it cannot be, and asked the proofs it owes.
+//! What a start does with each service it reaches that the stack held back until the
+//! operator gave what it waits for, that is owed a proof, or that is a part claimed over
+//! `owner.claim`: whatever starts it, a part nobody holds is claimed as soon as it answers
+//! and stopped again where it cannot be, and the proofs owed what is left are asked.
 //!
 //! A part held back is not running when install's first run claims, so the start that
 //! first runs it is the first that can. A part nobody claimed answers whoever on the
-//! network registers first, so no start leaves one running.
+//! network registers first, so no start leaves one running. A part lemonfiber's record
+//! says it holds whose holder the start cannot check is left running, and said so.
 
 use std::collections::BTreeSet;
 
 use super::recreated::Containers;
 use crate::app::Ctx;
-use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
-use crate::error::{Problem, Remedy};
-use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::error::Problem;
+use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::stack::compose::Action;
 use lemonfiber_manifest::Manifest;
 
 mod ready;
+mod refusing;
 pub(crate) mod withheld;
+
+pub(crate) use refusing::{carried, refusal, refused};
 
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where its container runs, is paused or is restarting now and the start reached it: the
@@ -95,14 +99,16 @@ async fn judged(
 }
 
 /// Each of `firsts` a start that `addressed` some services reached, `before` holding what
-/// the engine held before it: each it addressed, and each with no container before it;
+/// the engine held before it, none the command running the start installed before it:
+/// each it addressed, and each with no container before it;
 /// none that was running; and, where the engine could not say what it held or one was
 /// paused or restarting, each but those whose adapter answers that lemonfiber or somebody
 /// else holds its part, the claim then judging each as it judges every other. Each of
-/// `claimable` the start reached is judged as those last are, whatever started it and
-/// whatever the record says of it: each part claimed over `owner.claim`, or, where what is
-/// claimed could not be read, each service the start addressed that was not running
-/// before it. Beside them,
+/// `claimable` the start reached is judged whatever the record says of it: as those last
+/// are where it was there before the start or what was there could not be read, and once
+/// it answered its health where the start brought it up. `claimable` is each part claimed
+/// over `owner.claim`, or, where what is claimed could not be read, each service the start
+/// addressed that was not running before it. Beside them,
 /// each of those judged so left unclaimed, where what is installed could not be read to
 /// ask.
 async fn reached(
@@ -111,15 +117,21 @@ async fn reached(
     addressed: &[String],
     (firsts, claimable): (Vec<String>, Vec<String>),
 ) -> (Vec<String>, Vec<Unclaimed>) {
-    let reaching = |one: &String| addressed.contains(one) || before.unread() || !before.ran(one);
+    let reaching = |one: &String| {
+        !before.installed(one) && (addressed.contains(one) || before.unread() || !before.ran(one))
+    };
     let sure = |one: &String| addressed.contains(one) || !(before.unread() || before.live(one));
-    let (sure, mut unsure): (Vec<String>, Vec<String>) =
+    let (mut sure, mut unsure): (Vec<String>, Vec<String>) =
         firsts.into_iter().filter(reaching).partition(sure);
     let judged: Vec<String> = claimable
         .into_iter()
         .filter(|one| reaching(one) && !sure.contains(one) && !unsure.contains(one))
         .collect();
-    unsure.extend(judged);
+    let (there, brought): (Vec<String>, Vec<String>) = judged
+        .into_iter()
+        .partition(|one| before.unread() || before.live(one));
+    sure.extend(brought);
+    unsure.extend(there);
     match crate::seed::run::owning::held_among(ctx, &unsure).await {
         Ok(held) => (
             sure.into_iter()
@@ -186,11 +198,12 @@ fn firsts(ctx: &Ctx) -> Result<Firsts, String> {
 /// `owner.claim`, or why those could not be read.
 type Firsts = (Manifest, BTreeSet<String>, Result<BTreeSet<String>, String>);
 
-/// Each service `addressed` that `before` did not hold running.
+/// Each service `addressed` that `before` did not hold running, none the command running
+/// the start installed before it.
 fn unread(before: &Containers, addressed: &[String]) -> BTreeSet<String> {
     addressed
         .iter()
-        .filter(|service| !before.ran(service))
+        .filter(|service| !before.ran(service) && !before.installed(service))
         .cloned()
         .collect()
 }
@@ -264,6 +277,17 @@ async fn claimed(
                         })
                     })
                     .collect();
+                let (unchecked, asked): (Vec<_>, Vec<_>) =
+                    asked.into_iter().partition(|one| one.unchecked().is_some());
+                first
+                    .unchecked
+                    .extend(unchecked.into_iter().filter_map(|one| {
+                        one.unchecked().map(|why| Unchecked {
+                            service: one.part,
+                            adapter: one.adapter,
+                            why,
+                        })
+                    }));
                 first.claimed.extend(
                     asked
                         .into_iter()
@@ -293,13 +317,9 @@ async fn proved(ctx: &Ctx, first: &mut FirstStart, left: &[String]) {
     first.unasked = owing.unasked;
 }
 
-/// Why `first` refuses, in one sentence, where it left a part unclaimed; nothing otherwise.
-pub(crate) fn refusal(first: &FirstStart) -> Option<String> {
-    refused(first).err().map(|refused| refused.summary)
-}
-
 /// Each part `unclaimed` names stopped again with what started with it, and recorded in
-/// `first` as unclaimed, or as still running and why where the engine did not stop it:
+/// `first` as unclaimed, or, with each service declared `with` it, as still running and
+/// why where the engine did not stop it:
 /// every service the stop reached. Where the project cannot be written to stop them, as
 /// where what is installed cannot be read, each is stopped by its container alone.
 async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>) -> Vec<String> {
@@ -308,24 +328,37 @@ async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>
         let parts: Vec<String> = unclaimed.iter().map(|one| one.service.clone()).collect();
         match stopped(ctx, &parts).await {
             Ok(addressed) => reached = addressed,
-            Err(why) => match halted_alone(ctx, &parts).await {
-                Ok(alone) => reached = alone,
-                Err(also) => {
-                    first
-                        .unstopped
-                        .extend(parts.iter().map(|service| Unstopped {
-                            service: service.clone(),
-                            because: format!(
+            Err(why) => {
+                match halted_alone(ctx, &parts).await {
+                    Ok(alone) => reached = alone,
+                    Err(also) => {
+                        first
+                            .unstopped
+                            .extend(accompanying(ctx, &parts).into_iter().map(|service| {
+                                Unstopped {
+                                    service: service.clone(),
+                                    because: format!(
                                 "nothing it trusts holds it, and {why}; stopping its container \
                                  alone failed too: {also}"
                             ),
-                        }));
+                                }
+                            }));
+                    }
                 }
-            },
+            }
         }
     }
     first.unclaimed.extend(unclaimed);
     reached
+}
+
+/// `parts`, and each service of what is installed declared `with` one of them; `parts`
+/// alone where what is installed cannot be read.
+fn accompanying(ctx: &Ctx, parts: &[String]) -> Vec<String> {
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    super::accompanied::besides(parts, false, &installed, &|_| false)
 }
 
 /// `parts`, and each service of what is installed declared `with` one of them, stopped by
@@ -336,10 +369,7 @@ async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>
 ///
 /// Why not, where the engine cannot say what runs, or would not stop them.
 async fn halted_alone(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
-    let installed = crate::app::plugins::read(ctx)
-        .map(|register| register.installed().to_vec())
-        .unwrap_or_default();
-    let alone = super::accompanied::besides(parts, false, &installed, &|_| false);
+    let alone = accompanying(ctx, parts);
     let ids = Containers::listed(ctx).await?.live_ids(&alone);
     if ids.is_empty() {
         return Ok(alone);
@@ -365,96 +395,6 @@ async fn stopping(ctx: &Ctx, command: &[String]) -> Result<(), String> {
         )),
         Err(why) => Err(why.to_string()),
     }
-}
-
-/// Nothing where `first` left no part it could not claim.
-///
-/// # Errors
-///
-/// [`UNCLAIMED_STOPPED`], naming each part it could not claim, the adapter asked to claim
-/// it and why it could not; [`UNCLAIMED_RUNNING`] in its place where a stop of them failed
-/// too, naming as well each still running and why it could not be stopped.
-pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
-    if first.unclaimed.is_empty() {
-        return Ok(());
-    }
-    let running = |service: &str| first.unstopped.iter().any(|one| one.service == service);
-    let (left, halted): (Vec<&str>, Vec<&str>) = first
-        .unclaimed
-        .iter()
-        .map(|one| one.service.as_str())
-        .partition(|service| running(service));
-    let summary = [
-        (!halted.is_empty()).then(|| {
-            format!(
-                "{} could not be claimed when it first started, so it was stopped again",
-                halted.join(", ")
-            )
-        }),
-        (!left.is_empty()).then(|| {
-            format!(
-                "{} could not be claimed when it first started, and is still running",
-                left.join(", ")
-            )
-        }),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join("; ");
-    let problem = if first.unstopped.is_empty() {
-        Problem::new(
-            UNCLAIMED_STOPPED,
-            summary,
-            "A part nobody holds answers whoever on the network registers first, so lemonfiber \
-             stops it again. Every value given was kept.",
-            Remedy::new(
-                "Put right what stopped the claim, then start a form that holds it: that start \
-                 claims it again",
-            ),
-        )
-    } else {
-        Problem::new(
-            UNCLAIMED_RUNNING,
-            summary,
-            "A part nobody holds answers whoever on the network registers first, and stopping \
-             it again failed, so it is still running. Every value given was kept.",
-            Remedy::new(
-                "Stop what is still running yourself, put right what stopped the claim, then \
-                 start a form that holds it: that start claims it again",
-            ),
-        )
-    };
-    Err(Box::new(problem.with_detail(said(first).join("; "))))
-}
-
-/// Each part `first` could not claim, the adapter asked to claim it and why it could not;
-/// each service stopped again because a proof did not hold; each still running, with
-/// why; and why the proofs could not be asked, where they could not.
-fn said(first: &FirstStart) -> Vec<String> {
-    first
-        .unclaimed
-        .iter()
-        .map(|one| match &one.adapter {
-            Some(adapter) => format!("{}, claimed through {adapter}: {}", one.service, one.why),
-            None => format!("{}: {}", one.service, one.why),
-        })
-        .chain(first.stopped.iter().map(|service| {
-            format!("{service} was stopped again, since a proof owed it did not hold")
-        }))
-        .chain(first.unstopped.iter().map(|one| {
-            format!(
-                "{} is still running, though it was to be stopped again: {}",
-                one.service, one.because
-            )
-        }))
-        .chain(
-            first
-                .unasked
-                .iter()
-                .map(|why| format!("the proofs owed what it started were not asked: {why}")),
-        )
-        .collect()
 }
 
 /// What `ran`, the run of a start or a restart, came to; where it could not be run to the
@@ -484,35 +424,13 @@ pub(crate) async fn ran_or_judged(
     Err(carried(problem, &first))
 }
 
-/// `problem`, a start's that ended before it settled, saying too what its first start came
-/// to: each service stopped again, each still running and why the proofs were not asked,
-/// where there is any. Where that first start left a part unclaimed, its refusal instead,
-/// saying too how the start then ended.
-pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem> {
-    if let Err(refusal) = refused(first) {
-        let ended = std::iter::once(format!(
-            "the start then ended before it settled: {}",
-            problem.summary
-        ));
-        let detail: Vec<String> = refusal.detail.clone().into_iter().chain(ended).collect();
-        return Box::new((*refusal).with_detail(detail.join("; ")));
-    }
-    let mut detail: Vec<String> = problem.detail.clone().into_iter().collect();
-    let first = said(first);
-    if first.is_empty() {
-        return problem;
-    }
-    detail.extend(first);
-    Box::new((*problem).with_detail(detail.join("; ")))
-}
-
 /// Why `part`, held by neither lemonfiber nor somebody else, as `because` says, was stopped
 /// again with each service started with it, and that the stop failed where it did; and
 /// each service that stop left running, with why.
 pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (String, Vec<Unstopped>) {
     let held = withheld::held(ctx);
     let because = withheld::text(held.as_deref(), because);
-    let why = format!("neither lemonfiber nor somebody else holds {part}: {because}");
+    let why = format!("nothing says lemonfiber or somebody else holds {part}: {because}");
     let mut first = FirstStart::default();
     stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
     let left: Vec<Unstopped> = first

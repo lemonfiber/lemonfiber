@@ -72,7 +72,10 @@ async fn an_upstream_that_cannot_be_started_again_fails_the_claim_naming_it() {
 #[tokio::test]
 async fn a_seed_whose_claim_is_taken_on_restart_starts_the_part_again_through_the_stack() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-restarting");
-    let http = Fake::by_path(vec![(CLAIM, Answer::reply(205, ""))]);
+    let http = Fake::by_path(vec![
+        (OWNER, holding("open")),
+        (CLAIM, Answer::reply(205, "")),
+    ]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
 
     let wirings = super::super::super::owning::owned(

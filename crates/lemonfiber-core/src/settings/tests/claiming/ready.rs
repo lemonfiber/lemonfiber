@@ -49,7 +49,7 @@ fn stops(machine: &super::Machine) -> Vec<Vec<String>> {
 async fn a_part_ready_before_the_rest_of_its_start_is_claimed_without_waiting_for_the_rest() {
     let plugin = with_a_slow_neighbour();
     assert!(plugin.contains("id          = \"slow\""));
-    let http = answering(&["ours"], &["ours"]);
+    let http = answering(&["ours"], &["open", "ours"]);
     let engine = crate::test_support::contracted_engine(&["answering", super::ADAPTER]).alongside(
         Reporting::holding(&["slow"], Lifecycle::Running, Health::Starting),
     );

@@ -1,7 +1,8 @@
 //! What first starting a service the stack held back, or one owed a proof, came to:
-//! each claim, each part stopped again unclaimed, and each owed proof.
+//! each claim, each part stopped again unclaimed, each part whose holder could not be
+//! checked, and each owed proof.
 
-use lemonfiber_core::model::{FirstStart, Unclaimed, Unstopped};
+use lemonfiber_core::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use lemonfiber_core::plugin::Proving;
 use lemonfiber_core::seed::{State, Wiring};
 
@@ -11,9 +12,11 @@ use super::Lines;
 pub(super) fn first(first: &FirstStart) -> Lines {
     let mut lines = claims(&first.claimed);
     lines.extend(unclaimed(&first.unclaimed, &first.unstopped));
+    lines.extend(unchecked(&first.unchecked));
     let unproved: Vec<Unstopped> = first
         .unstopped
         .iter()
+        .filter(|one| beside(&first.unclaimed, &first.unstopped, one).is_none())
         .filter(|one| {
             !first
                 .unclaimed
@@ -72,8 +75,21 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
         } else {
             "was stopped again"
         };
+        let with: Vec<&str> = unstopped
+            .iter()
+            .filter(|other| beside(unclaimed, unstopped, other) == Some(one.service.as_str()))
+            .map(|other| other.service.as_str())
+            .collect();
         let unstoppable = left.map_or_else(String::new, |left| {
-            format!(" It could not be stopped again: {}.", left.because)
+            let also = if with.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    " {} started with it, and is still running too.",
+                    with.join(", ")
+                )
+            };
+            format!(" It could not be stopped again: {}.{also}", left.because)
         });
         lines.spaced(format!(
             "{} {what}, since nothing claimed it{through}: {}.{unstoppable} The next start of a \
@@ -95,6 +111,41 @@ pub(super) fn left_running(unstopped: &[Unstopped]) -> Lines {
             lemonfiber_error::codes::life::UNCLAIMED_RUNNING,
             one.service,
             one.because
+        ));
+    }
+    lines
+}
+
+/// The part `one`, still running, was started with, where it is no part `unclaimed` names
+/// and the stop that failed for such a part, as `unstopped` says, failed for it too.
+fn beside<'u>(
+    unclaimed: &'u [Unclaimed],
+    unstopped: &[Unstopped],
+    one: &Unstopped,
+) -> Option<&'u str> {
+    if unclaimed.iter().any(|part| part.service == one.service) {
+        return None;
+    }
+    unclaimed
+        .iter()
+        .find(|part| {
+            unstopped
+                .iter()
+                .any(|left| left.service == part.service && left.because == one.because)
+        })
+        .map(|part| part.service.as_str())
+}
+
+/// Each part lemonfiber's record says it holds whose holder a start could not check, left
+/// running.
+fn unchecked(unchecked: &[Unchecked]) -> Lines {
+    let mut lines = Lines::default();
+    for one in unchecked {
+        lines.spaced(format!(
+            "Warning: who holds {} could not be checked through {}, so it was left running, \
+             as lemonfiber's record says it holds it: {}. Run lemonfiber doctor once it \
+             answers.",
+            one.service, one.adapter, one.why
         ));
     }
     lines
