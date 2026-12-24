@@ -5,7 +5,7 @@ use lemonfiber_fixtures::support::{Recording, Reporting};
 use super::super::recreated::Containers;
 use super::{carried, halted_alone, ran, refused, started};
 use crate::app::Ctx;
-use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
 use crate::error::{Problem, Remedy};
 use crate::model::{FirstStart, Unclaimed, Unstopped};
 use crate::ports::docker::{Health, Lifecycle};
@@ -52,15 +52,24 @@ fn a_part_left_unclaimed_refuses_naming_it_its_adapter_and_why() {
 }
 
 #[test]
-fn a_part_left_unclaimed_that_could_not_be_stopped_is_named_still_running() {
+fn a_part_left_unclaimed_that_could_not_be_stopped_is_refused_as_still_running() {
     let mut first = unclaimed("trackarr", "trackarr-adapter", "nobody holds it");
     first.unstopped = vec![Unstopped {
         service: "trackarr".to_owned(),
         because: "the engine is gone".to_owned(),
     }];
 
-    let detail = refused(&first).err().and_then(|one| one.detail);
+    let problem = refused(&first).err();
 
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(UNCLAIMED_RUNNING)
+    );
+    assert_eq!(
+        problem.as_ref().map(|one| one.summary.as_str()),
+        Some("trackarr could not be claimed when it first started, and is still running")
+    );
+    let detail = problem.and_then(|one| one.detail);
     assert_eq!(
         detail,
         Some(
@@ -248,6 +257,13 @@ fn a_start_that_ended_before_it_settled_refuses_for_each_part_it_stopped_unclaim
         carried(fell_over(), &FirstStart::default()).detail,
         Some("it fell over".to_owned())
     );
+
+    let mut running = first;
+    running.unstopped = vec![Unstopped {
+        service: "trackarr".to_owned(),
+        because: "the engine is gone".to_owned(),
+    }];
+    assert_eq!(carried(fell_over(), &running).code, UNCLAIMED_RUNNING);
 }
 
 #[test]

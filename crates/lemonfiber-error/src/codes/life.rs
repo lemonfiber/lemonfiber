@@ -230,4 +230,18 @@ codes! {
             start claims it again.",
         household: fault,
     }
+    /// Raised when a part lemonfiber could not claim is still running because stopping it
+    /// again failed too.
+    UNCLAIMED_RUNNING = "LIFE-19" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "lemonfiber could not claim a part it started or claimed, and stopping it again \
+            failed too, so it is still running with nobody holding it. A part nobody holds \
+            answers whoever on the network registers first. The message names the service, its \
+            adapter, why it could not be claimed and why it could not be stopped.",
+        remedy: "Stop the service named yourself, put right what stopped the claim, then start a \
+            form that holds it again: that start claims it again.",
+        household: fault,
+    }
 }

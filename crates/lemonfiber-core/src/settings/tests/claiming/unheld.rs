@@ -1,5 +1,6 @@
-//! A part nothing holds back and nothing owes a proof, claimed over `owner.claim`, whose
-//! claim the record does not hold: judged by every start of it, claimed or stopped again.
+//! A part nothing holds back and nothing owes a proof, claimed over `owner.claim`: judged
+//! by every start of it by who holds it, whatever the record says, claimed or stopped
+//! again.
 
 use super::{
     answering, asked_at, claiming_from, left_the_part_unclaimed, stopped_the_part, CLAIM, OWNER,
@@ -85,5 +86,42 @@ async fn a_part_the_record_does_not_hold_that_somebody_holds_is_asked_nothing_mo
     );
     assert!(asked_at(&http, OWNER) >= 1);
     assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_the_record_says_is_lemonfibers_that_answers_open_is_claimed_by_a_start_of_it() {
+    let http = answering(&["ours"], &["open", "open", "ours"]);
+    let machine = claiming_from("unheld-recorded", http.clone(), &needing_nothing());
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(
+        "answering",
+        crate::seed::run::owning::FIELD,
+        "ours",
+        machine.ctx.stamp(),
+    );
+    crate::seed::run::save_baseline(&machine.ctx, &baseline);
+
+    let started = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Start(vec!["answering".to_owned()]),
+    )
+    .await;
+
+    let claimed: Vec<State> = started
+        .as_ref()
+        .map(|report| {
+            report
+                .first
+                .claimed
+                .iter()
+                .map(|one| one.state.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    assert_eq!(claimed, vec![State::Wired], "{started:?}");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    let seen = machine.runner.seen();
     assert!(!stopped_the_part(&seen), "{seen:?}");
 }
