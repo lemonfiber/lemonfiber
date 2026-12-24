@@ -39,17 +39,25 @@ pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
 /// Why `services` could not be brought up again on the project a change wrote, where
 /// they could not.
 pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> {
-    brought_up(ctx, services, &[])
-        .await
-        .err()
-        .map(|unrestarted| unrestarted.said())
+    let brought = brought_up(ctx, services, &[]).await;
+    brought.err().map(|unrestarted| withheld(ctx, &unrestarted))
 }
 
 /// [`restarted`], with what first starting each of `services` came to: each part claimed
 /// as soon as it is ready, before the rest is waited on, and none stopped again waited on.
 pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<String>, FirstStart) {
     let (brought, first) = brought(ctx, services, &[], true).await;
-    (brought.err().map(|unrestarted| unrestarted.said()), first)
+    (
+        brought.err().map(|unrestarted| withheld(ctx, &unrestarted)),
+        first,
+    )
+}
+
+/// What `unrestarted` says, with each value the secret store holds withheld from the
+/// words the services and the engine wrote into it.
+fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {
+    let held = crate::app::engine::first::withheld::held(ctx);
+    crate::app::engine::first::withheld::text(held.as_deref(), &unrestarted.said())
 }
 
 /// Why a restart did not bring its services up.

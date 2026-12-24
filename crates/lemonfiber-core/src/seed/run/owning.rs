@@ -7,9 +7,8 @@
 //! A part claimed against an account outside the house is claimed with a code that
 //! account issues instead, asked of the operator only when a claim finds the part open.
 //!
-//! **What lemonfiber claimed is the operator's to give up.** A part found open again,
-//! where lemonfiber recorded claiming it, is left open and said as drift, and a reset is
-//! what claims it back. A part somebody else holds is never taken from them.
+//! A part found open again where lemonfiber recorded claiming it is claimed back by the
+//! next start of it; a seed says it as drift. A part somebody else holds is never taken.
 
 mod claiming;
 mod coded;
@@ -34,7 +33,7 @@ pub(crate) use claiming::{claimed, held};
 use coded::Coded;
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
-pub(crate) use starting::{claimed_at_start, held_among};
+pub(crate) use starting::{claimed_at_start, held_among, unrecorded};
 
 /// The field of the baseline that records lemonfiber claimed a part.
 pub(crate) const FIELD: &str = "claimed";

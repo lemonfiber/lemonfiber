@@ -412,7 +412,7 @@ async fn worked(
         _ => None,
     };
     let command = &command;
-    let output = registry::ran(ctx.narrator.as_ref(), &|| {
+    let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {
                 streaming::narrated(ctx, command, starts(action)).await
@@ -421,8 +421,10 @@ async fn worked(
             }
         })
     })
-    .await
-    .map_err(|unrun| Box::new(unrun.problem()))?;
+    .await;
+    let judging = (starts(action) || restarting.is_some())
+        .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
+    let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())

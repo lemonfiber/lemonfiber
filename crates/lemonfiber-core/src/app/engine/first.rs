@@ -46,29 +46,43 @@ pub(crate) async fn halting(
     before: &Containers,
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
+    let (first, halted) = judged(ctx, before, addressed).await;
+    let held = withheld::held(ctx);
+    (withheld::first_start(held.as_deref(), first), halted)
+}
+
+/// What [`halting`] came to, before anything is withheld from it.
+async fn judged(
+    ctx: &Ctx,
+    before: &Containers,
+    addressed: &[String],
+) -> (FirstStart, BTreeSet<String>) {
     match (firsts(ctx), Containers::listed(ctx).await) {
-        (Ok((manifest, firsts)), Ok(now)) => {
-            let live: Vec<String> = firsts.into_iter().filter(|one| now.live(one)).collect();
-            let (started, unasked) = reached(ctx, before, addressed, live).await;
+        (Ok((manifest, firsts, unrecorded)), Ok(now)) => {
+            let unrecorded = unrecorded.unwrap_or_else(|_| unread(before, addressed));
+            let live =
+                |set: BTreeSet<String>| set.into_iter().filter(|one| now.live(one)).collect();
+            let candidates = (live(firsts), live(unrecorded));
+            let (started, unasked) = reached(ctx, before, addressed, candidates).await;
             let (mut first, mut halted) =
                 ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
             halted.extend(first.stopped.iter().cloned());
             halted.extend(stop_again(ctx, &mut first, unasked).await);
             (first, halted)
         }
-        (Ok((_, firsts)), Err(_)) => {
-            let (started, unasked) =
-                reached(ctx, before, addressed, firsts.into_iter().collect()).await;
+        (Ok((_, firsts, unrecorded)), Err(_)) => {
+            let unrecorded = unrecorded.unwrap_or_else(|_| unread(before, addressed));
+            let candidates = (
+                firsts.into_iter().collect(),
+                unrecorded.into_iter().collect(),
+            );
+            let (started, unasked) = reached(ctx, before, addressed, candidates).await;
             let mut first = ran(ctx, &started).await;
             let halted = stop_again(ctx, &mut first, unasked).await;
             (first, halted.into_iter().collect())
         }
         (Err(why), _) => {
-            let unread: Vec<String> = addressed
-                .iter()
-                .filter(|service| !before.ran(service))
-                .cloned()
-                .collect();
+            let unread: Vec<String> = unread(before, addressed).into_iter().collect();
             let mut first = FirstStart::default();
             let unclaimed = unknown(
                 &unread,
@@ -84,19 +98,27 @@ pub(crate) async fn halting(
 /// the engine held before it: each it addressed, and each with no container before it;
 /// none that was running; and, where the engine could not say what it held or one was
 /// paused or restarting, each but those whose adapter answers that lemonfiber or somebody
-/// else holds its part, the claim then judging each as it judges every other. Beside them,
-/// each of those last left unclaimed, where what is installed could not be read to ask.
+/// else holds its part, the claim then judging each as it judges every other. Each of
+/// `unrecorded` the start reached is judged as those last are, whatever started it: the
+/// parts the record does not say are lemonfiber's, or, where what is claimed could not be
+/// read, each service the start addressed that was not running before it. Beside them,
+/// each of those judged so left unclaimed, where what is installed could not be read to
+/// ask.
 async fn reached(
     ctx: &Ctx,
     before: &Containers,
     addressed: &[String],
-    firsts: Vec<String>,
+    (firsts, unrecorded): (Vec<String>, Vec<String>),
 ) -> (Vec<String>, Vec<Unclaimed>) {
+    let reaching = |one: &String| addressed.contains(one) || before.unread() || !before.ran(one);
     let sure = |one: &String| addressed.contains(one) || !(before.unread() || before.live(one));
-    let (sure, unsure): (Vec<String>, Vec<String>) = firsts
+    let (sure, mut unsure): (Vec<String>, Vec<String>) =
+        firsts.into_iter().filter(reaching).partition(sure);
+    let judged: Vec<String> = unrecorded
         .into_iter()
-        .filter(|one| addressed.contains(one) || before.unread() || !before.ran(one))
-        .partition(sure);
+        .filter(|one| reaching(one) && !sure.contains(one) && !unsure.contains(one))
+        .collect();
+    unsure.extend(judged);
     match crate::seed::run::owning::held_among(ctx, &unsure).await {
         Ok(held) => (
             sure.into_iter()
@@ -116,8 +138,8 @@ async fn reached(
 /// owed; why it cannot say, where what is held back cannot be read.
 pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
     let ctx = &ctx.clone().rehearsing();
-    match firsts(ctx) {
-        Ok((_, firsts)) => {
+    let first = match firsts(ctx) {
+        Ok((_, firsts, _)) => {
             let started: Vec<String> = firsts
                 .into_iter()
                 .filter(|service| services.contains(service))
@@ -128,13 +150,16 @@ pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
             unasked: Some(why),
             ..FirstStart::default()
         },
-    }
+    };
+    withheld::first_start(withheld::held(ctx).as_deref(), first)
 }
 
-/// The stack, and each service whose start is a first start where it was not running: each
-/// the stack holds back while the operator has given nothing, and each owed a proof; why
-/// not, where the stack or the record of what is installed cannot be read.
-fn firsts(ctx: &Ctx) -> Result<(Manifest, BTreeSet<String>), String> {
+/// The stack; each service whose start is a first start where it was not running: each
+/// the stack holds back while the operator has given nothing, and each owed a proof; and
+/// each part claimed over `owner.claim` the record does not say is lemonfiber's, or why
+/// those could not be read. Why not, where the stack or the record of what is installed
+/// cannot be read.
+fn firsts(ctx: &Ctx) -> Result<Firsts, String> {
     let manifest = ctx
         .stack
         .manifest()
@@ -151,7 +176,22 @@ fn firsts(ctx: &Ctx) -> Result<(Manifest, BTreeSet<String>), String> {
             .flat_map(crate::plugin::Installed::owed_proofs)
             .filter_map(|proof| proof.of),
     );
-    Ok((manifest, firsts))
+    let unrecorded = crate::seed::run::owning::unrecorded(ctx)
+        .map(|unrecorded| unrecorded.into_iter().collect());
+    Ok((manifest, firsts, unrecorded))
+}
+
+/// The stack, each service held back or owed a proof, and each part claimed over
+/// `owner.claim` the record does not say is lemonfiber's, or why those could not be read.
+type Firsts = (Manifest, BTreeSet<String>, Result<BTreeSet<String>, String>);
+
+/// Each service `addressed` that `before` did not hold running.
+fn unread(before: &Containers, addressed: &[String]) -> BTreeSet<String> {
+    addressed
+        .iter()
+        .filter(|service| !before.ran(service))
+        .cloned()
+        .collect()
 }
 
 /// Each of `services` unclaimed for `why`, by no adapter that could be named.
@@ -179,13 +219,26 @@ async fn ran(ctx: &Ctx, started: &[String]) -> FirstStart {
         first.proved = crate::app::plugins::owing::owed(ctx, started);
         return first;
     }
-    let left: Vec<String> = started
-        .iter()
-        .filter(|service| !stopped.contains(service))
-        .cloned()
-        .collect();
+    let left = left(started, &stopped, &first);
     proved(ctx, &mut first, &left).await;
     first
+}
+
+/// Each of `started` a proof may be asked of once `first` judged its claims: none the
+/// stops `halted`, none left unclaimed or in front of one, and none a stop left running.
+fn left(started: &[String], halted: &[String], first: &FirstStart) -> Vec<String> {
+    let unjudged: BTreeSet<&String> = first
+        .unclaimed
+        .iter()
+        .flat_map(|one| std::iter::once(&one.service).chain(one.adapter.as_ref()))
+        .chain(first.unstopped.iter().map(|one| &one.service))
+        .chain(halted)
+        .collect();
+    started
+        .iter()
+        .filter(|service| !unjudged.contains(service))
+        .cloned()
+        .collect()
 }
 
 /// Each claim in front of `started` asked, or skipped where `unready` says why they did
@@ -200,14 +253,13 @@ async fn claimed(
     let unclaimed: Vec<Unclaimed> =
         match crate::seed::run::owning::claimed_at_start(ctx, started, unready).await {
             Ok(asked) => {
-                let held = withheld::held(ctx);
                 let unclaimed = asked
                     .iter()
                     .filter_map(|one| {
                         one.unheld().map(|why| Unclaimed {
                             service: one.part.clone(),
                             adapter: Some(one.adapter.clone()),
-                            why: withheld::text(held.as_deref(), &why),
+                            why,
                         })
                     })
                     .collect();
@@ -215,8 +267,7 @@ async fn claimed(
                     asked
                         .into_iter()
                         .map(|one| one.wiring)
-                        .filter(|wiring| wiring.state != crate::seed::State::AlreadyWired)
-                        .map(|wiring| withheld::wiring(held.as_deref(), wiring)),
+                        .filter(|wiring| wiring.state != crate::seed::State::AlreadyWired),
                 );
                 unclaimed
             }
@@ -391,6 +442,33 @@ fn said(first: &FirstStart) -> Vec<String> {
                 .map(|why| format!("the proofs owed what it started were not asked: {why}")),
         )
         .collect()
+}
+
+/// What `ran`, the run of a start or a restart, came to; where it could not be run to the
+/// end, its refusal, saying too what the first start of what it `addressed` came to,
+/// `before` holding what the engine held before it, since an earlier try of it may have
+/// started some of them; where `judging` is nothing, as of a run that starts nothing, its
+/// refusal alone.
+///
+/// # Errors
+///
+/// Where the run could not be run to the end: its refusal, or the first start's where
+/// that left a part unclaimed.
+pub(crate) async fn ran_or_judged(
+    ctx: &Ctx,
+    ran: Result<crate::ports::process::Output, super::registry::Unrun>,
+    judging: Option<(&Containers, &[String])>,
+) -> Result<crate::ports::process::Output, Box<Problem>> {
+    let unrun = match ran {
+        Ok(output) => return Ok(output),
+        Err(unrun) => unrun,
+    };
+    let problem = Box::new(unrun.problem());
+    let Some((before, addressed)) = judging else {
+        return Err(problem);
+    };
+    let first = started(ctx, before, addressed).await;
+    Err(carried(problem, &first))
 }
 
 /// `problem`, a start's that ended before it settled, saying too what its first start came
