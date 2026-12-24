@@ -14,19 +14,19 @@ use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
 use crate::wiring::Filler;
 
-/// The engine's id for the container of each service of the project, as it stood before a
-/// start ran.
+/// The engine's id for the container of each service of the project, and what it was
+/// doing, as it stood before a start ran.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Containers(BTreeMap<String, (String, bool)>);
+pub struct Containers(BTreeMap<String, (String, Lifecycle)>);
 
 impl Containers {
-    /// Each service's container as the engine holds it now, and whether it runs: none where
+    /// Each service's container as the engine holds it now, and what it is doing: none where
     /// it cannot say.
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx).await.unwrap_or_default()
     }
 
-    /// Each service's container as the engine holds it now, and whether it runs.
+    /// Each service's container as the engine holds it now, and what it is doing.
     ///
     /// # Errors
     ///
@@ -43,17 +43,36 @@ impl Containers {
         Ok(Self(
             listed
                 .into_iter()
-                .map(|container| {
-                    let running = container.lifecycle == Lifecycle::Running;
-                    (container.service, (container.id, running))
-                })
+                .map(|container| (container.service, (container.id, container.lifecycle)))
                 .collect(),
         ))
     }
 
     /// Whether `service`'s container was running when these were read.
     pub(crate) fn ran(&self, service: &str) -> bool {
-        self.0.get(service).is_some_and(|(_, running)| *running)
+        self.0
+            .get(service)
+            .is_some_and(|(_, lifecycle)| *lifecycle == Lifecycle::Running)
+    }
+
+    /// Whether `service`'s container was one the engine may still bring up or answer from:
+    /// running, paused, or restarting.
+    pub(crate) fn live(&self, service: &str) -> bool {
+        self.0.get(service).is_some_and(|(_, lifecycle)| {
+            matches!(
+                lifecycle,
+                Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting
+            )
+        })
+    }
+
+    /// The engine's id for the container of each of `services` it may still bring up.
+    pub(crate) fn live_ids(&self, services: &[String]) -> Vec<String> {
+        services
+            .iter()
+            .filter(|service| self.live(service))
+            .filter_map(|service| self.0.get(service).map(|(id, _)| id.clone()))
+            .collect()
     }
 
     /// Each service whose container `now` holds is another than the one held here.

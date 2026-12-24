@@ -369,3 +369,82 @@ async fn a_first_start_on_an_engine_that_cannot_say_what_runs_claims_what_it_sta
     );
     assert!(machine.runner.ran("stop"));
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_first_started_part_left_restarting_is_stopped_again_and_named_unclaimed() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("restarting", http);
+    let published: Vec<(&str, &str, u16)> = ["answering", ADAPTER]
+        .iter()
+        .map(|service| (*service, "127.0.0.1", crate::test_support::CONTRACTED_PORT))
+        .collect();
+    machine.ctx.seams.engine = Arc::new(
+        lemonfiber_fixtures::support::Reporting::holding(
+            &["answering", ADAPTER],
+            crate::ports::docker::Lifecycle::Restarting,
+            crate::ports::docker::Health::None,
+        )
+        .publishing(&published),
+    );
+
+    let refused = entered(&machine).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(UNCLAIMED_STOPPED)
+    );
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|problem| problem.detail.as_deref())
+            .is_some_and(|detail| detail.starts_with("answering")),
+        "{refused:?}"
+    );
+    assert!(machine.runner.ran("stop"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restart_of_a_part_stopped_unclaimed_claims_it_or_stops_it_again() {
+    let http = answering(&["open", "open"], &["open", "open"]);
+    let machine = claiming("restarted", http.clone());
+    assert!(entered(&machine).await.is_err());
+    let stops = machine
+        .runner
+        .seen()
+        .iter()
+        .filter(|argv| argv.contains(&"stop".to_owned()))
+        .count();
+
+    let restarted = crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[],
+        &Action::Restart(vec!["answering".to_owned()]),
+    )
+    .await;
+
+    let first = restarted.map(|report| report.first).unwrap_or_default();
+    assert_eq!(
+        first
+            .unclaimed
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        vec!["answering"],
+        "{first:?}"
+    );
+    assert_eq!(asked_at(&http, CLAIM), 2);
+    let seen = machine.runner.seen();
+    let restart = seen
+        .iter()
+        .rposition(|argv| argv.contains(&"restart".to_owned()));
+    let stop = seen
+        .iter()
+        .rposition(|argv| argv.contains(&"stop".to_owned()));
+    assert!(restart.is_some() && stop > restart, "{seen:?}");
+    assert_eq!(
+        seen.iter()
+            .filter(|argv| argv.contains(&"stop".to_owned()))
+            .count(),
+        stops + 1
+    );
+}

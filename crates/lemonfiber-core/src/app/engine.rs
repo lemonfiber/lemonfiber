@@ -378,7 +378,7 @@ async fn worked(
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
-        if starts(action) {
+        if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &report.plan.services).await;
         }
         return Ok(report);
@@ -404,6 +404,10 @@ async fn worked(
     let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
     let held = renewal.carried_out(ctx).await?;
+    let restarting = match action {
+        Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
+        _ => None,
+    };
     let command = &command;
     let output = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
@@ -442,6 +446,9 @@ async fn worked(
             fell_short_into(ctx, &manifest, &mut report).await;
             report.first = first::started(ctx, &held, &addressed).await;
         }
+    }
+    if let Some(before) = restarting {
+        report.first = first::restarted(ctx, &manifest, &before, &addressed).await;
     }
 
     Ok(report)

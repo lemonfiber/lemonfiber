@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::Recording;
+use lemonfiber_fixtures::support::{Recording, Reporting};
 
 use super::super::recreated::Containers;
-use super::{carried, ran, refused, started};
+use super::{carried, halted_alone, ran, refused, started};
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::error::{Problem, Remedy};
 use crate::model::{FirstStart, Unclaimed, Unstopped};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
 
 /// A first start that could not claim `service` through `adapter`, for `why`.
@@ -70,17 +71,22 @@ fn a_part_left_unclaimed_that_could_not_be_stopped_is_named_still_running() {
     );
 }
 
-/// A context whose record of what is installed cannot be read, beside `env`, its runner
-/// recording every command and answering each.
-fn unreadable(env: &std::path::Path) -> (Ctx, Arc<Recording>) {
+/// A context whose record of what is installed cannot be read, beside `env`, the engine
+/// running trackarr, its runner recording every command and answering each with `status`.
+fn unreadable_answering(env: &std::path::Path, status: i32) -> (Ctx, Arc<Recording>) {
     assert!(std::fs::create_dir_all(env.with_file_name(crate::config::paths::PLUGINS)).is_ok());
     let runner = Arc::new(Recording::answering(Ok(Output {
-        status: Some(0),
+        status: Some(status),
         stdout: String::new(),
-        stderr: String::new(),
+        stderr: "it would not".to_owned(),
     })));
     let ctx = crate::test_support::a_context()
         .runner(runner.clone())
+        .engine(Arc::new(Reporting::holding(
+            &["trackarr"],
+            Lifecycle::Running,
+            Health::None,
+        )))
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),
             ..crate::config::Settings::default()
@@ -89,9 +95,14 @@ fn unreadable(env: &std::path::Path) -> (Ctx, Arc<Recording>) {
     (ctx, runner)
 }
 
-/// Whether `first` left `service` said: stopped again, or named still running.
-fn said(first: &FirstStart, runner: &Recording, service: &str) -> bool {
-    runner.ran("stop") || first.unstopped.iter().any(|one| one.service == service)
+/// As [`unreadable_answering`], every command succeeding.
+fn unreadable(env: &std::path::Path) -> (Ctx, Arc<Recording>) {
+    unreadable_answering(env, 0)
+}
+
+/// Whether a stop ran on the engine and `first` names nothing still running.
+fn stopped_it(first: &FirstStart, runner: &Recording) -> bool {
+    runner.ran("stop") && first.unstopped.is_empty()
 }
 
 #[tokio::test]
@@ -112,7 +123,7 @@ async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unc
     assert!(first.unclaimed.iter().all(|one| one
         .why
         .starts_with("whether it is held back could not be read: ")));
-    assert!(said(&first, &runner, "trackarr"));
+    assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
     assert!(refused(&first).is_err());
 }
 
@@ -127,7 +138,59 @@ async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed
     assert!(first.unclaimed.iter().all(
         |one| one.adapter.is_none() && one.why.starts_with("who holds it could not be asked: ")
     ));
-    assert!(said(&first, &runner, "trackarr"));
+    assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
+}
+
+#[tokio::test]
+async fn a_part_stopped_without_the_project_is_stopped_by_its_container() {
+    let env = crate::test_support::env_without_password("first-halted-alone");
+    let (ctx, runner) = unreadable(&env);
+
+    let halted = halted_alone(&ctx, &["trackarr".to_owned(), "gone".to_owned()]).await;
+
+    assert_eq!(halted, Ok(()));
+    assert!(
+        runner.seen().contains(&vec![
+            "docker".to_owned(),
+            "stop".to_owned(),
+            "id-trackarr".to_owned()
+        ]),
+        "{:?}",
+        runner.seen()
+    );
+}
+
+#[tokio::test]
+async fn a_part_no_stop_reached_is_named_still_running_and_never_said_stopped() {
+    let env = crate::test_support::env_without_password("first-unstoppable");
+    let (ctx, runner) = unreadable_answering(&env, 1);
+
+    let first = started(&ctx, &Containers::default(), &["trackarr".to_owned()]).await;
+
+    assert!(runner.ran("stop"), "{:?}", runner.seen());
+    assert_eq!(
+        first
+            .unstopped
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        vec!["trackarr"]
+    );
+    let alone = "stopping its container alone failed too: the container engine would not stop \
+                 it: it would not";
+    assert!(
+        first
+            .unstopped
+            .iter()
+            .all(|one| one.because.contains(alone)),
+        "{first:?}"
+    );
+    assert_eq!(
+        refused(&first).err().map(|problem| problem.summary),
+        Some(
+            "trackarr could not be claimed when it first started, and is still running".to_owned()
+        )
+    );
 }
 
 #[tokio::test]
@@ -168,5 +231,28 @@ fn a_start_that_ended_before_it_settled_says_each_part_it_stopped_unclaimed() {
     assert_eq!(
         carried(fell_over(), &FirstStart::default()).detail,
         Some("it fell over".to_owned())
+    );
+}
+
+#[test]
+fn a_start_that_ended_before_it_settled_says_what_it_left_running_and_left_unasked() {
+    let first = FirstStart {
+        stopped: vec!["sonarr".to_owned()],
+        unstopped: vec![Unstopped {
+            service: "radarr".to_owned(),
+            because: "the engine is gone".to_owned(),
+        }],
+        unasked: Some("the record could not be read".to_owned()),
+        ..FirstStart::default()
+    };
+
+    assert_eq!(
+        carried(fell_over(), &first).detail,
+        Some(
+            "it fell over; sonarr was stopped again, since a proof owed it did not hold; radarr \
+             is still running, though it was to be stopped again: the engine is gone; the \
+             proofs owed what it started were not asked: the record could not be read"
+                .to_owned()
+        )
     );
 }

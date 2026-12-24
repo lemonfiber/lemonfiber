@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A part a first start could not claim, stopped again with each service started with it.",
+  "description": "A part a first start could not claim, stopped again with each service started with it\nunless `unstopped` names it still running.",
   "type": "object",
   "properties": {
     "adapter": {
@@ -11,7 +11,7 @@
       ]
     },
     "service": {
-      "description": "The service stopped again because nobody it trusts holds it.",
+      "description": "The service nobody it trusts holds.",
       "type": "string"
     },
     "why": {

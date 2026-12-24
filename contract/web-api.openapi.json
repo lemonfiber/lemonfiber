@@ -10212,7 +10212,7 @@
             ]
           },
           "unclaimed": {
-            "description": "Each part it could not claim, stopped again with each service started with it.",
+            "description": "Each part it could not claim, stopped again with each service started with it unless\n`unstopped` names it.",
             "items": {
               "$ref": "#/components/schemas/Unclaimed"
             },
@@ -26369,7 +26369,7 @@
         "type": "object"
       },
       "Unclaimed": {
-        "description": "A part a first start could not claim, stopped again with each service started with it.",
+        "description": "A part a first start could not claim, stopped again with each service started with it\nunless `unstopped` names it still running.",
         "properties": {
           "adapter": {
             "description": "The service speaking `owner.claim` in front of it, which was asked to claim it; none\nwhere what is installed or what is held back could not be read to find it.",
@@ -26379,7 +26379,7 @@
             ]
           },
           "service": {
-            "description": "The service stopped again because nobody it trusts holds it.",
+            "description": "The service nobody it trusts holds.",
             "type": "string"
           },
           "why": {

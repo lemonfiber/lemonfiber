@@ -10,7 +10,7 @@ use super::Lines;
 /// Everything `first` says, where a start first started anything.
 pub(super) fn first(first: &FirstStart) -> Lines {
     let mut lines = claims(&first.claimed);
-    lines.extend(unclaimed(&first.unclaimed));
+    lines.extend(unclaimed(&first.unclaimed, &first.unstopped));
     lines.extend(owed(
         &first.proved,
         (&first.stopped, &first.unstopped),
@@ -32,17 +32,24 @@ pub(super) fn claims(claimed: &[Wiring]) -> Lines {
     lines
 }
 
-/// Each part a first start could not claim, stopped again with what started with it.
-fn unclaimed(unclaimed: &[Unclaimed]) -> Lines {
+/// Each part a first start could not claim, stopped again with what started with it but
+/// where `unstopped` names it still running.
+fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
     let mut lines = Lines::default();
     for one in unclaimed {
         let through = one
             .adapter
             .as_ref()
             .map_or_else(String::new, |adapter| format!(" through {adapter}"));
+        let running = unstopped.iter().any(|left| left.service == one.service);
+        let what = if running {
+            "could not be claimed and is still running"
+        } else {
+            "was stopped again with each service started with it"
+        };
         lines.spaced(format!(
-            "{} was stopped again with each service started with it, since nothing claimed \
-             it{through}: {}. The next start of a form holding it claims it again.",
+            "{} {what}, since nothing claimed it{through}: {}. The next start of a form \
+             holding it claims it again.",
             one.service, one.why
         ));
     }

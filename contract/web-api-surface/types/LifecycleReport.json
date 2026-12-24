@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "command": {
       "type": [
         "array[string]"
@@ -96,6 +102,12 @@
       ],
       "required": false
     },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
     "rehearsed": {
       "type": [
         "boolean"
@@ -132,6 +144,12 @@
       ],
       "required": false
     },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "swept": {
       "type": [
         "array[string]"
@@ -141,6 +159,18 @@
     "switched": {
       "type": [
         "anyOf(null,ref:Switched)"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unclaimed": {
+      "type": [
+        "array[ref:Unclaimed]"
       ],
       "required": false
     },
@@ -159,6 +189,12 @@
     "unrendered": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
       ],
       "required": false
     },
