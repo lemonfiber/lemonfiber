@@ -33,7 +33,9 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
         let restart = crate::stack::compose::Action::Restart(vec![upstream.clone()]);
         let proving = crate::app::engine::Chooser::Proving;
         crate::app::engine::admitted(self.ctx, &restart, Some(self.installed), proving)
-            .and_then(|()| crate::app::engine::before(self.ctx, &restart, &[upstream.clone()]))
+            .and_then(|()| {
+                crate::app::engine::before(self.ctx, &restart, std::slice::from_ref(&upstream))
+            })
             .map_err(|refusal| refused(refusal.summary))?;
         let addressed = super::Addressed::of(self.ctx, self.installed);
         let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
