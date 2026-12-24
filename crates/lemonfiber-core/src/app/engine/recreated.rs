@@ -107,6 +107,17 @@ pub(crate) async fn came_up(
     before: &Containers,
     started: &[String],
 ) -> Vec<Unran> {
+    came_up_within(ctx, manifest, before, started, crate::patience::RESTART).await
+}
+
+/// [`came_up`], each waited on within `patience` rather than a restart's.
+pub(crate) async fn came_up_within(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    before: &Containers,
+    started: &[String],
+    patience: crate::patience::Patience,
+) -> Vec<Unran> {
     let mut brought = before.recreated(&Containers::read(ctx).await);
     brought.extend(started.iter().cloned());
     let installed = crate::app::plugins::read(ctx)
@@ -122,15 +133,13 @@ pub(crate) async fn came_up(
     for service in &brought {
         let settled = |read: &Option<Container>| healthy(read.as_ref());
         if !settled(&container(ctx, service).await) {
-            let read = crate::patience::RESTART
-                .until(|| container(ctx, service), settled)
-                .await;
+            let read = patience.until(|| container(ctx, service), settled).await;
             if !settled(&read) {
                 unran.push(Unran {
                     service: service.clone(),
                     because: format!(
                         "it did not become healthy within {} seconds{}",
-                        crate::patience::RESTART.longest().as_secs(),
+                        patience.longest().as_secs(),
                         super::settling::standing(ctx, service).await
                     ),
                 });
@@ -150,7 +159,7 @@ pub(crate) async fn came_up(
         .services()
         .filter(|filler| speakers.contains(filler.id.as_str()) && filler.contract.is_some())
     {
-        if let Some(because) = unanswered(ctx, speaker).await {
+        if let Some(because) = unanswered(ctx, speaker, patience).await {
             unran.push(Unran {
                 service: speaker.id.clone(),
                 because,
@@ -160,9 +169,13 @@ pub(crate) async fn came_up(
     unran
 }
 
-/// Why `speaker` did not say its upstream answers within a restart's patience, or nothing
+/// Why `speaker` did not say its upstream answers within `patience`, or nothing
 /// where it did.
-async fn unanswered(ctx: &Ctx, speaker: &Filler) -> Option<String> {
+async fn unanswered(
+    ctx: &Ctx,
+    speaker: &Filler,
+    patience: crate::patience::Patience,
+) -> Option<String> {
     let adapter = match crate::plugin::reaching::filling(ctx, speaker).await {
         Ok(adapter) => adapter,
         Err(why) => return Some(format!("it could not be asked whether it answers: {why}")),
@@ -171,13 +184,11 @@ async fn unanswered(ctx: &Ctx, speaker: &Filler) -> Option<String> {
     if ready(&adapter.ready().await) {
         return None;
     }
-    let answer = crate::patience::RESTART
-        .until(|| adapter.ready(), ready)
-        .await;
+    let answer = patience.until(|| adapter.ready(), ready).await;
     (!ready(&answer)).then(|| {
         format!(
             "it did not say its upstream answers within {} seconds",
-            crate::patience::RESTART.longest().as_secs()
+            patience.longest().as_secs()
         )
     })
 }

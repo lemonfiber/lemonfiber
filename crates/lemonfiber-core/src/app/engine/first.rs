@@ -14,11 +14,13 @@ use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::error::{Problem, Remedy};
 use crate::model::{FirstStart, Unclaimed, Unstopped};
 use crate::stack::compose::Action;
+use lemonfiber_manifest::Manifest;
 
 /// What first starting each service held back or owed a proof that runs now came to,
 /// where it was not running when `before` was read or the start `addressed` it, and its
-/// container runs, is paused or is restarting now: each claim
-/// asked in front of it, each part that could not be claimed stopped again with what
+/// container runs, is paused or is restarting now: each waited on, within install's
+/// patience, until it answers its health and the adapter in front of it says its upstream
+/// answers, then each claim asked in front of it, each part that could not be claimed stopped again with what
 /// started with it, and each proof owed what is left running. A part that ran unclaimed,
 /// or was stopped unclaimed, is claimed again by the next start of it.
 ///
@@ -27,56 +29,45 @@ use crate::stack::compose::Action;
 /// cannot be read, each service held back or owed that the start reached is asked.
 pub(crate) async fn started(ctx: &Ctx, before: &Containers, addressed: &[String]) -> FirstStart {
     let reached = |service: &String| !before.ran(service) || addressed.contains(service);
-    let started: Vec<String> = match (firsts(ctx), Containers::listed(ctx).await) {
-        (Ok(firsts), Ok(now)) => firsts
-            .into_iter()
-            .filter(|service| now.live(service) && reached(service))
-            .collect(),
-        (Ok(firsts), Err(_)) => firsts
-            .into_iter()
-            .filter(|service| reached(service))
-            .collect(),
-        (Err(why), _) => {
-            let unread: Vec<String> = addressed
-                .iter()
-                .filter(|service| !before.ran(service))
-                .cloned()
-                .collect();
-            let mut first = FirstStart::default();
-            let unclaimed = unknown(
-                &unread,
-                &format!("whether it is held back could not be read: {why}"),
-            );
-            stop_again(ctx, &mut first, unclaimed).await;
-            return first;
-        }
-    };
-    ran(ctx, &started).await
-}
-
-/// What a restart of `addressed` came to for each service held back or owed a proof that
-/// runs now and was not running when `before` was read, or that it addressed: each waited on
-/// within a restart's patience, with the adapter in front of it, and then claimed, or
-/// stopped again, as [`started`] does.
-pub(crate) async fn restarted(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    before: &Containers,
-    addressed: &[String],
-) -> FirstStart {
-    let waited: Vec<String> = firsts(ctx)
-        .map(|firsts| {
-            addressed
-                .iter()
-                .filter(|service| firsts.contains(*service))
-                .cloned()
-                .collect()
-        })
-        .unwrap_or_default();
-    if !waited.is_empty() {
-        let _ = super::recreated::came_up(ctx, manifest, before, &waited).await;
+    let (manifest, started, listed): (Manifest, Vec<String>, bool) =
+        match (firsts(ctx), Containers::listed(ctx).await) {
+            (Ok((manifest, firsts)), Ok(now)) => (
+                manifest,
+                firsts
+                    .into_iter()
+                    .filter(|service| now.live(service) && reached(service))
+                    .collect(),
+                true,
+            ),
+            (Ok((manifest, firsts)), Err(_)) => (
+                manifest,
+                firsts
+                    .into_iter()
+                    .filter(|service| reached(service))
+                    .collect(),
+                false,
+            ),
+            (Err(why), _) => {
+                let unread: Vec<String> = addressed
+                    .iter()
+                    .filter(|service| !before.ran(service))
+                    .cloned()
+                    .collect();
+                let mut first = FirstStart::default();
+                let unclaimed = unknown(
+                    &unread,
+                    &format!("whether it is held back could not be read: {why}"),
+                );
+                stop_again(ctx, &mut first, unclaimed).await;
+                return first;
+            }
+        };
+    if listed {
+        let patience = crate::patience::Patience::within(ctx.patience);
+        let before = Containers::default();
+        let _ = super::recreated::came_up_within(ctx, &manifest, &before, &started, patience).await;
     }
-    started(ctx, before, addressed).await
+    ran(ctx, &started).await
 }
 
 /// What a start of `services` would ask, said and asked of nothing, whatever `ctx` is:
@@ -85,7 +76,7 @@ pub(crate) async fn restarted(
 pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
     let ctx = &ctx.clone().rehearsing();
     match firsts(ctx) {
-        Ok(firsts) => {
+        Ok((_, firsts)) => {
             let started: Vec<String> = firsts
                 .into_iter()
                 .filter(|service| services.contains(service))
@@ -99,10 +90,10 @@ pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
     }
 }
 
-/// Each service whose start is a first start where it was not running: each the stack
-/// holds back while the operator has given nothing, and each owed a proof; why not, where
-/// the stack or the record of what is installed cannot be read.
-fn firsts(ctx: &Ctx) -> Result<BTreeSet<String>, String> {
+/// The stack, and each service whose start is a first start where it was not running: each
+/// the stack holds back while the operator has given nothing, and each owed a proof; why
+/// not, where the stack or the record of what is installed cannot be read.
+fn firsts(ctx: &Ctx) -> Result<(Manifest, BTreeSet<String>), String> {
     let manifest = ctx
         .stack
         .manifest()
@@ -119,7 +110,7 @@ fn firsts(ctx: &Ctx) -> Result<BTreeSet<String>, String> {
             .flat_map(crate::plugin::Installed::owed_proofs)
             .filter_map(|proof| proof.of),
     );
-    Ok(firsts)
+    Ok((manifest, firsts))
 }
 
 /// Each of `services` unclaimed for `why`, by no adapter that could be named.
@@ -134,7 +125,7 @@ fn unknown(services: &[String], why: &str) -> Vec<Unclaimed> {
         .collect()
 }
 
-/// The routine every first start of `started` runs once they answer their health: claim
+/// The routine every first start of `started` runs once each answered its health: claim
 /// in front of them, stop again each part not claimed with what started with it, and ask
 /// the proofs owed what is left. A rehearsal names each claim and each proof and asks none.
 async fn ran(ctx: &Ctx, started: &[String]) -> FirstStart {
@@ -180,6 +171,11 @@ async fn ran(ctx: &Ctx, started: &[String]) -> FirstStart {
     first.unstopped.extend(owing.unstopped);
     first.unasked = owing.unasked;
     first
+}
+
+/// Why `first` refuses, in one sentence, where it left a part unclaimed; nothing otherwise.
+pub(crate) fn refusal(first: &FirstStart) -> Option<String> {
+    refused(first).err().map(|refused| refused.summary)
 }
 
 /// Each part `unclaimed` names stopped again with what started with it, and recorded in

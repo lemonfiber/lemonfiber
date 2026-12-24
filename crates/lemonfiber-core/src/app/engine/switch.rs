@@ -223,13 +223,14 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
         .await
         .map_err(|unrun| Box::new(unrun.problem()))?;
     report.status = started.status;
+    let addressed = report.plan.services.clone();
     if !started.succeeded() {
+        report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    let addressed = report.plan.services.clone();
     settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
     Ok(report)
 }

@@ -9,19 +9,23 @@ use crate::model::StackEdit;
 use crate::stack::compose::Action;
 
 /// Start `services` alone over the project as every start writes it, held to what every
-/// start is held to before it runs; whether Compose started them.
+/// start is held to before it runs and first-starting what it starts as every start does;
+/// whether Compose started them.
 ///
 /// # Errors
 ///
-/// What writing the project, or the check before a start, refused.
+/// What writing the project, or the check before a start, refused; `LIFE-18` where it
+/// first started a part it could not claim, stopped again where the engine let it.
 pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool, Box<Problem>> {
     let action = Action::Start(services.to_vec());
     let Composed {
         command, renewal, ..
     } = Box::pin(compose(ctx, &[], &action, gate::Chooser::Naming)).await?;
     before(ctx, &action, services)?;
-    renewal.carried_out(ctx).await?;
+    let held = renewal.carried_out(ctx).await?;
     let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let first = super::first::started(ctx, &held, services).await;
+    super::first::refused(&first)?;
     Ok(matches!(started, Ok(output) if output.succeeded()))
 }
 
