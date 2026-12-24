@@ -29,6 +29,9 @@ const ADAPTER: &str = "answering-adapter";
 /// Where the adapter answers `claim`.
 const CLAIM: &str = "/lemonfiber/owner.claim/v1/claim";
 
+/// Who chose the starts and restarts lemonfiber builds for an install, a claim or a proof.
+const PROVING: crate::app::engine::Chooser = crate::app::engine::Chooser::Proving;
+
 /// Where the adapter answers `owner`.
 const OWNER: &str = "/lemonfiber/owner.claim/v1/owner";
 
@@ -471,7 +474,7 @@ async fn a_start_or_restart_lemonfiber_builds_itself_passes_the_one_gate() {
     let named = vec!["answering".to_owned()];
 
     for action in [Action::Restart(named.clone()), Action::Start(named.clone())] {
-        let refused = crate::app::engine::admitted(&machine.ctx, &action, None).err();
+        let refused = crate::app::engine::admitted(&machine.ctx, &action, None, PROVING).err();
         assert_eq!(
             refused.map(|problem| problem.code),
             Some(crate::error::codes::stack::SERVICE_WAITING),
@@ -479,7 +482,9 @@ async fn a_start_or_restart_lemonfiber_builds_itself_passes_the_one_gate() {
         );
     }
     assert!(entered(&machine).await.is_ok());
-    assert!(crate::app::engine::admitted(&machine.ctx, &Action::Restart(named), None).is_ok());
+    assert!(
+        crate::app::engine::admitted(&machine.ctx, &Action::Restart(named), None, PROVING).is_ok()
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -493,6 +498,7 @@ async fn a_start_or_restart_lemonfiber_builds_is_refused_where_what_is_installed
         &machine.ctx,
         &Action::Restart(vec!["answering".to_owned()]),
         None,
+        PROVING,
     );
 
     assert!(refused.is_err());

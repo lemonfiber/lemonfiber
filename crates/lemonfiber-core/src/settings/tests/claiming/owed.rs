@@ -1,14 +1,13 @@
 //! A part whose adapter still owes the proof that it speaks what it says: claimed first,
 //! before that proof is asked, and stopped again and refused where the claim fails.
 
-use super::{answering, asked_at, claiming, entered, ADAPTER, CLAIM};
+use super::{answering, asked_at, claiming, entered, Machine, ADAPTER, CLAIM};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
+use crate::stack::compose::Action;
 
-#[tokio::test(start_paused = true)]
-async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refused_open() {
-    let http = answering(&["open"], &["open"]);
-    let mut machine = claiming("owed-speaking", http.clone());
-    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+/// `machine`'s record of what is installed, rewritten with the adapter owing the proof
+/// that it speaks what it says.
+fn owing_its_speaking_proof(machine: &Machine) {
     let at = machine.env.with_file_name(crate::config::paths::PLUGINS);
     let mut register = std::fs::read_to_string(&at)
         .ok()
@@ -24,6 +23,14 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
         Some(vec![ADAPTER.to_owned()])
     );
     assert!(std::fs::write(&at, register.to_json().unwrap_or_default()).is_ok());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refused_open() {
+    let http = answering(&["open"], &["open"]);
+    let mut machine = claiming("owed-speaking", http.clone());
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    owing_its_speaking_proof(&machine);
 
     let refused = entered(&machine).await.err();
 
@@ -44,4 +51,23 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
             .any(|argv| argv.iter().any(|word| word == "answering")),
         "{stops:?}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restart_a_seed_names_of_a_service_owed_a_proof_is_refused_and_one_a_proof_asks_is_not() {
+    let mut machine = claiming("owed-named", answering(&["ours"], &["ours"]));
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    assert!(entered(&machine).await.is_ok());
+    owing_its_speaking_proof(&machine);
+    let restart = Action::Restart(vec![ADAPTER.to_owned()]);
+    let admitted = |chooser| crate::app::engine::admitted(&machine.ctx, &restart, None, chooser);
+
+    let named = admitted(crate::app::engine::Chooser::Naming);
+    let proving = admitted(crate::app::engine::Chooser::Proving);
+
+    assert!(
+        named.is_err(),
+        "a restart a seed names passed a hold for a proof owed"
+    );
+    assert!(proving.is_ok(), "{proving:?}");
 }

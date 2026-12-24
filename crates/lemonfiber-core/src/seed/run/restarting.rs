@@ -133,7 +133,8 @@ pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
     crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
-    crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None)
+    let naming = crate::app::engine::Chooser::Naming;
+    crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, naming)
         .map_err(|refused| refused.summary)?;
     journalled(
         ctx,

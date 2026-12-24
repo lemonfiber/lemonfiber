@@ -37,7 +37,8 @@ pub(super) async fn readied(
     (start, services): (&Action, &[String]),
     displaced: &[String],
 ) -> Result<(), Box<Problem>> {
-    crate::app::engine::admitted(ctx, start, Some(installed))?;
+    let proving = crate::app::engine::Chooser::Proving;
+    crate::app::engine::admitted(ctx, start, Some(installed), proving)?;
     crate::app::engine::before(ctx, start, services)?;
     crate::app::project::renewed(ctx, services, displaced, |gone| {
         invocation(ctx, addressed, stack, &Action::Remove(gone))

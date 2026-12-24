@@ -8,9 +8,9 @@ use crate::error::{Diagnose, Problem};
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
-/// Nothing where `action` runs by name no service the project this machine writes now
-/// holds back for a reason other than a proof owed it, `installing` standing in that
-/// project for any record of its plugin.
+/// Nothing where `action`, as `chooser` chose it, runs by name no service the project this
+/// machine writes now holds back for a reason `chooser` may not pass, `installing` standing
+/// in that project for any record of its plugin.
 ///
 /// # Errors
 ///
@@ -20,6 +20,7 @@ pub(crate) fn admitted(
     ctx: &Ctx,
     action: &Action,
     installing: Option<&Installed>,
+    chooser: Chooser,
 ) -> Result<(), Box<Problem>> {
     let manifest = ctx
         .stack
@@ -34,7 +35,7 @@ pub(crate) fn admitted(
         .cloned()
         .collect();
     let project = crate::app::project::current(ctx, &manifest, &installed);
-    gated(action, &project, Chooser::Proving, || {
+    gated(action, &project, chooser, || {
         crate::settings::run::waiting(ctx, &manifest, &installed)
     })
 }
