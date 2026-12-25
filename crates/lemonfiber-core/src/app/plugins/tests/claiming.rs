@@ -426,3 +426,5 @@ async fn a_claim_recipe_that_held_over_an_unreadable_record_runs_again_in_the_se
     );
     assert_eq!(asked(&http, FURNISHED), 2);
 }
+
+mod recorded;

@@ -13,7 +13,8 @@ use super::super::Ctx;
 mod emptied;
 pub(super) use emptied::naming;
 
-/// Put the install back, container first and then the files.
+/// Put the install back, container first and then the files, forgetting any record that
+/// lemonfiber holds one of its services.
 ///
 /// The container is not a journal entry — nothing on disk records that it is running —
 /// so it comes off here, and everything after it is the rollback layer reversing the
@@ -39,6 +40,7 @@ pub(super) async fn reversing(
     stamp: Instant,
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
+    crate::seed::run::owning::forgotten(ctx, would);
     let mut back = super::super::putting_back::undo(ctx, Some(stamp))
         .await
         .unwrap_or_default();

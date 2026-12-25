@@ -150,6 +150,7 @@ pub(crate) async fn remove(
     super::super::record::keep(at.as_deref(), &after)
         .map_err(|why| Box::new(super::unrecordable(&going.plugin, *why, &went_back)))?;
     let _ = super::conformance::cleared(ctx, &going.plugin);
+    crate::seed::run::owning::forgotten(ctx, &going);
 
     // And taken away where nothing is left in it. **A machine that has had a plugin
     // and has none must answer exactly as one that never had one**, and an empty

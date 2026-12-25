@@ -118,6 +118,10 @@ pub struct Filler {
     pub via: Option<String>,
     /// Whether it runs inside the fence that refuses every private address.
     pub fenced: bool,
+    /// The moment the plugin that brought it was installed or updated, as the record of
+    /// what is installed holds it: none for the stack's own, and where the record holds
+    /// none.
+    pub installed_at: Option<crate::instant::Instant>,
 }
 
 impl Filler {

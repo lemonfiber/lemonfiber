@@ -185,6 +185,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         replaces: None,
         via: None,
         fenced: false,
+        installed_at: None,
     }
 }
 

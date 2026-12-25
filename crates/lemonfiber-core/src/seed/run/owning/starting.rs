@@ -3,9 +3,10 @@
 
 use futures_util::future::OptionFuture;
 
+use super::recording::{record_not_ours, recorded_ours, reread};
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
-use crate::ports::service::{Failure, Owner};
+use crate::ports::service::Owner;
 use crate::seed::{State, Wiring};
 
 /// One claim a first start asked, or on a rehearsal would ask.
@@ -98,9 +99,11 @@ pub(crate) async fn held_among(
     {
         let adapter = asked(ctx, claimable.speaker).await;
         let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(one))).await;
-        let was = ours(&baseline, &claimable.part.id);
-        rereading |= reread(&mut baseline, (&claimable.part.id, at), owner.as_ref());
-        if was && !ours(&baseline, &claimable.part.id) {
+        let id = claimable.part.id.as_str();
+        let was = recorded_ours(&baseline, id);
+        let installed_at = claimable.speaker.installed_at;
+        rereading |= reread(&mut baseline, (id, installed_at, at), owner.as_ref());
+        if was && !recorded_ours(&baseline, id) {
             revoked.push(claimable.part.id.clone());
         }
         if matches!(owner, Some(Ok(Owner::Ours | Owner::Theirs))) {
@@ -144,7 +147,11 @@ pub(crate) async fn claimed_at_start(
     if ctx.dry_run {
         let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
         for claimable in found {
-            let state = if ours(&baseline, &claimable.part.id) {
+            let state = if ours(
+                &baseline,
+                &claimable.part.id,
+                claimable.speaker.installed_at,
+            ) {
                 State::AlreadyWired
             } else {
                 State::WouldWire {
@@ -163,12 +170,16 @@ pub(crate) async fn claimed_at_start(
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let at = ctx.stamp();
     for id in revoked {
-        if ours(&baseline, id) {
-            baseline.record(id, super::FIELD, super::NOT_OURS, at);
+        if recorded_ours(&baseline, id) {
+            record_not_ours(&mut baseline, id, at);
         }
     }
     for claimable in found {
-        let recorded = ours(&baseline, &claimable.part.id);
+        let recorded = ours(
+            &baseline,
+            &claimable.part.id,
+            claimable.speaker.installed_at,
+        );
         let speaker = if unready.is_none() || recorded {
             asked(ctx, claimable.speaker).await
         } else {
@@ -178,8 +189,13 @@ pub(crate) async fn claimed_at_start(
             (Some(_), Some(speaker)) => Some(super::held(speaker).await),
             _ => None,
         };
-        reread(&mut baseline, (&claimable.part.id, at), read.as_ref());
-        let recorded = ours(&baseline, &claimable.part.id);
+        let installed_at = claimable.speaker.installed_at;
+        reread(
+            &mut baseline,
+            (&claimable.part.id, installed_at, at),
+            read.as_ref(),
+        );
+        let recorded = ours(&baseline, &claimable.part.id, installed_at);
         let answered = matches!(read, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
         if let Some(why) = unready.filter(|_| !answered) {
             let state = State::Skipped {
@@ -203,28 +219,6 @@ pub(crate) async fn claimed_at_start(
         crate::seed::run::save_baseline(ctx, &baseline);
     }
     Ok(claimed)
-}
-
-/// Whether `baseline` was changed at `at` by what `owner` says of the part `id`: recorded
-/// as lemonfiber's where it says lemonfiber holds it, and as not lemonfiber's where the
-/// baseline recorded it as lemonfiber's and it says for certain anybody or somebody else
-/// holds it.
-pub(super) fn reread(
-    baseline: &mut crate::baseline::Baseline,
-    (id, at): (&str, crate::instant::Instant),
-    owner: Option<&Result<Owner, Failure>>,
-) -> bool {
-    match owner {
-        Some(Ok(Owner::Ours)) if !ours(baseline, id) => {
-            baseline.record(id, super::FIELD, super::OURS, at);
-            true
-        }
-        Some(Ok(Owner::Open | Owner::Theirs)) if ours(baseline, id) => {
-            baseline.record(id, super::FIELD, super::NOT_OURS, at);
-            true
-        }
-        _ => false,
-    }
 }
 
 /// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it

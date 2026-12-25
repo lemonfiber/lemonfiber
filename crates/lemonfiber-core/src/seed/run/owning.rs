@@ -12,6 +12,7 @@
 
 mod claiming;
 mod coded;
+mod recording;
 mod restarts;
 mod starting;
 mod unsure;
@@ -33,6 +34,8 @@ use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
 pub(crate) use claiming::{claimed, held};
 use coded::Coded;
+pub(crate) use recording::{forgotten, ours};
+use recording::{record_not_ours, record_ours};
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
@@ -127,14 +130,19 @@ pub(crate) async fn claimed_as_installed(
     placed: &crate::plugin::Placed,
     reaching: Reaching<'_>,
 ) -> Installing {
-    let installing = installed_claim(ctx, installed, placed, reaching).await;
-    if matches!(installing, Installing::Answered(Ok(Owner::Ours))) && !ctx.dry_run {
+    let (installing, seen_open) = installed_claim(ctx, installed, placed, reaching).await;
+    let observed = match &installing {
+        Installing::Answered(Ok(owner)) => Some(Ok(*owner)),
+        Installing::Unentered(_) => Some(Ok(Owner::Open)),
+        Installing::Answered(Err(_)) => seen_open.then_some(Ok(Owner::Open)),
+    };
+    if !ctx.dry_run {
         let part = installed.upstream_of(placed).unwrap_or(placed);
         let (mut baseline, lost) = super::load_baseline(ctx).starting();
-        let changed = starting::reread(
+        let changed = recording::reread(
             &mut baseline,
-            (&part.service, ctx.stamp()),
-            Some(&Ok(Owner::Ours)),
+            (&part.service, installed.installed_at, ctx.stamp()),
+            observed.as_ref(),
         );
         if changed && !lost {
             super::save_baseline(ctx, &baseline);
@@ -143,15 +151,16 @@ pub(crate) async fn claimed_as_installed(
     installing
 }
 
-/// What [`claimed_as_installed`] came to, before anything is recorded of it.
+/// What [`claimed_as_installed`] came to, before anything is recorded of it, and whether
+/// the part was read open before it.
 async fn installed_claim(
     ctx: &Ctx,
     installed: &Installed,
     placed: &crate::plugin::Placed,
     reaching: Reaching<'_>,
-) -> Installing {
+) -> (Installing, bool) {
     let Some(coded) = Coded::placed(installed, placed) else {
-        return Installing::Answered(claimed(reaching).await);
+        return (Installing::Answered(claimed(reaching).await), false);
     };
     let unkept = |detail: String| Failure::Refused {
         service: placed.service.clone(),
@@ -159,9 +168,9 @@ async fn installed_claim(
     };
     match held(reaching.part).await {
         Ok(Owner::Open) => {}
-        other => return Installing::Answered(other),
+        other => return (Installing::Answered(other), false),
     }
-    match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {
+    let installing = match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {
         Err(detail) => Installing::Answered(Err(unkept(detail))),
         Ok(false) => Installing::Unentered(coded.unentered(placed.called())),
         Ok(true) => {
@@ -171,7 +180,8 @@ async fn installed_claim(
                 _ => owner,
             })
         }
-    }
+    };
+    (installing, true)
 }
 
 /// What the report calls a part's claim.
@@ -190,7 +200,8 @@ pub(super) async fn owned(
     let at = ctx.stamp();
     let mut wirings = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
-        let held = ours(baseline, &claimable.part.id) && !ctx.dry_run;
+        let held =
+            ours(baseline, &claimable.part.id, claimable.speaker.installed_at) && !ctx.dry_run;
         let (wiring, certain) = one(
             ctx,
             (fillers, installed),
@@ -251,9 +262,9 @@ async fn one(
         None => wiring,
     };
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
-        baseline.record(id, FIELD, OURS, at);
+        record_ours(baseline, (id, claimable.speaker.installed_at), at);
     } else if recorded && certain {
-        baseline.record(id, FIELD, NOT_OURS, at);
+        record_not_ours(baseline, id, at);
     }
     (wiring, certain)
 }
@@ -342,17 +353,12 @@ pub(crate) fn kept_off(
         .filter(|speaker| Coded::of(installed, speaker).is_some())
         .flat_map(|speaker| {
             let part = fillers.fronted_by(speaker).unwrap_or(speaker);
-            let held = ours(baseline, &part.id);
+            let held = ours(baseline, &part.id, speaker.installed_at);
             [part.id.clone(), speaker.id.clone()]
                 .into_iter()
                 .filter(move |_| !held)
         })
         .collect()
-}
-
-/// Whether the baseline records lemonfiber holding the part `id`.
-pub(crate) fn ours(baseline: &Baseline, id: &str) -> bool {
-    baseline.expected(id, FIELD) == Some(OURS)
 }
 
 /// Whether `filler`, among `fillers`, or the part it fronts is `kept_off` the household.
@@ -413,7 +419,8 @@ pub(super) async fn put_back(
             other => {
                 let wiring =
                     Wiring::settled(connection(&claimable.part.name), answered(claimable, other));
-                wirings.push(if ours(baseline, &claimable.part.id) {
+                let recorded = ours(baseline, &claimable.part.id, claimable.speaker.installed_at);
+                wirings.push(if recorded {
                     unchecked(&claimable.part.name, wiring)
                 } else {
                     wiring
