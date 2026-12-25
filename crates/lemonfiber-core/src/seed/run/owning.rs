@@ -10,6 +10,7 @@
 //! A part found open again where lemonfiber recorded claiming it is claimed back by the
 //! next start of it; a seed says it as drift. A part somebody else holds is never taken.
 
+mod carrying;
 mod claiming;
 mod coded;
 mod recording;
@@ -32,13 +33,16 @@ use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
+pub(crate) use carrying::carried;
 use claiming::claimed_seen;
 pub(crate) use claiming::{claimed, held};
 use coded::Coded;
-pub(crate) use recording::{carried_back, claimed_under, forgotten, ours};
+pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};
 use recording::{record_not_ours, record_ours};
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
+#[cfg(test)]
+pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 use unsure::{unchecked, unlapsed};
 

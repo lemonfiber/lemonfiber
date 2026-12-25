@@ -86,3 +86,27 @@ fn a_part_recorded_under_another_install_and_found_open_is_recorded_not_lemonfib
     assert!(changed);
     assert!(!recorded_ours(&baseline, "part"));
 }
+
+#[test]
+fn a_record_naming_no_install_is_written_under_the_install_its_part_is_first_read_ours_under() {
+    let mut baseline = Baseline::new();
+    baseline.record("part", FIELD, "ours", Instant::from_seconds(50));
+    let mut unknown = baseline.clone();
+
+    let stamped = reread(
+        &mut baseline,
+        ("part", MADE, Instant::from_seconds(150)),
+        Some(&Ok(Owner::Ours)),
+    );
+    let unstamped = reread(
+        &mut unknown,
+        ("part", None, Instant::from_seconds(150)),
+        Some(&Ok(Owner::Ours)),
+    );
+
+    assert!(stamped);
+    assert!(ours(&baseline, "part", MADE));
+    assert!(!ours(&baseline, "part", REMADE), "it now names the install");
+    assert!(!unstamped, "with no install known there is nothing to name");
+    assert!(ours(&unknown, "part", REMADE));
+}

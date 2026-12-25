@@ -68,9 +68,8 @@ async fn a_plugin_removed_leaves_no_record_that_lemonfiber_holds_its_part() {
     assert_eq!(recorded(&ctx), None);
 }
 
-/// Whether a start of the part at `ctx`, whose adapter answers 500 to who holds it, leaves
-/// it running on lemonfiber's record rather than stopping it.
-async fn left_on_its_record(ctx: &mut crate::app::Ctx) -> bool {
+/// What a start of the part at `ctx`, whose adapter answers 500 to who holds it, asked.
+async fn silently_started(ctx: &mut crate::app::Ctx) -> Vec<crate::seed::run::owning::Asked> {
     ctx.seams.http = answering_claims(&["500"], "ours", 200) as Arc<dyn Http>;
     let started = ["komga".to_owned()];
     let Ok(asked) = crate::seed::run::owning::claimed_at_start(ctx, &started, (None, &[])).await
@@ -78,9 +77,26 @@ async fn left_on_its_record(ctx: &mut crate::app::Ctx) -> bool {
         unreachable!("what is installed could not be read")
     };
     asked
-        .iter()
-        .map(|one| (one.part.as_str(), one.unconfirmed))
-        .eq([("komga", true)])
+}
+
+/// Whether a start of the part at `ctx`, whose adapter answers 500 to who holds it, leaves
+/// it running on lemonfiber's record rather than stopping it.
+async fn left_on_its_record(ctx: &mut crate::app::Ctx) -> bool {
+    let asked = silently_started(ctx).await;
+    asked.len() == 1
+        && asked
+            .iter()
+            .all(|one| one.part == "komga" && one.unchecked().is_some() && one.unheld().is_none())
+}
+
+/// Whether a start of the part at `ctx`, whose adapter answers 500 to who holds it, stops
+/// it as held by nobody lemonfiber trusts.
+async fn stopped_unheld(ctx: &mut crate::app::Ctx) -> bool {
+    let asked = silently_started(ctx).await;
+    asked.len() == 1
+        && asked
+            .iter()
+            .all(|one| one.part == "komga" && one.unheld().is_some())
 }
 
 /// The claiming plugin's manifest at the next version.
@@ -165,29 +181,88 @@ async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_rec
     assert!(!left_on_its_record(&mut ctx).await);
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_part_an_update_held_back_is_not_carried_to_the_new_install_on_its_record() {
-    let http = answering_claims(&["", "ours"], "ours", 200);
-    let mut ctx = claimed_over("claim-recorded-held", &http);
-    let manifest = claiming();
-    let installed = installing(&ctx, &source("claim-recorded-held", &manifest)).await;
-    assert!(installed.is_ok(), "{installed:?}");
-    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
-    let again = answering_claims(&["ours", "", "ours"], "ours", 200);
-    ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
-    let held = next(&manifest).replacen(
+/// The claiming plugin's manifest at the next version, its adapter held back until a
+/// setting nobody gave is given, so the update asks no claim, and `changing` made of it.
+fn held_back(manifest: &str, changing: impl Fn(String) -> String) -> String {
+    changing(next(manifest)).replacen(
         "[[proof]]",
         "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
          \"0000\" }\n\n[[proof]]",
         1,
-    );
+    )
+}
 
-    let updated = updating(&ctx, &source("claim-recorded-held-next", &held)).await;
+/// The context `name` the claiming plugin was installed and claimed into, then updated to
+/// `next` with no claim asked.
+async fn updated_unasked(name: &str, next: impl Fn(&str) -> String) -> crate::app::Ctx {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over(name, &http);
+    let manifest = claiming();
+    let installed = installing(&ctx, &source(name, &manifest)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let again = answering_claims(&["ours", "", "ours"], "ours", 200);
+    ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
+
+    let updated = updating(&ctx, &source(&format!("{name}-next"), &next(&manifest))).await;
 
     assert!(updated.is_ok(), "{updated:?}");
     assert_eq!(asked(&again, CLAIM), 0, "the update asked no claim");
+    ctx
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_held_back_keeping_its_data_and_adapter_is_carried_on_its_record() {
+    let mut ctx = updated_unasked("claim-recorded-held", |manifest| {
+        held_back(manifest, |kept| kept)
+    })
+    .await;
+
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
-    assert!(!left_on_its_record(&mut ctx).await);
+    assert!(left_on_its_record(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_held_back_mounting_more_is_not_carried_and_is_stopped() {
+    let mut ctx = updated_unasked("claim-recorded-mounted", |manifest| {
+        held_back(manifest, |kept| {
+            kept.replacen(
+                "config_path = \"/app/data\"\n",
+                "config_path = \"/app/data\"\nmount       = [{ from = \"cache\", to = \"/cache\" }]\n",
+                1,
+            )
+        })
+    })
+    .await;
+
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
+    assert!(stopped_unheld(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_gives_another_claiming_adapter_is_not_carried() {
+    let ctx = updated_unasked("claim-recorded-readapted", |manifest| {
+        held_back(manifest, |kept| {
+            kept.replace(
+                r#"speaks      = ["media.serve@1", "owner.claim@1"]"#,
+                r#"speaks      = ["media.serve@1"]"#,
+            )
+        })
+    })
+    .await;
+    let Ok(register) = crate::app::plugins::read(&ctx) else {
+        unreachable!("what is installed could not be read")
+    };
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    let now: Vec<bool> = register
+        .installed()
+        .iter()
+        .filter(|one| one.services.iter().any(|placed| placed.service == "komga"))
+        .map(|one| crate::seed::run::owning::ours(&baseline, "komga", one.installed_at))
+        .collect();
+
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
+    assert_eq!(now, [false], "the record is not under the new install");
 }
 
 #[tokio::test(start_paused = true)]
@@ -216,4 +291,26 @@ async fn a_part_an_update_found_open_after_its_claim_was_refused_loses_its_recor
     assert_eq!(asked(&again, CLAIM), 1, "the new version asked its claim");
     assert_eq!(recorded(&ctx).as_deref(), Some("not-ours"));
     assert!(!left_on_its_record(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_fresh_install_forgets_a_record_naming_no_install_that_its_part_was_lemonfibers() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-unvouched", &http);
+    let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    baseline.record(
+        "komga",
+        crate::seed::run::owning::FIELD,
+        "ours",
+        ctx.stamp(),
+    );
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let unasked = held_back(&claiming(), |kept| kept);
+
+    let installed = installing(&ctx, &source("claim-recorded-unvouched", &unasked)).await;
+
+    assert!(installed.is_ok(), "{installed:?}");
+    assert_eq!(asked(&http, CLAIM), 0, "the install asked no claim");
+    assert_eq!(recorded(&ctx), None);
+    assert!(stopped_unheld(&mut ctx).await);
 }
