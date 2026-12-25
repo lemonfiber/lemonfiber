@@ -27,9 +27,16 @@ async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
     .await;
     crate::seed::run::owning::forgotten(&rehearsing, &installed);
     crate::seed::run::owning::carried_back(&rehearsing, (&installed, &installed), &[]);
+    crate::seed::run::owning::unvouched(&rehearsing, &installed);
+    crate::seed::run::owning::carried(&rehearsing, (&installed, &installed), &[]);
 
     assert!(matches!(claimed, Ok(Ok(Owner::Theirs))), "{claimed:?}");
     assert_eq!(recorded().as_deref(), Some("ours"));
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert_eq!(
+        baseline.expected(SERVICE, crate::seed::run::owning::UNDER),
+        None
+    );
     crate::seed::run::owning::forgotten(&ctx, &installed);
     assert_eq!(recorded(), None, "the part is one of the plugin's services");
 }
