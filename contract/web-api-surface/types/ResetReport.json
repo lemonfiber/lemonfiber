@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "not_put_back": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "offer": {
       "type": [
         "string"
@@ -35,6 +41,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
     }
   },
   "variants": []

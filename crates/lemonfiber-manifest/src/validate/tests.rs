@@ -250,6 +250,16 @@ fn joins_on_a_service_of_the_stack_is_refused() {
     );
 }
 
+#[test]
+fn with_on_a_service_of_the_stack_is_refused() {
+    let said = added(r#"with = "bazarr""#);
+    assert!(
+        said.iter().any(|m| m.contains("service prowlarr")
+            && m.contains("declares with, which names a sibling of one plugin")),
+        "{said:?}"
+    );
+}
+
 /// The line every service in the shipped stack has, which these cases add to.
 const AN_ID: &str = "id = \"prowlarr\"";
 
@@ -597,6 +607,27 @@ fn a_duplicate_service_id_is_caught() {
             .any(|m| m.contains("another service already has this id")),
         "a repeated service id must be named"
     );
+}
+
+#[test]
+fn a_service_id_that_is_not_a_label_is_caught_and_one_that_is_is_not() {
+    let said = "id: not a service id";
+    let longest = "s".repeat(63);
+    let longer = "s".repeat(64);
+    for (id, caught) in [
+        ("My_Service", true),
+        ("Sonarr", true),
+        ("-sonarr", true),
+        ("sonarr-", true),
+        (longer.as_str(), true),
+        ("2fauth", false),
+        (longest.as_str(), false),
+    ] {
+        let text = edited(r#"id = "sonarr""#, &format!(r#"id = "{id}""#));
+        assert!(Manifest::from_toml(&text).is_ok(), "{id}");
+        let named = messages(&text).iter().filter(|m| m.contains(said)).count();
+        assert_eq!(named, usize::from(caught), "{id}");
+    }
 }
 
 #[test]

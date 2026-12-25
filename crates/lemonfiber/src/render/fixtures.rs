@@ -33,6 +33,8 @@ pub(super) fn seed_report(wirings: Vec<Wiring>) -> SeedReport {
         wirings,
         assessment: SeedAssessment::Assessed,
         rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     }
 }
 
@@ -289,10 +291,12 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         fencing: None,
         unfenced: Vec::new(),
         unegressed: Vec::new(),
+        waiting: Vec::new(),
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
         forwarded: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     }
 }
 

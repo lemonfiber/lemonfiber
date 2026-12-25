@@ -164,5 +164,8 @@ async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_app
 
     let said = answer(&ctx, guarding(), None, &[]).await;
 
-    assert_eq!(said.ok().flatten(), Some(guarding()));
+    let Ok(super::Answered::Unanswered(offline)) = said else {
+        unreachable!("a start answering no offer leaves the installs on offer")
+    };
+    assert_eq!(offline, guarding());
 }

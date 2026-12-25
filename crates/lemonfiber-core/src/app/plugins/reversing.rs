@@ -13,6 +13,32 @@ use super::super::Ctx;
 mod emptied;
 pub(super) use emptied::naming;
 
+/// Put an install back as [`reversing`] does, forgetting first every record that
+/// lemonfiber holds one of its services.
+pub(super) async fn uninstalled(
+    ctx: &Ctx,
+    would: &Installed,
+    stack: &Path,
+    stamp: Instant,
+) -> Reversal {
+    crate::seed::run::owning::forgotten(ctx, would);
+    reversing(ctx, would, stack, stamp).await
+}
+
+/// Take an update's new version `would` off as [`reversing`] does, putting back first what
+/// the baseline recorded of who holds its services and those of the version it replaced,
+/// `was`: lemonfiber holds again, under `was`'s install, each of `claimed` it held under it
+/// before the update, and holds none of the others.
+pub(super) async fn unupdated(
+    ctx: &Ctx,
+    (would, was, claimed): (&Installed, &Installed, &[String]),
+    stack: &Path,
+    stamp: Instant,
+) -> Reversal {
+    crate::seed::run::owning::carried_back(ctx, (would, was), claimed);
+    reversing(ctx, would, stack, stamp).await
+}
+
 /// Put the install back, container first and then the files.
 ///
 /// The container is not a journal entry — nothing on disk records that it is running —

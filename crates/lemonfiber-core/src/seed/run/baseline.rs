@@ -47,15 +47,18 @@ impl Loaded {
 /// be there but unreadable is safer surfaced for the operator to re-baseline than
 /// silently treated as one that never existed.
 pub(crate) fn load_baseline(ctx: &Ctx) -> Loaded {
-    let Some(path) = baseline_path(ctx) else {
-        return Loaded::Fresh;
-    };
-    match std::fs::read_to_string(&path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Loaded::Fresh,
-        Err(_) => Loaded::Lost,
+    baseline_path(ctx).map_or(Loaded::Fresh, |path| read_at(&path).0)
+}
+
+/// The baseline kept at `path`, as [`load_baseline`] reads it, and the text it was read
+/// from where it was formed.
+pub(super) fn read_at(path: &std::path::Path) -> (Loaded, Option<String>) {
+    match std::fs::read_to_string(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Loaded::Fresh, None),
+        Err(_) => (Loaded::Lost, None),
         Ok(text) => match serde_json::from_str(&text) {
-            Ok(baseline) => Loaded::Formed(baseline),
-            Err(_) => Loaded::Lost,
+            Ok(baseline) => (Loaded::Formed(baseline), Some(text)),
+            Err(_) => (Loaded::Lost, None),
         },
     }
 }
@@ -65,9 +68,22 @@ pub(crate) fn load_baseline(ctx: &Ctx) -> Loaded {
 /// the worst a lost write costs is the next run re-reading current state as the
 /// baseline rather than the prior one.
 pub(crate) fn save_baseline(ctx: &Ctx, baseline: &crate::baseline::Baseline) {
-    if let Some(path) = baseline_path(ctx) {
-        let _ = store::write(&path, &serde_json::to_string(baseline).unwrap_or_default());
-    }
+    let _ = written_baseline(ctx, baseline);
+}
+
+/// Write the baseline where the next run will read it, or say why it could not be.
+///
+/// # Errors
+///
+/// Returns the store's [`store::Failure`] where the file could not be written.
+pub(crate) fn written_baseline(
+    ctx: &Ctx,
+    baseline: &crate::baseline::Baseline,
+) -> Result<(), store::Failure> {
+    let Some(path) = baseline_path(ctx) else {
+        return Ok(());
+    };
+    store::write(&path, &serde_json::to_string(baseline).unwrap_or_default())
 }
 
 /// Where the baseline is kept: beside the environment file, in the configuration

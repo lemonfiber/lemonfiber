@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::doctor::BUNDLED_CHECKS;
 use crate::error::codes::plugin::UNCONFORMING;
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
@@ -19,7 +19,7 @@ use super::offering::{self, Consent};
 use super::twice::already;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{
-    claimed, kept_at, proving, refused, reversing, standing, unreadable_source, unrecordable,
+    claimed, kept_at, proving, refused, standing, uninstalled, unreadable_source, unrecordable,
     verifying, writing,
 };
 
@@ -51,6 +51,14 @@ fn owing(
     );
     would.owed = proving::owed(stated, &waiting);
     waiting
+}
+
+/// Refuse installing `would` into `stack` where a directory it mounts is reached through a
+/// link, and otherwise forget every record naming no install that lemonfiber holds one of
+/// its services, none being made by this install, or refuse where that cannot be written.
+fn cleared(ctx: &Ctx, would: &Installed, stack: &Path) -> Result<(), Box<Problem>> {
+    writing::unlinked(ctx, would, stack)?;
+    crate::seed::run::owning::unvouched(ctx, would).map_err(|failure| Box::new(failure.problem()))
 }
 
 /// Settle what installing this source decides, write the plugin's wiring, and record
@@ -161,7 +169,7 @@ pub(super) async fn install(
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        writing::unlinked(ctx, &would, stack)?;
+        cleared(ctx, &would, stack)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would.plugin, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
@@ -203,7 +211,7 @@ pub(super) async fn install(
             // file that could not be written — and a plugin whose container is up
             // with nothing recording it is the state this verb exists to not leave.
             if let Err(why) = super::super::record::keep(kept_at(ctx).as_deref(), &after) {
-                let back = reversing(ctx, &would, stack, stamp).await;
+                let back = uninstalled(ctx, &would, stack, stamp).await;
                 return Err(Box::new(unrecordable(&would.plugin, *why, &back)));
             }
             recorded = true;
@@ -212,7 +220,7 @@ pub(super) async fn install(
             recipes_ran
                 .extend(claimed::recorded(ctx, &read.manifest, &would, &stack_manifest).await?);
         } else {
-            put_back = Some(reversing(ctx, &would, stack, stamp).await);
+            put_back = Some(uninstalled(ctx, &would, stack, stamp).await);
         }
     }
 
@@ -351,7 +359,7 @@ async fn followed(
     match ran {
         Ok(ran) => Ok(ran),
         Err(unfollowed) => {
-            let back = reversing(ctx, coming.would, coming.stack, coming.stamp).await;
+            let back = uninstalled(ctx, coming.would, coming.stack, coming.stamp).await;
             Err(Box::new(
                 unfollowed.problem(&coming.would.plugin, super::left_behind(&back)),
             ))

@@ -180,7 +180,8 @@ async fn made(ctx: &Ctx, data_root: Option<&Path>, asking: &[Asked<'_>]) -> Vec<
 /// Whether `part`, which `speaker` speaks for, may be asked: where `speaker` claims it
 /// over `owner.claim`, only once lemonfiber holds it.
 fn held(speaker: &Filler, part: &Filler, baseline: &Baseline) -> bool {
-    !speaker.contracted(claim::CAPABILITY, claim::MAJOR) || super::owning::ours(baseline, &part.id)
+    !speaker.contracted(claim::CAPABILITY, claim::MAJOR)
+        || super::owning::ours(baseline, &part.id, speaker.installed_at)
 }
 
 /// The media types `filed` names, one after another.

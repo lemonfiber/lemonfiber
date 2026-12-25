@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A part a first start could not claim, stopped again unless `unstopped` names it still\nrunning.",
+  "type": "object",
+  "properties": {
+    "adapter": {
+      "description": "The service speaking `owner.claim` in front of it, which was asked to claim it; none\nwhere what is installed or what is held back could not be read to find it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "service": {
+      "description": "The service nobody it trusts holds.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why it is not lemonfiber's: open still, a claim that failed, an adapter that did not\nanswer, or what would say so could not be read.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "why"
+  ]
+}

@@ -231,6 +231,11 @@ fn an_operation_publishes_where_its_answer_holds_a_credential() {
         secret,
         vec![
             (
+                "indexer.source@1".to_owned(),
+                "torznab",
+                serde_json::json!(["/api_key"])
+            ),
+            (
                 "identity.source@1".to_owned(),
                 "whoever",
                 serde_json::json!(["/token"])

@@ -21,6 +21,10 @@ pub enum State {
     Restarted {
         /// The service started again.
         service: String,
+        /// A service started with it that the one gate holds back, left as it was, and
+        /// why; absent where none was left.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        left: Option<String>,
     },
     /// Present and correct; nothing was done.
     AlreadyWired,
@@ -287,6 +291,14 @@ pub struct Report {
     /// states are reachable only here, and that the last line of the report is an
     /// instruction to run it for real rather than to run it again.
     pub rehearsed: bool,
+    /// Each service a stop of a part the seed could not claim left running, with why;
+    /// none where every such part was stopped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstopped: Vec<crate::model::Unstopped>,
+    /// Each part the seed stopped again because it could not claim it, with why; carried
+    /// to what ran the seed, and never written out, since each is said among `wirings`.
+    #[serde(skip)]
+    pub stopped: Vec<crate::model::Unclaimed>,
 }
 
 impl Report {

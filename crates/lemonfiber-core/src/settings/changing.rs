@@ -91,11 +91,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         &after,
     )?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
-    let starts = [
-        released(&super::run::waiting(ctx, &manifest, installed), &waiting),
-        owed_again(installed, &regenerates, &waiting),
-    ]
-    .concat();
+    let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
     let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
     let standing = offer(&settings, &regenerates, &restarts, &starts);
     let mut change = SettingChange {
@@ -103,15 +99,22 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         regenerates,
         restarts,
         starts,
+        deferred,
         applied: false,
         agreement: standing.clone(),
         unrestarted: None,
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
+        unchecked: Vec::new(),
         unasked: None,
         waiting,
+        claimed: Vec::new(),
     };
+    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
+    (change.claimed, change.proved, change.unasked) =
+        (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
     let Some(answered) = asked.agreement else {
         return Ok(SettingsReport {
             guards: crate::app::plugins::guarding::rehearsed(ctx, &manifest).await,
@@ -199,19 +202,28 @@ async fn written(
     {
         crate::automations::turned_off(ctx)?;
     }
-    if changing.contains_key(crate::plex_link::SETTING) {
-        let _ = Box::pin(crate::seed::run::seed(ctx, false)).await;
-    }
+    let seeded = if changing.contains_key(crate::plex_link::SETTING) {
+        Box::pin(crate::seed::run::seed(ctx, false)).await.ok()
+    } else {
+        None
+    };
     change.applied = true;
-    change.unrestarted = restarting::restarted(
-        ctx,
-        &[change.restarts.clone(), change.starts.clone()].concat(),
-    )
-    .await;
-    let owing = crate::app::plugins::owing::asked(ctx, &change.starts).await;
-    (change.proved, change.stopped, change.unstopped) =
-        (owing.proved, owing.stopped, owing.unstopped);
-    change.unasked = owing.unasked;
+    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    let mut first;
+    (change.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+    if let Some(seeded) = seeded {
+        first.unclaimed.extend(seeded.stopped);
+        first.unstopped.extend(seeded.unstopped);
+    }
+    crate::app::engine::first::refused(&first)?;
+    (
+        change.claimed,
+        change.proved,
+        change.stopped,
+        change.unstopped,
+    ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+    change.unasked = first.unasked;
+    change.unchecked = first.unchecked;
     Ok(())
 }
 
@@ -385,6 +397,24 @@ fn owed_again(installed: &[Installed], regenerates: &[String], waiting: &[Waitin
         .filter(|service| regenerates.contains(service))
         .filter(|service| !waiting.iter().any(|still| still.service == *service))
         .collect()
+}
+
+/// What a change leaving `waiting` held back starts: each service it releases that a
+/// running form holds, and each it regenerates that is owed a proof; and each it releases
+/// that no running form holds, which the next start of such a form starts.
+async fn starting(
+    ctx: &Ctx,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &[Installed]),
+    regenerates: &[String],
+    waiting: &[Waiting],
+) -> (Vec<String>, Vec<String>) {
+    let before = super::run::waiting(ctx, manifest, installed);
+    let (formed, deferred) =
+        super::forming::parted(ctx, manifest, installed, released(&before, waiting)).await;
+    (
+        [formed, owed_again(installed, regenerates, waiting)].concat(),
+        deferred,
+    )
 }
 
 /// Each of `services` not among `starts`.

@@ -82,8 +82,17 @@ pub struct SecretEntered {
     pub restarts: Vec<String>,
     /// Every service held back that it starts, having given the last thing it waited for.
     pub starts: Vec<String>,
+    /// Every service held back that it releases while no running form holds it, which the
+    /// next start of a form holding it starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deferred: Vec<String>,
     /// Why the services it restarts or starts were not, where they were not.
     pub unrestarted: Option<String>,
+    /// Each claim the first start of a service it starts asked, as a seed reports one: a
+    /// part somebody else holds reads as refused and was left running. On a rehearsal, each
+    /// claim it would ask.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claimed: Vec<crate::seed::Wiring>,
     /// Each proof owed a service it starts, with what asking it came to.
     pub proved: Vec<crate::plugin::Proving>,
     /// Every service it started that was stopped again because a proof owed it did not
@@ -92,6 +101,10 @@ pub struct SecretEntered {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
+    /// Each part lemonfiber's record says it holds that its start left running, since who
+    /// holds it could not be checked, with the adapter asked and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unchecked: Vec<crate::model::Unchecked>,
     /// Why the proofs owed the services it started could not be asked, or what they came to
     /// could not be kept, where it could not.
     pub unasked: Option<String>,
@@ -178,6 +191,10 @@ pub struct SettingChange {
     /// Every service held back that the change starts, having given the last thing it
     /// waited for.
     pub starts: Vec<String>,
+    /// Every service held back that the change releases while no running form holds it,
+    /// which the next start of a form holding it starts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deferred: Vec<String>,
     /// Whether it was written.
     pub applied: bool,
     /// What this reading names itself, part by part.
@@ -186,6 +203,11 @@ pub struct SettingChange {
     pub unrestarted: Option<String>,
     /// The services held back once the change is made, each with what it waits for.
     pub waiting: Vec<Waiting>,
+    /// Each claim the first start of a service it starts asked, as a seed reports one: a
+    /// part somebody else holds reads as refused and was left running. On a rehearsal, each
+    /// claim it would ask.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub claimed: Vec<crate::seed::Wiring>,
     /// Each proof owed a service it starts, with what asking it came to.
     pub proved: Vec<crate::plugin::Proving>,
     /// Every service it started that was stopped again because a proof owed it did not
@@ -194,6 +216,10 @@ pub struct SettingChange {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
+    /// Each part lemonfiber's record says it holds that its start left running, since who
+    /// holds it could not be checked, with the adapter asked and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unchecked: Vec<crate::model::Unchecked>,
     /// Why the proofs owed the services it started could not be asked, or what they came to
     /// could not be kept, where it could not.
     pub unasked: Option<String>,
@@ -307,6 +333,12 @@ pub enum Wanted {
         /// That service.
         service: String,
     },
+    /// The service of its plugin it runs beside, which is held back itself: the one it is
+    /// declared `with`, or the first of those naming it in `joins`.
+    Beside {
+        /// That service.
+        service: String,
+    },
 }
 
 impl Wanted {
@@ -334,6 +366,7 @@ impl Wanted {
             } => format!("the setting {setting}"),
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
+            Self::Beside { service } => format!("{service}, which it runs beside"),
         }
     }
 }

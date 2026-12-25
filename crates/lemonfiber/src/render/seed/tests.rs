@@ -166,6 +166,8 @@ fn a_rehearsed_pass_says_it_wrote_nothing_and_what_running_it_for_real_would_tak
         )],
         assessment: SeedAssessment::Assessed,
         rehearsed: true,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     let text = seeding(&waiting).text();
     assert!(text.contains("1 left to wire — run it again without --dry-run."));
@@ -179,6 +181,8 @@ fn a_rehearsed_pass_says_it_wrote_nothing_and_what_running_it_for_real_would_tak
         wirings: vec![wiring("a", SeedState::AlreadyWired)],
         assessment: SeedAssessment::Assessed,
         rehearsed: true,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     let done = seeding(&settled).text();
     assert!(done.contains("a real run would change nothing"), "{done}");
@@ -249,6 +253,8 @@ fn a_lost_baseline_says_drift_could_not_be_assessed() {
         wirings: vec![wiring("a", SeedState::Wired)],
         assessment: SeedAssessment::Unassessable,
         rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert!(seeding(&report).text().contains("could not be read"));
 }
@@ -284,9 +290,48 @@ fn a_connection_taken_up_by_a_restart_says_what_restarted() {
         "a",
         SeedState::Restarted {
             service: "recyclarr".to_owned(),
+            left: None,
         },
     )]);
     assert!(seeding(&report)
         .text()
         .contains("wired, recyclarr restarted to take it up"));
+}
+
+#[test]
+fn a_restart_that_left_a_sibling_as_it_was_says_why() {
+    let report = seed_report(vec![wiring(
+        "a",
+        SeedState::Restarted {
+            service: "cross-seed".to_owned(),
+            left: Some("cross-seed-rehearsal was left as it is: it is held back".to_owned()),
+        },
+    )]);
+    let text = seeding(&report).text();
+    assert!(
+        text.contains("wired, cross-seed restarted to take it up")
+            && text.contains("cross-seed-rehearsal was left as it is: it is held back"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_seed_whose_stop_of_a_part_failed_says_it_under_its_refusal() {
+    let report = SeedReport {
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "answering".to_owned(),
+            because: "it would not stop".to_owned(),
+        }],
+        ..seed_report(vec![wiring("a", SeedState::Wired)])
+    };
+
+    let text = seeding(&report).text();
+
+    assert!(
+        text.contains(
+            "LIFE-19: answering could not be claimed and is still running, since stopping it \
+             again failed: it would not stop"
+        ),
+        "{text}"
+    );
 }

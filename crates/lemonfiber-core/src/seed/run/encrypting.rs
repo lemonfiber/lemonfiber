@@ -130,6 +130,7 @@ pub(super) async fn served(
                     .await;
                 State::Restarted {
                     service: server.id().to_owned(),
+                    left: None,
                 }
             }
             Err(why) => State::Failed {

@@ -348,6 +348,9 @@ that it is a fault of the stack.
 | `LIFE-14` | `OFFLINE_INSTALL_UNHELD` | error | 1 | 409 | 0.18.0 | Raised where an install a start was agreed to did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-17` | `MOUNT_UNOWNED` | error | 1 | 409 | 0.20.0 | Raised when a start finds a directory of the stack's own on the way to a service's mount source that is another user's. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
@@ -620,6 +623,7 @@ that it is a fault of the stack.
 | `RESTORE-10` | `NOT_REPOINTED` | error | 1 | 500 | 0.9.0 | Raised when the restored settings could not be pointed at this machine's data root. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-11` | `MOVED_ON` | warning | 1 | 400 | 0.9.0 | Raised when consent was given for a listing that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-12` | `NOT_OURS` | error | 1 | 500 | 0.14.0 | Raised when the archive holds trees lemonfiber does not manage. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 
@@ -721,6 +725,7 @@ that it is a fault of the stack.
 | `STACK-18` | `SERVICE_UNEGRESSED` | error | 1 | 409 | 0.19.2 | Raised where a start names a service declaring egress no egress can be written for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-20` | `SERVICE_MARKED` | error | 1 | 503 | 0.20.0 | Raised where a household member's act needs a service a mark is on, stopped again or left running because a proof owed it did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-21` | `SERVICE_WAITING` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until the operator gives what it needs to start. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

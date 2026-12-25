@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::alike::apart;
+use super::issued::written_out;
+use super::scrubbed::REDACTED as WRITTEN;
 use super::{Retaking, Took};
 use crate::error::withheld::{is_secret, names_a_secret, withheld, REDACTED};
 use crate::plugin::recorded::{self, authored, noted, Answer, Of, Recording};
@@ -48,12 +50,15 @@ pub(super) fn answered_before(root: &Path, fixture: &str) -> Option<Answer> {
 static UNDECLARED: BTreeMap<String, String> = BTreeMap::new();
 
 /// Where an answer taken again may differ from its recording: each place its request
-/// names in `varies`, held to the shape it names, and each place the schema of what a
-/// contract answers types as an instant, held to a whole number of seconds.
+/// names in `varies`, held to the shape it names, each place the schema of what a
+/// contract answers types as an instant, held to a whole number of seconds, and each place
+/// the contract names the answer holding a credential the upstream issues, which a
+/// recording holds written as `<redacted>`.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Varying<'v> {
     declared: &'v BTreeMap<String, String>,
     answered: Option<&'v Value>,
+    issued: &'v [&'v str],
 }
 
 impl<'v> Varying<'v> {
@@ -61,6 +66,7 @@ impl<'v> Varying<'v> {
     pub(super) const NOWHERE: Varying<'static> = Varying {
         declared: &UNDECLARED,
         answered: None,
+        issued: &[],
     };
 
     /// Each place a request's `varies` names.
@@ -68,14 +74,17 @@ impl<'v> Varying<'v> {
         Self {
             declared,
             answered: None,
+            issued: &[],
         }
     }
 
-    /// Each place the schema `answered` of what a contract answers types as an instant.
-    pub(super) const fn answered(answered: &'v Value) -> Self {
+    /// Each place the schema `answered` of what a contract answers types as an instant,
+    /// and each place in `issued` the contract names the answer holding a credential.
+    pub(super) const fn answered(answered: &'v Value, issued: &'v [&'v str]) -> Self {
         Self {
             declared: &UNDECLARED,
             answered: Some(answered),
+            issued,
         }
     }
 }
@@ -246,6 +255,17 @@ fn in_a_recording(answer: &Answer) -> Value {
 /// Where `held` parts from `taken`, in words naming each as `sides` does, each place
 /// `varying` names held to its shape alone; nothing where it holds what was taken.
 fn parted(held: Value, taken: Value, varying: Varying<'_>, sides: Sides) -> Option<String> {
+    if let Some(place) = held
+        .pointer(ANSWERED)
+        .and_then(|answer| written_out(varying.issued, answer))
+    {
+        return Some(format!(
+            "at {} {} holds a credential its contract names written out, where a recording \
+             holds {WRITTEN}",
+            crate::text::plain(&format!("{ANSWERED}{place}")),
+            sides.held
+        ));
+    }
     let ((held, held_at), (taken, taken_at)) = match (
         unvaried(held.clone(), varying),
         unvaried(taken.clone(), varying),

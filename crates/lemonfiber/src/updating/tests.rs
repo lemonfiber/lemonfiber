@@ -58,6 +58,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         stack_edits: Vec::new(),
         applied: Vec::new(),
         halted: None,
+        held: Vec::new(),
         changelog: crate::render::fixtures::notes("0.4.0"),
         offer: "the-offer".to_owned(),
         unvetted: None,
@@ -65,6 +66,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         moves,
         guards: Vec::new(),
         pulled_into: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     }
 }
 

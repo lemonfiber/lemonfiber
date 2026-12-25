@@ -68,7 +68,13 @@ pub(super) async fn apply(
     // Built while nothing has been touched, so a stack that cannot be resolved or
     // written stops the run before the first service is stopped rather than after a
     // backup has been taken and half of them have moved.
-    let taking = steps(ctx, taking).await?;
+    let (taking, held) = steps(ctx, manifest, taking).await?;
+    if taking.is_empty() {
+        return Ok(Report {
+            held,
+            ..Report::proposed(changes, Vec::new(), true)
+        });
+    }
 
     // Asked before anything stops, because stopping is what would interrupt them.
     let active = named(&engine::in_flight(ctx, &[], &[]).await);
@@ -90,7 +96,7 @@ pub(super) async fn apply(
     let claim = engine::claimed(ctx, OPERATION).await?;
     let run = moved(ctx, manifest, &taking).await;
     engine::released(claim).await;
-    let (backup, edits, applied, halted) = run?;
+    let (backup, edits, applied, halted, first) = run?;
 
     // Recorded before the report is built, so a run that is reported is a run that is
     // in the record. Until this, the largest change this product makes to a machine
@@ -114,6 +120,7 @@ pub(super) async fn apply(
         stack_edits: edits,
         applied,
         halted,
+        held,
         changelog: super::brought(),
         offer: String::new(),
         unvetted: None,
@@ -121,6 +128,7 @@ pub(super) async fn apply(
         moved: Vec::new(),
         guards: Vec::new(),
         pulled_into: Some(pulled_into),
+        first,
     })
 }
 
@@ -186,12 +194,18 @@ struct Step {
     renewal: engine::Renewal,
 }
 
-/// Each change with the invocation that takes it, or why none could be built.
+/// Each change with the invocation that takes it, or why none could be built; and each
+/// service a change moves that the stack holds back, which no step takes.
 ///
 /// # Errors
 ///
 /// Returns the [`Problem`] for a stack that cannot be resolved or written.
-async fn steps(ctx: &Ctx, taking: Vec<Change>) -> Result<Vec<Step>, Box<Problem>> {
+async fn steps(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    taking: Vec<Change>,
+) -> Result<(Vec<Step>, Vec<String>), Box<Problem>> {
+    let (held, taking) = held_apart(taking, engine::held_now(ctx, manifest));
     let mut steps = Vec::with_capacity(taking.len());
     for change in taking {
         let started = Action::Start(vec![change.service.clone()]);
@@ -202,7 +216,19 @@ async fn steps(ctx: &Ctx, taking: Vec<Change>) -> Result<Vec<Step>, Box<Problem>
             renewal: invocation.renewal,
         });
     }
-    Ok(steps)
+    Ok((steps, held))
+}
+
+/// Each service of `taking` that `held` says the stack holds back, and every change to
+/// one it does not, in order.
+fn held_apart(taking: Vec<Change>, held: impl Fn(&str) -> bool) -> (Vec<String>, Vec<Change>) {
+    let (kept, taken): (Vec<Change>, Vec<Change>) = taking
+        .into_iter()
+        .partition(|change| held(change.service.as_str()));
+    (
+        kept.into_iter().map(|change| change.service).collect(),
+        taken,
+    )
 }
 
 /// Stop, capture, and move — the three that must happen in that order.
@@ -216,10 +242,12 @@ async fn moved(
         Vec<crate::model::StackEdit>,
         Vec<Applied>,
         Option<String>,
+        crate::model::FirstStart,
     ),
     Box<Problem>,
 > {
     fetched(ctx, taking).await;
+    let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // From here the stack is down, so anything that fails before it is brought back
     // has to say so itself: the operator has no other way to learn it.
@@ -241,14 +269,28 @@ async fn moved(
     // the run meant to take has been taken and each service answered its own probe,
     // so the update is done and there is nothing to undo — and an error in place of
     // the report is what would have somebody reverse a migration that worked.
-    let halted = match halted {
-        stopped @ Some(_) => stopped,
-        None => whole(ctx, &Action::Start(Vec::new()))
-            .await
-            .err()
-            .map(|cause| unrestored(&cause)),
+    let mut addressed: Vec<String> = taking
+        .iter()
+        .map(|step| step.change.service.clone())
+        .collect();
+    let halted = if halted.is_some() {
+        halted
+    } else {
+        let restored = whole(ctx, &Action::Start(Vec::new())).await;
+        addressed.extend(engine::Containers::read(ctx).await.living());
+        restored.err().map(|cause| unrestored(&cause))
     };
-    Ok((archive.path.display().to_string(), edits, applied, halted))
+    // Whatever came back up that was not running before the update, or that a start of
+    // the run addressed, and that the stack holds back or owes a proof is first-started,
+    // as any start's is: claimed, or stopped again and said.
+    let first = engine::first::started(ctx, &before, &addressed).await;
+    Ok((
+        archive.path.display().to_string(),
+        edits,
+        applied,
+        halted,
+        first,
+    ))
 }
 
 /// Fetch the image each step moves onto, while the stack is still running.
@@ -256,7 +298,8 @@ async fn moved(
 /// Best effort, and nothing is reported from it: a fetch that did not land leaves the
 /// start that follows to fetch for itself, which reports what it could not fetch the
 /// way it always has. A machine where fetching is switched off fetches nothing here,
-/// and its starts are told never to.
+/// and its starts are told never to. `taking` holds a step: an update left with none
+/// returns before it fetches.
 async fn fetched(ctx: &Ctx, taking: &[Step]) {
     let services = taking
         .iter()
@@ -433,3 +476,6 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
         tokio::time::sleep(POLL).await;
     }
 }
+
+#[cfg(test)]
+mod tests;

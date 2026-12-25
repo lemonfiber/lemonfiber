@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "confirmed": {
       "type": [
         "boolean"
@@ -39,6 +45,12 @@
     "halted": {
       "type": [
         "null|string"
+      ],
+      "required": false
+    },
+    "held": {
+      "type": [
+        "array[string]"
       ],
       "required": false
     },
@@ -66,6 +78,12 @@
       ],
       "required": true
     },
+    "proved": {
+      "type": [
+        "array[ref:PluginProving]"
+      ],
+      "required": false
+    },
     "pulled_into": {
       "type": [
         "anyOf(null,ref:Room)"
@@ -89,6 +107,36 @@
         "ref:UpdateState"
       ],
       "required": true
+    },
+    "stopped": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
+    "unclaimed": {
+      "type": [
+        "array[ref:Unclaimed]"
+      ],
+      "required": false
+    },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
     },
     "unvetted": {
       "type": [

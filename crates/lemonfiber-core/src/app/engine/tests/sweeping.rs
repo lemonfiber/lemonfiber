@@ -157,3 +157,23 @@ async fn a_start_whose_profiles_cannot_be_written_beside_the_project_brings_noth
         "Compose was not asked to bring anything up"
     );
 }
+
+#[tokio::test]
+async fn a_rehearsed_teardown_takes_no_network_away_and_names_no_first_start() {
+    let networks = Networked::holding(&HELD);
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = machine("rehearsed-down", &networks, runner.clone());
+    let teardown = crate::app::command::Teardown {
+        forms: Vec::new(),
+        wait: crate::app::engine::Waiting::Never,
+    };
+
+    let outcome = crate::app::dispatch(Command::Down(teardown), &ctx.rehearsing()).await;
+
+    let Ok(Outcome::Lifecycle(report)) = outcome else {
+        unreachable!("a rehearsed teardown reports what it would stop: {outcome:?}")
+    };
+    assert_eq!(report.first, crate::model::FirstStart::default());
+    assert!(networks.taken().is_empty());
+    assert!(!runner.ran("down"), "{:?}", runner.seen());
+}

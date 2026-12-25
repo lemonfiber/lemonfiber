@@ -14,6 +14,13 @@
         "$ref": "StackMoveTaken.json"
       }
     },
+    "not_put_back": {
+      "description": "Each connection the reset could not put back, and how it stands: a part it could not\nclaim back, which a confirmed reset stops again with each service started with it, a\npart whose adapter does not offer to say who holds it, and a service a claim started\nagain beside which a sibling the one gate holds was left as it is.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    },
     "offer": {
       "description": "The name of this reading, which the reset takes as its yes.",
       "type": "string"
@@ -34,6 +41,13 @@
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "unstopped": {
+      "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
       }
     }
   },

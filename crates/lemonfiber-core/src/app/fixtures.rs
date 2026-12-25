@@ -45,6 +45,16 @@ pub(crate) struct FakeArchive {
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
+    pub(crate) aimed: Mutex<Vec<Vec<String>>>,
+    /// A file made unreadable as a baseline once the archive is staged, before what runs
+    /// then.
+    pub(crate) spoiling: Option<PathBuf>,
+    /// What a commit fails with once the archive is staged and what runs before it has
+    /// run, before anything is moved.
+    pub(crate) commit: Result<(), Fault>,
+    /// A file made a directory once what runs before the commit has run, so nothing can
+    /// be written there.
+    pub(crate) blocking: Option<PathBuf>,
 }
 
 impl FakeArchive {
@@ -64,6 +74,10 @@ impl FakeArchive {
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
+            aimed: Mutex::new(Vec::new()),
+            spoiling: None,
+            commit: Ok(()),
+            blocking: None,
         }
     }
 
@@ -72,6 +86,18 @@ impl FakeArchive {
     pub(crate) fn holding(version: &str, schema: u32) -> Self {
         Self {
             manifest: Ok(manifest_of(version, schema)),
+            ..Self::roomy()
+        }
+    }
+
+    /// The same archive, holding a manifest of the one service `name`'s configuration.
+    pub(crate) fn of_service(name: &str) -> Self {
+        let scope = Scope::Service {
+            name: name.to_owned(),
+        };
+        let plan = backup::plan(&paths(), &scope, &[]);
+        Self {
+            manifest: Ok(Manifest::describe(&plan, CURRENT, STAMPED, "/srv/media")),
             ..Self::roomy()
         }
     }
@@ -101,6 +127,11 @@ impl FakeArchive {
     /// What it was asked to unpack, in the order it was asked.
     pub(crate) fn extractions(&self) -> Vec<PathBuf> {
         self.extracted.lock().map(|e| e.clone()).unwrap_or_default()
+    }
+
+    /// The paths inside the archive each unpacking was told its entries must lie under.
+    pub(crate) fn aims(&self) -> Vec<Vec<String>> {
+        self.aimed.lock().map(|a| a.clone()).unwrap_or_default()
     }
 
     /// Where it was asked to write, in the order it was asked.
@@ -167,11 +198,49 @@ impl Reader for FakeArchive {
     async fn extract(
         &self,
         src: &Path,
-        _targets: &[(String, PathBuf)],
+        targets: &[(String, PathBuf)],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        extract(self, src, _targets)
+        unpacked(self, src, targets, Box::new(|| Ok(())))
     }
+
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        _meter: std::sync::Arc<dyn crate::copying::Meter>,
+        ready: crate::archive::Ready,
+    ) -> Result<(), Fault> {
+        unpacked(self, src, targets, ready)
+    }
+}
+
+/// What `archive` comes to unpacking `src` into `targets`, running `ready` once it has
+/// staged: a fault it raises before anything is moved comes before `ready`, and one it
+/// raises committing, after.
+fn unpacked(
+    archive: &FakeArchive,
+    src: &Path,
+    targets: &[(String, PathBuf)],
+    ready: crate::archive::Ready,
+) -> Result<(), Fault> {
+    if archive
+        .extract
+        .as_ref()
+        .is_err_and(|fault| !fault.committed)
+    {
+        return archive.extract.clone();
+    }
+    if let Some(spoiled) = &archive.spoiling {
+        let _ = std::fs::write(spoiled, "not a baseline");
+    }
+    ready()?;
+    if let Some(blocked) = &archive.blocking {
+        let _ = std::fs::remove_file(blocked);
+        let _ = std::fs::create_dir_all(blocked);
+    }
+    archive.commit.clone()?;
+    extract(archive, src, targets)
 }
 
 /// A context that keeps its archives in the shared layout, through `vault`.
@@ -221,10 +290,15 @@ fn remove(archive: &FakeArchive, _dir: &Path, name: &str) -> Result<(), Fault> {
     archive.remove.clone()
 }
 
-fn extract(archive: &FakeArchive, src: &Path, _targets: &[(String, PathBuf)]) -> Result<(), Fault> {
-    if let Ok(mut extracted) = archive.extracted.lock() {
-        extracted.push(src.to_path_buf());
-    }
+fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> Result<(), Fault> {
+    let _ = archive
+        .extracted
+        .lock()
+        .map(|mut extracted| extracted.push(src.to_path_buf()));
+    let _ = archive
+        .aimed
+        .lock()
+        .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
     archive.extract.clone()
 }
 

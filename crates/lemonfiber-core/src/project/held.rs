@@ -6,9 +6,9 @@ use crate::model::Waiting;
 use crate::plugin::Installed;
 use crate::topology::Topology;
 
-/// Each service of `installed` a proof its plugin still owes is asked of, and each
-/// `topology` places inside one: started only by the act that asks that proof, and kept
-/// from every other start until it holds.
+/// Each service of `installed` a proof its plugin still owes is asked of, and each held
+/// back with one, as `topology` and `installed` hold it: started only by the act that asks
+/// that proof, and kept from every other start until it holds.
 pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
     crate::settings::waiting::through(
         installed
@@ -20,12 +20,13 @@ pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting
             })
             .collect(),
         topology,
+        installed,
     )
 }
 
 /// Each service of `manifest`'s and `installed`'s held back, as `reading` and `topology`
 /// settle it: each waiting for a value only the operator gives, each of `owing`, and each
-/// placed inside either.
+/// held back with either.
 pub(super) fn waiting(
     manifest: &Manifest,
     installed: &[Installed],
@@ -38,6 +39,7 @@ pub(super) fn waiting(
     crate::settings::waiting::through(
         valued.into_iter().chain(owing.iter().cloned()).collect(),
         topology,
+        installed,
     )
     .into_iter()
     .map(|held| held.service)

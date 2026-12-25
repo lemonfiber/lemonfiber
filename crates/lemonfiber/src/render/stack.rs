@@ -270,11 +270,13 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for why in report.fencing.iter().chain(&report.rendering) {
         lines.put(format!("not asked: {why}"));
     }
+    lines.extend(super::waiting::waiting(&report.waiting));
 
     if let Some(condition) = report.condition {
         lines.spaced(describe(condition));
         lines.extend(show(&report.services));
     }
+    lines.extend(super::first::first(&report.first));
     let said = [&report.secured, &report.forwarding, &report.watched];
     for said in said.into_iter().flatten() {
         lines.spaced(said.clone());

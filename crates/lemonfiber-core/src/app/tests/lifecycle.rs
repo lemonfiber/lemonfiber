@@ -103,7 +103,7 @@ async fn starting_named_services_is_the_start_compose_spells_that_way() {
         .with_patience(std::time::Duration::ZERO);
     let command = Command::Start {
         forms: vec!["dl".to_owned()],
-        services: vec!["qbittorrent".to_owned()],
+        services: vec!["sabnzbd".to_owned()],
     };
     let produced = report(dispatch(command, &ctx).await);
 
@@ -116,7 +116,7 @@ async fn starting_named_services_is_the_start_compose_spells_that_way() {
         "it is a start, and reports as one"
     );
     assert!(
-        produced.is_some_and(|report| report.command.contains(&"qbittorrent".to_owned())),
+        produced.is_some_and(|report| report.command.contains(&"sabnzbd".to_owned())),
         "and the command it ran names the service rather than the form"
     );
 }
@@ -434,7 +434,7 @@ async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_
     ctx.narrator = heard.clone();
     let command = Command::Start {
         forms: vec!["dl".to_owned()],
-        services: vec!["qbittorrent".to_owned()],
+        services: vec!["sabnzbd".to_owned()],
     };
 
     let refused = dispatch(command, &ctx).await.err();
@@ -465,4 +465,42 @@ async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_
         "{:?}",
         heard.said()
     );
+}
+
+/// A pull a registry keeps refusing for its rate limit is refused as its own code, and
+/// asks nothing of what it fetched for.
+#[tokio::test(start_paused = true)]
+async fn a_pull_a_registry_keeps_refusing_for_its_rate_limit_is_refused_and_judges_nothing() {
+    let limited = "error from registry: retry-after: 29.087µs, allowed: 44000/minute";
+    let runner = lemonfiber_fixtures::support::Keyed::answering(
+        vec![("pull", Ok(lemonfiber_fixtures::support::refused(limited)))],
+        Ok(lemonfiber_fixtures::support::spoke("")),
+    );
+    let ctx = a_context()
+        .runner(runner.clone())
+        .settings(Settings {
+            protocols: crate::config::Protocols::both(),
+            ..Settings::default()
+        })
+        .build()
+        .with_patience(std::time::Duration::ZERO);
+
+    let refused = dispatch(
+        Command::Pull {
+            forms: vec!["dl".to_owned()],
+        },
+        &ctx,
+    )
+    .await
+    .err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code),
+        Some(crate::error::codes::life::PULL_THROTTLED)
+    );
+    assert_eq!(
+        refused.and_then(|problem| problem.detail).as_deref(),
+        Some(limited)
+    );
+    assert!(!runner.ran("stop"), "{:?}", runner.seen());
 }

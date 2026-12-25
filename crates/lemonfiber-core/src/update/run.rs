@@ -86,6 +86,11 @@ pub struct Report {
     /// say that it is still down.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub halted: Option<String>,
+    /// Each service a change moves that the stack holds back, so the run moved none of
+    /// them: each stays a change the next update offers, and its first start runs it on
+    /// the release it is pinned to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<String>,
     /// What the release that brought these pins changed.
     ///
     /// The stack this would move to is the one this build carries, and the release
@@ -122,6 +127,12 @@ pub struct Report {
     /// nothing for a run that pulled nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pulled_into: Option<crate::space::Room>,
+    /// What first starting each service the run brought back that the stack held back,
+    /// or that was owed a proof, came to: each claim, each part it could not claim and
+    /// stopped again, under `unclaimed`, and each owed proof. Absent where it first
+    /// started none.
+    #[serde(flatten)]
+    pub first: crate::model::FirstStart,
 }
 
 /// What the release carrying this build changed, as every update report says it.
@@ -147,6 +158,7 @@ impl Report {
             stack_edits: Vec::new(),
             applied: Vec::new(),
             halted: None,
+            held: Vec::new(),
             changelog: brought(),
             offer: String::new(),
             unvetted: None,
@@ -154,6 +166,7 @@ impl Report {
             moved: Vec::new(),
             guards: Vec::new(),
             pulled_into: None,
+            first: crate::model::FirstStart::default(),
         }
     }
 }
@@ -200,7 +213,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         let active = waiting(ctx, &changes).await;
         Report::proposed(changes, active, false)
     };
-    let moved = if asked.confirm && !ctx.dry_run && report.halted.is_none() {
+    let moved = if asked.confirm && !ctx.dry_run && left_whole(&report) {
         Box::pin(moving::taken(ctx, &moving_in, &asked.approved)).await
     } else {
         Vec::new()
@@ -216,6 +229,18 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         guards,
         ..report
     })
+}
+
+/// Whether a run left the stack as it means to: nothing halted it, it could say what it
+/// first started, every part it first started is claimed, and nothing it first started was
+/// stopped again for a proof that did not hold. Only such a run takes the moves in place
+/// on offer.
+fn left_whole(report: &Report) -> bool {
+    report.halted.is_none()
+        && report.first.unasked.is_none()
+        && report.first.unclaimed.is_empty()
+        && report.first.stopped.is_empty()
+        && report.first.unstopped.is_empty()
 }
 
 /// The offer an update answers: each step, by the service it moves and the releases

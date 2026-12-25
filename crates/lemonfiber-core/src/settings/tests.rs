@@ -13,6 +13,7 @@ use crate::credential::fingerprint;
 mod browser_push;
 mod changing;
 mod choosing;
+mod claiming;
 mod credentials;
 mod entering;
 mod files;

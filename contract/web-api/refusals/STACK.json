@@ -39,6 +39,11 @@
     "status": 500,
     "description": "Raised when a manifest is readable and this build cannot use it."
   },
+  "STACK-21": {
+    "name": "SERVICE_WAITING",
+    "status": 409,
+    "description": "Raised where a start or a restart names a service held back until the operator gives what it needs to start."
+  },
   "STACK-4": {
     "name": "STACK_NOT_SET_UP",
     "status": 500,

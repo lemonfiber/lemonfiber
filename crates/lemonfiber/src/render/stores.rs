@@ -1,8 +1,7 @@
 use lemonfiber_core::model::{
     Choosable, Owner, Reader, ReaderDefault, SecretEntered, SecretFrom, SecretRead, SettingChange,
-    SettingDefault, SettingMove, SettingRead, SettingsReport, Unstopped,
+    SettingDefault, SettingMove, SettingRead, SettingsReport,
 };
-use lemonfiber_core::plugin::Proving;
 
 use super::Lines;
 
@@ -185,55 +184,19 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
     if !entered.starts.is_empty() {
         lines.put(format!("  starts       {}", entered.starts.join(", ")));
     }
+    lines.extend(deferred(&entered.deferred));
     if let Some(why) = &entered.unrestarted {
         lines.put(format!(
             "The value is kept, and what reads it was not restarted: {why}"
         ));
     }
-    lines.extend(owed(
+    lines.extend(super::first::claims(&entered.claimed));
+    lines.extend(super::first::unchecked(&entered.unchecked));
+    lines.extend(super::first::owed(
         &entered.proved,
         (&entered.stopped, &entered.unstopped),
         entered.unasked.as_deref(),
     ));
-    lines
-}
-
-/// What asking the proofs owed each service an act started came to: each proof, each
-/// service stopped again because one did not hold, each that could not be, with why, and
-/// why none could be asked where they could not.
-fn owed(
-    proved: &[Proving],
-    (stopped, unstopped): (&[String], &[Unstopped]),
-    unasked: Option<&str>,
-) -> Lines {
-    let mut lines = Lines::default();
-    if let Some(why) = unasked {
-        lines.spaced(format!(
-            "What the proofs owed what it started came to is not settled: {why}"
-        ));
-    }
-    for one in proved {
-        lines.put(format!(
-            "  proved       {} — {}",
-            one.proof,
-            one.came_to
-                .as_ref()
-                .map_or_else(|| "not asked".to_owned(), super::plugin::machine::came_to)
-        ));
-    }
-    if !stopped.is_empty() {
-        lines.spaced(format!(
-            "Stopped again, because a proof owed did not hold, its proofs still owed: {}",
-            stopped.join(", ")
-        ));
-    }
-    for one in unstopped {
-        lines.spaced(format!(
-            "{} is still running: a proof owed it did not hold, and it could not be stopped \
-             again: {}",
-            one.service, one.because
-        ));
-    }
     lines
 }
 
@@ -317,6 +280,7 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     if !change.starts.is_empty() {
         lines.put(format!("  starts       {}", change.starts.join(", ")));
     }
+    lines.extend(deferred(&change.deferred));
     for consequence in change
         .settings
         .iter()
@@ -330,7 +294,9 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
             "The change is made, and what reads it was not restarted: {why}"
         ));
     }
-    lines.extend(owed(
+    lines.extend(super::first::claims(&change.claimed));
+    lines.extend(super::first::unchecked(&change.unchecked));
+    lines.extend(super::first::owed(
         &change.proved,
         (&change.stopped, &change.unstopped),
         change.unasked.as_deref(),
@@ -412,6 +378,19 @@ fn answering(change: &SettingChange, rehearsed: bool) -> Lines {
         "  lemonfiber settings {verb} --offer {}",
         change.agreement
     ));
+    lines
+}
+
+/// The line naming each service an act released that no running form holds, which the
+/// next start of a form holding it starts; nothing where there is none.
+fn deferred(services: &[String]) -> Lines {
+    let mut lines = Lines::default();
+    if !services.is_empty() {
+        lines.spaced(format!(
+            "Not started, as no form holding it is running; the next start of one starts it: {}",
+            services.join(", ")
+        ));
+    }
     lines
 }
 

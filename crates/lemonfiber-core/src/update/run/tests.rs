@@ -1,10 +1,13 @@
-use super::{named, narrowed, still_transferring, update, Asked, Report};
+use super::{left_whole, named, narrowed, still_transferring, update, Asked, Report};
 use crate::app::engine::Unfinished;
 use crate::app::{Ctx, Waiting};
 use crate::dashboard::Protocol;
+use crate::ports::process::{Output, Runner};
 use crate::test_support::{a_context, nowhere};
 use crate::update::State as Standing;
 use lemonfiber_fixtures::pulled::Pulled;
+use lemonfiber_fixtures::support::Recording;
+use std::sync::Arc;
 
 /// What was asked, with nothing narrowed and nothing agreed to.
 fn asking() -> Asked {
@@ -214,4 +217,97 @@ async fn a_confirmed_update_with_nothing_to_move_moves_nothing() {
     .await
     .map(|report| (report.confirmed, report.changes.len(), report.applied.len()));
     assert_eq!(confirmed.ok(), Some((true, 0, 0)));
+}
+
+/// A confirmed update whose one change moves a service the stack holds back stops,
+/// captures, fetches and moves nothing, names that service as held, and leaves the change
+/// on offer for the next update.
+#[tokio::test]
+async fn a_confirmed_update_whose_only_change_is_held_back_moves_nothing_and_names_it() {
+    let pin = manifest()
+        .as_ref()
+        .and_then(|manifest| narrowed(manifest, Some("gluetun")).ok())
+        .and_then(|pins| pins.into_iter().next());
+    assert!(pin.is_some(), "the stack declares gluetun");
+    let (image, older) = pin.map_or_else(Default::default, |pin| {
+        let older = if pin.tag.starts_with('v') {
+            "v0.0.1"
+        } else {
+            "0.0.1"
+        };
+        (pin.image, older.to_owned())
+    });
+    let runner = Arc::new(Recording::answering(Ok(Output {
+        status: Some(0),
+        stdout: String::new(),
+        stderr: String::new(),
+    })));
+    let mut ctx = a_context().build();
+    ctx.seams.runner = Arc::clone(&runner) as Arc<dyn Runner>;
+    let project = ctx.settings.project.clone();
+    let ctx = ctx.with_images(Pulled::holding(vec![Pulled::image(
+        &format!("{image}:{older}"),
+        1,
+        &[project.as_str()],
+    )]));
+
+    let report = update(
+        &ctx,
+        Asked {
+            service: Some("gluetun".to_owned()),
+            confirm: true,
+            ..asking()
+        },
+    )
+    .await;
+
+    assert!(report.is_ok(), "{:?}", report.as_ref().err());
+    let report = report.ok();
+    assert_eq!(
+        report.as_ref().map(|one| one.held.clone()),
+        Some(vec!["gluetun".to_owned()])
+    );
+    assert_eq!(
+        report.as_ref().map(|one| (
+            one.state,
+            one.changes.len(),
+            one.applied.len(),
+            one.backup.is_none()
+        )),
+        Some((Standing::UpdatesAvailable, 1, 0, true))
+    );
+    let moved: Vec<&str> = ["pull", "stop", "up", "start"]
+        .into_iter()
+        .filter(|subcommand| runner.ran(subcommand))
+        .collect();
+    assert_eq!(moved, Vec::<&str>::new(), "{:?}", runner.seen());
+}
+
+#[test]
+fn only_a_run_that_left_every_part_it_first_started_claimed_and_proved_takes_the_moves() {
+    let whole = Report::proposed(Vec::new(), Vec::new(), true);
+    let mut unclaimed = whole.clone();
+    unclaimed.first.unclaimed = vec![crate::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
+        why: "nobody holds it".to_owned(),
+    }];
+    let mut unstopped = whole.clone();
+    unstopped.first.unstopped = vec![crate::model::Unstopped {
+        service: "trackarr".to_owned(),
+        because: "the engine would not stop it".to_owned(),
+    }];
+    let mut halted = whole.clone();
+    halted.halted = Some("sonarr did not come back".to_owned());
+    let mut unproved = whole.clone();
+    unproved.first.stopped = vec!["trackarr".to_owned()];
+    let mut unasked = whole.clone();
+    unasked.first.unasked = Some("the stack could not be read".to_owned());
+
+    assert!(left_whole(&whole));
+    assert!(!left_whole(&unclaimed));
+    assert!(!left_whole(&unstopped));
+    assert!(!left_whole(&halted));
+    assert!(!left_whole(&unproved));
+    assert!(!left_whole(&unasked));
 }

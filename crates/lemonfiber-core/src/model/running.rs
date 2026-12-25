@@ -153,6 +153,11 @@ pub struct LifecycleReport {
     /// for it, in words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unegressed: Vec<String>,
+    /// Each service a start holds back until the operator gives what it needs to start, and
+    /// each held back with one, with everything it waits for and never a value: neither
+    /// started nor waited on, and not among the services. Empty for every other action.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<crate::model::Waiting>,
     /// Why the group owning the render devices of the engine's host was not asked or not
     /// kept, where a service takes `render` and it was not. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -161,6 +166,11 @@ pub struct LifecycleReport {
     /// words naming it. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unrendered: Vec<String>,
+    /// What first starting each service it started that the stack held back, or that was
+    /// owed a proof, came to: each claim, each part it could not claim and stopped again,
+    /// under `unclaimed`, and each owed proof. Absent where it first started none.
+    #[serde(flatten)]
+    pub first: crate::model::FirstStart,
 }
 
 /// The operator's own overlay, named because nothing in it was held to the model.
@@ -230,6 +240,16 @@ pub struct ResetReport {
     /// The service connections whose drifted value was reverted to lemonfiber's — or,
     /// unconfirmed, would be — each named as it reads in a seed report.
     pub reverted_connections: Vec<String>,
+    /// Each connection the reset could not put back, and how it stands: a part it could not
+    /// claim back, which a confirmed reset stops again with each service started with it, a
+    /// part whose adapter does not offer to say who holds it, and a service a claim started
+    /// again beside which a sibling the one gate holds was left as it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_put_back: Vec<crate::seed::Wiring>,
+    /// Each service a stop of a part the reset could not claim back left running, with why;
+    /// none where every such part was stopped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unstopped: Vec<super::Unstopped>,
     /// Whether the reset was carried out, or only previewed pending confirmation.
     pub confirmed: bool,
     /// The name of this reading, which the reset takes as its yes.

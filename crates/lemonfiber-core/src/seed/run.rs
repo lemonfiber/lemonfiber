@@ -79,7 +79,7 @@ use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
 // are, and the record of what lemonfiber last wrote. One answer to each, rather than a
 // second reader beside this one that could disagree with it.
 pub(crate) use applications::resync_application;
-pub(crate) use baseline::{load_baseline, save_baseline, Loaded};
+pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded};
 use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
@@ -118,8 +118,7 @@ pub(crate) async fn reinstalled(ctx: &Ctx) {
 /// answers `Ours` and that has not held since its plugin was installed or updated runs.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let first = Box::pin(pass(ctx, adopt)).await?;
-    let mut report =
-        again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await?;
+    let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
@@ -261,7 +260,9 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(sourcing::seed_sources(ctx, &fillers, &mut baseline).await);
     wirings.extend(automating::seed_automations(ctx, &fillers).await);
 
-    wirings.extend(owning::owned(ctx, &fillers, &installed, &mut baseline).await);
+    let (claimed, mut shut) = owning::owned(ctx, &fillers, &installed, &mut baseline).await;
+    wirings.extend(claimed);
+    wirings.append(&mut shut.held);
     let kept_off = owning::kept_off(&fillers, &installed, &baseline);
 
     // The media server and everything that signs in to it as its administrator.
@@ -334,9 +335,11 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         crate::seed::Assessment::Assessed
     };
     Ok(crate::seed::Report {
-        wirings,
+        wirings: crate::app::engine::first::withheld::wirings(ctx, wirings),
         assessment,
         rehearsed: ctx.dry_run,
+        stopped: shut.stopped,
+        unstopped: shut.left,
     })
 }
 

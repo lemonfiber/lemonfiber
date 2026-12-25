@@ -247,6 +247,8 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
             diff: String::new(),
         }],
         reverted_connections: Vec::new(),
+        not_put_back: Vec::new(),
+        unstopped: Vec::new(),
         offer: "00000000-00000000".to_owned(),
         confirmed: false,
         guards: Vec::new(),
@@ -259,6 +261,8 @@ fn an_unconfirmed_reset_that_found_edits_asks_to_be_confirmed() {
         rehearsed: false,
         reverted: Vec::new(),
         reverted_connections: Vec::new(),
+        not_put_back: Vec::new(),
+        unstopped: Vec::new(),
         offer: "00000000-00000000".to_owned(),
         confirmed: false,
         guards: Vec::new(),
@@ -279,6 +283,8 @@ fn a_seed_that_left_work_undone_says_so_and_a_conflict_says_it_differently() {
         }],
         assessment: Assessment::Assessed,
         rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert_eq!(
         format!("{:?}", settled(&Outcome::Seed(settled_seed))),
@@ -296,6 +302,8 @@ fn a_seed_that_left_work_undone_says_so_and_a_conflict_says_it_differently() {
         }],
         assessment: Assessment::Assessed,
         rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert_ne!(format!("{:?}", settled(&Outcome::Seed(blocked))), success());
 }
@@ -338,6 +346,8 @@ fn a_seed_left_only_with_work_to_retry_is_told_from_one_with_a_conflict() {
         }],
         assessment: Assessment::Assessed,
         rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert_ne!(format!("{:?}", settled(&Outcome::Seed(waiting))), success());
 }
@@ -357,6 +367,8 @@ fn a_seed_that_only_said_what_it_would_do_answered_the_question_it_was_asked() {
         }],
         assessment: Assessment::Assessed,
         rehearsed: true,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
     };
     assert_eq!(
         format!("{:?}", settled(&Outcome::Seed(rehearsed))),

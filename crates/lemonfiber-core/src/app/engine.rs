@@ -5,13 +5,17 @@
 
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
-use crate::model::{LifecycleReport, StackEdit};
+use crate::model::LifecycleReport;
 use crate::stack::closure::{everything, resolve, Plan};
 use crate::stack::compose::Action;
 use beside::{beside_readied, Beside};
 pub(crate) use composing::Renewal;
 use composing::{compose, Composed};
 
+mod accompanied;
+mod admitting;
+pub(crate) use admitting::admitted;
+pub(crate) use gate::{holds, Chooser};
 mod beside;
 mod composing;
 mod declared;
@@ -20,11 +24,14 @@ mod diagnosis;
 mod egressed;
 mod fenced;
 mod fetching;
+pub(crate) mod first;
+mod gate;
 mod grounded;
 pub(crate) mod halted;
 mod holding;
 mod inflight;
 mod installing;
+mod invoking;
 mod lock;
 mod offered;
 mod parting;
@@ -47,6 +54,7 @@ mod waiting;
 pub use diagnosis::diagnose;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use fenced::held_back;
+pub(crate) use holding::held_now;
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, teardown};
@@ -57,9 +65,10 @@ pub use installing::{
     offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
 };
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
+pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim};
-pub(crate) use recreated::came_up;
 pub use recreated::Containers;
+pub(crate) use recreated::{came_up_within, every_filler};
 pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
 // Reached only by the tests that drive the decision directly rather than through a
@@ -102,71 +111,10 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
         action,
         Action::Up | Action::Start(_) | Action::Restart(_) | Action::Once(_)
     ) {
-        super::project::unlinked(ctx)?;
+        super::project::unlinked(ctx, addressed)?;
     }
     halted::before(ctx, action, addressed);
     Ok(())
-}
-
-/// Start `services` alone over the project as every start writes it, held to what every
-/// start is held to before it runs; whether Compose started them.
-///
-/// # Errors
-///
-/// What writing the project, or the check before a start, refused.
-pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool, Box<Problem>> {
-    let action = Action::Start(services.to_vec());
-    let Composed {
-        command, renewal, ..
-    } = Box::pin(compose(ctx, &[], &action, false)).await?;
-    before(ctx, &action, services)?;
-    renewal.carried_out(ctx).await?;
-    let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
-    Ok(matches!(started, Ok(output) if output.succeeded()))
-}
-
-/// The Compose invocation for `action` over the named forms, and the operator's own
-/// edits it left in place while materialising.
-///
-/// The same prelude every lifecycle command runs, offered to the two callers that
-/// need the invocation without the run. An update drives Compose service by service
-/// rather than form by form, because it starts each service on its own and waits for
-/// that one alone, which is a different wait from the whole-plan one beside it; and a
-/// rehearsed watch has to say what it would run at the end of a wait it will never
-/// take. Building the invocation a second time would be two accounts of where the
-/// stack is and which files were written to get there.
-///
-/// The services it is aimed at come with it, from the same plan, so a caller that runs
-/// it can write down a stop or let go before a start without resolving the forms again.
-///
-/// # Errors
-///
-/// Returns the [`Problem`] a surface should render when the stack cannot be read,
-/// resolved, or written.
-pub(crate) async fn invocation(
-    ctx: &Ctx,
-    forms: &[String],
-    action: &Action,
-) -> Result<Invocation, Box<Problem>> {
-    let composed = Box::pin(compose(ctx, forms, action, false)).await?;
-    Ok(Invocation {
-        addressed: addressed(action, &composed.plan),
-        command: composed.command,
-        stack_edits: composed.stack_edits,
-        renewal: composed.renewal,
-    })
-}
-
-/// A Compose invocation built but not run, with what building it wrote and aimed at.
-pub(crate) struct Invocation {
-    /// The command to spawn.
-    pub command: Vec<String>,
-    /// The operator's own edits materialising the stack left in place.
-    pub stack_edits: Vec<StackEdit>,
-    /// The services the command is aimed at.
-    pub addressed: Vec<String>,
-    /// What a start takes away before the command runs.
-    pub renewal: Renewal,
 }
 
 /// Whether this action brings services up, whichever way it was addressed.
@@ -263,7 +211,7 @@ async fn readied(
         networking,
         renewal,
         ..
-    } = Box::pin(compose(ctx, forms, action, leaving_held)).await?;
+    } = Box::pin(compose(ctx, forms, action, gate::Chooser::of(leaving_held))).await?;
     let action = &action;
 
     // Asked before anything is run, and only of a teardown. Bringing a form up or
@@ -296,6 +244,7 @@ async fn readied(
         _ => None,
     }
     .map_or_else(Default::default, |one| (one.installs, one.offer));
+    let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
         action: action.name().to_owned(),
@@ -314,11 +263,7 @@ async fn readied(
         held: None,
         offer,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: if starts(action) {
-            crate::app::plugins::moving_in::on_offer(ctx, &manifest).await
-        } else {
-            Vec::new()
-        },
+        moves,
         guards,
         installing,
         swept: networking
@@ -333,6 +278,7 @@ async fn readied(
         fencing: beside.fencing,
         unfenced,
         unegressed,
+        waiting,
         rendering: beside.rendering,
         unrendered: if starts(action) {
             super::project::unrendered(&project)
@@ -340,6 +286,7 @@ async fn readied(
             Vec::new()
         },
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     };
     Ok(Readied {
         manifest,
@@ -407,14 +354,16 @@ async fn worked(
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    let mut installed = Vec::new();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
                 Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
-            if let Some(offline) =
-                Box::pin(installing::answer(ctx, offline, offer, approved)).await?
-            {
-                return Ok(installing::unstarted(action.name(), report.plan, offline));
+            match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
+                installing::Answered::Unanswered(offline) => {
+                    return Ok(installing::unstarted(action.name(), report.plan, offline));
+                }
+                installing::Answered::Installed(services) => installed = services,
             }
         }
     }
@@ -434,6 +383,9 @@ async fn worked(
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
+        if starts(action) || matches!(action, Action::Restart(_)) {
+            report.first = first::rehearsed(ctx, &addressed(action, &report.plan)).await;
+        }
         return Ok(report);
     }
 
@@ -456,9 +408,13 @@ async fn worked(
     // and a stop the operator asked for must not.
     let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?;
+    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let restarting = match action {
+        Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
+        _ => None,
+    };
     let command = &command;
-    let output = registry::ran(ctx.narrator.as_ref(), &|| {
+    let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {
                 streaming::narrated(ctx, command, starts(action)).await
@@ -467,8 +423,10 @@ async fn worked(
             }
         })
     })
-    .await
-    .map_err(|unrun| Box::new(unrun.problem()))?;
+    .await;
+    let judging = (starts(action) || restarting.is_some())
+        .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
+    let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
@@ -493,7 +451,11 @@ async fn worked(
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report).await;
+            report.first = first::started(ctx, &held, &addressed).await;
         }
+    }
+    if let Some(before) = restarting {
+        report.first = first::started(ctx, &before, &addressed).await;
     }
 
     Ok(report)
@@ -505,7 +467,7 @@ async fn worked(
 /// lifecycle command and a streamed pull resolve the same names the same way
 /// and refuse them in the same words — three paths to one answer is three ways
 /// for them to differ about which services a form holds.
-pub(super) fn resolved(
+pub(crate) fn resolved(
     ctx: &Ctx,
     forms: &[String],
 ) -> Result<(lemonfiber_manifest::Manifest, Plan), Box<Problem>> {

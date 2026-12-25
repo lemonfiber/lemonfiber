@@ -46,10 +46,12 @@ fn report(services: &[&str]) -> LifecycleReport {
         fencing: None,
         unfenced: Vec::new(),
         unegressed: Vec::new(),
+        waiting: Vec::new(),
         rendering: None,
         unrendered: Vec::new(),
         guards: Vec::new(),
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     }
 }
 

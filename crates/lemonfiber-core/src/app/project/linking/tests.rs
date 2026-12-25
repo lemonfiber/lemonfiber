@@ -46,17 +46,17 @@ fn linked(at: &Path) {
 #[test]
 fn a_project_whose_sources_are_plain_starts() {
     let (ctx, _) = machine("linking-plain", Some(PROJECT));
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &[]).is_ok());
 }
 
 #[test]
 fn a_machine_with_no_project_has_nothing_to_refuse() {
     let (ctx, _) = machine("linking-absent", None);
-    assert!(unlinked(&ctx).is_ok());
+    assert!(unlinked(&ctx, &[]).is_ok());
     let bare = crate::test_support::a_context()
         .over(crate::test_support::embedded())
         .build();
-    assert!(unlinked(&bare).is_ok());
+    assert!(unlinked(&bare, &[]).is_ok());
 }
 
 #[cfg(unix)]
@@ -64,7 +64,7 @@ fn a_machine_with_no_project_has_nothing_to_refuse() {
 fn a_link_at_a_services_own_directory_refuses_the_start_naming_it() {
     let (ctx, project) = machine("linking-own", Some(PROJECT));
     linked(&project.join("config").join("shelf"));
-    let refused = unlinked(&ctx).err();
+    let refused = unlinked(&ctx, &[]).err();
     assert_eq!(
         refused.as_ref().map(|problem| problem.code),
         Some(MOUNT_LINKED)
@@ -83,7 +83,7 @@ fn a_link_on_the_way_to_a_mount_refuses_it_and_every_one_is_named() {
     let (ctx, project) = machine("linking-way", Some(PROJECT));
     linked(&project.join("mounts").join("shelf"));
     linked(&project.join("config").join("reader"));
-    let detail = unlinked(&ctx)
+    let detail = unlinked(&ctx, &[])
         .err()
         .and_then(|problem| problem.detail)
         .unwrap_or_default();
@@ -104,7 +104,7 @@ fn a_project_reached_through_a_link_refuses_every_start() {
     let elsewhere = project.with_file_name("elsewhere.yml");
     let _ = std::fs::write(&elsewhere, PROJECT);
     let _ = std::os::unix::fs::symlink(&elsewhere, project.join(FILE));
-    let said = unlinked(&ctx)
+    let said = unlinked(&ctx, &[])
         .err()
         .map(|problem| problem.summary)
         .unwrap_or_default();

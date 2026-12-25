@@ -157,7 +157,7 @@ impl Secured {
 /// What taking up `state` came to, where it was more than held at once.
 fn secured_as(state: State) -> Option<Secured> {
     match state {
-        State::Restarted { service } => Some(Secured::Restarted { service }),
+        State::Restarted { service, .. } => Some(Secured::Restarted { service }),
         State::Failed { detail: why }
         | State::Skipped { reason: why }
         | State::Unmatched { reason: why } => Some(Secured::Untaken { why }),

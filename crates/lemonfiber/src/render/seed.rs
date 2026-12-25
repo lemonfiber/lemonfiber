@@ -17,13 +17,16 @@ use super::Lines;
 /// Split out of the pass above because that one outgrew the length rule, and this
 /// is the seam it was already written along: everything here is about one wiring,
 /// and everything left there is about the pass as a whole.
-fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
+pub(super) fn connection(wiring: &lemonfiber_core::seed::Wiring) -> Lines {
     let mut lines = Lines::default();
     let connection = &wiring.connection;
     match &wiring.state {
         SeedState::Wired => lines.put(format!("  ✓ {connection}   wired")),
-        SeedState::Restarted { service } => {
+        SeedState::Restarted { service, left } => {
             lines.put(format!("  ✓ {connection}   wired, {service} restarted to take it up"));
+            if let Some(left) = left {
+                lines.put(format!("      {left}"));
+            }
         }
         SeedState::AlreadyWired => lines.put(format!("  ✓ {connection}   already wired")),
         SeedState::Drifted => lines.put(format!("  · {connection}   left as you set it")),
@@ -111,6 +114,7 @@ pub(super) fn seeding(report: &SeedReport) -> Lines {
     for wiring in &report.wirings {
         lines.extend(connection(wiring));
     }
+    lines.extend(super::first::left_running(&report.unstopped));
     let warnings = report.warnings();
     if !warnings.is_empty() {
         lines.spaced(format!(

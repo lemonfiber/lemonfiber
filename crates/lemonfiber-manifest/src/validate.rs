@@ -210,6 +210,7 @@ fn check_services(
 
         let faults = repeated
             .into_iter()
+            .chain(named(service))
             .chain(placed(service, profiles))
             .chain(pinned(service))
             .chain(digested(service))
@@ -220,6 +221,7 @@ fn check_services(
             .chain(outbound(service))
             .chain(offered(service))
             .chain(joined(service))
+            .chain(beside(service))
             .chain(contained(service));
 
         let location = format!("service {}", service.id);
@@ -411,6 +413,24 @@ fn offered(service: &Service) -> Vec<String> {
 fn joined(service: &Service) -> Option<String> {
     (!service.joins.is_empty()).then(|| {
         "declares joins, which names siblings of one plugin, and a service of the stack has none"
+            .to_owned()
+    })
+}
+
+/// `with`, which names a sibling of one plugin, on a service of the stack, which has none.
+fn beside(service: &Service) -> Option<String> {
+    service.with.as_ref().map(|_| {
+        "declares with, which names a sibling of one plugin, and a service of the stack has none"
+            .to_owned()
+    })
+}
+
+/// What is wrong with the service's id, where it is not a label as
+/// [`is_label`](crate::container::is_label) takes one.
+fn named(service: &Service) -> Option<String> {
+    (!crate::container::is_label(&service.id)).then(|| {
+        "id: not a service id, which is 1 to 63 of the lowercase letters a to z, the digits \
+         and hyphens, beginning and ending with a letter or a digit"
             .to_owned()
     })
 }

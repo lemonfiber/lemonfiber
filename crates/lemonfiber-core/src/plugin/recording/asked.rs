@@ -332,7 +332,7 @@ fn case_written(
             },
             taking,
             stood_in,
-            Varying::answered(&case.answered),
+            Varying::answered(&case.answered, case.issued),
         ),
     };
     Taken {

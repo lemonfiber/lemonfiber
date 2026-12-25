@@ -144,7 +144,8 @@ fn documents(said: &serde_json::Value) -> Vec<&serde_json::Value> {
 
 /// Install the media server the plugin checked out at `tree` holds, whose upstream is
 /// claimed against an account outside the house, into a stack this build sets up beneath
-/// `root` with `forms`, seed it with no claim code given, and read it as held by nobody.
+/// `root` with `forms`, read it as held by nobody, then seed it with no claim code given,
+/// which stops it again and says its claim failed.
 ///
 /// # Panics
 ///
@@ -161,29 +162,6 @@ pub fn unclaimed(root: &Path, forms: &[&str], tree: &Path) {
     step(
         &core.approved(&["plugin", "install", &tree.to_string_lossy()]),
         "install",
-    );
-    let seeded = core.run(&["seed"], "");
-    let failed: Vec<&serde_json::Value> = documents(&seeded.said)
-        .into_iter()
-        .filter_map(|one| {
-            one.pointer("/data/wirings")
-                .and_then(serde_json::Value::as_array)
-        })
-        .flatten()
-        .filter(|wiring| {
-            wiring
-                .get("connection")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|connection| connection.starts_with(&name))
-                && wiring
-                    .pointer("/state/state")
-                    .and_then(serde_json::Value::as_str)
-                    == Some(FAILED)
-        })
-        .collect();
-    assert!(
-        failed.is_empty(),
-        "seeding {name} unclaimed failed: {failed:?}"
     );
     let read = core.run(&["doctor"], "");
     let nobody = documents(&read.said)
@@ -207,5 +185,32 @@ pub fn unclaimed(root: &Path, forms: &[&str], tree: &Path) {
         nobody,
         "doctor does not read {name} as held by nobody:\n{}",
         read.printed
+    );
+    let seeded = core.run(&["seed"], "");
+    let stopped = documents(&seeded.said)
+        .into_iter()
+        .filter_map(|one| {
+            one.pointer("/data/wirings")
+                .and_then(serde_json::Value::as_array)
+        })
+        .flatten()
+        .any(|wiring| {
+            wiring
+                .get("connection")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|connection| connection.starts_with(&name))
+                && wiring
+                    .pointer("/state/state")
+                    .and_then(serde_json::Value::as_str)
+                    == Some(FAILED)
+                && wiring
+                    .pointer("/state/detail")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|detail| detail.contains("so lemonfiber stops it again"))
+        });
+    assert!(
+        stopped && !seeded.succeeded,
+        "seeding {name} with no code did not stop it again:\n{}",
+        seeded.printed
     );
 }

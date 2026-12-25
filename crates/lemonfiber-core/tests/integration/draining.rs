@@ -156,7 +156,7 @@ async fn starting_named_services_runs_the_start_compose_spells_that_way() {
         dispatch(
             Command::Start {
                 forms: named(&["dl"]),
-                services: vec!["qbittorrent".to_owned()],
+                services: vec!["sabnzbd".to_owned()],
             },
             &context,
         )
@@ -169,7 +169,7 @@ async fn starting_named_services_runs_the_start_compose_spells_that_way() {
         "it is a start, and reports as one: {envelope}"
     );
     assert!(
-        envelope.contains(r#""--","qbittorrent"],"#),
+        envelope.contains(r#""--","sabnzbd"],"#),
         "and the command it ran names the services rather than the form: {envelope}"
     );
 }

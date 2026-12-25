@@ -81,7 +81,7 @@ fn recorded() -> Baseline {
 #[tokio::test]
 async fn a_part_nobody_holds_is_claimed_and_recorded() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-claimed");
-    let http = Fake::by_path(vec![(CLAIM, holding("ours"))]);
+    let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
     let mut baseline = Baseline::new();
 
@@ -91,7 +91,8 @@ async fn a_part_nobody_holds_is_claimed_and_recorded() {
         &[claimer()],
         &mut baseline,
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(wirings.len(), 1, "{wirings:?}");
     assert_eq!(
@@ -110,7 +111,10 @@ async fn a_part_taking_up_the_claim_is_waited_out() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-settling");
     let http = Fake::by_path_in_turn(vec![
         (CLAIM, vec![holding("settling")]),
-        (OWNER, vec![holding("settling"), holding("ours")]),
+        (
+            OWNER,
+            vec![holding("open"), holding("settling"), holding("ours")],
+        ),
     ]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
 
@@ -120,14 +124,15 @@ async fn a_part_taking_up_the_claim_is_waited_out() {
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
         Some(&crate::seed::State::Wired),
         "{wirings:?}"
     );
-    assert_eq!(asked_at(&http, OWNER), 2);
+    assert_eq!(asked_at(&http, OWNER), 3);
 }
 
 /// A claim whose answer is lost while the part starts again to take it up is asked after:
@@ -137,7 +142,10 @@ async fn a_claim_left_unanswered_is_asked_after_once_the_part_answers() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-unanswered");
     let http = Fake::by_path_in_turn(vec![
         (CLAIM, vec![Answer::Silent]),
-        (OWNER, vec![Answer::Silent, holding("ours")]),
+        (
+            OWNER,
+            vec![holding("open"), Answer::Silent, holding("ours")],
+        ),
     ]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
 
@@ -147,7 +155,8 @@ async fn a_claim_left_unanswered_is_asked_after_once_the_part_answers() {
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
@@ -165,7 +174,12 @@ async fn a_part_silent_while_it_starts_again_is_waited_out() {
         (CLAIM, vec![holding("settling")]),
         (
             OWNER,
-            vec![holding("settling"), Answer::Silent, holding("ours")],
+            vec![
+                holding("open"),
+                holding("settling"),
+                Answer::Silent,
+                holding("ours"),
+            ],
         ),
     ]);
     let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
@@ -176,14 +190,15 @@ async fn a_part_silent_while_it_starts_again_is_waited_out() {
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
         Some(&crate::seed::State::Wired),
         "{wirings:?}"
     );
-    assert_eq!(asked_at(&http, OWNER), 3);
+    assert_eq!(asked_at(&http, OWNER), 4);
 }
 
 #[tokio::test]
@@ -199,7 +214,8 @@ async fn a_part_claimed_before_and_open_again_is_drift_and_never_claimed_on_a_se
         &[claimer()],
         &mut baseline,
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
@@ -215,28 +231,33 @@ async fn a_part_claimed_before_and_open_again_is_drift_and_never_claimed_on_a_se
 
 #[tokio::test]
 async fn a_part_somebody_else_holds_is_refused_naming_the_secret_lemonfiber_holds() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-theirs");
-    let http = Fake::by_path(vec![(CLAIM, holding("theirs"))]);
-    let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
-    let mut baseline = Baseline::new();
+    for (name, owner, claims) in [("taken", "open", 1), ("held", "theirs", 0)] {
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-theirs-{name}"));
+        let http = Fake::by_path(vec![(OWNER, holding(owner)), (CLAIM, holding("theirs"))]);
+        let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
+        let mut baseline = Baseline::new();
 
-    let wirings = super::super::owning::owned(
-        &ctx,
-        &beside(&project, &first_party(PLUGIN)),
-        &[claimer()],
-        &mut baseline,
-    )
-    .await;
+        let wirings = super::super::owning::owned(
+            &ctx,
+            &beside(&project, &first_party(PLUGIN)),
+            &[claimer()],
+            &mut baseline,
+        )
+        .await
+        .0;
 
-    let secret = crate::settings::named(PLUGIN, PASSWORD);
-    assert!(
-        wirings.first().is_some_and(|one| matches!(&one.state, crate::seed::State::Refused { reason } if reason.contains(&secret))),
-        "{wirings:?}"
-    );
-    assert_eq!(
-        baseline.expected(SERVICE, super::super::owning::FIELD),
-        None
-    );
+        let secret = crate::settings::named(PLUGIN, PASSWORD);
+        assert!(
+            wirings.first().is_some_and(|one| matches!(&one.state, crate::seed::State::Refused { reason } if reason.contains(&secret))),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), claims, "{name}");
+        assert_eq!(
+            baseline.expected(SERVICE, super::super::owning::FIELD),
+            None,
+            "{name}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -252,7 +273,8 @@ async fn a_rehearsal_says_it_would_claim_and_claims_nothing() {
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert!(
         wirings
@@ -275,7 +297,8 @@ async fn a_part_that_cannot_be_asked_over_its_contract_is_said_as_unknown() {
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state, crate::seed::State::Failed { detail } if detail.contains("owner.claim@1"))),
@@ -294,12 +317,16 @@ async fn a_reset_claims_back_a_part_lemonfiber_claimed_once_confirmed() {
 
         let wirings = super::super::owning::put_back(
             &ctx,
-            &beside(&project, &first_party(PLUGIN)),
-            &[claimer()],
-            &recorded(),
+            (&beside(&project, &first_party(PLUGIN)), &[claimer()]),
+            (
+                &recorded(),
+                &mut crate::baseline::Baseline::new(),
+                ctx.stamp(),
+            ),
             confirm,
         )
-        .await;
+        .await
+        .0;
 
         let expected = if confirm {
             wirings
@@ -323,12 +350,16 @@ async fn a_reset_owes_a_part_lemonfiber_never_claimed_nothing() {
 
     let wirings = super::super::owning::put_back(
         &ctx,
-        &beside(&project, &first_party(PLUGIN)),
-        &[claimer()],
-        &Baseline::new(),
+        (&beside(&project, &first_party(PLUGIN)), &[claimer()]),
+        (
+            &Baseline::new(),
+            &mut crate::baseline::Baseline::new(),
+            ctx.stamp(),
+        ),
         true,
     )
-    .await;
+    .await
+    .0;
 
     assert!(wirings.is_empty(), "{wirings:?}");
     assert!(http.requests().is_empty(), "{:?}", http.requests());
@@ -347,7 +378,8 @@ async fn a_part_claimed_before_is_asked_who_holds_it_and_never_claimed_again() {
             &[claimer()],
             &mut recorded(),
         )
-        .await;
+        .await
+        .0;
 
         let state = wirings.first().map(|one| &one.state);
         if held {
@@ -373,7 +405,7 @@ async fn a_claim_that_leaves_the_part_open_or_goes_unanswered_records_nothing() 
         ("unanswered", Answer::reply(500, "")),
     ] {
         let project = lemonfiber_fixtures::scratch::Scratch::new(&format!("owning-claim-{name}"));
-        let http = Fake::by_path(vec![(CLAIM, answer)]);
+        let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, answer)]);
         let ctx = contracted_ctx(&project, SERVICE, true, http.clone());
         let mut baseline = Baseline::new();
 
@@ -383,7 +415,8 @@ async fn a_claim_that_leaves_the_part_open_or_goes_unanswered_records_nothing() 
             &[claimer()],
             &mut baseline,
         )
-        .await;
+        .await
+        .0;
 
         let state = wirings.first().map(|one| &one.state);
         assert!(
@@ -395,7 +428,7 @@ async fn a_claim_that_leaves_the_part_open_or_goes_unanswered_records_nothing() 
         );
         if name == "open" {
             assert!(
-                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("anybody may still take it")),
+                matches!(state, Some(crate::seed::State::Failed { detail }) if detail.contains("nothing says lemonfiber or somebody else holds")),
                 "{wirings:?}"
             );
         }
@@ -422,7 +455,8 @@ async fn a_part_still_taking_up_the_claim_once_patience_runs_out_is_a_failure() 
         &[claimer()],
         &mut Baseline::new(),
     )
-    .await;
+    .await
+    .0;
 
     assert!(
         wirings.first().is_some_and(|one| matches!(&one.state, crate::seed::State::Failed { detail } if detail.contains("still taking up its claim"))),
@@ -440,12 +474,16 @@ async fn a_reset_leaves_a_part_lemonfiber_holds_and_refuses_one_somebody_else_ho
 
         let wirings = super::super::owning::put_back(
             &ctx,
-            &beside(&project, &first_party(PLUGIN)),
-            &[claimer()],
-            &recorded(),
+            (&beside(&project, &first_party(PLUGIN)), &[claimer()]),
+            (
+                &recorded(),
+                &mut crate::baseline::Baseline::new(),
+                ctx.stamp(),
+            ),
             true,
         )
-        .await;
+        .await
+        .0;
 
         if owed {
             assert!(
@@ -475,105 +513,10 @@ fn a_refusal_names_every_setting_lemonfiber_holds_for_the_part() {
     }
 }
 
-/// The shipped stack with its Usenet indexer aggregator, book curator and listening server
-/// moved into their plugins, and a context asking each adapter in front of them over
-/// `http`.
-fn three_moved(http: Arc<Fake>) -> (Ctx, crate::wiring::Fillers) {
-    use crate::test_support::{aggregator, books, listening, media};
-    let installed: Vec<crate::plugin::Installed> = [
-        aggregator::MOVED.installed(),
-        books::moved(),
-        listening::MOVED.installed(),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let fillers = crate::test_support::stack()
-        .manifest()
-        .map(|manifest| {
-            crate::wiring::Fillers::of(
-                &manifest,
-                &installed,
-                &crate::wiring::Chosen::default(),
-                Some(stack_root()),
-            )
-        })
-        .unwrap_or_default();
-    let mut ctx = seed_ctx(true, None, None).with_http(http);
-    ctx.seams.engine = Arc::new(
-        aggregator::MOVED
-            .running()
-            .alongside(books::running())
-            .alongside(listening::MOVED.running()),
-    );
-    ctx.seams.confined = media::holding_keys(
-        Arc::clone(&ctx.seams.confined),
-        &[aggregator::ADAPTER, books::ADAPTER, listening::ADAPTER],
-    );
-    (ctx, fillers)
-}
-
-/// Each part moved into its plugin whose adapter speaks `owner.claim` is claimed through
-/// that adapter, and named and recorded as the part itself rather than as its adapter.
-#[tokio::test]
-async fn every_moved_part_is_claimed_through_its_adapter_and_recorded_as_itself() {
-    let http = Fake::by_path(vec![crate::test_support::aggregator::held_by(
-        "claim",
-        crate::ports::service::Owner::Ours,
-    )]);
-    let (ctx, fillers) = three_moved(http.clone());
-    let mut baseline = Baseline::new();
-
-    let wirings = super::super::owning::owned(&ctx, &fillers, &[claimer()], &mut baseline).await;
-
-    assert_eq!(
-        wirings
-            .iter()
-            .map(|one| (one.connection.as_str(), &one.state))
-            .collect::<Vec<_>>(),
-        vec![
-            ("NZBHydra2 claimed", &crate::seed::State::Wired),
-            ("Bindery claimed", &crate::seed::State::Wired),
-            ("Audiobookshelf claimed", &crate::seed::State::Wired),
-        ]
-    );
-    assert_eq!(asked_at(&http, CLAIM), 3);
-    for part in ["nzbhydra2", "bindery", "audiobookshelf"] {
-        assert_eq!(
-            baseline.expected(part, super::super::owning::FIELD),
-            Some("ours"),
-            "{part}"
-        );
-    }
-}
-
-/// A moved part somebody else holds is refused naming every secret its plugin minted for
-/// the adapter to claim it with.
-#[tokio::test]
-async fn a_moved_part_somebody_else_holds_is_refused_naming_its_minted_account() {
-    let http = Fake::by_path(vec![crate::test_support::aggregator::held_by(
-        "claim",
-        crate::ports::service::Owner::Theirs,
-    )]);
-    let (ctx, fillers) = three_moved(http);
-
-    let wirings =
-        super::super::owning::owned(&ctx, &fillers, &[claimer()], &mut Baseline::new()).await;
-
-    let aggregator = wirings
-        .iter()
-        .find(|one| one.connection == "NZBHydra2 claimed");
-    assert!(
-        aggregator.is_some_and(
-            |one| matches!(&one.state, crate::seed::State::Refused { reason }
-            if reason.contains("nzbhydra2:admin-username")
-                && reason.contains("nzbhydra2:admin-password"))
-        ),
-        "{wirings:?}"
-    );
-}
-
+mod carried;
+mod closing;
 mod coded;
+mod moved;
 
 mod restarting;
 
@@ -647,7 +590,9 @@ async fn a_part_a_choice_took_out_of_its_form_is_not_claimed() {
     let (installed, fillers, passed, mut baseline) = served_by_one(claim::CAPABILITY, claim::MAJOR);
     let ctx = seed_ctx(true, None, None).with_http(Fake::always(holding("ours")));
 
-    let wirings = super::super::owning::owned(&ctx, &fillers, &installed, &mut baseline).await;
+    let wirings = super::super::owning::owned(&ctx, &fillers, &installed, &mut baseline)
+        .await
+        .0;
 
     assert!(
         passed
@@ -696,9 +641,22 @@ async fn acted_at(minor: u32, unheld: Answer, reset: bool) -> (Vec<crate::seed::
     );
     let installed = std::slice::from_ref(&installed);
     let wirings = if reset {
-        super::super::owning::put_back(&ctx, &fillers, installed, &recorded(), true).await
+        super::super::owning::put_back(
+            &ctx,
+            (&fillers, installed),
+            (
+                &recorded(),
+                &mut crate::baseline::Baseline::new(),
+                ctx.stamp(),
+            ),
+            true,
+        )
+        .await
+        .0
     } else {
-        super::super::owning::owned(&ctx, &fillers, installed, &mut Baseline::new()).await
+        super::super::owning::owned(&ctx, &fillers, installed, &mut Baseline::new())
+            .await
+            .0
     };
     (wirings, asked_at(&http, OPT_OUT))
 }

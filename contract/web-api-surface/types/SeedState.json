@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "left": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "ours": {
       "type": [
         "null|string",

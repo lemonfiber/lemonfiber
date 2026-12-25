@@ -73,22 +73,24 @@ async fn answered(
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    let mut installed = Vec::new();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms)).await?;
+            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
-            if let Some(offline) =
-                Box::pin(super::installing::answer(ctx, offline, offer, approved)).await?
-            {
-                return Ok(super::installing::unstarted(
-                    SWITCH,
-                    rehearsed.plan,
-                    offline,
-                ));
+            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+                super::installing::Answered::Unanswered(offline) => {
+                    return Ok(super::installing::unstarted(
+                        SWITCH,
+                        rehearsed.plan,
+                        offline,
+                    ));
+                }
+                super::installing::Answered::Installed(services) => installed = services,
             }
         }
     }
-    let mut report = Box::pin(moving(ctx, forms)).await?;
+    let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
     if ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::offered(ctx, &report.plan)).await {
             report.installing = offline.installs;
@@ -117,8 +119,13 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
     ))
 }
 
-/// The switch itself, with the stack already claimed for it.
-async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Problem>> {
+/// The switch itself, with the stack already claimed for it, none of the services it just
+/// `installed` judged again by its start.
+async fn moving(
+    ctx: &Ctx,
+    forms: &[String],
+    installed: &[String],
+) -> Result<LifecycleReport, Box<Problem>> {
     // A switch is two lifecycle commands in a coat, so it owes the same pre-flight
     // they do. It does not go through the one they share, which is exactly how a
     // guard comes to hold everywhere but the path nobody remembered.
@@ -136,19 +143,16 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
         networking,
         renewal,
         ..
-    } = Box::pin(compose(ctx, forms, &Action::Up, false)).await?;
+    } = Box::pin(compose(
+        ctx,
+        forms,
+        &Action::Up,
+        super::gate::Chooser::Naming,
+    ))
+    .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let mut switched = moved(&running, &plan.services);
-    if !switched.stopped.is_empty() {
-        switched.stop_command = Some(build(
-            &leaving(&manifest, &switched.stopped),
-            &ctx.settings,
-            &stack,
-            &Action::Stop(switched.stopped.clone()),
-            ctx.environment,
-        ));
-    }
+    let switched = stopping_off(ctx, (&manifest, &stack), &running, &plan.services);
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -192,12 +196,15 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
         unegressed: super::egressed::held_back(&Action::Up, &project)?,
+        waiting: super::holding::wanting(ctx, &manifest),
         rendering: beside.rendering,
         unrendered: crate::app::project::unrendered(&project),
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     };
 
     if ctx.dry_run {
+        report.first = super::first::rehearsed(ctx, &report.plan.services).await;
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &report.plan.services)?;
@@ -218,20 +225,41 @@ async fn moving(ctx: &Ctx, forms: &[String]) -> Result<LifecycleReport, Box<Prob
 
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
-    let held = renewal.carried_out(ctx).await?;
-    let started = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
-        .await
-        .map_err(|unrun| Box::new(unrun.problem()))?;
+    let held = renewal.carried_out(ctx).await?.installing(installed);
+    let addressed = report.plan.services.clone();
+    let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     if !started.succeeded() {
+        report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
     }
 
     // Waited for last rather than inside a branch, because what a switch started is
     // the same thing bringing a form up starts, and it is owed the same wait.
-    let addressed = report.plan.services.clone();
     settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
     Ok(report)
+}
+
+/// What a switch moves, given what is running and what the new closure holds, with the
+/// command stopping what it leaves behind where it leaves anything.
+fn stopping_off(
+    ctx: &Ctx,
+    (manifest, stack): (&Manifest, &std::path::Path),
+    running: &[Service],
+    holds: &[String],
+) -> Switched {
+    let mut switched = moved(running, holds);
+    if !switched.stopped.is_empty() {
+        switched.stop_command = Some(build(
+            &leaving(manifest, &switched.stopped),
+            &ctx.settings,
+            stack,
+            &Action::Stop(switched.stopped.clone()),
+            ctx.environment,
+        ));
+    }
+    switched
 }
 
 /// What a switch moves, given what is running and what the new closure holds.
