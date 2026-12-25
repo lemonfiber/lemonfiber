@@ -52,3 +52,6 @@ impl Engine for Switched {
         self.now().logs(project, services, query).await
     }
 }
+
+#[cfg(test)]
+mod tests;
