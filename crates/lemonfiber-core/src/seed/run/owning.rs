@@ -34,7 +34,7 @@ use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
 pub(crate) use claiming::{claimed, held};
 use coded::Coded;
-pub(crate) use recording::{forgotten, ours};
+pub(crate) use recording::{forgotten, ours, rebound};
 use recording::{record_not_ours, record_ours};
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};

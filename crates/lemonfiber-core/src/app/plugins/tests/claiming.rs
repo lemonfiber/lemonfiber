@@ -89,6 +89,7 @@ fn answering_claims(owner: &[&str], claimed: &str, handed: u16) -> Arc<Fake> {
                 .iter()
                 .map(|one| match *one {
                     "" => Answer::reply(401, ""),
+                    "500" => Answer::reply(500, ""),
                     held => Answer::reply(200, format!("\"{held}\"")),
                 })
                 .collect(),

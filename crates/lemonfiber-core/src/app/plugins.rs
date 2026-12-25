@@ -41,7 +41,7 @@ use super::Ctx;
 mod absent;
 mod bringing_back;
 mod reversing;
-use reversing::{reversing, still_running};
+use reversing::{still_running, uninstalled, unupdated};
 mod demanding;
 mod proving;
 // Asking the stack's own checks what they make of the machine, before the writes and

@@ -187,7 +187,7 @@ pub(crate) async fn update(
     if let Came::Stopped(why) = came {
         account.stopped = Some(why);
     }
-    account.install.reversed = Some(super::reversing(ctx, &would, stack, stamp).await);
+    account.install.reversed = Some(super::unupdated(ctx, (&would, &was), stack, stamp).await);
     account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
     Ok(answering(held.installed().to_vec(), account, offer))
 }
@@ -231,6 +231,7 @@ async fn recorded(
         ))
     })?;
     account.install.recorded = true;
+    crate::seed::run::owning::rebound(ctx, was.installed_at, would);
     account.install.ended = super::granting::unkept(was, &would.granted);
     let (lapsed, _) = super::granting::ending_now(
         ctx,
@@ -448,7 +449,7 @@ async fn unwound(
     (was, held): (&Installed, &Register),
     coming: &Coming<'_>,
 ) -> Box<Problem> {
-    let back = super::reversing(ctx, coming.would, coming.stack, coming.stamp).await;
+    let back = super::unupdated(ctx, (coming.would, was), coming.stack, coming.stamp).await;
     let restored = restored(ctx, (was, held.installed()), coming.stack, coming.stamp).await;
     Box::new(unfollowed.problem(
         &coming.would.plugin,

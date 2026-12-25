@@ -107,5 +107,29 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
     super::super::save_baseline(ctx, &baseline);
 }
 
+/// Carry, in the baseline, every record that lemonfiber holds a service of `to` under the
+/// install made at `from` over to the install `to` is, where it is not a rehearsal and the
+/// baseline reads.
+pub(crate) fn rebound(ctx: &Ctx, from: Option<Instant>, to: &Installed) {
+    if ctx.dry_run {
+        return;
+    }
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let services: Vec<&str> = to
+        .services
+        .iter()
+        .map(|placed| placed.service.as_str())
+        .filter(|id| ours(&baseline, id, from) && !ours(&baseline, id, to.installed_at))
+        .collect();
+    if lost || services.is_empty() {
+        return;
+    }
+    let at = ctx.stamp();
+    for id in services {
+        record_ours(&mut baseline, (id, to.installed_at), at);
+    }
+    super::super::save_baseline(ctx, &baseline);
+}
+
 #[cfg(test)]
 mod tests;
