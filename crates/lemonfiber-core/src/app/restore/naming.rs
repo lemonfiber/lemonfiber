@@ -1,32 +1,29 @@
 //! Whether a restore of one service names a service this machine runs.
 
 use crate::backup::Scope;
-use crate::error::Problem;
+use crate::error::{Diagnose as _, Problem};
 
 use super::super::Ctx;
 use super::refusals::unknown_service;
 
 /// Refuse a restore of one service whose name is not exactly one this machine runs: one
-/// of the stack's services or of an installed plugin's, of those that can be read.
+/// of the stack's services or of an installed plugin's.
 ///
 /// # Errors
 ///
-/// Returns the refusal for a service this machine does not run, or where neither the stack
-/// nor the installed plugins can be read, the refusal saying the plugins could not be.
+/// Returns, for a name neither runs, the refusal saying the stack could not be read where
+/// it could not, else the one saying the installed plugins could not be read where they
+/// could not, else the refusal for a service this machine does not run.
 pub(super) fn known(ctx: &Ctx, scope: &Scope) -> Result<(), Box<Problem>> {
     let Scope::Service { name } = scope else {
         return Ok(());
     };
-    let stack = ctx.stack.manifest().ok();
-    let register = match super::super::plugins::read(ctx) {
-        Err(unread) if stack.is_none() => return Err(unread),
-        register => register.ok(),
-    };
+    let stack = ctx.stack.manifest();
+    let register = super::super::plugins::read(ctx);
     let stacked = stack
-        .into_iter()
-        .flat_map(|manifest| manifest.services)
-        .any(|service| &service.id == name);
-    let installed = register.is_some_and(|register| {
+        .as_ref()
+        .is_ok_and(|manifest| manifest.services.iter().any(|service| &service.id == name));
+    let installed = register.as_ref().is_ok_and(|register| {
         register
             .installed()
             .iter()
@@ -34,8 +31,11 @@ pub(super) fn known(ctx: &Ctx, scope: &Scope) -> Result<(), Box<Problem>> {
             .any(|placed| &placed.service == name)
     });
     if stacked || installed {
-        Ok(())
-    } else {
-        Err(Box::new(unknown_service(name)))
+        return Ok(());
+    }
+    match (stack, register) {
+        (Err(unread), _) => Err(Box::new(unread.problem())),
+        (Ok(_), Err(unread)) => Err(unread),
+        (Ok(_), Ok(_)) => Err(Box::new(unknown_service(name))),
     }
 }

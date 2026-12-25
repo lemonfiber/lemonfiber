@@ -95,7 +95,9 @@ fn a_fault_is_committed_only_once_marked() {
     let fault = Fault::new("disk full");
     assert!(!fault.committed);
     assert!(fault.once_committed().committed);
-    let refused = Fault::refused(std::path::Path::new("services/radarr"), "outside");
+    let refused = Fault::refused(&std::path::Path::new("services").join("radarr"), "outside");
     assert_eq!(refused.refused.as_deref(), Some("services/radarr"));
     assert!(!refused.committed);
+    assert!(!refused.writing);
+    assert!(Fault::new("disk full").while_writing().writing);
 }

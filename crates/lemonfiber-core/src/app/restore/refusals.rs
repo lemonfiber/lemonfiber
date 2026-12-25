@@ -12,6 +12,7 @@
 
 use crate::archive::Fault;
 use crate::backup::Relocation;
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
     CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS,
     NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
@@ -82,6 +83,42 @@ pub(crate) fn unforgotten(cause: &Problem) -> Problem {
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())
+}
+
+/// The refusal for a restore stopped before it moved anything, whose record of who holds
+/// the services it would have put back could not be written back as it was.
+pub(crate) fn unrestored(cause: &Problem) -> Problem {
+    Problem::new(
+        CLAIM_UNFORGOTTEN,
+        "The backup was not restored, and lemonfiber could not put back its record of who \
+         holds the services it would have restored",
+        "The restore stopped before it moved anything, after it had forgotten that lemonfiber \
+         holds those services. Writing the record back as it was failed, so the next start \
+         asks each one's adapter who holds it.",
+        Remedy::new(
+            "Check baseline.json in lemonfiber's configuration directory can be written, then \
+             restore again",
+        ),
+    )
+    .in_state(State::Guided)
+    .caused_by(cause.clone())
+}
+
+/// The refusal for a restore that could not write where it restores to, as `fault` says,
+/// before it moved anything.
+pub(crate) fn unstaged(fault: &Fault) -> Problem {
+    Problem::new(
+        CONFIG_NOT_WRITTEN,
+        "The backup was not restored: this machine could not write where it restores to",
+        "A restore unpacks a backup beside what it replaces before it moves anything, and \
+         writing there failed, so nothing was moved and the configuration is as it was. The \
+         backup itself is not at fault.",
+        Remedy::new(
+            "Check the location named below can be written and has room, then restore again",
+        ),
+    )
+    .in_state(State::Guided)
+    .with_detail(fault.message.clone())
 }
 
 /// The refusal for a restore whose record of who holds the services it puts back is there

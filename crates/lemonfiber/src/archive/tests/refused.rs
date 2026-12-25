@@ -119,8 +119,21 @@ async fn a_link_is_refused_before_anything_is_moved_and_one_outside_the_service_
     }
 }
 
+/// Each staging beside the targets of `paths`.
+fn stagings(paths: &Paths) -> Vec<std::path::PathBuf> {
+    [
+        paths.service_config(),
+        paths.stack(),
+        paths.config_dir().to_path_buf(),
+    ]
+    .iter()
+    .map(|target| crate::archive::staging_for(target))
+    .filter(|staging| staging.symlink_metadata().is_ok())
+    .collect()
+}
+
 #[tokio::test]
-async fn a_commit_that_fails_before_it_moves_anything_says_nothing_was_moved() {
+async fn a_commit_that_fails_before_it_moves_anything_says_where_it_could_not_write() {
     let root = scratch("refused-uncommitted");
     let paths = install(&root);
     write_file(&paths.config_dir().join("baseline.json"), "current");
@@ -131,19 +144,90 @@ async fn a_commit_that_fails_before_it_moves_anything_says_nothing_was_moved() {
     });
     assert!(fs::remove_dir_all(paths.service_config()).is_ok());
     write_file(&paths.service_config(), "not a directory");
+    let forgotten = paths.config_dir().join("baseline.json");
+    let ready: Ready =
+        Box::new(move || fs::write(&forgotten, "forgotten").map_err(|_| Fault::new("unwritten")));
     let targets = backup::restored_areas(&paths, &Scope::WholeStack);
 
-    let unpacked = Tar
-        .extract_when(&dest, &targets, unmetered(), Box::new(|| Ok(())))
-        .await;
+    let unpacked = Tar.extract_when(&dest, &targets, unmetered(), ready).await;
 
     let Err(fault) = unpacked else {
         unreachable!("an area that is not a directory is not committed over")
     };
     assert!(!fault.committed);
+    assert!(fault.writing);
+    let named = paths.service_config().display().to_string();
+    assert!(fault.message.contains(&named));
     let [_, stack, baseline] = held(&paths);
     assert_eq!(stack.as_deref(), Some("services: {}"));
-    assert_eq!(baseline.as_deref(), Some("current"));
+    assert_eq!(baseline.as_deref(), Some("forgotten"));
+    assert_eq!(stagings(&paths), Vec::<std::path::PathBuf>::new());
+}
+
+#[tokio::test]
+async fn an_aside_a_stopped_restore_left_is_not_deleted_but_refused_before_what_runs_first() {
+    let root = scratch("refused-aside");
+    let paths = install(&root);
+    write_file(&paths.config_dir().join("baseline.json"), "current");
+    let aside = paths.service_config().join("sonarr.replaced");
+    write_file(&aside.join("config.xml"), "<Only/>");
+    let dest = root.join("one.tar.gz");
+    let _ = forge(&dest, |builder| {
+        regular(builder, "services/sonarr/config.xml", b"<Restored/>");
+    });
+    let (ready, ran) = watched();
+
+    let unpacked = Tar
+        .extract_when(&dest, &of_sonarr(&paths), unmetered(), ready)
+        .await;
+
+    let Err(fault) = unpacked else {
+        unreachable!("a restore over a stopped restore's aside is not committed")
+    };
+    assert!(!fault.committed);
+    assert!(fault.writing);
+    assert!(fault.message.contains("sonarr.replaced"));
+    assert!(!ran.load(Ordering::SeqCst));
+    let kept = fs::read_to_string(aside.join("config.xml"));
+    assert_eq!(kept.ok().as_deref(), Some("<Only/>"));
+    assert_eq!(held(&paths), as_installed());
+    assert_eq!(stagings(&paths), Vec::<std::path::PathBuf>::new());
+}
+
+#[tokio::test]
+async fn an_entry_that_cannot_be_unpacked_is_a_fault_reading_the_archive_or_writing_this_machine() {
+    for (name, writing) in [("refused-short", false), ("refused-shadowed", true)] {
+        let root = scratch(name);
+        let paths = install(&root);
+        write_file(&paths.config_dir().join("baseline.json"), "current");
+        let dest = root.join("entry.tar.gz");
+        let _ = forge(&dest, |builder| {
+            if writing {
+                regular(builder, "services/sonarr/shadowed/config.xml", b"<Below/>");
+                regular(builder, "services/sonarr/shadowed", b"<Over/>");
+            } else {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(4096);
+                header.set_mode(0o600);
+                let _ = header.set_path("services/sonarr/config.xml");
+                header.set_cksum();
+                let _ = builder.append(&header, &b"short"[..]);
+            }
+        });
+        let (ready, ran) = watched();
+
+        let unpacked = Tar
+            .extract_when(&dest, &of_sonarr(&paths), unmetered(), ready)
+            .await;
+
+        let Err(fault) = unpacked else {
+            unreachable!("{name}: the entry is not unpacked")
+        };
+        assert_eq!(fault.writing, writing, "{name}: {}", fault.message);
+        assert!(!fault.committed, "{name}");
+        assert!(!ran.load(Ordering::SeqCst), "{name}");
+        assert_eq!(held(&paths), as_installed(), "{name}");
+    }
 }
 
 #[tokio::test]

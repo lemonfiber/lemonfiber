@@ -44,7 +44,10 @@ const LEVEL: Compression = Compression::fast();
 
 mod unpack;
 
-use unpack::{fault, free_bytes, remove_any, stage, staging_for, tree_size, write_staging};
+use unpack::{
+    aside_of, fault, free_bytes, left_aside, remove_any, stage, staging_for, tree_size, unwritten,
+    write_staging,
+};
 
 /// A backup archive on the local filesystem, as a gzip-compressed tar.
 pub struct Tar;
@@ -303,43 +306,56 @@ fn extracted(
         let _ = remove_any(staging);
     }
 
-    let staged = stage(src, &plan, meter).and_then(|()| ready());
+    let staged = stage(src, &plan, meter)
+        .and_then(|()| left_aside(&plan))
+        .and_then(|()| ready());
     if let Err(error) = staged {
-        for (_, _, staging) in &plan {
-            let _ = remove_any(staging);
-        }
+        cleared(&plan);
         return Err(error);
     }
 
-    committed(&plan)
+    committed(&plan).inspect_err(|fault| {
+        if !fault.committed {
+            cleared(&plan);
+        }
+    })
+}
+
+/// Remove every staging of `plan`, whatever shape it is in.
+fn cleared(plan: &[(&str, &Path, PathBuf)]) {
+    for (_, _, staging) in plan {
+        let _ = remove_any(staging);
+    }
 }
 
 /// Commit each staged area of `plan` over its target, in order, one top-level child at a
 /// time, moving any existing child aside and deleting it once the new one is in place. A
-/// fault raised once a child has been moved is marked committed.
+/// fault is raised writing, naming the path it was writing, and is marked committed once a
+/// child has been moved.
 ///
 /// Replacing children rather than the whole area keeps a single-service restore from
 /// wiping the other services, and every rename stays on one filesystem, since the staging
 /// is a sibling of its target.
 fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
-    let said = |began: bool| move |error: std::io::Error| marked(fault(error), began);
+    let said = |began: bool, path: &Path| {
+        let path = path.to_path_buf();
+        move |error: std::io::Error| marked(unwritten(&path)(error), began)
+    };
     let mut began = false;
     for (_, target, staging) in plan {
         if !staging.exists() {
             continue;
         }
-        fs::create_dir_all(target).map_err(said(began))?;
-        for child in fs::read_dir(staging).map_err(said(began))? {
-            let child = child.map_err(said(began))?;
+        fs::create_dir_all(target).map_err(said(began, target))?;
+        for child in fs::read_dir(staging).map_err(said(began, staging))? {
+            let child = child.map_err(said(began, staging))?;
             let landed = target.join(child.file_name());
-            let aside =
-                landed.with_file_name(format!("{}.replaced", child.file_name().to_string_lossy()));
-            let _ = remove_any(&aside);
+            let aside = aside_of(&landed);
             if landed.symlink_metadata().is_ok() {
-                fs::rename(&landed, &aside).map_err(said(began))?;
+                fs::rename(&landed, &aside).map_err(said(began, &landed))?;
                 began = true;
             }
-            fs::rename(child.path(), &landed).map_err(said(began))?;
+            fs::rename(child.path(), &landed).map_err(said(began, &landed))?;
             began = true;
             let _ = remove_any(&aside);
         }

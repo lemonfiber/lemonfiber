@@ -49,6 +49,12 @@ pub(crate) struct FakeArchive {
     /// A file made unreadable as a baseline once the archive is staged, before what runs
     /// then.
     pub(crate) spoiling: Option<PathBuf>,
+    /// What a commit fails with once the archive is staged and what runs before it has
+    /// run, before anything is moved.
+    pub(crate) commit: Result<(), Fault>,
+    /// A file made a directory once what runs before the commit has run, so nothing can
+    /// be written there.
+    pub(crate) blocking: Option<PathBuf>,
 }
 
 impl FakeArchive {
@@ -70,6 +76,8 @@ impl FakeArchive {
             extracted: Mutex::new(Vec::new()),
             aimed: Mutex::new(Vec::new()),
             spoiling: None,
+            commit: Ok(()),
+            blocking: None,
         }
     }
 
@@ -210,6 +218,11 @@ impl Reader for FakeArchive {
             let _ = std::fs::write(spoiled, "not a baseline");
         }
         ready()?;
+        if let Some(blocked) = &self.blocking {
+            let _ = std::fs::remove_file(blocked);
+            let _ = std::fs::create_dir_all(blocked);
+        }
+        self.commit.clone()?;
         extract(self, src, targets)
     }
 }

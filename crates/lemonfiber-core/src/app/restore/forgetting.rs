@@ -6,18 +6,35 @@ use std::sync::{Arc, OnceLock};
 use crate::archive::{Fault, Ready};
 use crate::backup::Scope;
 use crate::error::{Diagnose as _, Problem};
-use crate::seed::run::owning::{resting, unrestoring, Unforgotten};
+use crate::seed::run::owning::{resting, unrestoring, Replaced, Unforgotten};
 
 use super::super::Ctx;
-use super::refusals::{unforgotten, unread};
+use super::refusals::{unforgotten, unread, unrestored};
 
-/// Why the forgetting a restore ran failed, where it did.
-pub(super) struct Unwritten(Arc<OnceLock<Problem>>);
+/// What the forgetting a restore ran came to: why it failed, where it did, and what it
+/// wrote over, where it wrote.
+pub(super) struct Forgot {
+    refusal: Arc<OnceLock<Problem>>,
+    replaced: Arc<OnceLock<Replaced>>,
+}
 
-impl Unwritten {
+impl Forgot {
     /// The refusal for a forgetting that failed, where it did.
     pub(super) fn refusal(&self) -> Option<Problem> {
-        self.0.get().cloned()
+        self.refusal.get().cloned()
+    }
+
+    /// Put the record back as it was before the forgetting, where it wrote over it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal for a record that could not be written back.
+    pub(super) fn undone(&self) -> Result<(), Box<Problem>> {
+        self.replaced.get().map_or(Ok(()), |replaced| {
+            replaced
+                .undone()
+                .map_err(|failure| Box::new(unrestored(&failure.problem())))
+        })
     }
 }
 
@@ -29,7 +46,7 @@ impl Unwritten {
 /// # Errors
 ///
 /// Returns the refusal for a baseline that is there but could not be read.
-pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Unwritten), Box<Problem>> {
+pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Forgot), Box<Problem>> {
     let services = match scope {
         Scope::Service { name } => {
             let register = super::super::plugins::read(ctx).ok();
@@ -39,18 +56,32 @@ pub(super) fn forgetting(ctx: &Ctx, scope: &Scope) -> Result<(Ready, Unwritten),
         Scope::WholeStack | Scope::Existing { .. } => None,
     };
     let left = unrestoring(ctx, services).map_err(|_| Box::new(unread()))?;
-    let unwritten = Arc::new(OnceLock::new());
-    let kept = Arc::clone(&unwritten);
+    let forgot = Forgot {
+        refusal: Arc::new(OnceLock::new()),
+        replaced: Arc::new(OnceLock::new()),
+    };
+    let (refusal, replaced) = (Arc::clone(&forgot.refusal), Arc::clone(&forgot.replaced));
     let ready: Ready = Box::new(move || {
-        left.map_or(Ok(()), |left| {
-            left.done().map_err(|why| {
-                let _ = kept.set(match why {
+        let Some(left) = left else {
+            return Ok(());
+        };
+        match left.done() {
+            Ok(wrote) => {
+                if let Some(wrote) = wrote {
+                    let _ = replaced.set(wrote);
+                }
+                Ok(())
+            }
+            Err(why) => {
+                let _ = refusal.set(match why {
                     Unforgotten::Unread => unread(),
                     Unforgotten::Unwritten(failure) => unforgotten(&failure.problem()),
                 });
-                Fault::new("the record of who holds the services restored was not forgotten")
-            })
-        })
+                Err(Fault::new(
+                    "the record of who holds the services restored was not forgotten",
+                ))
+            }
+        }
     });
-    Ok((ready, Unwritten(unwritten)))
+    Ok((ready, forgot))
 }

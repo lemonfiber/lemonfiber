@@ -55,6 +55,8 @@ pub struct Fault {
     /// Whether an unpacking had moved anything over what it restores when this was
     /// raised.
     pub committed: bool,
+    /// Whether this was raised writing on this machine, rather than reading the archive.
+    pub writing: bool,
 }
 
 impl Fault {
@@ -65,6 +67,16 @@ impl Fault {
             message: message.into(),
             refused: None,
             committed: false,
+            writing: false,
+        }
+    }
+
+    /// The same fault, raised writing on this machine rather than reading the archive.
+    #[must_use]
+    pub fn while_writing(self) -> Self {
+        Self {
+            writing: true,
+            ..self
         }
     }
 
@@ -78,13 +90,19 @@ impl Fault {
         }
     }
 
-    /// The refusal of the archive entry `entry` as unsafe to write.
+    /// The refusal of the archive entry `entry` as unsafe to write, named with `/` between
+    /// its components whatever the platform.
     #[must_use]
     pub fn refused(entry: &std::path::Path, message: impl Into<String>) -> Self {
+        let named: Vec<_> = entry
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy())
+            .collect();
         Self {
             message: message.into(),
-            refused: Some(entry.display().to_string()),
+            refused: Some(named.join("/")),
             committed: false,
+            writing: false,
         }
     }
 }

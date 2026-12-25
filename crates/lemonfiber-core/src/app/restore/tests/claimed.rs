@@ -8,8 +8,10 @@ use crate::app::Ctx;
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::baseline::Baseline;
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::plugin::UNRECORDED;
 use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, CORRUPT, NEEDS_REPOINT, UNSAFE};
+use crate::error::codes::stack::STACK_UNREADABLE;
 use crate::seed::run::owning::{FIELD, UNDER};
 use lemonfiber_fixtures::support::Reporting;
 
@@ -123,10 +125,14 @@ fn unregistered(ctx: &Ctx) {
 }
 
 #[tokio::test]
-async fn a_restore_of_one_service_is_judged_by_what_runs_that_can_be_read() {
+async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_where_it_could_not_look(
+) {
     let stacked = Arc::new(FakeArchive::of_service(SERVICE));
     let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
     unregistered(&unregistered_ctx);
+    let plugged = Arc::new(FakeArchive::of_service("trackarr"));
+    let unplugged_ctx = recorded("restore-claimed-named-unplugged", &plugged);
+    unregistered(&unplugged_ctx);
     let unstacked = Arc::new(FakeArchive::of_service(SERVICE));
     let mut unstacked_ctx = recorded("restore-claimed-named-unstacked", &unstacked);
     unstacked_ctx.stack = crate::test_support::nowhere();
@@ -136,18 +142,94 @@ async fn a_restore_of_one_service_is_judged_by_what_runs_that_can_be_read() {
     unregistered(&neither_ctx);
 
     let by_the_stack = restored(&unregistered_ctx).await;
+    let not_in_the_stack = restored(&unplugged_ctx).await;
     let by_the_register = restored(&unstacked_ctx).await;
     let by_nothing = restored(&neither_ctx).await;
 
     assert_eq!(by_the_stack, Ok(true));
     assert_eq!(held(&unregistered_ctx), [None, None]);
-    assert_eq!(by_the_register, Err(UNSAFE));
     let both = [Some("ours".to_owned()), Some("ours".to_owned())];
-    assert_eq!(held(&unstacked_ctx), both);
-    assert!(unstacked.extractions().is_empty());
-    assert_eq!(by_nothing, Err(UNRECORDED));
-    assert_eq!(held(&neither_ctx), both);
-    assert!(neither.extractions().is_empty());
+    for (which, restoration, code, ctx, vault) in [
+        (
+            "plugins unread",
+            not_in_the_stack,
+            UNRECORDED,
+            &unplugged_ctx,
+            &plugged,
+        ),
+        (
+            "stack unread",
+            by_the_register,
+            STACK_UNREADABLE,
+            &unstacked_ctx,
+            &unstacked,
+        ),
+        (
+            "neither read",
+            by_nothing,
+            STACK_UNREADABLE,
+            &neither_ctx,
+            &neither,
+        ),
+    ] {
+        assert_eq!(restoration, Err(code), "{which}");
+        assert_eq!(held(ctx), both, "{which}");
+        assert!(vault.extractions().is_empty(), "{which}");
+    }
+}
+
+/// The bytes of the baseline kept at `ctx`.
+fn kept_bytes(ctx: &Ctx) -> Option<Vec<u8>> {
+    crate::app::targets::beside_env(ctx, crate::config::paths::BASELINE)
+        .and_then(|baseline| std::fs::read(baseline).ok())
+}
+
+#[tokio::test]
+async fn a_commit_that_fails_before_it_moves_anything_puts_the_record_back_as_it_was() {
+    let failing = || Err(Fault::new("data/config: permission denied").while_writing());
+    let vault = Arc::new(FakeArchive {
+        commit: failing(),
+        ..FakeArchive::of_service(SERVICE)
+    });
+    let ctx = recorded("restore-claimed-uncommitted", &vault);
+    let before = kept_bytes(&ctx);
+    let keyed = Arc::new(FakeArchive {
+        commit: failing(),
+        ..FakeArchive::holding(CURRENT, SCHEMA)
+    });
+    let (keys, device_keys) =
+        super::holding_a_device_key("restore-claimed-uncommitted-keys", "/srv/media", &keyed);
+
+    let restoration = restored(&ctx).await;
+    let keyed_restoration = run(&keys, &super::kept(), false, &Consent::Standing).await;
+
+    assert_eq!(restoration, Err(CONFIG_NOT_WRITTEN));
+    assert!(before.is_some());
+    assert_eq!(kept_bytes(&ctx), before);
+    let keyed_code = keyed_restoration.err().map(|problem| problem.code);
+    assert_eq!(keyed_code, Some(CONFIG_NOT_WRITTEN));
+    assert!(super::pixel_stands(&device_keys));
+}
+
+#[tokio::test]
+async fn a_commit_that_fails_before_it_moves_anything_where_the_record_cannot_be_put_back_says_so()
+{
+    let unblocked = Arc::new(FakeArchive::of_service(SERVICE));
+    let ctx = recorded("restore-claimed-unputback", &unblocked);
+    let Some(baseline) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
+    else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    let vault = Arc::new(FakeArchive {
+        commit: Err(Fault::new("data/config: permission denied").while_writing()),
+        blocking: Some(baseline),
+        ..FakeArchive::of_service(SERVICE)
+    });
+    let ctx = keeping(ctx, &vault);
+
+    let restoration = restored(&ctx).await;
+
+    assert_eq!(restoration, Err(CLAIM_UNFORGOTTEN));
 }
 
 #[tokio::test]

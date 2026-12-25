@@ -51,7 +51,9 @@ fn unrestored(ctx: &Ctx, services: Option<&[String]>) -> Result<(), String> {
         Unforgotten::Unwritten(_) => "unwritten".to_owned(),
     };
     let forgetting = unrestoring(ctx, services.map(<[String]>::to_vec)).map_err(said)?;
-    forgetting.map_or(Ok(()), |forgetting| forgetting.done().map_err(said))
+    forgetting.map_or(Ok(()), |forgetting| {
+        forgetting.done().map(|_| ()).map_err(said)
+    })
 }
 
 /// Each of `services` the baseline at `ctx` still records anything of who holds it for.

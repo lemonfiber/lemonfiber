@@ -37,18 +37,37 @@ pub(crate) struct Forgetting {
     services: Option<Vec<String>>,
 }
 
+/// The baseline text a forgetting wrote over, and where.
+#[derive(Debug)]
+pub(crate) struct Replaced {
+    path: PathBuf,
+    text: String,
+}
+
+impl Replaced {
+    /// Write the baseline back as it was before the forgetting.
+    ///
+    /// # Errors
+    ///
+    /// Returns why where it could not be written.
+    pub(crate) fn undone(&self) -> Result<(), crate::config::store::Failure> {
+        crate::config::store::write(&self.path, &self.text)
+    }
+}
+
 impl Forgetting {
     /// Forget, in the baseline as it is kept now, that lemonfiber holds each service this
-    /// names, writing it only where that changes it.
+    /// names, writing it only where that changes it, and say what it wrote over where it
+    /// did.
     ///
     /// # Errors
     ///
     /// Returns why where the baseline could not be read or written.
-    pub(crate) fn done(self) -> Result<(), Unforgotten> {
-        let mut baseline = match super::super::baseline::loaded_at(&self.path) {
-            super::super::Loaded::Fresh => return Ok(()),
-            super::super::Loaded::Lost => return Err(Unforgotten::Unread),
-            super::super::Loaded::Formed(baseline) => baseline,
+    pub(crate) fn done(self) -> Result<Option<Replaced>, Unforgotten> {
+        let (mut baseline, text) = match super::super::baseline::read_at(&self.path) {
+            (super::super::Loaded::Fresh, _) => return Ok(None),
+            (super::super::Loaded::Formed(baseline), Some(text)) => (baseline, text),
+            _ => return Err(Unforgotten::Unread),
         };
         let services = self.services.unwrap_or_else(|| baseline.recording(FIELD));
         let mut changed = false;
@@ -59,10 +78,14 @@ impl Forgetting {
             }
         }
         if !changed {
-            return Ok(());
+            return Ok(None);
         }
         let contents = serde_json::to_string(&baseline).unwrap_or_default();
-        crate::config::store::write(&self.path, &contents).map_err(Unforgotten::Unwritten)
+        crate::config::store::write(&self.path, &contents).map_err(Unforgotten::Unwritten)?;
+        Ok(Some(Replaced {
+            path: self.path,
+            text,
+        }))
     }
 }
 

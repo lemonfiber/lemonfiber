@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
-use crate::archive::{Archiving, Reader};
+use crate::archive::{Archiving, Fault, Reader};
 use crate::backup::{self, Compatibility, Manifest, Relocation, Scope, SCHEMA};
 use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
@@ -37,7 +37,7 @@ pub use consent::Consent;
 
 use refusals::{
     corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, not_restored,
-    nowhere, too_new, unsafe_entry, unsafe_paths,
+    nowhere, too_new, unsafe_entry, unsafe_paths, unstaged,
 };
 
 /// What a restore would do, shown before anything is overwritten.
@@ -375,9 +375,14 @@ fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocatio
 /// # Errors
 ///
 /// A refusal of the archive's unpacking is [`UNSAFE`](crate::error::codes::restore::UNSAFE)
-/// for an entry it would not write, [`CORRUPT`](crate::error::codes::restore::CORRUPT) for
-/// any other fault raised before anything was moved, and
-/// [`NOT_RESTORED`](crate::error::codes::restore::NOT_RESTORED) for one raised after.
+/// for an entry it would not write,
+/// [`CONFIG_NOT_WRITTEN`](crate::error::codes::config::CONFIG_NOT_WRITTEN) for a fault raised
+/// writing on this machine before anything was moved,
+/// [`CORRUPT`](crate::error::codes::restore::CORRUPT) for one raised reading the archive,
+/// and [`NOT_RESTORED`](crate::error::codes::restore::NOT_RESTORED) for one raised once
+/// something was moved. Where nothing was moved, the record of who holds the services is
+/// written back as it was before the forgetting, and a failure to write it back is
+/// [`CLAIM_UNFORGOTTEN`](crate::error::codes::restore::CLAIM_UNFORGOTTEN).
 ///
 /// Returns a [`Problem`] for any reason [`inspect`] would, for a needed re-point
 /// the operator has not accepted, where lemonfiber's record of who holds the services it
@@ -433,7 +438,7 @@ async fn restored(
 
     naming::known(ctx, &preview.manifest.scope)?;
     let targets = backup::restored_areas(paths, &preview.manifest.scope);
-    let (ready, unwritten) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
+    let (ready, forgot) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
     let meter = Starting::of(ctx).begin(
         What::Restore,
         preview.manifest.scope.clone(),
@@ -449,19 +454,10 @@ async fn restored(
         )
         .await;
     drop(meter);
-    if let Some(refusal) = unwritten.refusal() {
+    if let Some(refusal) = forgot.refusal() {
         return Err(Box::new(refusal).into());
     }
-    extracted.map_err(|fault| Refused {
-        problem: Box::new(if fault.refused.is_some() {
-            unsafe_entry(&fault)
-        } else if fault.committed {
-            not_restored(&fault)
-        } else {
-            corrupt(&fault)
-        }),
-        overwrote: fault.committed,
-    })?;
+    extracted.map_err(|fault| unlanded(&fault, &forgot))?;
 
     let Preview {
         manifest,
@@ -473,6 +469,24 @@ async fn restored(
         from_version: manifest.product_version,
         relocated: relocation,
     })
+}
+
+/// The refusal for an unpacking that failed with `fault`, having written back the record
+/// `forgot` wrote over where nothing had been moved.
+fn unlanded(fault: &Fault, forgot: &forgetting::Forgot) -> Refused {
+    if fault.committed {
+        return Refused {
+            problem: Box::new(not_restored(fault)),
+            overwrote: true,
+        };
+    }
+    let problem = match forgot.undone() {
+        Err(unrestored) => unrestored,
+        Ok(()) if fault.refused.is_some() => Box::new(unsafe_entry(fault)),
+        Ok(()) if fault.writing => Box::new(unstaged(fault)),
+        Ok(()) => Box::new(corrupt(fault)),
+    };
+    problem.into()
 }
 
 #[cfg(test)]
