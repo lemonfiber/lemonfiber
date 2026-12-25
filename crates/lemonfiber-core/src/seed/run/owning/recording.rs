@@ -11,7 +11,7 @@ use super::{Ctx, FIELD, NOT_OURS, OURS};
 
 /// The field of the baseline that records the install a part was claimed under: the
 /// moment, in whole seconds, the plugin claiming it was installed or updated.
-const UNDER: &str = "claimed-under";
+pub(crate) const UNDER: &str = "claimed-under";
 
 /// The install made at `installed_at`, as the baseline records it.
 fn stamp(installed_at: Option<Instant>) -> Option<String> {
@@ -32,6 +32,11 @@ pub(crate) fn ours(baseline: &Baseline, id: &str, installed_at: Option<Instant>)
 /// install.
 pub(crate) fn recorded_ours(baseline: &Baseline, id: &str) -> bool {
     baseline.expected(id, FIELD) == Some(OURS)
+}
+
+/// Whether the baseline records lemonfiber holding the part `id` under no install.
+pub(crate) fn unstamped(baseline: &Baseline, id: &str) -> bool {
+    recorded_ours(baseline, id) && baseline.expected(id, UNDER).is_none()
 }
 
 /// Record at `at` that lemonfiber holds the part `id`, under the install of its plugin
@@ -105,14 +110,17 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
 }
 
 /// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
-/// that names no install, where the baseline reads.
+/// that names no install, where it is not a rehearsal and the baseline reads.
 pub(crate) fn unvouched(ctx: &Ctx, installed: &Installed) {
+    if ctx.dry_run {
+        return;
+    }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
     let services: Vec<&str> = installed
         .services
         .iter()
         .map(|placed| placed.service.as_str())
-        .filter(|id| recorded_ours(&baseline, id) && baseline.expected(id, UNDER).is_none())
+        .filter(|id| unstamped(&baseline, id))
         .collect();
     if lost || services.is_empty() {
         return;

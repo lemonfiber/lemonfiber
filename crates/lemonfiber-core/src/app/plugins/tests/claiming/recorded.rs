@@ -192,14 +192,23 @@ fn held_back(manifest: &str, changing: impl Fn(String) -> String) -> String {
     )
 }
 
-/// The context `name` the claiming plugin was installed and claimed into, then updated to
-/// `next` with no claim asked.
-async fn updated_unasked(name: &str, next: impl Fn(&str) -> String) -> crate::app::Ctx {
+/// The context `name` the claiming plugin was installed and claimed into, its record then
+/// written under no install where `unstamped`, then updated to `next` with no claim asked.
+async fn updated_unasked(
+    name: &str,
+    unstamped: bool,
+    next: impl Fn(&str) -> String,
+) -> crate::app::Ctx {
     let http = answering_claims(&["", "ours"], "ours", 200);
     let mut ctx = claimed_over(name, &http);
     let manifest = claiming();
     let installed = installing(&ctx, &source(name, &manifest)).await;
     assert!(installed.is_ok(), "{installed:?}");
+    if unstamped {
+        let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+        baseline.forget("komga", crate::seed::run::owning::UNDER);
+        crate::seed::run::save_baseline(&ctx, &baseline);
+    }
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let again = answering_claims(&["ours", "", "ours"], "ours", 200);
     ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
@@ -213,7 +222,7 @@ async fn updated_unasked(name: &str, next: impl Fn(&str) -> String) -> crate::ap
 
 #[tokio::test(start_paused = true)]
 async fn a_part_an_update_held_back_keeping_its_data_and_adapter_is_carried_on_its_record() {
-    let mut ctx = updated_unasked("claim-recorded-held", |manifest| {
+    let mut ctx = updated_unasked("claim-recorded-held", false, |manifest| {
         held_back(manifest, |kept| kept)
     })
     .await;
@@ -224,24 +233,15 @@ async fn a_part_an_update_held_back_keeping_its_data_and_adapter_is_carried_on_i
 
 #[tokio::test(start_paused = true)]
 async fn a_part_an_update_held_back_mounting_more_is_not_carried_and_is_stopped() {
-    let mut ctx = updated_unasked("claim-recorded-mounted", |manifest| {
-        held_back(manifest, |kept| {
-            kept.replacen(
-                "config_path = \"/app/data\"\n",
-                "config_path = \"/app/data\"\nmount       = [{ from = \"cache\", to = \"/cache\" }]\n",
-                1,
-            )
-        })
-    })
-    .await;
+    let mut ctx = updated_unasked("claim-recorded-mounted", false, mounting_more).await;
 
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     assert!(stopped_unheld(&mut ctx).await);
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_part_an_update_gives_another_claiming_adapter_is_not_carried() {
-    let ctx = updated_unasked("claim-recorded-readapted", |manifest| {
+async fn a_part_an_update_leaves_no_claiming_adapter_is_not_carried() {
+    let ctx = updated_unasked("claim-recorded-unadapted", false, |manifest| {
         held_back(manifest, |kept| {
             kept.replace(
                 r#"speaks      = ["media.serve@1", "owner.claim@1"]"#,
@@ -250,19 +250,31 @@ async fn a_part_an_update_gives_another_claiming_adapter_is_not_carried() {
         })
     })
     .await;
-    let Ok(register) = crate::app::plugins::read(&ctx) else {
-        unreachable!("what is installed could not be read")
-    };
-    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
-    let now: Vec<bool> = register
-        .installed()
-        .iter()
-        .filter(|one| one.services.iter().any(|placed| placed.service == "komga"))
-        .map(|one| crate::seed::run::owning::ours(&baseline, "komga", one.installed_at))
-        .collect();
 
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
-    assert_eq!(now, [false], "the record is not under the new install");
+    assert!(
+        !under_the_install(&ctx),
+        "the record is not under the new install"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_gives_another_claiming_adapter_is_not_carried() {
+    let ctx = updated_unasked("claim-recorded-readapted", false, |manifest| {
+        held_back(manifest, |kept| {
+            kept.replace(
+                r#"id          = "komga-adapter""#,
+                r#"id          = "komga-claimer""#,
+            )
+        })
+    })
+    .await;
+
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
+    assert!(
+        !under_the_install(&ctx),
+        "the record is not under the new install"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -311,6 +323,59 @@ async fn a_fresh_install_forgets_a_record_naming_no_install_that_its_part_was_le
 
     assert!(installed.is_ok(), "{installed:?}");
     assert_eq!(asked(&http, CLAIM), 0, "the install asked no claim");
+    assert_eq!(recorded(&ctx), None);
+    assert!(stopped_unheld(&mut ctx).await);
+}
+
+/// The claiming plugin's manifest at the next version, held back, its part mounting more.
+fn mounting_more(manifest: &str) -> String {
+    held_back(manifest, |kept| {
+        kept.replacen(
+            "config_path = \"/app/data\"\n",
+            "config_path = \"/app/data\"\nmount       = [{ from = \"cache\", to = \"/cache\" }]\n",
+            1,
+        )
+    })
+}
+
+/// Whether the baseline at `ctx` records the part lemonfiber's under the one install of
+/// the claiming plugin, by name.
+fn under_the_install(ctx: &crate::app::Ctx) -> bool {
+    let Ok(register) = crate::app::plugins::read(ctx) else {
+        unreachable!("what is installed could not be read")
+    };
+    let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
+    let installs: Vec<Option<crate::instant::Instant>> = register
+        .installed()
+        .iter()
+        .filter(|one| one.services.iter().any(|placed| placed.service == "komga"))
+        .map(|one| one.installed_at)
+        .collect();
+    let named = baseline
+        .expected("komga", crate::seed::run::owning::UNDER)
+        .is_some();
+    named
+        && installs.len() == 1
+        && installs
+            .iter()
+            .all(|at| crate::seed::run::owning::ours(&baseline, "komga", *at))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_record_naming_no_install_an_update_keeping_the_part_is_written_under_the_new_one() {
+    let mut ctx = updated_unasked("claim-recorded-legacy-kept", true, |manifest| {
+        held_back(manifest, |kept| kept)
+    })
+    .await;
+
+    assert!(under_the_install(&ctx));
+    assert!(left_on_its_record(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_record_naming_no_install_an_update_mounting_more_is_forgotten_and_its_part_stopped() {
+    let mut ctx = updated_unasked("claim-recorded-legacy-mounted", true, mounting_more).await;
+
     assert_eq!(recorded(&ctx), None);
     assert!(stopped_unheld(&mut ctx).await);
 }

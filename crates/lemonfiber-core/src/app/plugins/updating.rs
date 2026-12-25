@@ -25,10 +25,12 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
+use recording::recorded;
 use refused::{another_plugin, installed_as, stuck, unheld};
 use restoring::restored;
 
 mod owing;
+mod recording;
 mod refused;
 mod restoring;
 
@@ -213,55 +215,6 @@ fn carried_across(change: &crate::journal::Change) -> bool {
         change.kind,
         crate::journal::Kind::Secret { .. } | crate::journal::Kind::Seeded { .. }
     )
-}
-
-/// Record the new version in place of the one it replaced, and put the front door in
-/// step with what the update wrote and withdrew. Answers the record as it stands
-/// after, or the update stopped by why it could not be written.
-async fn recorded(
-    ctx: &Ctx,
-    held: &Register,
-    was: &Installed,
-    coming: &Coming<'_>,
-    account: &mut Update,
-) -> Result<Register, Came> {
-    let would = coming.would;
-    let mut after = held.clone();
-    after.forget(&was.plugin);
-    let _ = after.record(would.clone());
-    super::granting::journalled(
-        ctx,
-        &would.plugin,
-        &was.granted,
-        &would.granted,
-        coming.stamp,
-    )?;
-    super::super::record::keep(super::kept_at(ctx).as_deref(), &after).map_err(|why| {
-        Came::Stopped(format!(
-            "the record of what is installed could not be written: {}",
-            why.meaning
-        ))
-    })?;
-    account.install.recorded = true;
-    crate::seed::run::owning::carried(ctx, (was, would), coming.claimed);
-    account.install.ended = super::granting::unkept(was, &would.granted);
-    let (lapsed, _) = super::granting::ending_now(
-        ctx,
-        coming.stack_manifest,
-        held.installed(),
-        after.installed(),
-    );
-    let (lapsed, _) = super::granting::ended(ctx, &mut after, &lapsed, coming.stamp).await?;
-    account.install.ended.extend(lapsed);
-    super::super::hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
-    super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
-    super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
-    super::kept::kept(ctx, would, coming.source);
-    let _ = super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
-    account.install.awaits =
-        super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
-    Ok(after)
 }
 
 /// What the update recorded comes to once the claim recipes of the new version have run,
