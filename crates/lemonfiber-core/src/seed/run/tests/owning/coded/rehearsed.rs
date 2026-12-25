@@ -1,0 +1,35 @@
+//! A rehearsal of install's claim and of putting an install back, which records and
+//! forgets nothing of who holds a part.
+
+use super::{Fake, Typing, FIRST, SERVICE, TYPED};
+
+#[tokio::test]
+async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
+    use crate::ports::service::Owner;
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-rehearsed");
+    let ctx = super::coded_ctx(&project, Fake::silent(), FIRST, Typing::answering(TYPED));
+    let field = super::super::super::super::owning::FIELD;
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(SERVICE, field, "ours", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let recorded = || {
+        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+        baseline.expected(SERVICE, field).map(str::to_owned)
+    };
+    let rehearsing = ctx.clone().rehearsing();
+    let installed = super::coded();
+
+    let claimed = super::as_installed(
+        &rehearsing,
+        &installed,
+        &super::part(Owner::Theirs, Owner::Ours),
+    )
+    .await;
+    crate::seed::run::owning::forgotten(&rehearsing, &installed);
+    crate::seed::run::owning::carried_back(&rehearsing, (&installed, &installed), &[]);
+
+    assert!(matches!(claimed, Ok(Ok(Owner::Theirs))), "{claimed:?}");
+    assert_eq!(recorded().as_deref(), Some("ours"));
+    crate::seed::run::owning::forgotten(&ctx, &installed);
+    assert_eq!(recorded(), None, "the part is one of the plugin's services");
+}

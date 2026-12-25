@@ -780,3 +780,5 @@ async fn a_coded_part_whose_adapter_cannot_say_who_holds_it_is_stopped_again_and
     assert!(typing.asked().is_empty());
     assert_eq!(asked_at(&http, CLAIM), 0);
 }
+
+mod rehearsed;
