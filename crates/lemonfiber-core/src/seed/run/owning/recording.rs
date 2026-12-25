@@ -20,16 +20,11 @@ fn stamp(installed_at: Option<Instant>) -> Option<String> {
 
 /// Whether the baseline records lemonfiber holding the part `id`, claimed under the
 /// install of its plugin made at `installed_at`. A record that names no install holds for
-/// an install that names no moment, and for one made no later than the record was.
+/// every install.
 pub(crate) fn ours(baseline: &Baseline, id: &str, installed_at: Option<Instant>) -> bool {
-    let under = match baseline.expected(id, UNDER) {
-        Some(under) => stamp(installed_at).as_deref() == Some(under),
-        None => installed_at.is_none_or(|made| {
-            baseline
-                .entry(id, FIELD)
-                .is_some_and(|record| record.at >= made)
-        }),
-    };
+    let under = baseline
+        .expected(id, UNDER)
+        .is_none_or(|under| stamp(installed_at).as_deref() == Some(under));
     recorded_ours(baseline, id) && under
 }
 
@@ -107,26 +102,51 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
     super::super::save_baseline(ctx, &baseline);
 }
 
-/// Carry, in the baseline, every record that lemonfiber holds a service of `to` under the
-/// install made at `from` over to the install `to` is, where it is not a rehearsal and the
-/// baseline reads.
-pub(crate) fn rebound(ctx: &Ctx, from: Option<Instant>, to: &Installed) {
+/// Each service of `installed` the baseline records lemonfiber holding under its install.
+pub(crate) fn claimed_under(ctx: &Ctx, installed: &Installed) -> Vec<String> {
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    installed
+        .services
+        .iter()
+        .map(|placed| placed.service.clone())
+        .filter(|id| ours(&baseline, id, installed.installed_at))
+        .collect()
+}
+
+/// Put back, in the baseline, what an update's new version `would` recorded of who holds
+/// its services and those of the version it replaced, `was`, where it is not a rehearsal
+/// and the baseline reads: each of `claimed`, recorded lemonfiber's under `was`'s install
+/// before the update, that is still recorded lemonfiber's is so again under that install,
+/// and every other record that lemonfiber holds one of them is forgotten. A record that
+/// one is not lemonfiber's is kept.
+pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), claimed: &[String]) {
     if ctx.dry_run {
         return;
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
-    let services: Vec<&str> = to
-        .services
+    let mut services: Vec<&str> = [would, was]
         .iter()
-        .map(|placed| placed.service.as_str())
-        .filter(|id| ours(&baseline, id, from) && !ours(&baseline, id, to.installed_at))
+        .flat_map(|installed| {
+            installed
+                .services
+                .iter()
+                .map(|placed| placed.service.as_str())
+        })
+        .filter(|id| recorded_ours(&baseline, id))
         .collect();
+    services.sort_unstable();
+    services.dedup();
     if lost || services.is_empty() {
         return;
     }
     let at = ctx.stamp();
     for id in services {
-        record_ours(&mut baseline, (id, to.installed_at), at);
+        if claimed.iter().any(|one| one == id) {
+            record_ours(&mut baseline, (id, was.installed_at), at);
+        } else {
+            baseline.forget(id, FIELD);
+            baseline.forget(id, UNDER);
+        }
     }
     super::super::save_baseline(ctx, &baseline);
 }

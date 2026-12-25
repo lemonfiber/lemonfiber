@@ -25,16 +25,17 @@ pub(super) async fn uninstalled(
     reversing(ctx, would, stack, stamp).await
 }
 
-/// Take an update's new version `would` off as [`reversing`] does, carrying first every
-/// record that lemonfiber holds a service of the version it replaced, `was`, back to
-/// that version's install.
+/// Take an update's new version `would` off as [`reversing`] does, putting back first what
+/// the baseline recorded of who holds its services and those of the version it replaced,
+/// `was`: lemonfiber holds again, under `was`'s install, each of `claimed` it held under it
+/// before the update, and holds none of the others.
 pub(super) async fn unupdated(
     ctx: &Ctx,
-    (would, was): (&Installed, &Installed),
+    (would, was, claimed): (&Installed, &Installed, &[String]),
     stack: &Path,
     stamp: Instant,
 ) -> Reversal {
-    crate::seed::run::owning::rebound(ctx, would.installed_at, was);
+    crate::seed::run::owning::carried_back(ctx, (would, was), claimed);
     reversing(ctx, would, stack, stamp).await
 }
 

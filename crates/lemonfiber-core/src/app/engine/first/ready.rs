@@ -15,8 +15,9 @@ use crate::model::FirstStart;
 /// lemonfiber's; a wait that runs out stops the part again with why, but one the baseline
 /// records as lemonfiber's, whose adapter is asked who holds it: claimed as any other
 /// where it answers for certain, and left running, said unchecked, where it does not.
-/// Every proof owed what is left running is asked once each claim is. Beside it, each service a stop addressed, and each the engine, asked
-/// after a stop, says no longer runs of those `live` held running when the start ended.
+/// Every proof owed what is left running is asked once each claim is. Beside it, each
+/// service a stop addressed, and each the engine, asked after a stop, says no longer runs
+/// of those `live` held running when the start ended.
 pub(super) async fn claimed_as_ready(
     ctx: &Ctx,
     manifest: &Manifest,

@@ -119,8 +119,8 @@ fn stopped_the_claimed(serving: &Serving) -> bool {
 }
 
 /// A part an up installs is claimed by its install and recorded lemonfiber's, and judged
-/// no further by that up, though its adapter says it is open again once claimed; a later up whose adapter cannot say who holds it leaves it
-/// running on that record, saying so.
+/// no further by that up, though its adapter says it is open again once claimed; a later
+/// up whose adapter cannot say who holds it leaves it running on that record, saying so.
 #[tokio::test(start_paused = true)]
 async fn a_part_an_up_installs_is_claimed_by_the_install_and_left_on_its_record_by_the_next_up() {
     let serving = watching();

@@ -296,3 +296,44 @@ async fn a_part_seen_open_before_the_wait_is_never_left_running_on_its_record() 
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
+
+/// Make the directory the baseline of `machine` is kept in writable or not.
+#[cfg(unix)]
+fn writable(machine: &Machine, yes: bool) {
+    use std::os::unix::fs::PermissionsExt;
+    let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::BASELINE);
+    if let Some(directory) = kept.as_deref().and_then(std::path::Path::parent) {
+        let mode = if yes { 0o755 } else { 0o555 };
+        let _ = std::fs::set_permissions(directory, std::fs::Permissions::from_mode(mode));
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test(start_paused = true)]
+async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_be_written() {
+    let http = said(vec![holding("open")], vec![holding("open"), Answer::Silent]);
+    let machine = machine("seen-open-unwritten", http.clone(), true);
+    let mut unlisted = machine.ctx.clone();
+    unlisted.seams.engine = Arc::new(
+        lemonfiber_fixtures::support::Reporting::absent()
+            .refusing(&[lemonfiber_fixtures::support::Question::List]),
+    );
+    let before = Containers::read(&unlisted).await;
+    writable(&machine, false);
+
+    let first = started(&machine.ctx, &before, &[]).await;
+
+    writable(&machine, true);
+    assert_eq!(
+        recorded_as(&machine).as_deref(),
+        Some("ours"),
+        "the record could not be written"
+    );
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert!(first.unchecked.is_empty(), "{first:?}");
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}

@@ -42,25 +42,42 @@ pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
 /// [`claimed`], beside whether the part answered the claim, so taking up any code it
 /// was handed.
 pub(super) async fn claimed_answering(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure>) {
+    let (taken, owner, _) = claimed_reading(reaching).await;
+    (taken, owner)
+}
+
+/// What [`claimed`] comes to, and whether its adapter said nobody holds the part once its
+/// claim was refused.
+pub(super) async fn claimed_seen(reaching: Reaching<'_>) -> (Result<Owner, Failure>, bool) {
+    let (_, owner, open) = claimed_reading(reaching).await;
+    (owner, open)
+}
+
+/// [`claimed_answering`], and whether its adapter said nobody holds the part once its
+/// claim was refused.
+async fn claimed_reading(reaching: Reaching<'_>) -> (bool, Result<Owner, Failure>, bool) {
     match reaching.part.claim().await {
         Ok(Claim::Held(owner)) => {
             let owner = settled(reaching.part, Ok(owner)).await;
-            (true, closed(reaching, owner).await)
+            (true, closed(reaching, owner).await, false)
         }
         Ok(Claim::Restarting(_)) => {
             let owner = match reaching.restarts.restarted().await {
                 Ok(()) => held(reaching.part).await,
                 Err(unrestarted) => Err(unrestarted),
             };
-            (true, closed(reaching, owner).await)
+            (true, closed(reaching, owner).await, false)
         }
         Err(Failure::Unavailable { .. }) => {
             let owner = settled(reaching.part, Ok(Owner::Settling)).await;
-            (false, closed(reaching, owner).await)
+            (false, closed(reaching, owner).await, false)
         }
         Err(refused) => match held(reaching.part).await {
-            Ok(owner @ (Owner::Ours | Owner::Theirs)) => (false, Ok(owner)),
-            _ => (false, closed(reaching, Err(refused)).await),
+            Ok(owner @ (Owner::Ours | Owner::Theirs)) => (false, Ok(owner), false),
+            seen => {
+                let open = matches!(seen, Ok(Owner::Open));
+                (false, closed(reaching, Err(refused)).await, open)
+            }
         },
     }
 }
