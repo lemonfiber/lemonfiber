@@ -114,9 +114,15 @@ fn claimed_part(tree: &Path) -> Result<String, String> {
     let speaker = services
         .iter()
         .find(|one| {
-            one.get("speaks")
+            let speaks: Vec<String> = one
+                .get("speaks")
                 .and_then(toml::Value::as_array)
-                .is_some_and(|speaks| speaks.iter().any(|one| one.as_str() == Some(&spoken)))
+                .into_iter()
+                .flatten()
+                .filter_map(toml::Value::as_str)
+                .map(str::to_owned)
+                .collect();
+            lemonfiber_contract::speaks(&speaks, claim::CAPABILITY, claim::MAJOR)
         })
         .ok_or_else(|| format!("no service of {} speaks {spoken}", at.display()))?;
     let part = speaker
