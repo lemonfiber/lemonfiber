@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::doctor::BUNDLED_CHECKS;
 use crate::error::codes::plugin::UNCONFORMING;
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
 
@@ -55,11 +55,10 @@ fn owing(
 
 /// Refuse installing `would` into `stack` where a directory it mounts is reached through a
 /// link, and otherwise forget every record naming no install that lemonfiber holds one of
-/// its services: none was made by this install.
+/// its services, none being made by this install, or refuse where that cannot be written.
 fn cleared(ctx: &Ctx, would: &Installed, stack: &Path) -> Result<(), Box<Problem>> {
     writing::unlinked(ctx, would, stack)?;
-    crate::seed::run::owning::unvouched(ctx, would);
-    Ok(())
+    crate::seed::run::owning::unvouched(ctx, would).map_err(|failure| Box::new(failure.problem()))
 }
 
 /// Settle what installing this source decides, write the plugin's wiring, and record
