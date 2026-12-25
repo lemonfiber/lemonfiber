@@ -119,6 +119,7 @@ fn only_an_update_that_stopped_part_way_is_a_failure() {
             moves: Vec::new(),
             guards: Vec::new(),
             pulled_into: None,
+            first: lemonfiber_core::model::FirstStart::default(),
         })))
     };
 
@@ -159,9 +160,78 @@ fn an_update_that_worked_and_left_the_stack_down_is_not_a_success() {
         moves: Vec::new(),
         guards: Vec::new(),
         pulled_into: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     })));
 
     assert_eq!(left_down, shown(std::process::ExitCode::from(FAILURE)));
+}
+
+/// A run that moved every service and brought back a part it could not claim exits as
+/// that refusal, the part stopped again; one that moved only part of the way, or could not
+/// stop that part again, fails whatever else it left.
+#[test]
+fn an_update_that_left_a_part_unclaimed_exits_as_the_refusal_unless_it_failed() {
+    use lemonfiber_core::update::State;
+
+    let unclaimed = vec![lemonfiber_core::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
+        why: "trackarr was claimed and answers that anybody may still take it".to_owned(),
+    }];
+    let left = lemonfiber_core::model::FirstStart {
+        unclaimed: unclaimed.clone(),
+        ..lemonfiber_core::model::FirstStart::default()
+    };
+    let running = lemonfiber_core::model::FirstStart {
+        unclaimed,
+        unstopped: vec![lemonfiber_core::model::Unstopped {
+            service: "trackarr".to_owned(),
+            because: "the engine is gone".to_owned(),
+        }],
+        ..lemonfiber_core::model::FirstStart::default()
+    };
+    let refusal = lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED);
+    let failed = shown(std::process::ExitCode::from(FAILURE));
+
+    let refused = moved(
+        State::Updated,
+        Some("sonarr did not come back"),
+        left.clone(),
+    );
+    assert_eq!(refused, shown(std::process::ExitCode::from(refusal.exit())));
+    assert_eq!(moved(State::Partial, None, left), failed);
+    assert_eq!(moved(State::Updated, None, running), failed);
+}
+
+/// What an update run that ended `state`, with `halted`, having first started `first`,
+/// exits on.
+fn moved(
+    state: lemonfiber_core::update::State,
+    halted: Option<&str>,
+    first: lemonfiber_core::model::FirstStart,
+) -> String {
+    shown(settled(&Outcome::Update(
+        lemonfiber_core::update::run::Report {
+            rehearsed: false,
+            state,
+            changes: Vec::new(),
+            in_flight: Vec::new(),
+            confirmed: true,
+            backup: None,
+            stack_edits: Vec::new(),
+            applied: Vec::new(),
+            halted: halted.map(str::to_owned),
+            held: Vec::new(),
+            changelog: lemonfiber_core::changelog::Notes::unread(),
+            offer: String::new(),
+            unvetted: None,
+            moved: Vec::new(),
+            moves: Vec::new(),
+            guards: Vec::new(),
+            pulled_into: None,
+            first,
+        },
+    )))
 }
 
 #[test]

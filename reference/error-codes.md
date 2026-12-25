@@ -349,6 +349,8 @@ that it is a fault of the stack.
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-17` | `MOUNT_UNOWNED` | error | 1 | 409 | 0.20.0 | Raised when a start finds a directory of the stack's own on the way to a service's mount source that is another user's. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 

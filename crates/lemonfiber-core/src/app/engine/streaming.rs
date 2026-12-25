@@ -196,14 +196,16 @@ pub async fn start_progress(
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
     let action = aimed(services);
+    let mut installed = Vec::new();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
             let (offer, approved) = super::installing::answering(agreed);
-            if let Some(offline) =
-                Box::pin(super::installing::answer(ctx, offline, offer, approved)).await?
-            {
-                return Err(Box::new(super::installing::unanswered(&offline)));
+            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+                super::installing::Answered::Unanswered(offline) => {
+                    return Err(Box::new(super::installing::unanswered(&offline)));
+                }
+                super::installing::Answered::Installed(one) => installed = one,
             }
         }
     }
@@ -229,7 +231,7 @@ pub async fn start_progress(
     // Let go of what this start addresses, as the waited-on path does: a service that
     // falls over on the way up fell over, whoever stopped it last.
     super::before(ctx, &action, &super::addressed(&action, &report.plan))?;
-    let held = renewal.carried_out(ctx).await?;
+    let held = renewal.carried_out(ctx).await?.installing(&installed);
     let progress = ctx
         .seams
         .runner
@@ -272,11 +274,12 @@ pub async fn started(
     // last start through the *other* path named, which is worse than nothing.
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
+    let addressed = super::addressed(&action, &report.plan);
     if status == Some(0) {
-        let addressed = super::addressed(&action, &report.plan);
         settled_into(ctx, &manifest, &mut report, (&addressed, before)).await?;
     } else {
         fell_short_into(ctx, &manifest, &mut report).await;
+        report.first = super::first::started(ctx, before, &addressed).await;
     }
     Ok(report)
 }

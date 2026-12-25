@@ -25,10 +25,12 @@ use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
 use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
+use recording::recorded;
 use refused::{another_plugin, installed_as, stuck, unheld};
 use restoring::restored;
 
 mod owing;
+mod recording;
 mod refused;
 mod restoring;
 
@@ -95,12 +97,7 @@ pub(crate) async fn update(
     account.install.waiting =
         super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     let at = crate::plugin::owner(&was.plugin);
-    let whose = |change: &crate::journal::Change| {
-        crate::plugin::owns(&was.plugin, change)
-            && !super::super::project::holds(ctx, change)
-            && !carried_across(change)
-            && !super::kept::in_place(&was, stack, change)
-    };
+    let whose = leaving(ctx, &was, stack);
 
     // A reading and a rehearsal ask the reversal what it would put back, which judges it
     // whole and touches nothing.
@@ -159,6 +156,7 @@ pub(crate) async fn update(
     let coming = Coming {
         manifest: &read.manifest,
         waiting: &owing::owing(&mut would, &was, &account.install),
+        claimed: &crate::seed::run::owning::claimed_under(ctx, &was),
         would: &would,
         stack,
         source: &crate::plugin::root(path),
@@ -187,9 +185,25 @@ pub(crate) async fn update(
     if let Came::Stopped(why) = came {
         account.stopped = Some(why);
     }
-    account.install.reversed = Some(super::reversing(ctx, &would, stack, stamp).await);
+    account.install.reversed = Some(unwinding(ctx, &coming, &was).await);
     account.restored = Some(restored(ctx, (&was, held.installed()), stack, stamp).await);
     Ok(answering(held.installed().to_vec(), account, offer))
+}
+
+/// Whether putting `was`, the version an update replaces, back takes `change` away: one
+/// its plugin made that the project does not hold, that the update does not carry across,
+/// and that is not kept in place in `stack`.
+fn leaving<'a>(
+    ctx: &'a Ctx,
+    was: &'a Installed,
+    stack: &'a Path,
+) -> impl Fn(&crate::journal::Change) -> bool + 'a {
+    move |change| {
+        crate::plugin::owns(&was.plugin, change)
+            && !super::super::project::holds(ctx, change)
+            && !carried_across(change)
+            && !super::kept::in_place(was, stack, change)
+    }
 }
 
 /// Whether `change` kept a value in the secret store or wrote one into a starting file,
@@ -201,54 +215,6 @@ fn carried_across(change: &crate::journal::Change) -> bool {
         change.kind,
         crate::journal::Kind::Secret { .. } | crate::journal::Kind::Seeded { .. }
     )
-}
-
-/// Record the new version in place of the one it replaced, and put the front door in
-/// step with what the update wrote and withdrew. Answers the record as it stands
-/// after, or the update stopped by why it could not be written.
-async fn recorded(
-    ctx: &Ctx,
-    held: &Register,
-    was: &Installed,
-    coming: &Coming<'_>,
-    account: &mut Update,
-) -> Result<Register, Came> {
-    let would = coming.would;
-    let mut after = held.clone();
-    after.forget(&was.plugin);
-    let _ = after.record(would.clone());
-    super::granting::journalled(
-        ctx,
-        &would.plugin,
-        &was.granted,
-        &would.granted,
-        coming.stamp,
-    )?;
-    super::super::record::keep(super::kept_at(ctx).as_deref(), &after).map_err(|why| {
-        Came::Stopped(format!(
-            "the record of what is installed could not be written: {}",
-            why.meaning
-        ))
-    })?;
-    account.install.recorded = true;
-    account.install.ended = super::granting::unkept(was, &would.granted);
-    let (lapsed, _) = super::granting::ending_now(
-        ctx,
-        coming.stack_manifest,
-        held.installed(),
-        after.installed(),
-    );
-    let (lapsed, _) = super::granting::ended(ctx, &mut after, &lapsed, coming.stamp).await?;
-    account.install.ended.extend(lapsed);
-    super::super::hosting::runs_withdrawn(ctx, &crate::scheduled::dropped(was, would)).await;
-    super::super::hosting::runs_placed(ctx, std::slice::from_ref(would)).await;
-    super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
-    super::kept::kept(ctx, would, coming.source);
-    let _ = super::conformance::cleared(ctx, &would.plugin);
-    crate::seed::run::reinstalled(ctx).await;
-    account.install.awaits =
-        super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
-    Ok(after)
 }
 
 /// What the update recorded comes to once the claim recipes of the new version have run,
@@ -338,6 +304,9 @@ struct Coming<'a> {
     source: &'a Path,
     /// The stamp the whole update is journalled under.
     stamp: Instant,
+    /// Each service of the version replaced the baseline recorded lemonfiber holding under
+    /// its install before the update.
+    claimed: &'a [String],
     /// The stack as it was read before anything moved.
     standing: &'a super::super::engine::Stack,
     /// What the stack's own checks said then.
@@ -440,6 +409,22 @@ async fn on(ctx: &Ctx, coming: &Coming<'_>, install: &mut Install) -> Came {
     }
 }
 
+/// Take `coming`'s new version off, putting back what the baseline held of who holds its
+/// services and those of `was`, the version it replaced.
+async fn unwinding(
+    ctx: &Ctx,
+    coming: &Coming<'_>,
+    was: &Installed,
+) -> super::super::putting_back::Reversal {
+    super::unupdated(
+        ctx,
+        (coming.would, was, coming.claimed),
+        coming.stack,
+        coming.stamp,
+    )
+    .await
+}
+
 /// Take the new version off and put the one it replaced back on, after a recipe of the
 /// new version did not hold, and say so.
 async fn unwound(
@@ -448,7 +433,7 @@ async fn unwound(
     (was, held): (&Installed, &Register),
     coming: &Coming<'_>,
 ) -> Box<Problem> {
-    let back = super::reversing(ctx, coming.would, coming.stack, coming.stamp).await;
+    let back = unwinding(ctx, coming, was).await;
     let restored = restored(ctx, (was, held.installed()), coming.stack, coming.stamp).await;
     Box::new(unfollowed.problem(
         &coming.would.plugin,

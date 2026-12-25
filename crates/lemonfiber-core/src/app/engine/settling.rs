@@ -6,6 +6,7 @@
 //! command has hung. What the wait *says* while it waits is decided next door; this is
 //! the waiting itself, and what it reports when the services never settle.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::super::Ctx;
@@ -43,7 +44,7 @@ async fn settle(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     profiles: &[String],
-    (addressed, held): (&[String], &[Waiting]),
+    (addressed, held, halted): (&[String], &[Waiting], &BTreeSet<String>),
 ) -> Result<Vec<Service>, Box<Problem>> {
     let began = ctx.seams.clock.now();
     let deadline = began + ctx.patience;
@@ -77,6 +78,7 @@ async fn settle(
                 service.state != crate::docker::State::Absent || addressed.contains(&service.id)
             })
             .filter(|service| !held.iter().any(|one| one.service == service.id))
+            .filter(|service| !halted.contains(&service.id))
             .map(|service| service.id.clone())
             .collect();
         if waiting.is_empty() {
@@ -280,7 +282,9 @@ pub(crate) async fn standing(ctx: &Ctx, service: &str) -> String {
 /// operator the same wait: bringing a form up and switching to one differ in what
 /// they start and not at all in what "started" has to mean before it is said. What is
 /// waited for is what the start `addressed`, and whatever else has a container, and then
-/// each service whose container is another than `before` held, until it answers.
+/// each service whose container is another than `before` held, until it answers. Each
+/// service held back or owed a proof is first-started before that, each part claimed as
+/// soon as it is ready, and none it stopped again is waited on.
 pub(crate) async fn settled_into(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -288,8 +292,14 @@ pub(crate) async fn settled_into(
     (addressed, before): (&[String], &Containers),
 ) -> Result<(), Box<Problem>> {
     let profiles: Vec<String> = report.plan.profiles.iter().cloned().collect();
-    let settled = settle(ctx, manifest, &profiles, (addressed, &report.waiting)).await?;
-    super::recreated::answered(ctx, manifest, before).await;
+    let (first, halted) = super::first::halting(ctx, before, addressed).await;
+    let waited = (addressed, report.waiting.as_slice(), &halted);
+    let settled = match settle(ctx, manifest, &profiles, waited).await {
+        Ok(settled) => settled,
+        Err(problem) => return Err(super::first::carried(problem, &first)),
+    };
+    super::recreated::answered(ctx, manifest, before, &halted).await;
+    report.first = first;
     report.condition = Some(condition(&settled));
     report.services = settled;
     let project =

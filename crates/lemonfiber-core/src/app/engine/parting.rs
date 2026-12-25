@@ -6,8 +6,10 @@ use crate::stack::compose::{build, Action};
 
 use super::super::Ctx;
 
-/// Start `service` of the project in `stack` where `running`, and stop it otherwise,
-/// answering why not where it could not be.
+/// Start `service` of the project in `stack` where `running`, with each service it is
+/// declared `with` and each declared `with` it that nothing holds back, first-starting
+/// them as every start does, and stop it otherwise with each declared `with` it, answering
+/// why not where it could not be.
 ///
 /// # Errors
 ///
@@ -18,7 +20,13 @@ pub(crate) async fn ran(
     service: &str,
     running: bool,
 ) -> Result<(), String> {
-    let named = vec![service.to_owned()];
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    let held = (ctx.stack.manifest().ok()).map(|manifest| super::holding::held_now(ctx, &manifest));
+    let unstartable = |one: &str| running && held.as_ref().is_none_or(|held| held(one));
+    let named =
+        super::accompanied::besides(&[service.to_owned()], running, &installed, &unstartable);
     let action = if running {
         Action::Start(named.clone())
     } else {
@@ -26,7 +34,10 @@ pub(crate) async fn ran(
     };
     let plan = Plan {
         forms: Vec::new(),
-        profiles: crate::app::project::activating(ctx, service)
+        profiles: named
+            .iter()
+            .flat_map(|one| crate::app::project::activating(ctx, one))
+            .collect::<std::collections::BTreeSet<String>>()
             .into_iter()
             .collect(),
         services: named.clone(),
@@ -40,7 +51,10 @@ pub(crate) async fn ran(
     };
     super::before(ctx, &action, &named).map_err(|refused| refused.summary.clone())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
-    match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await {
+    let before = super::Containers::read(ctx).await;
+    let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
+        .await
+    {
         Ok(output) if output.succeeded() => {
             super::halted::after(ctx, &action, &named).await;
             Ok(())
@@ -50,5 +64,7 @@ pub(crate) async fn ran(
             refused.stderr.trim()
         )),
         Err(why) => Err(why.to_string()),
-    }
+    };
+    let first = super::first::started(ctx, &before, &named).await;
+    super::first::refusal(&first).map_or(ran, Err)
 }

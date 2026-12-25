@@ -93,6 +93,26 @@ impl crate::doctor::waiting::Holds for HeldBack {
     }
 }
 
+/// Each service of `manifest`'s and `installed`'s held back while the operator has given
+/// nothing it waits for, or with one that is: each a start holds back until the operator
+/// gives what it needs, whether or not it is given now.
+pub(crate) fn holdable(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+) -> Vec<String> {
+    let topology = crate::project::topology(
+        manifest,
+        installed,
+        &crate::app::targets::chosen_fillers(ctx),
+        crate::app::project::pinned(ctx).is_some(),
+    );
+    super::held_back(manifest, installed, &|_| None, &|_| false, &topology)
+        .into_iter()
+        .map(|held| held.service)
+        .collect()
+}
+
 /// The services [`waiting`] holds back once `changing` is recorded.
 pub(super) fn waiting_after(
     ctx: &Ctx,

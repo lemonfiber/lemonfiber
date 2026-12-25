@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{answered, came_up, Containers};
+use super::{answered, came_up_within, Containers};
 use crate::app::Ctx;
 use crate::model::Unran;
 use crate::ports::docker::{Health, Lifecycle};
@@ -43,7 +43,7 @@ async fn waited(ctx: &Ctx, http: &Fake) -> usize {
     let before = Containers::read(ctx).await;
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     if let Some(manifest) = manifest {
-        answered(ctx, &manifest, &before).await;
+        answered(ctx, &manifest, &before, &std::collections::BTreeSet::new()).await;
     }
     readied(http)
 }
@@ -96,7 +96,10 @@ async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
     let before = Containers::read(ctx).await;
     let started: Vec<String> = started.iter().map(|one| (*one).to_owned()).collect();
     match ctx.stack.checked_manifest(ctx.today()) {
-        Ok(manifest) => came_up(ctx, &manifest, &before, &started).await,
+        Ok(manifest) => {
+            let (patience, halted) = (crate::patience::RESTART, std::collections::BTreeSet::new());
+            came_up_within(ctx, &manifest, &before, &started, patience, &halted).await
+        }
         Err(failure) => vec![Unran {
             service: "the stack".to_owned(),
             because: failure.to_string(),
@@ -217,4 +220,27 @@ async fn a_service_that_runs_on_a_schedule_and_exits_is_not_waited_on() {
 
     assert_eq!(brought(&ctx, &["configarr"]).await, Vec::new());
     assert_eq!(readied(&http), 0);
+}
+
+#[tokio::test]
+async fn a_container_running_paused_or_restarting_is_live_and_no_other_is() {
+    for (lifecycle, live) in [
+        (Lifecycle::Created, false),
+        (Lifecycle::Running, true),
+        (Lifecycle::Paused, true),
+        (Lifecycle::Restarting, true),
+        (Lifecycle::Exited, false),
+        (Lifecycle::Removing, false),
+        (Lifecycle::Dead, false),
+    ] {
+        let ctx = machine(
+            &format!("recreated-live-{lifecycle:?}"),
+            Fake::by_path(Vec::new()),
+            Reporting::holding(&[media::ADAPTER], lifecycle, Health::None),
+        );
+
+        let containers = Containers::read(&ctx).await;
+
+        assert_eq!(containers.live(media::ADAPTER), live, "{lifecycle:?}");
+    }
 }

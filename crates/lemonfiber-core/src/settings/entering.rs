@@ -105,20 +105,29 @@ pub(super) async fn entered(
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
+        unchecked: Vec::new(),
         unasked: None,
+        claimed: Vec::new(),
     };
-    if !ctx.dry_run {
+    let addressed = [entering.restarts.clone(), entering.starts.clone()].concat();
+    if ctx.dry_run {
+        let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
+        (entering.claimed, entering.proved, entering.unasked) =
+            (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
+    } else {
         kept(ctx, secret, value, &overwrites)?;
         entering.held = true;
-        entering.unrestarted = restarting::restarted(
-            ctx,
-            &[entering.restarts.clone(), entering.starts.clone()].concat(),
-        )
-        .await;
-        let owing = crate::app::plugins::owing::asked(ctx, &entering.starts).await;
-        (entering.proved, entering.stopped, entering.unstopped) =
-            (owing.proved, owing.stopped, owing.unstopped);
-        entering.unasked = owing.unasked;
+        let first;
+        (entering.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+        crate::app::engine::first::refused(&first)?;
+        (
+            entering.claimed,
+            entering.proved,
+            entering.stopped,
+            entering.unstopped,
+        ) = (first.claimed, first.proved, first.stopped, first.unstopped);
+        entering.unasked = first.unasked;
+        entering.unchecked = first.unchecked;
     }
     Ok(SettingsReport {
         entered: Some(entering),

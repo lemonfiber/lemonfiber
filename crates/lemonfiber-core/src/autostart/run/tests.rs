@@ -71,6 +71,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         unrendered: Vec::new(),
         guards: Vec::new(),
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     }
 }
 

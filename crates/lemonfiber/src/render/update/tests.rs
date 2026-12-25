@@ -38,6 +38,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         moves: Vec::new(),
         guards: Vec::new(),
         pulled_into: None,
+        first: lemonfiber_core::model::FirstStart::default(),
     }
 }
 
@@ -104,6 +105,22 @@ fn a_run_says_where_the_backup_went_and_what_each_service_came_to() {
     assert!(said.contains("not reached"), "{said}");
     assert!(said.contains("sonarr did not come back"), "{said}");
     assert!(said.contains("compose.generated.yml is yours"), "{said}");
+}
+
+#[test]
+fn a_run_that_halted_and_left_a_part_unclaimed_says_both() {
+    let taken = change(Jump::Minor, false);
+    let mut carried = report(vec![taken], Vec::new(), true);
+    carried.halted = Some("sonarr did not come back".to_owned());
+    carried.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
+        why: "trackarr was claimed and answers that anybody may still take it".to_owned(),
+    }];
+    let said = update(&carried).text();
+    assert!(said.contains("sonarr did not come back"), "{said}");
+    assert!(said.contains("trackarr"), "{said}");
+    assert!(said.contains("anybody may still take it"), "{said}");
 }
 
 #[test]

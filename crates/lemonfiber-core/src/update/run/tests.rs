@@ -1,4 +1,4 @@
-use super::{named, narrowed, still_transferring, update, Asked, Report};
+use super::{left_whole, named, narrowed, still_transferring, update, Asked, Report};
 use crate::app::engine::Unfinished;
 use crate::app::{Ctx, Waiting};
 use crate::dashboard::Protocol;
@@ -281,4 +281,33 @@ async fn a_confirmed_update_whose_only_change_is_held_back_moves_nothing_and_nam
         .filter(|subcommand| runner.ran(subcommand))
         .collect();
     assert_eq!(moved, Vec::<&str>::new(), "{:?}", runner.seen());
+}
+
+#[test]
+fn only_a_run_that_left_every_part_it_first_started_claimed_and_proved_takes_the_moves() {
+    let whole = Report::proposed(Vec::new(), Vec::new(), true);
+    let mut unclaimed = whole.clone();
+    unclaimed.first.unclaimed = vec![crate::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: Some("trackarr-adapter".to_owned()),
+        why: "nobody holds it".to_owned(),
+    }];
+    let mut unstopped = whole.clone();
+    unstopped.first.unstopped = vec![crate::model::Unstopped {
+        service: "trackarr".to_owned(),
+        because: "the engine would not stop it".to_owned(),
+    }];
+    let mut halted = whole.clone();
+    halted.halted = Some("sonarr did not come back".to_owned());
+    let mut unproved = whole.clone();
+    unproved.first.stopped = vec!["trackarr".to_owned()];
+    let mut unasked = whole.clone();
+    unasked.first.unasked = Some("the stack could not be read".to_owned());
+
+    assert!(left_whole(&whole));
+    assert!(!left_whole(&unclaimed));
+    assert!(!left_whole(&unstopped));
+    assert!(!left_whole(&halted));
+    assert!(!left_whole(&unproved));
+    assert!(!left_whole(&unasked));
 }

@@ -477,6 +477,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         waiting: Vec::new(),
         rendering: None,
         unrendered: Vec::new(),
+        first: crate::model::FirstStart::default(),
     }
 }
 

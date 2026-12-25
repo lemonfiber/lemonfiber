@@ -61,6 +61,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
                      does not say how much room is left there"
                 .to_owned(),
         }),
+        first: lemonfiber_core::model::FirstStart::default(),
     }
 }
 
@@ -310,10 +311,12 @@ pub(super) fn a_settings_report() -> SettingsReport {
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
+            unchecked: Vec::new(),
             unasked: None,
             waiting: Vec::new(),
             starts: Vec::new(),
             deferred: Vec::new(),
+            claimed: Vec::new(),
         }),
         entered: None,
         rehearsed: false,

@@ -32,6 +32,16 @@ pub(crate) const REFRESH: Patience = Patience {
 };
 
 impl Patience {
+    /// Asks a restart's interval apart, as many as `budget` holds and at least one.
+    #[must_use]
+    pub(crate) fn within(budget: Duration) -> Self {
+        let asks = budget.as_millis() / RESTART.between.as_millis();
+        Self {
+            between: RESTART.between,
+            asks: u32::try_from(asks).unwrap_or(u32::MAX).max(1),
+        }
+    }
+
     /// The longest it waits.
     #[must_use]
     pub(crate) const fn longest(self) -> Duration {

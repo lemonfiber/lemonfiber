@@ -8,10 +8,12 @@
 mod reporting;
 mod running;
 mod slowed;
+mod switched;
 
 pub use reporting::{Question, Reporting, Tunnel};
 pub use running::{refused, spoke, Keyed, Recording, Scripted, Sequenced};
 pub use slowed::Slowed;
+pub use switched::Switched;
 
 use std::sync::Arc;
 

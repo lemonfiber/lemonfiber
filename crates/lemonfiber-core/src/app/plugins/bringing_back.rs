@@ -17,7 +17,8 @@ use super::moving_in::Ran;
 
 /// Start each stack service `would` was moving in place of that has run on this machine
 /// once the install's own changes have gone back, where the rest of the stack is running,
-/// as every start is made; what could not be started again, said.
+/// as every start is made; what could not be started again, and each part that start
+/// left running since who holds it could not be checked, said.
 pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
     let ran = Ran::here(ctx).await;
     let replaced: Vec<String> = would
@@ -29,17 +30,36 @@ pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
     if replaced.is_empty() || !stack_running(ctx, would).await {
         return Vec::new();
     }
-    let because = match super::super::engine::started_alone(ctx, &replaced).await {
-        Ok(true) => return Vec::new(),
-        Ok(false) => NOT_STARTED.to_owned(),
-        Err(problem) => problem.summary,
+    let (because, unchecked) = match super::super::engine::started_alone(ctx, &replaced).await {
+        Ok((true, unchecked)) => (None, unchecked),
+        Ok((false, unchecked)) => (Some(NOT_STARTED.to_owned()), unchecked),
+        Err(problem) => (Some(problem.summary), Vec::new()),
     };
-    replaced
-        .into_iter()
-        .map(|service| Left {
-            target: service,
+    said_left(&replaced, because, unchecked)
+}
+
+/// Each of `replaced`, where `because` says why it was not started again, and each of
+/// `unchecked`, left running since who holds it could not be checked.
+fn said_left(
+    replaced: &[String],
+    because: Option<String>,
+    unchecked: Vec<crate::model::Unchecked>,
+) -> Vec<Left> {
+    let unstarted = because.into_iter().flat_map(|because| {
+        replaced.iter().map(move |service| Left {
+            target: service.clone(),
             because: because.clone(),
         })
+    });
+    unstarted
+        .chain(unchecked.into_iter().map(|one| Left {
+            because: format!(
+                "who holds it could not be checked through {}, so it was left running, as \
+                 lemonfiber's record says it holds it: {}",
+                one.adapter, one.why
+            ),
+            target: one.service,
+        }))
         .collect()
 }
 
@@ -64,3 +84,6 @@ async fn stack_running(ctx: &Ctx, would: &Installed) -> bool {
             })
         })
 }
+
+#[cfg(test)]
+mod tests;

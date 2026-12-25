@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "claimed": {
+      "type": [
+        "array[ref:Wiring]"
+      ],
+      "required": false
+    },
     "deferred": {
       "type": [
         "array[string]"
@@ -57,6 +63,12 @@
     "unasked": {
       "type": [
         "null|string"
+      ],
+      "required": false
+    },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
       ],
       "required": false
     },

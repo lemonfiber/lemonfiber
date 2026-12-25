@@ -28,6 +28,13 @@
         "$ref": "UpdateChange.json"
       }
     },
+    "claimed": {
+      "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    },
     "confirmed": {
       "description": "Whether the steps were agreed to, or only shown.",
       "type": "boolean"
@@ -78,6 +85,13 @@
       "description": "The offer this answers: every step, from the release each service stands on to\nthe one it would move to, named so that an update carrying it back takes those\nsteps or is refused.",
       "type": "string"
     },
+    "proved": {
+      "description": "Each proof owed a service it started, with what asking it came to; on a rehearsal,\neach it would ask, with nothing.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginProving.json"
+      }
+    },
     "pulled_into": {
       "description": "Where the container engine keeps what the run pulled, as read before the pull:\nnothing for a run that pulled nothing.",
       "anyOf": [
@@ -103,6 +117,41 @@
     "state": {
       "description": "The one word the run comes to.",
       "$ref": "UpdateState.json"
+    },
+    "stopped": {
+      "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unasked": {
+      "description": "Why the proofs owed the services it started could not be asked, or what they came\nto could not be kept, where it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unchecked": {
+      "description": "Each part lemonfiber's record says it holds whose holder it could not check, left\nrunning.",
+      "type": "array",
+      "items": {
+        "$ref": "Unchecked.json"
+      }
+    },
+    "unclaimed": {
+      "description": "Each part it could not claim, stopped again unless `unstopped` names it.",
+      "type": "array",
+      "items": {
+        "$ref": "Unclaimed.json"
+      }
+    },
+    "unstopped": {
+      "description": "Every service it started that a claim or a proof did not hold for and that could\nnot be stopped again, each with why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unstopped.json"
+      }
     },
     "unvetted": {
       "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run would start, and held to nothing lemonfiber vets.",

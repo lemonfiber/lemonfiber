@@ -21,6 +21,7 @@ mod diagnosis;
 mod egressed;
 mod fenced;
 mod fetching;
+pub(crate) mod first;
 mod gate;
 mod grounded;
 pub(crate) mod halted;
@@ -63,8 +64,8 @@ pub use installing::{
 pub(crate) use installing::{plugins as plugins_of, without_waiting};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 pub use lock::{claimed, released, Claim};
-pub(crate) use recreated::came_up;
 pub use recreated::Containers;
+pub(crate) use recreated::{came_up_within, every_filler};
 pub(crate) use streaming::read as read_logs;
 pub use streaming::{logs, pull_progress, start_progress, started, LogsReport};
 // Reached only by the tests that drive the decision directly rather than through a
@@ -282,6 +283,7 @@ async fn readied(
             Vec::new()
         },
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     };
     Ok(Readied {
         manifest,
@@ -349,14 +351,16 @@ async fn worked(
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
+    let mut installed = Vec::new();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
                 Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
-            if let Some(offline) =
-                Box::pin(installing::answer(ctx, offline, offer, approved)).await?
-            {
-                return Ok(installing::unstarted(action.name(), report.plan, offline));
+            match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
+                installing::Answered::Unanswered(offline) => {
+                    return Ok(installing::unstarted(action.name(), report.plan, offline));
+                }
+                installing::Answered::Installed(services) => installed = services,
             }
         }
     }
@@ -376,6 +380,9 @@ async fn worked(
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
+        if starts(action) || matches!(action, Action::Restart(_)) {
+            report.first = first::rehearsed(ctx, &addressed(action, &report.plan)).await;
+        }
         return Ok(report);
     }
 
@@ -398,9 +405,13 @@ async fn worked(
     // and a stop the operator asked for must not.
     let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
-    let held = renewal.carried_out(ctx).await?;
+    let held = renewal.carried_out(ctx).await?.installing(&installed);
+    let restarting = match action {
+        Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
+        _ => None,
+    };
     let command = &command;
-    let output = registry::ran(ctx.narrator.as_ref(), &|| {
+    let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {
                 streaming::narrated(ctx, command, starts(action)).await
@@ -409,8 +420,10 @@ async fn worked(
             }
         })
     })
-    .await
-    .map_err(|unrun| Box::new(unrun.problem()))?;
+    .await;
+    let judging = (starts(action) || restarting.is_some())
+        .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
+    let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
@@ -435,7 +448,11 @@ async fn worked(
             settled_into(ctx, &manifest, &mut report, (&addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report).await;
+            report.first = first::started(ctx, &held, &addressed).await;
         }
+    }
+    if let Some(before) = restarting {
+        report.first = first::started(ctx, &before, &addressed).await;
     }
 
     Ok(report)

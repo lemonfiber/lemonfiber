@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
+
 use crate::app::Ctx;
-use crate::model::Unran;
+use crate::model::{FirstStart, Unran};
 use crate::ports::docker::Lifecycle;
 use crate::stack::compose::Action;
 
@@ -37,10 +39,25 @@ pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
 /// Why `services` could not be brought up again on the project a change wrote, where
 /// they could not.
 pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> {
-    brought_up(ctx, services, &[])
-        .await
-        .err()
-        .map(|unrestarted| unrestarted.said())
+    let brought = brought_up(ctx, services, &[]).await;
+    brought.err().map(|unrestarted| withheld(ctx, &unrestarted))
+}
+
+/// [`restarted`], with what first starting each of `services` came to: each part claimed
+/// as soon as it is ready, before the rest is waited on, and none stopped again waited on.
+pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<String>, FirstStart) {
+    let (brought, first) = brought(ctx, services, &[], true).await;
+    (
+        brought.err().map(|unrestarted| withheld(ctx, &unrestarted)),
+        first,
+    )
+}
+
+/// What `unrestarted` says, with each value the secret store holds withheld from the
+/// words the services and the engine wrote into it.
+fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {
+    let held = crate::app::engine::first::withheld::held(ctx);
+    crate::app::engine::first::withheld::text(held.as_deref(), &unrestarted.said())
 }
 
 /// Why a restart did not bring its services up.
@@ -78,6 +95,17 @@ pub(crate) async fn brought_up(
     services: &[String],
     started: &[String],
 ) -> Result<(), Unrestarted> {
+    brought(ctx, services, started, false).await.0
+}
+
+/// [`brought_up`], and where `claiming`, the first start of `services` run once they are
+/// started and before any is waited on.
+async fn brought(
+    ctx: &Ctx,
+    services: &[String],
+    started: &[String],
+    claiming: bool,
+) -> (Result<(), Unrestarted>, FirstStart) {
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
@@ -87,23 +115,47 @@ pub(crate) async fn brought_up(
         .cloned()
         .partition(|service| scheduled.iter().any(|one| one.service == *service));
     crate::app::scheduled::owe(ctx, &installed, Some(&owed));
-    if kept.is_empty() && started.is_empty() {
-        return Ok(());
+    if kept.is_empty() && started.is_empty() && !claiming {
+        return (Ok(()), FirstStart::default());
     }
     let before = crate::app::engine::Containers::read(ctx).await;
     if !kept.is_empty() {
-        ran(ctx, kept).await.map_err(Unrestarted::Refused)?;
+        if let Err(why) = ran(ctx, kept).await {
+            let first = claimed(ctx, &before, services, claiming).await.0;
+            return (Err(Unrestarted::Refused(why)), first);
+        }
     }
-    let manifest = ctx.stack.manifest().map_err(|failure| {
-        Unrestarted::Refused(format!(
-            "whether they came up could not be asked: {failure}"
-        ))
-    })?;
-    let unran = crate::app::engine::came_up(ctx, &manifest, &before, started).await;
+    let (first, halted) = claimed(ctx, &before, services, claiming).await;
+    let manifest = match ctx.stack.manifest() {
+        Ok(manifest) => manifest,
+        Err(failure) => {
+            let why = format!("whether they came up could not be asked: {failure}");
+            return (Err(Unrestarted::Refused(why)), first);
+        }
+    };
+    let patience = crate::patience::RESTART;
+    let unran =
+        crate::app::engine::came_up_within(ctx, &manifest, &before, started, patience, &halted)
+            .await;
     if unran.is_empty() {
-        Ok(())
+        (Ok(()), first)
     } else {
-        Err(Unrestarted::Unrisen(unran))
+        (Err(Unrestarted::Unrisen(unran)), first)
+    }
+}
+
+/// What first starting `services` came to, and what it stopped again, where `claiming`;
+/// nothing otherwise.
+async fn claimed(
+    ctx: &Ctx,
+    before: &crate::app::engine::Containers,
+    services: &[String],
+    claiming: bool,
+) -> (FirstStart, BTreeSet<String>) {
+    if claiming {
+        crate::app::engine::first::halting(ctx, before, services).await
+    } else {
+        (FirstStart::default(), BTreeSet::new())
     }
 }
 

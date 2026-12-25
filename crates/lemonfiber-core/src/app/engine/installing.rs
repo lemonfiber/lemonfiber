@@ -249,9 +249,9 @@ pub(crate) async fn answer(
     offline: Offline,
     answered: Option<&str>,
     approved: &[String],
-) -> Result<Option<Offline>, Box<Problem>> {
+) -> Result<Answered, Box<Problem>> {
     let Some(answered) = answered else {
-        return Ok(Some(offline));
+        return Ok(Answered::Unanswered(offline));
     };
     let Some(standing) = offline.offer.as_deref() else {
         return Err(Box::new(unread(&offline)));
@@ -265,6 +265,7 @@ pub(crate) async fn answer(
         .map(|one| (one.plugin.as_str(), one.approvals.as_slice()))
         .collect();
     crate::app::plugins::all_approved(&asked, approved)?;
+    let mut services = Vec::new();
     for one in &offline.installs {
         let consent = Consent {
             agreement: one.offer.clone(),
@@ -273,7 +274,15 @@ pub(crate) async fn answer(
         };
         let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;
         match installs.install {
-            Some(install) if install.recorded => {}
+            Some(install) if install.recorded => {
+                services.extend(
+                    install
+                        .would
+                        .services
+                        .iter()
+                        .map(|placed| placed.service.clone()),
+                );
+            }
             install => {
                 let why = install
                     .map(|install| held_back(&install.proofs, install.verified.as_ref()))
@@ -288,7 +297,17 @@ pub(crate) async fn answer(
             ))
             .await;
     }
-    Ok(None)
+    Ok(Answered::Installed(services))
+}
+
+/// What answering the installs a start offers came to.
+#[derive(Debug)]
+pub(crate) enum Answered {
+    /// Nothing named the offer standing, which is handed back still on offer.
+    Unanswered(Offline),
+    /// Each service of every plugin installed, which the start that installed them does
+    /// not judge again.
+    Installed(Vec<String>),
 }
 
 /// What a start at boot starts while installs wait: every service the forms hold but each
@@ -387,6 +406,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         rendering: None,
         unrendered: Vec::new(),
         forwarded: None,
+        first: crate::model::FirstStart::default(),
     }
 }
 

@@ -1,0 +1,184 @@
+//! What the baseline records of a part lemonfiber claimed: that it holds it, and the
+//! install of the claiming plugin it holds it under, so a record left by one install never
+//! speaks for another.
+
+use crate::baseline::Baseline;
+use crate::instant::Instant;
+use crate::plugin::Installed;
+use crate::ports::service::{Failure, Owner};
+
+use super::{Ctx, FIELD, NOT_OURS, OURS};
+
+/// The field of the baseline that records the install a part was claimed under: the
+/// moment, in whole seconds, the plugin claiming it was installed or updated.
+pub(crate) const UNDER: &str = "claimed-under";
+
+/// The install made at `installed_at`, as the baseline records it.
+fn stamp(installed_at: Option<Instant>) -> Option<String> {
+    installed_at.map(|at| at.seconds().to_string())
+}
+
+/// Whether the baseline records lemonfiber holding the part `id`, claimed under the
+/// install of its plugin made at `installed_at`. A record that names no install holds for
+/// every install.
+pub(crate) fn ours(baseline: &Baseline, id: &str, installed_at: Option<Instant>) -> bool {
+    let under = baseline
+        .expected(id, UNDER)
+        .is_none_or(|under| stamp(installed_at).as_deref() == Some(under));
+    recorded_ours(baseline, id) && under
+}
+
+/// Whether the baseline records lemonfiber holding the part `id`, under whichever
+/// install.
+pub(crate) fn recorded_ours(baseline: &Baseline, id: &str) -> bool {
+    baseline.expected(id, FIELD) == Some(OURS)
+}
+
+/// Whether the baseline records lemonfiber holding the part `id` under no install.
+pub(crate) fn unstamped(baseline: &Baseline, id: &str) -> bool {
+    recorded_ours(baseline, id) && baseline.expected(id, UNDER).is_none()
+}
+
+/// Record at `at` that lemonfiber holds the part `id`, under the install of its plugin
+/// made at `installed_at`, where one is known.
+pub(crate) fn record_ours(
+    baseline: &mut Baseline,
+    (id, installed_at): (&str, Option<Instant>),
+    at: Instant,
+) {
+    baseline.record(id, FIELD, OURS, at);
+    match stamp(installed_at) {
+        Some(under) => baseline.record(id, UNDER, &under, at),
+        None => baseline.forget(id, UNDER),
+    }
+}
+
+/// Record at `at` that the part `id` lemonfiber claimed is not lemonfiber's.
+pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
+    baseline.record(id, FIELD, NOT_OURS, at);
+}
+
+/// Whether `baseline` was changed at `at` by what `owner` says of the part `id`, claimed
+/// under the install of its plugin made at `installed_at`: recorded as lemonfiber's under
+/// that install where it says lemonfiber holds it and the baseline does not already record
+/// exactly that, a record naming no install included, and as not lemonfiber's where the
+/// baseline recorded it as lemonfiber's under any install and it says for certain anybody
+/// or somebody else holds it.
+pub(crate) fn reread(
+    baseline: &mut Baseline,
+    (id, installed_at, at): (&str, Option<Instant>, Instant),
+    owner: Option<&Result<Owner, Failure>>,
+) -> bool {
+    let under = baseline.expected(id, UNDER) == stamp(installed_at).as_deref();
+    match owner {
+        Some(Ok(Owner::Ours)) if !(recorded_ours(baseline, id) && under) => {
+            record_ours(baseline, (id, installed_at), at);
+            true
+        }
+        Some(Ok(Owner::Open | Owner::Theirs)) if recorded_ours(baseline, id) => {
+            record_not_ours(baseline, id, at);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Forget, in the baseline, every record of who holds each service of `installed`, where
+/// it is not a rehearsal and the baseline reads.
+pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
+    if ctx.dry_run {
+        return;
+    }
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let held = |baseline: &Baseline, id: &str| {
+        baseline.expected(id, FIELD).is_some() || baseline.expected(id, UNDER).is_some()
+    };
+    let services: Vec<&str> = installed
+        .services
+        .iter()
+        .map(|placed| placed.service.as_str())
+        .filter(|id| held(&baseline, id))
+        .collect();
+    if lost || services.is_empty() {
+        return;
+    }
+    for id in services {
+        baseline.forget(id, FIELD);
+        baseline.forget(id, UNDER);
+    }
+    super::super::save_baseline(ctx, &baseline);
+}
+
+/// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
+/// that names no install, where it is not a rehearsal and the baseline reads.
+pub(crate) fn unvouched(ctx: &Ctx, installed: &Installed) {
+    if ctx.dry_run {
+        return;
+    }
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let services: Vec<&str> = installed
+        .services
+        .iter()
+        .map(|placed| placed.service.as_str())
+        .filter(|id| unstamped(&baseline, id))
+        .collect();
+    if lost || services.is_empty() {
+        return;
+    }
+    for id in services {
+        baseline.forget(id, FIELD);
+    }
+    super::super::save_baseline(ctx, &baseline);
+}
+
+/// Each service of `installed` the baseline records lemonfiber holding under its install.
+pub(crate) fn claimed_under(ctx: &Ctx, installed: &Installed) -> Vec<String> {
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    installed
+        .services
+        .iter()
+        .map(|placed| placed.service.clone())
+        .filter(|id| ours(&baseline, id, installed.installed_at))
+        .collect()
+}
+
+/// Put back, in the baseline, what an update's new version `would` recorded of who holds
+/// its services and those of the version it replaced, `was`, where it is not a rehearsal
+/// and the baseline reads: each of `claimed`, recorded lemonfiber's under `was`'s install
+/// before the update, that is still recorded lemonfiber's is so again under that install,
+/// and every other record that lemonfiber holds one of them is forgotten. A record that
+/// one is not lemonfiber's is kept.
+pub(crate) fn carried_back(ctx: &Ctx, (would, was): (&Installed, &Installed), claimed: &[String]) {
+    if ctx.dry_run {
+        return;
+    }
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let mut services: Vec<&str> = [would, was]
+        .iter()
+        .flat_map(|installed| {
+            installed
+                .services
+                .iter()
+                .map(|placed| placed.service.as_str())
+        })
+        .filter(|id| recorded_ours(&baseline, id))
+        .collect();
+    services.sort_unstable();
+    services.dedup();
+    if lost || services.is_empty() {
+        return;
+    }
+    let at = ctx.stamp();
+    for id in services {
+        if claimed.iter().any(|one| one == id) {
+            record_ours(&mut baseline, (id, was.installed_at), at);
+        } else {
+            baseline.forget(id, FIELD);
+            baseline.forget(id, UNDER);
+        }
+    }
+    super::super::save_baseline(ctx, &baseline);
+}
+
+#[cfg(test)]
+mod tests;

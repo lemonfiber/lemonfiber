@@ -43,3 +43,16 @@ async fn asking_answers_the_last_answer_once_the_asks_run_out() {
     assert_eq!(answer, 3);
     assert_eq!(started.elapsed(), BRIEF.longest());
 }
+
+#[test]
+fn a_budget_is_asked_at_a_restarts_interval_and_at_least_once() {
+    assert_eq!(
+        Patience::within(Duration::from_secs(180)),
+        Patience {
+            between: RESTART.between,
+            asks: 60,
+        }
+    );
+    assert_eq!(Patience::within(Duration::ZERO).asks, 1);
+    assert_eq!(Patience::within(Duration::MAX).asks, u32::MAX);
+}

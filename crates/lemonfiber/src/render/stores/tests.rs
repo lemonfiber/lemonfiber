@@ -98,10 +98,12 @@ fn change(value: Option<&str>, applied: bool) -> SettingChange {
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
+        unchecked: Vec::new(),
         unasked: None,
         waiting: Vec::new(),
         starts: Vec::new(),
         deferred: Vec::new(),
+        claimed: Vec::new(),
     }
 }
 
@@ -210,7 +212,9 @@ fn a_release_no_running_form_holds_says_the_next_start_of_its_form_starts_it() {
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
+            unchecked: Vec::new(),
             unasked: None,
+            claimed: Vec::new(),
         }),
         ..listing()
     };
@@ -606,7 +610,9 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
+            unchecked: Vec::new(),
             unasked: None,
+            claimed: Vec::new(),
         }),
         rehearsed,
         ..listing()
@@ -671,7 +677,9 @@ fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_le
                 }))],
                 stopped,
                 unstopped,
+                unchecked: Vec::new(),
                 unasked: None,
+                claimed: Vec::new(),
             }),
             ..listing()
         };
@@ -727,7 +735,9 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
             }],
             stopped: Vec::new(),
             unstopped: Vec::new(),
+            unchecked: Vec::new(),
             unasked: Some("this machine has no stack directory to ask them in".to_owned()),
+            claimed: Vec::new(),
         }),
         ..listing()
     };
@@ -744,3 +754,5 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
         "{said}"
     );
 }
+
+mod unchecked;

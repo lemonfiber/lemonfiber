@@ -11,6 +11,13 @@
       "description": "Whether it was written.",
       "type": "boolean"
     },
+    "claimed": {
+      "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
+      "type": "array",
+      "items": {
+        "$ref": "Wiring.json"
+      }
+    },
     "deferred": {
       "description": "Every service held back that the change releases while no running form holds it,\nwhich the next start of a form holding it starts.",
       "type": "array",
@@ -66,6 +73,13 @@
         "string",
         "null"
       ]
+    },
+    "unchecked": {
+      "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unchecked.json"
+      }
     },
     "unrestarted": {
       "description": "Why the services it restarts were not restarted, where they were not.",
