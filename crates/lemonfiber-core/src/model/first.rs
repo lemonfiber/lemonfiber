@@ -63,3 +63,13 @@ pub struct FirstStart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unasked: Option<String>,
 }
+
+impl FirstStart {
+    /// Whether a part it could not claim is still running, its stop having failed.
+    #[must_use]
+    pub fn left_unclaimed(&self) -> bool {
+        self.unclaimed
+            .iter()
+            .any(|part| self.unstopped.iter().any(|one| one.service == part.service))
+    }
+}

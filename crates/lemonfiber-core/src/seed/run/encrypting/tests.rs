@@ -211,7 +211,8 @@ async fn a_server_serving_it_only_once_it_restarts_is_started_again_and_waited_f
     assert_eq!(
         wiring.map(|one| one.state),
         Some(State::Restarted {
-            service: "jellyfin".to_owned()
+            service: "jellyfin".to_owned(),
+            left: None,
         })
     );
     let restarted: Vec<Vec<String>> = runner

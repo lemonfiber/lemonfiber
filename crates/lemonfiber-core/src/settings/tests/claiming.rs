@@ -24,6 +24,9 @@ mod fronting;
 mod owed;
 mod ready;
 mod recorded;
+mod resetting;
+mod restarted;
+mod seeding;
 mod switching;
 mod unchecked;
 mod unheld;
@@ -37,6 +40,9 @@ const ADAPTER: &str = "answering-adapter";
 
 /// Where the adapter answers `claim`.
 const CLAIM: &str = "/lemonfiber/owner.claim/v1/claim";
+
+/// Who chose the starts and restarts lemonfiber builds for an install, a claim or a proof.
+const PROVING: crate::app::engine::Chooser = crate::app::engine::Chooser::Proving;
 
 /// Where the adapter answers `owner`.
 const OWNER: &str = "/lemonfiber/owner.claim/v1/owner";
@@ -645,6 +651,42 @@ async fn a_restart_of_a_part_stopped_unclaimed_claims_it_or_stops_it_again() {
             .count(),
         stops + 1
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_or_restart_lemonfiber_builds_itself_passes_the_one_gate() {
+    let machine = claiming("gated-door", answering(&["ours"], &["ours"]));
+    let named = vec!["answering".to_owned()];
+
+    for action in [Action::Restart(named.clone()), Action::Start(named.clone())] {
+        let refused = crate::app::engine::admitted(&machine.ctx, &action, None, PROVING).err();
+        assert_eq!(
+            refused.map(|problem| problem.code),
+            Some(crate::error::codes::stack::SERVICE_WAITING),
+            "{action:?}"
+        );
+    }
+    assert!(entered(&machine).await.is_ok());
+    assert!(
+        crate::app::engine::admitted(&machine.ctx, &Action::Restart(named), None, PROVING).is_ok()
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_or_restart_lemonfiber_builds_is_refused_where_what_is_installed_cannot_be_read() {
+    let machine = claiming("gated-unread", answering(&["ours"], &["ours"]));
+    let register = machine.env.with_file_name(crate::config::paths::PLUGINS);
+    assert!(std::fs::remove_file(&register).is_ok());
+    assert!(std::fs::create_dir_all(&register).is_ok());
+
+    let refused = crate::app::engine::admitted(
+        &machine.ctx,
+        &Action::Restart(vec!["answering".to_owned()]),
+        None,
+        PROVING,
+    );
+
+    assert!(refused.is_err());
 }
 
 #[tokio::test(start_paused = true)]

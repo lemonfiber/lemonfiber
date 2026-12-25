@@ -107,6 +107,7 @@ async fn seeded(ctx: &Ctx, project: &Path) -> Vec<crate::seed::Wiring> {
         &mut Baseline::new(),
     )
     .await
+    .0
 }
 
 #[tokio::test]
@@ -159,6 +160,28 @@ async fn a_claim_left_unanswered_keeps_the_code_until_it_lapses_and_is_then_drop
 }
 
 #[tokio::test]
+async fn a_claim_taken_on_restart_that_leaves_the_part_open_drops_the_code_and_says_so() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-restarted-open");
+    let http = Fake::by_path(vec![
+        (OWNER, holding("open")),
+        (CLAIM, holding("on-restart")),
+    ]);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED));
+
+    let wirings = seeded(&ctx, &project).await;
+
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert!(
+        wirings
+            .first()
+            .is_some_and(|one| !matches!(one.state, crate::seed::State::Wired)),
+        "{wirings:?}"
+    );
+    assert_eq!(kept(&ctx), None);
+    assert_eq!(handed(&ctx), "{}");
+}
+
+#[tokio::test]
 async fn a_code_entered_longer_ago_than_it_holds_is_asked_for_afresh() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-afresh");
     let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);
@@ -183,7 +206,7 @@ async fn a_code_entered_longer_ago_than_it_holds_is_asked_for_afresh() {
 }
 
 #[tokio::test]
-async fn an_open_part_nobody_enters_a_code_for_is_left_open_naming_the_code() {
+async fn an_open_part_nobody_enters_a_code_for_is_said_naming_the_code_and_stopped_again() {
     for (name, asking) in [
         (
             "nobody",
@@ -199,7 +222,8 @@ async fn an_open_part_nobody_enters_a_code_for_is_left_open_naming_the_code() {
 
         assert!(
             wirings.first().is_some_and(|one| matches!(&one.state,
-                crate::seed::State::Skipped { reason } if reason.contains(&setting()))
+                crate::seed::State::Failed { detail } if detail.contains(&setting())
+                    && detail.contains("so lemonfiber stops it again"))
                 && matches!(&one.severity, crate::seed::Severity::Warning { .. })),
             "{name}: {wirings:?}"
         );
@@ -255,12 +279,16 @@ async fn a_reset_claims_back_an_open_part_with_the_code_the_operator_enters() {
 
     let wirings = super::super::super::owning::put_back(
         &ctx,
-        &coded_beside(&project),
-        &[coded()],
-        &recorded(),
+        (&coded_beside(&project), &[coded()]),
+        (
+            &recorded(),
+            &mut crate::baseline::Baseline::new(),
+            ctx.stamp(),
+        ),
         true,
     )
-    .await;
+    .await
+    .0;
 
     assert_eq!(
         wirings.first().map(|one| &one.state),
@@ -365,31 +393,32 @@ async fn a_part_whose_lapsed_code_cannot_be_dropped_is_held_as_its_adapter_says(
 #[tokio::test]
 async fn a_lapsed_code_the_store_cannot_drop_fails_the_claim_before_it_is_asked() {
     use std::os::unix::fs::PermissionsExt as _;
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-unkept");
-    let http = Fake::by_path(vec![(OWNER, holding("open")), (CLAIM, holding("ours"))]);
-    let ctx = coded_ctx(
-        &project,
-        http.clone(),
-        FIRST + u64::from(LAPSES_S),
-        Typing::answering(TYPED),
-    );
-    entered(&ctx, FIRST);
-    let directory = crate::settings::secrets_at(&ctx)
-        .and_then(|at| at.parent().map(Path::to_path_buf))
-        .unwrap_or_default();
-    let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o500));
+    for (owner, keyed, stopped) in [("open", true, true), ("open", false, true)] {
+        let name = format!("owning-coded-unkept-{owner}-{keyed}");
+        let project = lemonfiber_fixtures::scratch::Scratch::new(&name);
+        let http = Fake::by_path(vec![(OWNER, holding(owner)), (CLAIM, holding("ours"))]);
+        let mut ctx = contracted_ctx(&project, SERVICE, keyed, http.clone())
+            .with_asking(Typing::answering(TYPED));
+        ctx.seams.clock =
+            lemonfiber_fixtures::ports::Stopped::into_today(FIRST + u64::from(LAPSES_S));
+        entered(&ctx, FIRST);
+        let directory = crate::settings::secrets_at(&ctx)
+            .and_then(|at| at.parent().map(Path::to_path_buf))
+            .unwrap_or_default();
+        let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o500));
 
-    let wirings = seeded(&ctx, &project).await;
+        let wirings = seeded(&ctx, &project).await;
 
-    let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
-    assert!(
-        wirings
-            .first()
-            .is_some_and(|one| matches!(one.state, crate::seed::State::Failed { .. })),
-        "{wirings:?}"
-    );
-    assert_eq!(asked_at(&http, CLAIM), 0);
-    assert_eq!(kept(&ctx).as_deref(), Some(TYPED));
+        let _ = std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700));
+        assert!(
+            wirings.first().is_some_and(|one| matches!(&one.state,
+                crate::seed::State::Failed { detail }
+                    if detail.contains("so lemonfiber stops it again") == stopped)),
+            "{name}: {wirings:?}"
+        );
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        assert_eq!(kept(&ctx).as_deref(), Some(TYPED), "{name}");
+    }
 }
 
 #[tokio::test]
@@ -572,7 +601,7 @@ async fn a_claim_brings_the_part_onto_the_household_and_finding_it_open_again_ta
         FIRST + 10,
         Typing::answering(TYPED),
     );
-    let wirings = owned(&later, &fillers, &[coded()], &mut baseline).await;
+    let wirings = owned(&later, &fillers, &[coded()], &mut baseline).await.0;
     assert_eq!(
         wirings.first().map(|one| &one.state),
         Some(&crate::seed::State::Drifted),
@@ -665,8 +694,9 @@ async fn a_part_claimed_before_whose_holder_cannot_be_checked_keeps_its_record()
         let mut baseline = recorded();
         let fillers = coded_beside(&project);
 
-        let wirings =
-            super::super::super::owning::owned(&ctx, &fillers, &[coded()], &mut baseline).await;
+        let wirings = super::super::super::owning::owned(&ctx, &fillers, &[coded()], &mut baseline)
+            .await
+            .0;
 
         assert!(
             wirings.first().is_some_and(|one| matches!(&one.state,
@@ -708,36 +738,47 @@ async fn a_part_never_claimed_and_left_open_is_asked_for_its_code_again_on_the_n
 }
 
 #[tokio::test]
-async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
-    use crate::ports::service::Owner;
-    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-rehearsed");
-    let ctx = coded_ctx(&project, Fake::silent(), FIRST, Typing::answering(TYPED));
-    let field = super::super::super::owning::FIELD;
-    let mut baseline = crate::baseline::Baseline::new();
-    baseline.record(SERVICE, field, "ours", ctx.stamp());
-    crate::seed::run::save_baseline(&ctx, &baseline);
-    let recorded = || {
-        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
-        baseline.expected(SERVICE, field).map(str::to_owned)
-    };
-    let rehearsing = ctx.clone().rehearsing();
-    let installed = coded();
+async fn a_refused_claim_of_a_part_somebody_else_then_holds_drops_the_code_and_says_refused() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-refused-theirs");
+    let http = Fake::by_path_in_turn(vec![
+        (OWNER, vec![holding("open"), holding("theirs")]),
+        (CLAIM, vec![Answer::reply(403, "no")]),
+    ]);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED));
 
-    let claimed = as_installed(&rehearsing, &installed, &part(Owner::Theirs, Owner::Ours)).await;
-    crate::seed::run::owning::forgotten(&rehearsing, &installed);
-    crate::seed::run::owning::carried_back(&rehearsing, (&installed, &installed), &[]);
-    crate::seed::run::owning::unvouched(&rehearsing, &installed);
-    let mut would = installed.clone();
-    would.installed_at = Some(crate::instant::Instant::from_seconds(200));
-    crate::seed::run::owning::carried(&rehearsing, (&installed, &would), &[]);
+    let wirings = seeded(&ctx, &project).await;
 
-    assert!(matches!(claimed, Ok(Ok(Owner::Theirs))), "{claimed:?}");
-    assert_eq!(recorded().as_deref(), Some("ours"));
-    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
-    assert_eq!(
-        baseline.expected(SERVICE, crate::seed::run::owning::UNDER),
-        None
+    assert!(
+        matches!(
+            wirings.first().map(|one| &one.state),
+            Some(crate::seed::State::Refused { .. })
+        ),
+        "{wirings:?}"
     );
-    crate::seed::run::owning::forgotten(&ctx, &installed);
-    assert_eq!(recorded(), None, "the part is one of the plugin's services");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    assert_eq!(kept(&ctx), None);
+    assert_eq!(handed(&ctx), "{}");
 }
+
+#[tokio::test]
+async fn a_coded_part_whose_adapter_cannot_say_who_holds_it_is_stopped_again_and_asks_no_code() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("owning-coded-unsure");
+    let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
+    let typing = Typing::answering(TYPED);
+    let ctx = coded_ctx(&project, http.clone(), FIRST, typing.clone());
+
+    let wirings = seeded(&ctx, &project).await;
+
+    assert!(
+        matches!(
+            wirings.first().map(|one| &one.state),
+            Some(crate::seed::State::Failed { detail })
+                if detail.contains("so lemonfiber stops it again")
+        ),
+        "{wirings:?}"
+    );
+    assert!(typing.asked().is_empty());
+    assert_eq!(asked_at(&http, CLAIM), 0);
+}
+
+mod rehearsed;

@@ -239,6 +239,7 @@ async fn a_part_an_update_held_back_keeping_its_data_and_adapter_is_carried_on_i
 
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     assert_ne!(under(&ctx), was, "the record is under the new install");
+    assert!(under_the_install(&ctx), "the record names the new install");
     assert!(left_on_its_record(&mut ctx).await);
 }
 

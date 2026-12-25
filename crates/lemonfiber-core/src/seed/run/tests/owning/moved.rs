@@ -52,8 +52,9 @@ async fn every_moved_part_is_claimed_through_its_adapter_and_recorded_as_itself(
     let (ctx, fillers) = three_moved(http.clone());
     let mut baseline = Baseline::new();
 
-    let wirings =
-        super::super::super::owning::owned(&ctx, &fillers, &[claimer()], &mut baseline).await;
+    let wirings = super::super::super::owning::owned(&ctx, &fillers, &[claimer()], &mut baseline)
+        .await
+        .0;
 
     assert_eq!(
         wirings
@@ -88,7 +89,8 @@ async fn a_moved_part_somebody_else_holds_is_refused_naming_its_minted_account()
 
     let wirings =
         super::super::super::owning::owned(&ctx, &fillers, &[claimer()], &mut Baseline::new())
-            .await;
+            .await
+            .0;
 
     let aggregator = wirings
         .iter()

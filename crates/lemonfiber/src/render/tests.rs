@@ -435,6 +435,8 @@ fn the_rest_of_them() -> Vec<Outcome> {
             rehearsed: false,
             reverted: Vec::new(),
             reverted_connections: Vec::new(),
+            not_put_back: Vec::new(),
+            unstopped: Vec::new(),
             offer: "00000000-00000000".to_owned(),
             confirmed: false,
             guards: Vec::new(),

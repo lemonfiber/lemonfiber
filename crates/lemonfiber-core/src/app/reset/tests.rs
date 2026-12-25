@@ -235,3 +235,77 @@ async fn a_confirmed_reset_that_cannot_write_a_secrets_file_is_an_error() {
 
     assert!(confirmed(&carried(&into, &env)).await.is_err());
 }
+
+/// A confirmed reset whose journal cannot be read to journal the overlay is an error,
+/// once the project is written.
+#[tokio::test]
+async fn a_confirmed_reset_whose_journal_cannot_be_read_is_an_error() {
+    let (into, env) = scratch("unjournalled");
+    let ctx = carried(&into, &env);
+    let Some(journal) = crate::app::targets::layout(&ctx).map(|paths| paths.journal()) else {
+        unreachable!("a machine with an env file has a layout")
+    };
+    let offer = reset(&ctx, None).await.map(|read| read.offer);
+    let _ = std::fs::create_dir_all(&journal);
+
+    let Ok(offer) = offer else {
+        unreachable!("a reading of a reset is made")
+    };
+    let confirmed = reset(&ctx, Some(offer)).await;
+
+    assert!(confirmed.is_err(), "{confirmed:?}");
+    assert!(into.join(crate::project::FILE).exists());
+}
+
+/// Each way a part a reset could not put back stands is named by its own word in the
+/// offer, and a connection it did put back, a restart that left nothing among them, is
+/// not among them.
+#[test]
+fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
+    use crate::seed::State;
+    let said = |reason: &str| reason.to_owned();
+    let unput = [
+        State::Refused {
+            reason: said("theirs"),
+        },
+        State::Skipped {
+            reason: said("not answering"),
+        },
+        State::Unmatched {
+            reason: said("not offered"),
+        },
+        State::NotGranted {
+            credential: said("SONARR_API_KEY"),
+            cure: said("lemonfiber grant"),
+        },
+        State::Restarted {
+            service: said("upstream"),
+            left: Some(said("held")),
+        },
+        State::Failed {
+            detail: said("open"),
+        },
+    ];
+    let put_back = [
+        State::Wired,
+        State::Restarted {
+            service: said("upstream"),
+            left: None,
+        },
+    ];
+    let words: Vec<Option<&str>> = unput.iter().map(super::standing).collect();
+    let standing_back: Vec<Option<&str>> = put_back.iter().map(super::standing).collect();
+
+    assert_eq!(
+        words,
+        [
+            Some("refused"),
+            Some("skipped"),
+            Some("unmatched"),
+            Some("not granted"),
+            Some("left as it is"),
+            Some("failed")
+        ]
+    );
+    assert_eq!(standing_back, [None, None]);
+}

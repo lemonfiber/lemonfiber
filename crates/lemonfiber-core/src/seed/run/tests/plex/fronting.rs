@@ -106,6 +106,9 @@ fn carried_ctx(
         .build();
     ctx.settings.stack_dir = Some(at.clone());
     ctx.settings.env_file = Some(at.join(".env"));
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    assert!(std::fs::create_dir_all(&directory).is_ok());
+    assert!(std::fs::write(directory.join(crate::fence::HELD), "192.168.1.20\n").is_ok());
     (ctx, at, runner)
 }
 

@@ -1,5 +1,6 @@
-//! Every value the secret store holds, withheld from the words an adapter may have written
-//! into what a claim came to; every such word withheld whole where the store cannot be read.
+//! Every value the secret store holds, withheld from the words a service may have written
+//! into what a claim, a seed or a reset came to; every such word withheld whole where the
+//! store cannot be read.
 //!
 //! A value under four characters is not withheld, and a value is found only as it is
 //! stored: one an adapter writes encoded, as base64, URL-encoded or JSON-escaped, is left.
@@ -8,6 +9,16 @@ use crate::app::Ctx;
 use crate::model::{FirstStart, Unchecked, Unclaimed, Unstopped};
 use crate::plugin::{Proving, Verdict};
 use crate::seed::{Severity, State, Wiring};
+
+/// `wirings`, each with every value the secret store holds withheld from its words, as
+/// [`wiring`] withholds them.
+pub(crate) fn wirings(ctx: &Ctx, wirings: Vec<Wiring>) -> Vec<Wiring> {
+    let held = held(ctx);
+    wirings
+        .into_iter()
+        .map(|one| wiring(held.as_deref(), one))
+        .collect()
+}
 
 /// What each withheld value is written as.
 const WITHHELD: &str = "<withheld>";
@@ -166,8 +177,11 @@ fn state(held: Option<&[String]>, state: State) -> State {
             credential: said(&credential),
             cure: said(&cure),
         },
+        State::Restarted { service, left } => State::Restarted {
+            service,
+            left: maybe(left),
+        },
         unworded @ (State::Wired
-        | State::Restarted { .. }
         | State::AlreadyWired
         | State::Drifted
         | State::Stale

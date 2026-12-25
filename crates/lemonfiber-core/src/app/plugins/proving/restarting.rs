@@ -7,7 +7,8 @@ use crate::app::Ctx;
 use crate::plugin::Installed;
 
 /// The upstream an installing adapter fronts, started again through the plugin's own
-/// Compose invocation, the adapter waited on until it says the upstream answers.
+/// Compose invocation where the one gate passes it, the adapter waited on until it says
+/// the upstream answers.
 pub(in crate::app::plugins) struct Restarted<'a> {
     pub(in crate::app::plugins) ctx: &'a Ctx,
     pub(in crate::app::plugins) stack: &'a Path,
@@ -30,6 +31,12 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             detail,
         };
         let restart = crate::stack::compose::Action::Restart(vec![upstream.clone()]);
+        let proving = crate::app::engine::Chooser::Proving;
+        crate::app::engine::admitted(self.ctx, &restart, Some(self.installed), proving)
+            .and_then(|()| {
+                crate::app::engine::before(self.ctx, &restart, std::slice::from_ref(&upstream))
+            })
+            .map_err(|refusal| refused(refusal.summary))?;
         let addressed = super::Addressed::of(self.ctx, self.installed);
         let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
         match self.ctx.seams.runner.run(&command).await {

@@ -123,7 +123,8 @@ async fn a_route_that_differs_is_journalled_handed_and_the_service_started_again
     assert_eq!(
         state,
         Some(State::Restarted {
-            service: CONTRACTED_REQUESTS.to_owned()
+            service: CONTRACTED_REQUESTS.to_owned(),
+            left: None,
         })
     );
     assert_eq!(handed(&http), vec![wanted()]);

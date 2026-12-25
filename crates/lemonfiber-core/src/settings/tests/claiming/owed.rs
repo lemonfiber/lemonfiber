@@ -11,6 +11,7 @@ use super::{
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::ports::process::Output;
 use crate::seed::State;
+use crate::stack::compose::Action;
 
 /// Where the adapter answers what it speaks.
 const ABOUT: &str = "/lemonfiber/adapter/v1/about";
@@ -61,6 +62,25 @@ async fn a_part_whose_adapter_owes_its_speaking_proof_is_claimed_first_and_refus
             .any(|argv| argv.iter().any(|word| word == "answering")),
         "{stops:?}"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_restart_a_seed_names_of_a_service_owed_a_proof_is_refused_and_one_a_proof_asks_is_not() {
+    let mut machine = claiming("owed-named", answering(&["ours"], &["ours"]));
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    assert!(entered(&machine).await.is_ok());
+    owing_its_speaking_proof(&machine);
+    let restart = Action::Restart(vec![ADAPTER.to_owned()]);
+    let admitted = |chooser| crate::app::engine::admitted(&machine.ctx, &restart, None, chooser);
+
+    let named = admitted(crate::app::engine::Chooser::Naming);
+    let proving = admitted(crate::app::engine::Chooser::Proving);
+
+    assert!(
+        named.is_err(),
+        "a restart a seed names passed a hold for a proof owed"
+    );
+    assert!(proving.is_ok(), "{proving:?}");
 }
 
 #[tokio::test(start_paused = true)]

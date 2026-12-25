@@ -592,6 +592,7 @@ mod fencing;
 mod fetching;
 mod following;
 mod fronting;
+mod gating;
 mod healthy;
 mod installing;
 mod offline;

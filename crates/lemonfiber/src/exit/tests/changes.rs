@@ -199,8 +199,25 @@ fn an_update_that_left_a_part_unclaimed_exits_as_the_refusal_unless_it_failed() 
         left.clone(),
     );
     assert_eq!(refused, shown(std::process::ExitCode::from(refusal.exit())));
-    assert_eq!(moved(State::Partial, None, left), failed);
+    assert_eq!(moved(State::Partial, None, left.clone()), failed);
     assert_eq!(moved(State::Updated, None, running), failed);
+    let proof_unstopped = vec![lemonfiber_core::model::Unstopped {
+        service: "sonarr".to_owned(),
+        because: "a proof it owed did not hold, and it would not stop".to_owned(),
+    }];
+    let proved = lemonfiber_core::model::FirstStart {
+        unstopped: proof_unstopped.clone(),
+        ..left
+    };
+    assert_eq!(
+        moved(State::Updated, None, proved),
+        shown(std::process::ExitCode::from(refusal.exit()))
+    );
+    let only_proved = lemonfiber_core::model::FirstStart {
+        unstopped: proof_unstopped,
+        ..lemonfiber_core::model::FirstStart::default()
+    };
+    assert_eq!(moved(State::Updated, None, only_proved), failed);
 }
 
 /// What an update run that ended `state`, with `halted`, having first started `first`,

@@ -12,6 +12,12 @@
       ],
       "required": true
     },
+    "unstopped": {
+      "type": [
+        "array[ref:Unstopped]"
+      ],
+      "required": false
+    },
     "wirings": {
       "type": [
         "array[ref:Wiring]"

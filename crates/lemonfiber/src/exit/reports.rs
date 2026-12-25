@@ -95,11 +95,12 @@ pub(super) fn installing(report: &lemonfiber_core::plugin::Installs) -> ExitCode
 /// A run that could not stop again a part it could not claim fails, as does one that
 /// moved only part of the way; otherwise one that brought back a part it could not claim
 /// stopped that part again, and exits as the refusal of the act that would have started
-/// it.
+/// it, whatever a proof's stop left running. A run that claimed every part it brought back
+/// and left running a service a proof did not hold for fails.
 pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode {
     use lemonfiber_core::update::State;
 
-    if !report.first.unstopped.is_empty() {
+    if report.first.left_unclaimed() {
         return ExitCode::from(FAILURE);
     }
     match report.state {
@@ -108,6 +109,7 @@ pub(super) fn moving(report: &lemonfiber_core::update::run::Report) -> ExitCode 
             lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
                 .exit(),
         ),
+        _ if !report.first.unstopped.is_empty() => ExitCode::from(FAILURE),
         // `Updated` is the update having succeeded, which is not the same fact as the
         // stack being up. A run brings back everything it took down for the capture,
         // and a start that would not run leaves that undone and says so here — so a
@@ -174,10 +176,12 @@ pub(super) fn adopting(report: &AdoptReport) -> ExitCode {
 /// — and the two are the same command in every way that matters to a script.
 ///
 /// A start that left a part it first started unclaimed stopped that part again and left
-/// the rest running, and exits as the refusal of the act that would have started it; one
-/// that could not stop again a part it was to stop fails.
+/// the rest running, and exits as the refusal of the act that would have started it,
+/// whatever a proof's stop left running; one that could not stop again a part it could not
+/// claim fails, as does one that claimed every part and could not stop again a service a
+/// proof did not hold for.
 pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
-    if !report.first.unstopped.is_empty() && !report.rehearsed {
+    if report.first.left_unclaimed() && !report.rehearsed {
         return ExitCode::from(FAILURE);
     }
     if !report.first.unclaimed.is_empty() {
@@ -347,6 +351,12 @@ pub(crate) fn seed_exit(report: &lemonfiber_core::seed::Report) -> ExitCode {
     if report.rehearsed {
         return ExitCode::SUCCESS;
     }
+    if !report.unstopped.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_RUNNING)
+                .exit(),
+        );
+    }
     if report.is_complete() {
         ExitCode::SUCCESS
     } else if report.blocked().is_empty() {
@@ -359,10 +369,24 @@ pub(crate) fn seed_exit(report: &lemonfiber_core::seed::Report) -> ExitCode {
 /// The exit code a reset earns. A reset without an offer that found edits to revert
 /// only previewed them — like a held quality choice, it needs the operator's say-so, so
 /// a script sees a non-zero result to act on. Both an edited stack file and a drifted
-/// connection are pending reverts, so either one left unconfirmed is a non-zero result.
-/// Confirmed, or with nothing to revert, it succeeded.
+/// connection are pending reverts, and so is a part it could not claim back, so any one
+/// left unconfirmed is a non-zero result.
+/// A confirmed reset that left a part it could not claim back running fails as that
+/// refusal does, and one that could not put a connection back fails. Confirmed, with
+/// everything put back, or with nothing to revert, it succeeded.
 pub(crate) fn reset_exit(report: &ResetReport) -> ExitCode {
-    let pending = !report.reverted.is_empty() || !report.reverted_connections.is_empty();
+    let pending = !report.reverted.is_empty()
+        || !report.reverted_connections.is_empty()
+        || !report.not_put_back.is_empty();
+    if report.confirmed && !report.unstopped.is_empty() {
+        return ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_RUNNING)
+                .exit(),
+        );
+    }
+    if report.confirmed && !report.not_put_back.is_empty() {
+        return ExitCode::from(FAILURE);
+    }
     if !report.confirmed && pending {
         ExitCode::from(VALIDATION)
     } else {

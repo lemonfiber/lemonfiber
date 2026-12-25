@@ -125,9 +125,13 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
             credential: format!("refused {long}"),
             cure: format!("refused {long}"),
         },
+        State::Restarted {
+            service: "answering".to_owned(),
+            left: Some(format!("refused {long}")),
+        },
         State::Wired,
     ];
-    assert_eq!(states.len(), 10);
+    assert_eq!(states.len(), 11);
 
     let said: Vec<String> = states
         .into_iter()
@@ -140,7 +144,7 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         .map(|wiring| serde_json::to_string(&wiring).unwrap_or_default())
         .collect();
 
-    assert_eq!(said.len(), 10);
+    assert_eq!(said.len(), 11);
     assert!(
         said.iter()
             .all(|one| !one.is_empty() && !one.contains("keptforthe")),
@@ -150,7 +154,7 @@ fn every_word_an_adapter_may_have_written_has_each_held_value_withheld() {
         said.iter()
             .filter(|one| one.contains("refused <withheld>"))
             .count(),
-        9
+        10
     );
 }
 
@@ -160,6 +164,7 @@ fn a_state_with_no_words_of_its_own_is_left_as_it_is() {
         State::Wired,
         State::Restarted {
             service: "keptforthe".to_owned(),
+            left: None,
         },
         State::AlreadyWired,
         State::Drifted,

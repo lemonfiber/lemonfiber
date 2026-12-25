@@ -271,7 +271,12 @@ async fn claimed(
 ) -> Vec<String> {
     let unclaimed: Vec<Unclaimed> =
         match crate::seed::run::owning::claimed_at_start(ctx, started, asking).await {
-            Ok(asked) => {
+            Ok(mut asked) => {
+                first.claimed.extend(
+                    asked
+                        .iter_mut()
+                        .flat_map(|one| std::mem::take(&mut one.beside)),
+                );
                 let unclaimed = asked
                     .iter()
                     .filter_map(|one| {
@@ -427,6 +432,31 @@ pub(crate) async fn ran_or_judged(
     };
     let first = started(ctx, before, addressed).await;
     Err(carried(problem, &first))
+}
+
+/// Why `part`, held by neither lemonfiber nor somebody else, as `because` says, was stopped
+/// again with each service started with it, and that the stop failed where it did; and
+/// each service that stop left running, with why.
+pub(crate) async fn stopped_open(ctx: &Ctx, part: &str, because: &str) -> (String, Vec<Unstopped>) {
+    let held = withheld::held(ctx);
+    let because = withheld::text(held.as_deref(), because);
+    let why = format!("nothing says lemonfiber or somebody else holds {part}: {because}");
+    let mut first = FirstStart::default();
+    stop_again(ctx, &mut first, unknown(&[part.to_owned()], &why)).await;
+    let left: Vec<Unstopped> = first
+        .unstopped
+        .into_iter()
+        .map(|one| Unstopped {
+            because: withheld::text(held.as_deref(), &one.because),
+            ..one
+        })
+        .collect();
+    let failed = left
+        .iter()
+        .map(|one| format!(", which failed: {}", one.because))
+        .collect::<Vec<_>>()
+        .concat();
+    (format!("{why}, so lemonfiber stops it again{failed}"), left)
 }
 
 /// `parts` stopped, with each service declared `with` one of them: every service the stop

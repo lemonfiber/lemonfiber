@@ -207,7 +207,7 @@ async fn the_project_a_reset_writes_resolves_under_plain_compose() {
 
     let outcome = dispatch(
         Command::Reset {
-            agreement: Some("00000000-00000000".to_owned()),
+            agreement: Some("00000000-00000000-00000000".to_owned()),
         },
         &ctx,
     )

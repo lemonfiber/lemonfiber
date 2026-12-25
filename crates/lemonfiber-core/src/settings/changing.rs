@@ -202,13 +202,19 @@ async fn written(
     {
         crate::automations::turned_off(ctx)?;
     }
-    if changing.contains_key(crate::plex_link::SETTING) {
-        let _ = Box::pin(crate::seed::run::seed(ctx, false)).await;
-    }
+    let seeded = if changing.contains_key(crate::plex_link::SETTING) {
+        Box::pin(crate::seed::run::seed(ctx, false)).await.ok()
+    } else {
+        None
+    };
     change.applied = true;
     let addressed = [change.restarts.clone(), change.starts.clone()].concat();
-    let first;
+    let mut first;
     (change.unrestarted, first) = restarting::first_started(ctx, &addressed).await;
+    if let Some(seeded) = seeded {
+        first.unclaimed.extend(seeded.stopped);
+        first.unstopped.extend(seeded.unstopped);
+    }
     crate::app::engine::first::refused(&first)?;
     (
         change.claimed,

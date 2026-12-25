@@ -19506,6 +19506,13 @@
             },
             "type": "array"
           },
+          "not_put_back": {
+            "description": "Each connection the reset could not put back, and how it stands: a part it could not\nclaim back, which a confirmed reset stops again with each service started with it, a\npart whose adapter does not offer to say who holds it, and a service a claim started\nagain beside which a sibling the one gate holds was left as it is.",
+            "items": {
+              "$ref": "#/components/schemas/Wiring"
+            },
+            "type": "array"
+          },
           "offer": {
             "description": "The name of this reading, which the reset takes as its yes.",
             "type": "string"
@@ -19525,6 +19532,13 @@
             "description": "The service connections whose drifted value was reverted to lemonfiber's — or,\nunconfirmed, would be — each named as it reads in a seed report.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "unstopped": {
+            "description": "Each service a stop of a part the reset could not claim back left running, with why;\nnone where every such part was stopped.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
             },
             "type": "array"
           }
@@ -20792,6 +20806,13 @@
             "description": "Whether this pass only said what it would do.\n\nA flag rather than a second shape, because every connection above means the\nsame thing either way: what the service holds is what it holds, and what\nlemonfiber would write is what it would write. What changes is that two of the\nstates are reachable only here, and that the last line of the report is an\ninstruction to run it for real rather than to run it again.",
             "type": "boolean"
           },
+          "unstopped": {
+            "description": "Each service a stop of a part the seed could not claim left running, with why;\nnone where every such part was stopped.",
+            "items": {
+              "$ref": "#/components/schemas/Unstopped"
+            },
+            "type": "array"
+          },
           "wirings": {
             "description": "Every connection attempted, and how each turned out.",
             "items": {
@@ -20867,6 +20888,13 @@
           {
             "description": "Written, and in force once `service` started again, as the adapter that took it\nanswered.",
             "properties": {
+              "left": {
+                "description": "A service started with it that the one gate holds back, left as it was, and\nwhy; absent where none was left.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "service": {
                 "description": "The service started again.",
                 "type": "string"

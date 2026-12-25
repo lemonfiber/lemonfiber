@@ -133,7 +133,7 @@ async fn a_reset_previews_then_reverts_a_drifted_connection() {
     );
 
     // Preview: the drifted connection is named, and nothing is written.
-    let preview = super::super::reset_connections(&context, false).await;
+    let preview = super::super::reset_connections(&context, false).await.0;
     assert!(
         preview
             .iter()
@@ -142,7 +142,7 @@ async fn a_reset_previews_then_reverts_a_drifted_connection() {
     );
 
     // Confirm: it is reverted — the category written back in place, so it reads wired.
-    let confirmed = super::super::reset_connections(&context, true).await;
+    let confirmed = super::super::reset_connections(&context, true).await.0;
     assert!(
         confirmed
             .iter()
@@ -331,10 +331,10 @@ async fn a_reset_over_an_unreadable_register_puts_back_nothing() {
         &dir.join("baseline.json"),
         r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
     );
-    let readable = super::super::reset_connections(&context, false).await;
+    let readable = super::super::reset_connections(&context, false).await.0;
     let _ = std::fs::write(dir.join(crate::config::paths::PLUGINS), "not a register");
 
-    let unread = super::super::reset_connections(&context, false).await;
+    let unread = super::super::reset_connections(&context, false).await.0;
 
     assert!(
         !readable.is_empty(),
@@ -368,7 +368,7 @@ async fn a_reset_passes_over_a_curator_no_client_is_held_for() {
         true,
     );
 
-    let preview = super::super::reset_connections(&ctx, false).await;
+    let preview = super::super::reset_connections(&ctx, false).await.0;
 
     assert!(preview.is_empty(), "{preview:?}");
     let _ = std::fs::remove_dir_all(&dir);
@@ -383,6 +383,7 @@ async fn a_reset_skips_a_curator_that_has_not_written_its_key() {
     let ctx = reset_ctx(&dir, false, seeding_curated(Vec::new()));
     assert!(super::super::reset_connections(&ctx, false)
         .await
+        .0
         .is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -402,6 +403,7 @@ async fn a_reset_preview_passes_over_a_client_the_service_does_not_hold() {
     );
     assert!(super::super::reset_connections(&ctx, false)
         .await
+        .0
         .is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -419,7 +421,7 @@ async fn a_reset_preview_names_a_client_whose_category_the_operator_changed() {
         &dir.join("baseline.json"),
         r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
     );
-    let preview = super::super::reset_connections(&ctx, false).await;
+    let preview = super::super::reset_connections(&ctx, false).await.0;
     assert!(
         preview
             .iter()
@@ -442,6 +444,7 @@ async fn a_reset_preview_reads_nothing_where_the_client_list_cannot_be_read() {
     );
     assert!(super::super::reset_connections(&ctx, false)
         .await
+        .0
         .is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -511,7 +514,10 @@ async fn a_reset_over_a_stack_that_cannot_be_read_puts_back_nothing() {
         .over(crate::test_support::nowhere())
         .build();
 
-    assert!(super::super::reset_connections(&ctx, true).await.is_empty());
+    assert!(super::super::reset_connections(&ctx, true)
+        .await
+        .0
+        .is_empty());
 }
 
 #[tokio::test]

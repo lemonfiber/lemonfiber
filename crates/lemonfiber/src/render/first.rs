@@ -100,6 +100,22 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
     lines
 }
 
+/// Each service a stop of a part lemonfiber could not claim left running, said under
+/// the refusal it raises.
+pub(super) fn left_running(unstopped: &[Unstopped]) -> Lines {
+    let mut lines = Lines::default();
+    for one in unstopped {
+        lines.spaced(format!(
+            "{}: {} could not be claimed and is still running, since stopping it again \
+             failed: {}",
+            lemonfiber_error::codes::life::UNCLAIMED_RUNNING,
+            one.service,
+            one.because
+        ));
+    }
+    lines
+}
+
 /// The part `one`, still running, was started with, where it is no part `unclaimed` names
 /// and the stop that failed for such a part, as `unstopped` says, failed for it too.
 fn beside<'u>(

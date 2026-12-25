@@ -19,6 +19,13 @@
       "description": "Written, and in force once `service` started again, as the adapter that took it\nanswered.",
       "type": "object",
       "properties": {
+        "left": {
+          "description": "A service started with it that the one gate holds back, left as it was, and\nwhy; absent where none was left.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "service": {
           "description": "The service started again.",
           "type": "string"
