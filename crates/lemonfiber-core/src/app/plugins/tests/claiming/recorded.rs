@@ -407,6 +407,32 @@ async fn a_record_naming_no_install_an_update_mounting_more_is_forgotten_and_its
     assert!(stopped_unheld(&mut ctx).await);
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_fresh_install_over_a_record_that_cannot_be_read_is_refused_before_it_writes() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let ctx = claimed_over("claim-recorded-unread", &http);
+    let Some(kept) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE) else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    assert!(std::fs::write(&kept, "not a baseline").is_ok());
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let before = std::fs::read_to_string(&env).ok();
+    let unasked = held_back(&claiming(), |kept| kept);
+
+    let installed = installing(&ctx, &source("claim-recorded-unread", &unasked)).await;
+
+    let refusal = installed.err().map(|problem| problem.code);
+    assert_eq!(
+        refusal,
+        Some(crate::error::codes::config::CONFIG_UNREADABLE)
+    );
+    let left = std::fs::read_to_string(&kept);
+    assert_eq!(left.ok().as_deref(), Some("not a baseline"));
+    assert_eq!(std::fs::read_to_string(&env).ok(), before);
+    let register = crate::app::plugins::read(&ctx);
+    assert!(register.is_ok_and(|held| held.installed().is_empty()));
+}
+
 #[cfg(unix)]
 mod unwritable {
     use super::super::super::{installing, source};
