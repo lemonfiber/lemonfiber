@@ -4,17 +4,14 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use tokio::sync::mpsc::Receiver;
+use lemonfiber_fixtures::support::Switched;
 
 use super::super::fetching::Serving;
 use super::super::stack_of;
 use super::{no_offer, up, watching, yes};
 use crate::app::Ctx;
-use crate::ports::docker::{
-    Container, Engine, ExecOutput, Failure, Health, Lifecycle, LogLine, LogQuery, Stats,
-};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::Reporting;
 
 /// Where the part is claimed.
@@ -26,52 +23,6 @@ fn claims(http: &Fake) -> usize {
         .iter()
         .filter(|one| one.url.ends_with(CLAIM))
         .count()
-}
-
-/// An engine holding the claimed part's container only once `serving` has brought the
-/// form up.
-struct Appearing {
-    /// What the engine holds before.
-    before: Reporting,
-    /// What it holds after.
-    after: Reporting,
-    /// The runner the form is brought up by.
-    serving: Arc<Serving>,
-}
-
-impl Appearing {
-    /// What the engine holds now.
-    fn now(&self) -> &Reporting {
-        if super::brought_the_form_up(&self.serving) {
-            &self.after
-        } else {
-            &self.before
-        }
-    }
-}
-
-#[async_trait]
-impl Engine for Appearing {
-    async fn list(&self, project: &str) -> Result<Vec<Container>, Failure> {
-        self.now().list(project).await
-    }
-
-    async fn exec(&self, container: &str, argv: &[String]) -> Result<ExecOutput, Failure> {
-        self.now().exec(container, argv).await
-    }
-
-    async fn stats(&self, project: &str) -> Result<Receiver<(String, Stats)>, Failure> {
-        self.now().stats(project).await
-    }
-
-    async fn logs(
-        &self,
-        project: &str,
-        services: &[String],
-        query: LogQuery,
-    ) -> Result<Receiver<LogLine>, Failure> {
-        self.now().logs(project, services, query).await
-    }
 }
 
 /// The part an up installs here that its adapter claims.
@@ -146,10 +97,11 @@ async fn a_part_an_up_installs_is_claimed_by_the_install_and_left_on_its_record_
         said("ours"),
         said("open"),
     ]);
-    ctx.seams.engine = Arc::new(Appearing {
-        before: holding(false),
-        after: holding(true),
-        serving: serving.clone(),
+    let up_ran = serving.clone();
+    ctx.seams.engine = Arc::new(Switched {
+        before: Arc::new(holding(false)),
+        after: Arc::new(holding(true)),
+        switched: Box::new(move || super::brought_the_form_up(&up_ran)),
     });
     let _ = std::fs::remove_dir_all(crate::plugin::configuration(&stack_of(&ctx), CLAIMED));
     let ctx = ctx.with_http(http.clone());

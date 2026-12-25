@@ -66,6 +66,12 @@
       ],
       "required": false
     },
+    "unchecked": {
+      "type": [
+        "array[ref:Unchecked]"
+      ],
+      "required": false
+    },
     "unrestarted": {
       "type": [
         "null|string"
