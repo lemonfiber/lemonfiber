@@ -105,11 +105,15 @@ fn a_part_whose_state_and_claiming_adapter_stay_is_unchanged_whatever_else_moves
 }
 
 #[test]
-fn a_part_whose_tag_and_digest_alone_move_is_unchanged() {
+fn a_part_whose_tag_digest_and_base_alone_move_is_unchanged() {
     let was = claimed_by("adapter");
     let bumped = |placed: &mut Placed| {
         placed.digest = "sha256:another".to_owned();
         placed.tag = "2.0.0".to_owned();
+        placed.built_on = Some(lemonfiber_plugin::BuiltOn {
+            image: "example.invalid/upstream".to_owned(),
+            release: "2.0.0".to_owned(),
+        });
     };
 
     assert!(unchanged(&was, &with(PART, bumped), PART));
@@ -119,12 +123,9 @@ fn a_part_whose_tag_and_digest_alone_move_is_unchanged() {
 #[test]
 fn a_part_whose_state_moves_is_hidden_or_is_discarded_is_changed() {
     let was = claimed_by("adapter");
-    let changes: [(&str, Changing); 13] = [
+    let changes: [(&str, Changing); 12] = [
         ("a mount", |placed| {
             placed.fields.mount = vec![mounting("cache", "/cache")];
-        }),
-        ("a moved mount", |placed| {
-            placed.fields.mount = vec![mounting("cache", "/elsewhere")];
         }),
         ("the configuration directory", |placed| {
             placed.config_path = "/elsewhere".to_owned();
@@ -303,4 +304,23 @@ fn a_part_bound_in_a_cycle_reaches_each_sibling_once_and_none_it_is_not_bound_to
 
     assert_eq!(reached, [CACHE, DATABASE, QUEUE, TRACKER]);
     assert!(unchanged(&installed, &claimed_by("adapter"), PART));
+}
+
+#[test]
+fn a_mount_moved_on_the_part_a_bound_sibling_or_the_adapter_is_changed() {
+    let mounted = |at: &'static str| {
+        move |placed: &mut Placed| {
+            placed.fields.mount = vec![mounting("cache", at)];
+        }
+    };
+
+    for service in [PART, DATABASE, QUEUE, "adapter"] {
+        let was = with(service, mounted("/cache"));
+        let moved = with(service, mounted("/elsewhere"));
+        assert!(
+            unchanged(&was, &with(service, mounted("/cache")), PART),
+            "{service}"
+        );
+        assert!(!unchanged(&was, &moved, PART), "{service}");
+    }
 }
