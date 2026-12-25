@@ -18,6 +18,7 @@ use crate::seed::State;
 use crate::stack::compose::Action;
 
 mod alone;
+mod chained;
 mod drifted;
 mod fronting;
 mod owed;
@@ -27,6 +28,7 @@ mod resetting;
 mod restarted;
 mod seeding;
 mod switching;
+mod unchecked;
 mod unheld;
 #[cfg(unix)]
 mod unreadable;

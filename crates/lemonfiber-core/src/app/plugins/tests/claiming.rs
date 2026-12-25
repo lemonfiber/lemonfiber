@@ -89,6 +89,7 @@ fn answering_claims(owner: &[&str], claimed: &str, handed: u16) -> Arc<Fake> {
                 .iter()
                 .map(|one| match *one {
                     "" => Answer::reply(401, ""),
+                    "500" => Answer::reply(500, ""),
                     held => Answer::reply(200, format!("\"{held}\"")),
                 })
                 .collect(),
@@ -426,3 +427,5 @@ async fn a_claim_recipe_that_held_over_an_unreadable_record_runs_again_in_the_se
     );
     assert_eq!(asked(&http, FURNISHED), 2);
 }
+
+mod recorded;

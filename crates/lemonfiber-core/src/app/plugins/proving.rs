@@ -109,7 +109,7 @@ pub(crate) async fn started(
     // Put back before the sentence about it is written. A failure here is the same
     // failure a proof that did not hold is — the install got no further — so it goes
     // back the same way, through the one reversal rather than a second of its own.
-    let back = super::reversing(ctx, installed, stack, stamp).await;
+    let back = super::uninstalled(ctx, installed, stack, stamp).await;
     let problem = unstarted(&installed.plugin, &back);
     Err(Box::new(match answered {
         Ok(refused) => problem.with_detail(refused.stderr.trim().to_owned()),

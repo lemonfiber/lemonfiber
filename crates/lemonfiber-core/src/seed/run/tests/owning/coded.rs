@@ -492,6 +492,11 @@ async fn install_claims_an_open_part_with_the_code_entered_and_drops_it_after() 
     assert!(matches!(claimed, Ok(Ok(Owner::Ours))), "{claimed:?}");
     assert_eq!(open.claims(), 1);
     assert_eq!(kept(&ctx), None);
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert_eq!(
+        baseline.expected(SERVICE, super::super::super::owning::FIELD),
+        Some("ours")
+    );
 }
 
 #[tokio::test]
@@ -506,6 +511,47 @@ async fn install_says_an_open_part_nobody_enters_a_code_for_is_open_naming_the_c
         "{claimed:?}"
     );
     assert_eq!(open.claims(), 0);
+}
+
+/// What the baseline records of who holds the part once install's claim of `part`, asking
+/// through `asking`, comes to over a baseline that recorded it as lemonfiber's.
+async fn reread_on_install(name: &str, part: &Part, asking: Arc<dyn Asking>) -> Option<String> {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
+    let ctx = coded_ctx(&project, Fake::silent(), FIRST, asking.clone());
+    let field = super::super::super::owning::FIELD;
+    let mut baseline = crate::baseline::Baseline::new();
+    baseline.record(SERVICE, field, "ours", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let _ = installed_claim(&project, part, asking).await;
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    baseline.expected(SERVICE, field).map(str::to_owned)
+}
+
+#[tokio::test]
+async fn install_finding_a_part_recorded_lemonfibers_open_or_somebody_elses_revokes_the_record() {
+    use crate::ports::service::Owner;
+    let nobody: Arc<dyn Asking> = Arc::new(crate::ports::asking::Nobody);
+    for (name, part, asking) in [
+        (
+            "owning-coded-revoked-unentered",
+            part(Owner::Open, Owner::Ours),
+            nobody,
+        ),
+        (
+            "owning-coded-revoked-theirs",
+            part(Owner::Theirs, Owner::Ours),
+            Typing::answering(TYPED) as Arc<dyn Asking>,
+        ),
+        (
+            "owning-coded-revoked-unkept",
+            part(Owner::Open, Owner::Ours),
+            Typing::answering("43\n21") as Arc<dyn Asking>,
+        ),
+    ] {
+        let recorded = reread_on_install(name, &part, asking).await;
+
+        assert_eq!(recorded.as_deref(), Some("not-ours"), "{name}");
+    }
 }
 
 #[tokio::test]

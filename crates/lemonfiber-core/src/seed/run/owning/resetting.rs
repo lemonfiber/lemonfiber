@@ -4,7 +4,8 @@
 
 use super::{
     answered, claimed, claimed_with, closed, closed_unclaimed, connection, not_known, opted, ours,
-    parts, unasked, unchecked, Coded, Left, Reaching, Restarted, FIELD, NOBODY, NOT_OURS, OURS,
+    parts, record_not_ours, record_ours, unasked, unchecked, Coded, Left, Reaching, Restarted,
+    FIELD, NOBODY,
 };
 use crate::app::Ctx;
 use crate::baseline::Baseline;
@@ -34,7 +35,8 @@ pub(in crate::seed::run) async fn put_back(
         if baseline.expected(id, FIELD).is_none() {
             continue;
         }
-        let held = ours(baseline, id);
+        let installed_at = claimable.speaker.installed_at;
+        let held = ours(baseline, id, installed_at);
         let Some(asked) = asked else {
             let wiring = Wiring::settled(connection(name), unasked(name));
             if held {
@@ -43,7 +45,7 @@ pub(in crate::seed::run) async fn put_back(
             }
             let why = not_known(name);
             let state = closed_unclaimed((ctx, &left), (id, confirm), why, wiring.state).await;
-            records.record(id, FIELD, NOT_OURS, at);
+            record_not_ours(records, id, at);
             wirings.push(Wiring::settled(connection(name), state));
             continue;
         };
@@ -59,13 +61,13 @@ pub(in crate::seed::run) async fn put_back(
         };
         let state = match super::held(&asked).await {
             Ok(Owner::Ours) => {
-                records.record(id, FIELD, OURS, at);
+                record_ours(records, (id, installed_at), at);
                 continue;
             }
             Ok(Owner::Open) if confirm => {
                 if let Some(coded) = Coded::of(installed, claimable.speaker) {
                     let wiring = claimed_with(ctx, claimable, reaching, &coded).await;
-                    kept(records, (id, at), &wiring.state);
+                    kept(records, (id, installed_at, at), &wiring.state);
                     wirings.push(opted(claimable, wiring, &asked).await);
                     continue;
                 }
@@ -83,7 +85,7 @@ pub(in crate::seed::run) async fn put_back(
             }
             other => answered(claimable, closed(reaching, other).await),
         };
-        kept(records, (id, at), &state);
+        kept(records, (id, installed_at, at), &state);
         let wiring = Wiring::settled(connection(name), state);
         wirings.push(opted(claimable, wiring, &asked).await);
     }
@@ -92,12 +94,17 @@ pub(in crate::seed::run) async fn put_back(
     (wirings, shut.left)
 }
 
-/// `records` keeping the part `id` as lemonfiber's at `at` where `state` says a reset
+/// `records` keeping the part `id` as lemonfiber's at `at`, under the install of its plugin
+/// made at `installed_at`, where `state` says a reset
 /// claimed it back, and as not lemonfiber's where it says it could not.
-fn kept(records: &mut Baseline, (id, at): (&str, Instant), state: &State) {
+fn kept(
+    records: &mut Baseline,
+    (id, installed_at, at): (&str, Option<Instant>, Instant),
+    state: &State,
+) {
     match state {
-        State::Wired | State::AlreadyWired => records.record(id, FIELD, OURS, at),
+        State::Wired | State::AlreadyWired => record_ours(records, (id, installed_at), at),
         State::WouldWire { .. } => {}
-        _ => records.record(id, FIELD, NOT_OURS, at),
+        _ => record_not_ours(records, id, at),
     }
 }

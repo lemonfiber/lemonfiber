@@ -47,6 +47,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
             .as_ref()
             .and_then(|network| network.via.clone()),
         fenced: service.fenced(),
+        installed_at: None,
     }
 }
 
@@ -113,6 +114,7 @@ pub(super) fn brought(
             .network
             .as_ref()
             .is_some_and(|network| network.fenced),
+        installed_at: one.installed_at,
     }
 }
 

@@ -106,6 +106,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
+        unchecked: Vec::new(),
         unasked: None,
         waiting,
         claimed: Vec::new(),
@@ -222,6 +223,7 @@ async fn written(
         change.unstopped,
     ) = (first.claimed, first.proved, first.stopped, first.unstopped);
     change.unasked = first.unasked;
+    change.unchecked = first.unchecked;
     Ok(())
 }
 

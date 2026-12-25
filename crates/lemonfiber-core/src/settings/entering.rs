@@ -105,6 +105,7 @@ pub(super) async fn entered(
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
+        unchecked: Vec::new(),
         unasked: None,
         claimed: Vec::new(),
     };
@@ -126,6 +127,7 @@ pub(super) async fn entered(
             entering.unstopped,
         ) = (first.claimed, first.proved, first.stopped, first.unstopped);
         entering.unasked = first.unasked;
+        entering.unchecked = first.unchecked;
     }
     Ok(SettingsReport {
         entered: Some(entering),

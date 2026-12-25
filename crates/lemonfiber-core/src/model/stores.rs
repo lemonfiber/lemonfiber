@@ -101,6 +101,10 @@ pub struct SecretEntered {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
+    /// Each part lemonfiber's record says it holds that its start left running, since who
+    /// holds it could not be checked, with the adapter asked and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unchecked: Vec<crate::model::Unchecked>,
     /// Why the proofs owed the services it started could not be asked, or what they came to
     /// could not be kept, where it could not.
     pub unasked: Option<String>,
@@ -212,6 +216,10 @@ pub struct SettingChange {
     /// Every service it started that a proof owed it did not hold for and that could not
     /// be stopped again, each with why.
     pub unstopped: Vec<Unstopped>,
+    /// Each part lemonfiber's record says it holds that its start left running, since who
+    /// holds it could not be checked, with the adapter asked and why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unchecked: Vec<crate::model::Unchecked>,
     /// Why the proofs owed the services it started could not be asked, or what they came to
     /// could not be kept, where it could not.
     pub unasked: Option<String>,

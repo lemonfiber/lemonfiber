@@ -615,3 +615,5 @@ async fn torrents_chosen_without_a_vpn_are_offered_no_egress_guard() {
     assert!(unguarded.contains(&client), "{unguarded:?}");
     assert!(!unguarded.contains(&guard), "{unguarded:?}");
 }
+
+mod claimed;

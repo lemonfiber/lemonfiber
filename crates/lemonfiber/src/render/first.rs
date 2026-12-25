@@ -138,7 +138,7 @@ fn beside<'u>(
 
 /// Each part lemonfiber's record says it holds whose holder a start could not check, left
 /// running.
-fn unchecked(unchecked: &[Unchecked]) -> Lines {
+pub(super) fn unchecked(unchecked: &[Unchecked]) -> Lines {
     let mut lines = Lines::default();
     for one in unchecked {
         lines.spaced(format!(

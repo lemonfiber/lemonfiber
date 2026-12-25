@@ -13,6 +13,7 @@
 
 mod claiming;
 mod coded;
+mod recording;
 mod resetting;
 mod restarts;
 mod starting;
@@ -36,6 +37,8 @@ use crate::wiring::{Filler, Fillers};
 pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
+pub(crate) use recording::{forgotten, ours, rebound};
+use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
@@ -47,9 +50,8 @@ pub(crate) const FIELD: &str = "claimed";
 /// What the baseline records a claimed part as.
 const OURS: &str = "ours";
 
-/// What the baseline records a part claimed against an account outside the house as, once
-/// lemonfiber claimed it and a later seed found it anything but held by lemonfiber: open
-/// again, somebody else's, still settling, or not answering at all.
+/// What the baseline records a part as, once lemonfiber claimed it and a start, a seed or
+/// a reset then found it open again or somebody else's.
 const NOT_OURS: &str = "not-ours";
 
 /// What a part nobody holds is, where a run says what it would do.
@@ -123,15 +125,45 @@ pub(crate) enum Installing {
 
 /// Claim `part`, the adapter `placed` of `installed`, as install proves it: with the codes
 /// it takes, asked of the operator while the part is open, where it takes any; said open
-/// naming each code where nobody entered one.
+/// naming each code where nobody entered one. The baseline records the part as
+/// lemonfiber's where the adapter then says lemonfiber holds it.
 pub(crate) async fn claimed_as_installed(
     ctx: &Ctx,
     installed: &Installed,
     placed: &crate::plugin::Placed,
     reaching: Reaching<'_>,
 ) -> Installing {
+    let (installing, seen_open) = installed_claim(ctx, installed, placed, reaching).await;
+    let observed = match &installing {
+        Installing::Answered(Ok(owner)) => Some(Ok(*owner)),
+        Installing::Unentered(_) => Some(Ok(Owner::Open)),
+        Installing::Answered(Err(_)) => seen_open.then_some(Ok(Owner::Open)),
+    };
+    if !ctx.dry_run {
+        let part = installed.upstream_of(placed).unwrap_or(placed);
+        let (mut baseline, lost) = super::load_baseline(ctx).starting();
+        let changed = recording::reread(
+            &mut baseline,
+            (&part.service, installed.installed_at, ctx.stamp()),
+            observed.as_ref(),
+        );
+        if changed && !lost {
+            super::save_baseline(ctx, &baseline);
+        }
+    }
+    installing
+}
+
+/// What [`claimed_as_installed`] came to, before anything is recorded of it, and whether
+/// the part was read open before it.
+async fn installed_claim(
+    ctx: &Ctx,
+    installed: &Installed,
+    placed: &crate::plugin::Placed,
+    reaching: Reaching<'_>,
+) -> (Installing, bool) {
     let Some(coded) = Coded::placed(installed, placed) else {
-        return Installing::Answered(claimed(reaching).await);
+        return (Installing::Answered(claimed(reaching).await), false);
     };
     let unkept = |detail: String| Failure::Refused {
         service: placed.service.clone(),
@@ -139,9 +171,9 @@ pub(crate) async fn claimed_as_installed(
     };
     match held(reaching.part).await {
         Ok(Owner::Open) => {}
-        other => return Installing::Answered(other),
+        other => return (Installing::Answered(other), false),
     }
-    match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {
+    let installing = match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {
         Err(detail) => Installing::Answered(Err(unkept(detail))),
         Ok(false) => Installing::Unentered(coded.unentered(placed.called())),
         Ok(true) => {
@@ -151,7 +183,8 @@ pub(crate) async fn claimed_as_installed(
                 _ => owner,
             })
         }
-    }
+    };
+    (installing, true)
 }
 
 /// What the report calls a part's claim.
@@ -171,7 +204,8 @@ pub(super) async fn owned(
     let left = Left::default();
     let mut wirings = Vec::new();
     for (claimable, asked) in parts(ctx, fillers).await {
-        let held = ours(baseline, &claimable.part.id) && !ctx.dry_run;
+        let held =
+            ours(baseline, &claimable.part.id, claimable.speaker.installed_at) && !ctx.dry_run;
         let (wiring, certain) = one(
             ctx,
             (fillers, installed),
@@ -217,7 +251,10 @@ async fn one(
         .map(|coded| coded.lapse(ctx));
     let owner = OptionFuture::from(asked.as_ref().map(|asked| held(asked))).await;
     let certain = matches!(owner, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
-    let unreached = (id, !reclaiming && (certain || !ours(baseline, id)));
+    let unreached = (
+        id,
+        !reclaiming && (certain || !ours(baseline, id, claimable.speaker.installed_at)),
+    );
     let wiring = match (lapsed, asked.as_ref(), owner) {
         (Some(Err(detail)), _, owner) => {
             let why = owner.as_ref().map_or_else(|| Some(not_known(name)), unheld);
@@ -255,9 +292,9 @@ async fn one(
         None => wiring,
     };
     if matches!(wiring.state, State::Wired | State::AlreadyWired) {
-        baseline.record(id, FIELD, OURS, at);
+        record_ours(baseline, (id, claimable.speaker.installed_at), at);
     } else if recorded && certain {
-        baseline.record(id, FIELD, NOT_OURS, at);
+        record_not_ours(baseline, id, at);
     }
     (wiring, certain)
 }
@@ -348,17 +385,12 @@ pub(crate) fn kept_off(
         .filter(|speaker| Coded::of(installed, speaker).is_some())
         .flat_map(|speaker| {
             let part = fillers.fronted_by(speaker).unwrap_or(speaker);
-            let held = ours(baseline, &part.id);
+            let held = ours(baseline, &part.id, speaker.installed_at);
             [part.id.clone(), speaker.id.clone()]
                 .into_iter()
                 .filter(move |_| !held)
         })
         .collect()
-}
-
-/// Whether the baseline records lemonfiber holding the part `id`.
-pub(crate) fn ours(baseline: &Baseline, id: &str) -> bool {
-    baseline.expected(id, FIELD) == Some(OURS)
 }
 
 /// Whether `filler`, among `fillers`, or the part it fronts is `kept_off` the household.

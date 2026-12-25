@@ -3,9 +3,10 @@
 
 use futures_util::future::OptionFuture;
 
+use super::recording::{record_not_ours, recorded_ours, reread};
 use super::{asked, claimables, connection, one, ours, Claimable, NOBODY};
 use crate::app::Ctx;
-use crate::ports::service::{Failure, Owner, Ownership as _};
+use crate::ports::service::Owner;
 use crate::seed::{State, Wiring};
 
 /// One claim a first start asked, or on a rehearsal would ask.
@@ -75,34 +76,44 @@ pub(crate) fn claimable_parts(ctx: &Ctx) -> Result<Vec<String>, String> {
 /// Each of `services` that is a part claimed over `owner.claim`, or the adapter in front
 /// of one, whose adapter answers that lemonfiber or somebody else holds the part; none
 /// whose adapter cannot be asked, does not answer, or answers that the part is open
-/// or still settling. A part the baseline records as lemonfiber's whose adapter answers
-/// open or somebody else's is recorded as not lemonfiber's then, so a later answer that
-/// says nothing cannot leave it running on that record.
+/// or still settling. Beside them, each part the baseline recorded as lemonfiber's whose
+/// adapter answers open or somebody else's, which is recorded as not lemonfiber's then, so
+/// a later answer that says nothing cannot leave it running on that record; a part whose
+/// adapter answers lemonfiber holds it is recorded as lemonfiber's.
 ///
 /// # Errors
 ///
 /// Returns why, where the stack or what is installed cannot be read.
-pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<String>, String> {
+pub(crate) async fn held_among(
+    ctx: &Ctx,
+    services: &[String],
+) -> Result<(Vec<String>, Vec<String>), String> {
     let fillers = crate::seed::run::read_watched(ctx)
         .map(|(watched, _)| watched.addressed)
         .map_err(|problem| problem.summary)?;
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
-    let (at, mut revoking) = (ctx.stamp(), false);
-    let mut held = Vec::new();
+    let (at, mut rereading) = (ctx.stamp(), false);
+    let (mut held, mut revoked) = (Vec::new(), Vec::new());
     for claimable in claimables(&fillers)
         .filter(|one| services.contains(&one.part.id) || services.contains(&one.speaker.id))
     {
         let adapter = asked(ctx, claimable.speaker).await;
         let owner = OptionFuture::from(adapter.as_ref().map(|one| super::held(one))).await;
-        revoking |= revoked(&mut baseline, (&claimable.part.id, at), owner.as_ref());
+        let id = claimable.part.id.as_str();
+        let was = recorded_ours(&baseline, id);
+        let installed_at = claimable.speaker.installed_at;
+        rereading |= reread(&mut baseline, (id, installed_at, at), owner.as_ref());
+        if was && !recorded_ours(&baseline, id) {
+            revoked.push(claimable.part.id.clone());
+        }
         if matches!(owner, Some(Ok(Owner::Ours | Owner::Theirs))) {
             held.extend([claimable.part.id.clone(), claimable.speaker.id.clone()]);
         }
     }
-    if revoking && !lost && !ctx.dry_run {
+    if rereading && !lost && !ctx.dry_run {
         crate::seed::run::save_baseline(ctx, &baseline);
     }
-    Ok(held)
+    Ok((held, revoked))
 }
 
 /// Each part claimed over `owner.claim` in front of one of `started`, or that is one of
@@ -113,7 +124,9 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
 /// `unready` says why they did not come up, each is skipped for that reason but one the
 /// baseline records as lemonfiber's whose adapter, asked once, says for certain who holds
 /// it, which is claimed as any other. Each the baseline records as lemonfiber's whose
-/// adapter does not say for certain who holds it is said unconfirmed.
+/// adapter does not say for certain who holds it is said unconfirmed. Each of `revoked`,
+/// found not lemonfiber's earlier in the start, is taken as not lemonfiber's whatever the
+/// baseline kept of that.
 ///
 /// # Errors
 ///
@@ -122,7 +135,7 @@ pub(crate) async fn held_among(ctx: &Ctx, services: &[String]) -> Result<Vec<Str
 pub(crate) async fn claimed_at_start(
     ctx: &Ctx,
     started: &[String],
-    unready: Option<&str>,
+    (unready, revoked): (Option<&str>, &[String]),
 ) -> Result<Vec<Asked>, String> {
     let (watched, _) = crate::seed::run::read_watched(ctx).map_err(|problem| problem.summary)?;
     let (installed, fillers) = (watched.installed, watched.addressed);
@@ -134,7 +147,11 @@ pub(crate) async fn claimed_at_start(
     if ctx.dry_run {
         let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
         for claimable in found {
-            let state = if ours(&baseline, &claimable.part.id) {
+            let state = if ours(
+                &baseline,
+                &claimable.part.id,
+                claimable.speaker.installed_at,
+            ) {
                 State::AlreadyWired
             } else {
                 State::WouldWire {
@@ -152,19 +169,33 @@ pub(crate) async fn claimed_at_start(
     }
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let at = ctx.stamp();
+    for id in revoked {
+        if recorded_ours(&baseline, id) {
+            record_not_ours(&mut baseline, id, at);
+        }
+    }
     for claimable in found {
-        let recorded = ours(&baseline, &claimable.part.id);
+        let recorded = ours(
+            &baseline,
+            &claimable.part.id,
+            claimable.speaker.installed_at,
+        );
         let speaker = if unready.is_none() || recorded {
             asked(ctx, claimable.speaker).await
         } else {
             None
         };
         let read = match (unready, speaker.as_ref()) {
-            (Some(_), Some(speaker)) => Some(speaker.owner().await),
+            (Some(_), Some(speaker)) => Some(super::held(speaker).await),
             _ => None,
         };
-        revoked(&mut baseline, (&claimable.part.id, at), read.as_ref());
-        let recorded = ours(&baseline, &claimable.part.id);
+        let installed_at = claimable.speaker.installed_at;
+        reread(
+            &mut baseline,
+            (&claimable.part.id, installed_at, at),
+            read.as_ref(),
+        );
+        let recorded = ours(&baseline, &claimable.part.id, installed_at);
         let answered = matches!(read, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
         if let Some(why) = unready.filter(|_| !answered) {
             let state = State::Skipped {
@@ -188,22 +219,6 @@ pub(crate) async fn claimed_at_start(
         crate::seed::run::save_baseline(ctx, &baseline);
     }
     Ok(claimed)
-}
-
-/// Whether `baseline` was made to record the part `id` as not lemonfiber's at `at`, where
-/// it recorded it as lemonfiber's and `owner` says for certain anybody or somebody else
-/// holds it.
-fn revoked(
-    baseline: &mut crate::baseline::Baseline,
-    (id, at): (&str, crate::instant::Instant),
-    owner: Option<&Result<Owner, Failure>>,
-) -> bool {
-    let definite = matches!(owner, Some(Ok(Owner::Open | Owner::Theirs)));
-    if !definite || !ours(baseline, id) {
-        return false;
-    }
-    baseline.record(id, super::FIELD, super::NOT_OURS, at);
-    true
 }
 
 /// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it

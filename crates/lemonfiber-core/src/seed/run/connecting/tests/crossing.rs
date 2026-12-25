@@ -41,6 +41,7 @@ fn a_service(
         replaces: None,
         via: None,
         fenced: false,
+        installed_at: None,
     }
 }
 
