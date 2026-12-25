@@ -1,22 +1,31 @@
 //! What an update that holds carries of who holds a part: the record that lemonfiber
-//! holds it, moved to the new install where the part keeps where its data lives and the
-//! adapter that claims it.
+//! holds it, moved to the new install where the part keeps where its state lives, the
+//! siblings it is bound to and the adapter that claims it.
 
 use std::collections::BTreeMap;
 
 use lemonfiber_contract::capabilities::owner::claim;
-use lemonfiber_manifest::container::{Fields, Mount, Rehearsal, UserMode};
+use lemonfiber_manifest::container::{Fields, Mount, Rehearsal, UserMode, Value};
 
 use super::recording::{ours, record_ours, unstamped};
 use super::{Ctx, FIELD};
 use crate::plugin::{Installed, Placed, Proving, Verdict};
 
-/// Each service of `installed` that answers `owner.claim` at its major for the part `id`,
-/// with each field of the `upstream.json` lemonfiber writes for it.
-fn claimers<'a>(
-    installed: &'a Installed,
-    id: &str,
-) -> Vec<(&'a str, &'a BTreeMap<String, String>)> {
+/// What an adapter claiming a part keeps that reaches the part: what it is called, each
+/// field of the `upstream.json` lemonfiber writes for it, where the part's whole
+/// configuration directory lands in it, the rehearsal sibling it configures, and its
+/// further mounts.
+#[derive(PartialEq, Eq)]
+struct Claimer<'a> {
+    service: &'a str,
+    upstream: &'a BTreeMap<String, String>,
+    shares_config: Option<&'a str>,
+    rehearsal: Option<&'a Rehearsal>,
+    mount: &'a [Mount],
+}
+
+/// Each service of `installed` that answers `owner.claim` at its major for the part `id`.
+fn claimers<'a>(installed: &'a Installed, id: &str) -> Vec<Claimer<'a>> {
     installed
         .services
         .iter()
@@ -26,27 +35,41 @@ fn claimers<'a>(
                 .upstream_of(placed)
                 .is_some_and(|part| part.service == id)
         })
-        .map(|placed| (placed.service.as_str(), &placed.upstream))
+        .map(|placed| Claimer {
+            service: placed.service.as_str(),
+            upstream: &placed.upstream,
+            shares_config: placed.fields.shares_config.as_deref(),
+            rehearsal: placed.fields.rehearsal.as_ref(),
+            mount: placed.fields.mount.as_slice(),
+        })
         .collect()
 }
 
-/// Every field of a part that says where its state lives, whether it is kept, and what
-/// may read or write it.
+/// Where a service's state lives and what reads it: compared on a part and on each
+/// sibling it is bound to.
 #[derive(PartialEq, Eq)]
-struct Kept<'a> {
+struct Held<'a> {
+    /// Its image's registry path, with no tag or digest.
+    image: &'a str,
     /// Where its configuration directory is mounted, and whether read-only.
     config: (&'a str, bool),
     /// Whether the library is mounted, and whether read-only.
     data: (bool, bool),
     /// Its further mounts.
     mount: &'a [Mount],
-    /// Where the configuration directory of the service it fronts lands in it.
-    shares_config: Option<&'a str>,
-    /// The sibling it configures as a rehearsal instance, and where that one's
-    /// configuration directory lands in it.
-    rehearsal: Option<&'a Rehearsal>,
     /// Its scratch paths in memory.
     tmpfs: &'a [String],
+    /// Its environment as its manifest declares it.
+    env: &'a BTreeMap<String, Value>,
+}
+
+/// What a part runs as and in place of, compared on the part only.
+#[derive(PartialEq, Eq)]
+struct Own<'a> {
+    /// The arguments handed to its image's entrypoint.
+    args: &'a [String],
+    /// The digest of its starting files.
+    starting: Option<&'a str>,
     /// Who it runs as.
     user_mode: Option<&'a UserMode>,
     /// The service of its plugin it fronts.
@@ -55,25 +78,30 @@ struct Kept<'a> {
     replaces: Option<&'a str>,
 }
 
-/// What the part `id` of `installed` keeps, where it brings one.
+/// Every field of one service, each compared or named as not.
+struct Read<'a> {
+    held: Held<'a>,
+    own: Own<'a>,
+    /// The siblings it shares its plugin's network with and the one it runs beside.
+    bound: Vec<&'a str>,
+}
+
+/// What `placed` keeps.
 ///
-/// Compared: the configuration directory and whether it is read-only, the library and
-/// whether it is read-only, each further mount, a shared configuration directory, a
-/// rehearsal sibling's, each scratch path, who it runs as, what it fronts and what it
-/// moves in place of. Not compared, so an update of any of them carries the record: its
-/// image, digest, tag and base, how it is reached, published and listens, what it
-/// provides, speaks, asks and is named, its environment, arguments, health check,
-/// posture, memory, network, egress, certificate, host name, schedule, metrics, the
-/// siblings it joins or runs beside, the paths it rebuilds, its privileged shape, and its
-/// starting files.
-fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
-    let placed = installed
-        .services
-        .iter()
-        .find(|placed| placed.service == id)?;
+/// Compared: its image's registry path, its configuration directory and the library and
+/// whether each is read-only, each further mount, each scratch path, its environment, its
+/// arguments, its starting files, who it runs as, what it fronts and what it moves in
+/// place of; and the siblings it joins or runs beside, each by [`Held`]. Not compared, so
+/// an update of any of them carries the record: its image's digest, tag and base, how it
+/// is reached, published and listens, what it provides, speaks, asks and is named, the
+/// `upstream.json` it is written (compared on its claimers), its health check, posture,
+/// memory, network, egress, certificate, host name, schedule, metrics, the paths it
+/// rebuilds and its privileged shape. A shared configuration directory and a rehearsal
+/// sibling are an adapter's, and are compared on the part's claimers.
+fn read(placed: &Placed) -> Read<'_> {
     let Placed {
         service: _,
-        image: _,
+        image,
         digest: _,
         tag: _,
         built_on: _,
@@ -100,20 +128,20 @@ fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
         fields,
         reaches: _,
         asks_for: _,
-        starting: _,
+        starting,
     } = placed;
     let Fields {
         publish: _,
         data_ro,
         config_ro,
         mount,
-        shares_config,
-        rehearsal,
-        joins: _,
-        with: _,
+        shares_config: _,
+        rehearsal: _,
+        joins,
+        with,
         rebuilt: _,
         tmpfs,
-        env: _,
+        env,
         user_mode,
         posture: _,
         mem_limit_mib: _,
@@ -121,26 +149,66 @@ fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
         egress: _,
         certificate: _,
         container_hostname: _,
-        args: _,
+        args,
         checked: _,
         schedule: _,
         metrics: _,
     } = fields;
-    Some(Kept {
-        config: (config_path.as_str(), *config_ro),
-        data: (*takes_data, *data_ro),
-        mount: mount.as_slice(),
-        shares_config: shares_config.as_deref(),
-        rehearsal: rehearsal.as_ref(),
-        tmpfs: tmpfs.as_slice(),
-        user_mode: user_mode.as_ref(),
-        fronts: fronts.as_deref(),
-        replaces: replaces.as_deref(),
-    })
+    Read {
+        held: Held {
+            image: image.as_str(),
+            config: (config_path.as_str(), *config_ro),
+            data: (*takes_data, *data_ro),
+            mount: mount.as_slice(),
+            tmpfs: tmpfs.as_slice(),
+            env,
+        },
+        own: Own {
+            args: args.as_slice(),
+            starting: starting.as_deref(),
+            user_mode: user_mode.as_ref(),
+            fronts: fronts.as_deref(),
+            replaces: replaces.as_deref(),
+        },
+        bound: joins
+            .iter()
+            .map(String::as_str)
+            .chain(with.as_deref())
+            .collect(),
+    }
 }
 
-/// Whether the part `id` keeps what [`kept`] compares, and the adapters that claim it and
-/// what they point at, from `was` to `would`.
+/// What a part keeps, and each sibling it is bound to by name with what that one keeps.
+#[derive(PartialEq, Eq)]
+struct Kept<'a> {
+    held: Held<'a>,
+    own: Own<'a>,
+    bound: Vec<(&'a str, Held<'a>)>,
+}
+
+/// The service `id` of `installed`.
+fn placed<'a>(installed: &'a Installed, id: &str) -> Option<&'a Placed> {
+    installed
+        .services
+        .iter()
+        .find(|placed| placed.service == id)
+}
+
+/// What the part `id` of `installed` keeps, where it brings the part and each sibling the
+/// part is bound to.
+fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
+    let Read { held, own, bound } = read(placed(installed, id)?);
+    let mut bound = bound
+        .into_iter()
+        .map(|sibling| Some((sibling, read(placed(installed, sibling)?).held)))
+        .collect::<Option<Vec<_>>>()?;
+    bound.sort_unstable_by(|one, other| one.0.cmp(other.0));
+    bound.dedup_by(|one, other| one.0 == other.0);
+    Some(Kept { held, own, bound })
+}
+
+/// Whether the part `id` keeps what [`kept`] compares, and the adapters that claim it what
+/// [`Claimer`] holds, from `was` to `would`.
 pub(super) fn unchanged(was: &Installed, would: &Installed, id: &str) -> bool {
     kept(was, id).is_some_and(|before| kept(would, id) == Some(before))
         && claimers(was, id) == claimers(would, id)
