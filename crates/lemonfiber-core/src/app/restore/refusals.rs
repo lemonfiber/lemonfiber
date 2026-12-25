@@ -13,8 +13,8 @@
 use crate::archive::Fault;
 use crate::backup::Relocation;
 use crate::error::codes::restore::{
-    CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS, NOT_REPOINTED, NOT_RESTORED,
-    NOWHERE_KEPT, TOO_NEW, UNSAFE,
+    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS,
+    NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
 
@@ -60,6 +60,22 @@ pub(crate) fn not_repointed(cause: &Problem) -> Problem {
         "The archive was unpacked, and the data root it recorded could not be changed to this \
          machine's — so the restored settings point at a library that is not here.",
         Remedy::new("Set the data root by hand, then run a seed"),
+    )
+    .in_state(State::Guided)
+    .caused_by(cause.clone())
+}
+
+/// The refusal for a restore whose record of who holds the services it puts back could not
+/// be updated.
+pub(crate) fn unforgotten(cause: &Problem) -> Problem {
+    Problem::new(
+        CLAIM_UNFORGOTTEN,
+        "The backup was not restored: lemonfiber could not update its record of who holds the \
+         services it puts back",
+        "The restored state may be from before lemonfiber claimed a service, and a record that \
+         outlived it would keep that service running on a claim it never made. Nothing was \
+         touched.",
+        Remedy::new("Check lemonfiber's configuration directory is writable, then restore again"),
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())

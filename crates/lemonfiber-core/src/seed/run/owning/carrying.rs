@@ -197,12 +197,15 @@ fn placed<'a>(installed: &'a Installed, id: &str) -> Option<&'a Placed> {
         .find(|placed| placed.service == id)
 }
 
-/// What the part `id` of `installed` keeps, where it brings the part and each sibling the
-/// part is bound to, directly or through another.
-fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
-    let Read { held, own, bound } = read(placed(installed, id)?);
+/// Each sibling the service `id` of `installed` is bound to through `first`, directly or
+/// through another, with what it holds; none where one of them is missing.
+fn reached<'a>(
+    installed: &'a Installed,
+    id: &str,
+    first: Vec<&'a str>,
+) -> Option<BTreeMap<&'a str, Held<'a>>> {
     let mut reached: BTreeMap<&str, Held<'_>> = BTreeMap::new();
-    let mut owed = bound;
+    let mut owed = first;
     while let Some(sibling) = owed.pop() {
         if sibling == id || reached.contains_key(sibling) {
             continue;
@@ -211,11 +214,34 @@ fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
         reached.insert(sibling, held);
         owed.extend(bound);
     }
+    Some(reached)
+}
+
+/// What the part `id` of `installed` keeps, where it brings the part and each sibling the
+/// part is bound to, directly or through another.
+fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
+    let Read { held, own, bound } = read(placed(installed, id)?);
+    let bound = reached(installed, id, bound)?;
     Some(Kept {
         held,
         own,
-        bound: reached.into_iter().collect(),
+        bound: bound.into_iter().collect(),
     })
+}
+
+/// Each service of `installed` whose state the service `restored` keeps: that service,
+/// and each bound to it, directly or through another.
+pub(crate) fn resting_on<'a>(installed: &'a Installed, restored: &str) -> Vec<&'a str> {
+    installed
+        .services
+        .iter()
+        .filter(|placed| {
+            placed.service == restored
+                || reached(installed, &placed.service, read(placed).bound)
+                    .is_some_and(|siblings| siblings.contains_key(restored))
+        })
+        .map(|placed| placed.service.as_str())
+        .collect()
 }
 
 /// Whether the part `id` keeps what [`kept`] compares, and the adapters that claim it what

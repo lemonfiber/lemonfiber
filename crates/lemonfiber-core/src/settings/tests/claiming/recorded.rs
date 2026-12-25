@@ -361,3 +361,37 @@ async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_state_a_restore_put_back_is_stopped_where_its_adapter_errs() {
+    let http = said(vec![holding("ours")], vec![Answer::Silent]);
+    let machine = machine("restored-silent", http.clone(), true);
+    let vault = Arc::new(crate::app::fixtures::FakeArchive::of_service("answering"));
+    let mut restoring = crate::app::fixtures::keeping(machine.ctx.clone(), &vault);
+    restoring.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &["answering"],
+        crate::ports::docker::Lifecycle::Exited,
+        crate::ports::docker::Health::None,
+    ));
+    restoring.settings.data_root = Some(std::path::PathBuf::from("/srv/media"));
+
+    let restored = crate::app::restore::run(
+        &restoring,
+        &crate::app::restore::Kept::Named("lemonfiber-answering.tar.gz".to_owned()),
+        false,
+        &crate::app::restore::Consent::Standing,
+    )
+    .await;
+    let first = brought_up(&machine).await;
+
+    assert!(restored.is_ok_and(|said| said.done.is_some()));
+    assert_eq!(vault.extractions().len(), 1);
+    assert_eq!(recorded_as(&machine), None);
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert!(first.unchecked.is_empty(), "{first:?}");
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}

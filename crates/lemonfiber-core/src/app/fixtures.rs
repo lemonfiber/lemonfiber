@@ -76,6 +76,18 @@ impl FakeArchive {
         }
     }
 
+    /// The same archive, holding a manifest of the one service `name`'s configuration.
+    pub(crate) fn of_service(name: &str) -> Self {
+        let scope = Scope::Service {
+            name: name.to_owned(),
+        };
+        let plan = backup::plan(&paths(), &scope, &[]);
+        Self {
+            manifest: Ok(Manifest::describe(&plan, CURRENT, STAMPED, "/srv/media")),
+            ..Self::roomy()
+        }
+    }
+
     /// The same archive, keeping the backups named, each with the instant it was taken.
     pub(crate) fn keeping_backups(kept: &[(&str, Instant)]) -> Self {
         Self {

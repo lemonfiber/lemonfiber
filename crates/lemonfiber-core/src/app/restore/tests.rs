@@ -725,3 +725,5 @@ async fn a_restore_whose_journal_cannot_be_written_still_revokes_every_device_ke
     assert!(!pixel_stands(&device_keys));
     assert!(told_of_the_restore(&ctx));
 }
+
+mod claimed;

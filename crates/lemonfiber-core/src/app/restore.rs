@@ -35,7 +35,7 @@ pub use consent::Consent;
 
 use refusals::{
     corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, not_restored,
-    nowhere, too_new, unsafe_paths,
+    nowhere, too_new, unforgotten, unsafe_paths,
 };
 
 /// What a restore would do, shown before anything is overwritten.
@@ -169,6 +169,9 @@ pub async fn run(
     consent.held(&would)?;
 
     quiesced::required(ctx, STILL_RUNNING, "restore").await?;
+    if let Scope::Service { name } = &would.manifest.scope {
+        unclaimed(ctx, name)?;
+    }
     let landed = landed(archives, &path, &current_root, repoint, &Starting::of(ctx)).await;
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed?;
@@ -212,6 +215,15 @@ async fn landed(
         .map_err(|failure| Box::new(not_repointed(&failure.problem())))?;
     }
     Ok(report)
+}
+
+/// Forget who holds each part whose state the restore of the service `name` puts back, or
+/// the refusal saying it could not be and nothing was touched.
+fn unclaimed(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
+    let register = super::plugins::read(ctx).ok();
+    let installed = register.as_ref().map(crate::plugin::Register::installed);
+    crate::seed::run::owning::unrestored(ctx, installed, name)
+        .map_err(|failure| Box::new(unforgotten(&failure.problem())))
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
