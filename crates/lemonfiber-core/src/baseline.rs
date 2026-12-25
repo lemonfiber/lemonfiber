@@ -151,6 +151,16 @@ impl Baseline {
             .collect()
     }
 
+    /// Every service with the field `field` recorded.
+    #[must_use]
+    pub fn recording(&self, field: &str) -> Vec<String> {
+        self.services
+            .iter()
+            .filter(|(_, fields)| fields.contains_key(field))
+            .map(|(service, _)| service.clone())
+            .collect()
+    }
+
     /// Drop the record of one field, where the thing it recorded is done with.
     pub fn forget(&mut self, service: &str, field: &str) {
         if let Some(fields) = self.services.get_mut(service) {

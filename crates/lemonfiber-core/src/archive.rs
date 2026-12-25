@@ -49,6 +49,17 @@ impl Space {
 pub struct Fault {
     /// The platform's own description of what went wrong.
     pub message: String,
+    /// The entry of an archive refused as unsafe to write, where that is what was
+    /// refused: one that lies outside where it may be written, or is a link.
+    pub refused: Option<String>,
+    /// Whether an unpacking had moved anything over what it restores when this was
+    /// raised.
+    pub committed: bool,
+    /// Whether this was raised writing on this machine, rather than reading the archive.
+    pub writing: bool,
+    /// What a restore that stopped part-way left where an unpacking would commit, where
+    /// that is what was refused.
+    pub left: Option<String>,
 }
 
 impl Fault {
@@ -57,6 +68,55 @@ impl Fault {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            refused: None,
+            committed: false,
+            writing: false,
+            left: None,
+        }
+    }
+
+    /// The refusal to commit over `path`, which a restore that stopped part-way left.
+    #[must_use]
+    pub fn left(path: &std::path::Path, message: impl Into<String>) -> Self {
+        Self {
+            left: Some(path.display().to_string()),
+            ..Self::new(message)
+        }
+    }
+
+    /// The same fault, raised writing on this machine rather than reading the archive.
+    #[must_use]
+    pub fn while_writing(self) -> Self {
+        Self {
+            writing: true,
+            ..self
+        }
+    }
+
+    /// The same fault, raised once an unpacking had moved something over what it
+    /// restores.
+    #[must_use]
+    pub fn once_committed(self) -> Self {
+        Self {
+            committed: true,
+            ..self
+        }
+    }
+
+    /// The refusal of the archive entry `entry` as unsafe to write, named with `/` between
+    /// its components whatever the platform.
+    #[must_use]
+    pub fn refused(entry: &std::path::Path, message: impl Into<String>) -> Self {
+        let named: Vec<_> = entry
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy())
+            .collect();
+        Self {
+            message: message.into(),
+            refused: Some(named.join("/")),
+            committed: false,
+            writing: false,
+            left: None,
         }
     }
 }
@@ -167,10 +227,11 @@ pub trait Reader: Send + Sync {
     /// target is refused rather than followed — the archive-traversal footgun a
     /// self-describing manifest cannot close.
     ///
-    /// An entry whose leading area is not in `targets` is not written to a guessed
-    /// place; a build that meets an area it does not know reports it rather than
-    /// silently dropping it, so a partial restore is never mistaken for a complete
-    /// one.
+    /// An entry that lies under none of the paths `targets` names is not written to a
+    /// guessed place: each names the path inside the archive an entry must lie under,
+    /// and a restore of one service names that service's alone. One outside them is
+    /// refused rather than silently dropped, so a partial restore is never mistaken
+    /// for a complete one.
     ///
     /// Atomic against failure, as [`Archive::write`] is: it stages the contents and
     /// swaps them into place, so a fault part-way leaves the prior configuration
@@ -192,7 +253,30 @@ pub trait Reader: Send + Sync {
         targets: &[(String, PathBuf)],
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault>;
+
+    /// Unpack the archive at `src` as [`Reader::extract`] does, running `ready` once every
+    /// entry has been read and found safe and before anything is overwritten.
+    ///
+    /// A reader that stages nothing runs `ready` before it unpacks.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Reader::extract`] would, and `ready`'s own fault, with nothing
+    /// overwritten.
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        meter: Arc<dyn Meter>,
+        ready: Ready,
+    ) -> Result<(), Fault> {
+        ready()?;
+        self.extract(src, targets, meter).await
+    }
 }
+
+/// What runs once an archive is staged and before anything it holds is committed.
+pub type Ready = Box<dyn FnOnce() -> Result<(), Fault> + Send>;
 
 /// Both halves of one adapter: what writes archives and what reads them back.
 ///

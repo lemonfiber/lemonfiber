@@ -54,21 +54,14 @@ pub(super) fn stage(
             continue;
         }
         if !contained(&path) {
-            return Err(Fault::new(format!(
-                "the archive entry {} would be written outside its area",
-                path.display()
-            )));
-        }
-        match entry.header().entry_type() {
-            tar::EntryType::Regular | tar::EntryType::Directory => {}
-            other => {
-                return Err(Fault::new(format!(
-                    "the archive entry {} is a {other:?}, not a file or directory",
+            return Err(Fault::refused(
+                &path,
+                format!(
+                    "the archive entry {} would be written outside its area",
                     path.display()
-                )))
-            }
+                ),
+            ));
         }
-
         // Drop any leading `./` the archive used, so an entry named `./config/.env`
         // is placed under `config` rather than silently skipped for not beginning
         // with a plain name — the completeness hazard of a partial restore that
@@ -78,29 +71,47 @@ pub(super) fn stage(
             .filter(|component| !matches!(component, Component::CurDir))
             .collect();
         let mut components = normalized.components();
-        let Some(Component::Normal(area)) = components.next() else {
+        let Some(Component::Normal(_)) = components.next() else {
             // Nothing but `.`: the archive's own root marker, not a member.
             continue;
         };
-        let area = area.to_string_lossy().into_owned();
-        let Some((_, _, staging)) = plan.iter().find(|(name, _, _)| *name == area) else {
-            return Err(Fault::new(format!(
-                "the archive holds an area this build does not know: {area}"
-            )));
+        let Some((_, _, staging)) = plan
+            .iter()
+            .find(|(within, _, _)| normalized.starts_with(within))
+        else {
+            return Err(Fault::refused(
+                &normalized,
+                format!(
+                    "the archive entry {} lies outside every area this restore writes",
+                    normalized.display()
+                ),
+            ));
         };
+        match entry.header().entry_type() {
+            tar::EntryType::Regular | tar::EntryType::Directory => {}
+            other => {
+                return Err(Fault::refused(
+                    &normalized,
+                    format!(
+                        "the archive entry {} is a {other:?}, not a file or directory",
+                        normalized.display()
+                    ),
+                ))
+            }
+        }
 
         meter.writing(&normalized.to_string_lossy());
         let rest: PathBuf = components.collect();
         let out = staging.join(&rest);
         if entry.header().entry_type() == tar::EntryType::Directory {
-            fs::create_dir_all(&out).map_err(fault)?;
+            fs::create_dir_all(&out).map_err(unwritten(&out))?;
         } else {
             // Statement-level rather than `if let`: a joined path always has a
             // parent, so the absent arm would be a line no test could reach.
             out.parent()
                 .map_or(Ok(()), fs::create_dir_all)
-                .map_err(fault)?;
-            entry.unpack(&out).map_err(fault)?;
+                .map_err(unwritten(&out))?;
+            entry.unpack(&out).map_err(unpacking)?;
         }
     }
     std::io::copy(&mut archive.into_inner(), &mut std::io::sink()).map_err(fault)?;
@@ -140,6 +151,60 @@ pub(super) fn write_staging(dest: &Path) -> PathBuf {
 /// Turn any error carrying a message into an archive [`Fault`].
 pub(super) fn fault(error: impl std::fmt::Display) -> Fault {
     Fault::new(error.to_string())
+}
+
+/// What turns an error writing `path` on this machine into a [`Fault`] naming it.
+pub(super) fn unwritten(path: &Path) -> impl Fn(std::io::Error) -> Fault + '_ {
+    move |error| Fault::new(format!("{}: {error}", path.display())).while_writing()
+}
+
+/// A fault unpacking one entry: raised reading the archive where its kind is one a
+/// stream that cannot be read gives, and raised writing on this machine otherwise.
+fn unpacking(error: std::io::Error) -> Fault {
+    use std::io::ErrorKind::{InvalidData, InvalidInput, Other, UnexpectedEof};
+    let read = matches!(
+        error.kind(),
+        InvalidData | InvalidInput | Other | UnexpectedEof
+    );
+    if read {
+        fault(error)
+    } else {
+        fault(error).while_writing()
+    }
+}
+
+/// Where a commit moves the child of a target at `landed` while it puts the new one in
+/// its place.
+pub(super) fn aside_of(landed: &Path) -> PathBuf {
+    let name = landed
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    landed.with_file_name(format!("{name}.replaced"))
+}
+
+/// Refuse to commit `plan` where a child it would replace has an aside a stopped restore
+/// left, which may be the only copy of what that child held.
+pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
+    for (_, target, staging) in plan {
+        let Ok(children) = fs::read_dir(staging) else {
+            continue;
+        };
+        for child in children.flatten() {
+            let aside = aside_of(&target.join(child.file_name()));
+            if aside.symlink_metadata().is_ok() {
+                return Err(Fault::left(
+                    &aside,
+                    format!(
+                        "{} was left by a restore that stopped part-way, and may be the only \
+                         copy of what it held",
+                        aside.display()
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The total size of a file, or of everything beneath a directory, apart from what

@@ -7,13 +7,14 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::{inspect, restore, run, Consent, Kept, STILL_RUNNING};
 use crate::admission::Credential;
-use crate::app::fixtures::{archiving, keeping, scratch, unkept, FakeArchive, CURRENT};
+use crate::app::fixtures::{archiving, keeping, scratch, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Fault};
 use crate::backup::{Member, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::config::Settings;
 use crate::device_keys::{Backing, Kept as DeviceKeys, Record as DeviceKey};
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::CORRUPT;
 use crate::error::codes::restore::INCOMPATIBLE;
 use crate::error::codes::restore::MOVED_ON;
@@ -41,7 +42,7 @@ async fn restoring(reader: &Arc<FakeArchive>) -> Result<super::Report, Box<super
         SCHEMA,
         Path::new("/srv/media"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await
 }
@@ -177,7 +178,7 @@ async fn a_much_older_archive_is_previewed_as_a_downgrade_and_still_restores() {
         SCHEMA,
         Path::new("/srv/media"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await;
     assert!(report.is_ok(), "a warned downgrade still restores");
@@ -203,7 +204,7 @@ async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accep
         SCHEMA,
         Path::new("/mnt/library"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await
     .err()
@@ -222,7 +223,7 @@ async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accep
         SCHEMA,
         Path::new("/mnt/library"),
         true,
-        &unkept(),
+        &stopped(),
     )
     .await
     .map_err(|problem| *problem);
@@ -235,13 +236,75 @@ async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accep
 }
 
 #[tokio::test]
-async fn a_restore_whose_extraction_fails_is_reported() {
+async fn a_restore_whose_extraction_fails_says_whether_it_had_moved_anything() {
+    for (fault, code) in [
+        (
+            Fault::new("read-only filesystem").once_committed(),
+            NOT_RESTORED,
+        ),
+        (Fault::new("unexpected end of file"), CORRUPT),
+    ] {
+        let reader = Arc::new(FakeArchive {
+            extract: Err(fault),
+            ..FakeArchive::holding(CURRENT, SCHEMA)
+        });
+        let refusal = restoring(&reader).await.err().map(|problem| problem.code);
+        assert_eq!(refusal, Some(code));
+    }
+}
+
+#[tokio::test]
+async fn the_fake_reader_unpacks_alike_asked_with_or_without_what_runs_first() {
+    use crate::archive::Reader as _;
+    let reader = FakeArchive::holding(CURRENT, SCHEMA);
+    let targets = [("services".to_owned(), PathBuf::from("/srv/config"))];
+    let meter = crate::app::fixtures::unkept().begin(
+        crate::copying::What::Restore,
+        Scope::WholeStack,
+        0,
+        Vec::new(),
+    );
+
+    let unpacked = reader
+        .extract(
+            &archive(),
+            &targets,
+            meter as Arc<dyn crate::copying::Meter>,
+        )
+        .await;
+
+    assert_eq!(unpacked, Ok(()));
+    assert_eq!(reader.extractions(), vec![archive()]);
+    assert_eq!(reader.aims(), [["services"]]);
+}
+
+#[tokio::test]
+async fn a_restore_refused_over_what_a_stopped_restore_left_says_to_move_it() {
+    let left = Path::new("/srv/config/sonarr.replaced");
     let reader = Arc::new(FakeArchive {
-        extract: Err(Fault::new("read-only filesystem")),
+        extract: Err(Fault::left(left, "left by a restore that stopped part-way")),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
-    let refusal = restoring(&reader).await.err().map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_RESTORED));
+
+    let Err(refusal) = restoring(&reader).await else {
+        unreachable!("a restore over what a stopped one left is refused")
+    };
+
+    assert_eq!(refusal.code, CONFIG_NOT_WRITTEN);
+    assert!(refusal.summary.contains("stopped earlier"));
+    assert_eq!(
+        refusal.detail.as_deref(),
+        Some("/srv/config/sonarr.replaced")
+    );
+    let remedied: Vec<&str> = refusal
+        .remedies
+        .iter()
+        .map(|one| one.action.as_str())
+        .collect();
+    assert!(
+        remedied.iter().any(|one| one.contains("somewhere safe")),
+        "{remedied:?}"
+    );
 }
 
 /// The name a whole-stack archive is kept under.
@@ -672,7 +735,7 @@ async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
 #[tokio::test]
 async fn a_restore_whose_unpacking_fails_part_way_still_revokes_every_device_key() {
     let vault = Arc::new(FakeArchive {
-        extract: Err(Fault::new("disk full")),
+        extract: Err(Fault::new("disk full").once_committed()),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
     let (ctx, device_keys) =
@@ -725,3 +788,5 @@ async fn a_restore_whose_journal_cannot_be_written_still_revokes_every_device_ke
     assert!(!pixel_stands(&device_keys));
     assert!(told_of_the_restore(&ctx));
 }
+
+mod claimed;

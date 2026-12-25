@@ -162,7 +162,12 @@ async fn restoring_one_service_leaves_the_others_untouched() {
         "<Changed/>",
     );
 
-    let targets = backup::destinations(&paths);
+    let targets = backup::restored_areas(
+        &paths,
+        &Scope::Service {
+            name: "sonarr".to_owned(),
+        },
+    );
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
 
     assert_eq!(
@@ -739,8 +744,11 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
     let _ = fs::remove_dir_all(&root);
 }
 
+mod committed;
 /// A link planted in a directory a container writes to is not followed into the
 /// archive, and is not kept as a link either: what it points at stays out of a file the
 /// operator keeps and restores, and the files beside it are captured as ever.
 mod leaving;
 mod metered;
+mod refused;
+mod scoped;

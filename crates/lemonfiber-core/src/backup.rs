@@ -401,14 +401,29 @@ pub(crate) fn part(entry: &str, areas: &[(String, String)]) -> Option<String> {
 }
 
 /// The restore hands these to the archive reader, which unpacks each member under
-/// the directory its area names.
+/// the directory its area names and commits the areas in this order: lemonfiber's
+/// configuration last.
 #[must_use]
 pub fn destinations(paths: &Paths) -> Vec<(String, PathBuf)> {
     vec![
-        (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
         (area::SERVICES.to_owned(), paths.service_config()),
         (area::STACK.to_owned(), paths.stack()),
+        (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
     ]
+}
+
+/// Where a restore of `scope` may write: each path inside the archive an entry must lie
+/// under, with the directory its area unpacks into. A single service's restore writes
+/// that service's configuration alone, and an existing setup's nowhere.
+#[must_use]
+pub fn restored_areas(paths: &Paths, scope: &Scope) -> Vec<(String, PathBuf)> {
+    match scope {
+        Scope::WholeStack => destinations(paths),
+        Scope::Service { name } => {
+            vec![(format!("{}/{name}", area::SERVICES), paths.service_config())]
+        }
+        Scope::Existing { .. } => Vec::new(),
+    }
 }
 
 impl Plan {
@@ -468,9 +483,10 @@ impl Manifest {
     /// unpacked into — an empty list means every member lands where it should.
     ///
     /// A manifest is read back from an archive that may be corrupt or hostile, so
-    /// its own words are not trusted: a member path or a single-service name
-    /// carrying `..`, a root, or a nested segment would, once the restore executor
-    /// carries out the plan, write over something it was never meant to touch. The
+    /// its own words are not trusted: a member path carrying `..`, a root, or a nested
+    /// segment, or a single-service name that is not a service id as the manifest grammar
+    /// takes one, would, once the restore executor carries out the plan, write over
+    /// something it was never meant to touch. The
     /// refusal is decided here, before any file is opened, because whether a path
     /// escapes is a total property of the manifest that needs no disk to settle.
     #[must_use]
@@ -482,7 +498,7 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !single_segment(name) {
+            if !lemonfiber_manifest::container::is_label(name) {
                 escaping.push(name.clone());
             }
         }
@@ -499,16 +515,6 @@ fn contained(path: &str) -> bool {
         && path
             .components()
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
-}
-
-/// Whether a service name is a single ordinary path segment — no separators, no
-/// traversal — so joining it onto the service-config directory cannot leave it.
-fn single_segment(name: &str) -> bool {
-    let mut components = Path::new(name).components();
-    matches!(
-        (components.next(), components.next()),
-        (Some(Component::Normal(_)), None)
-    )
 }
 
 mod compatibility;

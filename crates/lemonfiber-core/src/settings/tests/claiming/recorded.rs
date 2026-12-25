@@ -297,41 +297,6 @@ async fn a_part_seen_open_before_the_wait_is_never_left_running_on_its_record() 
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
-/// The directory the baseline of a machine is kept in, made unwritable while this is held
-/// and writable again when it is dropped, whichever way the test ends.
-#[cfg(unix)]
-struct Unwritable(Option<std::path::PathBuf>);
-
-#[cfg(unix)]
-impl Unwritable {
-    /// The directory the baseline of `machine` is kept in, made unwritable.
-    fn made(machine: &Machine) -> Self {
-        let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::BASELINE);
-        let directory = kept
-            .as_deref()
-            .and_then(std::path::Path::parent)
-            .map(std::path::Path::to_path_buf);
-        let unwritable = Self(directory);
-        unwritable.set(0o555);
-        unwritable
-    }
-
-    /// Give the directory `mode`.
-    fn set(&self, mode: u32) {
-        use std::os::unix::fs::PermissionsExt;
-        if let Some(directory) = &self.0 {
-            let _ = std::fs::set_permissions(directory, std::fs::Permissions::from_mode(mode));
-        }
-    }
-}
-
-#[cfg(unix)]
-impl Drop for Unwritable {
-    fn drop(&mut self) {
-        self.set(0o755);
-    }
-}
-
 #[cfg(unix)]
 #[tokio::test(start_paused = true)]
 async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_be_written() {
@@ -343,7 +308,7 @@ async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_
             .refusing(&[lemonfiber_fixtures::support::Question::List]),
     );
     let before = Containers::read(&unlisted).await;
-    let unwritable = Unwritable::made(&machine);
+    let unwritable = crate::test_support::Unwritable::beside(&machine.ctx);
 
     let first = started(&machine.ctx, &before, &[]).await;
 
@@ -353,6 +318,40 @@ async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_
         Some("ours"),
         "the record could not be written"
     );
+    assert!(
+        first.unclaimed.iter().any(|one| one.service == "answering"),
+        "{first:?}"
+    );
+    assert!(first.unchecked.is_empty(), "{first:?}");
+    let seen = machine.runner.seen();
+    assert!(stopped_the_part(&seen), "{seen:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_whose_state_a_restore_put_back_is_stopped_where_its_adapter_errs() {
+    let http = said(vec![holding("ours")], vec![Answer::Silent]);
+    let machine = machine("restored-silent", http.clone(), true);
+    let vault = Arc::new(crate::app::fixtures::FakeArchive::of_service("answering"));
+    let mut restoring = crate::app::fixtures::keeping(machine.ctx.clone(), &vault);
+    restoring.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &["answering"],
+        crate::ports::docker::Lifecycle::Exited,
+        crate::ports::docker::Health::None,
+    ));
+    restoring.settings.data_root = Some(std::path::PathBuf::from("/srv/media"));
+
+    let restored = crate::app::restore::run(
+        &restoring,
+        &crate::app::restore::Kept::Named("lemonfiber-answering.tar.gz".to_owned()),
+        false,
+        &crate::app::restore::Consent::Standing,
+    )
+    .await;
+    let first = brought_up(&machine).await;
+
+    assert!(restored.is_ok_and(|said| said.done.is_some()));
+    assert_eq!(vault.extractions().len(), 1);
+    assert_eq!(recorded_as(&machine), None);
     assert!(
         first.unclaimed.iter().any(|one| one.service == "answering"),
         "{first:?}"

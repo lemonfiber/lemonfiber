@@ -128,4 +128,17 @@ codes! {
         remedy: "Unpack it yourself with tar -xzf, into the paths the message names.",
         household: fault,
     }
+    /// Raised when a restore could not forget who holds the parts whose state it puts back.
+    CLAIM_UNFORGOTTEN = "RESTORE-13" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The record that lemonfiber claimed the services this backup puts back could \
+            not be read or could not be updated, so nothing was touched. A record that outlived \
+            the state it describes would keep a service running on a claim its restored state \
+            never made.",
+        remedy: "Check baseline.json in lemonfiber's configuration directory can be read and \
+            written, then restore again.",
+        household: fault,
+    }
 }

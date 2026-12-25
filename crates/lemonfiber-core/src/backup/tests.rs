@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, relocation, Compatibility, Existing, Item, Manifest, Member, Pace, Plan, Retention,
-    Scope, SCHEMA,
+    area, plan, relocation, restored_areas, Compatibility, Existing, Item, Manifest, Member, Pace,
+    Plan, Retention, Scope, SCHEMA,
 };
 use crate::config::paths::Paths;
 use crate::instant::Instant;
@@ -172,15 +172,15 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
 }
 
 #[test]
-fn restore_writes_each_area_back_to_where_the_capture_read_it() {
+fn restore_writes_each_area_back_to_where_the_capture_read_it_and_the_configuration_last() {
     let paths = paths();
     let places: Vec<(String, PathBuf)> = super::destinations(&paths);
     assert_eq!(
         places,
         vec![
-            (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
             (area::SERVICES.to_owned(), paths.service_config()),
             (area::STACK.to_owned(), paths.stack()),
+            (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
         ]
     );
 }
@@ -402,6 +402,73 @@ fn a_single_service_name_that_is_more_than_one_segment_is_caught() {
     );
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert_eq!(manifest.escapes(), vec!["a/b".to_owned()]);
+}
+
+#[test]
+fn a_single_service_name_not_shaped_as_a_service_id_is_caught() {
+    let long = "s".repeat(64);
+    for name in [
+        "sonarr/",
+        "sonarr/.",
+        "./sonarr",
+        "..",
+        ".",
+        "",
+        "Sonarr",
+        "so\u{301}narr",
+        "sonarr_4k",
+        "-sonarr",
+        "sonarr-",
+        long.as_str(),
+    ] {
+        let plan = plan(
+            &paths(),
+            &Scope::Service {
+                name: name.to_owned(),
+            },
+            &[],
+        );
+        let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
+        assert!(manifest.escapes().contains(&name.to_owned()), "{name:?}");
+    }
+}
+
+#[test]
+fn a_single_service_name_shaped_as_the_manifest_takes_a_label_is_not_caught() {
+    let longest = "s".repeat(63);
+    for name in ["sonarr", "2fauth", "1password-connect", longest.as_str()] {
+        let plan = plan(
+            &paths(),
+            &Scope::Service {
+                name: name.to_owned(),
+            },
+            &[],
+        );
+        let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
+        assert!(manifest.escapes().is_empty(), "{name:?}");
+    }
+}
+
+#[test]
+fn a_restore_of_one_service_writes_that_service_alone_of_the_stack_every_area_and_of_a_setup_none()
+{
+    let one = Scope::Service {
+        name: "sonarr".to_owned(),
+    };
+    let areas = |scope: &Scope| -> Vec<String> {
+        restored_areas(&paths(), scope)
+            .into_iter()
+            .map(|(within, _)| within)
+            .collect()
+    };
+
+    assert_eq!(areas(&one), ["services/sonarr"]);
+    assert_eq!(areas(&Scope::WholeStack), ["services", "stack", "config"]);
+    let existing = Scope::Existing {
+        project: "media".to_owned(),
+        trees: Vec::new(),
+    };
+    assert!(areas(&existing).is_empty());
 }
 
 fn taken(name: &str, at: Instant) -> Existing {
