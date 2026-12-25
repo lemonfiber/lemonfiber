@@ -29,8 +29,10 @@ pub(crate) use refusing::{carried, refusal, refused};
 /// say or held it paused or restarting, its adapter does not answer that its part is held.
 /// Each part, with the adapter in front of it, is waited on within install's patience
 /// until it answers its health and the adapter says its upstream answers, and claimed as
-/// soon as it does, whatever else is still starting; one whose wait runs out is not asked
-/// and is stopped again at once. Each part that could not be claimed is stopped again with
+/// soon as it does, whatever else is still starting; one whose wait runs out is stopped
+/// again at once, but one the baseline records as lemonfiber's, whose adapter is asked
+/// once who holds it: claimed as any other where it answers for certain, and left running,
+/// said unchecked, where it does not. Each part that could not be claimed is stopped again with
 /// what started with it, and each proof owed what is left running is asked. A part that
 /// ran unclaimed, was stopped unclaimed, or is found open where it was claimed before, is
 /// claimed again by the next start of it.
@@ -67,9 +69,9 @@ async fn judged(
             let live =
                 |set: BTreeSet<String>| set.into_iter().filter(|one| now.live(one)).collect();
             let candidates = (live(firsts), live(claimable));
-            let (started, unasked) = reached(ctx, before, addressed, candidates).await;
+            let (started, unasked, revoked) = reached(ctx, before, addressed, candidates).await;
             let (mut first, mut halted) =
-                ready::claimed_as_ready(ctx, &manifest, &started, &now).await;
+                ready::claimed_as_ready(ctx, &manifest, (&started, &revoked), &now).await;
             halted.extend(first.stopped.iter().cloned());
             halted.extend(stop_again(ctx, &mut first, unasked).await);
             (first, halted)
@@ -80,8 +82,8 @@ async fn judged(
                 firsts.into_iter().collect(),
                 claimable.into_iter().collect(),
             );
-            let (started, unasked) = reached(ctx, before, addressed, candidates).await;
-            let mut first = ran(ctx, &started).await;
+            let (started, unasked, revoked) = reached(ctx, before, addressed, candidates).await;
+            let mut first = ran(ctx, (&started, &revoked)).await;
             let halted = stop_again(ctx, &mut first, unasked).await;
             (first, halted.into_iter().collect())
         }
@@ -116,7 +118,7 @@ async fn reached(
     before: &Containers,
     addressed: &[String],
     (firsts, claimable): (Vec<String>, Vec<String>),
-) -> (Vec<String>, Vec<Unclaimed>) {
+) -> (Vec<String>, Vec<Unclaimed>, Vec<String>) {
     let reaching = |one: &String| {
         !before.installed(one) && (addressed.contains(one) || before.unread() || !before.ran(one))
     };
@@ -133,15 +135,17 @@ async fn reached(
     sure.extend(brought);
     unsure.extend(there);
     match crate::seed::run::owning::held_among(ctx, &unsure).await {
-        Ok(held) => (
+        Ok((held, revoked)) => (
             sure.into_iter()
                 .chain(unsure.into_iter().filter(|one| !held.contains(one)))
                 .collect(),
             Vec::new(),
+            revoked,
         ),
         Err(why) => (
             sure,
             unknown(&unsure, &format!("who holds it could not be asked: {why}")),
+            Vec::new(),
         ),
     }
 }
@@ -157,7 +161,7 @@ pub(crate) async fn rehearsed(ctx: &Ctx, services: &[String]) -> FirstStart {
                 .into_iter()
                 .filter(|service| services.contains(service))
                 .collect();
-            ran(ctx, &started).await
+            ran(ctx, (&started, &[])).await
         }
         Err(why) => FirstStart {
             unasked: Some(why),
@@ -223,12 +227,12 @@ fn unknown(services: &[String], why: &str) -> Vec<Unclaimed> {
 /// The routine every first start of `started` runs once each answered its health: claim
 /// in front of them, stop again each part not claimed with what started with it, and ask
 /// the proofs owed what is left. A rehearsal names each claim and each proof and asks none.
-async fn ran(ctx: &Ctx, started: &[String]) -> FirstStart {
+async fn ran(ctx: &Ctx, (started, revoked): (&[String], &[String])) -> FirstStart {
     let mut first = FirstStart::default();
     if started.is_empty() {
         return first;
     }
-    let stopped = claimed(ctx, &mut first, started, None).await;
+    let stopped = claimed(ctx, &mut first, started, (None, revoked)).await;
     if ctx.dry_run {
         first.proved = crate::app::plugins::owing::owed(ctx, started);
         return first;
@@ -256,16 +260,17 @@ fn left(started: &[String], halted: &[String], first: &FirstStart) -> Vec<String
 }
 
 /// Each claim in front of `started` asked, or skipped where `unready` says why they did
-/// not come up, recorded in `first`, and each part not claimed stopped again with what
-/// started with it: every service the stop reached. A rehearsal stops nothing.
+/// not come up, each of `revoked` taken as not lemonfiber's, recorded in `first`, and each
+/// part not claimed stopped again with what started with it: every service the stop
+/// reached. A rehearsal stops nothing.
 async fn claimed(
     ctx: &Ctx,
     first: &mut FirstStart,
     started: &[String],
-    unready: Option<&str>,
+    asking: (Option<&str>, &[String]),
 ) -> Vec<String> {
     let unclaimed: Vec<Unclaimed> =
-        match crate::seed::run::owning::claimed_at_start(ctx, started, unready).await {
+        match crate::seed::run::owning::claimed_at_start(ctx, started, asking).await {
             Ok(asked) => {
                 let unclaimed = asked
                     .iter()

@@ -44,9 +44,8 @@ pub(crate) const FIELD: &str = "claimed";
 /// What the baseline records a claimed part as.
 const OURS: &str = "ours";
 
-/// What the baseline records a part claimed against an account outside the house as, once
-/// lemonfiber claimed it and a later seed found it anything but held by lemonfiber: open
-/// again, somebody else's, still settling, or not answering at all.
+/// What the baseline records a part as, once lemonfiber claimed it and a start, a seed or
+/// a reset then found it open again or somebody else's.
 const NOT_OURS: &str = "not-ours";
 
 /// What a part nobody holds is, where a run says what it would do.
@@ -120,8 +119,32 @@ pub(crate) enum Installing {
 
 /// Claim `part`, the adapter `placed` of `installed`, as install proves it: with the codes
 /// it takes, asked of the operator while the part is open, where it takes any; said open
-/// naming each code where nobody entered one.
+/// naming each code where nobody entered one. The baseline records the part as
+/// lemonfiber's where the adapter then says lemonfiber holds it.
 pub(crate) async fn claimed_as_installed(
+    ctx: &Ctx,
+    installed: &Installed,
+    placed: &crate::plugin::Placed,
+    reaching: Reaching<'_>,
+) -> Installing {
+    let installing = installed_claim(ctx, installed, placed, reaching).await;
+    if matches!(installing, Installing::Answered(Ok(Owner::Ours))) && !ctx.dry_run {
+        let part = installed.upstream_of(placed).unwrap_or(placed);
+        let (mut baseline, lost) = super::load_baseline(ctx).starting();
+        let changed = starting::reread(
+            &mut baseline,
+            (&part.service, ctx.stamp()),
+            Some(&Ok(Owner::Ours)),
+        );
+        if changed && !lost {
+            super::save_baseline(ctx, &baseline);
+        }
+    }
+    installing
+}
+
+/// What [`claimed_as_installed`] came to, before anything is recorded of it.
+async fn installed_claim(
     ctx: &Ctx,
     installed: &Installed,
     placed: &crate::plugin::Placed,

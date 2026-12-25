@@ -463,6 +463,11 @@ async fn install_claims_an_open_part_with_the_code_entered_and_drops_it_after() 
     assert!(matches!(claimed, Ok(Ok(Owner::Ours))), "{claimed:?}");
     assert_eq!(open.claims(), 1);
     assert_eq!(kept(&ctx), None);
+    let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+    assert_eq!(
+        baseline.expected(SERVICE, super::super::super::owning::FIELD),
+        Some("ours")
+    );
 }
 
 #[tokio::test]

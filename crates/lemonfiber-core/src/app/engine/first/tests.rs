@@ -196,7 +196,7 @@ async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed
     let env = crate::test_support::env_without_password("first-unread-installed");
     let (ctx, runner) = unreadable(&env);
 
-    let first = ran(&ctx, &["trackarr".to_owned()]).await;
+    let first = ran(&ctx, (&["trackarr".to_owned()], &[])).await;
 
     assert_eq!(first.unclaimed.len(), 1, "{first:?}");
     assert!(first.unclaimed.iter().all(

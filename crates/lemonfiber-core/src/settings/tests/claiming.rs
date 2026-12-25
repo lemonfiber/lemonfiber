@@ -18,6 +18,7 @@ use crate::seed::State;
 use crate::stack::compose::Action;
 
 mod alone;
+mod chained;
 mod drifted;
 mod fronting;
 mod owed;
