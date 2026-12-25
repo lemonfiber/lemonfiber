@@ -210,6 +210,7 @@ fn check_services(
 
         let faults = repeated
             .into_iter()
+            .chain(named(service))
             .chain(placed(service, profiles))
             .chain(pinned(service))
             .chain(digested(service))
@@ -420,6 +421,16 @@ fn joined(service: &Service) -> Option<String> {
 fn beside(service: &Service) -> Option<String> {
     service.with.as_ref().map(|_| {
         "declares with, which names a sibling of one plugin, and a service of the stack has none"
+            .to_owned()
+    })
+}
+
+/// What is wrong with the service's id, where it is not a label as
+/// [`is_label`](crate::container::is_label) takes one.
+fn named(service: &Service) -> Option<String> {
+    (!crate::container::is_label(&service.id)).then(|| {
+        "id: not a service id, which is 1 to 63 lowercase ASCII letters, digits and hyphens, \
+         beginning and ending with a letter or a digit"
             .to_owned()
     })
 }

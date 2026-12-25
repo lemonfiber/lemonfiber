@@ -607,6 +607,27 @@ fn a_duplicate_service_id_is_caught() {
 }
 
 #[test]
+fn a_service_id_that_is_not_a_label_is_caught_and_one_that_is_is_not() {
+    let said = "id: not a service id";
+    let longest = "s".repeat(63);
+    let longer = "s".repeat(64);
+    for (id, caught) in [
+        ("My_Service", true),
+        ("Sonarr", true),
+        ("-sonarr", true),
+        ("sonarr-", true),
+        (longer.as_str(), true),
+        ("2fauth", false),
+        (longest.as_str(), false),
+    ] {
+        let text = edited(r#"id = "sonarr""#, &format!(r#"id = "{id}""#));
+        assert!(Manifest::from_toml(&text).is_ok(), "{id}");
+        let named = messages(&text).iter().filter(|m| m.contains(said)).count();
+        assert_eq!(named, usize::from(caught), "{id}");
+    }
+}
+
+#[test]
 fn a_stack_service_is_held_to_the_container_model() {
     let text = edited(
         AN_ID,
