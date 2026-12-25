@@ -78,34 +78,25 @@ fn offer(
     let connections: Vec<&str> = connections.iter().map(String::as_str).collect();
     let unput: Vec<&str> = not_put_back
         .iter()
-        .flat_map(|wiring| [wiring.connection.as_str(), standing(&wiring.state)])
+        .flat_map(|wiring| [Some(wiring.connection.as_str()), standing(&wiring.state)])
+        .flatten()
         .collect();
     crate::agreement::parted(&[&edits, &connections, &unput])
 }
 
-/// Whether a connection a reset came to as `state` is one it did not put back: failed,
-/// refused, skipped, unmatched, not granted, or a restart that left a sibling as it is.
-const fn unput(state: &crate::seed::State) -> bool {
-    matches!(
-        state,
-        crate::seed::State::Failed { .. }
-            | crate::seed::State::Refused { .. }
-            | crate::seed::State::Skipped { .. }
-            | crate::seed::State::Unmatched { .. }
-            | crate::seed::State::NotGranted { .. }
-            | crate::seed::State::Restarted { left: Some(_), .. }
-    )
-}
-
-/// How a part a reset could not claim back stands, as its offer names it.
-const fn standing(state: &crate::seed::State) -> &'static str {
+/// How a connection a reset came to as `state` stands where the reset did not put it
+/// back, as its offer names it: failed, refused, skipped, unmatched, not granted, or a
+/// restart that left a sibling as it is. A connection it did put back stands as nothing.
+const fn standing(state: &crate::seed::State) -> Option<&'static str> {
+    use crate::seed::State;
     match state {
-        crate::seed::State::Refused { .. } => "refused",
-        crate::seed::State::Skipped { .. } => "skipped",
-        crate::seed::State::Unmatched { .. } => "unmatched",
-        crate::seed::State::NotGranted { .. } => "not granted",
-        crate::seed::State::Restarted { .. } => "left as it is",
-        _ => "failed",
+        State::Failed { .. } => Some("failed"),
+        State::Refused { .. } => Some("refused"),
+        State::Skipped { .. } => Some("skipped"),
+        State::Unmatched { .. } => Some("unmatched"),
+        State::NotGranted { .. } => Some("not granted"),
+        State::Restarted { left: Some(_), .. } => Some("left as it is"),
+        _ => None,
     }
 }
 
@@ -182,8 +173,9 @@ async fn reading(
     // The connections a drifted service value reverts — the download-client categories the
     // operator changed. Read-only unless confirmed, so a preview lists them without writing.
     let (wirings, unstopped) = super::seed::reset_connections(ctx, confirm).await;
-    let (not_put_back, reverting): (Vec<_>, Vec<_>) =
-        wirings.into_iter().partition(|wiring| unput(&wiring.state));
+    let (not_put_back, reverting): (Vec<_>, Vec<_>) = wirings
+        .into_iter()
+        .partition(|wiring| standing(&wiring.state).is_some());
     let reverted_connections = reverting
         .into_iter()
         .map(|wiring| wiring.connection)

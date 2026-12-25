@@ -286,17 +286,26 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
             detail: said("open"),
         },
     ];
-    let words: Vec<&str> = unput.iter().map(super::standing).collect();
+    let put_back = [
+        State::Wired,
+        State::Restarted {
+            service: said("upstream"),
+            left: None,
+        },
+    ];
+    let words: Vec<Option<&str>> = unput.iter().map(super::standing).collect();
+    let standing_back: Vec<Option<&str>> = put_back.iter().map(super::standing).collect();
 
     assert_eq!(
         words,
         [
-            "refused",
-            "skipped",
-            "unmatched",
-            "not granted",
-            "left as it is",
-            "failed"
+            Some("refused"),
+            Some("skipped"),
+            Some("unmatched"),
+            Some("not granted"),
+            Some("left as it is"),
+            Some("failed")
         ]
     );
+    assert_eq!(standing_back, [None, None]);
 }
