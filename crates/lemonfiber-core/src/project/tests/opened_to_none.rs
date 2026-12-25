@@ -232,12 +232,19 @@ fn a_service_carried_to_no_host_is_still_held_back_where_no_egress_could_be_writ
     ] {
         let tracker = entry(&project, TRACKER);
 
-        assert_eq!(project.unegressed, [(TRACKER.to_owned(), why)], "{why:?}");
+        let held: Vec<&Unegressed> = project
+            .unegressed
+            .iter()
+            .filter(|(service, _)| service == TRACKER)
+            .map(|(_, why)| why)
+            .collect();
+        assert_eq!(held, [&why], "{why:?}");
         assert_eq!(sequence(&tracker, "profiles"), [UNEGRESSED], "{why:?}");
         assert!(entry(&project, ITS_EGRESS).is_null(), "{why:?}");
         assert!(!project.routes_out.contains_key(TRACKER), "{why:?}");
     }
     assert!(written_closed_with(Some(EGRESS), &MACHINE)
         .unegressed
-        .is_empty());
+        .iter()
+        .all(|(service, _)| service != TRACKER));
 }

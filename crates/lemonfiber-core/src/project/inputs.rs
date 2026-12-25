@@ -99,8 +99,9 @@ pub(super) struct Inputs {
     /// holds it to, and the fence it runs inside, or none where another service already
     /// holds that fence's id.
     pub(super) fenced: Vec<Fenced>,
-    /// Each service declaring egress, and the egress written beside it, or none where
-    /// another service already holds that egress's id.
+    /// Each service declaring egress, the id of its egress or none where another service
+    /// already holds that id, and whether it carries the service to any host; no egress is
+    /// written beside one that carries it to none.
     pub(super) egressed: Vec<Egressed>,
 }
 

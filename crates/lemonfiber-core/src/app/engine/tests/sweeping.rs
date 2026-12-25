@@ -198,6 +198,44 @@ async fn a_rehearsed_teardown_takes_no_network_away_and_names_no_first_start() {
     assert!(!runner.ran("down"), "{:?}", runner.seen());
 }
 
+/// The service declaring egress whose egress carries it to no host, so none is written.
+const TRACKER: &str = "tracker";
+
+/// Record `ctx`'s machine as having installed the tracker, declaring an egress that reaches
+/// no host until a setting nobody recorded opens one.
+fn installing_tracker(ctx: &Ctx) {
+    use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
+    let mut tracker = crate::test_support::a_placed(TRACKER, &[], Some(6969));
+    tracker.fields.egress = Some(Egress {
+        hosts: Vec::new(),
+        opens: vec![Opens {
+            name: "Screenshot hosting".to_owned(),
+            hosts: vec![Host {
+                host: "api.pixhost.to".to_owned(),
+                read_from: vec!["server/utils/pixhost.ts:8".to_owned()],
+            }],
+            settings: vec!["tracker:screenshots".to_owned()],
+            plex_link: None,
+        }],
+        read_at: None,
+    });
+    let mut register = crate::plugin::Register::empty();
+    let _ = register.record(crate::test_support::an_installed(TRACKER, vec![tracker]));
+    let Some(at) = crate::app::plugins::kept_at(ctx) else {
+        unreachable!("the machine names where its register is kept");
+    };
+    let _ = std::fs::write(at, register.to_json().unwrap_or_default());
+}
+
+/// The position among `seen` of the command taking the container `id` away.
+fn removing(seen: &[Vec<String>], id: &str) -> Option<usize> {
+    seen.iter().position(|argv| {
+        argv.first().map(String::as_str) == Some("docker")
+            && argv.iter().any(|word| word == "rm")
+            && argv.last().map(String::as_str) == Some(id)
+    })
+}
+
 #[tokio::test]
 async fn a_start_takes_away_an_egress_the_project_no_longer_writes_before_anything_comes_up() {
     let networks = Networked::holding(&HELD);
@@ -206,31 +244,98 @@ async fn a_start_takes_away_an_egress_the_project_no_longer_writes_before_anythi
         "egress",
         &networks,
         runner.clone(),
-        running(&["prowlarr", "prowlarr-egress", "uninstalled-egress", "stray"])
-            .alongside(running(&["flaresolverr-egress"]).belonging_to("theirs")),
+        running(&[
+            "prowlarr",
+            "flaresolverr",
+            "nzbhydra2",
+            TRACKER,
+            "tracker-egress",
+            "prowlarr-egress",
+            "uninstalled-egress",
+            "stray",
+        ]),
     );
+    installing_tracker(&ctx);
 
     let report = started(&ctx).await;
 
     let seen = runner.seen();
-    let removing = |id: &str| {
-        seen.iter().position(|argv| {
-            argv.first().map(String::as_str) == Some("docker")
-                && argv.iter().any(|word| word == "rm")
-                && argv.last().map(String::as_str) == Some(id)
-        })
-    };
     let up = seen
         .iter()
         .position(|argv| argv.iter().any(|word| word == "up"));
     assert!(report.is_some_and(|report| report.status == Some(0)));
     assert!(up.is_some(), "{seen:?}");
-    assert!(removing("id-prowlarr-egress") < up, "{seen:?}");
-    assert!(removing("id-prowlarr-egress").is_some(), "{seen:?}");
-    assert_eq!(removing("id-uninstalled-egress"), None, "{seen:?}");
-    assert_eq!(removing("id-stray"), None, "{seen:?}");
-    assert_eq!(removing("id-prowlarr"), None, "{seen:?}");
-    assert_eq!(removing("id-flaresolverr-egress"), None, "{seen:?}");
+    assert!(removing(&seen, "id-tracker-egress").is_some(), "{seen:?}");
+    assert!(removing(&seen, "id-tracker-egress") < up, "{seen:?}");
+    for kept in [
+        "id-prowlarr-egress",
+        "id-uninstalled-egress",
+        "id-stray",
+        "id-prowlarr",
+        "id-tracker",
+    ] {
+        assert_eq!(removing(&seen, kept), None, "{kept}: {seen:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_rehearsed_start_takes_no_egress_away() {
+    let networks = Networked::holding(&HELD);
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = machine_running(
+        "egress-rehearsed",
+        &networks,
+        runner.clone(),
+        running(&[
+            "prowlarr",
+            "flaresolverr",
+            "nzbhydra2",
+            TRACKER,
+            "tracker-egress",
+        ]),
+    );
+    installing_tracker(&ctx);
+
+    let report = started(&ctx.rehearsing()).await;
+
+    let seen = runner.seen();
+    assert!(report.is_some(), "{seen:?}");
+    assert_eq!(removing(&seen, "id-tracker-egress"), None, "{seen:?}");
+}
+
+#[tokio::test]
+async fn a_teardown_takes_away_an_egress_the_project_no_longer_writes() {
+    let networks = Networked::holding(&HELD);
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = machine_running(
+        "egress-down",
+        &networks,
+        runner.clone(),
+        running(&[
+            "prowlarr",
+            "flaresolverr",
+            "nzbhydra2",
+            TRACKER,
+            "tracker-egress",
+            "prowlarr-egress",
+        ]),
+    );
+    installing_tracker(&ctx);
+    let teardown = crate::app::command::Teardown {
+        forms: Vec::new(),
+        wait: crate::app::engine::Waiting::Never,
+    };
+
+    let outcome = crate::app::dispatch(Command::Down(teardown), &ctx).await;
+
+    let seen = runner.seen();
+    let down = seen
+        .iter()
+        .position(|argv| argv.iter().any(|word| word == "down"));
+    assert!(matches!(outcome, Ok(Outcome::Lifecycle(_))), "{outcome:?}");
+    assert!(down.is_some(), "{seen:?}");
+    assert!(removing(&seen, "id-tracker-egress") > down, "{seen:?}");
+    assert_eq!(removing(&seen, "id-prowlarr-egress"), None, "{seen:?}");
 }
 
 #[tokio::test]
@@ -248,8 +353,15 @@ async fn an_egress_that_will_not_go_is_said_and_the_start_goes_on() {
         "egress-refused",
         &networks,
         runner,
-        running(&["prowlarr", "prowlarr-egress"]),
+        running(&[
+            "prowlarr",
+            "flaresolverr",
+            "nzbhydra2",
+            TRACKER,
+            "tracker-egress",
+        ]),
     );
+    installing_tracker(&ctx);
     let ctx = ctx.with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
 
     let report = started(&ctx).await;
@@ -258,7 +370,7 @@ async fn an_egress_that_will_not_go_is_said_and_the_start_goes_on() {
     assert!(heard
         .said()
         .iter()
-        .any(|said| said.contains("id-prowlarr-egress")
+        .any(|said| said.contains("id-tracker-egress")
             && said.contains("could not be taken away")
             && said.contains("the engine is busy")));
 }

@@ -155,21 +155,7 @@ pub fn generated(
     units.extend(egresses);
     egressing.carry(&mut units);
     started_together(&mut units);
-    let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in &units {
-        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
-            hosted
-                .entry(literal(host))
-                .or_default()
-                .extend(ports(unit, &values));
-        }
-    }
-    let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in &units {
-        if let Placed::Inside(host) = placed(unit.id) {
-            inside.entry(host).or_default().push(unit.id.to_owned());
-        }
-    }
+    let (mut hosted, inside) = housed(&units, &topology, &placed, &values);
     let fronting = fronting::Fronting::of(
         (manifest, installed, chosen),
         reading.setting,
@@ -208,6 +194,30 @@ pub fn generated(
         owing: owing.into_iter().map(|one| one.service).collect(),
         waiting,
     }
+}
+
+/// The ports each service that others run inside the network of publishes for them, by
+/// that service's literal id, and the services running inside each, by its id.
+fn housed(
+    units: &[Unit<'_>],
+    topology: &Topology,
+    placed: &dyn Fn(&str) -> Placed,
+    values: &Values<'_>,
+) -> (BTreeMap<String, Vec<String>>, BTreeMap<String, Vec<String>>) {
+    let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for unit in units {
+        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
+            hosted
+                .entry(literal(host))
+                .or_default()
+                .extend(ports(unit, values));
+        }
+        if let Placed::Inside(host) = placed(unit.id) {
+            inside.entry(host).or_default().push(unit.id.to_owned());
+        }
+    }
+    (hosted, inside)
 }
 
 /// Every service the project writes before the fence or egress written beside any: the

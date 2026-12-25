@@ -55,7 +55,7 @@ pub(crate) use preparing::prepared;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
-pub(crate) use sweeping::{swept, Sweep};
+pub(crate) use sweeping::{egresses_taken_down, swept, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.
 pub(crate) const OPERATION: &str = "project";

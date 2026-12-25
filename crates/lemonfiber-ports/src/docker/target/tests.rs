@@ -203,3 +203,12 @@ fn each_build_drives_only_the_local_transport_its_engine_listens_on() {
         .refused_on(HostOs::Windows)
         .is_none());
 }
+
+#[test]
+fn the_command_line_names_the_endpoint_only_where_one_was_chosen() {
+    assert_eq!(Target::local().command(), ["docker"]);
+    assert_eq!(
+        Target::at("ssh://media@nas.local", Origin::Variable).command(),
+        ["docker", "--host", "ssh://media@nas.local"]
+    );
+}

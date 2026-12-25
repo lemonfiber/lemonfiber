@@ -433,6 +433,7 @@ async fn worked(
         .then(|| super::project::topology(ctx, &manifest).ok())
         .flatten();
     if let Some(topology) = down {
+        super::project::egresses_taken_down(ctx, &topology).await;
         super::project::networks_taken_down(ctx, &topology).await;
     }
 
