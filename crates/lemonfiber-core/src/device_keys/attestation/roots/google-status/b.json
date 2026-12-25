@@ -1,6 +1,7 @@
 {
   "entries": {
     "b0645f9b21d8a8394f5e3475c35244e2": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
+    "b06c6aaa6e1b3eea9aef942fd2d021e8": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b0e3b89197086be252d5eb29f930e537": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b0f4eb8b70fdea495ad8e79bf7d2878b": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b1305cdd6b198284c6138fcd6ae4886f": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
@@ -18,6 +19,7 @@
     "b3002b7ec336c18fcb1ab041984e0264": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b3084eb0f2e1f9fc9a84cfe203444ac3": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b329005210913255b99fa1c9f0844349": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
+    "b347a1c806fc81178a5722733e36f4df": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b36d739e5f3187eea447c72883d568fd": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b3758e92dacf53edd06fa10d9a4361c9": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
     "b39c7850e07ffb8e3474c8bfaa09fe9d": {"reason": "KEY_COMPROMISE", "status": "REVOKED"},
