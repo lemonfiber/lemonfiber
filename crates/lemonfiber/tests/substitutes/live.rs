@@ -26,6 +26,7 @@ pub mod serving;
 mod site;
 pub mod solving;
 pub mod sourcing;
+mod starting;
 mod substitute;
 
 pub use self::substitute::Substitution;
@@ -34,6 +35,7 @@ use std::time::{Duration, Instant};
 
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
+use self::starting::{started, started_with};
 
 /// The service whose key adds the site as an indexer, and where its port is declared.
 const INDEXER: &str = "prowlarr";
@@ -533,153 +535,6 @@ fn data_location(root: &std::path::Path) -> std::path::PathBuf {
 /// it.
 fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
     data_location(root).join("media").join(media)
-}
-
-/// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over, its household tier published on the address the household reaches it
-/// at and on loopback rather than on every interface, which the runner's own listeners
-/// share, seeded, and each of
-/// `substitutions` put in place once it is first seeded, seeded again and each one's
-/// adapters proved. Nothing where the household has no address to reach it at.
-///
-/// # Panics
-///
-/// At the first step that does not come to what it should, naming it and what was said.
-fn started(
-    root: &std::path::Path,
-    forms: &[&str],
-    protocol: &str,
-    substitutions: &[Substitution],
-) -> Option<Core> {
-    started_with(root, (forms, &[]), protocol, substitutions)
-}
-
-/// The setting Trackarr waits for until the operator gives it: the address peers outside
-/// the machine announce to.
-const ANNOUNCE_URL: &str = "trackarr:announce-url";
-
-/// The port Trackarr's tracker answers announces on.
-const TRACKER_PORT: u16 = 6969;
-
-/// Whether `forms` hold the profile the stack runs Trackarr in, as the stack this build
-/// embeds declares both.
-fn runs_trackarr(forms: &[&str]) -> bool {
-    let stack: toml::Table = toml::from_str(lemonfiber_bundled::STACK).unwrap_or_default();
-    let listed = |table: &str| {
-        stack
-            .get(table)
-            .and_then(toml::Value::as_array)
-            .cloned()
-            .unwrap_or_default()
-    };
-    let profile = listed("service")
-        .iter()
-        .find(|service| service.get("id").and_then(toml::Value::as_str) == Some("trackarr"))
-        .and_then(|service| service.get("profile")?.as_str().map(str::to_owned));
-    assert!(profile.is_some(), "the stack runs no trackarr");
-    listed("form").iter().any(|form| {
-        forms.contains(
-            &form
-                .get("id")
-                .and_then(toml::Value::as_str)
-                .unwrap_or_default(),
-        ) && form
-            .get("profiles")
-            .and_then(toml::Value::as_array)
-            .is_some_and(|profiles| {
-                profiles
-                    .iter()
-                    .any(|one| one.as_str() == profile.as_deref())
-            })
-    })
-}
-
-/// As [`started`], with each of `settings` given its value beside the household's address
-/// before the stack is first started, and Trackarr's announce URL where the forms run it.
-///
-/// # Panics
-///
-/// At the first step that does not come to what it should, naming it and what was said.
-fn started_with(
-    root: &std::path::Path,
-    (forms, settings): (&[&str], &[(&str, &str)]),
-    protocol: &str,
-    substitutions: &[Substitution],
-) -> Option<Core> {
-    let core = Core::beneath(root);
-    let media = data_location(root);
-    let media = media.to_string_lossy();
-    let setup = [
-        "setup",
-        "--yes",
-        "--protocols",
-        protocol,
-        "--data-location",
-        &media,
-        "--library",
-        "docker",
-        "--vpn",
-        "false",
-        "--household",
-        "true",
-        "--autostart",
-        "false",
-    ];
-    let set_up = core.run(&setup, "");
-    assert!(
-        strings_under(&set_up.said, "outcome")
-            .iter()
-            .any(|outcome| outcome == APPLIED),
-        "setup was not applied:\n{}",
-        set_up.printed
-    );
-    let household = bridged();
-    assert!(household.is_some(), "no address the household reaches");
-    let household = household?;
-    let announced = format!("http://{household}:{TRACKER_PORT}/announce");
-    let announcing = runs_trackarr(forms).then_some((ANNOUNCE_URL, announced.as_str()));
-    let addressed: Vec<String> =
-        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
-            .chain(announcing)
-            .chain(settings.iter().copied())
-            .map(|(setting, value)| format!("{setting}={value}"))
-            .collect();
-    let mut set = vec!["settings", "set"];
-    set.extend(addressed.iter().map(String::as_str));
-    step(&core.agreed(&set), "the household's address");
-    step(
-        &core.agreed(&[
-            "config",
-            "set",
-            lemonfiber_core::config::LAN_BIND_KEY,
-            household.as_str(),
-        ]),
-        "the household tier on the household's address",
-    );
-    let mut up = vec!["up"];
-    up.extend(forms);
-    let started = core.approved_installs(&up);
-    assert!(
-        started.succeeded,
-        "up failed:\n{}\nwhat holds the host's ports:\n{}",
-        started.printed,
-        ports_held()
-    );
-    step(&core.run(&["seed"], ""), "seed");
-    for substitution in substitutions {
-        let made = substitution.made(&core);
-        assert!(made.is_ok(), "{made:?}");
-    }
-    if !substitutions.is_empty() {
-        step(&core.run(&["seed"], ""), "seed after the substitutions");
-    }
-    for substitution in substitutions {
-        step(
-            &core.agreed(&["plugin", "prove", &substitution.plugin]),
-            "conformance",
-        );
-    }
-    Some(core)
 }
 
 /// The key the core minted for the indexer, and the port it is published on, or nothing
