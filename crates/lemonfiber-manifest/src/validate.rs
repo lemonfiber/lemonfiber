@@ -429,8 +429,8 @@ fn beside(service: &Service) -> Option<String> {
 /// [`is_label`](crate::container::is_label) takes one.
 fn named(service: &Service) -> Option<String> {
     (!crate::container::is_label(&service.id)).then(|| {
-        "id: not a service id, which is 1 to 63 lowercase ASCII letters, digits and hyphens, \
-         beginning and ending with a letter or a digit"
+        "id: not a service id, which is 1 to 63 of the lowercase letters a to z, the digits \
+         and hyphens, beginning and ending with a letter or a digit"
             .to_owned()
     })
 }
