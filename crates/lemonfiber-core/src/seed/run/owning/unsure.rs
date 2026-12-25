@@ -5,6 +5,15 @@ use super::{connection, refusal, Claimable};
 use crate::ports::service::{Failure, Owner};
 use crate::seed::{State, Wiring};
 
+/// What a part whose holder could not be checked is said as, after its name.
+const UNCHECKED: &str = "could not be checked, so it is left as lemonfiber's record says";
+
+/// Whether `wiring` says a part whose holder could not be checked, left as lemonfiber's
+/// record says.
+pub(crate) fn said_unchecked(wiring: &Wiring) -> bool {
+    matches!(&wiring.state, State::Failed { detail } if detail.contains(UNCHECKED))
+}
+
 /// `wiring` of `name`, which lemonfiber's record says it holds, said as a part whose holder
 /// could not be checked and that is left as that record says, where it is not settled.
 pub(super) fn unchecked(name: &str, wiring: Wiring) -> Wiring {
@@ -16,10 +25,7 @@ pub(super) fn unchecked(name: &str, wiring: Wiring) -> Wiring {
     Wiring::settled(
         connection(name),
         State::Failed {
-            detail: format!(
-                "who holds {name} could not be checked, so it is left as lemonfiber's record \
-                 says, held by lemonfiber: {why}"
-            ),
+            detail: format!("who holds {name} {UNCHECKED}, held by lemonfiber: {why}"),
         },
     )
 }

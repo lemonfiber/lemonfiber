@@ -271,7 +271,12 @@ async fn claimed(
 ) -> Vec<String> {
     let unclaimed: Vec<Unclaimed> =
         match crate::seed::run::owning::claimed_at_start(ctx, started, asking).await {
-            Ok(asked) => {
+            Ok(mut asked) => {
+                first.claimed.extend(
+                    asked
+                        .iter_mut()
+                        .flat_map(|one| std::mem::take(&mut one.beside)),
+                );
                 let unclaimed = asked
                     .iter()
                     .filter_map(|one| {

@@ -176,8 +176,20 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
         why: "nobody holds it".to_owned(),
     }];
     assert_eq!(
-        shown(settled(&Outcome::from(unstopped))),
+        shown(settled(&Outcome::from(unstopped.clone()))),
         shown(std::process::ExitCode::from(FAILURE))
+    );
+    unstopped.first.unstopped = vec![lemonfiber_core::model::Unstopped {
+        service: "sonarr".to_owned(),
+        because: "a proof it owed did not hold, and it would not stop".to_owned(),
+    }];
+    assert_eq!(
+        shown(settled(&Outcome::from(unstopped))),
+        shown(std::process::ExitCode::from(
+            lemonfiber_error::codes::leaves(lemonfiber_error::codes::life::UNCLAIMED_STOPPED)
+                .exit()
+        )),
+        "a proof's stop that failed leaves the refusal as it is"
     );
 }
 

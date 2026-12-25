@@ -126,3 +126,28 @@ async fn a_part_whose_adapter_does_not_offer_to_say_who_holds_it_is_not_said_put
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_that_claims_a_part_back_says_it_put_it_back() {
+    let http = answering(&["ours"], &["open"]);
+    let machine = recorded("resetting-back", http.clone());
+    let claimed_back =
+        |connections: &[String]| matches!(connections, [one] if one.ends_with("claimed"));
+
+    let Ok(read) = reset(&machine, None).await else {
+        unreachable!("a reading of a reset is made")
+    };
+
+    assert!(read.not_put_back.is_empty(), "{read:?}");
+    assert!(claimed_back(&read.reverted_connections), "{read:?}");
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    let confirmed = reset(&machine, Some(read.offer)).await;
+    let Ok(report) = confirmed else {
+        unreachable!("the reset ran: {confirmed:?}")
+    };
+    assert!(report.not_put_back.is_empty(), "{report:?}");
+    assert!(claimed_back(&report.reverted_connections), "{report:?}");
+    assert_eq!(asked_at(&http, CLAIM), 1);
+    let seen = machine.runner.seen();
+    assert!(!stopped_the_part(&seen), "{seen:?}");
+}

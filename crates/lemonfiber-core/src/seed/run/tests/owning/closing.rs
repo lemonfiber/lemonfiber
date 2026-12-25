@@ -224,10 +224,12 @@ async fn a_part_whose_stop_fails_is_said_still_running_and_why() {
         "{wirings:?}"
     );
     assert!(
-        !left.is_empty()
-            && left
-                .iter()
-                .all(|one| one.because.contains("it would not stop")),
+        left.iter()
+            .map(|one| (
+                one.service.as_str(),
+                one.because.contains("it would not stop")
+            ))
+            .eq([(SERVICE, true)]),
         "{left:?}"
     );
     let seen = runner.seen();
@@ -426,8 +428,19 @@ async fn a_reset_whose_adapter_cannot_say_who_holds_the_part_leaves_it_where_lem
         let http = Fake::by_path(vec![(OWNER, Answer::reply(500, "no"))]);
         let project = lemonfiber_fixtures::scratch::Scratch::new(name);
         let runner = done();
-        let ctx = closing_ctx(&project, http, runner.clone());
+        let ctx = closing_ctx(&project, http.clone(), runner.clone());
         let mut records = baseline.clone();
+
+        let (previewed, _) = put_back_from(&project, &ctx, (false, &baseline), &mut records).await;
+
+        assert!(
+            matches!(the_state(&previewed), Some(crate::seed::State::Failed { detail })
+                if detail.contains("could not be checked") != stops),
+            "{name}: {previewed:?}"
+        );
+        assert!(!stopped_the_part(&runner.seen()), "{name}");
+        assert_eq!(asked_at(&http, CLAIM), 0, "{name}");
+        assert_eq!(kept_as(&records), kept_as(&baseline), "{name}");
 
         let (reset, _) = put_back_from(&project, &ctx, (true, &baseline), &mut records).await;
 
@@ -527,10 +540,12 @@ async fn a_reset_whose_stop_fails_says_each_service_it_left_running() {
         "{reset:?}"
     );
     assert!(
-        !left.is_empty()
-            && left
-                .iter()
-                .all(|one| one.because.contains("it would not stop")),
+        left.iter()
+            .map(|one| (
+                one.service.as_str(),
+                one.because.contains("it would not stop")
+            ))
+            .eq([(SERVICE, true)]),
         "{left:?}"
     );
     let seen = runner.seen();

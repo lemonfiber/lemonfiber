@@ -103,8 +103,8 @@ async fn a_service_answering_within_the_window_is_wired_by_a_later_pass() {
     .await;
 
     assert_eq!(
-        reported.map(|reported| reported.wirings),
-        Ok(vec![one("FlareSolverr into Prowlarr", State::Wired)])
+        reported.wirings,
+        vec![one("FlareSolverr into Prowlarr", State::Wired)]
     );
     assert_eq!(started.elapsed(), UNANSWERED.between * 3);
 }
@@ -123,10 +123,7 @@ async fn a_service_never_answering_is_left_skipped_once_the_window_closes() {
     )
     .await;
 
-    assert_eq!(
-        reported.map(|reported| reported.wirings),
-        Ok(vec![silent("FlareSolverr into Prowlarr")])
-    );
+    assert_eq!(reported.wirings, vec![silent("FlareSolverr into Prowlarr")]);
     assert_eq!(started.elapsed(), UNANSWERED.longest());
 }
 
@@ -144,8 +141,8 @@ async fn a_pass_with_every_service_answering_is_not_tried_again() {
     .await;
 
     assert_eq!(
-        reported.map(|reported| reported.wirings),
-        Ok(vec![one("SABnzbd into Radarr", State::Wired)])
+        reported.wirings,
+        vec![one("SABnzbd into Radarr", State::Wired)]
     );
     assert_eq!(started.elapsed(), std::time::Duration::ZERO);
 }
@@ -185,10 +182,24 @@ fn what_a_stop_of_either_pass_stopped_or_left_running_is_said_once_for_each_serv
     assert_eq!(unstopped, ["trackarr", "plex"]);
 }
 
-/// A later pass that stops on a problem ends the wait with that problem.
+/// A later pass that stops on a problem ends the wait: what the pass before it did is
+/// kept, each part it stopped and each service it left running among it, and each
+/// connection still not answering is failed for that problem.
 #[tokio::test(start_paused = true)]
-async fn a_later_pass_that_fails_ends_the_wait_with_its_problem() {
-    let first = passed(vec![silent("FlareSolverr into Prowlarr")]);
+async fn a_later_pass_that_fails_keeps_what_the_pass_before_it_did() {
+    let mut first = passed(vec![
+        silent("FlareSolverr into Prowlarr"),
+        one("SABnzbd into Radarr", State::Wired),
+    ]);
+    first.stopped = vec![crate::model::Unclaimed {
+        service: "trackarr".to_owned(),
+        adapter: None,
+        why: "open".to_owned(),
+    }];
+    first.unstopped = vec![crate::model::Unstopped {
+        service: "trackarr".to_owned(),
+        because: "it would not stop".to_owned(),
+    }];
 
     let settled = settled(first, UNANSWERED, || async {
         Err(Box::new(crate::error::Problem::new(
@@ -201,7 +212,60 @@ async fn a_later_pass_that_fails_ends_the_wait_with_its_problem() {
     .await;
 
     assert_eq!(
-        settled.err().map(|problem| problem.summary),
-        Some("it fell over".to_owned())
+        settled.wirings,
+        [
+            one(
+                "FlareSolverr into Prowlarr",
+                State::Failed {
+                    detail: "its service was not answering, and it could not be tried again: \
+                             it fell over"
+                        .to_owned()
+                }
+            ),
+            one("SABnzbd into Radarr", State::Wired),
+        ]
     );
+    let stopped: Vec<&str> = settled
+        .stopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    let unstopped: Vec<&str> = settled
+        .unstopped
+        .iter()
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!((stopped, unstopped), (vec!["trackarr"], vec!["trackarr"]));
+}
+
+/// A part a pass could not check who holds, left as lemonfiber's record says, is said as a
+/// later pass found it where that pass answered: stopped, say, once found open; and kept
+/// where the later pass did not answer either.
+#[test]
+fn a_part_a_later_pass_stopped_is_said_stopped_not_unchecked() {
+    let unsure = one(
+        "Trackarr claimed",
+        State::Failed {
+            detail: "who holds Trackarr could not be checked, so it is left as lemonfiber's \
+                     record says, held by lemonfiber: it did not answer"
+                .to_owned(),
+        },
+    );
+    let stopped = one(
+        "Trackarr claimed",
+        State::Failed {
+            detail: "Trackarr answers that anybody may still take it, so lemonfiber stopped it \
+                     again"
+                .to_owned(),
+        },
+    );
+
+    let found = retried(passed(vec![unsure.clone()]), &passed(vec![stopped.clone()]));
+    let unanswering = retried(
+        passed(vec![unsure.clone()]),
+        &passed(vec![silent("Trackarr claimed")]),
+    );
+
+    assert_eq!(found.wirings, [stopped]);
+    assert_eq!(unanswering.wirings, [unsure]);
 }

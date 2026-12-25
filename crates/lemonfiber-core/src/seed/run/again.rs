@@ -16,15 +16,13 @@ pub(super) const UNANSWERED: Patience = Patience {
 
 /// What `first` came to once every connection it found not answering is tried again by
 /// `pass` as `patience` allows, until none is left not answering or the tries run out.
-///
-/// # Errors
-///
-/// The problem a later pass stopped on.
+/// Where a later pass stops on a problem, what the passes before it did is kept, and each
+/// connection still not answering is failed for that problem.
 pub(super) async fn settled<Passing, Passed>(
     first: Report,
     patience: Patience,
     mut pass: Passing,
-) -> Result<Report, Box<Problem>>
+) -> Report
 where
     Passing: FnMut() -> Passed,
     Passed: Future<Output = Result<Report, Box<Problem>>>,
@@ -35,20 +33,18 @@ where
             break;
         }
         tokio::time::sleep(patience.between).await;
-        let later = pass().await?;
+        let later = match pass().await {
+            Ok(later) => later,
+            Err(problem) => return unpassed(reported, &problem),
+        };
         reported = retried(reported, &later);
     }
-    Ok(reported)
+    reported
 }
 
-/// Whether a pass skipped `wiring` because the service it reaches was not answering.
-pub(super) fn unanswered(wiring: &Wiring) -> bool {
-    matches!(&wiring.state, State::Skipped { reason } if reason == NOT_ANSWERING)
-}
-
-/// What `first` found, each connection it found not answering as `later` found it, and
-/// each part a stop of either stopped and each service it left running.
-pub(super) fn retried(first: Report, later: &Report) -> Report {
+/// `first`, each connection it found not answering failed for `problem`, which stopped
+/// the pass that would have tried it again.
+fn unpassed(first: Report, problem: &Problem) -> Report {
     let wirings = first
         .wirings
         .into_iter()
@@ -56,10 +52,39 @@ pub(super) fn retried(first: Report, later: &Report) -> Report {
             if !unanswered(&wiring) {
                 return wiring;
             }
+            let detail = format!(
+                "its service was not answering, and it could not be tried again: {}",
+                problem.summary
+            );
+            Wiring::settled(wiring.connection, State::Failed { detail })
+        })
+        .collect();
+    Report { wirings, ..first }
+}
+
+/// Whether a pass skipped `wiring` because the service it reaches was not answering.
+pub(super) fn unanswered(wiring: &Wiring) -> bool {
+    matches!(&wiring.state, State::Skipped { reason } if reason == NOT_ANSWERING)
+}
+
+/// What `first` found, each connection it found not answering as `later` found it, each
+/// part whose holder it could not check as `later` found it where `later` answered, and
+/// each part a stop of either stopped and each service it left running.
+pub(super) fn retried(first: Report, later: &Report) -> Report {
+    let wirings = first
+        .wirings
+        .into_iter()
+        .map(|wiring| {
+            let unsure = super::owning::said_unchecked(&wiring);
+            if !unanswered(&wiring) && !unsure {
+                return wiring;
+            }
             later
                 .wirings
                 .iter()
-                .find(|again| again.connection == wiring.connection)
+                .find(|again| {
+                    again.connection == wiring.connection && !(unsure && unanswered(again))
+                })
                 .cloned()
                 .unwrap_or(wiring)
         })

@@ -21,6 +21,9 @@ pub(crate) struct Asked {
     /// Whether lemonfiber's record says it holds the part and its adapter did not say for
     /// certain who does.
     pub(crate) unconfirmed: bool,
+    /// Each upstream its claim started again whose sibling was left as it is, as a seed
+    /// reports one.
+    pub(crate) beside: Vec<Wiring>,
 }
 
 impl Asked {
@@ -161,7 +164,10 @@ pub(crate) async fn claimed_at_start(
             };
             claimed.push(said(
                 claimable,
-                Wiring::settled(connection(&claimable.part.name), state),
+                (
+                    Wiring::settled(connection(&claimable.part.name), state),
+                    Vec::new(),
+                ),
                 false,
             ));
         }
@@ -202,10 +208,10 @@ pub(crate) async fn claimed_at_start(
                 reason: why.to_owned(),
             };
             let wiring = Wiring::settled(connection(&claimable.part.name), state);
-            claimed.push(said(claimable, wiring, recorded));
+            claimed.push(said(claimable, (wiring, Vec::new()), recorded));
             continue;
         }
-        let (wiring, certain) = one(
+        let (wiring, certain, beside) = one(
             ctx,
             (&fillers, &installed),
             (claimable, speaker),
@@ -213,7 +219,7 @@ pub(crate) async fn claimed_at_start(
             None,
         )
         .await;
-        claimed.push(said(claimable, wiring, recorded && !certain));
+        claimed.push(said(claimable, (wiring, beside), recorded && !certain));
     }
     if !lost {
         crate::seed::run::save_baseline(ctx, &baseline);
@@ -221,14 +227,20 @@ pub(crate) async fn claimed_at_start(
     Ok(claimed)
 }
 
-/// `wiring`, the claim of `claimable`, `unconfirmed` where lemonfiber's record says it
-/// holds the part and its adapter did not say for certain who does.
-fn said(claimable: Claimable<'_>, wiring: Wiring, unconfirmed: bool) -> Asked {
+/// `wiring`, the claim of `claimable`, with each upstream it started again whose sibling
+/// was left as it is `beside` it, `unconfirmed` where lemonfiber's record says it holds the
+/// part and its adapter did not say for certain who does.
+fn said(
+    claimable: Claimable<'_>,
+    (wiring, beside): (Wiring, Vec<Wiring>),
+    unconfirmed: bool,
+) -> Asked {
     Asked {
         part: claimable.part.id.clone(),
         adapter: claimable.speaker.id.clone(),
         wiring,
         unconfirmed,
+        beside,
     }
 }
 

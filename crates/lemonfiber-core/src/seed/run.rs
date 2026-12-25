@@ -118,8 +118,7 @@ pub(crate) async fn reinstalled(ctx: &Ctx) {
 /// answers `Ours` and that has not held since its plugin was installed or updated runs.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
     let first = Box::pin(pass(ctx, adopt)).await?;
-    let mut report =
-        again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await?;
+    let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);

@@ -43,6 +43,7 @@ use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
+pub(super) use unsure::said_unchecked;
 use unsure::{unchecked, unlapsed};
 
 /// The field of the baseline that records lemonfiber claimed a part.
@@ -208,7 +209,7 @@ pub(super) async fn owned(
     for (claimable, asked) in parts(ctx, fillers).await {
         let held =
             ours(baseline, &claimable.part.id, claimable.speaker.installed_at) && !ctx.dry_run;
-        let (wiring, certain) = one(
+        let (wiring, certain, _) = one(
             ctx,
             (fillers, installed),
             (claimable, asked),
@@ -232,17 +233,18 @@ pub(super) async fn owned(
 /// found open or somebody else's. Where `stopping`, a part nobody lemonfiber trusts holds
 /// is stopped again, each service that stop left running added to it, but one the baseline
 /// records as lemonfiber's whose adapter does not say for certain who holds it. Beside it,
-/// whether its adapter said for certain who holds it.
+/// whether its adapter said for certain who holds it, and, where not `stopping`, each
+/// upstream a claim of it started again whose sibling was left as it is.
 async fn one(
     ctx: &Ctx,
     (fillers, installed): (&Fillers, &[Installed]),
     (claimable, asked): (Claimable<'_>, Option<claim::Adapter>),
     (baseline, at): (&mut Baseline, Instant),
     stopping: Option<&Left>,
-) -> (Wiring, bool) {
+) -> (Wiring, bool, Vec<Wiring>) {
     let reclaiming = stopping.is_none();
-    let left = Left::default();
-    let left = stopping.unwrap_or(&left);
+    let own = Left::default();
+    let left = stopping.unwrap_or(&own);
     let name = claimable.part.name.as_str();
     let id = claimable.part.id.as_str();
     let recorded = baseline.expected(id, FIELD).is_some();
@@ -298,7 +300,8 @@ async fn one(
     } else if recorded && certain {
         record_not_ours(baseline, id, at);
     }
-    (wiring, certain)
+    let beside = own.into_inner().map(|shut| shut.held).unwrap_or_default();
+    (wiring, certain, beside)
 }
 
 /// `wiring`, warning, where it is a part just claimed whose speaker declares `opt_out`, of
