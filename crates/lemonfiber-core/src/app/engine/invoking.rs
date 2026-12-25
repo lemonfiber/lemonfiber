@@ -16,7 +16,10 @@ use crate::stack::compose::Action;
 ///
 /// What writing the project, or the check before a start, refused; `LIFE-18` where it
 /// first started a part it could not claim, stopped again where the engine let it.
-pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool, Box<Problem>> {
+pub(crate) async fn started_alone(
+    ctx: &Ctx,
+    services: &[String],
+) -> Result<(bool, Vec<crate::model::Unchecked>), Box<Problem>> {
     let action = Action::Start(services.to_vec());
     let Composed {
         command, renewal, ..
@@ -26,7 +29,10 @@ pub(crate) async fn started_alone(ctx: &Ctx, services: &[String]) -> Result<bool
     let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let first = super::first::started(ctx, &held, services).await;
     super::first::refused(&first)?;
-    Ok(matches!(started, Ok(output) if output.succeeded()))
+    Ok((
+        matches!(started, Ok(output) if output.succeeded()),
+        first.unchecked,
+    ))
 }
 
 /// The Compose invocation for `action` over the named forms, and the operator's own

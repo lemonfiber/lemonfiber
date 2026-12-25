@@ -74,6 +74,13 @@
         "null"
       ]
     },
+    "unchecked": {
+      "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
+      "type": "array",
+      "items": {
+        "$ref": "Unchecked.json"
+      }
+    },
     "unrestarted": {
       "description": "Why the services it restarts were not restarted, where they were not.",
       "type": [

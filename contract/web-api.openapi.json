@@ -20676,6 +20676,13 @@
               "null"
             ]
           },
+          "unchecked": {
+            "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
+            "items": {
+              "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
+          },
           "unrestarted": {
             "description": "Why the services it restarts or starts were not, where they were not.",
             "type": [
@@ -22249,6 +22256,13 @@
               "string",
               "null"
             ]
+          },
+          "unchecked": {
+            "description": "Each part lemonfiber's record says it holds that its start left running, since who\nholds it could not be checked, with the adapter asked and why.",
+            "items": {
+              "$ref": "#/components/schemas/Unchecked"
+            },
+            "type": "array"
           },
           "unrestarted": {
             "description": "Why the services it restarts were not restarted, where they were not.",

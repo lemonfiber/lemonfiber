@@ -311,6 +311,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
+            unchecked: Vec::new(),
             unasked: None,
             waiting: Vec::new(),
             starts: Vec::new(),
