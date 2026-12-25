@@ -297,41 +297,6 @@ async fn a_part_seen_open_before_the_wait_is_never_left_running_on_its_record() 
     assert!(stopped_the_part(&seen), "{seen:?}");
 }
 
-/// The directory the baseline of a machine is kept in, made unwritable while this is held
-/// and writable again when it is dropped, whichever way the test ends.
-#[cfg(unix)]
-struct Unwritable(Option<std::path::PathBuf>);
-
-#[cfg(unix)]
-impl Unwritable {
-    /// The directory the baseline of `machine` is kept in, made unwritable.
-    fn made(machine: &Machine) -> Self {
-        let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::BASELINE);
-        let directory = kept
-            .as_deref()
-            .and_then(std::path::Path::parent)
-            .map(std::path::Path::to_path_buf);
-        let unwritable = Self(directory);
-        unwritable.set(0o555);
-        unwritable
-    }
-
-    /// Give the directory `mode`.
-    fn set(&self, mode: u32) {
-        use std::os::unix::fs::PermissionsExt;
-        if let Some(directory) = &self.0 {
-            let _ = std::fs::set_permissions(directory, std::fs::Permissions::from_mode(mode));
-        }
-    }
-}
-
-#[cfg(unix)]
-impl Drop for Unwritable {
-    fn drop(&mut self) {
-        self.set(0o755);
-    }
-}
-
 #[cfg(unix)]
 #[tokio::test(start_paused = true)]
 async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_be_written() {
@@ -343,7 +308,7 @@ async fn a_part_seen_open_before_the_wait_is_stopped_where_its_record_could_not_
             .refusing(&[lemonfiber_fixtures::support::Question::List]),
     );
     let before = Containers::read(&unlisted).await;
-    let unwritable = Unwritable::made(&machine);
+    let unwritable = crate::test_support::Unwritable::beside(&machine.ctx);
 
     let first = started(&machine.ctx, &before, &[]).await;
 

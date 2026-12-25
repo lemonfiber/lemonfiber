@@ -162,7 +162,12 @@ async fn restoring_one_service_leaves_the_others_untouched() {
         "<Changed/>",
     );
 
-    let targets = backup::destinations(&paths);
+    let targets = backup::restored_areas(
+        &paths,
+        &Scope::Service {
+            name: "sonarr".to_owned(),
+        },
+    );
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
 
     assert_eq!(
@@ -744,3 +749,4 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
 /// operator keeps and restores, and the files beside it are captured as ever.
 mod leaving;
 mod metered;
+mod scoped;

@@ -411,6 +411,20 @@ pub fn destinations(paths: &Paths) -> Vec<(String, PathBuf)> {
     ]
 }
 
+/// Where a restore of `scope` may write: each path inside the archive an entry must lie
+/// under, with the directory its area unpacks into. A single service's restore writes
+/// that service's configuration alone, and an existing setup's nowhere.
+#[must_use]
+pub fn restored_areas(paths: &Paths, scope: &Scope) -> Vec<(String, PathBuf)> {
+    match scope {
+        Scope::WholeStack => destinations(paths),
+        Scope::Service { name } => {
+            vec![(format!("{}/{name}", area::SERVICES), paths.service_config())]
+        }
+        Scope::Existing { .. } => Vec::new(),
+    }
+}
+
 impl Plan {
     /// Each area this plan copies, as its path inside the archive and its label.
     #[must_use]
@@ -507,7 +521,7 @@ fn single_segment(name: &str) -> bool {
     let mut components = Path::new(name).components();
     matches!(
         (components.next(), components.next()),
-        (Some(Component::Normal(_)), None)
+        (Some(Component::Normal(one)), None) if one.to_str() == Some(name)
     )
 }
 

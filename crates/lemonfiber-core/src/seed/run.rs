@@ -79,7 +79,7 @@ use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
 // are, and the record of what lemonfiber last wrote. One answer to each, rather than a
 // second reader beside this one that could disagree with it.
 pub(crate) use applications::resync_application;
-pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded};
+pub(crate) use baseline::{load_baseline, save_baseline, Loaded};
 use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;

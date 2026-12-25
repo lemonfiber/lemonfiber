@@ -167,10 +167,11 @@ pub trait Reader: Send + Sync {
     /// target is refused rather than followed — the archive-traversal footgun a
     /// self-describing manifest cannot close.
     ///
-    /// An entry whose leading area is not in `targets` is not written to a guessed
-    /// place; a build that meets an area it does not know reports it rather than
-    /// silently dropping it, so a partial restore is never mistaken for a complete
-    /// one.
+    /// An entry that lies under none of the paths `targets` names is not written to a
+    /// guessed place: each names the path inside the archive an entry must lie under,
+    /// and a restore of one service names that service's alone. One outside them is
+    /// refused rather than silently dropped, so a partial restore is never mistaken
+    /// for a complete one.
     ///
     /// Atomic against failure, as [`Archive::write`] is: it stages the contents and
     /// swaps them into place, so a fault part-way leaves the prior configuration
@@ -192,7 +193,30 @@ pub trait Reader: Send + Sync {
         targets: &[(String, PathBuf)],
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault>;
+
+    /// Unpack the archive at `src` as [`Reader::extract`] does, running `ready` once every
+    /// entry has been read and found safe and before anything is overwritten.
+    ///
+    /// A reader that stages nothing runs `ready` before it unpacks.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Reader::extract`] would, and `ready`'s own fault, with nothing
+    /// overwritten.
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        meter: Arc<dyn Meter>,
+        ready: Ready,
+    ) -> Result<(), Fault> {
+        ready()?;
+        self.extract(src, targets, meter).await
+    }
 }
+
+/// What runs once an archive is staged and before anything it holds is committed.
+pub type Ready = Box<dyn FnOnce() -> Result<(), Fault> + Send>;
 
 /// Both halves of one adapter: what writes archives and what reads them back.
 ///

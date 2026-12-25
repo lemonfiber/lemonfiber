@@ -28,6 +28,7 @@ use crate::error::{Diagnose as _, Problem};
 use super::{quiesced, Ctx};
 
 mod consent;
+mod forgetting;
 mod refusals;
 
 use crate::error::codes::restore::STILL_RUNNING;
@@ -35,7 +36,7 @@ pub use consent::Consent;
 
 use refusals::{
     corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, not_restored,
-    nowhere, too_new, unforgotten, unsafe_paths,
+    nowhere, too_new, unsafe_paths,
 };
 
 /// What a restore would do, shown before anything is overwritten.
@@ -169,10 +170,7 @@ pub async fn run(
     consent.held(&would)?;
 
     quiesced::required(ctx, STILL_RUNNING, "restore").await?;
-    if let Scope::Service { name } = &would.manifest.scope {
-        unclaimed(ctx, name)?;
-    }
-    let landed = landed(archives, &path, &current_root, repoint, &Starting::of(ctx)).await;
+    let landed = landed(ctx, archives, &path, &current_root, repoint).await;
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed?;
     revoked?;
@@ -186,11 +184,11 @@ pub async fn run(
 /// The archive at `path` unpacked over the files `archives` keeps, and the restored
 /// settings re-pointed at this machine's data root where the operator agreed to it.
 async fn landed(
+    ctx: &Ctx,
     archives: &Archiving,
     path: &Path,
     current_root: &Path,
     repoint: bool,
-    starting: &Starting,
 ) -> Result<Report, Box<Problem>> {
     let report = restore(
         path,
@@ -199,7 +197,7 @@ async fn landed(
         SCHEMA,
         current_root,
         repoint,
-        starting,
+        ctx,
     )
     .await?;
 
@@ -215,15 +213,6 @@ async fn landed(
         .map_err(|failure| Box::new(not_repointed(&failure.problem())))?;
     }
     Ok(report)
-}
-
-/// Forget who holds each part whose state the restore of the service `name` puts back, or
-/// the refusal saying it could not be and nothing was touched.
-fn unclaimed(ctx: &Ctx, name: &str) -> Result<(), Box<Problem>> {
-    let register = super::plugins::read(ctx).ok();
-    let installed = register.as_ref().map(crate::plugin::Register::installed);
-    crate::seed::run::owning::unrestored(ctx, installed, name)
-        .map_err(|failure| Box::new(unforgotten(&failure.problem())))
 }
 
 /// The archive one name reaches beneath the backups directory, or nothing where it
@@ -363,7 +352,8 @@ fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocatio
 /// # Errors
 ///
 /// Returns a [`Problem`] for any reason [`inspect`] would, for a needed re-point
-/// the operator has not accepted, or where the archive could not be unpacked.
+/// the operator has not accepted, where lemonfiber's record of who holds the services it
+/// puts back could not be read or updated, or where the archive could not be unpacked.
 pub async fn restore(
     archive: &Path,
     archives: &Archiving,
@@ -371,7 +361,7 @@ pub async fn restore(
     current_schema: u32,
     current_root: &Path,
     accept_relocation: bool,
-    starting: &Starting,
+    ctx: &Ctx,
 ) -> Result<Report, Box<Problem>> {
     let (paths, reader) = (&archives.paths, archives.vault.as_ref());
     let preview = inspect(
@@ -389,17 +379,26 @@ pub async fn restore(
         }
     }
 
-    let targets = backup::destinations(paths);
-    let meter = starting.begin(
+    let targets = backup::restored_areas(paths, &preview.manifest.scope);
+    let (ready, unwritten) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
+    let meter = Starting::of(ctx).begin(
         What::Restore,
         preview.manifest.scope.clone(),
         0,
         preview.manifest.areas(),
     );
     let extracted = reader
-        .extract(archive, &targets, Arc::clone(&meter) as Arc<dyn Meter>)
+        .extract_when(
+            archive,
+            &targets,
+            Arc::clone(&meter) as Arc<dyn Meter>,
+            ready,
+        )
         .await;
     drop(meter);
+    if let Some(refusal) = unwritten.refusal() {
+        return Err(Box::new(refusal));
+    }
     extracted.map_err(|fault| Box::new(not_restored(&fault)))?;
 
     let Preview {

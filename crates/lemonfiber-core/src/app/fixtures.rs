@@ -45,6 +45,7 @@ pub(crate) struct FakeArchive {
     pub(crate) written: Mutex<Vec<PathBuf>>,
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
+    pub(crate) aimed: Mutex<Vec<Vec<String>>>,
 }
 
 impl FakeArchive {
@@ -64,6 +65,7 @@ impl FakeArchive {
             written: Mutex::new(Vec::new()),
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
+            aimed: Mutex::new(Vec::new()),
         }
     }
 
@@ -113,6 +115,11 @@ impl FakeArchive {
     /// What it was asked to unpack, in the order it was asked.
     pub(crate) fn extractions(&self) -> Vec<PathBuf> {
         self.extracted.lock().map(|e| e.clone()).unwrap_or_default()
+    }
+
+    /// The paths inside the archive each unpacking was told its entries must lie under.
+    pub(crate) fn aims(&self) -> Vec<Vec<String>> {
+        self.aimed.lock().map(|a| a.clone()).unwrap_or_default()
     }
 
     /// Where it was asked to write, in the order it was asked.
@@ -179,10 +186,10 @@ impl Reader for FakeArchive {
     async fn extract(
         &self,
         src: &Path,
-        _targets: &[(String, PathBuf)],
+        targets: &[(String, PathBuf)],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        extract(self, src, _targets)
+        extract(self, src, targets)
     }
 }
 
@@ -233,9 +240,12 @@ fn remove(archive: &FakeArchive, _dir: &Path, name: &str) -> Result<(), Fault> {
     archive.remove.clone()
 }
 
-fn extract(archive: &FakeArchive, src: &Path, _targets: &[(String, PathBuf)]) -> Result<(), Fault> {
+fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> Result<(), Fault> {
     if let Ok(mut extracted) = archive.extracted.lock() {
         extracted.push(src.to_path_buf());
+    }
+    if let Ok(mut aimed) = archive.aimed.lock() {
+        aimed.push(targets.iter().map(|(within, _)| within.clone()).collect());
     }
     archive.extract.clone()
 }

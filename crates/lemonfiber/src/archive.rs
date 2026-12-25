@@ -22,7 +22,7 @@ use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use lemonfiber_core::archive::{Archive, Fault, Reader, Space};
+use lemonfiber_core::archive::{Archive, Fault, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::instant::Instant;
@@ -279,8 +279,14 @@ fn manifest_in(src: &Path) -> Result<Manifest, Fault> {
     Err(Fault::new("the archive holds no manifest"))
 }
 
-/// Unpack each named area beside its target, and commit only once all of them landed.
-fn extracted(src: &Path, targets: &[(String, PathBuf)], meter: &dyn Meter) -> Result<(), Fault> {
+/// Unpack each named area beside its target, run `ready`, and commit only once all of them
+/// landed and `ready` passed.
+fn extracted(
+    src: &Path,
+    targets: &[(String, PathBuf)],
+    meter: &dyn Meter,
+    ready: Ready,
+) -> Result<(), Fault> {
     meter.whole(unpacked(src)?);
     // Each area is unpacked into a staging sibling of its target first; the
     // targets are not touched until every entry has been read and found safe,
@@ -297,7 +303,7 @@ fn extracted(src: &Path, targets: &[(String, PathBuf)], meter: &dyn Meter) -> Re
         let _ = remove_any(staging);
     }
 
-    let staged = stage(src, &plan, meter);
+    let staged = stage(src, &plan, meter).and_then(|()| ready());
     if let Err(error) = staged {
         for (_, _, staging) in &plan {
             let _ = remove_any(staging);
@@ -428,9 +434,20 @@ impl Reader for Tar {
         targets: &[(String, PathBuf)],
         meter: Arc<dyn Meter>,
     ) -> Result<(), Fault> {
+        self.extract_when(src, targets, meter, Box::new(|| Ok(())))
+            .await
+    }
+
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        meter: Arc<dyn Meter>,
+        ready: Ready,
+    ) -> Result<(), Fault> {
         let src = src.to_path_buf();
         let targets = targets.to_vec();
-        away(move || extracted(&src, &targets, meter.as_ref())).await
+        away(move || extracted(&src, &targets, meter.as_ref(), ready)).await
     }
 }
 

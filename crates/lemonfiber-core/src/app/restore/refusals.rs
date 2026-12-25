@@ -81,6 +81,24 @@ pub(crate) fn unforgotten(cause: &Problem) -> Problem {
     .caused_by(cause.clone())
 }
 
+/// The refusal for a restore whose record of who holds the services it puts back is there
+/// but could not be read.
+pub(crate) fn unread() -> Problem {
+    Problem::new(
+        CLAIM_UNFORGOTTEN,
+        "The backup was not restored: lemonfiber could not read its record of who holds the \
+         services it puts back",
+        "The restored state may be from before lemonfiber claimed a service, and a record that \
+         outlived it would keep that service running on a claim it never made. Nothing was \
+         touched.",
+        Remedy::new(
+            "Check baseline.json in lemonfiber's configuration directory can be read, then \
+             restore again",
+        ),
+    )
+    .in_state(State::Guided)
+}
+
 /// The problem for an archive that cannot be read at all.
 pub(crate) fn corrupt(fault: &Fault) -> Problem {
     Problem::new(

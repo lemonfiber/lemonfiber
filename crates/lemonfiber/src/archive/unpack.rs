@@ -78,14 +78,17 @@ pub(super) fn stage(
             .filter(|component| !matches!(component, Component::CurDir))
             .collect();
         let mut components = normalized.components();
-        let Some(Component::Normal(area)) = components.next() else {
+        let Some(Component::Normal(_)) = components.next() else {
             // Nothing but `.`: the archive's own root marker, not a member.
             continue;
         };
-        let area = area.to_string_lossy().into_owned();
-        let Some((_, _, staging)) = plan.iter().find(|(name, _, _)| *name == area) else {
+        let Some((_, _, staging)) = plan
+            .iter()
+            .find(|(within, _, _)| normalized.starts_with(within))
+        else {
             return Err(Fault::new(format!(
-                "the archive holds an area this build does not know: {area}"
+                "the archive entry {} lies outside every area this restore writes",
+                normalized.display()
             )));
         };
 

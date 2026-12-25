@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, relocation, Compatibility, Existing, Item, Manifest, Member, Pace, Plan, Retention,
-    Scope, SCHEMA,
+    area, plan, relocation, restored_areas, Compatibility, Existing, Item, Manifest, Member, Pace,
+    Plan, Retention, Scope, SCHEMA,
 };
 use crate::config::paths::Paths;
 use crate::instant::Instant;
@@ -402,6 +402,37 @@ fn a_single_service_name_that_is_more_than_one_segment_is_caught() {
     );
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     assert_eq!(manifest.escapes(), vec!["a/b".to_owned()]);
+}
+
+#[test]
+fn a_single_service_name_that_is_not_exactly_one_plain_segment_is_caught() {
+    for name in ["sonarr/", "sonarr/.", "./sonarr", "..", ".", ""] {
+        let plan = plan(
+            &paths(),
+            &Scope::Service {
+                name: name.to_owned(),
+            },
+            &[],
+        );
+        let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
+        assert!(manifest.escapes().contains(&name.to_owned()), "{name:?}");
+    }
+}
+
+#[test]
+fn a_restore_of_one_service_writes_that_service_alone_and_of_the_stack_every_area() {
+    let one = Scope::Service {
+        name: "sonarr".to_owned(),
+    };
+    let areas = |scope: &Scope| -> Vec<String> {
+        restored_areas(&paths(), scope)
+            .into_iter()
+            .map(|(within, _)| within)
+            .collect()
+    };
+
+    assert_eq!(areas(&one), ["services/sonarr"]);
+    assert_eq!(areas(&Scope::WholeStack), ["config", "services", "stack"]);
 }
 
 fn taken(name: &str, at: Instant) -> Existing {

@@ -65,22 +65,9 @@ pub(crate) fn load_baseline(ctx: &Ctx) -> Loaded {
 /// the worst a lost write costs is the next run re-reading current state as the
 /// baseline rather than the prior one.
 pub(crate) fn save_baseline(ctx: &Ctx, baseline: &crate::baseline::Baseline) {
-    let _ = written_baseline(ctx, baseline);
-}
-
-/// Write the baseline where the next run will read it, or say why it could not be.
-///
-/// # Errors
-///
-/// Returns the store's [`store::Failure`] where the file could not be written.
-pub(crate) fn written_baseline(
-    ctx: &Ctx,
-    baseline: &crate::baseline::Baseline,
-) -> Result<(), store::Failure> {
-    let Some(path) = baseline_path(ctx) else {
-        return Ok(());
-    };
-    store::write(&path, &serde_json::to_string(baseline).unwrap_or_default())
+    if let Some(path) = baseline_path(ctx) {
+        let _ = store::write(&path, &serde_json::to_string(baseline).unwrap_or_default());
+    }
 }
 
 /// Where the baseline is kept: beside the environment file, in the configuration

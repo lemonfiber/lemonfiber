@@ -1,4 +1,4 @@
-use super::unrestored;
+use super::{resting, unrestoring, Unread};
 use crate::app::Ctx;
 use crate::baseline::Baseline;
 use crate::plugin::Installed;
@@ -43,6 +43,15 @@ fn holding(name: &str, held: &[&str]) -> Ctx {
     ctx
 }
 
+/// Forget, at `ctx`, who holds each of `services`, or every service where none, saying why
+/// where it could not.
+fn unrestored(ctx: &Ctx, services: Option<&[String]>) -> Result<(), String> {
+    let forgetting = unrestoring(ctx, services).map_err(|Unread| "unread".to_owned())?;
+    forgetting.map_or(Ok(()), |forgetting| {
+        forgetting.written().map_err(|_| "unwritten".to_owned())
+    })
+}
+
 /// Each of `services` the baseline at `ctx` still records anything of who holds it for.
 fn recorded<'a>(ctx: &Ctx, services: &[&'a str]) -> Vec<&'a str> {
     let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
@@ -66,7 +75,7 @@ fn a_restore_of_a_part_or_a_sibling_it_keeps_state_in_forgets_who_holds_that_par
     ] {
         let ctx = holding(&format!("unrestored-{restored}"), &all);
 
-        let forgotten = unrestored(&ctx, Some(&installed()), restored);
+        let forgotten = unrestored(&ctx, resting(Some(&installed()), restored).as_deref());
 
         assert!(forgotten.is_ok(), "{restored}");
         assert_eq!(recorded(&ctx, &all), left, "{restored}");
@@ -78,7 +87,7 @@ fn a_restore_with_what_is_installed_unknown_forgets_every_part_lemonfiber_holds(
     let all = [PART, QUEUE, ELSEWHERE];
     let ctx = holding("unrestored-unknown", &all);
 
-    let forgotten = unrestored(&ctx, None, DATABASE);
+    let forgotten = unrestored(&ctx, resting(None, DATABASE).as_deref());
 
     assert!(forgotten.is_ok());
     assert_eq!(recorded(&ctx, &all), Vec::<&str>::new());
@@ -88,15 +97,27 @@ fn a_restore_with_what_is_installed_unknown_forgets_every_part_lemonfiber_holds(
 fn a_restore_of_a_service_no_plugin_brings_forgets_its_own_record() {
     let ctx = holding("unrestored-unbrought", &["gone", PART]);
 
-    let forgotten = unrestored(&ctx, Some(&installed()), "gone");
+    let forgotten = unrestored(&ctx, resting(Some(&installed()), "gone").as_deref());
 
     assert!(forgotten.is_ok());
     assert_eq!(recorded(&ctx, &["gone", PART]), [PART]);
 }
 
 #[test]
-fn a_rehearsed_restore_or_one_over_an_unreadable_baseline_forgets_nothing() {
+fn a_rehearsed_restore_forgets_nothing() {
     let rehearsed = holding("unrestored-rehearsed", &[PART]);
+
+    let at_rehearsal = unrestored(
+        &rehearsed.clone().rehearsing(),
+        resting(Some(&installed()), PART).as_deref(),
+    );
+
+    assert_eq!(at_rehearsal, Ok(()));
+    assert_eq!(recorded(&rehearsed, &[PART]), [PART]);
+}
+
+#[test]
+fn a_restore_over_a_baseline_that_cannot_be_read_is_refused_and_writes_nothing() {
     let unread = crate::app::fixtures::ctx_at("unrestored-unread");
     let Some(path) = crate::app::targets::beside_env(&unread, crate::config::paths::BASELINE)
     else {
@@ -105,11 +126,9 @@ fn a_rehearsed_restore_or_one_over_an_unreadable_baseline_forgets_nothing() {
     assert!(std::fs::create_dir_all(path.parent().unwrap_or(&path)).is_ok());
     assert!(std::fs::write(&path, "not a baseline").is_ok());
 
-    let at_rehearsal = unrestored(&rehearsed.clone().rehearsing(), Some(&installed()), PART);
-    let over_unread = unrestored(&unread, Some(&installed()), PART);
+    let over_unread = unrestored(&unread, resting(Some(&installed()), PART).as_deref());
 
-    assert!(at_rehearsal.is_ok() && over_unread.is_ok());
-    assert_eq!(recorded(&rehearsed, &[PART]), [PART]);
+    assert_eq!(over_unread, Err("unread".to_owned()));
     assert_eq!(
         std::fs::read_to_string(&path).ok().as_deref(),
         Some("not a baseline")
@@ -117,10 +136,26 @@ fn a_rehearsed_restore_or_one_over_an_unreadable_baseline_forgets_nothing() {
 }
 
 #[test]
+fn a_restore_forgets_a_part_bound_to_a_sibling_its_plugin_does_not_bring() {
+    let mut astray = a_placed(PART, &[], Some(9000));
+    astray.fields.joins = vec!["missing".to_owned()];
+    let installed = vec![
+        an_installed("plugin", vec![astray]),
+        an_installed("another", vec![a_placed(ELSEWHERE, &[], Some(9001))]),
+    ];
+    let ctx = holding("unrestored-astray", &[PART, ELSEWHERE]);
+
+    let forgotten = unrestored(&ctx, resting(Some(&installed), ELSEWHERE).as_deref());
+
+    assert_eq!(forgotten, Ok(()));
+    assert_eq!(recorded(&ctx, &[PART, ELSEWHERE]), Vec::<&str>::new());
+}
+
+#[test]
 fn a_restore_that_finds_nothing_to_forget_writes_nothing() {
     let ctx = crate::app::fixtures::ctx_at("unrestored-nothing");
 
-    let forgotten = unrestored(&ctx, Some(&installed()), PART);
+    let forgotten = unrestored(&ctx, resting(Some(&installed()), PART).as_deref());
 
     assert!(forgotten.is_ok());
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE);
@@ -128,31 +163,18 @@ fn a_restore_that_finds_nothing_to_forget_writes_nothing() {
 }
 
 #[cfg(unix)]
-#[test]
-fn a_restore_whose_record_cannot_be_written_says_so() {
-    use std::os::unix::fs::PermissionsExt as _;
-    let ctx = holding("unrestored-unwritable", &[PART]);
-    let Some(directory) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
-        .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
-    else {
-        unreachable!("the context keeps its environment file somewhere")
-    };
-    let _restored = Writable(directory.clone());
-    assert!(std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o555)).is_ok());
+mod unwritable {
+    use super::{holding, installed, resting, unrestored, PART};
+    use crate::test_support::Unwritable;
 
-    let forgotten = unrestored(&ctx, Some(&installed()), PART);
+    #[test]
+    fn a_restore_whose_record_cannot_be_written_says_so() {
+        let ctx = holding("unrestored-unwritable", &[PART]);
+        let unwritable = Unwritable::beside(&ctx);
 
-    assert!(forgotten.is_err());
-}
+        let forgotten = unrestored(&ctx, resting(Some(&installed()), PART).as_deref());
 
-/// A directory made writable again when this is dropped, whichever way the test ends.
-#[cfg(unix)]
-struct Writable(std::path::PathBuf);
-
-#[cfg(unix)]
-impl Drop for Writable {
-    fn drop(&mut self) {
-        use std::os::unix::fs::PermissionsExt as _;
-        let _ = std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755));
+        drop(unwritable);
+        assert_eq!(forgotten, Err("unwritten".to_owned()));
     }
 }

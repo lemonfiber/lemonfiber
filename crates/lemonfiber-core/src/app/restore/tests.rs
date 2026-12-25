@@ -7,7 +7,7 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::{inspect, restore, run, Consent, Kept, STILL_RUNNING};
 use crate::admission::Credential;
-use crate::app::fixtures::{archiving, keeping, scratch, unkept, FakeArchive, CURRENT};
+use crate::app::fixtures::{archiving, keeping, scratch, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Fault};
 use crate::backup::{Member, Scope, SCHEMA};
@@ -41,7 +41,7 @@ async fn restoring(reader: &Arc<FakeArchive>) -> Result<super::Report, Box<super
         SCHEMA,
         Path::new("/srv/media"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await
 }
@@ -177,7 +177,7 @@ async fn a_much_older_archive_is_previewed_as_a_downgrade_and_still_restores() {
         SCHEMA,
         Path::new("/srv/media"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await;
     assert!(report.is_ok(), "a warned downgrade still restores");
@@ -203,7 +203,7 @@ async fn a_restore_onto_a_different_data_root_waits_for_the_re_point_to_be_accep
         SCHEMA,
         Path::new("/mnt/library"),
         false,
-        &unkept(),
+        &stopped(),
     )
     .await
     .err()
@@ -222,7 +222,7 @@ async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accep
         SCHEMA,
         Path::new("/mnt/library"),
         true,
-        &unkept(),
+        &stopped(),
     )
     .await
     .map_err(|problem| *problem);

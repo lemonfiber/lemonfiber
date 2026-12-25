@@ -229,8 +229,9 @@ fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
     })
 }
 
-/// Each service of `installed` whose state the service `restored` keeps: that service,
-/// and each bound to it, directly or through another.
+/// Each service of `installed` whose state the service `restored` may keep: that service,
+/// each whose own `joins` or `with` reach it, directly or through another, and each bound
+/// to a sibling its plugin does not bring.
 pub(crate) fn resting_on<'a>(installed: &'a Installed, restored: &str) -> Vec<&'a str> {
     installed
         .services
@@ -238,7 +239,7 @@ pub(crate) fn resting_on<'a>(installed: &'a Installed, restored: &str) -> Vec<&'
         .filter(|placed| {
             placed.service == restored
                 || reached(installed, &placed.service, read(placed).bound)
-                    .is_some_and(|siblings| siblings.contains_key(restored))
+                    .is_none_or(|siblings| siblings.contains_key(restored))
         })
         .map(|placed| placed.service.as_str())
         .collect()
