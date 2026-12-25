@@ -201,7 +201,7 @@ impl Reader for FakeArchive {
         targets: &[(String, PathBuf)],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
-        extract(self, src, targets)
+        unpacked(self, src, targets, Box::new(|| Ok(())))
     }
 
     async fn extract_when(
@@ -211,20 +211,36 @@ impl Reader for FakeArchive {
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
         ready: crate::archive::Ready,
     ) -> Result<(), Fault> {
-        if self.extract.as_ref().is_err_and(|fault| !fault.committed) {
-            return self.extract.clone();
-        }
-        if let Some(spoiled) = &self.spoiling {
-            let _ = std::fs::write(spoiled, "not a baseline");
-        }
-        ready()?;
-        if let Some(blocked) = &self.blocking {
-            let _ = std::fs::remove_file(blocked);
-            let _ = std::fs::create_dir_all(blocked);
-        }
-        self.commit.clone()?;
-        extract(self, src, targets)
+        unpacked(self, src, targets, ready)
     }
+}
+
+/// What `archive` comes to unpacking `src` into `targets`, running `ready` once it has
+/// staged: a fault it raises before anything is moved comes before `ready`, and one it
+/// raises committing, after.
+fn unpacked(
+    archive: &FakeArchive,
+    src: &Path,
+    targets: &[(String, PathBuf)],
+    ready: crate::archive::Ready,
+) -> Result<(), Fault> {
+    if archive
+        .extract
+        .as_ref()
+        .is_err_and(|fault| !fault.committed)
+    {
+        return archive.extract.clone();
+    }
+    if let Some(spoiled) = &archive.spoiling {
+        let _ = std::fs::write(spoiled, "not a baseline");
+    }
+    ready()?;
+    if let Some(blocked) = &archive.blocking {
+        let _ = std::fs::remove_file(blocked);
+        let _ = std::fs::create_dir_all(blocked);
+    }
+    archive.commit.clone()?;
+    extract(archive, src, targets)
 }
 
 /// A context that keeps its archives in the shared layout, through `vault`.
@@ -275,12 +291,14 @@ fn remove(archive: &FakeArchive, _dir: &Path, name: &str) -> Result<(), Fault> {
 }
 
 fn extract(archive: &FakeArchive, src: &Path, targets: &[(String, PathBuf)]) -> Result<(), Fault> {
-    if let Ok(mut extracted) = archive.extracted.lock() {
-        extracted.push(src.to_path_buf());
-    }
-    if let Ok(mut aimed) = archive.aimed.lock() {
-        aimed.push(targets.iter().map(|(within, _)| within.clone()).collect());
-    }
+    let _ = archive
+        .extracted
+        .lock()
+        .map(|mut extracted| extracted.push(src.to_path_buf()));
+    let _ = archive
+        .aimed
+        .lock()
+        .map(|mut aimed| aimed.push(targets.iter().map(|(within, _)| within.clone()).collect()));
     archive.extract.clone()
 }
 

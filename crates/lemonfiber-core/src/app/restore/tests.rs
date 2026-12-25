@@ -254,6 +254,31 @@ async fn a_restore_whose_extraction_fails_says_whether_it_had_moved_anything() {
 }
 
 #[tokio::test]
+async fn the_fake_reader_unpacks_alike_asked_with_or_without_what_runs_first() {
+    use crate::archive::Reader as _;
+    let reader = FakeArchive::holding(CURRENT, SCHEMA);
+    let targets = [("services".to_owned(), PathBuf::from("/srv/config"))];
+    let meter = crate::app::fixtures::unkept().begin(
+        crate::copying::What::Restore,
+        Scope::WholeStack,
+        0,
+        Vec::new(),
+    );
+
+    let unpacked = reader
+        .extract(
+            &archive(),
+            &targets,
+            meter as Arc<dyn crate::copying::Meter>,
+        )
+        .await;
+
+    assert_eq!(unpacked, Ok(()));
+    assert_eq!(reader.extractions(), vec![archive()]);
+    assert_eq!(reader.aims(), [["services"]]);
+}
+
+#[tokio::test]
 async fn a_restore_refused_over_what_a_stopped_restore_left_says_to_move_it() {
     let left = Path::new("/srv/config/sonarr.replaced");
     let reader = Arc::new(FakeArchive {

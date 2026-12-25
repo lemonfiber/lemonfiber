@@ -184,6 +184,25 @@ fn a_restore_that_finds_nothing_to_forget_writes_nothing() {
     assert!(kept.is_some_and(|path| !path.exists()));
 }
 
+#[test]
+fn a_restore_whose_parts_have_no_record_leaves_the_record_as_it_was() {
+    let ctx = holding("unrestored-unheld", &[ELSEWHERE]);
+    let kept = || {
+        crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
+            .and_then(|path| std::fs::read(path).ok())
+    };
+    let before = kept();
+    let Ok(Some(forgetting)) = unrestoring(&ctx, resting(Some(&installed()), PART)) else {
+        unreachable!("a run keeping a baseline it can read forgets through it")
+    };
+
+    let forgotten = forgetting.done();
+
+    assert!(matches!(forgotten, Ok(None)));
+    assert!(before.is_some());
+    assert_eq!(kept(), before);
+}
+
 #[cfg(unix)]
 mod unwritable {
     use super::{holding, installed, resting, unrestored, PART};
