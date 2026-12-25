@@ -110,12 +110,11 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
 }
 
 /// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
-/// that names no install, where it is not a rehearsal.
+/// that names no install, where it is not a rehearsal and the baseline reads.
 ///
 /// # Errors
 ///
-/// Returns the store's failure where the baseline is there but could not be read, or
-/// could not be written.
+/// Returns the store's failure where the baseline could not be written.
 pub(crate) fn unvouched(
     ctx: &Ctx,
     installed: &Installed,
@@ -124,19 +123,13 @@ pub(crate) fn unvouched(
         return Ok(());
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
-    if lost {
-        return Err(crate::config::store::Failure::Unreadable {
-            path: super::super::baseline::baseline_path(ctx).unwrap_or_default(),
-            reason: "it is not a record lemonfiber can read".to_owned(),
-        });
-    }
     let services: Vec<&str> = installed
         .services
         .iter()
         .map(|placed| placed.service.as_str())
         .filter(|id| unstamped(&baseline, id))
         .collect();
-    if services.is_empty() {
+    if lost || services.is_empty() {
         return Ok(());
     }
     for id in services {
