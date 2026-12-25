@@ -70,22 +70,34 @@ fn a_connection_not_answering_is_reported_as_the_second_try_found_it() {
     assert_eq!(reported.assessment, Assessment::Assessed);
 }
 
+/// What a pass answers, given how long has gone by since the first.
+type Answering = Box<dyn Fn(std::time::Duration) -> Result<Report, Box<crate::error::Problem>>>;
+
+/// A pass on the paused clock answering as `answering` says for the time gone by.
+///
+/// Every test's pass is made here, so every test drives one instantiation of the wait.
+fn passing(
+    answering: Answering,
+) -> impl FnMut() -> std::future::Ready<Result<Report, Box<crate::error::Problem>>> {
+    let started = tokio::time::Instant::now();
+    move || std::future::ready(answering(started.elapsed()))
+}
+
 /// A pass on the paused clock: `FlareSolverr into Prowlarr` not answering until `answers`
 /// has gone by, wired from then on.
 fn solver_answering(
     answers: std::time::Duration,
 ) -> impl FnMut() -> std::future::Ready<Result<Report, Box<crate::error::Problem>>> {
-    let started = tokio::time::Instant::now();
-    move || {
-        let state = if started.elapsed() >= answers {
+    passing(Box::new(move |elapsed| {
+        let state = if elapsed >= answers {
             State::Wired
         } else {
             State::Skipped {
                 reason: NOT_ANSWERING.to_owned(),
             }
         };
-        std::future::ready(Ok(passed(vec![one("FlareSolverr into Prowlarr", state)])))
-    }
+        Ok(passed(vec![one("FlareSolverr into Prowlarr", state)]))
+    }))
 }
 
 /// A solver whose cold start outlasts two later passes is wired by a pass after it, inside
@@ -201,15 +213,16 @@ async fn a_later_pass_that_fails_keeps_what_the_pass_before_it_did() {
         because: "it would not stop".to_owned(),
     }];
 
-    let settled = settled(first, UNANSWERED, || async {
+    let falling_over = passing(Box::new(|_| {
         Err(Box::new(crate::error::Problem::new(
             crate::error::codes::life::UNCLAIMED_RUNNING,
             "it fell over",
             "it fell over",
             crate::error::Remedy::new("try again"),
         )))
-    })
-    .await;
+    }));
+
+    let settled = settled(first, UNANSWERED, falling_over).await;
 
     assert_eq!(
         settled.wirings,
