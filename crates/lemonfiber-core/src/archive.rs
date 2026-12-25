@@ -57,6 +57,9 @@ pub struct Fault {
     pub committed: bool,
     /// Whether this was raised writing on this machine, rather than reading the archive.
     pub writing: bool,
+    /// What a restore that stopped part-way left where an unpacking would commit, where
+    /// that is what was refused.
+    pub left: Option<String>,
 }
 
 impl Fault {
@@ -68,6 +71,16 @@ impl Fault {
             refused: None,
             committed: false,
             writing: false,
+            left: None,
+        }
+    }
+
+    /// The refusal to commit over `path`, which a restore that stopped part-way left.
+    #[must_use]
+    pub fn left(path: &std::path::Path, message: impl Into<String>) -> Self {
+        Self {
+            left: Some(path.display().to_string()),
+            ..Self::new(message)
         }
     }
 
@@ -103,6 +116,7 @@ impl Fault {
             refused: Some(named.join("/")),
             committed: false,
             writing: false,
+            left: None,
         }
     }
 }

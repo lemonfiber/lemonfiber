@@ -14,6 +14,7 @@ use crate::backup::{Member, Scope, SCHEMA};
 use crate::config::paths::Paths;
 use crate::config::Settings;
 use crate::device_keys::{Backing, Kept as DeviceKeys, Record as DeviceKey};
+use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::CORRUPT;
 use crate::error::codes::restore::INCOMPATIBLE;
 use crate::error::codes::restore::MOVED_ON;
@@ -250,6 +251,35 @@ async fn a_restore_whose_extraction_fails_says_whether_it_had_moved_anything() {
         let refusal = restoring(&reader).await.err().map(|problem| problem.code);
         assert_eq!(refusal, Some(code));
     }
+}
+
+#[tokio::test]
+async fn a_restore_refused_over_what_a_stopped_restore_left_says_to_move_it() {
+    let left = Path::new("/srv/config/sonarr.replaced");
+    let reader = Arc::new(FakeArchive {
+        extract: Err(Fault::left(left, "left by a restore that stopped part-way")),
+        ..FakeArchive::holding(CURRENT, SCHEMA)
+    });
+
+    let Err(refusal) = restoring(&reader).await else {
+        unreachable!("a restore over what a stopped one left is refused")
+    };
+
+    assert_eq!(refusal.code, CONFIG_NOT_WRITTEN);
+    assert!(refusal.summary.contains("stopped earlier"));
+    assert_eq!(
+        refusal.detail.as_deref(),
+        Some("/srv/config/sonarr.replaced")
+    );
+    let remedied: Vec<&str> = refusal
+        .remedies
+        .iter()
+        .map(|one| one.action.as_str())
+        .collect();
+    assert!(
+        remedied.iter().any(|one| one.contains("somewhere safe")),
+        "{remedied:?}"
+    );
 }
 
 /// The name a whole-stack archive is kept under.

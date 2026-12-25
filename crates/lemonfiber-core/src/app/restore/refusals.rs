@@ -104,6 +104,22 @@ pub(crate) fn unrestored(cause: &Problem) -> Problem {
     .caused_by(cause.clone())
 }
 
+/// The refusal for a restore that would commit over what a restore that stopped part-way
+/// left, as `fault` names it.
+pub(crate) fn left_behind(fault: &Fault) -> Problem {
+    Problem::new(
+        CONFIG_NOT_WRITTEN,
+        "The backup was not restored: a restore that was stopped earlier left something where \
+         this one would write",
+        "A restore moves what it replaces aside before it puts the new copy in place, and one \
+         that stopped part-way left that aside behind. It may be the only copy of what it held, \
+         so nothing was moved and the configuration is as it was.",
+        Remedy::new("Move what is named below somewhere safe, then restore again"),
+    )
+    .in_state(State::Guided)
+    .with_detail(fault.left.clone().unwrap_or_default())
+}
+
 /// The refusal for a restore that could not write where it restores to, as `fault` says,
 /// before it moved anything.
 pub(crate) fn unstaged(fault: &Fault) -> Problem {

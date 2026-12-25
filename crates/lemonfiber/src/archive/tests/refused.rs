@@ -185,7 +185,9 @@ async fn an_aside_a_stopped_restore_left_is_not_deleted_but_refused_before_what_
         unreachable!("a restore over a stopped restore's aside is not committed")
     };
     assert!(!fault.committed);
-    assert!(fault.writing);
+    assert!(!fault.writing);
+    let named = aside.display().to_string();
+    assert_eq!(fault.left.as_deref(), Some(named.as_str()));
     assert!(fault.message.contains("sonarr.replaced"));
     assert!(!ran.load(Ordering::SeqCst));
     let kept = fs::read_to_string(aside.join("config.xml"));

@@ -36,8 +36,8 @@ use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
 
 use refusals::{
-    corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, not_restored,
-    nowhere, too_new, unsafe_entry, unsafe_paths, unstaged,
+    corrupt, incompatible, left_behind, needs_repoint, not_kept_here, not_ours, not_repointed,
+    not_restored, nowhere, too_new, unsafe_entry, unsafe_paths, unstaged,
 };
 
 /// What a restore would do, shown before anything is overwritten.
@@ -483,6 +483,7 @@ fn unlanded(fault: &Fault, forgot: &forgetting::Forgot) -> Refused {
     let problem = match forgot.undone() {
         Err(unrestored) => unrestored,
         Ok(()) if fault.refused.is_some() => Box::new(unsafe_entry(fault)),
+        Ok(()) if fault.left.is_some() => Box::new(left_behind(fault)),
         Ok(()) if fault.writing => Box::new(unstaged(fault)),
         Ok(()) => Box::new(corrupt(fault)),
     };

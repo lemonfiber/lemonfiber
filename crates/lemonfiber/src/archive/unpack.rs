@@ -193,12 +193,14 @@ pub(super) fn left_aside(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
         for child in children.flatten() {
             let aside = aside_of(&target.join(child.file_name()));
             if aside.symlink_metadata().is_ok() {
-                return Err(Fault::new(format!(
-                    "{} was left by a restore that stopped part-way, and may be the only copy \
-                     of what it held; move it somewhere safe, then restore again",
-                    aside.display()
-                ))
-                .while_writing());
+                return Err(Fault::left(
+                    &aside,
+                    format!(
+                        "{} was left by a restore that stopped part-way, and may be the only \
+                         copy of what it held",
+                        aside.display()
+                    ),
+                ));
             }
         }
     }
