@@ -47,10 +47,12 @@ impl Loaded {
 /// be there but unreadable is safer surfaced for the operator to re-baseline than
 /// silently treated as one that never existed.
 pub(crate) fn load_baseline(ctx: &Ctx) -> Loaded {
-    let Some(path) = baseline_path(ctx) else {
-        return Loaded::Fresh;
-    };
-    match std::fs::read_to_string(&path) {
+    baseline_path(ctx).map_or(Loaded::Fresh, |path| loaded_at(&path))
+}
+
+/// The baseline kept at `path`, as [`load_baseline`] reads it.
+pub(super) fn loaded_at(path: &std::path::Path) -> Loaded {
+    match std::fs::read_to_string(path) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Loaded::Fresh,
         Err(_) => Loaded::Lost,
         Ok(text) => match serde_json::from_str(&text) {

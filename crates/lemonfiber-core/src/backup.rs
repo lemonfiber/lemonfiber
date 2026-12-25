@@ -401,13 +401,14 @@ pub(crate) fn part(entry: &str, areas: &[(String, String)]) -> Option<String> {
 }
 
 /// The restore hands these to the archive reader, which unpacks each member under
-/// the directory its area names.
+/// the directory its area names and commits the areas in this order: lemonfiber's
+/// configuration last.
 #[must_use]
 pub fn destinations(paths: &Paths) -> Vec<(String, PathBuf)> {
     vec![
-        (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
         (area::SERVICES.to_owned(), paths.service_config()),
         (area::STACK.to_owned(), paths.stack()),
+        (area::CONFIG.to_owned(), paths.config_dir().to_path_buf()),
     ]
 }
 
@@ -496,7 +497,7 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !single_segment(name) {
+            if !shaped_as_a_service_id(name) {
                 escaping.push(name.clone());
             }
         }
@@ -515,14 +516,14 @@ fn contained(path: &str) -> bool {
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
 }
 
-/// Whether a service name is a single ordinary path segment — no separators, no
-/// traversal — so joining it onto the service-config directory cannot leave it.
-fn single_segment(name: &str) -> bool {
-    let mut components = Path::new(name).components();
-    matches!(
-        (components.next(), components.next()),
-        (Some(Component::Normal(one)), None) if one.to_str() == Some(name)
-    )
+/// Whether a service name is shaped as a service id: lowercase ASCII letters, digits and
+/// hyphens, beginning with a letter. Such a name is one path segment, so joining it onto
+/// the service-config directory cannot leave it, and no two of them differ only in case.
+fn shaped_as_a_service_id(name: &str) -> bool {
+    name.starts_with(|letter: char| letter.is_ascii_lowercase())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 mod compatibility;

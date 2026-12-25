@@ -29,9 +29,10 @@ use super::{quiesced, Ctx};
 
 mod consent;
 mod forgetting;
+mod naming;
 mod refusals;
 
-use crate::error::codes::restore::STILL_RUNNING;
+use crate::error::codes::restore::{NOT_REPOINTED, NOT_RESTORED, STILL_RUNNING};
 pub use consent::Consent;
 
 use refusals::{
@@ -157,6 +158,7 @@ pub async fn run(
         vault,
     )
     .await?;
+    naming::known(ctx, &would.manifest.scope)?;
     if !consent.overwrites() {
         return Ok(Restoration {
             would,
@@ -170,7 +172,10 @@ pub async fn run(
     consent.held(&would)?;
 
     quiesced::required(ctx, STILL_RUNNING, "restore").await?;
-    let landed = landed(ctx, archives, &path, &current_root, repoint).await;
+    let landed = match landed(ctx, archives, &path, &current_root, repoint).await {
+        Err(problem) if !overwrote(&problem) => return Err(problem),
+        landed => landed,
+    };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed?;
     revoked?;
@@ -179,6 +184,12 @@ pub async fn run(
         would,
         done: Some(report),
     })
+}
+
+/// Whether a restore refused with `problem` may have overwritten anything: one that stopped
+/// while unpacking, or after it landed.
+fn overwrote(problem: &Problem) -> bool {
+    problem.code == NOT_RESTORED || problem.code == NOT_REPOINTED
 }
 
 /// The archive at `path` unpacked over the files `archives` keeps, and the restored
@@ -379,6 +390,7 @@ pub async fn restore(
         }
     }
 
+    naming::known(ctx, &preview.manifest.scope)?;
     let targets = backup::restored_areas(paths, &preview.manifest.scope);
     let (ready, unwritten) = forgetting::forgetting(ctx, &preview.manifest.scope)?;
     let meter = Starting::of(ctx).begin(
@@ -399,7 +411,12 @@ pub async fn restore(
     if let Some(refusal) = unwritten.refusal() {
         return Err(Box::new(refusal));
     }
-    extracted.map_err(|fault| Box::new(not_restored(&fault)))?;
+    extracted.map_err(|fault| {
+        Box::new(fault.outside.as_ref().map_or_else(
+            || not_restored(&fault),
+            |entry| unsafe_paths(std::slice::from_ref(entry)),
+        ))
+    })?;
 
     let Preview {
         manifest,

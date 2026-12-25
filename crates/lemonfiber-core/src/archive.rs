@@ -49,6 +49,9 @@ impl Space {
 pub struct Fault {
     /// The platform's own description of what went wrong.
     pub message: String,
+    /// The entry of an archive that lies outside where it may be written, where that is
+    /// what was refused.
+    pub outside: Option<String>,
 }
 
 impl Fault {
@@ -57,6 +60,17 @@ impl Fault {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            outside: None,
+        }
+    }
+
+    /// The refusal of the archive entry `entry`, which lies outside where it may be
+    /// written.
+    #[must_use]
+    pub fn outside(entry: &std::path::Path, message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            outside: Some(entry.display().to_string()),
         }
     }
 }

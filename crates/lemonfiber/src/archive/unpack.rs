@@ -54,10 +54,13 @@ pub(super) fn stage(
             continue;
         }
         if !contained(&path) {
-            return Err(Fault::new(format!(
-                "the archive entry {} would be written outside its area",
-                path.display()
-            )));
+            return Err(Fault::outside(
+                &path,
+                format!(
+                    "the archive entry {} would be written outside its area",
+                    path.display()
+                ),
+            ));
         }
         match entry.header().entry_type() {
             tar::EntryType::Regular | tar::EntryType::Directory => {}
@@ -86,10 +89,13 @@ pub(super) fn stage(
             .iter()
             .find(|(within, _, _)| normalized.starts_with(within))
         else {
-            return Err(Fault::new(format!(
-                "the archive entry {} lies outside every area this restore writes",
-                normalized.display()
-            )));
+            return Err(Fault::outside(
+                &normalized,
+                format!(
+                    "the archive entry {} lies outside every area this restore writes",
+                    normalized.display()
+                ),
+            ));
         };
 
         meter.writing(&normalized.to_string_lossy());

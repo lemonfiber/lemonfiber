@@ -134,9 +134,11 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "The record that lemonfiber claimed the services this backup puts back could \
-            not be updated, so nothing was touched. A record that outlived the state it describes \
-            would keep a service running on a claim its restored state never made.",
-        remedy: "Check lemonfiber's configuration directory is writable, then restore again.",
+            not be read or could not be updated, so nothing was touched. A record that outlived \
+            the state it describes would keep a service running on a claim its restored state \
+            never made.",
+        remedy: "Check baseline.json in lemonfiber's configuration directory can be read and \
+            written, then restore again.",
         household: fault,
     }
 }

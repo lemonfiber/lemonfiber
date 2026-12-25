@@ -48,7 +48,7 @@ pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouch
 use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
-pub(crate) use restoring::{resting, unrestoring, Unread};
+pub(crate) use restoring::{resting, unrestoring, Unforgotten};
 #[cfg(test)]
 pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};

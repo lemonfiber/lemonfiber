@@ -21,59 +21,68 @@ pub(crate) fn resting(installed: Option<&[Installed]>, restored: &str) -> Option
     })
 }
 
-/// The baseline a restore leaves once it forgets who holds the parts it puts back, ready
-/// to be written where the next run reads it.
+/// Why what lemonfiber records of who holds a part could not be forgotten.
+#[derive(Debug)]
+pub(crate) enum Unforgotten {
+    /// The baseline is there but could not be read.
+    Unread,
+    /// The baseline could not be written.
+    Unwritten(crate::config::store::Failure),
+}
+
+/// A forgetting of who holds each of `services`, or every service lemonfiber records as
+/// its own where `services` is none, in the baseline kept at `path`.
 pub(crate) struct Forgetting {
     path: PathBuf,
-    contents: String,
+    services: Option<Vec<String>>,
 }
 
 impl Forgetting {
-    /// Write the baseline this forgetting leaves.
+    /// Forget, in the baseline as it is kept now, that lemonfiber holds each service this
+    /// names, writing it only where that changes it.
     ///
     /// # Errors
     ///
-    /// Returns the store's failure where it could not be written.
-    pub(crate) fn written(self) -> Result<(), crate::config::store::Failure> {
-        crate::config::store::write(&self.path, &self.contents)
+    /// Returns why where the baseline could not be read or written.
+    pub(crate) fn done(self) -> Result<(), Unforgotten> {
+        let mut baseline = match super::super::baseline::loaded_at(&self.path) {
+            super::super::Loaded::Fresh => return Ok(()),
+            super::super::Loaded::Lost => return Err(Unforgotten::Unread),
+            super::super::Loaded::Formed(baseline) => baseline,
+        };
+        let services = self.services.unwrap_or_else(|| baseline.recording(FIELD));
+        let mut changed = false;
+        for service in &services {
+            for field in [FIELD, UNDER] {
+                changed |= baseline.expected(service, field).is_some();
+                baseline.forget(service, field);
+            }
+        }
+        if !changed {
+            return Ok(());
+        }
+        let contents = serde_json::to_string(&baseline).unwrap_or_default();
+        crate::config::store::write(&self.path, &contents).map_err(Unforgotten::Unwritten)
     }
 }
 
-/// The baseline is there but could not be read, so what it records cannot be forgotten.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Unread;
-
-/// The baseline left once lemonfiber no longer records holding each of `services`, or
-/// every service it records as its own where `services` is none; none where nothing
-/// changes or the run is a rehearsal.
+/// The forgetting a restore at `ctx` runs of who holds each of `services`, or of every
+/// service where none; none where the run is a rehearsal or keeps no baseline.
 ///
 /// # Errors
 ///
-/// Returns [`Unread`] where the baseline is there but could not be read.
+/// Returns [`Unforgotten::Unread`] where the baseline is there but could not be read.
 pub(crate) fn unrestoring(
     ctx: &Ctx,
-    services: Option<&[String]>,
-) -> Result<Option<Forgetting>, Unread> {
+    services: Option<Vec<String>>,
+) -> Result<Option<Forgetting>, Unforgotten> {
     if ctx.dry_run {
         return Ok(None);
     }
-    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
-    if lost {
-        return Err(Unread);
+    if matches!(super::super::load_baseline(ctx), super::super::Loaded::Lost) {
+        return Err(Unforgotten::Unread);
     }
-    let services = services.map_or_else(|| baseline.recording(FIELD), <[String]>::to_vec);
-    let mut changed = false;
-    for service in &services {
-        for field in [FIELD, UNDER] {
-            changed |= baseline.expected(service, field).is_some();
-            baseline.forget(service, field);
-        }
-    }
-    let path = super::super::baseline::baseline_path(ctx);
-    Ok(path.filter(|_| changed).map(|path| Forgetting {
-        path,
-        contents: serde_json::to_string(&baseline).unwrap_or_default(),
-    }))
+    Ok(super::super::baseline::baseline_path(ctx).map(|path| Forgetting { path, services }))
 }
 
 #[cfg(test)]

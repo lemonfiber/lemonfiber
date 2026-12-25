@@ -7,7 +7,7 @@ use crate::app::fixtures::{ctx_at, keeping, FakeArchive, CURRENT};
 use crate::app::Ctx;
 use crate::backup::SCHEMA;
 use crate::baseline::Baseline;
-use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NEEDS_REPOINT};
+use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NEEDS_REPOINT, UNSAFE};
 use crate::seed::run::owning::{FIELD, UNDER};
 use lemonfiber_fixtures::support::Reporting;
 
@@ -75,7 +75,7 @@ async fn a_restore_of_the_whole_stack_forgets_who_holds_every_part_before_unpack
 
     assert_eq!(restoration, Ok(true));
     assert_eq!(held(&ctx), [None, None]);
-    assert_eq!(whole.aims(), [["config", "services", "stack"]]);
+    assert_eq!(whole.aims(), [["services", "stack", "config"]]);
 }
 
 #[tokio::test]
@@ -95,6 +95,33 @@ async fn a_restore_only_listed_leaves_who_holds_each_part_and_unpacks_nothing() 
     let both = [Some("ours".to_owned()), Some("ours".to_owned())];
     assert_eq!(held(&unagreed), both);
     assert!(one.extractions().is_empty());
+}
+
+#[tokio::test]
+async fn a_restore_naming_no_service_this_machine_runs_is_refused_and_keeps_every_record() {
+    for named in ["Sonarr", "sonarr-elsewhere"] {
+        let one = Arc::new(FakeArchive::of_service(named));
+        let ctx = recorded(&format!("restore-claimed-named-{named}"), &one);
+
+        let restoration = restored(&ctx).await;
+
+        assert_eq!(restoration, Err(UNSAFE), "{named}");
+        let both = [Some("ours".to_owned()), Some("ours".to_owned())];
+        assert_eq!(held(&ctx), both, "{named}");
+        assert!(one.extractions().is_empty(), "{named}");
+    }
+}
+
+#[tokio::test]
+async fn a_restore_of_one_service_where_what_runs_cannot_be_read_goes_by_the_name_alone() {
+    let one = Arc::new(FakeArchive::of_service("sonarr-elsewhere"));
+    let mut unread = recorded("restore-claimed-named-unread", &one);
+    unread.stack = crate::test_support::nowhere();
+
+    let restoration = restored(&unread).await;
+
+    assert_eq!(restoration, Ok(true));
+    assert_eq!(one.aims(), [["services/sonarr-elsewhere"]]);
 }
 
 #[tokio::test]
@@ -126,6 +153,24 @@ async fn a_restore_over_a_record_that_cannot_be_read_is_refused_and_unpacks_noth
     assert!(one.extractions().is_empty(), "nothing was unpacked");
     let kept = std::fs::read_to_string(&path);
     assert_eq!(kept.ok().as_deref(), Some("not a baseline"));
+}
+
+#[tokio::test]
+async fn a_restore_refused_before_it_overwrote_anything_revokes_no_device_key() {
+    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+    let (ctx, device_keys) =
+        super::holding_a_device_key("restore-claimed-keys-kept", "/srv/media", &vault);
+    let Some(path) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE) else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    assert!(std::fs::write(&path, "not a baseline").is_ok());
+
+    let restoration = run(&ctx, &super::kept(), false, &Consent::Standing).await;
+
+    let refusal = restoration.err().map(|problem| problem.code);
+    assert_eq!(refusal, Some(CLAIM_UNFORGOTTEN));
+    assert!(super::pixel_stands(&device_keys));
+    assert!(vault.extractions().is_empty());
 }
 
 #[cfg(unix)]

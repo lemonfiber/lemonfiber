@@ -1,4 +1,4 @@
-use super::{resting, unrestoring, Unread};
+use super::{resting, unrestoring, Unforgotten};
 use crate::app::Ctx;
 use crate::baseline::Baseline;
 use crate::plugin::Installed;
@@ -46,10 +46,12 @@ fn holding(name: &str, held: &[&str]) -> Ctx {
 /// Forget, at `ctx`, who holds each of `services`, or every service where none, saying why
 /// where it could not.
 fn unrestored(ctx: &Ctx, services: Option<&[String]>) -> Result<(), String> {
-    let forgetting = unrestoring(ctx, services).map_err(|Unread| "unread".to_owned())?;
-    forgetting.map_or(Ok(()), |forgetting| {
-        forgetting.written().map_err(|_| "unwritten".to_owned())
-    })
+    let said = |why: Unforgotten| match why {
+        Unforgotten::Unread => "unread".to_owned(),
+        Unforgotten::Unwritten(_) => "unwritten".to_owned(),
+    };
+    let forgetting = unrestoring(ctx, services.map(<[String]>::to_vec)).map_err(said)?;
+    forgetting.map_or(Ok(()), |forgetting| forgetting.done().map_err(said))
 }
 
 /// Each of `services` the baseline at `ctx` still records anything of who holds it for.
@@ -133,6 +135,24 @@ fn a_restore_over_a_baseline_that_cannot_be_read_is_refused_and_writes_nothing()
         std::fs::read_to_string(&path).ok().as_deref(),
         Some("not a baseline")
     );
+}
+
+#[test]
+fn a_forgetting_over_a_record_that_became_unreadable_once_staged_is_refused() {
+    let ctx = holding("unrestored-became-unread", &[PART]);
+    let Ok(Some(forgetting)) = unrestoring(&ctx, None) else {
+        unreachable!("a run keeping a readable baseline forgets in it")
+    };
+    let Some(path) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE) else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    assert!(std::fs::write(&path, "not a baseline").is_ok());
+
+    let forgotten = forgetting.done();
+
+    assert!(matches!(forgotten, Err(Unforgotten::Unread)));
+    let left = std::fs::read_to_string(&path);
+    assert_eq!(left.ok().as_deref(), Some("not a baseline"));
 }
 
 #[test]

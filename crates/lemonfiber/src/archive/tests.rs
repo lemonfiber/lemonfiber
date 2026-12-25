@@ -747,6 +747,7 @@ async fn the_room_check_counts_the_bytes_that_are_really_there() {
 /// A link planted in a directory a container writes to is not followed into the
 /// archive, and is not kept as a link either: what it points at stays out of a file the
 /// operator keeps and restores, and the files beside it are captured as ever.
+mod committed;
 mod leaving;
 mod metered;
 mod scoped;
