@@ -311,34 +311,50 @@ fn extracted(
         return Err(error);
     }
 
-    // Every entry landed safely: commit each staged area over its target, one
-    // top-level child at a time. Replacing children rather than the whole area
-    // directory is what keeps a single-service restore from wiping the other
-    // services — its staging holds only its own service, so only that is
-    // replaced. Each child is committed by moving any existing one aside first
-    // and deleting it only once the new one is in place, so a stop mid-commit
-    // leaves the old copy recoverable rather than deleted outright. The staging
-    // is a sibling of the target, so every rename stays on one filesystem.
-    for (_, target, staging) in &plan {
+    committed(&plan)
+}
+
+/// Commit each staged area of `plan` over its target, in order, one top-level child at a
+/// time, moving any existing child aside and deleting it once the new one is in place. A
+/// fault raised once a child has been moved is marked committed.
+///
+/// Replacing children rather than the whole area keeps a single-service restore from
+/// wiping the other services, and every rename stays on one filesystem, since the staging
+/// is a sibling of its target.
+fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
+    let said = |began: bool| move |error: std::io::Error| marked(fault(error), began);
+    let mut began = false;
+    for (_, target, staging) in plan {
         if !staging.exists() {
             continue;
         }
-        fs::create_dir_all(target).map_err(fault)?;
-        for child in fs::read_dir(staging).map_err(fault)? {
-            let child = child.map_err(fault)?;
+        fs::create_dir_all(target).map_err(said(began))?;
+        for child in fs::read_dir(staging).map_err(said(began))? {
+            let child = child.map_err(said(began))?;
             let landed = target.join(child.file_name());
             let aside =
                 landed.with_file_name(format!("{}.replaced", child.file_name().to_string_lossy()));
             let _ = remove_any(&aside);
             if landed.symlink_metadata().is_ok() {
-                fs::rename(&landed, &aside).map_err(fault)?;
+                fs::rename(&landed, &aside).map_err(said(began))?;
+                began = true;
             }
-            fs::rename(child.path(), &landed).map_err(fault)?;
+            fs::rename(child.path(), &landed).map_err(said(began))?;
+            began = true;
             let _ = remove_any(&aside);
         }
         let _ = fs::remove_dir_all(staging);
     }
     Ok(())
+}
+
+/// `fault`, marked committed where something had been moved when it was raised.
+fn marked(fault: Fault, began: bool) -> Fault {
+    if began {
+        fault.once_committed()
+    } else {
+        fault
+    }
 }
 
 #[async_trait]

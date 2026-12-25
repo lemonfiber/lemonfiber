@@ -75,7 +75,10 @@ pub(crate) fn unforgotten(cause: &Problem) -> Problem {
         "The restored state may be from before lemonfiber claimed a service, and a record that \
          outlived it would keep that service running on a claim it never made. Nothing was \
          touched.",
-        Remedy::new("Check lemonfiber's configuration directory is writable, then restore again"),
+        Remedy::new(
+            "Check baseline.json in lemonfiber's configuration directory can be written, then \
+             restore again",
+        ),
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())
@@ -169,6 +172,34 @@ pub(crate) fn unsafe_paths(escaping: &[String]) -> Problem {
         Remedy::new("Do not restore this archive; it is corrupt or was tampered with"),
     )
     .with_detail(escaping.join(", "))
+}
+
+/// The refusal for an archive holding an entry its unpacking would not write, as `fault`
+/// says.
+pub(crate) fn unsafe_entry(fault: &Fault) -> Problem {
+    Problem::new(
+        UNSAFE,
+        "This backup holds an entry lemonfiber will not write",
+        "One of its entries leaves the directory it belongs in, or is a link, which a genuine \
+         lemonfiber backup never holds. It is refused, and nothing was touched.",
+        Remedy::new("Do not restore this archive; it is corrupt or was tampered with"),
+    )
+    .with_detail(fault.message.clone())
+}
+
+/// The refusal for a restore of one service, `name`, that this machine does not run.
+pub(crate) fn unknown_service(name: &str) -> Problem {
+    Problem::new(
+        UNSAFE,
+        "This backup is of a service this machine does not run",
+        "It restores one service, and neither the stack nor any installed plugin runs a service \
+         by that name, so there is nowhere it belongs. It is refused, and nothing was touched.",
+        Remedy::new(
+            "Install the plugin that runs this service and restore again, or restore a backup \
+             of a service this machine runs",
+        ),
+    )
+    .with_detail(name.to_owned())
 }
 
 /// The problem for a restore that would land on a different data root.

@@ -5,9 +5,11 @@ use std::sync::Arc;
 use super::super::{run, Consent, Kept};
 use crate::app::fixtures::{ctx_at, keeping, FakeArchive, CURRENT};
 use crate::app::Ctx;
+use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::baseline::Baseline;
-use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NEEDS_REPOINT, UNSAFE};
+use crate::error::codes::plugin::UNRECORDED;
+use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, CORRUPT, NEEDS_REPOINT, UNSAFE};
 use crate::seed::run::owning::{FIELD, UNDER};
 use lemonfiber_fixtures::support::Reporting;
 
@@ -112,16 +114,98 @@ async fn a_restore_naming_no_service_this_machine_runs_is_refused_and_keeps_ever
     }
 }
 
+/// Make the record of what is installed at `ctx` unreadable.
+fn unregistered(ctx: &Ctx) {
+    let Some(at) = crate::app::plugins::kept_at(ctx) else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    assert!(std::fs::write(at, "[[not a register").is_ok());
+}
+
 #[tokio::test]
-async fn a_restore_of_one_service_where_what_runs_cannot_be_read_goes_by_the_name_alone() {
-    let one = Arc::new(FakeArchive::of_service("sonarr-elsewhere"));
-    let mut unread = recorded("restore-claimed-named-unread", &one);
-    unread.stack = crate::test_support::nowhere();
+async fn a_restore_of_one_service_is_judged_by_what_runs_that_can_be_read() {
+    let stacked = Arc::new(FakeArchive::of_service(SERVICE));
+    let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
+    unregistered(&unregistered_ctx);
+    let unstacked = Arc::new(FakeArchive::of_service(SERVICE));
+    let mut unstacked_ctx = recorded("restore-claimed-named-unstacked", &unstacked);
+    unstacked_ctx.stack = crate::test_support::nowhere();
+    let neither = Arc::new(FakeArchive::of_service(SERVICE));
+    let mut neither_ctx = recorded("restore-claimed-named-neither", &neither);
+    neither_ctx.stack = crate::test_support::nowhere();
+    unregistered(&neither_ctx);
 
-    let restoration = restored(&unread).await;
+    let by_the_stack = restored(&unregistered_ctx).await;
+    let by_the_register = restored(&unstacked_ctx).await;
+    let by_nothing = restored(&neither_ctx).await;
 
-    assert_eq!(restoration, Ok(true));
-    assert_eq!(one.aims(), [["services/sonarr-elsewhere"]]);
+    assert_eq!(by_the_stack, Ok(true));
+    assert_eq!(held(&unregistered_ctx), [None, None]);
+    assert_eq!(by_the_register, Err(UNSAFE));
+    let both = [Some("ours".to_owned()), Some("ours".to_owned())];
+    assert_eq!(held(&unstacked_ctx), both);
+    assert!(unstacked.extractions().is_empty());
+    assert_eq!(by_nothing, Err(UNRECORDED));
+    assert_eq!(held(&neither_ctx), both);
+    assert!(neither.extractions().is_empty());
+}
+
+#[tokio::test]
+async fn an_archive_refused_before_anything_is_moved_keeps_every_record_and_device_key() {
+    for (which, fault, code) in [
+        ("truncated", Fault::new("unexpected end of file"), CORRUPT),
+        (
+            "outside",
+            Fault::refused(std::path::Path::new("services/radarr/x"), "outside"),
+            UNSAFE,
+        ),
+    ] {
+        let vault = Arc::new(FakeArchive {
+            extract: Err(fault),
+            ..FakeArchive::of_service(SERVICE)
+        });
+        let ctx = recorded(&format!("restore-claimed-staged-{which}"), &vault);
+        let keyed = Arc::new(FakeArchive {
+            extract: vault.extract.clone(),
+            ..FakeArchive::holding(CURRENT, SCHEMA)
+        });
+        let (keys, device_keys) = super::holding_a_device_key(
+            &format!("restore-claimed-staged-keys-{which}"),
+            "/srv/media",
+            &keyed,
+        );
+
+        let restoration = restored(&ctx).await;
+        let keyed_restoration = run(&keys, &super::kept(), false, &Consent::Standing).await;
+
+        assert_eq!(restoration, Err(code), "{which}");
+        let both = [Some("ours".to_owned()), Some("ours".to_owned())];
+        assert_eq!(held(&ctx), both, "{which}");
+        assert!(vault.extractions().is_empty(), "{which}");
+        let keyed_code = keyed_restoration.err().map(|problem| problem.code);
+        assert_eq!(keyed_code, Some(code), "{which}");
+        assert!(super::pixel_stands(&device_keys), "{which}");
+    }
+}
+
+#[tokio::test]
+async fn a_restore_whose_record_became_unreadable_once_staged_is_refused_and_unpacks_nothing() {
+    let unspoiled = Arc::new(FakeArchive::of_service(SERVICE));
+    let ctx = recorded("restore-claimed-spoiled", &unspoiled);
+    let Some(baseline) = crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)
+    else {
+        unreachable!("the context keeps its environment file somewhere")
+    };
+    let vault = Arc::new(FakeArchive {
+        spoiling: Some(baseline),
+        ..FakeArchive::of_service(SERVICE)
+    });
+    let ctx = keeping(ctx, &vault);
+
+    let restoration = restored(&ctx).await;
+
+    assert_eq!(restoration, Err(CLAIM_UNFORGOTTEN));
+    assert!(vault.extractions().is_empty());
 }
 
 #[tokio::test]

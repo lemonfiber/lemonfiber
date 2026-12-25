@@ -406,6 +406,7 @@ fn a_single_service_name_that_is_more_than_one_segment_is_caught() {
 
 #[test]
 fn a_single_service_name_not_shaped_as_a_service_id_is_caught() {
+    let long = "s".repeat(64);
     for name in [
         "sonarr/",
         "sonarr/.",
@@ -416,7 +417,9 @@ fn a_single_service_name_not_shaped_as_a_service_id_is_caught() {
         "Sonarr",
         "so\u{301}narr",
         "sonarr_4k",
-        "4k-sonarr",
+        "-sonarr",
+        "sonarr-",
+        long.as_str(),
     ] {
         let plan = plan(
             &paths(),
@@ -427,6 +430,22 @@ fn a_single_service_name_not_shaped_as_a_service_id_is_caught() {
         );
         let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
         assert!(manifest.escapes().contains(&name.to_owned()), "{name:?}");
+    }
+}
+
+#[test]
+fn a_single_service_name_shaped_as_the_manifest_takes_a_label_is_not_caught() {
+    let longest = "s".repeat(63);
+    for name in ["sonarr", "2fauth", "1password-connect", longest.as_str()] {
+        let plan = plan(
+            &paths(),
+            &Scope::Service {
+                name: name.to_owned(),
+            },
+            &[],
+        );
+        let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
+        assert!(manifest.escapes().is_empty(), "{name:?}");
     }
 }
 

@@ -235,13 +235,21 @@ async fn a_restore_onto_a_different_data_root_proceeds_once_re_pointing_is_accep
 }
 
 #[tokio::test]
-async fn a_restore_whose_extraction_fails_is_reported() {
-    let reader = Arc::new(FakeArchive {
-        extract: Err(Fault::new("read-only filesystem")),
-        ..FakeArchive::holding(CURRENT, SCHEMA)
-    });
-    let refusal = restoring(&reader).await.err().map(|problem| problem.code);
-    assert_eq!(refusal, Some(NOT_RESTORED));
+async fn a_restore_whose_extraction_fails_says_whether_it_had_moved_anything() {
+    for (fault, code) in [
+        (
+            Fault::new("read-only filesystem").once_committed(),
+            NOT_RESTORED,
+        ),
+        (Fault::new("unexpected end of file"), CORRUPT),
+    ] {
+        let reader = Arc::new(FakeArchive {
+            extract: Err(fault),
+            ..FakeArchive::holding(CURRENT, SCHEMA)
+        });
+        let refusal = restoring(&reader).await.err().map(|problem| problem.code);
+        assert_eq!(refusal, Some(code));
+    }
 }
 
 /// The name a whole-stack archive is kept under.
@@ -672,7 +680,7 @@ async fn a_restore_that_lands_revokes_every_device_key_and_says_why() {
 #[tokio::test]
 async fn a_restore_whose_unpacking_fails_part_way_still_revokes_every_device_key() {
     let vault = Arc::new(FakeArchive {
-        extract: Err(Fault::new("disk full")),
+        extract: Err(Fault::new("disk full").once_committed()),
         ..FakeArchive::holding(CURRENT, SCHEMA)
     });
     let (ctx, device_keys) =

@@ -4,41 +4,38 @@ use crate::backup::Scope;
 use crate::error::Problem;
 
 use super::super::Ctx;
-use super::refusals::unsafe_paths;
+use super::refusals::unknown_service;
 
-/// Refuse a restore of one service whose name is not exactly one this machine runs, where
-/// what it runs can be read: the stack's services and every installed plugin's.
+/// Refuse a restore of one service whose name is not exactly one this machine runs: one
+/// of the stack's services or of an installed plugin's, of those that can be read.
 ///
 /// # Errors
 ///
-/// Returns the refusal for an archive that would write outside where it should.
+/// Returns the refusal for a service this machine does not run, or where neither the stack
+/// nor the installed plugins can be read, the refusal saying the plugins could not be.
 pub(super) fn known(ctx: &Ctx, scope: &Scope) -> Result<(), Box<Problem>> {
     let Scope::Service { name } = scope else {
         return Ok(());
     };
-    match services(ctx) {
-        Some(known) if !known.contains(name) => {
-            Err(Box::new(unsafe_paths(std::slice::from_ref(name))))
-        }
-        _ => Ok(()),
+    let stack = ctx.stack.manifest().ok();
+    let register = match super::super::plugins::read(ctx) {
+        Err(unread) if stack.is_none() => return Err(unread),
+        register => register.ok(),
+    };
+    let stacked = stack
+        .into_iter()
+        .flat_map(|manifest| manifest.services)
+        .any(|service| &service.id == name);
+    let installed = register.is_some_and(|register| {
+        register
+            .installed()
+            .iter()
+            .flat_map(|one| &one.services)
+            .any(|placed| &placed.service == name)
+    });
+    if stacked || installed {
+        Ok(())
+    } else {
+        Err(Box::new(unknown_service(name)))
     }
-}
-
-/// Every service the stack and the installed plugins run, where both can be read.
-fn services(ctx: &Ctx) -> Option<Vec<String>> {
-    let stack = ctx.stack.checked_manifest(ctx.today()).ok()?;
-    let register = super::super::plugins::read(ctx).ok()?;
-    let installed = register
-        .installed()
-        .iter()
-        .flat_map(|one| &one.services)
-        .map(|placed| placed.service.clone());
-    Some(
-        stack
-            .services
-            .into_iter()
-            .map(|service| service.id)
-            .chain(installed)
-            .collect(),
-    )
 }

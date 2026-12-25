@@ -483,9 +483,10 @@ impl Manifest {
     /// unpacked into — an empty list means every member lands where it should.
     ///
     /// A manifest is read back from an archive that may be corrupt or hostile, so
-    /// its own words are not trusted: a member path or a single-service name
-    /// carrying `..`, a root, or a nested segment would, once the restore executor
-    /// carries out the plan, write over something it was never meant to touch. The
+    /// its own words are not trusted: a member path carrying `..`, a root, or a nested
+    /// segment, or a single-service name that is not a service id as the manifest grammar
+    /// takes one, would, once the restore executor carries out the plan, write over
+    /// something it was never meant to touch. The
     /// refusal is decided here, before any file is opened, because whether a path
     /// escapes is a total property of the manifest that needs no disk to settle.
     #[must_use]
@@ -497,7 +498,7 @@ impl Manifest {
             .map(|member| member.archive_path.clone())
             .collect();
         if let Scope::Service { name } = &self.scope {
-            if !shaped_as_a_service_id(name) {
+            if !lemonfiber_manifest::container::is_label(name) {
                 escaping.push(name.clone());
             }
         }
@@ -514,16 +515,6 @@ fn contained(path: &str) -> bool {
         && path
             .components()
             .all(|component| matches!(component, Component::Normal(_) | Component::CurDir))
-}
-
-/// Whether a service name is shaped as a service id: lowercase ASCII letters, digits and
-/// hyphens, beginning with a letter. Such a name is one path segment, so joining it onto
-/// the service-config directory cannot leave it, and no two of them differ only in case.
-fn shaped_as_a_service_id(name: &str) -> bool {
-    name.starts_with(|letter: char| letter.is_ascii_lowercase())
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
 mod compatibility;

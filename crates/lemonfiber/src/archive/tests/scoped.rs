@@ -46,7 +46,12 @@ async fn an_archive_of_one_service_carrying_anything_else_is_refused_with_nothin
 
         let unpacked = Tar.extract_when(&dest, &targets, unmetered(), ready).await;
 
-        assert!(unpacked.is_err(), "{name}");
+        let Err(fault) = unpacked else {
+            unreachable!("{name}: a stray entry is not unpacked")
+        };
+        assert_eq!(fault.refused.as_deref(), Some(stray), "{name}");
+        assert!(fault.message.contains("outside every area"), "{name}");
+        assert!(!fault.committed, "{name}");
         assert!(
             !ran.load(Ordering::SeqCst),
             "{name}: nothing ran before the refusal"

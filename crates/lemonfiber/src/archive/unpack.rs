@@ -54,7 +54,7 @@ pub(super) fn stage(
             continue;
         }
         if !contained(&path) {
-            return Err(Fault::outside(
+            return Err(Fault::refused(
                 &path,
                 format!(
                     "the archive entry {} would be written outside its area",
@@ -62,16 +62,6 @@ pub(super) fn stage(
                 ),
             ));
         }
-        match entry.header().entry_type() {
-            tar::EntryType::Regular | tar::EntryType::Directory => {}
-            other => {
-                return Err(Fault::new(format!(
-                    "the archive entry {} is a {other:?}, not a file or directory",
-                    path.display()
-                )))
-            }
-        }
-
         // Drop any leading `./` the archive used, so an entry named `./config/.env`
         // is placed under `config` rather than silently skipped for not beginning
         // with a plain name — the completeness hazard of a partial restore that
@@ -89,7 +79,7 @@ pub(super) fn stage(
             .iter()
             .find(|(within, _, _)| normalized.starts_with(within))
         else {
-            return Err(Fault::outside(
+            return Err(Fault::refused(
                 &normalized,
                 format!(
                     "the archive entry {} lies outside every area this restore writes",
@@ -97,6 +87,18 @@ pub(super) fn stage(
                 ),
             ));
         };
+        match entry.header().entry_type() {
+            tar::EntryType::Regular | tar::EntryType::Directory => {}
+            other => {
+                return Err(Fault::refused(
+                    &normalized,
+                    format!(
+                        "the archive entry {} is a {other:?}, not a file or directory",
+                        normalized.display()
+                    ),
+                ))
+            }
+        }
 
         meter.writing(&normalized.to_string_lossy());
         let rest: PathBuf = components.collect();

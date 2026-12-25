@@ -32,12 +32,12 @@ mod forgetting;
 mod naming;
 mod refusals;
 
-use crate::error::codes::restore::{NOT_REPOINTED, NOT_RESTORED, STILL_RUNNING};
+use crate::error::codes::restore::STILL_RUNNING;
 pub use consent::Consent;
 
 use refusals::{
     corrupt, incompatible, needs_repoint, not_kept_here, not_ours, not_repointed, not_restored,
-    nowhere, too_new, unsafe_paths,
+    nowhere, too_new, unsafe_entry, unsafe_paths,
 };
 
 /// What a restore would do, shown before anything is overwritten.
@@ -119,9 +119,9 @@ pub struct Restoration {
 /// stack is stopped, unpacks, and points the restored settings at this machine's
 /// data root where a re-point was accepted.
 ///
-/// Once the stack is stopped every device key is revoked, whether the unpacking then
-/// lands or fails part-way: the keys a backup brings back were registered before it,
-/// and a restore never answers while one of them could still prove the operator.
+/// Every device key is revoked once the unpacking has moved anything over what it
+/// restores, whether it then lands or fails part-way; a restore refused before that
+/// revokes none.
 ///
 /// The fork is inside the command for the reason the reset's is: a gate in front of
 /// it would be a gate each surface kept for itself, and a surface that kept none
@@ -173,11 +173,11 @@ pub async fn run(
 
     quiesced::required(ctx, STILL_RUNNING, "restore").await?;
     let landed = match landed(ctx, archives, &path, &current_root, repoint).await {
-        Err(problem) if !overwrote(&problem) => return Err(problem),
+        Err(refused) if !refused.overwrote => return Err(refused.problem),
         landed => landed,
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
-    let report = landed?;
+    let report = landed.map_err(|refused| refused.problem)?;
     revoked?;
     Ok(Restoration {
         rehearsed: false,
@@ -186,10 +186,19 @@ pub async fn run(
     })
 }
 
-/// Whether a restore refused with `problem` may have overwritten anything: one that stopped
-/// while unpacking, or after it landed.
-fn overwrote(problem: &Problem) -> bool {
-    problem.code == NOT_RESTORED || problem.code == NOT_REPOINTED
+/// A restore refused, and whether anything had been moved over what it restores by then.
+struct Refused {
+    problem: Box<Problem>,
+    overwrote: bool,
+}
+
+impl From<Box<Problem>> for Refused {
+    fn from(problem: Box<Problem>) -> Self {
+        Self {
+            problem,
+            overwrote: false,
+        }
+    }
 }
 
 /// The archive at `path` unpacked over the files `archives` keeps, and the restored
@@ -200,8 +209,8 @@ async fn landed(
     path: &Path,
     current_root: &Path,
     repoint: bool,
-) -> Result<Report, Box<Problem>> {
-    let report = restore(
+) -> Result<Report, Refused> {
+    let report = restored(
         path,
         archives,
         env!("CARGO_PKG_VERSION"),
@@ -221,7 +230,10 @@ async fn landed(
             config::DATA_ROOT_KEY,
             &relocation.now,
         )
-        .map_err(|failure| Box::new(not_repointed(&failure.problem())))?;
+        .map_err(|failure| Refused {
+            problem: Box::new(not_repointed(&failure.problem())),
+            overwrote: true,
+        })?;
     }
     Ok(report)
 }
@@ -362,6 +374,11 @@ fn agreement(manifest: &Manifest, downgrade: bool, relocation: Option<&Relocatio
 ///
 /// # Errors
 ///
+/// A refusal of the archive's unpacking is [`UNSAFE`](crate::error::codes::restore::UNSAFE)
+/// for an entry it would not write, [`CORRUPT`](crate::error::codes::restore::CORRUPT) for
+/// any other fault raised before anything was moved, and
+/// [`NOT_RESTORED`](crate::error::codes::restore::NOT_RESTORED) for one raised after.
+///
 /// Returns a [`Problem`] for any reason [`inspect`] would, for a needed re-point
 /// the operator has not accepted, where lemonfiber's record of who holds the services it
 /// puts back could not be read or updated, or where the archive could not be unpacked.
@@ -374,6 +391,30 @@ pub async fn restore(
     accept_relocation: bool,
     ctx: &Ctx,
 ) -> Result<Report, Box<Problem>> {
+    restored(
+        archive,
+        archives,
+        current_version,
+        current_schema,
+        current_root,
+        accept_relocation,
+        ctx,
+    )
+    .await
+    .map_err(|refused| refused.problem)
+}
+
+/// [`restore`], saying of a refusal whether anything had been moved over what it
+/// restores by then.
+async fn restored(
+    archive: &Path,
+    archives: &Archiving,
+    current_version: &str,
+    current_schema: u32,
+    current_root: &Path,
+    accept_relocation: bool,
+    ctx: &Ctx,
+) -> Result<Report, Refused> {
     let (paths, reader) = (&archives.paths, archives.vault.as_ref());
     let preview = inspect(
         archive,
@@ -386,7 +427,7 @@ pub async fn restore(
 
     if let Some(relocation) = &preview.relocation {
         if !accept_relocation {
-            return Err(Box::new(needs_repoint(relocation)));
+            return Err(Box::new(needs_repoint(relocation)).into());
         }
     }
 
@@ -409,13 +450,17 @@ pub async fn restore(
         .await;
     drop(meter);
     if let Some(refusal) = unwritten.refusal() {
-        return Err(Box::new(refusal));
+        return Err(Box::new(refusal).into());
     }
-    extracted.map_err(|fault| {
-        Box::new(fault.outside.as_ref().map_or_else(
-            || not_restored(&fault),
-            |entry| unsafe_paths(std::slice::from_ref(entry)),
-        ))
+    extracted.map_err(|fault| Refused {
+        problem: Box::new(if fault.refused.is_some() {
+            unsafe_entry(&fault)
+        } else if fault.committed {
+            not_restored(&fault)
+        } else {
+            corrupt(&fault)
+        }),
+        overwrote: fault.committed,
     })?;
 
     let Preview {

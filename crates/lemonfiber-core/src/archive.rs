@@ -49,9 +49,12 @@ impl Space {
 pub struct Fault {
     /// The platform's own description of what went wrong.
     pub message: String,
-    /// The entry of an archive that lies outside where it may be written, where that is
-    /// what was refused.
-    pub outside: Option<String>,
+    /// The entry of an archive refused as unsafe to write, where that is what was
+    /// refused: one that lies outside where it may be written, or is a link.
+    pub refused: Option<String>,
+    /// Whether an unpacking had moved anything over what it restores when this was
+    /// raised.
+    pub committed: bool,
 }
 
 impl Fault {
@@ -60,17 +63,28 @@ impl Fault {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            outside: None,
+            refused: None,
+            committed: false,
         }
     }
 
-    /// The refusal of the archive entry `entry`, which lies outside where it may be
-    /// written.
+    /// The same fault, raised once an unpacking had moved something over what it
+    /// restores.
     #[must_use]
-    pub fn outside(entry: &std::path::Path, message: impl Into<String>) -> Self {
+    pub fn once_committed(self) -> Self {
+        Self {
+            committed: true,
+            ..self
+        }
+    }
+
+    /// The refusal of the archive entry `entry` as unsafe to write.
+    #[must_use]
+    pub fn refused(entry: &std::path::Path, message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            outside: Some(entry.display().to_string()),
+            refused: Some(entry.display().to_string()),
+            committed: false,
         }
     }
 }

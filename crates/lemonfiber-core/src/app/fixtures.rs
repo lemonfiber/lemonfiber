@@ -46,6 +46,9 @@ pub(crate) struct FakeArchive {
     pub(crate) removed: Mutex<Vec<String>>,
     pub(crate) extracted: Mutex<Vec<PathBuf>>,
     pub(crate) aimed: Mutex<Vec<Vec<String>>>,
+    /// A file made unreadable as a baseline once the archive is staged, before what runs
+    /// then.
+    pub(crate) spoiling: Option<PathBuf>,
 }
 
 impl FakeArchive {
@@ -66,6 +69,7 @@ impl FakeArchive {
             removed: Mutex::new(Vec::new()),
             extracted: Mutex::new(Vec::new()),
             aimed: Mutex::new(Vec::new()),
+            spoiling: None,
         }
     }
 
@@ -189,6 +193,23 @@ impl Reader for FakeArchive {
         targets: &[(String, PathBuf)],
         _meter: std::sync::Arc<dyn crate::copying::Meter>,
     ) -> Result<(), Fault> {
+        extract(self, src, targets)
+    }
+
+    async fn extract_when(
+        &self,
+        src: &Path,
+        targets: &[(String, PathBuf)],
+        _meter: std::sync::Arc<dyn crate::copying::Meter>,
+        ready: crate::archive::Ready,
+    ) -> Result<(), Fault> {
+        if self.extract.as_ref().is_err_and(|fault| !fault.committed) {
+            return self.extract.clone();
+        }
+        if let Some(spoiled) = &self.spoiling {
+            let _ = std::fs::write(spoiled, "not a baseline");
+        }
+        ready()?;
         extract(self, src, targets)
     }
 }

@@ -99,7 +99,7 @@ mod failing {
             .await;
 
         drop(stack);
-        assert!(unpacked.is_err());
+        assert!(unpacked.is_err_and(|fault| fault.committed));
         assert_eq!(baseline(&paths).as_deref(), Some("current"));
     }
 }
