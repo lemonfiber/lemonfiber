@@ -21,11 +21,11 @@ fn claiming(adapter: &str, speaks: &str) -> Installed {
     part.fields.with = Some(TRACKER.to_owned());
     let mut database = a_placed(DATABASE, &[], Some(5432));
     database.config_path = "/var/lib/postgresql/data".to_owned();
-    let siblings = [
-        database,
-        a_placed(CACHE, &[], None),
-        a_placed(TRACKER, &[], None),
-    ];
+    let mut tracker = a_placed(TRACKER, &[], None);
+    tracker.fields.joins = vec![QUEUE.to_owned(), PART.to_owned()];
+    let mut queue = a_placed(QUEUE, &[], None);
+    queue.fields.with = Some(TRACKER.to_owned());
+    let siblings = [database, a_placed(CACHE, &[], None), tracker, queue];
     let loose = a_placed(LOOSE, &[], None);
     an_installed(
         "plugin",
@@ -41,6 +41,9 @@ const CACHE: &str = "cache";
 
 /// The sibling the part runs beside.
 const TRACKER: &str = "tracker";
+
+/// The sibling the tracker joins, and so the part through it; it runs beside the tracker.
+const QUEUE: &str = "queue";
 
 /// A sibling the part is not bound to.
 const LOOSE: &str = "loose";
@@ -205,7 +208,7 @@ fn a_part_claimed_by_another_adapter_by_none_or_pointed_elsewhere_is_changed() {
 #[test]
 fn a_part_whose_bound_sibling_keeps_its_state_elsewhere_or_is_gone_is_changed() {
     let was = claimed_by("adapter");
-    let changes: [(&str, Changing); 8] = [
+    let changes: [(&str, Changing); 10] = [
         ("another image", |placed| {
             placed.image = "example.invalid/another".to_owned();
         }),
@@ -230,9 +233,15 @@ fn a_part_whose_bound_sibling_keeps_its_state_elsewhere_or_is_gone_is_changed() 
         ("its environment", |placed| {
             placed.fields.env = setting("PGDATA", "/elsewhere");
         }),
+        ("its arguments", |placed| {
+            placed.fields.args = vec!["-D".to_owned(), "/elsewhere".to_owned()];
+        }),
+        ("who it runs as", |placed| {
+            placed.fields.user_mode = Some(UserMode::Uid);
+        }),
     ];
 
-    for sibling in [DATABASE, CACHE, TRACKER] {
+    for sibling in [DATABASE, CACHE, TRACKER, QUEUE] {
         for (what, changing) in changes {
             assert!(
                 !unchanged(&was, &with(sibling, changing), PART),
@@ -281,4 +290,17 @@ fn a_part_whose_claim_its_update_read_open_is_named_by_the_part_not_the_adapter(
     ];
 
     assert_eq!(super::read_open(&would, &proofs), [PART.to_owned()]);
+}
+
+#[test]
+fn a_part_bound_in_a_cycle_reaches_each_sibling_once_and_none_it_is_not_bound_to() {
+    let installed = claimed_by("adapter");
+
+    let Some(kept) = super::kept(&installed, PART) else {
+        unreachable!("the plugin brings the part and every sibling it is bound to")
+    };
+    let reached: Vec<&str> = kept.bound.iter().map(|(name, _)| *name).collect();
+
+    assert_eq!(reached, [CACHE, DATABASE, QUEUE, TRACKER]);
+    assert!(unchanged(&installed, &claimed_by("adapter"), PART));
 }

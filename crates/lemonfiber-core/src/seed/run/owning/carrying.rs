@@ -45,8 +45,8 @@ fn claimers<'a>(installed: &'a Installed, id: &str) -> Vec<Claimer<'a>> {
         .collect()
 }
 
-/// Where a service's state lives and what reads it: compared on a part and on each
-/// sibling it is bound to.
+/// Where a service's state lives, what reads it and how it runs: compared on a part and
+/// on each sibling it is bound to.
 #[derive(PartialEq, Eq)]
 struct Held<'a> {
     /// Its image's registry path, with no tag or digest.
@@ -61,17 +61,17 @@ struct Held<'a> {
     tmpfs: &'a [String],
     /// Its environment as its manifest declares it.
     env: &'a BTreeMap<String, Value>,
-}
-
-/// What a part runs as and in place of, compared on the part only.
-#[derive(PartialEq, Eq)]
-struct Own<'a> {
     /// The arguments handed to its image's entrypoint.
     args: &'a [String],
-    /// The digest of its starting files.
-    starting: Option<&'a str>,
     /// Who it runs as.
     user_mode: Option<&'a UserMode>,
+}
+
+/// What a part starts from and stands for, compared on the part only.
+#[derive(PartialEq, Eq)]
+struct Own<'a> {
+    /// The digest of its starting files.
+    starting: Option<&'a str>,
     /// The service of its plugin it fronts.
     fronts: Option<&'a str>,
     /// The stack's own service it moves in place of.
@@ -91,7 +91,8 @@ struct Read<'a> {
 /// Compared: its image's registry path, its configuration directory and the library and
 /// whether each is read-only, each further mount, each scratch path, its environment, its
 /// arguments, its starting files, who it runs as, what it fronts and what it moves in
-/// place of; and the siblings it joins or runs beside, each by [`Held`]. Not compared, so
+/// place of; and the siblings it joins or runs beside, and theirs in turn, each by
+/// [`Held`]. Not compared, so
 /// an update of any of them carries the record: its image's digest, tag and base, how it
 /// is reached, published and listens, what it provides, speaks, asks and is named, the
 /// `upstream.json` it is written (compared on its claimers), its health check, posture,
@@ -162,11 +163,11 @@ fn read(placed: &Placed) -> Read<'_> {
             mount: mount.as_slice(),
             tmpfs: tmpfs.as_slice(),
             env,
+            args: args.as_slice(),
+            user_mode: user_mode.as_ref(),
         },
         own: Own {
-            args: args.as_slice(),
             starting: starting.as_deref(),
-            user_mode: user_mode.as_ref(),
             fronts: fronts.as_deref(),
             replaces: replaces.as_deref(),
         },
@@ -178,7 +179,8 @@ fn read(placed: &Placed) -> Read<'_> {
     }
 }
 
-/// What a part keeps, and each sibling it is bound to by name with what that one keeps.
+/// What a part keeps, and each sibling it is bound to, directly or through another, by
+/// name with what that one keeps.
 #[derive(PartialEq, Eq)]
 struct Kept<'a> {
     held: Held<'a>,
@@ -195,16 +197,24 @@ fn placed<'a>(installed: &'a Installed, id: &str) -> Option<&'a Placed> {
 }
 
 /// What the part `id` of `installed` keeps, where it brings the part and each sibling the
-/// part is bound to.
+/// part is bound to, directly or through another.
 fn kept<'a>(installed: &'a Installed, id: &str) -> Option<Kept<'a>> {
     let Read { held, own, bound } = read(placed(installed, id)?);
-    let mut bound = bound
-        .into_iter()
-        .map(|sibling| Some((sibling, read(placed(installed, sibling)?).held)))
-        .collect::<Option<Vec<_>>>()?;
-    bound.sort_unstable_by(|one, other| one.0.cmp(other.0));
-    bound.dedup_by(|one, other| one.0 == other.0);
-    Some(Kept { held, own, bound })
+    let mut reached: BTreeMap<&str, Held<'_>> = BTreeMap::new();
+    let mut owed = bound;
+    while let Some(sibling) = owed.pop() {
+        if sibling == id || reached.contains_key(sibling) {
+            continue;
+        }
+        let Read { held, bound, .. } = read(placed(installed, sibling)?);
+        reached.insert(sibling, held);
+        owed.extend(bound);
+    }
+    Some(Kept {
+        held,
+        own,
+        bound: reached.into_iter().collect(),
+    })
 }
 
 /// Whether the part `id` keeps what [`kept`] compares, and the adapters that claim it what
