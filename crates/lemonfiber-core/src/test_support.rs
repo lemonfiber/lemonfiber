@@ -20,6 +20,11 @@ pub(crate) use context::{
 mod blocking;
 pub(crate) use blocking::{blocking, blocking_the_journal};
 
+#[cfg(unix)]
+mod unwritable;
+#[cfg(unix)]
+pub(crate) use unwritable::Unwritable;
+
 mod recording;
 pub(crate) use recording::{
     env_at, env_without_password, filed, given_secret, held_secret, recorded_as, settings_recorded,
