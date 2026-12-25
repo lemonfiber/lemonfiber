@@ -19,18 +19,27 @@ enum Exempt {
     Facet,
 }
 
-/// Each capability proved by no substitute, and why.
-const EXEMPT: [(&str, Exempt); 9] = [
-    ("archive.extract", Exempt::NoSecondFiller),
-    ("torrent.crossseed", Exempt::NoSecondFiller),
-    ("invite.decline", Exempt::NoSecondFiller),
-    ("request.gate", Exempt::NoSecondFiller),
-    ("stream.guard", Exempt::NoSecondFiller),
-    ("release.announce", Exempt::NoMaintainedSecondFiller),
-    ("metrics.render", Exempt::NoFiller),
-    ("owner.claim", Exempt::Facet),
-    ("indexer.pull", Exempt::Facet),
+/// Each capability proved by no substitute, why, and the requirement that exempts it.
+const EXEMPT: [(&str, Exempt, &str); 9] = [
+    ("archive.extract", Exempt::NoSecondFiller, "F14-R31"),
+    ("torrent.crossseed", Exempt::NoSecondFiller, "F14-R31"),
+    ("invite.decline", Exempt::NoSecondFiller, "F14-R31"),
+    ("request.gate", Exempt::NoSecondFiller, "F14-R31"),
+    ("stream.guard", Exempt::NoSecondFiller, "F14-R31"),
+    (
+        "release.announce",
+        Exempt::NoMaintainedSecondFiller,
+        "F14-R31",
+    ),
+    ("metrics.render", Exempt::NoFiller, "F14-R31"),
+    ("owner.claim", Exempt::Facet, "ARCH-R331"),
+    ("indexer.pull", Exempt::Facet, "ARCH-R331"),
 ];
+
+/// An exemption, written with why and under which requirement.
+fn traced((capability, why, under): &(&str, Exempt, &str)) -> String {
+    format!("{capability} ({why:?}, under {under})")
+}
 
 /// The contract's index of capabilities.
 const INDEX: &str = "contract/capabilities/index.json";
@@ -90,7 +99,7 @@ fn every_capability_is_proved_by_an_arm_named_as_always_proved_or_exempt() {
         .filter(|capability| {
             !proved.contains(*capability)
                 && !NAMED.contains(capability)
-                && !EXEMPT.iter().any(|(exempt, _)| exempt == capability)
+                && !EXEMPT.iter().any(|(exempt, _, _)| exempt == capability)
         })
         .collect();
     assert_eq!(
@@ -106,28 +115,30 @@ fn every_exemption_and_every_capability_always_proved_is_one_the_contract_declar
     assert!(!declared.is_empty());
     let named = |capability: &str| declared.iter().any(|(one, _)| one == capability);
 
-    for (capability, why) in EXEMPT {
-        assert!(named(capability), "{capability} ({why:?}) is no capability");
+    for exempt in &EXEMPT {
+        let (capability, why, _) = *exempt;
+        assert!(named(capability), "{} is no capability", traced(exempt));
         assert_eq!(
             declared
                 .iter()
                 .any(|(one, facet)| one == capability && *facet),
             why == Exempt::Facet,
-            "{capability} ({why:?}) is exempt as a facet only where the contract makes it one"
+            "{} is exempt as a facet only where the contract makes it one",
+            traced(exempt)
         );
     }
     for capability in NAMED {
         assert!(named(capability), "{capability} is no capability");
     }
     let proved = proved();
-    let exempt_and_proved: Vec<&str> = EXEMPT
+    let exempt_and_proved: Vec<String> = EXEMPT
         .iter()
-        .map(|(capability, _)| *capability)
-        .filter(|capability| proved.contains(*capability))
+        .filter(|(capability, _, _)| proved.contains(*capability))
+        .map(traced)
         .collect();
     assert_eq!(
         exempt_and_proved,
-        Vec::<&str>::new(),
+        Vec::<String>::new(),
         "an exemption for what an arm proves is stale"
     );
 }
@@ -157,15 +168,14 @@ fn a_capability_exempt_for_want_of_a_filler_is_declared_by_no_plugin_the_bundle_
         .collect();
     assert!(provided.contains(SERVES), "{provided:?}");
 
-    let declared_after_all: Vec<&str> = EXEMPT
+    let declared_after_all: Vec<String> = EXEMPT
         .iter()
-        .filter(|(_, why)| *why == Exempt::NoFiller)
-        .map(|(capability, _)| *capability)
-        .filter(|capability| provided.contains(capability))
+        .filter(|(capability, why, _)| *why == Exempt::NoFiller && provided.contains(capability))
+        .map(traced)
         .collect();
     assert_eq!(
         declared_after_all,
-        Vec::<&str>::new(),
+        Vec::<String>::new(),
         "exempt for want of a filler, yet a plugin the bundle carries provides it"
     );
 }
