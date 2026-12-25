@@ -26,12 +26,13 @@ use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::Manifest;
 
 /// The form running the download clients, among them the tunnel, which waits for the
-/// provider only the operator names, and the torrent client, which runs through it.
+/// provider only the operator names, the torrent client, which runs through it, and the
+/// private tracker, which waits for the announce URL only the operator names.
 const FORM: &str = "dl";
 
-/// The services of the form held back while nothing is recorded: the tunnel, and the
-/// client running through it.
-const HELD: [&str; 2] = ["gluetun", "qbittorrent"];
+/// The services of the form held back while nothing is recorded: the tunnel, the client
+/// running through it, and the private tracker.
+const HELD: [&str; 3] = ["gluetun", "qbittorrent", "trackarr"];
 
 /// Every service the form holds, as the stack this build carries resolves it.
 fn holds() -> Vec<String> {
@@ -113,6 +114,16 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
                 == [Wanted::Service {
                     service: "gluetun".to_owned()
                 }]),
+        "{:?}",
+        report.waiting
+    );
+    assert!(
+        report
+            .waiting
+            .iter()
+            .filter(|one| one.service == "trackarr")
+            .flat_map(|one| &one.wants)
+            .any(|want| matches!(want, Wanted::Setting { setting, .. } if setting == "trackarr:announce-url")),
         "{:?}",
         report.waiting
     );
