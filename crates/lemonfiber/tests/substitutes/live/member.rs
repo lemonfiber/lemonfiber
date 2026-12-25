@@ -26,7 +26,40 @@ const CHECKED_AGAIN: u32 = 3;
 
 /// How long a member whose ask was refused waits before searching and asking once more,
 /// as a member does who searches again.
-const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
+const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(60);
+
+/// How many times a member searches and asks once more while what stands between them and
+/// the title is an outside look-up that has not answered: an ask the core could not check
+/// yet, a search or an ask that timed out, or a search that came back without the title.
+/// Any other refusal is searched and asked once more, then said.
+const ASKED_AGAIN: u32 = 4;
+
+/// Why a search and an ask did not go through, and whether it was an outside look-up that
+/// had not answered.
+struct Unasked {
+    /// What was said, naming the title asked for.
+    why: String,
+    /// Whether an outside look-up behind it had not answered yet.
+    waiting: bool,
+}
+
+impl Unasked {
+    /// What the SDK said, waiting where it timed out or the core could not check the title.
+    fn said(why: &Error) -> Self {
+        let waiting = match why {
+            Error::TimedOut(_) => true,
+            Error::Refused(refusal) => refusal
+                .code
+                .as_ref()
+                .is_some_and(|code| code.code == NOT_CHECKED.code),
+            _ => false,
+        };
+        Self {
+            why: format!("{why:?}"),
+            waiting,
+        }
+    }
+}
 
 /// The web surface, served for as long as this is held.
 pub struct Served {
@@ -76,7 +109,8 @@ impl Served {
 }
 
 /// `member`'s request for `asked`, sent with a key the operator minted for them alone,
-/// searched for and asked once more after [`ASKED_AGAIN_AFTER`] where the first is refused.
+/// searched for and asked once more after [`ASKED_AGAIN_AFTER`] where the first is refused,
+/// and up to [`ASKED_AGAIN`] times while an outside look-up has not answered.
 ///
 /// # Errors
 ///
@@ -121,16 +155,24 @@ pub fn asked(
         .build()
         .map_err(|why| why.to_string())?;
     let asking = || runtime.block_on(searched_and_acted(&client, member, asked, &seasons));
-    let Err(first) = asking() else {
-        return Ok(());
-    };
-    std::thread::sleep(ASKED_AGAIN_AFTER);
-    asking().map_err(|again| {
-        let kept = std::fs::read_to_string(core.paths().asking_faults()).unwrap_or_default();
-        format!(
-            "{first}\nasked once more: {again}\nwhat asking was kept as not working for: {kept}"
-        )
-    })
+    let mut said = Vec::new();
+    for round in 0..=ASKED_AGAIN {
+        if round > 0 {
+            std::thread::sleep(ASKED_AGAIN_AFTER);
+        }
+        let Err(unasked) = asking() else {
+            return Ok(());
+        };
+        said.push(unasked.why);
+        if round > 0 && !unasked.waiting {
+            break;
+        }
+    }
+    let kept = std::fs::read_to_string(core.paths().asking_faults()).unwrap_or_default();
+    Err(format!(
+        "{}\nwhat asking was kept as not working for: {kept}",
+        said.join("\nasked once more: ")
+    ))
 }
 
 /// `member`'s ask for `asked`, its seasons `seasons`, of the title as they find it now.
@@ -143,7 +185,7 @@ async fn searched_and_acted(
     member: &str,
     asked: &super::Asked,
     seasons: &[u32],
-) -> Result<(), String> {
+) -> Result<(), Unasked> {
     let (id, unit, found) = match asked.title {
         super::Title::Catalogued(id) => (id.to_owned(), None, None),
         super::Title::Found { unit, term, named } => {
@@ -159,9 +201,10 @@ async fn searched_and_acted(
         found,
         ..AskAction::default()
     };
-    acted(client, &ask)
-        .await
-        .map_err(|why| format!("asking for {id}: {why}"))
+    acted(client, &ask).await.map_err(|unasked| Unasked {
+        why: format!("asking for {id}: {}", unasked.why),
+        ..unasked
+    })
 }
 
 /// Ask, and ask again after the wait the core names while it could not yet check the
@@ -171,7 +214,7 @@ async fn searched_and_acted(
 ///
 /// Where the ask is refused for any other reason, or still unchecked after
 /// [`CHECKED_AGAIN`] more.
-async fn acted(client: &Client, ask: &AskAction) -> Result<(), String> {
+async fn acted(client: &Client, ask: &AskAction) -> Result<(), Unasked> {
     let mut left = CHECKED_AGAIN;
     loop {
         match client.act(ask).await {
@@ -187,7 +230,7 @@ async fn acted(client: &Client, ask: &AskAction) -> Result<(), String> {
             answered => {
                 return answered
                     .map(|acted| println!("asked: {acted:?}"))
-                    .map_err(|why| format!("{why:?}"));
+                    .map_err(|why| Unasked::said(&why));
             }
         }
     }
@@ -206,7 +249,7 @@ async fn found(
     unit: &str,
     term: &str,
     named: &str,
-) -> Result<(String, Option<String>), String> {
+) -> Result<(String, Option<String>), Unasked> {
     let search = reads::AskableRead {
         member: Some(member.to_owned()),
         term: Some(term.to_owned()),
@@ -217,11 +260,38 @@ async fn found(
     let page = client
         .read(&search)
         .await
-        .map_err(|why| format!("{why:?}"))?
+        .map_err(|why| Unasked::said(&why))?
         .data;
     page.titles
         .iter()
         .find(|one| one.title.contains(named))
         .map(|one| (one.id.clone(), one.found.clone()))
-        .ok_or_else(|| format!("no {named} among what {term} finds: {page:?}"))
+        .ok_or_else(|| Unasked {
+            why: format!("no {named} among what {term} finds: {page:?}"),
+            waiting: true,
+        })
+}
+
+#[test]
+fn only_an_outside_look_up_that_has_not_answered_is_waited_on() {
+    let refused = |code| {
+        Error::from(lemonfiber_sdk::Refusal {
+            because: lemonfiber_sdk::RefusedBecause::Failed,
+            sentence: String::new(),
+            status: 503,
+            code,
+            problem: None,
+            retry_after: None,
+        })
+    };
+    let unchecked = refused(Some(&NOT_CHECKED));
+    let pictureless = refused(Some(&lemonfiber_sdk::contract::refusals::NO_PICTURE));
+    let uncoded = refused(None);
+    let timed_out = Error::TimedOut(Duration::from_secs(30));
+    let unreachable = Error::Unreachable(String::new());
+
+    let waited = [&unchecked, &timed_out, &pictureless, &uncoded, &unreachable]
+        .map(|said| Unasked::said(said).waiting);
+
+    assert_eq!(waited, [true, true, false, false, false]);
 }
