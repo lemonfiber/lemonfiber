@@ -7,6 +7,7 @@
 //! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
 //! what the arm says the substitute is.
 
+mod covered;
 mod live;
 mod shape;
 mod withheld;
