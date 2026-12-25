@@ -136,12 +136,24 @@ pub(crate) fn current(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -
 /// Where the register of installed plugins cannot be read.
 pub(crate) fn topology(ctx: &Ctx, manifest: &Manifest) -> Result<Topology, Box<Problem>> {
     let register = super::plugins::read(ctx)?;
-    Ok(crate::project::topology(
+    Ok(placed_on(ctx, manifest, register.installed()))
+}
+
+/// The networks `manifest`'s services and `installed`'s are placed on here, as the
+/// operator's settings stand.
+pub(crate) fn placed_on(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[crate::plugin::Installed],
+) -> Topology {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    crate::project::topology(
         manifest,
-        register.installed(),
+        installed,
         &super::targets::chosen_fillers(ctx),
         pinned(ctx).is_some(),
-    ))
+        &|name| resolved.setting(name),
+    )
 }
 
 /// The image the pass service runs, where one is pinned for this release by a build made
@@ -237,12 +249,7 @@ pub(crate) fn activating(ctx: &Ctx, service: &str) -> BTreeSet<String> {
         .zip(super::plugins::read(ctx).ok())
         .map(|(manifest, register)| {
             let installed = register.installed();
-            let topology = crate::project::topology(
-                &manifest,
-                installed,
-                &super::targets::chosen_fillers(ctx),
-                pinned(ctx).is_some(),
-            );
+            let topology = placed_on(ctx, &manifest, installed);
             let own = crate::project::profile_of(&manifest, installed, service)
                 .into_iter()
                 .collect();

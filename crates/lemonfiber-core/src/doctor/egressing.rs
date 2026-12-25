@@ -100,11 +100,19 @@ fn findings(declared: &[Declared]) -> Vec<Finding> {
     declared
         .iter()
         .map(|one| {
-            let reaches = format!(
-                "{} reaches {} through its egress, and nothing else outside the machine",
-                one.service,
-                one.handed.replace(',', ", ")
-            );
+            let reaches = if one.handed.is_empty() {
+                format!(
+                    "{} reaches nothing outside the machine, and runs with no egress while \
+                     nothing is open to it",
+                    one.service
+                )
+            } else {
+                format!(
+                    "{} reaches {} through its egress, and nothing else outside the machine",
+                    one.service,
+                    one.handed.replace(',', ", ")
+                )
+            };
             let note = std::iter::once(reaches)
                 .chain(one.closed.iter().cloned())
                 .collect::<Vec<_>>()

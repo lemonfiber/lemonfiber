@@ -108,7 +108,13 @@ pub fn generated(
     chosen: &Chosen,
     reading: &Reading<'_>,
 ) -> Project {
-    let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
+    let inputs = inputs::read(
+        manifest,
+        installed,
+        chosen,
+        reading.pass.is_some(),
+        reading.setting,
+    );
     let topology = inputs.topology();
     let owing = held::owing(installed, &topology);
     let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
@@ -271,15 +277,17 @@ impl Installed {
 }
 
 /// The networks `manifest`'s services and `installed`'s are placed on, wired as `chosen`
-/// settles them, with the pass service beside the guard where `pass` is pinned.
+/// settles them, with the pass service beside the guard where `pass` is pinned and an
+/// egress beside each service declaring one that carries it to a host as `setting` answers.
 #[must_use]
 pub fn topology(
     manifest: &Manifest,
     installed: &[Installed],
     chosen: &Chosen,
     pass: bool,
+    setting: &dyn Fn(&str) -> Option<String>,
 ) -> Topology {
-    inputs::read(manifest, installed, chosen, pass).topology()
+    inputs::read(manifest, installed, chosen, pass, setting).topology()
 }
 
 /// The profiles of the services that `services` run inside, which have to be active for

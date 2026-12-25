@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use crate::app::{Command, Ctx, Outcome};
 use crate::model::LifecycleReport;
@@ -35,8 +35,32 @@ fn watching(networks: &Arc<Networked>) -> (Arc<Recording>, AtUp) {
     (Arc::new(runner), at_up)
 }
 
-/// A machine whose engine holds `HELD`, running the stack through `runner`.
+/// The containers the engine runs for the project.
+const RUNNING: [&str; 3] = ["prowlarr", "flaresolverr", "nzbhydra2"];
+
+/// An engine running `services` for the project.
+fn running(services: &[&str]) -> Reporting {
+    Reporting::holding(
+        services,
+        crate::ports::docker::Lifecycle::Running,
+        crate::ports::docker::Health::Healthy,
+    )
+}
+
+/// A machine whose engine holds `HELD` and runs `RUNNING`, running the stack through
+/// `runner`.
 fn machine(name: &str, networks: &Arc<Networked>, runner: Arc<dyn Runner>) -> (Scratch, Ctx) {
+    machine_running(name, networks, runner, running(&RUNNING))
+}
+
+/// A machine whose network engine holds `HELD` and whose engine is `engine`, running the
+/// stack through `runner`.
+fn machine_running(
+    name: &str,
+    networks: &Arc<Networked>,
+    runner: Arc<dyn Runner>,
+    engine: Reporting,
+) -> (Scratch, Ctx) {
     let dir = Scratch::new(&format!("sweeping-{name}"));
     let config = dir.join("config");
     let data = dir.join("data").join("media");
@@ -50,11 +74,7 @@ fn machine(name: &str, networks: &Arc<Networked>, runner: Arc<dyn Runner>) -> (S
     );
     let ctx = crate::test_support::a_context()
         .runner(runner)
-        .engine(Arc::new(lemonfiber_fixtures::support::Reporting::holding(
-            &["prowlarr", "flaresolverr", "nzbhydra2"],
-            crate::ports::docker::Lifecycle::Running,
-            crate::ports::docker::Health::Healthy,
-        )))
+        .engine(Arc::new(engine))
         .networks(networks.clone())
         .settings(crate::config::Settings {
             env_file: Some(env),
@@ -176,4 +196,69 @@ async fn a_rehearsed_teardown_takes_no_network_away_and_names_no_first_start() {
     assert_eq!(report.first, crate::model::FirstStart::default());
     assert!(networks.taken().is_empty());
     assert!(!runner.ran("down"), "{:?}", runner.seen());
+}
+
+#[tokio::test]
+async fn a_start_takes_away_an_egress_the_project_no_longer_writes_before_anything_comes_up() {
+    let networks = Networked::holding(&HELD);
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = machine_running(
+        "egress",
+        &networks,
+        runner.clone(),
+        running(&["prowlarr", "prowlarr-egress", "uninstalled-egress", "stray"])
+            .alongside(running(&["flaresolverr-egress"]).belonging_to("theirs")),
+    );
+
+    let report = started(&ctx).await;
+
+    let seen = runner.seen();
+    let removing = |id: &str| {
+        seen.iter().position(|argv| {
+            argv.first().map(String::as_str) == Some("docker")
+                && argv.iter().any(|word| word == "rm")
+                && argv.last().map(String::as_str) == Some(id)
+        })
+    };
+    let up = seen
+        .iter()
+        .position(|argv| argv.iter().any(|word| word == "up"));
+    assert!(report.is_some_and(|report| report.status == Some(0)));
+    assert!(up.is_some(), "{seen:?}");
+    assert!(removing("id-prowlarr-egress") < up, "{seen:?}");
+    assert!(removing("id-prowlarr-egress").is_some(), "{seen:?}");
+    assert_eq!(removing("id-uninstalled-egress"), None, "{seen:?}");
+    assert_eq!(removing("id-stray"), None, "{seen:?}");
+    assert_eq!(removing("id-prowlarr"), None, "{seen:?}");
+    assert_eq!(removing("id-flaresolverr-egress"), None, "{seen:?}");
+}
+
+#[tokio::test]
+async fn an_egress_that_will_not_go_is_said_and_the_start_goes_on() {
+    let networks = Networked::holding(&HELD);
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let runner = lemonfiber_fixtures::support::Keyed::by_spoken(
+        vec![(
+            "docker rm --force",
+            Ok(lemonfiber_fixtures::support::refused("the engine is busy")),
+        )],
+        Ok(spoke("")),
+    );
+    let (_dir, ctx) = machine_running(
+        "egress-refused",
+        &networks,
+        runner,
+        running(&["prowlarr", "prowlarr-egress"]),
+    );
+    let ctx = ctx.with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+
+    let report = started(&ctx).await;
+
+    assert!(report.is_some_and(|report| report.status == Some(0)));
+    assert!(heard
+        .said()
+        .iter()
+        .any(|said| said.contains("id-prowlarr-egress")
+            && said.contains("could not be taken away")
+            && said.contains("the engine is busy")));
 }
