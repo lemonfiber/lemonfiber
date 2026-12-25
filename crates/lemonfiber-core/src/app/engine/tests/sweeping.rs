@@ -340,17 +340,47 @@ async fn a_teardown_takes_away_an_egress_the_project_no_longer_writes() {
 
 #[tokio::test]
 async fn an_egress_that_will_not_go_is_said_and_the_start_goes_on() {
+    let said = said_when_the_removal_answers(
+        "egress-refused",
+        Ok(lemonfiber_fixtures::support::refused("the engine is busy")),
+    )
+    .await;
+
+    assert!(said.iter().any(|said| said.contains("id-tracker-egress")
+        && said.contains("could not be taken away")
+        && said.contains("the engine is busy")));
+}
+
+#[tokio::test]
+async fn an_egress_the_engine_could_not_be_asked_to_remove_is_said_and_the_start_goes_on() {
+    let said = said_when_the_removal_answers(
+        "egress-unasked",
+        Err(crate::ports::process::Failure::Unusable {
+            program: "docker".to_owned(),
+            reason: "the socket is gone".to_owned(),
+        }),
+    )
+    .await;
+
+    assert!(said.iter().any(|said| said.contains("id-tracker-egress")
+        && said.contains("could not be taken away")
+        && said.contains("docker could not be started: the socket is gone")));
+}
+
+/// What a start says, where it starts once each removal of an egress answers `removal`,
+/// held to having started.
+async fn said_when_the_removal_answers(
+    name: &str,
+    removal: Result<crate::ports::process::Output, crate::ports::process::Failure>,
+) -> Vec<String> {
     let networks = Networked::holding(&HELD);
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     let runner = lemonfiber_fixtures::support::Keyed::by_spoken(
-        vec![(
-            "docker rm --force",
-            Ok(lemonfiber_fixtures::support::refused("the engine is busy")),
-        )],
+        vec![("docker rm --force", removal)],
         Ok(spoke("")),
     );
     let (_dir, ctx) = machine_running(
-        "egress-refused",
+        name,
         &networks,
         runner,
         running(&[
@@ -367,10 +397,5 @@ async fn an_egress_that_will_not_go_is_said_and_the_start_goes_on() {
     let report = started(&ctx).await;
 
     assert!(report.is_some_and(|report| report.status == Some(0)));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("id-tracker-egress")
-            && said.contains("could not be taken away")
-            && said.contains("the engine is busy")));
+    heard.said()
 }
