@@ -222,15 +222,16 @@ async fn one(
         (Some(Err(detail)), _, owner) => {
             let why = owner.as_ref().map_or_else(|| Some(not_known(name)), unheld);
             let wiring = unlapsed(claimable, owner.as_ref(), detail);
-            if why.is_none() {
-                wiring
-            } else {
-                let state = closed_unclaimed((ctx, left), unreached, why, wiring.state).await;
-                Wiring::settled(connection(name), state)
+            match why {
+                None => wiring,
+                Some(why) => {
+                    let state = closed_unclaimed((ctx, left), unreached, why, wiring.state).await;
+                    Wiring::settled(connection(name), state)
+                }
             }
         }
         (_, None, _) | (_, _, None) => {
-            let why = Some(not_known(name));
+            let why = not_known(name);
             let state = closed_unclaimed((ctx, left), unreached, why, unasked(name)).await;
             Wiring::settled(connection(name), state)
         }

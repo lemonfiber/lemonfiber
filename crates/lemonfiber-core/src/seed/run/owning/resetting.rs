@@ -41,7 +41,7 @@ pub(in crate::seed::run) async fn put_back(
                 wirings.push(unchecked(name, wiring));
                 continue;
             }
-            let why = Some(not_known(name));
+            let why = not_known(name);
             let state = closed_unclaimed((ctx, &left), (id, confirm), why, wiring.state).await;
             records.record(id, FIELD, NOT_OURS, at);
             wirings.push(Wiring::settled(connection(name), state));

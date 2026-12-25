@@ -258,12 +258,13 @@ async fn a_confirmed_reset_whose_journal_cannot_be_read_is_an_error() {
 }
 
 /// Each way a part a reset could not put back stands is named by its own word in the
-/// offer.
+/// offer, and a connection it did put back, a restart that left nothing among them, is
+/// not among them.
 #[test]
 fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
     use crate::seed::State;
     let said = |reason: &str| reason.to_owned();
-    let words: Vec<&str> = [
+    let unput = [
         State::Refused {
             reason: said("theirs"),
         },
@@ -284,10 +285,8 @@ fn each_way_a_part_is_not_put_back_is_named_in_the_offer_by_its_own_word() {
         State::Failed {
             detail: said("open"),
         },
-    ]
-    .iter()
-    .map(super::standing)
-    .collect();
+    ];
+    let words: Vec<&str> = unput.iter().map(super::standing).collect();
 
     assert_eq!(
         words,
