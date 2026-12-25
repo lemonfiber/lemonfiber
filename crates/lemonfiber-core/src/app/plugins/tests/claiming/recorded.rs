@@ -406,3 +406,40 @@ async fn a_record_naming_no_install_an_update_mounting_more_is_forgotten_and_its
     assert_eq!(recorded(&ctx), None);
     assert!(stopped_unheld(&mut ctx).await);
 }
+
+#[cfg(unix)]
+mod unwritable {
+    use super::super::super::{installing, source};
+    use super::super::{answering_claims, claimed_over, claiming};
+    use super::{held_back, recorded};
+    use crate::error::codes::config::CONFIG_NOT_WRITTEN;
+    use crate::test_support::Unwritable;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_fresh_install_that_cannot_forget_a_record_naming_no_install_is_refused() {
+        let http = answering_claims(&["", "ours"], "ours", 200);
+        let ctx = claimed_over("claim-recorded-unforgotten", &http);
+        let mut baseline = crate::baseline::Baseline::new();
+        baseline.record(
+            "komga",
+            crate::seed::run::owning::FIELD,
+            "ours",
+            ctx.stamp(),
+        );
+        crate::seed::run::save_baseline(&ctx, &baseline);
+        let unasked = held_back(&claiming(), |kept| kept);
+        let unwritable = Unwritable::beside(&ctx);
+
+        let installed = installing(&ctx, &source("claim-recorded-unforgotten", &unasked)).await;
+
+        drop(unwritable);
+        let Err(refusal) = installed else {
+            unreachable!("an install that cannot forget the record is refused")
+        };
+        assert_eq!(refusal.code, CONFIG_NOT_WRITTEN);
+        assert!(refusal.summary.contains(crate::config::paths::BASELINE));
+        assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
+        let register = crate::app::plugins::read(&ctx);
+        assert!(register.is_ok_and(|held| held.installed().is_empty()));
+    }
+}
