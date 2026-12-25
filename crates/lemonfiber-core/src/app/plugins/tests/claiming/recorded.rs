@@ -133,3 +133,87 @@ async fn a_part_whose_update_was_put_back_is_left_running_on_its_record_by_a_sta
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     assert!(left_on_its_record(&mut ctx).await);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_record() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-unclaimed", &http);
+    let manifest = claiming();
+    let installed = installing(&ctx, &source("claim-recorded-unclaimed", &manifest)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let Ok(register) = crate::app::plugins::read(&ctx) else {
+        unreachable!("what is installed could not be read")
+    };
+    for one in register.installed() {
+        crate::seed::run::owning::forgotten(&ctx, one);
+    }
+    assert_eq!(
+        recorded(&ctx),
+        None,
+        "the version it replaces never claimed it"
+    );
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let again = answering_claims(&["ours", "", "ours"], "ours", 200);
+    ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
+    let failing = format!("{}{PREPARING}", next(&manifest));
+
+    let updated = updating(&ctx, &source("claim-recorded-unclaimed-next", &failing)).await;
+
+    assert!(updated.is_err(), "{updated:?}");
+    assert_eq!(asked(&again, CLAIM), 1, "the new version claimed it");
+    assert_eq!(recorded(&ctx), None);
+    assert!(!left_on_its_record(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_held_back_is_not_carried_to_the_new_install_on_its_record() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-held", &http);
+    let manifest = claiming();
+    let installed = installing(&ctx, &source("claim-recorded-held", &manifest)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let again = answering_claims(&["ours", "", "ours"], "ours", 200);
+    ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
+    let held = next(&manifest).replacen(
+        "[[proof]]",
+        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+         \"0000\" }\n\n[[proof]]",
+        1,
+    );
+
+    let updated = updating(&ctx, &source("claim-recorded-held-next", &held)).await;
+
+    assert!(updated.is_ok(), "{updated:?}");
+    assert_eq!(asked(&again, CLAIM), 0, "the update asked no claim");
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
+    assert!(!left_on_its_record(&mut ctx).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_part_an_update_found_open_after_its_claim_was_refused_loses_its_record_when_put_back() {
+    let http = answering_claims(&["", "ours"], "ours", 200);
+    let mut ctx = claimed_over("claim-recorded-refused", &http);
+    let manifest = claiming();
+    let installed = installing(&ctx, &source("claim-recorded-refused", &manifest)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    let again = answering_claims(&["ours", "", "open"], "refused", 200);
+    ctx.seams.http = Arc::clone(&again) as Arc<dyn Http>;
+
+    let updated = updating(
+        &ctx,
+        &source("claim-recorded-refused-next", &next(&manifest)),
+    )
+    .await;
+
+    let recorded_back = updated
+        .as_ref()
+        .ok()
+        .and_then(|one| one.update.as_ref())
+        .map(|one| one.install.recorded);
+    assert_eq!(recorded_back, Some(false), "{updated:?}");
+    assert_eq!(asked(&again, CLAIM), 1, "the new version asked its claim");
+    assert_eq!(recorded(&ctx).as_deref(), Some("not-ours"));
+    assert!(!left_on_its_record(&mut ctx).await);
+}

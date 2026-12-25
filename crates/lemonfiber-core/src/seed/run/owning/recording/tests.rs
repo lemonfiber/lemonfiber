@@ -22,18 +22,32 @@ fn a_part_is_lemonfibers_only_under_the_install_it_was_claimed_under() {
 }
 
 #[test]
-fn a_record_naming_no_install_holds_only_for_an_install_made_before_it_or_naming_none() {
+fn a_record_naming_no_install_holds_for_every_install() {
     let mut baseline = Baseline::new();
-    baseline.record("part", FIELD, "ours", Instant::from_seconds(150));
+    baseline.record("part", FIELD, "ours", Instant::from_seconds(50));
     let mut unstamped = Baseline::new();
-    record_ours(&mut unstamped, ("part", None), Instant::from_seconds(150));
+    record_ours(&mut unstamped, ("part", None), Instant::from_seconds(50));
 
     for recorded in [&baseline, &unstamped] {
         assert!(ours(recorded, "part", None));
         assert!(ours(recorded, "part", MADE));
-        assert!(!ours(recorded, "part", REMADE));
+        assert!(ours(recorded, "part", REMADE));
     }
     assert!(!ours(&Baseline::new(), "part", None));
+}
+
+#[test]
+fn a_record_written_before_its_plugin_was_updated_and_naming_no_install_still_holds() {
+    let mut baseline = Baseline::new();
+    baseline.record("part", FIELD, "ours", Instant::from_seconds(50));
+    baseline.record("part", FIELD, "ours", Instant::from_seconds(250));
+    assert_eq!(
+        baseline.entry("part", FIELD).map(|record| record.at),
+        Some(Instant::from_seconds(50)),
+        "a later seed keeps when it was first written"
+    );
+
+    assert!(ours(&baseline, "part", REMADE));
 }
 
 #[test]

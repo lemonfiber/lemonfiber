@@ -34,23 +34,33 @@ async fn settled(part: &dyn Ownership, first: Result<Owner, Failure>) -> Result<
 /// Returns [`Failure`] where it could not be asked, or its upstream not started again, or
 /// the refusal where its adapter does not then say who holds it.
 pub(crate) async fn claimed(reaching: Reaching<'_>) -> Result<Owner, Failure> {
+    claimed_seen(reaching).await.0
+}
+
+/// What [`claimed`] comes to, and whether its adapter said nobody holds the part once its
+/// claim was refused.
+pub(crate) async fn claimed_seen(reaching: Reaching<'_>) -> (Result<Owner, Failure>, bool) {
     match reaching.part.claim().await {
-        Ok(Claim::Held(owner)) => settled(reaching.part, Ok(owner)).await,
-        Ok(Claim::Restarting(_)) => {
-            reaching.restarts.restarted().await?;
-            held(reaching.part).await
+        Ok(Claim::Held(owner)) => (settled(reaching.part, Ok(owner)).await, false),
+        Ok(Claim::Restarting(_)) => match reaching.restarts.restarted().await {
+            Ok(()) => (held(reaching.part).await, false),
+            Err(failure) => (Err(failure), false),
+        },
+        Err(Failure::Unavailable { .. }) => {
+            (settled(reaching.part, Ok(Owner::Settling)).await, false)
         }
-        Err(Failure::Unavailable { .. }) => settled(reaching.part, Ok(Owner::Settling)).await,
         Err(refused) => after_refusal(reaching.part, refused).await,
     }
 }
 
 /// Who holds `part` once a claim of it was `refused`: lemonfiber or somebody else, where
-/// its adapter says so; the refusal otherwise.
-async fn after_refusal(part: &dyn Ownership, refused: Failure) -> Result<Owner, Failure> {
+/// its adapter says so; the refusal otherwise. Beside it, whether its adapter said nobody
+/// holds it.
+async fn after_refusal(part: &dyn Ownership, refused: Failure) -> (Result<Owner, Failure>, bool) {
     match held(part).await {
-        Ok(owner @ (Owner::Ours | Owner::Theirs)) => Ok(owner),
-        _ => Err(refused),
+        Ok(owner @ (Owner::Ours | Owner::Theirs)) => (Ok(owner), false),
+        Ok(Owner::Open) => (Err(refused), true),
+        _ => (Err(refused), false),
     }
 }
 

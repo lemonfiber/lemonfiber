@@ -32,9 +32,10 @@ use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
+use claiming::claimed_seen;
 pub(crate) use claiming::{claimed, held};
 use coded::Coded;
-pub(crate) use recording::{forgotten, ours, rebound};
+pub(crate) use recording::{carried_back, claimed_under, forgotten, ours};
 use recording::{record_not_ours, record_ours};
 use restarts::Restarted;
 pub(crate) use restarts::{Reaching, Restarts};
@@ -152,7 +153,7 @@ pub(crate) async fn claimed_as_installed(
 }
 
 /// What [`claimed_as_installed`] came to, before anything is recorded of it, and whether
-/// the part was read open before it.
+/// the part was read open before it or after its claim was refused.
 async fn installed_claim(
     ctx: &Ctx,
     installed: &Installed,
@@ -160,7 +161,8 @@ async fn installed_claim(
     reaching: Reaching<'_>,
 ) -> (Installing, bool) {
     let Some(coded) = Coded::placed(installed, placed) else {
-        return (Installing::Answered(claimed(reaching).await), false);
+        let (owner, open) = claimed_seen(reaching).await;
+        return (Installing::Answered(owner), open);
     };
     let unkept = |detail: String| Failure::Refused {
         service: placed.service.clone(),
