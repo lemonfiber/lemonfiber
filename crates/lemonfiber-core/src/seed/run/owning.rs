@@ -11,6 +11,7 @@
 //! next start of it; a seed says it as drift and stops it again, as it stops every part it
 //! finds held by nobody it trusts. A part somebody else holds is never taken.
 
+mod carrying;
 mod claiming;
 mod coded;
 mod recording;
@@ -34,14 +35,17 @@ use crate::plugin::Installed;
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
+pub(crate) use carrying::carried;
 use claiming::claimed_seen;
 pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
-pub(crate) use recording::{carried_back, claimed_under, forgotten, ours};
+pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};
 use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
+#[cfg(test)]
+pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
 pub(super) use unsure::said_unchecked;
 use unsure::{unchecked, unlapsed};

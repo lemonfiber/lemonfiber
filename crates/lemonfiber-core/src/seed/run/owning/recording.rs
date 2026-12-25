@@ -55,7 +55,8 @@ pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
 
 /// Whether `baseline` was changed at `at` by what `owner` says of the part `id`, claimed
 /// under the install of its plugin made at `installed_at`: recorded as lemonfiber's under
-/// that install where it says lemonfiber holds it, and as not lemonfiber's where the
+/// that install where it says lemonfiber holds it and the baseline does not already record
+/// exactly that, a record naming no install included, and as not lemonfiber's where the
 /// baseline recorded it as lemonfiber's under any install and it says for certain anybody
 /// or somebody else holds it.
 pub(crate) fn reread(
@@ -63,8 +64,9 @@ pub(crate) fn reread(
     (id, installed_at, at): (&str, Option<Instant>, Instant),
     owner: Option<&Result<Owner, Failure>>,
 ) -> bool {
+    let under = baseline.expected(id, UNDER) == stamp(installed_at).as_deref();
     match owner {
-        Some(Ok(Owner::Ours)) if !ours(baseline, id, installed_at) => {
+        Some(Ok(Owner::Ours)) if !(recorded_ours(baseline, id) && under) => {
             record_ours(baseline, (id, installed_at), at);
             true
         }
@@ -98,6 +100,25 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) {
     for id in services {
         baseline.forget(id, FIELD);
         baseline.forget(id, UNDER);
+    }
+    super::super::save_baseline(ctx, &baseline);
+}
+
+/// Forget, in the baseline, every record that lemonfiber holds a service of `installed`
+/// that names no install, where the baseline reads.
+pub(crate) fn unvouched(ctx: &Ctx, installed: &Installed) {
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let services: Vec<&str> = installed
+        .services
+        .iter()
+        .map(|placed| placed.service.as_str())
+        .filter(|id| recorded_ours(&baseline, id) && baseline.expected(id, UNDER).is_none())
+        .collect();
+    if lost || services.is_empty() {
+        return;
+    }
+    for id in services {
+        baseline.forget(id, FIELD);
     }
     super::super::save_baseline(ctx, &baseline);
 }

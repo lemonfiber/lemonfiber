@@ -243,6 +243,7 @@ async fn recorded(
         ))
     })?;
     account.install.recorded = true;
+    crate::seed::run::owning::carried(ctx, (was, would), coming.claimed);
     account.install.ended = super::granting::unkept(was, &would.granted);
     let (lapsed, _) = super::granting::ending_now(
         ctx,

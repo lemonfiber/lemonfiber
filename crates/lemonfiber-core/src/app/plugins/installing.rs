@@ -53,6 +53,15 @@ fn owing(
     waiting
 }
 
+/// Refuse installing `would` into `stack` where a directory it mounts is reached through a
+/// link, and otherwise forget every record naming no install that lemonfiber holds one of
+/// its services: none was made by this install.
+fn cleared(ctx: &Ctx, would: &Installed, stack: &Path) -> Result<(), Box<Problem>> {
+    writing::unlinked(ctx, would, stack)?;
+    crate::seed::run::owning::unvouched(ctx, would);
+    Ok(())
+}
+
 /// Settle what installing this source decides, write the plugin's wiring, and record
 /// it.
 ///
@@ -161,7 +170,7 @@ pub(super) async fn install(
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        writing::unlinked(ctx, &would, stack)?;
+        cleared(ctx, &would, stack)?;
         super::minting::minted(ctx, &would, &read.manifest, stamp, trusted)?;
         carry_out(ctx, &would.plugin, stamp, &planned)?;
         super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
