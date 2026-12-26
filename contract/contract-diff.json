@@ -162,6 +162,7 @@
       "Failed",
       "GrantReport",
       "GuardQuestion",
+      "HouseholdRemoval",
       "Indexer",
       "Inventory",
       "Invitation",
@@ -339,7 +340,8 @@
     "changed": [
       "ASK-11",
       "PLUGIN-47",
-      "PUSH-3"
+      "PUSH-3",
+      "QUOTA-7"
     ]
   },
   "events": {
