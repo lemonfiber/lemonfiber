@@ -459,7 +459,9 @@ fn site_added(
 /// The member invited, let ask under [`TRUSTED`], and asking for `asked` through the web
 /// surface `core` serves.
 fn member_asked(core: &Core, asked: &Asked) {
-    step(&core.run(&["invite", MEMBER], ""), "invite");
+    let invited = core.run(&["invite", MEMBER], "");
+    step(&invited, "invite");
+    let linked = strings_under(&invited.said, "linked");
     step(
         &core.agreed(&[
             "household",
@@ -469,7 +471,7 @@ fn member_asked(core: &Core, asked: &Asked) {
             "--policy",
             TRUSTED,
         ]),
-        "the member's policy",
+        &format!("the member's policy, invite having answered linked {linked:?},"),
     );
     let served = member::Served::by(core);
     assert!(served.is_ok(), "{:?}", served.err());

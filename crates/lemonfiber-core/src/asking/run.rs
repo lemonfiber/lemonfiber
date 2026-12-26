@@ -21,10 +21,12 @@ pub(crate) mod passing_on;
 
 pub(crate) use deciding::deciding;
 
+use lemonfiber_contract::capabilities::request::intake;
+
 use crate::asking::Policy;
 use crate::error::{Diagnose, Problem};
 use crate::model::HouseholdReport;
-use crate::ports::service::{Asking, Headroom, Member, Quota};
+use crate::ports::service::{Asking, Failure, Headroom, Member, Quota, Requesting};
 
 use crate::app::command::Chosen;
 use crate::app::targets::{identity, HouseholdAccess};
@@ -213,6 +215,11 @@ fn kept_line(name: &str) -> String {
 /// **What is read first is theirs, not the household's.** Somebody already held to
 /// three a week who is moved to waiting for approval keeps three a week; read against
 /// the household's setting they would silently inherit whatever the house allows.
+///
+/// A member the request service holds no account for is taken up first, since somebody just
+/// invited has none where the invitation could not link them. A rehearsal takes nobody up
+/// and says what the choice comes to under the household's setting, which an account made
+/// for them starts under.
 async fn one_person(
     ctx: &Ctx,
     access: &HouseholdAccess,
@@ -226,8 +233,20 @@ async fn one_person(
         .requesting(&account.id)
         .await
         .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
-    let Some(held) = held else {
-        return Err(Box::new(crate::asking::never_asked_here(&account.name)));
+    let held = match held {
+        Some(held) => held,
+        None if ctx.dry_run => {
+            let household = access
+                .requests
+                .asking()
+                .await
+                .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
+            return Ok(rehearsed(&account.name, &settled(chosen, &household)?));
+        }
+        None => taken_up(access.requests.as_ref(), &account.id)
+            .await
+            .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?
+            .ok_or_else(|| Box::new(crate::asking::not_held_there(&account.name)))?,
     };
     let headroom = access
         .requests
@@ -235,9 +254,8 @@ async fn one_person(
         .await
         .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
     let wanted = settled(chosen, &theirs(held.approves_own, headroom))?;
-    let said = format!("{} {}", account.name, now_reads(&wanted));
     if ctx.dry_run {
-        return Ok(format!("{said} — rehearsed, and nothing was written"));
+        return Ok(rehearsed(&account.name, &wanted));
     }
     // The limit first and the approval second. Between the two writes a member is held
     // to the new limit under the old policy, which is the harmless order: the other way
@@ -252,7 +270,31 @@ async fn one_person(
         .approves_own(&held.id, wanted.approves_own)
         .await
         .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
-    Ok(said)
+    Ok(format!("{} {}", account.name, now_reads(&wanted)))
+}
+
+/// What a rehearsal says `name` would be left holding.
+fn rehearsed(name: &str, wanted: &Asking) -> String {
+    format!(
+        "{name} {} — rehearsed, and nothing was written",
+        now_reads(wanted)
+    )
+}
+
+/// The account `requests` holds for the media server's member `id`, once asked to take them
+/// up: none where it holds none, as where it links nobody it could not find by their id.
+///
+/// # Errors
+///
+/// Returns [`Failure`] where it could not take them up, or could not be asked after.
+pub(crate) async fn taken_up(
+    requests: &dyn intake::Fills,
+    id: &str,
+) -> Result<Option<Requesting>, Failure> {
+    match requests.link_members(&[id.to_owned()]).await {
+        Ok(()) | Err(Failure::Unsupported { .. }) => requests.requesting(id).await,
+        Err(why) => Err(why),
+    }
 }
 
 /// What one member is under now, from what the service says about them.

@@ -49,16 +49,17 @@ codes! {
         remedy: "Name somebody who is here. The message lists the household.",
         household: fault,
     }
-    /// Raised where the request service holds no account for somebody who has one here.
+    /// Raised where the request service holds no account for somebody who has one here, and
+    /// made none when it was asked to.
     NEVER_HERE = "QUOTA-7" {
         severity: Warning,
         status: 404,
         since: "0.12.0",
-        meaning: "The request service holds no account for somebody who has one here. It learns \
-            of somebody the first time they sign in to it, and until then there is no account of \
-            theirs for a limit to sit on — what the household is held to applies to them \
-            meanwhile.",
-        remedy: "Ask them to open the request service once, then set this again.",
+        meaning: "The request service holds no account for somebody who has one here, and made \
+            none when it was asked to, so a limit of their own has nothing to sit on — what the \
+            household is held to applies to them meanwhile.",
+        remedy: "Set the household's own limit, which holds for them too, or ask them to sign in \
+            to the request service once and set this again.",
         household: fault,
     }
     /// Raised where a run was asked to close what has waited too long and the household has
