@@ -8,7 +8,7 @@ use lemonfiber_manifest::Service;
 
 use super::{Address, Filler};
 use crate::origin::Origin;
-use crate::plugin::{Installed, Placed};
+use crate::plugin::{Accounts, Installed, Placed};
 
 /// The `upstream.json` fields an adapter hands its upstream an account in.
 const ACCOUNT: [&str; 2] = [UPSTREAM_USERNAME, UPSTREAM_PASSWORD];
@@ -40,6 +40,7 @@ pub(super) fn bundled(service: &Service, services: &[Service], project: Option<&
         inside: None,
         rehearsal: None,
         upstream: BTreeMap::new(),
+        accounts: None,
         native: None,
         replaces: None,
         via: service
@@ -102,6 +103,7 @@ pub(super) fn brought(
             .as_ref()
             .map(|rehearsal| rehearsal.service.clone()),
         upstream: placed.upstream_held(plugin),
+        accounts: project.and_then(|project| Accounts::of(one, placed, project)),
         native: placed.native.clone(),
         replaces: placed.replaces.clone(),
         via: placed

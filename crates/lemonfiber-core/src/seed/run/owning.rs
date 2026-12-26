@@ -33,7 +33,7 @@ use super::Ctx;
 use crate::app::targets::{spoken, Spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
-use crate::plugin::Installed;
+use crate::plugin::{Accounts, Installed};
 use crate::ports::service::{Failure, Owner, Ownership};
 use crate::seed::{State, Wiring};
 use crate::wiring::{Filler, Fillers};
@@ -406,21 +406,39 @@ async fn stopped_or(reaching: Reaching<'_>, why: &str, kept: State) -> State {
 
 /// How a part stands where `owner` is who holds it after lemonfiber claimed it.
 fn answered(claimable: Claimable<'_>, owner: Result<Owner, Failure>) -> State {
-    let (name, secrets) = (&claimable.part.name, claimable.speaker.upstream_settings());
     match owner {
-        Ok(Owner::Theirs) => State::Refused {
-            reason: refusal(name, &secrets),
-        },
-        Ok(owner) => {
-            unclaimed(name, owner, &secrets).map_or(State::Wired, |detail| State::Failed { detail })
-        }
+        Ok(Owner::Theirs) => theirs(claimable),
+        Ok(owner) => unclaimed(
+            &claimable.part.name,
+            owner,
+            &claimable.speaker.upstream_settings(),
+            claimable.part.accounts.as_ref(),
+        )
+        .map_or(State::Wired, |detail| State::Failed { detail }),
         Err(failure) => crate::seed::unreached(&failure),
     }
 }
 
+/// How a part somebody else holds stands.
+fn theirs(claimable: Claimable<'_>) -> State {
+    State::Refused {
+        reason: refusal(
+            &claimable.part.name,
+            &claimable.speaker.upstream_settings(),
+            claimable.part.accounts.as_ref(),
+        ),
+    }
+}
+
 /// Why `name`, which `owner` holds once lemonfiber claimed it, is not lemonfiber's, naming
-/// the settings of the `secrets` it holds for it; nothing where it is.
-pub(crate) fn unclaimed(name: &str, owner: Owner, secrets: &[String]) -> Option<String> {
+/// the settings of the `secrets` it holds for it and, where somebody else holds it, where its
+/// `accounts` are kept; nothing where it is.
+pub(crate) fn unclaimed(
+    name: &str,
+    owner: Owner,
+    secrets: &[String],
+    accounts: Option<&Accounts>,
+) -> Option<String> {
     match owner {
         Owner::Ours => None,
         Owner::Open => Some(format!(
@@ -430,7 +448,7 @@ pub(crate) fn unclaimed(name: &str, owner: Owner, secrets: &[String]) -> Option<
             "{name} was still taking up its claim after {} seconds",
             crate::patience::RESTART.longest().as_secs()
         )),
-        Owner::Theirs => Some(refusal(name, secrets)),
+        Owner::Theirs => Some(refusal(name, secrets, accounts)),
     }
 }
 
@@ -468,17 +486,36 @@ fn not_known(name: &str) -> String {
 }
 
 /// Why lemonfiber leaves `name`, which somebody else holds, as it is, naming the settings
-/// of the secrets it holds for it.
-pub(crate) fn refusal(name: &str, secrets: &[String]) -> String {
+/// of the secrets it holds for it, and how it is freed: by deleting where its `accounts` are
+/// kept, or by resetting its configuration where its plugin names nowhere.
+pub(crate) fn refusal(name: &str, secrets: &[String], accounts: Option<&Accounts>) -> String {
     let secrets = match secrets {
         [] => "the secret its plugin minted".to_owned(),
         [one] => format!("the secret {one}"),
         many => format!("the secrets {}", many.join(", ")),
     };
+    let freed = accounts.map_or_else(
+        || {
+            format!(
+                "If that was not you, someone else on your network claimed it first: reset \
+                 {name}'s configuration and run lemonfiber seed to claim it."
+            )
+        },
+        |accounts| {
+            let plugin = &accounts.plugin;
+            let keeping = match accounts.trees.as_slice() {
+                [_] => "keeps",
+                _ => "keep",
+            };
+            format!(
+                "Only a {name} holding no account can be claimed. If that was not you, remove \
+                 {plugin}, delete {}, which {keeping} its accounts, and install {plugin} again.",
+                accounts.listed()
+            )
+        },
+    );
     format!(
         "{name} is held by somebody whose credential is not {secrets}, which lemonfiber holds \
-         for it, and lemonfiber does not take it from them. If that was not you, someone else \
-         on your network claimed it first: reset {name}'s configuration and run lemonfiber \
-         seed to claim it."
+         for it, and lemonfiber does not take it from them. {freed}"
     )
 }

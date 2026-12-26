@@ -23,7 +23,7 @@
 use std::path::{Path, PathBuf};
 
 use super::container::Reading;
-use super::installed::Installed;
+use super::installed::{Installed, Placed};
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 
 /// One thing an install puts on the machine.
@@ -137,6 +137,44 @@ pub fn mount_sources(installed: &Installed, stack: &Path) -> Vec<PathBuf> {
             super::container::mounts(placed).map(move |mount| tree.join(&mount.from))
         })
         .collect()
+}
+
+/// Where the accounts that decide who holds one of a plugin's services are kept, where its
+/// manifest names other services of the plugin that keep them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Accounts {
+    /// The plugin that brought the services.
+    pub plugin: String,
+    /// The mount tree of each service that keeps them.
+    pub trees: Vec<PathBuf>,
+}
+
+impl Accounts {
+    /// Where the accounts of `placed`, a service of `installed`, are kept beneath `stack`, or
+    /// nothing where it names no service of `installed` that keeps them.
+    #[must_use]
+    pub fn of(installed: &Installed, placed: &Placed, stack: &Path) -> Option<Self> {
+        let trees: Vec<PathBuf> = installed
+            .services
+            .iter()
+            .filter(|one| placed.fields.accounts_in.contains(&one.service))
+            .map(|one| mount_tree(stack, &one.service))
+            .collect();
+        (!trees.is_empty()).then(|| Self {
+            plugin: installed.plugin.clone(),
+            trees,
+        })
+    }
+
+    /// Each mount tree by its path, in one line.
+    #[must_use]
+    pub fn listed(&self) -> String {
+        self.trees
+            .iter()
+            .map(|tree| tree.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
 }
 
 /// Where one of a plugin's services keeps its own configuration.

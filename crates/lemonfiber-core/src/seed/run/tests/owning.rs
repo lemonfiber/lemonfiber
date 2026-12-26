@@ -507,7 +507,7 @@ fn a_refusal_names_every_setting_lemonfiber_holds_for_the_part() {
         (vec!["a".to_owned(), "b".to_owned()], "the secrets a, b,"),
     ] {
         assert!(
-            super::super::owning::refusal("Part", &settings).contains(named),
+            super::super::owning::refusal("Part", &settings, None).contains(named),
             "the refusal does not name {named}"
         );
     }
@@ -516,6 +516,7 @@ fn a_refusal_names_every_setting_lemonfiber_holds_for_the_part() {
 mod carried;
 mod closing;
 mod coded;
+mod kept;
 mod moved;
 
 mod restarting;

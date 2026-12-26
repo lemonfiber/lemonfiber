@@ -18,6 +18,7 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::config::{ACCOUNT_SHARING, PART_UNCLAIMED};
 use crate::error::{Problem, Remedy};
+use crate::plugin::Accounts;
 use crate::ports::service::{Failure, Owner, Ownership, Unheld};
 
 /// The name this check and anything answering it share.
@@ -40,6 +41,9 @@ pub struct Part {
     pub name: String,
     /// The settings of the secrets lemonfiber holds for it.
     pub secrets: Vec<String>,
+    /// Where the accounts that decide who holds it are kept, where its plugin names other
+    /// services that keep them.
+    pub accounts: Option<Accounts>,
     /// Whether it is asked to opt its account out, speaking `owner.claim` at a minor that
     /// declares `opt_out`.
     pub opts: bool,
@@ -202,16 +206,34 @@ fn asked(part: &Part, held: Option<Result<Owner, Failure>>) -> Verdict {
         Ok(Owner::Theirs) => Verdict::Warn(Problem::new(
             PART_UNCLAIMED,
             format!("Somebody else holds {name}"),
-            crate::seed::run::owning::refusal(name, &part.secrets),
-            Remedy::new(format!(
-                "If that was not you, reset {name}'s configuration and run lemonfiber seed"
-            )),
+            crate::seed::run::owning::refusal(name, &part.secrets, part.accounts.as_ref()),
+            freeing(name, part.accounts.as_ref()),
         )),
         Err(failure) => Verdict::Unverified {
             reason: format!("{name} could not be asked who holds it: {failure}"),
             remedy: starting(),
         },
     }
+}
+
+/// What frees `name` from whoever else holds it: deleting where its `accounts` are kept, or
+/// resetting its configuration where its plugin names nowhere.
+fn freeing(name: &str, accounts: Option<&Accounts>) -> Remedy {
+    accounts.map_or_else(
+        || {
+            Remedy::new(format!(
+                "If that was not you, reset {name}'s configuration and run lemonfiber seed"
+            ))
+        },
+        |accounts| {
+            Remedy::new(format!(
+                "Remove {}, delete what is named below, and install it again: only a {name} \
+                 holding no account can be claimed",
+                accounts.plugin
+            ))
+            .with_detail(accounts.listed())
+        },
+    )
 }
 
 /// A part that cannot be asked who holds it at all, which may be anybody.

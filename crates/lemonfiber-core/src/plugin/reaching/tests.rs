@@ -181,6 +181,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         inside: None,
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
+        accounts: None,
         native: None,
         replaces: None,
         via: None,

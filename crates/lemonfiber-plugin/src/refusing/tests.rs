@@ -779,4 +779,5 @@ KOMGA_LIMIT  = 5"#,
 }
 
 mod scheduling;
+pub(crate) mod siblings;
 mod starting;

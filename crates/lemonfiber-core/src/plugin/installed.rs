@@ -175,6 +175,7 @@ impl Placed {
                 rehearsal: service.rehearsal.clone(),
                 joins: service.joins.clone(),
                 with: service.with.clone(),
+                accounts_in: service.accounts_in.clone(),
                 checked: service
                     .health
                     .as_ref()
