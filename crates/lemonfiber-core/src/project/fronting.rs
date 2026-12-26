@@ -15,7 +15,8 @@ use crate::wiring::Chosen;
 /// Where the project writes `fronted` mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Fronting {
-    /// The service whose network the gate answers on: the gate, or the one it runs inside.
+    /// The service whose network the gate answers on: the gate, or the one at the end of
+    /// each it runs inside.
     answering: String,
     /// The networks it shares with the request service.
     networks: Vec<String>,
@@ -39,7 +40,7 @@ impl Fronting {
         let fillers = crate::wiring::Fillers::of(manifest, installed, chosen, None);
         let parts = crate::plex_link::fronting(&fillers)?;
         let host = |id: &str| match placed(id) {
-            Placed::Inside(host) => host,
+            Placed::Inside(host) => topology.namespace(&host).unwrap_or(&host).to_owned(),
             Placed::On(_) | Placed::Nowhere => id.to_owned(),
         };
         let answering = host(&parts.gate.id);

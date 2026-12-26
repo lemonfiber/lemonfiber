@@ -11,7 +11,9 @@
 //! here than the one it runs, or it was on a network created again, so the start creates it
 //! again. Every other container is connected to each network its service joins and
 //! disconnected from each network of the project it no longer joins, and one the engine
-//! would not connect or disconnect goes as well where the start reaches it. A service's
+//! would not connect or disconnect goes as well where the start reaches it. A container on
+//! networks of its own whose service now runs inside another's network is left on them until
+//! a start reaches it, since only a container created again runs inside another. A service's
 //! digest takes in that of each service it runs inside the network of, and a container
 //! running inside the network of one that goes goes too, so none is left on a namespace that
 //! went. Where a container cannot be taken away, the start is refused.
@@ -112,6 +114,9 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Vec<Str
             continue;
         };
         let within = reached.contains(container.service.as_str());
+        if !within && one.inside.is_some() && !container.networks.is_empty() {
+            continue;
+        }
         let stale = container.entry.as_deref() != Some(one.digest.as_str())
             || displaced.contains(&container.service)
             || (within && moved(ctx, container, one).await);

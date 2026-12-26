@@ -70,6 +70,70 @@ async fn an_adapter_is_asked_on_loopback_at_its_published_port_under_its_key() {
         .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))));
 }
 
+/// A machine whose engine runs the adapter publishing nothing beside `<adapter>-fence`
+/// publishing its contract port, on which `services` are installed, and its transport.
+fn behind_a_fence(tag: &str, services: &[&str]) -> (Scratch, Ctx, Arc<Fake>) {
+    let fence = crate::fence::of(ADAPTER);
+    let (stack, _, fake) = keyed(tag, Some("the-key\n"), &[]);
+    let engine = Reporting::holding(&[ADAPTER, &fence], Lifecycle::Running, Health::Healthy)
+        .publishing(&[(&fence, "127.0.0.1", 8080)]);
+    let mut ctx = a_context()
+        .over(crate::test_support::embedded())
+        .engine(Arc::new(engine))
+        .build()
+        .with_http(fake.clone());
+    ctx.settings.env_file = Some(stack.join(".env"));
+    let mut register = crate::plugin::Register::empty();
+    for service in services {
+        let placed = a_placed(service, &[], Some(8080));
+        let _ = register.record(crate::test_support::an_installed(service, vec![placed]));
+    }
+    let _ = std::fs::write(
+        stack.join(crate::config::paths::PLUGINS),
+        register.to_json().unwrap_or_default(),
+    );
+    (stack, ctx, fake)
+}
+
+#[tokio::test]
+async fn an_adapter_behind_a_fence_answers_its_contract_where_the_fence_publishes_it() {
+    let (stack, ctx, fake) = behind_a_fence("fenced", &[ADAPTER]);
+
+    let about = match reached(&ctx, &stack, &speaking(Some(8080))).await {
+        Ok(adapter) => adapter.about().await.ok(),
+        Err(why) => unreachable!("{why}"),
+    };
+
+    assert_eq!(
+        about.map(|about| about.speaks),
+        Some(vec!["media.serve@1".to_owned()])
+    );
+    assert!(fake.request().is_some_and(|request| {
+        request.url == "http://127.0.0.1:8080/lemonfiber/adapter/v1/about"
+            && request
+                .headers
+                .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))
+    }));
+}
+
+/// A service holding the id an adapter's fence would run under is no fence of it, and is
+/// never sent its key.
+#[tokio::test]
+async fn an_adapter_is_not_asked_at_a_service_holding_its_fences_id() {
+    let fence = crate::fence::of(ADAPTER);
+    let (stack, ctx, fake) = behind_a_fence("fence-taken", &[ADAPTER, &fence]);
+
+    let refused = reached(&ctx, &stack, &speaking(Some(8080))).await.err();
+
+    assert!(
+        refused
+            .as_deref()
+            .is_some_and(|why| why.contains("publishes no port")),
+        "{refused:?}"
+    );
+    assert!(fake.request().is_none());
+}
+
 #[tokio::test]
 async fn an_adapter_that_cannot_be_reached_says_what_is_missing() {
     for (tag, key, published, listens, says) in [

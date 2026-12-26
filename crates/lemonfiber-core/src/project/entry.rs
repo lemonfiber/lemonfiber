@@ -26,8 +26,8 @@ mod running_as;
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;
-pub(super) use publishing::stack_published;
 pub use publishing::Tier;
+pub(super) use publishing::{stack_published, stack_publishes};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 
 /// What a service's `network_mode` starts with where it runs inside another's network.
@@ -283,6 +283,30 @@ impl Entry {
         self.networks.answer_for(inside);
     }
 
+    /// Wait for `root`, the service holding the network namespace it runs in, to be
+    /// healthy, and be restarted whenever it is, where it runs inside another that is not
+    /// `root` itself as `placed` says: a namespace created again leaves behind everything
+    /// still joined to the one it replaced.
+    pub(crate) fn restarts_with(&mut self, root: Option<&str>, placed: &Placed) {
+        let Some(root) =
+            root.filter(|root| matches!(placed, Placed::Inside(host) if host.as_str() != *root))
+        else {
+            return;
+        };
+        self.depends_on.insert(
+            literal(root),
+            Waiting {
+                condition: HEALTHY,
+                restart: true,
+            },
+        );
+    }
+
+    /// Resolve the name containers reach this machine by.
+    pub(crate) fn reach_host(&mut self) {
+        self.extra_hosts = host_named();
+    }
+
     /// Answer on the network `network`, where it joins it, to each of `hosts` as well, so
     /// whatever on that network resolves them reaches it.
     pub(crate) fn answer_as(&mut self, network: &str, hosts: &[&str]) {
@@ -307,11 +331,13 @@ struct Waiting {
 
 /// One service's entry, placed as `placed` says.
 ///
-/// A service placed inside another's network publishes nothing of its own: whatever it
-/// publishes is written on the entry of the service whose network it shares.
+/// A service placed inside another's network publishes nothing of its own, and names neither
+/// itself nor this machine, which the engine takes from no container sharing another's
+/// network: each is written on the entry of the service whose network it shares.
 #[must_use]
 pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
     let confined = unit.posture == Posture::Confined;
+    let sharing = matches!(placed, Placed::Inside(_));
     let (render_devices, render_groups) = rendered(unit.shape, values.render_group);
     let (networks, network_mode, mut depends_on) = match placed {
         Placed::On(on) => (on.clone(), None, BTreeMap::new()),
@@ -355,12 +381,12 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
             let (uid, gid) = ids(unit, values);
             format!("{uid}:{gid}")
         }),
-        hostname: unit.hostname.map(literal),
-        extra_hosts: unit
-            .reaches_host
-            .then(|| format!("{}:{HOST_GATEWAY}", crate::notify::events::HOST))
-            .into_iter()
-            .collect(),
+        hostname: unit.hostname.filter(|_| !sharing).map(literal),
+        extra_hosts: if unit.reaches_host && !sharing {
+            host_named()
+        } else {
+            Vec::new()
+        },
         command: unit.command.iter().map(|word| literal(word)).collect(),
         healthcheck: unit.checked.as_ref().map(Healthcheck::of),
         dns_search: unit
@@ -403,6 +429,11 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
         read_only: confined,
         mem_limit: unit.mem_limit_mib.map(|mib| format!("{mib}m")),
     }
+}
+
+/// The name containers reach this machine by, resolved to the engine's gateway to it.
+fn host_named() -> Vec<String> {
+    vec![format!("{}:{HOST_GATEWAY}", crate::notify::events::HOST)]
 }
 
 /// The kernel capabilities `shape` adds to the ones every service that is not confined

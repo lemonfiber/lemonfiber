@@ -55,7 +55,7 @@ pub(crate) use preparing::prepared;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
-pub(crate) use sweeping::{egresses_taken_down, swept, Sweep};
+pub(crate) use sweeping::{swept, unwritten_taken_down, Sweep};
 
 /// The operation what the project's own upkeep changes is journalled under.
 pub(crate) const OPERATION: &str = "project";
@@ -126,6 +126,23 @@ pub(crate) fn current(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) -
         installed,
         &super::targets::chosen_fillers(ctx),
         &Resolved::of(ctx, Some(manifest), installed),
+    )
+}
+
+/// What this machine's project, written from `manifest` and `installed`, holds behind a
+/// fence or beside an egress.
+pub(crate) fn guarded(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+) -> crate::project::Guarded {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    crate::project::guarded(
+        manifest,
+        installed,
+        &super::targets::chosen_fillers(ctx),
+        pinned(ctx).is_some(),
+        &|name| resolved.setting(name),
     )
 }
 
@@ -213,6 +230,8 @@ pub(crate) struct Alongside {
     pub(crate) profiles: BTreeSet<String>,
     /// The egress written beside each of them declaring egress, by its id.
     pub(crate) egresses: Vec<String>,
+    /// The fence written beside each of them running behind one, by its id.
+    pub(crate) fences: Vec<String>,
 }
 
 /// What starting or removing `installed`'s services addresses beside them, as the project
@@ -234,9 +253,26 @@ pub(crate) fn alongside(ctx: &Ctx, installed: &Installed) -> Alongside {
             Alongside {
                 profiles: hosting(&manifest, &beside, &project, &services),
                 egresses: project.egresses_of(&services),
+                fences: project.fences_of(&services),
             }
         })
         .unwrap_or_default()
+}
+
+/// The id of the fence `service` runs behind where it runs behind one: nothing where a
+/// service of the stack or of a plugin installed here holds that id itself, or where the
+/// stack or the register cannot be read to say so.
+pub(crate) fn fence_beside(ctx: &Ctx, service: &str) -> Option<String> {
+    let fence = crate::fence::of(service);
+    let manifest = ctx.stack.manifest().ok()?;
+    let register = super::plugins::read(ctx).ok()?;
+    let held = manifest.services.iter().any(|one| one.id == fence)
+        || register
+            .installed()
+            .iter()
+            .flat_map(|one| &one.services)
+            .any(|placed| placed.service == fence);
+    (!held).then_some(fence)
 }
 
 /// The profiles starting or stopping `service` on its own has to activate: its own, and

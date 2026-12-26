@@ -12,15 +12,13 @@
 
 use std::path::Path;
 
-use lemonfiber_manifest::Service;
-
 use super::super::Ctx;
 use crate::config::{store, REACH_REGISTRY_KEY};
 use crate::fence::asking::{ran, unanswered, Engine};
 use crate::fence::{HELD, HOLDS, MEMORY_MIB, NFTABLES_HELD};
 use crate::plugin::program::MEBIBYTE;
-use crate::plugin::Installed;
 use crate::ports::program::{Ended, Joined};
+use crate::project::Guarded;
 
 #[cfg(test)]
 pub(crate) use crate::fence::asking::{ASKED, PROBED};
@@ -37,19 +35,14 @@ pub(super) fn engine(ctx: &Ctx) -> Engine<'_> {
     }
 }
 
-/// Ask the engine whether its containers hold the rules a fence installs, where a service
-/// of `stack`'s or of `installed`'s is fenced, and for its host's addresses, where they do
-/// or a service declares egress, `image` being the fence this build pins; keep each answer
-/// where the project reads it, and say why one is not kept, where it is not. A rehearsal
-/// runs and keeps nothing.
-pub(crate) async fn readied(
-    ctx: &Ctx,
-    stack: &[Service],
-    installed: &[Installed],
-    image: Option<&str>,
-) -> Option<String> {
-    let fenced = fenced(stack, installed);
-    let egressed = egressed(stack, installed);
+/// Ask the engine whether its containers hold the rules a fence installs, where `guarded`
+/// holds a service behind a fence, and for its host's addresses, where they do or it holds
+/// one beside an egress, `image` being the fence this build pins; keep each answer where
+/// the project reads it, and say why one is not kept, where it is not. A rehearsal runs and
+/// keeps nothing.
+pub(crate) async fn readied(ctx: &Ctx, guarded: &Guarded, image: Option<&str>) -> Option<String> {
+    let fenced = !guarded.fenced.is_empty();
+    let egressed = !guarded.egressed.is_empty();
     if ctx.dry_run || !(fenced || egressed) {
         return None;
     }
@@ -82,32 +75,6 @@ pub(crate) async fn readied(
         .or_else(|| answered.and_then(Result::err))
         .or(unkept)
         .or(why)
-}
-
-/// Whether a service of `stack`'s or of `installed`'s declares egress, whose egress
-/// refuses the addresses of the engine's host.
-fn egressed(stack: &[Service], installed: &[Installed]) -> bool {
-    stack.iter().any(|service| service.egress.is_some())
-        || installed
-            .iter()
-            .any(|one| one.services.iter().any(crate::plugin::Placed::egressed))
-}
-
-/// Whether a service of `stack`'s or of `installed`'s declares itself fenced or held
-/// inside the stack, either of which runs behind a fence.
-fn fenced(stack: &[Service], installed: &[Installed]) -> bool {
-    stack
-        .iter()
-        .any(|service| service.fenced() || service.internal())
-        || installed.iter().any(|one| {
-            one.services.iter().any(|placed| {
-                placed
-                    .fields
-                    .network
-                    .as_ref()
-                    .is_some_and(|network| network.fenced || network.internal)
-            })
-        })
 }
 
 /// What the service whose network namespace the running container `namespace` holds

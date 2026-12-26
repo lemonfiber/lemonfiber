@@ -1,4 +1,4 @@
-//! The fence written beside each fenced service, and each fenced service held back where
+//! The fence written beside each service that runs behind one, and each held back where
 //! none can be: its own profile, which no start activates, and no network at all.
 
 use std::collections::BTreeMap;
@@ -7,7 +7,7 @@ use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
 use super::entry::{literal, Unit};
 use super::inputs::Inputs;
-use super::{Reading, UNFENCED};
+use super::{Project, Reading, UNFENCED};
 use crate::fence::{Rules, Unfenced};
 use crate::topology::{Placed, Topology};
 
@@ -32,6 +32,17 @@ struct Fence {
     /// Its environment: the host's addresses it refuses, and the networks it passes where
     /// it holds its service inside the stack.
     handed: BTreeMap<String, Value>,
+}
+
+impl Project {
+    /// The id of the fence written beside each of `services` running behind one.
+    #[must_use]
+    pub fn fences_of(&self, services: &[String]) -> Vec<String> {
+        services
+            .iter()
+            .filter_map(|service| self.fences.get(service).cloned())
+            .collect()
+    }
 }
 
 impl<'a> Fencing<'a> {
@@ -92,16 +103,12 @@ impl<'a> Fencing<'a> {
 
     /// A fence for each fenced service of `units` one is written for, in that service's
     /// profile, so the two start together.
-    pub(super) fn units(&self, units: &[Unit<'_>]) -> Vec<Unit<'_>> {
+    pub(super) fn units<'u>(&'u self, units: &[Unit<'u>]) -> Vec<Unit<'u>> {
         self.fences
             .iter()
             .filter_map(|fence| {
-                let profile = units
-                    .iter()
-                    .find(|unit| unit.id == fence.service)?
-                    .profile
-                    .clone();
-                Some(fence.unit(profile, self.image?))
+                let service = units.iter().find(|unit| unit.id == fence.service)?;
+                Some(fence.unit(service, self.image?))
             })
             .collect()
     }
@@ -115,6 +122,14 @@ impl<'a> Fencing<'a> {
         topology.placed.get(id).cloned().unwrap_or(Placed::Nowhere)
     }
 
+    /// The fence written for each service behind one, by the service's id.
+    pub(super) fn written(&self) -> BTreeMap<String, String> {
+        self.fences
+            .iter()
+            .map(|fence| (fence.service.clone(), fence.id.clone()))
+            .collect()
+    }
+
     /// Each fenced service held back, and why.
     pub(super) fn unfenced(&self) -> Vec<(String, Unfenced)> {
         self.unfenced
@@ -125,13 +140,14 @@ impl<'a> Fencing<'a> {
 }
 
 impl Fence {
-    /// The fence, running `image` in `profile` with what it is handed, confined but for the
-    /// one capability it alone is given.
-    fn unit(&self, profile: String, image: &str) -> Unit<'_> {
+    /// The fence, running `image` in the profile of `service`, the one it holds, with what it
+    /// is handed, confined but for the one capability it alone is given. Its container is
+    /// known by the name `service` knows itself by, which the two share with the network.
+    fn unit<'u>(&'u self, service: &Unit<'u>, image: &str) -> Unit<'u> {
         let inward = self.rules == Rules::Inward;
         Unit {
             id: &self.id,
-            profile,
+            profile: service.profile.clone(),
             image: literal(image),
             published: Vec::new(),
             contract: None,
@@ -158,7 +174,7 @@ impl Fence {
             checked: None,
             waits: Vec::new(),
             dns_search: if inward { &crate::fence::SEARCHED } else { &[] },
-            hostname: None,
+            hostname: service.hostname,
             granted: &crate::fence::GRANTED,
             reaches_host: false,
             schedule: None,
@@ -207,9 +223,11 @@ fn named(fence: &str, topology: &Topology) -> String {
     let inside = topology
         .placed
         .iter()
-        .filter_map(|(id, placed)| match placed {
-            Placed::Inside(host) if beside.contains(host.as_str()) => Some(id.as_str()),
-            _ => None,
+        .map(|(id, _)| id.as_str())
+        .filter(|id| {
+            topology
+                .namespace(id)
+                .is_some_and(|root| beside.contains(root))
         });
     beside
         .iter()

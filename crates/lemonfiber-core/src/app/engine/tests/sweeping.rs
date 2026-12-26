@@ -399,3 +399,54 @@ async fn said_when_the_removal_answers(
     assert!(report.is_some_and(|report| report.status == Some(0)));
     heard.said()
 }
+
+/// The containers of a machine a plugin with a fence was removed from: the fence it left
+/// behind, one lemonfiber did not write, and the one of a service still in the project.
+const LEFT: [&str; 4] = [
+    "prowlarr",
+    "byparr-fence",
+    "theirs-fence",
+    "flaresolverr-fence",
+];
+
+/// A machine running [`LEFT`], each but `theirs-fence` on an image of the fence's
+/// repository, through `runner`.
+fn left_behind(name: &str, runner: Arc<dyn Runner>) -> (Scratch, Ctx) {
+    let (dir, mut ctx) = machine_running(name, &Networked::holding(&HELD), runner, running(&LEFT));
+    ctx.seams.images = lemonfiber_fixtures::pulled::Pulled::identifying(&[
+        ("ghcr.io/lemonfiber/fence:before", "image-byparr-fence"),
+        ("ghcr.io/lemonfiber/fence:now", "image-flaresolverr-fence"),
+        ("example.invalid/theirs", "image-theirs-fence"),
+    ]);
+    (dir, ctx)
+}
+
+#[tokio::test]
+async fn a_start_takes_away_a_fence_left_beside_no_service_and_nothing_else_named_as_one() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = left_behind("fence-left", runner.clone());
+
+    let report = started(&ctx).await;
+
+    let seen = runner.seen();
+    let up = seen
+        .iter()
+        .position(|argv| argv.iter().any(|word| word == "up"));
+    assert!(report.is_some_and(|report| report.status == Some(0)));
+    assert!(removing(&seen, "id-byparr-fence").is_some(), "{seen:?}");
+    assert!(removing(&seen, "id-byparr-fence") < up, "{seen:?}");
+    for kept in ["id-theirs-fence", "id-flaresolverr-fence", "id-prowlarr"] {
+        assert_eq!(removing(&seen, kept), None, "{kept}: {seen:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_rehearsed_start_takes_no_fence_away() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (_dir, ctx) = left_behind("fence-rehearsed", runner.clone());
+
+    assert!(started(&ctx.rehearsing()).await.is_some());
+
+    let seen = runner.seen();
+    assert_eq!(removing(&seen, "id-byparr-fence"), None, "{seen:?}");
+}

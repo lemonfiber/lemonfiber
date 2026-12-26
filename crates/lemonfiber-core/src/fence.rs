@@ -1,12 +1,17 @@
 //! The fence lemonfiber writes beside each service that declares `network.fenced` or
-//! `network.internal`: a container holding the service's networks and published ports,
-//! which alone is given `NET_ADMIN` and installs the rules refusing every private address
-//! and the host's own, or, holding a service inside the stack, every address outside the
-//! stack's own networks. The service runs inside its network namespace and starts only
-//! once it is healthy.
+//! `network.internal`, or is confined and publishes a port: a container holding the
+//! service's networks and published ports, which alone is given `NET_ADMIN` and installs the
+//! rules refusing every private address and the host's own, or, holding a service inside the
+//! stack or a confined one publishing a port, every address outside the stack's own
+//! networks. The service runs inside its network namespace and starts only once it is
+//! healthy.
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
+
+use lemonfiber_manifest::container::Network;
+
+use crate::topology::Topology;
 
 pub(crate) mod asking;
 
@@ -129,6 +134,36 @@ pub const NETWORKS_HELD: &str = "fence.networks";
 
 /// The memory a fence is held to, in MiB.
 pub const MEMORY_MIB: u32 = 32;
+
+/// The repository the image `reference` names is in: `reference` without its tag and digest.
+#[must_use]
+pub(crate) fn repository(reference: &str) -> &str {
+    let named = reference.split('@').next().unwrap_or(reference);
+    match named.rsplit_once(':') {
+        Some((repository, tag)) if !tag.contains('/') => repository,
+        _ => named,
+    }
+}
+
+/// Each network of `topology` as the engine answers it once lemonfiber has created it, its
+/// gateway the first address of its subnet, under its own name for an id.
+#[must_use]
+pub fn expected(topology: &Topology) -> BTreeMap<String, Answered> {
+    topology
+        .networks
+        .iter()
+        .filter_map(|(name, network)| {
+            let (first, prefix) = network.subnet?;
+            let answered = Answered {
+                address: first.into(),
+                prefix,
+                gateway: std::net::Ipv4Addr::from(u32::from(first).checked_add(1)?).into(),
+                id: name.clone(),
+            };
+            Some((name.clone(), answered))
+        })
+        .collect()
+}
 
 /// The id of the fence `service` runs inside.
 #[must_use]
@@ -274,11 +309,36 @@ pub enum Rules {
     /// Every private address and the host's own refused, as for a fenced service.
     Outward,
     /// Only what is inside the service's own networks passed, as for a service held inside
-    /// the stack.
+    /// the stack or a confined service publishing a port.
     Inward,
 }
 
-/// Why no fence can be written for a service that declares one.
+impl Rules {
+    /// The rules the fence `network` declares holds its service to, where it declares one.
+    pub(crate) const fn declared(network: &Network) -> Option<Self> {
+        if network.internal {
+            Some(Self::Inward)
+        } else if network.fenced {
+            Some(Self::Outward)
+        } else {
+            None
+        }
+    }
+
+    /// The rules the fence of a service declaring `declared` holds it to, where it runs
+    /// behind one: for one `publishing` a port while confined, on a network of its own, those
+    /// holding it inside the stack whatever it declares, since that network routes off the
+    /// host through its gateway.
+    pub(crate) const fn holding(publishing: bool, declared: Option<Self>) -> Option<Self> {
+        if publishing {
+            Some(Self::Inward)
+        } else {
+            declared
+        }
+    }
+}
+
+/// Why no fence can be written for a service that runs behind one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unfenced {
     /// Another service holds the id its fence would run under.

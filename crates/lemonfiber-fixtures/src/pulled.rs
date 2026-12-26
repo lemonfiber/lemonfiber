@@ -40,12 +40,15 @@ impl Pulled {
         })
     }
 
-    /// An engine on which each reference of `identified` names the image of the id beside it,
-    /// and no other reference names any.
+    /// An engine holding an image for each reference of `identified`, of the id beside it, and
+    /// no other.
     #[must_use]
     pub fn identifying(identified: &[(&str, &str)]) -> Arc<Self> {
         Arc::new(Self {
-            held: Vec::new(),
+            held: identified
+                .iter()
+                .map(|(reference, _)| Self::image(reference, 0, &[]))
+                .collect(),
             unreachable: None,
             identified: identified
                 .iter()

@@ -392,6 +392,12 @@ fn a_caveat_about_the_fence_beside_its_own_service_is_reported_and_keeps_the_ins
         own,
         ["trackarr-app", "trackarr-tracker", "trackarr-tracker-fence"]
     );
+    let mut confined = crate::test_support::a_placed("ntfy", &[], Some(2586));
+    confined.fields.posture = lemonfiber_manifest::container::Posture::Confined;
+    assert_eq!(
+        super::brought(&crate::test_support::an_installed("ntfy", vec![confined])),
+        ["ntfy", "ntfy-fence"]
+    );
     let own: Vec<&str> = own.iter().map(String::as_str).collect();
 
     let caveat = against(

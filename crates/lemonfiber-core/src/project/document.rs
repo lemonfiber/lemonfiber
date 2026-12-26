@@ -49,6 +49,25 @@ pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
     yaml(&sliced)
 }
 
+/// The document `text` without the environment of each of `names`.
+pub(super) fn unanswered(text: &str, names: &[String]) -> String {
+    let mut document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    if let Some(services) = document
+        .get_mut("services")
+        .and_then(serde_norway::Value::as_mapping_mut)
+    {
+        for name in names {
+            if let Some(entry) = services
+                .get_mut(name.as_str())
+                .and_then(serde_norway::Value::as_mapping_mut)
+            {
+                entry.shift_remove("environment");
+            }
+        }
+    }
+    yaml(&document)
+}
+
 /// Each directory a service of the document `text` mounts from the configuration or mount
 /// tree beneath the project directory, by the service it is mounted into, as the engine
 /// is handed it.

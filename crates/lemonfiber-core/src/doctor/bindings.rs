@@ -84,6 +84,17 @@ impl BindingsCheck {
             .map(|(_, why)| why.as_str())
     }
 
+    /// The service `container` answers for: the one it fences, where it is the fence of one
+    /// the stack declares and is none itself, and its own otherwise.
+    fn answering<'a>(&self, container: &'a Container) -> &'a str {
+        let declared = |id: &str| self.services.iter().any(|service| service.id == id);
+        let service = container.service.as_str();
+        service
+            .strip_suffix(crate::fence::SUFFIX)
+            .filter(|fenced| !declared(service) && declared(fenced))
+            .unwrap_or(service)
+    }
+
     /// The tier the stack declares for a service, where it declares one.
     fn tier(&self, service: &str) -> Option<Bind> {
         self.services
@@ -150,11 +161,12 @@ async fn ran(check: &BindingsCheck) -> Vec<Finding> {
     let wrong: Vec<Finding> = running
         .iter()
         .flat_map(|container| {
-            beyond(container, check.tier(&container.service))
+            let service = check.answering(container);
+            beyond(container, check.tier(service))
                 .into_iter()
-                .map(|where_| match check.said_so(&container.service) {
-                    Some(why) => acknowledged(&container.service, &where_, why),
-                    None => violation(&container.service, &where_),
+                .map(move |where_| match check.said_so(service) {
+                    Some(why) => acknowledged(service, &where_, why),
+                    None => violation(service, &where_),
                 })
         })
         .collect();
@@ -163,7 +175,7 @@ async fn ran(check: &BindingsCheck) -> Vec<Finding> {
     } else {
         wrong
     };
-    found.extend(around_the_firewall(check.environment, &running));
+    found.extend(around_the_firewall(check, &running));
     found
 }
 
@@ -181,22 +193,19 @@ async fn ran(check: &BindingsCheck) -> Vec<Finding> {
 /// a virtual machine and forwards from a process the host's firewall does see, so
 /// macOS, Windows and Desktop-on-Linux are not this case and are not warned about —
 /// a warning that fired everywhere would be one nobody could act on.
-fn around_the_firewall(environment: Environment, running: &[&Container]) -> Vec<Finding> {
-    if environment != Environment::LinuxNative {
+fn around_the_firewall(check: &BindingsCheck, running: &[&Container]) -> Vec<Finding> {
+    if check.environment != Environment::LinuxNative {
         return Vec::new();
     }
     let mut reached: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for container in running {
+        let service = check.answering(container);
         for published in &container.published {
             if !published.address.is_loopback() {
                 reached
-                    .entry(container.service.as_str())
+                    .entry(service)
                     .or_default()
-                    .push(format!(
-                        "{} on {}",
-                        container.service,
-                        wide(published.address)
-                    ));
+                    .push(format!("{service} on {}", wide(published.address)));
             }
         }
     }

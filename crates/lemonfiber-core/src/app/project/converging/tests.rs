@@ -279,6 +279,27 @@ async fn a_container_leaves_each_network_of_the_project_its_service_no_longer_jo
     assert_eq!(networks.joined(), ["-lemonfiber_c id-db"]);
 }
 
+/// A container on networks of its own whose service now runs inside a fence is left on them
+/// by a start of something else, and created again by the start that reaches it.
+#[tokio::test]
+async fn a_container_whose_service_moved_inside_a_fence_keeps_its_networks_until_it_is_started() {
+    let networks = Networked::holding(&[("lemonfiber", "a")]);
+    let running: [Running<'_>; 2] = [
+        ("crawler", Some("before"), &["lemonfiber_a"]),
+        ("tv", None, &[]),
+    ];
+    let runner = obeying();
+    let ctx = machine("moved-inside", FENCED, &running, (&networks, &runner));
+
+    assert!(renewed(&ctx, &["tv"], &[], &runner).await.is_empty());
+    assert!(networks.joined().is_empty(), "{:?}", networks.joined());
+
+    assert_eq!(
+        renewed(&ctx, &["crawler"], &[], &runner).await,
+        [["rm", "crawler"]]
+    );
+}
+
 #[tokio::test]
 async fn a_start_creates_again_only_what_it_reaches_through_what_each_waits_for() {
     let runner = obeying();

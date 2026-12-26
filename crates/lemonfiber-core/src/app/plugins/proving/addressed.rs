@@ -5,11 +5,13 @@ use std::collections::BTreeSet;
 use crate::app::Ctx;
 use crate::plugin::Installed;
 
-/// What an action on a plugin's containers addresses: its own services and the egress
-/// written beside each declaring one, under its own profile and those of the services
+/// What an action on a plugin's containers addresses: its own services, the egress
+/// written beside each declaring one and the fence beside each running behind one, under
+/// its own profile and those of the services
 /// they run inside.
 pub(in crate::app::plugins) struct Addressed {
-    /// Its services, then the egress written beside each declaring one.
+    /// Its services, then the egress written beside each declaring one, then the fence
+    /// beside each running behind one.
     pub(super) services: Vec<String>,
     /// Its own profile and those of the services its services run inside.
     pub(super) profiles: BTreeSet<String>,
@@ -25,6 +27,7 @@ impl Addressed {
                 .iter()
                 .map(|placed| placed.service.clone())
                 .chain(alongside.egresses)
+                .chain(alongside.fences)
                 .collect(),
             profiles: std::iter::once(crate::plugin::profile_of(installed))
                 .chain(alongside.profiles)
@@ -32,12 +35,14 @@ impl Addressed {
         }
     }
 
-    /// What it addresses but each of `held` and the egress written beside each of them.
+    /// What it addresses but each of `held` and the egress and the fence written beside each of
+    /// them.
     pub(super) fn but(&self, held: &[String]) -> Vec<String> {
         let left_out: BTreeSet<String> = held
             .iter()
             .cloned()
             .chain(held.iter().map(|service| crate::egress::of(service)))
+            .chain(held.iter().map(|service| crate::fence::of(service)))
             .collect();
         self.services
             .iter()

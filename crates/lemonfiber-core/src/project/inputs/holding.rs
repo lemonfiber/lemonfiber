@@ -1,17 +1,36 @@
-//! The fence and the egress written beside each service that declares one.
+//! The fence written beside each service that declares one or is confined and publishes a
+//! port, and the egress written beside each that declares one.
 
 use super::{Egressed, Fenced, Standing};
+use crate::fence::Rules;
 
-/// A fence beside each of `members` that declares one, holding the networks and the
+/// Each service another publishing service runs inside, marked as publishing: what the one
+/// inside it publishes is written on its entry.
+pub(super) fn hosted(members: &mut [Standing]) {
+    let hosting: Vec<String> = members
+        .iter()
+        .filter(|standing| standing.publishes)
+        .filter_map(|standing| standing.inside.clone())
+        .collect();
+    for standing in members {
+        if hosting.contains(&standing.id) {
+            standing.publishes = true;
+        }
+    }
+}
+
+/// A fence beside each of `members` that runs behind one, holding the networks and the
 /// ports it would have held, with the member placed inside it: each such member with its
-/// fence, or with none where another member already holds the fence's id.
+/// fence, or with none where another member already holds the fence's id. The networks of a
+/// fence its member does not declare keep the names that member's have without one.
 pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     let ids: std::collections::BTreeSet<String> =
         members.iter().map(|standing| standing.id.clone()).collect();
     let mut fenced = Vec::new();
     let mut written = Vec::new();
     for standing in members.iter_mut() {
-        let Some(rules) = standing.fence else {
+        let publishing = standing.publishes && standing.inside.is_none();
+        let Some(rules) = Rules::holding(standing.confined && publishing, standing.fence) else {
             continue;
         };
         let fence = crate::fence::of(&standing.id);
@@ -25,6 +44,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
         }
         written.push(Standing {
             id: fence.clone(),
+            stands_for: standing.fence.is_none().then(|| standing.id.clone()),
             confined: standing.confined,
             publishes: false,
             inside: None,
@@ -68,6 +88,7 @@ pub(super) fn egresses(
         if carrying && !taken {
             written.push(Standing {
                 id: id.clone(),
+                stands_for: None,
                 confined: true,
                 publishes: false,
                 inside: None,

@@ -1,7 +1,10 @@
 //! Where an installed service is reached: the ports it publishes on the host, the one it
 //! speaks its contracts on inside its container, and the egress guard it runs inside.
 
+use lemonfiber_manifest::container::Posture;
+
 use super::{Placed, Reached};
+use crate::fence::Rules;
 
 impl Placed {
     /// The port inside its container it speaks its contracts on: the one it declared,
@@ -54,6 +57,24 @@ impl Placed {
             Some(Reached::Household { port, .. }) if self.egressed() => Some(*port),
             _ => None,
         }
+    }
+
+    /// Whether it publishes a port on the host: one it is reached on, a further one, the
+    /// contract port it speaks on, or its exporter's.
+    #[must_use]
+    pub fn publishes(&self) -> bool {
+        self.ports().next().is_some()
+            || self.contract_port().is_some()
+            || (!self.egressed() && self.fields.metrics.is_some())
+    }
+
+    /// Whether it runs behind a fence for what it declares and publishes itself.
+    #[must_use]
+    pub fn fenced(&self) -> bool {
+        let network = self.fields.network.as_ref();
+        let sharing = network.is_some_and(|network| network.fronted || network.via().is_some());
+        let publishing = self.fields.posture == Posture::Confined && self.publishes() && !sharing;
+        Rules::holding(publishing, network.and_then(Rules::declared)).is_some()
     }
 
     /// Every port it publishes on the host: the one it is reached on, then each further one.

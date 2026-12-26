@@ -740,6 +740,56 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
     assert!(named("rm"), "{:?}", runner.seen());
 }
 
+/// An installed service running behind a fence, whether it declares one or is confined and
+/// publishes a port, is started with that fence and taken back off the machine with it.
+#[tokio::test]
+async fn an_installed_service_behind_a_fence_starts_and_leaves_with_it() {
+    use lemonfiber_manifest::container::{Network, Posture};
+    let mut declared = crate::test_support::a_placed("lookup", &[], Some(5055));
+    declared.fields.network = Some(Network {
+        fenced: true,
+        ..Network::default()
+    });
+    let mut confined = crate::test_support::a_placed("lookup", &[], Some(5055));
+    confined.fields.posture = Posture::Confined;
+    for (name, lookup) in [("declared", declared), ("confined", confined)] {
+        let installed = crate::test_support::an_installed("looking", vec![lookup]);
+        let runner = crate::test_support::egress::ran();
+        let ctx = crate::test_support::egress::recorded(
+            &format!("proving-fenced-{name}"),
+            installed.clone(),
+            "lookup",
+            Fake::silent(),
+            runner.clone(),
+            false,
+        );
+        let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+        crate::test_support::fencing::kept(&ctx, &directory, &installed);
+
+        assert_eq!(
+            super::super::proving::up(&ctx, &installed, &directory, &[]).await,
+            None,
+            "{name}"
+        );
+        assert!(
+            super::super::proving::removed(&ctx, &installed, &directory).await,
+            "{name}"
+        );
+
+        for verb in ["up", "rm"] {
+            assert!(
+                runner.seen().iter().any(|argv| {
+                    [verb, "lookup", "lookup-fence"]
+                        .iter()
+                        .all(|word| argv.iter().any(|said| said == word))
+                }),
+                "{name}: {verb}: {:?}",
+                runner.seen()
+            );
+        }
+    }
+}
+
 /// A service held back for a value only the operator gives is not started by its install,
 /// and its proofs are not asked: the plugin is recorded with them owed.
 #[tokio::test]

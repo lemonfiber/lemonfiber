@@ -490,3 +490,31 @@ async fn saying_so_about_one_service_says_nothing_about_the_next() {
         .count();
     assert_eq!((failed, warned), (1, 1), "{verdicts:?}");
 }
+
+/// A service behind a fence is published by its fence, which is held to the service's tier
+/// and named as the service.
+#[tokio::test]
+async fn an_admin_service_its_fence_publishes_beyond_this_machine_is_a_failure_naming_it() {
+    let findings = BindingsCheck::new(
+        Arc::new(engine(
+            &["gate", "gate-fence"],
+            &[("gate-fence", "0.0.0.0", 8989)],
+        )),
+        PROJECT.to_owned(),
+        &[service("gate", Bind::Loopback)],
+        Environment::LinuxNative,
+        &[],
+    )
+    .run()
+    .await;
+
+    assert!(findings
+        .iter()
+        .any(|finding| matches!(finding.verdict, Verdict::Fail(_))));
+    assert!(
+        findings
+            .iter()
+            .all(|finding| finding.service.as_deref() == Some("gate")),
+        "{findings:?}"
+    );
+}
