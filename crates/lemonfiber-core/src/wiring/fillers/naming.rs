@@ -83,7 +83,7 @@ impl Fillers {
                 media_types,
             };
         }
-        let adapter = self.fronting(filler);
+        let adapter = self.adapter(filler);
         let declared = |own: &'a [String], fronted: fn(&'a Filler) -> &'a [String]| match adapter {
             Some(adapter) if own.is_empty() => fronted(adapter),
             _ => own,

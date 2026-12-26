@@ -88,6 +88,18 @@ pub(crate) fn host_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path
     crate::seed::run::filled(ctx, &manifest, &installed, project)
 }
 
+/// [`host_fillers`] as what lemonfiber writes on its own account reaches them: every service
+/// the operator declared unmanaged left to them.
+pub(crate) fn managed_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path>) -> Fillers {
+    let register =
+        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    host_fillers(ctx, manifest, project).leaving(crate::seed::run::unmanaged(
+        ctx,
+        manifest,
+        register.installed(),
+    ))
+}
+
 /// The download clients among `fillers`, in the order they are declared, each asked over
 /// its protocol's contract with its own key.
 ///

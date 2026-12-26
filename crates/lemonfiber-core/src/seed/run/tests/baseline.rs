@@ -319,6 +319,33 @@ fn reset_ctx(dir: &std::path::Path, keyed: bool, http: Arc<dyn crate::ports::htt
     )
 }
 
+#[tokio::test]
+async fn a_reset_puts_back_nothing_in_a_curator_declared_unmanaged() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::named("reset-unmanaged");
+    let _ = std::fs::remove_dir_all(&dir);
+    let http = seeding_curated(Vec::new());
+    let mut context = reset_ctx(&dir, true, http.clone());
+    let _ = crate::config::store::write(
+        &dir.join("baseline.json"),
+        r#"{"services":{"Sonarr":{"downloadclient:gluetun:8081":{"value":"tv","at":"1"}}}}"#,
+    );
+    context.settings.unmanaged = vec![("sonarr".to_owned(), "mine to run".to_owned())];
+
+    let (put_back, _) = super::super::reset_connections(&context, true).await;
+
+    assert!(
+        !put_back
+            .iter()
+            .any(|wiring| wiring.connection.contains("Sonarr")),
+        "{put_back:?}"
+    );
+    assert!(!http.asked_for(&format!(
+        "127.0.0.1:{}/",
+        crate::test_support::curators::TELEVISION.port
+    )));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A register of installed plugins that is there and will not read is a machine that
 /// cannot say what fills its asks, so a reset puts back nothing rather than putting
 /// connections back to a guess.

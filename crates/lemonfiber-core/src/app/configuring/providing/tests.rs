@@ -568,3 +568,20 @@ async fn the_doctor_reads_the_login_a_third_party_client_waits_for_until_it_is_g
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     assert_eq!(waiting.withheld().await, Ok(Vec::new()));
 }
+
+#[tokio::test]
+async fn an_unmanaged_client_is_handed_no_login_and_reported_not_updated() {
+    let http = answering(&[at(&a_login())]);
+    let ctx = a_stack("unmanaged", Arc::clone(&http), true);
+    let unmanaged = [usenet::PLUGIN, usenet::ADAPTER].map(str::to_owned).into();
+
+    let reached = propagated(&ctx, &fillers(&ctx).leaving(unmanaged)).await;
+
+    assert!(
+        matches!(reached.as_slice(), [one] if one.consumer == "SABnzbd, the Usenet client"
+            && matches!(&one.reach, Reach::Failed { detail }
+                if detail == crate::unmanaged::UNWRITTEN)),
+        "{reached:?}"
+    );
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+}

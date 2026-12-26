@@ -85,7 +85,8 @@ pub(super) async fn note_held(
 }
 
 /// Replace every curator key the request service held and revoke its own media server key,
-/// once it reaches everything through the gate. Nothing where nothing is owed.
+/// once it reaches everything through the gate. Nothing where nothing is owed. The key of a
+/// curator the operator declared unmanaged is left as it is, and stays owed.
 pub(super) async fn seed_taken_back(
     ctx: &Ctx,
     services: &[Service],
@@ -94,7 +95,11 @@ pub(super) async fn seed_taken_back(
 ) -> Option<Wiring> {
     crate::app::gating::service(services)?;
     let (filler, asked) = held_before(fillers)?;
-    let owed = baseline.named(&filler.id, HELD_KEY);
+    let owed: Vec<String> = baseline
+        .named(&filler.id, HELD_KEY)
+        .into_iter()
+        .filter(|curator| fillers.unmanaged().all(|one| one.id != *curator))
+        .collect();
     let media_server = media_server_admin(ctx, fillers).await;
     let asking = crate::app::targets::requests_as_owner(ctx, asked).await;
     let minted = match (&media_server, &asking) {

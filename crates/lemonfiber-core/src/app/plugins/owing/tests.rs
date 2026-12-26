@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{spoke, Recording};
@@ -88,6 +89,7 @@ fn quick(name: &str) -> Ctx {
 #[tokio::test]
 async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
     let ctx = quick("owing-kinds");
+    let nothing = BTreeSet::new();
     let stack = stack_of(&ctx);
     let deadline = ctx.seams.clock.now();
     let one = keeping("runs", "answers");
@@ -101,14 +103,21 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
 
     let speaks = crate::plugin::speaking("tunnel-adapter");
     assert_eq!(
-        came_to(&ctx, &stack, &one, &speaks, deadline).await,
+        came_to(&ctx, &stack, (&one, &nothing), &speaks, deadline).await,
         super::proving::spoken(&ctx, &stack, &one, adapter, deadline).await
     );
     let ran = one.run_proofs.first();
     assert!(ran.is_some());
     if let Some(run) = ran {
         assert_eq!(
-            came_to(&ctx, &stack, &one, &named("runs", "tunnel"), deadline).await,
+            came_to(
+                &ctx,
+                &stack,
+                (&one, &nothing),
+                &named("runs", "tunnel"),
+                deadline
+            )
+            .await,
             super::reproving::rerun(&ctx, &one, run).await
         );
     }
@@ -116,7 +125,14 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
     assert!(request.is_some());
     if let Some(request) = request {
         assert_eq!(
-            came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+            came_to(
+                &ctx,
+                &stack,
+                (&one, &nothing),
+                &named("answers", "tunnel"),
+                deadline
+            )
+            .await,
             super::proving::asked_inside(
                 &ctx,
                 tunnel,
@@ -131,18 +147,33 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
 #[tokio::test]
 async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
     let ctx = quick("owing-unheld");
+    let nothing = BTreeSet::new();
     let stack = stack_of(&ctx);
     let deadline = ctx.seams.clock.now();
     let one = owing(&[]);
 
     assert_eq!(
-        came_to(&ctx, &stack, &one, &named("answers", "gone"), deadline).await,
+        came_to(
+            &ctx,
+            &stack,
+            (&one, &nothing),
+            &named("answers", "gone"),
+            deadline
+        )
+        .await,
         Verdict::Unproven {
             why: "its service is not in the record of what is installed".to_owned()
         }
     );
     assert_eq!(
-        came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+        came_to(
+            &ctx,
+            &stack,
+            (&one, &nothing),
+            &named("answers", "tunnel"),
+            deadline
+        )
+        .await,
         Verdict::Unproven {
             why: "it is not among the proofs the record of what is installed keeps".to_owned()
         }

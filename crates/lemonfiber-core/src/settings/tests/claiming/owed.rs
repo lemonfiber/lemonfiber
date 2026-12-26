@@ -166,3 +166,27 @@ async fn a_part_its_stop_left_running_is_asked_none_of_the_proofs_owed_in_front_
     assert!(asked_at(&http, CLAIM) >= 1);
     assert_eq!(asked_at(&http, ABOUT), 0);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_part_declared_unmanaged_is_started_and_proved_and_claimed_by_nobody() {
+    let about =
+        serde_json::json!({ "speaks": ["owner.claim@1"], "upstream": "answering", "releases": [] })
+            .to_string();
+    let http = Fake::by_path(vec![
+        (READY, Answer::reply(200, "true")),
+        (CLAIM, Answer::reply(200, "\"ours\"")),
+        (OWNER, Answer::reply(200, "\"open\"")),
+        (ABOUT, Answer::reply(200, about)),
+    ]);
+    let mut machine = claiming("owed-unmanaged", http.clone());
+    machine.ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    machine.ctx.settings.unmanaged = vec![("answering".to_owned(), "mine to run".to_owned())];
+    owing_its_speaking_proof(&machine);
+
+    let states = claimed(&machine).await;
+
+    assert_eq!(states, Some(Vec::new()));
+    assert!(asked_at(&http, ABOUT) >= 1);
+    assert_eq!(asked_at(&http, CLAIM), 0);
+    assert!(!machine.runner.ran("stop"), "{:?}", machine.runner.seen());
+}

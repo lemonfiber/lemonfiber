@@ -289,15 +289,18 @@ pub(super) struct Seeded {
 }
 
 /// Where each service filling one of a curator's download asks answers, as it declares,
-/// whether or not its credential is in hand.
+/// whether or not its credential is in hand, and where each service left to the operator
+/// does, so a client of the curator's reaching one is never taken back.
 fn filled_at(curator: Curator<'_>, fillers: &Fillers) -> Vec<(String, u16)> {
     pairings(fillers)
         .into_iter()
         .filter(|pairing| pairing.asker == curator.named)
         .filter_map(|pairing| match &pairing.made {
-            Ok((Connection::DownloadClient(_), at, _)) => Some((at.host.clone(), at.port)),
+            Ok((Connection::DownloadClient(_), at, _)) => Some(*at),
             _ => None,
         })
+        .chain(fillers.unmanaged().filter_map(|one| one.address.as_ref()))
+        .map(|at| (at.host.clone(), at.port))
         .collect()
 }
 

@@ -1,70 +1,117 @@
 //! The services the operator declared unmanaged, taken out of a pass and said, and the
 //! services held back until they are given what they need, kept out of who fills each ask.
 
+use std::collections::BTreeSet;
+use std::path::Path;
+
 use crate::error::Diagnose as _;
 
-/// Take the services the operator declared unmanaged out of the manifest, and say what
-/// was taken, in the words they gave for taking it.
+/// What the operator declared unmanaged here: each service a declaration names, and each
+/// adapter that writes one of them.
 ///
-/// Removed at the top of a pass rather than gated at each of the dozen places that
+/// Taken out at the top of a pass rather than gated at each of the dozen places that
 /// would otherwise write to one. A gate per write point is a gate somebody adds a thirteenth
 /// write beside, and the promise being kept — that lemonfiber observes and never
 /// writes — is one a thirteenth write breaks silently.
 ///
+/// An adapter goes with the service it stands in front of, since writing over its contract
+/// writes that service. The rule for what a name covers stays [`crate::unmanaged`]'s: the
+/// adapter is found by what it writes, never by how it is spelled. A declaration naming an
+/// adapter alone takes out that adapter, and with it every write made through it, and leaves
+/// the service behind it in the pass.
+///
 /// Reported rather than simply absent, and reported as settled information rather than
 /// as drift: a run that said nothing about a service the operator asked it to leave
-/// alone would be indistinguishable from one that forgot the service existed.
-pub(super) fn withheld(
-    services: &mut Vec<lemonfiber_manifest::Service>,
-    declared: &[(String, String)],
-) -> Vec<crate::seed::Wiring> {
-    let mut observed = Vec::new();
-    services.retain(|service| {
-        let Some(because) = crate::unmanaged::covering(declared, &service.id) else {
-            return true;
-        };
-        observed.push(crate::seed::Wiring::settled(
-            service.name.clone(),
-            crate::seed::State::Observed {
-                reason: because.to_owned(),
-            },
-        ));
-        false
-    });
-    observed
+/// alone would be indistinguishable from one that forgot the service existed. Each service
+/// is said once, by the declaration that names it, and an adapter that goes with it is not.
+#[derive(Debug, Default)]
+pub(super) struct LeftAlone {
+    /// Each of them, by id.
+    pub(super) ids: BTreeSet<String>,
+    /// A settled line for each service a declaration names, in the words given for it.
+    pub(super) observed: Vec<crate::seed::Wiring>,
 }
 
-/// The same, for the services installed plugins brought: each one the operator declared
-/// unmanaged is taken out of its plugin's record for the pass, and said.
-///
-/// A plugin's service is one this pass can write to — a plugin's curator is told about
-/// its download clients as the stack's is — so the promise is the same one, and kept the
-/// same way.
-pub(super) fn withheld_brought(
-    installed: &[crate::plugin::Installed],
-    declared: &[(String, String)],
-) -> (Vec<crate::plugin::Installed>, Vec<crate::seed::Wiring>) {
-    let mut observed = Vec::new();
-    let kept = installed
-        .iter()
-        .map(|one| {
-            let mut one = one.clone();
-            one.services.retain(|placed| {
-                let Some(because) = crate::unmanaged::covering(declared, &placed.service) else {
-                    return true;
-                };
-                observed.push(crate::seed::Wiring::settled(
-                    placed.called().to_owned(),
+impl LeftAlone {
+    /// What `declared` leaves to the operator among the stack's `services` and those the
+    /// `installed` plugins brought.
+    pub(super) fn among(
+        services: &[lemonfiber_manifest::Service],
+        installed: &[crate::plugin::Installed],
+        declared: &[(String, String)],
+    ) -> Self {
+        let mut alone = Self::default();
+        let brought = || installed.iter().flat_map(|one| &one.services);
+        let named = services
+            .iter()
+            .map(|service| (&service.id, service.name.as_str()))
+            .chain(brought().map(|placed| (&placed.service, placed.called())));
+        for (id, name) in named {
+            let Some(because) = crate::unmanaged::covering(declared, id) else {
+                continue;
+            };
+            if alone.ids.insert(id.clone()) {
+                alone.observed.push(crate::seed::Wiring::settled(
+                    name.to_owned(),
                     crate::seed::State::Observed {
                         reason: because.to_owned(),
                     },
                 ));
-                false
-            });
-            one
-        })
-        .collect();
-    (kept, observed)
+            }
+        }
+        let adapters: Vec<String> = brought()
+            .filter(|placed| written_through(placed).any(|service| alone.ids.contains(service)))
+            .map(|placed| placed.service.clone())
+            .collect();
+        alone.ids.extend(adapters);
+        alone
+    }
+
+    /// Take each of them out of the stack's `services` and of its plugin's record in
+    /// `installed`.
+    pub(super) fn out_of(
+        &self,
+        services: &mut Vec<lemonfiber_manifest::Service>,
+        installed: &mut [crate::plugin::Installed],
+    ) {
+        services.retain(|service| !self.ids.contains(&service.id));
+        for one in installed {
+            one.services
+                .retain(|placed| !self.ids.contains(&placed.service));
+        }
+    }
+}
+
+/// Each service of its plugin the adapter `placed` writes: the one it fronts, and the
+/// sibling it configures as that one's rehearsal.
+fn written_through(placed: &crate::plugin::Placed) -> impl Iterator<Item = &str> {
+    let rehearsal = placed.fields.rehearsal.as_ref();
+    placed
+        .fronts
+        .as_deref()
+        .into_iter()
+        .chain(rehearsal.map(|sibling| sibling.service.as_str()))
+}
+
+/// Each service the operator declared unmanaged among `manifest`'s and those the `installed`
+/// plugins brought, by id, with each adapter that writes one.
+pub(crate) fn unmanaged(
+    ctx: &crate::app::Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[crate::plugin::Installed],
+) -> BTreeSet<String> {
+    LeftAlone::among(&manifest.services, installed, &ctx.settings.unmanaged).ids
+}
+
+/// [`unmanaged`] among the stack's services and what is installed here now: none where
+/// either cannot be read.
+pub(crate) fn unmanaged_here(ctx: &crate::app::Ctx) -> BTreeSet<String> {
+    ctx.stack
+        .checked_manifest(ctx.today())
+        .ok()
+        .zip(crate::app::plugins::read(ctx).ok())
+        .map(|(manifest, register)| unmanaged(ctx, &manifest, register.installed()))
+        .unwrap_or_default()
 }
 
 /// Take every service held back until the operator gives what it needs out of `services`
@@ -89,15 +136,6 @@ pub(super) fn held_out(
     }
 }
 
-/// The stack's services and what is installed here.
-type Listed = (
-    Vec<lemonfiber_manifest::Service>,
-    Vec<crate::plugin::Installed>,
-);
-
-/// The stack and what is installed here, every service held back kept.
-type Whole = (lemonfiber_manifest::Manifest, Vec<crate::plugin::Installed>);
-
 /// What the outside watcher and the metrics targets are read over: the stack's services and
 /// what is installed here with every service held back kept, and who answers at which
 /// address among them all, which only the watcher's monitors are pointed at.
@@ -111,44 +149,51 @@ pub(crate) struct Watched {
     pub(crate) addressed: crate::wiring::Fillers,
 }
 
-/// What the outside watcher is read over of `whole`, as [`acted_on`] keeps it, with the
-/// stack's project at `project`.
-pub(super) fn watching(
-    ctx: &crate::app::Ctx,
-    (manifest, installed): Whole,
-    project: Option<&std::path::Path>,
-) -> Watched {
-    let addressed = filled(ctx, &manifest, &installed, project);
-    Watched {
-        services: manifest.services,
-        installed,
-        addressed,
-    }
+/// What a pass acts on: the stack and what is installed here, each less what the operator
+/// declared unmanaged and every service held back until it is given what it needs.
+pub(super) struct ActedOn {
+    /// The stack.
+    pub(super) manifest: lemonfiber_manifest::Manifest,
+    /// What is installed here.
+    pub(super) installed: Vec<crate::plugin::Installed>,
+    /// Who fills each ask among them, settled as it is with nothing declared unmanaged, so
+    /// an ask an unmanaged service filled is left unfilled and falls to no other service.
+    pub(super) fillers: crate::wiring::Fillers,
+    /// The same with every service held back kept, which only the outside watcher and the
+    /// metrics targets are read over, so a service that waits is watched and measured and
+    /// is routed, shown, fronted and asked nowhere.
+    pub(super) watched: Watched,
+    /// A settled line for each service declared unmanaged.
+    pub(super) observed: Vec<crate::seed::Wiring>,
 }
 
-/// What a pass acts on of `manifest` and what `register` records as installed: each less
-/// what the operator declared unmanaged and every service held back until it is given what
-/// it needs, with a settled line for each one declared unmanaged; and the same with every
-/// service held back kept, which only the outside watcher and the metrics targets are read
-/// over, so a service that waits is watched and measured and is routed, shown, fronted and
-/// asked nowhere.
+/// What a pass acts on of `manifest` and what `register` records as installed, with the
+/// stack's project at `project`.
 pub(super) fn acted_on(
     ctx: &crate::app::Ctx,
-    manifest: &mut lemonfiber_manifest::Manifest,
+    manifest: lemonfiber_manifest::Manifest,
     register: &crate::plugin::Register,
-) -> (
-    Vec<crate::plugin::Installed>,
-    Whole,
-    Vec<crate::seed::Wiring>,
-) {
-    let mut observed = withheld(&mut manifest.services, &ctx.settings.unmanaged);
-    let (mut installed, kept_back) =
-        withheld_brought(register.installed(), &ctx.settings.unmanaged);
-    observed.extend(kept_back);
-    let watched = (manifest.clone(), installed.clone());
-    let waiting = crate::settings::run::waiting(ctx, manifest, &installed);
-    held_out(&mut manifest.services, &mut installed, &waiting);
-    (installed, watched, observed)
+    project: Option<&Path>,
+) -> ActedOn {
+    let mut installed = register.installed().to_vec();
+    let alone = LeftAlone::among(&manifest.services, &installed, &ctx.settings.unmanaged);
+    let (mut offering, mut offered_installed) = offered(ctx, &manifest, &installed);
+    let addressed = filled(ctx, &manifest, &installed, project).leaving(alone.ids.clone());
+    let fillers = filled(ctx, &offering, &offered_installed, project).leaving(alone.ids.clone());
+    let mut services = manifest.services;
+    alone.out_of(&mut services, &mut installed);
+    alone.out_of(&mut offering.services, &mut offered_installed);
+    ActedOn {
+        manifest: offering,
+        installed: offered_installed,
+        fillers,
+        watched: Watched {
+            services,
+            installed,
+            addressed,
+        },
+        observed: alone.observed,
+    }
 }
 
 /// `manifest` and `installed` less every service held back among them, as a pass offers
@@ -171,7 +216,7 @@ pub(crate) fn filled(
     ctx: &crate::app::Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[crate::plugin::Installed],
-    project: Option<&std::path::Path>,
+    project: Option<&Path>,
 ) -> crate::wiring::Fillers {
     crate::wiring::Fillers::of(
         manifest,
@@ -182,25 +227,20 @@ pub(crate) fn filled(
     .numbered(crate::app::targets::ordinals(ctx))
 }
 
-/// What [`acted_on`] takes of the stack and what is installed here, and who fills each ask
-/// among what it offers.
+/// What a pass acts on, as the stack and the record of what is installed read now.
 ///
 /// # Errors
 ///
 /// Where the stack or the record of what is installed cannot be read.
-fn read(
-    ctx: &crate::app::Ctx,
-) -> Result<(Listed, Whole, crate::wiring::Fillers), Box<crate::error::Problem>> {
-    let mut manifest = ctx
+fn read(ctx: &crate::app::Ctx) -> Result<ActedOn, Box<crate::error::Problem>> {
+    let manifest = ctx
         .stack
         .checked_manifest(ctx.today())
         .map_err(|failure| Box::new(failure.problem()))?;
     let register = crate::app::plugins::read(ctx)?;
-    let (installed, watched, _) = acted_on(ctx, &mut manifest, &register);
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = filled(ctx, &manifest, &installed, project.as_deref());
-    Ok(((manifest.services, installed), watched, fillers))
+    Ok(acted_on(ctx, manifest, &register, project.as_deref()))
 }
 
 /// The stack's services and what is installed here, each less what the operator declared
@@ -232,8 +272,7 @@ pub(crate) fn read_managed(
     ),
     Box<crate::error::Problem>,
 > {
-    let ((services, installed), _, fillers) = read(ctx)?;
-    Ok((services, installed, fillers))
+    read(ctx).map(|acted| (acted.manifest.services, acted.installed, acted.fillers))
 }
 
 /// [`managed`] with every service held back kept among the services and what is installed,
@@ -252,10 +291,7 @@ pub(crate) fn watched(ctx: &crate::app::Ctx) -> Option<(Watched, crate::wiring::
 pub(crate) fn read_watched(
     ctx: &crate::app::Ctx,
 ) -> Result<(Watched, crate::wiring::Fillers), Box<crate::error::Problem>> {
-    let (_, whole, fillers) = read(ctx)?;
-    let project =
-        crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    Ok((watching(ctx, whole, project.as_deref()), fillers))
+    read(ctx).map(|acted| (acted.watched, acted.fillers))
 }
 
 /// Who fills each ask as a seed pass settles it, less every service the operator keeps

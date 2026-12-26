@@ -213,6 +213,9 @@ pub struct Fillers {
     chosen: BTreeMap<String, String>,
     /// Every service the operator's choices take out of its form, by id.
     replaced: BTreeSet<String>,
+    /// Every service left to the operator, by id, with each adapter that writes one: named
+    /// as ever, and reached by nothing asked of these fillers.
+    unmanaged: BTreeSet<String>,
 }
 
 impl Fillers {
@@ -327,7 +330,58 @@ impl Fillers {
             replaced: super::replaced(manifest, installed, chosen)
                 .into_iter()
                 .collect(),
+            unmanaged: BTreeSet::new(),
         }
+    }
+
+    /// These fillers with each service of `unmanaged`, by id, left to the operator: it fills
+    /// no ask and makes none, and every ask it filled is left unfilled rather than settled
+    /// on another service.
+    #[must_use]
+    pub(crate) fn leaving(mut self, unmanaged: BTreeSet<String>) -> Self {
+        self.asks.retain(|ask| !unmanaged.contains(&ask.by));
+        for ask in &mut self.asks {
+            ask.fillers.retain(|one| !unmanaged.contains(&one.id));
+        }
+        self.named.retain(|(from, _)| !unmanaged.contains(from));
+        Self { unmanaged, ..self }
+    }
+
+    /// Whether `filler` is left to the operator.
+    fn leaves(&self, filler: &Filler) -> bool {
+        self.unmanaged.contains(&filler.id)
+    }
+
+    /// Every service left to the operator, and each adapter that writes one, the stack's
+    /// first, each in the order it is declared.
+    pub(crate) fn unmanaged(&self) -> impl Iterator<Item = &Filler> {
+        self.services.iter().filter(move |one| self.leaves(one))
+    }
+
+    /// The service `adapter` stands in front of, left to the operator or not, or `adapter`
+    /// itself where it fronts none: the one an operator knows it by.
+    #[must_use]
+    pub(crate) fn behind<'a>(&'a self, adapter: &'a Filler) -> &'a Filler {
+        self.upstream(adapter).unwrap_or(adapter)
+    }
+
+    /// The service of `adapter`'s own plugin it names in `fronts`, left to the operator or
+    /// not.
+    fn upstream(&self, adapter: &Filler) -> Option<&Filler> {
+        let upstream = adapter.fronts.as_deref()?;
+        let plugin = adapter.brought_by()?;
+        self.services
+            .iter()
+            .find(|one| one.id == upstream && one.brought_by() == Some(plugin))
+    }
+
+    /// The adapter of `upstream`'s own plugin that stands in front of it, left to the
+    /// operator or not.
+    fn adapter(&self, upstream: &Filler) -> Option<&Filler> {
+        let plugin = upstream.brought_by()?;
+        self.services.iter().find(|one| {
+            one.fronts.as_deref() == Some(upstream.id.as_str()) && one.brought_by() == Some(plugin)
+        })
     }
 
     /// These fillers, with `ordinals` as the ones recorded.
@@ -352,10 +406,11 @@ impl Fillers {
         &self.asks
     }
 
-    /// The service with this id, where there is one on this machine.
+    /// The service with this id, where there is one on this machine that is not left to the
+    /// operator.
     #[must_use]
     pub fn service(&self, id: &str) -> Option<&Filler> {
-        self.services.iter().find(|one| one.id == id)
+        self.services().find(|one| one.id == id)
     }
 
     /// Whether the operator's choices take `filler` out of its form, as
@@ -369,11 +424,7 @@ impl Fillers {
     /// in `fronts`, and nothing where it names none or its plugin brings no such service.
     #[must_use]
     pub fn fronted_by(&self, adapter: &Filler) -> Option<&Filler> {
-        let upstream = adapter.fronts.as_deref()?;
-        let plugin = adapter.brought_by()?;
-        self.services
-            .iter()
-            .find(|one| one.id == upstream && one.brought_by() == Some(plugin))
+        self.upstream(adapter).filter(|one| !self.leaves(one))
     }
 
     /// The stack's proxy: the service the filler of `proxy.front` stands in front of, or
@@ -388,23 +439,22 @@ impl Fillers {
     /// The adapter of `upstream`'s own plugin that stands in front of it, where one does.
     #[must_use]
     pub fn fronting(&self, upstream: &Filler) -> Option<&Filler> {
-        let plugin = upstream.brought_by()?;
-        self.services.iter().find(|one| {
-            one.fronts.as_deref() == Some(upstream.id.as_str()) && one.brought_by() == Some(plugin)
-        })
+        self.adapter(upstream).filter(|one| !self.leaves(one))
     }
 
-    /// Every service on this machine, the stack's first, each in the order it is declared.
+    /// Every service on this machine but those left to the operator, the stack's first,
+    /// each in the order it is declared.
     pub fn services(&self) -> impl Iterator<Item = &Filler> {
-        self.services.iter()
+        self.services.iter().filter(move |one| !self.leaves(one))
     }
 
     /// The one service filling `capability`, with the service asking for it where one
     /// does: the one the ask settled on, or where nothing asks, the one service here
     /// providing it, or among several the one the operator chose. Nothing where the ask is
-    /// contested, or where nothing asks and no one service of those providing it is
-    /// settled on. An ask in an upstream's own API reaches that upstream rather than what
-    /// fills the capability, so it settles nothing here.
+    /// contested, where nothing asks and no one service of those providing it is settled on,
+    /// or where the one settled on is left to the operator. An ask in an upstream's own API
+    /// reaches that upstream rather than what fills the capability, so it settles nothing
+    /// here.
     #[must_use]
     pub fn filling(&self, capability: &str) -> Option<(&Filler, Option<&Filler>)> {
         if let Some(ask) = self
@@ -428,13 +478,12 @@ impl Fillers {
                 .iter()
                 .find(|one| self.chosen.get(capability) == Some(&one.id))?,
         };
-        Some((one, None))
+        (!self.leaves(one)).then_some((*one, None))
     }
 
     /// Every service answering in this API, as its `native` declares, the stack's first.
     pub fn talking(&self, kind: ApiKind) -> impl Iterator<Item = &Filler> {
-        self.services
-            .iter()
+        self.services()
             .filter(move |one| one.talks_in() == Some(kind))
     }
 

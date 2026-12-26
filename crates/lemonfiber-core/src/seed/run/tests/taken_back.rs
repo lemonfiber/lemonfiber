@@ -595,6 +595,27 @@ async fn an_owed_key_of_a_curator_the_stack_no_longer_runs_is_forgotten() {
 }
 
 #[tokio::test]
+async fn an_owed_key_of_a_curator_left_to_the_operator_is_not_replaced_and_stays_owed() {
+    let http = household(
+        curator_gated(),
+        requests::taken(),
+        keys(false),
+        media::taken(),
+    );
+    let (ctx, project) = taking("unmanaged", &http, false);
+    let unmanaged = [TELEVISION.plugin, TELEVISION.adapter]
+        .map(str::to_owned)
+        .into();
+    let fillers = moved(gated(), &project).leaving(unmanaged);
+
+    let (state, baseline) = taken_among(&ctx, &gated(), &fillers, owing()).await;
+
+    assert_eq!(state, None);
+    assert_eq!(curator_key(&ctx).as_deref(), Some(OLD_KEY));
+    assert_eq!(baseline.expected("seerr", OWED_CURATOR), Some("owed"));
+}
+
+#[tokio::test]
 async fn a_media_server_link_not_at_the_gate_holds_everything_back() {
     let http = linked_household(
         link_at(reached("jellyfin", 8096, "")),
