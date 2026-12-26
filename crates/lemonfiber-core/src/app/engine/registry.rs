@@ -3,14 +3,15 @@
 //!
 //! **Only on those answers.** The engine says so in its own words: `error from registry:
 //! retry-after:` and the wait the registry asked for; `failed to resolve reference` and a
-//! reference carrying its digest; or `failed to do request:` for the address of a manifest
-//! named by its digest, in a repository the same run names by a reference carrying its
-//! digest. Those are the failures where running the same command a little later is what an
-//! operator would do: a digest names one image for good, so a registry that cannot be
-//! reached for it now may well answer a moment later. An image named by its tag is fetched
-//! through manifests named by their digests too, so only the repository the run names by a
-//! digest decides it. Every other failure is handed back the first time: running again a
-//! command that failed for another reason only delays the report.
+//! reference carrying its digest; or `failed to do request:`, or `unexpected status from`
+//! and an error of the registry's own server, for the address of a manifest named by its
+//! digest, in a repository the same run names by a reference carrying its digest. Those
+//! are the failures where running the same command a little later is what an operator
+//! would do: a digest names one image for good, so a registry that cannot be reached for
+//! it now may well answer a moment later. An image named by its tag is fetched through
+//! manifests named by their digests too, so only the repository the run names by a digest
+//! decides it. Every other failure is handed back the first time: running again a command
+//! that failed for another reason only delays the report.
 //!
 //! **A bounded number of times, said as it waits.** For the rate limit, three more runs at
 //! most, after [`WAITS`] or the longer wait the registry named, never longer than
@@ -44,6 +45,13 @@ const DIGEST: &str = "@sha256:";
 /// What the container engine writes before the method and quoted address of a request to a
 /// registry that failed on the way.
 const REQUESTED: &str = "failed to do request: ";
+
+/// What the container engine writes before the method and address of a request to a registry
+/// that was answered with a status it did not expect, the status after the address.
+const ANSWERED: &str = "unexpected status from ";
+
+/// What each status a server answers its own failure with starts with.
+const SERVER_ERROR: char = '5';
 
 /// What the address of a registry carries before its host.
 const SCHEME: &str = "://";
@@ -183,7 +191,9 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
 /// Whether `line` is one [`ran`] reads to decide whether to run a command again: one naming
 /// the rate limit, a reference carrying its digest, or a request to a registry that failed.
 pub(crate) fn decides(line: &str) -> bool {
-    line.contains(RATE_LIMITED) || line.contains(DIGEST) || line.contains(REQUESTED)
+    [RATE_LIMITED, DIGEST, REQUESTED, ANSWERED]
+        .iter()
+        .any(|said| line.contains(said))
 }
 
 /// Whether `printed` says the engine could not fetch an image pinned by its digest: could
@@ -200,16 +210,25 @@ fn pinned(printed: &str) -> bool {
         || printed
             .split(REQUESTED)
             .skip(1)
+            .filter_map(|after| after.split('"').nth(1))
+            .chain(printed.split(ANSWERED).skip(1).filter_map(failing))
             .filter_map(manifest)
             .any(|repository| {
                 by_digest(printed).any(|named| familiar(named) == familiar(&repository))
             })
 }
 
-/// The repository, with its registry's host, whose manifest named by its digest the failed
-/// request `after` starts with asked for; nothing where it asked for anything else.
-fn manifest(after: &str) -> Option<String> {
-    let address = after.split('"').nth(1)?;
+/// The address of the request `after` starts with, where the registry's server answered it
+/// with an error of its own; nothing where it answered anything else.
+fn failing(after: &str) -> Option<&str> {
+    let mut words = after.split_whitespace();
+    let address = words.find(|word| word.contains(SCHEME))?;
+    words.next()?.starts_with(SERVER_ERROR).then_some(address)
+}
+
+/// The repository, with its registry's host, whose manifest named by its digest a failed
+/// request to `address` asked for; nothing where it asked for anything else.
+fn manifest(address: &str) -> Option<String> {
     let (_, located) = address.split_once(SCHEME)?;
     let (host, path) = located.split_once(API)?;
     let (repository, _) = path.split_once(MANIFEST)?;
