@@ -105,10 +105,7 @@ fn sealed_tracker() -> Installed {
 fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_network_passing_their_names(
 ) {
     let installed = [sealed_tracker()];
-    let networks = answered(
-        &written(&installed, &BTreeMap::new()),
-        "trackarr-tracker-fence",
-    );
+    let networks = expected(&written(&installed, &BTreeMap::new()).topology);
     assert!(networks.contains_key("joins__trackarr"), "{networks:?}");
     let project = written(&installed, &networks);
     let tracker = entry(&project, "trackarr-tracker");
@@ -119,16 +116,16 @@ fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_ne
         text(&tracker, "network_mode"),
         "service:trackarr-tracker-fence"
     );
-    let joined = fence
+    let shared = fence
         .get("networks")
         .and_then(Yaml::as_mapping)
         .and_then(|networks| networks.get("joins__trackarr"))
         .cloned()
         .unwrap_or_default();
-    assert!(sequence(&joined, "aliases").contains(&"trackarr-tracker".to_owned()));
+    assert!(sequence(&shared, "aliases").contains(&"trackarr-tracker".to_owned()));
     assert_eq!(
         environment(&fence, crate::fence::NETWORKS),
-        crate::fence::networks(networks.values())
+        crate::fence::networks(joined(&project, "trackarr-tracker-fence", &networks))
     );
     let names = environment(&fence, crate::fence::NAMES);
     let names: Vec<&str> = names.split(',').collect();
