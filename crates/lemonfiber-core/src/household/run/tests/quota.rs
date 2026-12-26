@@ -257,3 +257,31 @@ async fn a_rehearsal_takes_nothing_away() {
         "a rehearsal stopped a household asking"
     );
 }
+
+/// Somebody linked while the disk is full is held back with everybody else, and let go
+/// with exactly what was taken once there is room.
+#[tokio::test]
+async fn somebody_linked_on_a_full_disk_is_held_back_and_given_back_exactly_that() {
+    let (context, transport) = no_room_with(&taking(32), "linked-full");
+    let Ok(manifest) = context.stack.checked_manifest(context.today()) else {
+        unreachable!("the shipped stack does not read");
+    };
+    let Some(access) = crate::app::targets::household_requests(&context, &manifest).await else {
+        unreachable!("the request service could not be reached");
+    };
+    let requests = access.requests.as_ref();
+
+    super::super::once_linked(&context, requests, &["a1".to_owned()]).await;
+
+    assert_eq!(held_back(&transport), ["5"]);
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert!(kept.contains(r#""5":32"#), "{kept}");
+
+    let said =
+        super::super::holding::as_the_disk_stands(&context, requests, &["5"], false, false).await;
+
+    assert!(said.is_empty(), "{said:?}");
+    assert_eq!(given_back(&transport), [("5".to_owned(), 32)]);
+    let kept = std::fs::read_to_string(record_of(&context)).unwrap_or_default();
+    assert_eq!(kept, "{}");
+}

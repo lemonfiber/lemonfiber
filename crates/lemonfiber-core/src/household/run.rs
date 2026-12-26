@@ -21,6 +21,8 @@ mod naming;
 mod notices;
 mod standing;
 
+pub(crate) use holding::once_linked;
+
 use std::collections::BTreeMap;
 
 use crate::app::targets::{household_requests, identity};
