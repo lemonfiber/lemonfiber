@@ -43,7 +43,8 @@ of its own, made the same way as a proof's: from the pinned digest, with the ser
 capabilities, user, read-only root and memory limit, and the entry's constants, `TZ`,
 `PUID` and `PGID` in its environment. It differs in five ways. Its environment also holds
 each setting it reads as an install writes it where the operator recorded nothing: the
-`recorded_with` it declares, or its default, and nothing where its `needs` are unmet. Every container of one
+`recorded_with` it declares, or its default, and nothing where its `needs` are unmet, and
+each secret whose `needs` those meet, stood in for or minted for the run. Every container of one
 service's recording joins a bridge network made for that run alone, named
 `lemonfiber-record-<seconds>-<process>-<count>`, made empty first and read back with
 `GET /networks/{name}` for its subnet and gateway. Each container runs inside the network

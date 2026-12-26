@@ -102,13 +102,14 @@ fn given(serving: &Serves, alias: &str) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn an_adapter_and_its_rehearsal_are_served_the_settings_their_manifest_declares() {
+async fn an_adapter_and_its_rehearsal_are_served_what_their_manifest_declares() {
     let manifest = rehearsing()
         .replacen(
             "fronts      = \"jellyfin\"\n",
             "fronts      = \"jellyfin\"\n\
              env         = { STUCK_AFTER = { setting = \"jellyfin:stuck-after\", default = 60 }, \
-             ACCOUNT = { setting = \"jellyfin:account\", default = \"\", recorded_with = \"minted\" } }\n",
+             ACCOUNT = { setting = \"jellyfin:account\", default = \"\", recorded_with = \"minted\" }, \
+             TUNNEL = { secret = \"tunnel-token\" } }\n",
             1,
         )
         .replacen(
@@ -116,13 +117,16 @@ async fn an_adapter_and_its_rehearsal_are_served_the_settings_their_manifest_dec
             "network     = { internal = true }\n\
              env         = { LOG_LEVEL = { setting = \"jellyfin:log-level\", default = \"info\" } }\n",
             1,
-        );
+        )
+        + SECRET;
     let at = source("fronted-adapter-settings", &manifest);
     let serving = Serves::on(49153).besides(Ok(adapter(Some(49154))));
     let _ = recorded(&at, &serving, &answering(), Some(7)).await;
 
     let beside = given(&serving, "jellyfin-adapter");
-    assert!(beside.contains(&"STUCK_AFTER=60".to_owned()), "{beside:?}");
+    for held in ["STUCK_AFTER=60", "TUNNEL=a-documented-token"] {
+        assert!(beside.contains(&held.to_owned()), "{beside:?}");
+    }
     assert_eq!(
         beside
             .iter()
@@ -146,7 +150,7 @@ async fn an_adapter_and_its_rehearsal_are_served_the_settings_their_manifest_dec
     assert_eq!(
         json_at(&at, WATCH).pointer("/note"),
         Some(&serde_json::json!(
-            "Taken with the stand-ins the manifest declares for ACCOUNT, never with an \
+            "Taken with the stand-ins the manifest declares for ACCOUNT, TUNNEL, never with an \
              operator's value."
         ))
     );

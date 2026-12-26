@@ -5,7 +5,7 @@ use lemonfiber_manifest::container::{
     Constant, Minted, RecordedWith, Secret, SecretOf, Setting, Value,
 };
 
-use super::{named, StandIns, UNMADE};
+use super::{named, named_beside, needed, StandIns, UNMADE};
 
 fn secret(id: &str, recorded_with: Option<RecordedWith>) -> Secret {
     Secret {
@@ -144,6 +144,40 @@ fn neither_a_default_nor_a_stand_in_left_out_is_named_as_a_stand_in() {
     assert_eq!(
         named(&reading(CHOOSING), &[]),
         vec!["ADDRESSES", "PROVIDER"]
+    );
+}
+
+#[test]
+fn a_secret_is_given_and_named_only_where_the_run_meets_what_it_needs() {
+    let keyed = reading(
+        r#"
+KEY      = { secret = "wireguard-key" }
+PROVIDER = { setting = "gluetun:provider", default = "", recorded_with = "custom" }
+TYPE     = { setting = "gluetun:type", default = "wireguard" }
+USER     = { secret = "openvpn-user" }
+"#,
+    );
+    let needing = |id: &str, needs: &str| Secret {
+        needs: toml::from_str(needs).unwrap_or_default(),
+        ..secret(id, Some(RecordedWith::Minted))
+    };
+    let secrets = [
+        needing(
+            "wireguard-key",
+            "\"gluetun:type\" = [\"wireguard\"]\n\"gluetun:provider\" = [\"custom\"]",
+        ),
+        needing("openvpn-user", "\"gluetun:type\" = [\"openvpn\"]"),
+    ];
+    assert!(needed(&keyed, &secrets, "wireguard-key"));
+    assert!(!needed(&keyed, &secrets, "openvpn-user"));
+    assert!(
+        needed(&keyed, &secrets, "undeclared"),
+        "a secret nothing declares needs nothing"
+    );
+    assert_eq!(named(&keyed, &secrets), vec!["KEY", "PROVIDER"]);
+    assert_eq!(
+        named_beside(&reading(CHOOSING), &secrets, [&keyed].into_iter()),
+        vec!["ADDRESSES", "KEY", "PROVIDER"]
     );
 }
 

@@ -520,9 +520,20 @@ pub(crate) fn set(
     setting: &Setting,
     given: &dyn Fn(&str) -> Option<String>,
 ) -> Option<String> {
-    let held = |named: &str| given(named).or_else(|| choices::defaulted(env, named));
-    choices::met(&setting.needs, &held)
+    met(env, &setting.needs, given)
         .then(|| given(&setting.setting).unwrap_or_else(|| setting.default.text()))
+}
+
+/// Whether `needs` is met in a service whose environment is `env`, `given` answering the
+/// value each setting is given and its default holding where it is given none.
+pub(crate) fn met(
+    env: &BTreeMap<String, Value>,
+    needs: &choices::Needs,
+    given: &dyn Fn(&str) -> Option<String>,
+) -> bool {
+    choices::met(needs, &|named| {
+        given(named).or_else(|| choices::defaulted(env, named))
+    })
 }
 
 /// A value Compose reads back as exactly itself.

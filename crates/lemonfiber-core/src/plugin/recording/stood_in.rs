@@ -8,7 +8,7 @@ use lemonfiber_manifest::container::{Constant, RecordedWith, Secret, Value};
 
 use crate::plugin::installed::Placed;
 use crate::ports::random::Random;
-use crate::project::entry::set;
+use crate::project::entry::{met, set};
 
 /// The step a recording names where its stand-ins could not be made.
 pub(super) const STAND_INS: &str = "stand-ins";
@@ -103,6 +103,23 @@ fn declared(env: &BTreeMap<String, Value>) -> impl Iterator<Item = (&str, &Recor
     })
 }
 
+/// The stand-in `env` declares for the setting `named`, as its manifest writes it.
+fn written(env: &BTreeMap<String, Value>, named: &str) -> Option<String> {
+    declared(env)
+        .find(|(setting, _)| *setting == named)
+        .map(|(_, recorded)| Constant::from(recorded.clone()).text())
+}
+
+/// Whether `placed` is given the secret `id` of `secrets`: what it needs is met by the
+/// stand-ins and the defaults `placed` declares.
+pub(super) fn needed(placed: &Placed, secrets: &[Secret], id: &str) -> bool {
+    let env = &placed.fields.env;
+    secrets
+        .iter()
+        .find(|secret| secret.id == id)
+        .is_none_or(|secret| met(env, &secret.needs, &|named| written(env, named)))
+}
+
 /// Each variable of `placed`'s environment a recording gives a stand-in, by name: none
 /// holding a default, and none left out because its needs are unmet.
 pub(super) fn named(placed: &Placed, secrets: &[Secret]) -> Vec<String> {
@@ -112,17 +129,13 @@ pub(super) fn named(placed: &Placed, secrets: &[Secret]) -> Vec<String> {
             .any(|declared| declared.id == secret && declared.recorded_with.is_some())
     };
     let env = &placed.fields.env;
-    let given = |named: &str| {
-        declared(env)
-            .find(|(setting, _)| *setting == named)
-            .map(|(_, recorded)| Constant::from(recorded.clone()).text())
-    };
+    let given = |named: &str| written(env, named);
     env.iter()
         .filter(|(_, value)| match value {
             Value::Setting(setting) => {
                 given(&setting.setting).is_some() && set(env, setting, &given).is_some()
             }
-            Value::Secret(of) => stood_in(&of.secret),
+            Value::Secret(of) => stood_in(&of.secret) && needed(placed, secrets, &of.secret),
             Value::Constant(_) | Value::Url(_) => false,
         })
         .map(|(name, _)| name.clone())
@@ -130,7 +143,7 @@ pub(super) fn named(placed: &Placed, secrets: &[Secret]) -> Vec<String> {
 }
 
 /// Each variable a recording gives a stand-in in any container of a run, by name, in
-/// order and once: those of `placed`, and of each of `beside` that reads a setting.
+/// order and once: those of `placed` and of each of `beside`.
 pub(super) fn named_beside<'a>(
     placed: &Placed,
     secrets: &[Secret],
@@ -138,7 +151,7 @@ pub(super) fn named_beside<'a>(
 ) -> Vec<String> {
     named(placed, secrets)
         .into_iter()
-        .chain(beside.flat_map(|one| named(one, &[])))
+        .chain(beside.flat_map(|one| named(one, secrets)))
         .collect::<BTreeSet<String>>()
         .into_iter()
         .collect()

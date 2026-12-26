@@ -14,12 +14,29 @@ TUNNEL_KEY = { setting = "sonarr:tunnel-key", default = "", recorded_with = "min
 PLAIN      = { setting = "sonarr:plain", default = "declared" }
 UNNEEDED   = { setting = "sonarr:unneeded", default = "declared", needs = { "sonarr:plain" = ["other"] } }
 VPN_KEY    = { secret = "wireguard-key" }
+VPN_USER   = { secret = "openvpn-user" }
+LOADER_KEY = { secret = "loader-key" }
 
 [[secret]]
 id            = "wireguard-key"
 of            = "sonarr"
 why           = "Dial the tunnel to your VPN provider"
 recorded_with = "minted"
+needs         = { "sonarr:provider" = ["custom"] }
+
+[[secret]]
+id            = "openvpn-user"
+of            = "sonarr"
+why           = "Sign in to your VPN provider"
+recorded_with = "minted"
+needs         = { "sonarr:plain" = ["other"] }
+
+[[secret]]
+id     = "loader-key"
+of     = "sonarr"
+why    = "Its loader answers to it"
+minted = true
+needs  = { "sonarr:plain" = ["other"] }
 "#;
 
 const SAID: &str = "Taken with the stand-ins the manifest declares for ENDPOINT, PROVIDER, \
@@ -60,8 +77,12 @@ async fn a_service_is_served_the_stand_ins_and_the_defaults_its_manifest_declare
         );
     }
     assert!(
-        !env.iter().any(|one| one.starts_with("UNNEEDED=")),
-        "a setting whose needs are unmet is not written"
+        !env.iter().any(|one| {
+            ["UNNEEDED=", "VPN_USER=", "LOADER_KEY="]
+                .iter()
+                .any(|name| one.starts_with(name))
+        }),
+        "neither a setting nor a secret whose needs are unmet is written"
     );
 }
 

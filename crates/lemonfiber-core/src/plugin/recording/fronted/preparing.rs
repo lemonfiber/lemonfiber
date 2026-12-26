@@ -11,7 +11,7 @@ use super::super::asked::Service;
 use super::super::joined::{Copies, Sibling, JOINED};
 use super::super::left;
 use super::super::minted::{environment, known, valued, Minting};
-use super::super::served::RECORDED;
+use super::super::served::{ENVIRONMENT, RECORDED};
 use super::super::stood_in::{StandIns, STAND_INS};
 use super::serving::owned_by;
 use super::{refused, Faulted, Fronting, Placed, Recorder, Starting, Throwaway};
@@ -33,10 +33,8 @@ pub(super) struct Prepared<'a> {
     pub(super) key: String,
     /// Every credential minted for the run so far, which every answer is scrubbed of.
     pub(super) made: Vec<String>,
-    /// Each variable of the upstream's environment that names a secret, as `NAME=value`.
-    pub(super) env: Vec<String>,
-    /// Each variable that reads a setting, by the container it is given to.
-    pub(super) settings: Settings,
+    /// Each variable that reads a setting or a secret, by the container it is given to.
+    pub(super) given: Given,
     /// Where the upstream's container holds the throwaway internal certificate, and its
     /// SHA-256, where the adapter speaks the contract that hands it one.
     pub(super) certificate: Option<(String, String)>,
@@ -47,8 +45,9 @@ pub(super) struct Prepared<'a> {
     pub(super) siblings: Vec<(Sibling<'a>, Serve)>,
 }
 
-/// Each variable reading a setting, as `NAME=value`, by the container it is given to.
-pub(super) struct Settings {
+/// Each variable reading a setting or a secret, as `NAME=value`, by the container it is
+/// given to.
+pub(super) struct Given {
     /// The upstream's.
     pub(super) upstream: Vec<String>,
     /// The adapter's, where it runs apart from its upstream.
@@ -57,21 +56,28 @@ pub(super) struct Settings {
     pub(super) rehearsal: Vec<String>,
 }
 
-impl Settings {
-    /// What each of the three reads, with its stand-ins from `stand_ins`.
+impl Given {
+    /// What each of the three reads: its settings from `stand_ins`, and its secrets the
+    /// values `secrets` holds for them or ones minted now, kept there and in `made`.
     fn of(
-        recorder: Recorder<'_>,
+        minting: &Minting<'_>,
         stand_ins: &mut StandIns,
+        secrets: &mut BTreeMap<String, String>,
+        made: &mut Vec<String>,
         upstream: &Placed,
         adapter: Fronting<'_>,
     ) -> Result<Self, Faulted> {
-        let mut read = |placed: Option<&Placed>| {
-            placed
-                .map_or_else(
-                    || Ok(Vec::new()),
-                    |placed| stand_ins.settings(placed, recorder.random),
-                )
-                .map_err(refused(STAND_INS))
+        let mut read = |placed: Option<&Placed>| -> Result<Vec<String>, Faulted> {
+            let Some(placed) = placed else {
+                return Ok(Vec::new());
+            };
+            let mut env = stand_ins
+                .settings(placed, minting.random)
+                .map_err(refused(STAND_INS))?;
+            let secreted =
+                environment(minting, secrets, placed, made).map_err(refused(ENVIRONMENT))?;
+            env.extend(secreted);
+            Ok(env)
         };
         let apart = adapter.placed.service != upstream.service;
         Ok(Self {
@@ -191,7 +197,6 @@ impl<'a> Prepared<'a> {
         let (manifested, upstream) = (service.declared, service.placed);
         let (declared, siblings) = (service.secrets, service.siblings);
         let mut stand_ins = StandIns::of(declared, recorder.random).map_err(refused(STAND_INS))?;
-        let settings = Settings::of(recorder, &mut stand_ins, upstream, adapter)?;
         let copy = Throwaway::recording(
             Starting {
                 root,
@@ -241,7 +246,7 @@ impl<'a> Prepared<'a> {
             .chain(internal.as_ref().map(|(_, pinned)| pinned.clone()))
             .collect();
         let mut secrets = written(&copy, apart.as_ref(), &joined, &stand_ins);
-        let minting = Minting::at(root, recorder.random);
+        let minting = Minting::at(root, recorder.random, declared);
         let siblings = joined
             .serves(
                 &minting,
@@ -251,9 +256,15 @@ impl<'a> Prepared<'a> {
                 &mut made,
             )
             .map_err(refused(JOINED))?;
+        let given = Given::of(
+            &minting,
+            &mut stand_ins,
+            &mut secrets,
+            &mut made,
+            upstream,
+            adapter,
+        )?;
         made.extend(stand_ins.made.iter().cloned());
-        let env = environment(&minting, &mut secrets, upstream, &mut made)
-            .map_err(refused("upstream's environment"))?;
         let handed = handed(&minting, &mut secrets, adapter.placed, &mut made)
             .map_err(refused("adapter's upstream credentials"))?;
         if !handed.is_empty() {
@@ -267,8 +278,7 @@ impl<'a> Prepared<'a> {
             rehearsal,
             key,
             made,
-            env,
-            settings,
+            given,
             certificate: internal,
             _siblings: joined,
             siblings,

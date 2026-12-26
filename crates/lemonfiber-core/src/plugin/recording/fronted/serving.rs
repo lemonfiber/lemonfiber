@@ -76,7 +76,7 @@ pub(super) fn serves(
             env: started
                 .env
                 .iter()
-                .chain(&prepared.settings.adapter)
+                .chain(&prepared.given.adapter)
                 .cloned()
                 .collect(),
             ..started
@@ -107,8 +107,7 @@ pub(super) fn serves(
         env: settled
             .env
             .iter()
-            .chain(&prepared.settings.upstream)
-            .chain(&prepared.env)
+            .chain(&prepared.given.upstream)
             .cloned()
             .collect(),
         holds: beside

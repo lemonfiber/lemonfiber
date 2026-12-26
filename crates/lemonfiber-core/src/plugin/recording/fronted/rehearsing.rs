@@ -28,7 +28,7 @@ pub(super) fn rehearsal(
         env: settled
             .env
             .iter()
-            .chain(&prepared.settings.rehearsal)
+            .chain(&prepared.given.rehearsal)
             .cloned()
             .collect(),
         ..settled
