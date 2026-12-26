@@ -195,6 +195,19 @@ fn an_installed_part_whose_service_joins_its_siblings_is_kept_without_them() {
 }
 
 #[test]
+fn an_installed_part_is_kept_without_what_only_its_recording_reads() {
+    let copy = PLAYER.replace(
+        "replaces = \"player\"\n",
+        "replaces = \"player\"\nstand_ins = { \"example.invalid\" = \"stand-ins/one.json\" }\ntrusts = \"/etc/ssl/certs/ca-certificates.crt\"\n",
+    );
+    assert!(copy.contains("stand_ins") && copy.contains("trusts"));
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert_eq!(field(&player, "image"), Some("example.invalid/player"));
+    assert!(player.get("stand_ins").is_none(), "{player:?}");
+    assert!(player.get("trusts").is_none(), "{player:?}");
+}
+
+#[test]
 fn a_secret_only_the_operator_holds_is_kept_as_declared_and_a_minted_one_is_not() {
     let copy = PLAYER
         .replace(

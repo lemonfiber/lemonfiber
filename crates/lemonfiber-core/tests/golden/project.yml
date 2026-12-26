@@ -401,6 +401,7 @@ services:
     restart: unless-stopped
     environment:
       PGID: '1000'
+      PROWLARR__LOG__ANALYTICSENABLED: 'False'
       PUID: '1000'
       TZ: Europe/Amsterdam
     ports:

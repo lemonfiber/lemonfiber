@@ -111,6 +111,35 @@ fn the_embedded_stack_runs_a_service_for_every_part_the_bundle_pins() {
 }
 
 #[test]
+fn every_field_a_plugins_service_has_and_a_stack_service_does_not_is_left_out_of_the_stack() {
+    let fields = |schema: &str, service: &str| -> BTreeSet<String> {
+        serde_json::from_str::<serde_json::Value>(schema)
+            .ok()
+            .and_then(|schema| {
+                let properties = schema.pointer(&format!("/$defs/{service}/properties"))?;
+                Some(properties.as_object()?.keys().cloned().collect())
+            })
+            .unwrap_or_default()
+    };
+    let stack = fields(
+        include_str!("../../../contract/stack-manifest.schema.json"),
+        "Service",
+    );
+    let plugin = fields(
+        include_str!("../../../contract/plugin-manifest.schema.json"),
+        "PluginService",
+    );
+    assert!(!stack.is_empty() && !plugin.is_empty());
+    let unknown: Vec<&String> = plugin
+        .difference(&stack)
+        .filter(|field| {
+            *field != "replaces" && !lemonfiber_bundle::PLUGIN_ONLY.contains(&field.as_str())
+        })
+        .collect();
+    assert_eq!(unknown, Vec::<&String>::new());
+}
+
+#[test]
 fn an_installed_part_is_embedded_as_its_copy_declares_the_service_it_takes_the_place_of() {
     let installed: Vec<lemonfiber_bundle::Held> = held()
         .into_iter()
