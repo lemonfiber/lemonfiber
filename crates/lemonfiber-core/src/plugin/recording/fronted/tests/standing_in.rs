@@ -180,7 +180,7 @@ async fn a_stand_in_made_for_a_joined_sibling_is_redacted_and_named_in_every_cas
     let http = fetching(
         vec![
             Answer::served(401, "text/plain", "Unauthorized"),
-            Answer::served(200, "application/json", &format!("[\"{made}\"]")),
+            Answer::served(200, "application/json", format!("[\"{made}\"]")),
         ],
         Answer::served(200, "application/json", "null"),
     );
