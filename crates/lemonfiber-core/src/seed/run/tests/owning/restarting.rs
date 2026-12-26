@@ -54,7 +54,7 @@ async fn a_claim_taken_on_restart_restarts_the_upstream_and_asks_who_holds_it_ag
 async fn a_claim_taken_on_restart_counts_only_once_the_part_answers_ours() {
     let part = restarting(Owner::Open, false);
     assert!(matches!(claiming(&part).await, Ok(Owner::Open)));
-    let unclaimed = super::super::super::owning::unclaimed("Plex", Owner::Open, &[]);
+    let unclaimed = super::super::super::owning::unclaimed("Plex", Owner::Open, &[], None);
     assert!(unclaimed.is_some_and(|said| said.contains("anybody may still take it")));
 }
 

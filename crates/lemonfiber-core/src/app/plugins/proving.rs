@@ -413,7 +413,13 @@ async fn held_to(
         placed,
         adapter,
     };
-    claiming(ctx, (adapter, deadline), (installed, placed), &restarted).await
+    claiming(
+        ctx,
+        (stack, adapter, deadline),
+        (installed, placed),
+        &restarted,
+    )
+    .await
 }
 
 /// What claiming the part an adapter speaking `owner.claim` stands in front of came to:
@@ -422,7 +428,11 @@ async fn held_to(
 /// takes a code nobody entered; failed otherwise.
 async fn claiming(
     ctx: &Ctx,
-    (adapter, deadline): (&lemonfiber_contract::Contracted, std::time::SystemTime),
+    (stack, adapter, deadline): (
+        &Path,
+        &lemonfiber_contract::Contracted,
+        std::time::SystemTime,
+    ),
     (installed, placed): (&Installed, &crate::plugin::Placed),
     restarts: &dyn crate::seed::run::owning::Restarts,
 ) -> Verdict {
@@ -439,11 +449,15 @@ async fn claiming(
     };
     let fault = match claimed_as_installed(ctx, installed, placed, reaching).await {
         Installing::Unentered(why) => return Verdict::Open { why },
-        Installing::Answered(Ok(owner)) => unclaimed(
-            placed.called(),
-            owner,
-            &placed.upstream_settings(&installed.plugin),
-        ),
+        Installing::Answered(Ok(owner)) => {
+            let part = installed.upstream_of(placed).unwrap_or(placed);
+            unclaimed(
+                part.called(),
+                owner,
+                &placed.upstream_settings(&installed.plugin),
+                crate::plugin::Accounts::of(installed, part, stack).as_ref(),
+            )
+        }
         Installing::Answered(Err(failure)) => Some(format!("{spoken}: claim: {failure}")),
     };
     fault.map_or(Verdict::Passed, |fault| Verdict::Failed {

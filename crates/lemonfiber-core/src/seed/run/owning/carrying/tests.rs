@@ -92,6 +92,7 @@ fn a_part_whose_state_and_claiming_adapter_stay_is_unchanged_whatever_else_moves
     renewed.version = "2.0.0".to_owned();
     let reached = with(PART, |placed| {
         placed.fields.rebuilt = vec!["cache".to_owned()];
+        placed.fields.accounts_in = vec![DATABASE.to_owned()];
         placed.listens = Some(9001);
         placed.fields.joins.reverse();
     });

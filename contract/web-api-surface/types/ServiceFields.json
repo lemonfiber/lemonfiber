@@ -1,5 +1,11 @@
 {
   "fields": {
+    "accounts_in": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "args": {
       "type": [
         "array[string]"

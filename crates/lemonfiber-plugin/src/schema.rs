@@ -18,6 +18,7 @@ mod health;
 mod reach;
 mod recipe;
 
+use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::container::{Container, Reached};
 use serde::Deserialize;
 
@@ -249,6 +250,10 @@ pub struct Service {
     /// against. Where a service that speaks names none, it is its own upstream.
     #[serde(default)]
     pub fronts: Option<String>,
+    /// The other services of its plugin whose mount trees keep the accounts that decide who
+    /// holds it, each by id: declared only on a service a speaker of `owner.claim@1` claims.
+    #[serde(default)]
+    pub accounts_in: Vec<String>,
     /// Each conformance case it is asked that reaches a host outside the stack, as
     /// `<capability>@<major>/<case>`, to that host: `plugin record --check` leaves such a
     /// case as recorded rather than reaching the host, and still requires its recording.
@@ -316,6 +321,13 @@ impl Service {
     #[must_use]
     pub fn configuration(&self) -> &str {
         self.config_path.as_deref().unwrap_or(CONFIGURATION)
+    }
+
+    /// Whether it speaks `owner.claim@1`, over which the service it fronts, or itself where
+    /// it fronts none, is claimed.
+    #[must_use]
+    pub fn speaks_claim(&self) -> bool {
+        lemonfiber_contract::speaks(&self.speaks, claim::CAPABILITY, claim::MAJOR)
     }
 
     /// Its container fields, as the one model every service's are, its settings in

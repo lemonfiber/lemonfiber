@@ -603,6 +603,12 @@
       "description": "What runs.\n\nDeclared in the stack manifest's service vocabulary, restricted to these fields.\nThe restriction is the substance of it: the set of fields *is* the set of things a\nplugin may ask for, so \"what can this plugin reach\" is answerable from the format\nrather than from the instance.",
       "type": "object",
       "properties": {
+        "accounts_in": {
+          "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it, each by id: declared only on a service a speaker of `owner.claim@1` claims.",
+          "type": "array",
+          "default": [],
+          "items": {"type": "string"}
+        },
         "args": {
           "description": "The arguments handed to the image's own entrypoint, each a literal, written in\norder as the Compose `command`; absent where the image runs its own command.",
           "type": ["array", "null"],

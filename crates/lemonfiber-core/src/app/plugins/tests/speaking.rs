@@ -5,6 +5,8 @@ use super::*;
 use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::support::Reporting;
 
+mod accounts;
+
 /// The proving manifest with an adapter beside its service, speaking one contract.
 pub(super) fn speaking() -> String {
     PROVING

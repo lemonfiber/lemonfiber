@@ -259,6 +259,24 @@ fn the_port_a_service_answers_on_survives_the_install() {
 }
 
 #[test]
+fn where_a_service_keeps_its_accounts_survives_the_install() {
+    let record = installed(|manifest| {
+        set(manifest, |service| {
+            service.accounts_in = vec!["komga-sidecar".to_owned()];
+        });
+    });
+
+    assert_eq!(
+        placed(record.as_ref(), "komga").map(|one| one.fields.accounts_in),
+        Some(vec!["komga-sidecar".to_owned()])
+    );
+    assert_eq!(
+        placed(record.as_ref(), "komga-sidecar").map(|one| one.fields.accounts_in),
+        Some(Vec::new())
+    );
+}
+
+#[test]
 fn where_a_service_reaches_and_what_it_asks_for_there_survive_the_install() {
     let record = installed(|manifest| {
         set(manifest, |service| {

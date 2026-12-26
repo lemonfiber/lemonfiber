@@ -54,33 +54,35 @@ async fn each_declares_the_family_and_budget_of_the_check_it_builds() {
     assert_eq!(stacks.len(), 1, "the embedded stack parses");
 }
 
-/// Every installed service speaking `owner.claim` is a part the claimed check asks after
-/// over its contract.
-#[tokio::test]
-async fn the_claimed_check_asks_every_installed_part_claimed_first_over_its_contract() {
-    let project = lemonfiber_fixtures::scratch::Scratch::new("deferring-owned");
+/// What the claimed check finds of the installed part `claimed-part`, whose adapter answers
+/// `owner` to who holds it, its plugin's record changed by `change`; with the stack directory
+/// it runs beneath.
+async fn claimed_findings(
+    name: &str,
+    owner: &str,
+    change: impl FnOnce(&mut crate::plugin::Installed),
+) -> (Vec<crate::doctor::Finding>, std::path::PathBuf) {
+    let project = lemonfiber_fixtures::scratch::Scratch::new(name);
     let mut ctx = crate::test_support::contracted_context(&project, "claimed-part", false)
         .build()
         .with_http(lemonfiber_fixtures::http::Fake::by_path(vec![(
             "/lemonfiber/owner.claim/v1/owner",
-            lemonfiber_fixtures::http::Answer::reply(200, "\"ours\""),
+            lemonfiber_fixtures::http::Answer::reply(200, format!("\"{owner}\"")),
         )]));
-    let env = crate::test_support::env_without_password("deferring-owned");
+    let env = crate::test_support::env_without_password(name);
     ctx.settings.env_file = Some(env.to_path_buf());
-    let key = crate::plugin::key_file(
-        &crate::app::project::directory(&ctx).unwrap_or_default(),
-        "claimed-part",
-    );
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let key = crate::plugin::key_file(&stack, "claimed-part");
     assert!(std::fs::create_dir_all(key.parent().unwrap_or(&key)).is_ok());
     assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
+    let mut installed = crate::test_support::contracted(
+        "claimer",
+        "claimed-part",
+        lemonfiber_contract::capabilities::owner::claim::CAPABILITY,
+    );
+    change(&mut installed);
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::contracted(
-            "claimer",
-            "claimed-part",
-            lemonfiber_contract::capabilities::owner::claim::CAPABILITY,
-        ))
-        .is_ok());
+    assert!(register.record(installed).is_ok());
     assert!(
         crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
     );
@@ -93,11 +95,45 @@ async fn the_claimed_check_asks_every_installed_part_claimed_first_over_its_cont
     for manifest in &manifests {
         findings.extend(owned(&ctx, manifest).run().await);
     }
+    (findings, stack)
+}
+
+/// Every installed service speaking `owner.claim` is a part the claimed check asks after
+/// over its contract.
+#[tokio::test]
+async fn the_claimed_check_asks_every_installed_part_claimed_first_over_its_contract() {
+    let (findings, _) = claimed_findings("deferring-owned", "ours", |_| ()).await;
     assert!(
         findings
             .iter()
             .any(|finding| finding.check == "config.claimed.claimed-part"
                 && matches!(finding.verdict, crate::doctor::Verdict::Pass { .. })),
+        "{findings:?}"
+    );
+}
+
+/// A part somebody else holds is reported with the directory on this machine its plugin
+/// keeps its accounts in.
+#[tokio::test]
+async fn the_claimed_check_names_the_directory_a_held_parts_accounts_are_kept_in() {
+    let (findings, stack) = claimed_findings("deferring-owned-kept", "theirs", |installed| {
+        for placed in &mut installed.services {
+            placed.fields.accounts_in = vec!["claimed-db".to_owned()];
+        }
+        installed
+            .services
+            .push(crate::test_support::a_placed("claimed-db", &[], None));
+    })
+    .await;
+    let kept = crate::plugin::mount_tree(&stack, "claimed-db")
+        .display()
+        .to_string();
+    assert!(
+        findings.iter().any(|finding| matches!(&finding.verdict,
+            crate::doctor::Verdict::Warn(problem) if problem
+                .remedies
+                .iter()
+                .any(|remedy| remedy.detail.as_deref() == Some(kept.as_str())))),
         "{findings:?}"
     );
 }

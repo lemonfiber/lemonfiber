@@ -92,7 +92,7 @@ pub(super) fn lapsing(manifest: &Manifest, found: &mut Vec<Violation>) {
         }
         let claimed = manifest.services.iter().any(|service| {
             service.fronts.as_deref() == Some(secret.of.as_str())
-                && lemonfiber_contract::speaks(&service.speaks, claim::CAPABILITY, claim::MAJOR)
+                && service.speaks_claim()
                 && service
                     .upstream
                     .values()

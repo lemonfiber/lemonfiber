@@ -26,6 +26,7 @@
 //! describes it, and the declaration is the entire basis on which a stranger's
 //! contribution was judged.
 
+mod accounts;
 mod asking;
 mod beside;
 mod building;
@@ -228,6 +229,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         rehearsing::rehearsed(manifest, service, found);
         joining::joined(manifest, service, found);
         beside::beside(manifest, service, found);
+        accounts::kept(manifest, service, found);
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);
     }

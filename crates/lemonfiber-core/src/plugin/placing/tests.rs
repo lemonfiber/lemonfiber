@@ -318,3 +318,30 @@ fn a_service_naming_a_secret_has_its_file_written_before_the_document_naming_it(
             < at(|lands| matches!(lands, Lands::Document { .. }))
     );
 }
+
+#[test]
+fn accounts_are_kept_in_the_mount_tree_of_each_named_service_of_the_plugin() {
+    let mut plugin = installed("komga", &["komga", "database", "cache"]);
+    let mut kept_in = |named: &[&str]| {
+        for service in &mut plugin.services {
+            service.fields.accounts_in = named.iter().map(|&one| one.to_owned()).collect();
+        }
+        let part = plugin.services.first()?;
+        super::Accounts::of(&plugin, part, stack())
+    };
+
+    let one = kept_in(&["database"]);
+    assert_eq!(one.as_ref().map(|one| one.plugin.as_str()), Some("komga"));
+    assert_eq!(
+        one.map(|one| one.listed()).as_deref(),
+        Some("/opt/lemonfiber/stack/mounts/database")
+    );
+    assert_eq!(
+        kept_in(&["cache", "database"])
+            .map(|both| both.listed())
+            .as_deref(),
+        Some("/opt/lemonfiber/stack/mounts/database, /opt/lemonfiber/stack/mounts/cache")
+    );
+    assert_eq!(kept_in(&[]), None);
+    assert_eq!(kept_in(&["../elsewhere"]), None);
+}
