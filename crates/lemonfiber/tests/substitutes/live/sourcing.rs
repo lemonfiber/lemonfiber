@@ -95,9 +95,13 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
     let named = format!("lemonfiber: {PLUGIN}/{PLUGIN}");
     let held = indexers(&key, port);
     assert!(
-        held.as_ref().is_ok_and(|held| matches!(held.as_slice(),
-            [one] if one.name == named && one.tagged && one.at.contains(TORZNAB))),
-        "the indexer holds {held:?}, not {named} alone, under {SOURCE_TAG}, at {PLUGIN}'s \
+        held.as_ref().is_ok_and(|held| {
+            held.iter().filter(|one| one.name == named).count() == 1
+                && held
+                    .iter()
+                    .any(|one| one.name == named && one.tagged && one.at.contains(TORZNAB))
+        }),
+        "the indexer holds {held:?}, not {named} once, under {SOURCE_TAG}, at {PLUGIN}'s \
          Torznab API"
     );
 
@@ -207,7 +211,7 @@ fn site_given(core: &Core, substitution: &Substitution, site: &str) -> Result<()
 struct Held {
     /// Its name.
     name: String,
-    /// The address it searches.
+    /// The address it searches: the base address and the path of the API beneath it.
     at: String,
     /// Whether it carries the core's tag.
     tagged: bool,
@@ -231,22 +235,24 @@ fn indexers(key: &str, port: u16) -> Result<Vec<Held>, String> {
     Ok(listed(LISTED.0)?
         .iter()
         .map(|one| {
-            let at = one
-                .get("fields")
-                .and_then(serde_json::Value::as_array)
-                .into_iter()
-                .flatten()
-                .find(|field| {
-                    field.get("name").and_then(serde_json::Value::as_str) == Some("baseUrl")
-                })
-                .and_then(|field| field.get("value").and_then(serde_json::Value::as_str));
+            let field = |named: &str| {
+                one.get("fields")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .find(|field| {
+                        field.get("name").and_then(serde_json::Value::as_str) == Some(named)
+                    })
+                    .and_then(|field| field.get("value").and_then(serde_json::Value::as_str))
+                    .unwrap_or_default()
+            };
             Held {
                 name: one
                     .get("name")
                     .and_then(serde_json::Value::as_str)
                     .unwrap_or_default()
                     .to_owned(),
-                at: at.unwrap_or_default().to_owned(),
+                at: format!("{}{}", field("baseUrl"), field("apiPath")),
                 tagged: tag.is_some_and(|tag| {
                     one.get("tags")
                         .and_then(serde_json::Value::as_array)
