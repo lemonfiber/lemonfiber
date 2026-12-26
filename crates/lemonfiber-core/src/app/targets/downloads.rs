@@ -82,8 +82,7 @@ impl DownloadTarget {
 /// than failing the read: what these reads report is made from what could be read, and
 /// a client left out of it is said nowhere to be there.
 pub(crate) fn host_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path>) -> Fillers {
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     let (manifest, installed) = crate::seed::run::offered(ctx, manifest, register.installed());
     crate::seed::run::filled(ctx, &manifest, &installed, project)
 }
@@ -91,8 +90,7 @@ pub(crate) fn host_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path
 /// [`host_fillers`] as what lemonfiber writes on its own account reaches them: every service
 /// the operator declared unmanaged left to them.
 pub(crate) fn managed_fillers(ctx: &Ctx, manifest: &Manifest, project: Option<&Path>) -> Fillers {
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     host_fillers(ctx, manifest, project).leaving(crate::seed::run::unmanaged(
         ctx,
         manifest,

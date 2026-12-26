@@ -490,8 +490,7 @@ fn every_beside(
     installed: &crate::plugin::Installed,
 ) -> Option<(crate::wiring::Fillers, Vec<crate::plugin::Installed>)> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     let every: Vec<crate::plugin::Installed> = register
         .installed()
         .iter()

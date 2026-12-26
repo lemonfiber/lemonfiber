@@ -66,8 +66,7 @@ pub(crate) async fn front_door(
     let undeclared = crate::docker::undeclared(&manifest, &containers, &halted);
     // A record of what is installed that will not read leaves the stack's own services
     // to answer for the door: what is shown is made from what could be read.
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     // Asked now rather than remembered: a machine renamed since the last look
     // answers as it is, which is the whole of how a changed address is noticed.
     let named = ctx.site.name().await;
