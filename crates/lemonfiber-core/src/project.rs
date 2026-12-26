@@ -195,7 +195,7 @@ pub fn generated(
         routes_out: egressing.routes(&topology, &placed, &fronting::resolving(fronting)),
         topology,
         fences: fencing.written(),
-        unfenced: fencing.unfenced(),
+        unfenced: fencing.unfenced(&replaced),
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
@@ -265,7 +265,7 @@ impl Installed {
     pub fn preview(&self) -> String {
         let reading = Reading {
             fence: lemonfiber_bundled::FENCE,
-            host: &[std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)],
+            host: &[std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)],
             nftables: true,
             ..Reading::bare()
         };

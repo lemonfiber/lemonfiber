@@ -150,13 +150,10 @@ async fn substituting(
             &standing,
         )));
     }
-    let overwrites = crate::app::plugins::writing::regenerated(
-        ctx,
-        &manifest,
-        &installed,
-        &held.recorded(&substitution.setting),
-        &crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed()),
-    )?;
+    let chosen = held.recorded(&substitution.setting);
+    let resolved = crate::settings::Resolved::of(ctx, Some(&manifest), installed.installed());
+    let overwrites =
+        crate::app::plugins::writing::regenerated(ctx, &manifest, &installed, &chosen, &resolved)?;
     if ctx.dry_run {
         return Ok(reading(false, Vec::new(), rehearsed(ctx, &manifest).await));
     }
@@ -172,6 +169,10 @@ async fn substituting(
     ) else {
         return Err(Box::new(nowhere_to_record()));
     };
+    let overwrites = crate::app::plugins::writing::networked(
+        ctx, &manifest, &installed, &chosen, resolved, overwrites,
+    )
+    .await?;
     let stamp = ctx.stamp();
     let (mut changes, writes) = changed(&substitution, &held, (&filling.capability, reason), stamp);
     crate::app::plugins::writing::unmoved(&overwrites, crate::app::plugins::writing::WIRING)?;

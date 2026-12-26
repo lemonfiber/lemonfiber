@@ -43,6 +43,8 @@ pub struct Ctx {
     pub dry_run: bool,
     /// Whether this run takes the stack from whatever already claimed it.
     pub force: bool,
+    /// Every part this run installs, as each is recorded once it is.
+    pub coming: Arc<Vec<crate::plugin::Installed>>,
     /// Every port the run reaches the world through, as the surface handed them.
     ///
     /// One bundle rather than a field each: a command reaches the port it needs as
@@ -200,6 +202,7 @@ impl Ctx {
         Self {
             dry_run: false,
             force: false,
+            coming: Arc::default(),
             validator: live(
                 &seams.http,
                 Arc::clone(&seams.nntp),

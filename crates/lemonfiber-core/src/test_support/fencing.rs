@@ -69,18 +69,27 @@ pub(crate) fn settled(write: impl Fn(&BTreeMap<String, Answered>) -> Project) ->
     write(&expected(&write(&BTreeMap::new()).topology))
 }
 
-/// Keep in `directory` what the engine answered for the project of `ctx`'s stack with
-/// `installed` alone installed: that its containers hold a fence's rules, its host's
-/// addresses and each network.
+/// [`kept_for`] with `installed` alone installed.
 pub(crate) fn kept(
     ctx: &crate::app::Ctx,
     directory: &std::path::Path,
     installed: &crate::plugin::Installed,
 ) {
+    kept_for(ctx, directory, std::slice::from_ref(installed));
+}
+
+/// Keep in `directory` what the engine answered for the project of `ctx`'s stack with
+/// `installed` installed: that its containers hold a fence's rules, its host's addresses and
+/// each network.
+pub(crate) fn kept_for(
+    ctx: &crate::app::Ctx,
+    directory: &std::path::Path,
+    installed: &[crate::plugin::Installed],
+) {
     let Ok(manifest) = ctx.stack.manifest() else {
         unreachable!("the stack a test stands on reads");
     };
-    let topology = crate::app::project::placed_on(ctx, &manifest, std::slice::from_ref(installed));
+    let topology = crate::app::project::placed_on(ctx, &manifest, installed);
     let networks: String = expected(&topology)
         .iter()
         .map(|(declared, network)| network.line(declared))

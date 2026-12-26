@@ -2,7 +2,7 @@
 //! networks, handed each one's subnet and gateway, resolving names as written, and held
 //! back where any of them was not answered.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::Network;
 use serde_norway::Value as Yaml;
@@ -69,13 +69,45 @@ fn a_service_held_inside_the_stack_runs_in_a_fence_handed_its_networks_resolving
     assert_eq!(text(&dashy, "network_mode"), "service:dashy-fence");
     assert_eq!(sequence(&fence, "command"), ["stack"]);
     assert_eq!(sequence(&fence, "dns_search"), ["."]);
+    let gateways: BTreeSet<std::net::IpAddr> = handed.iter().map(|one| one.gateway).collect();
     assert_eq!(
         environment(&fence, crate::fence::NETWORKS),
         crate::fence::networks(handed)
     );
     assert_eq!(
         environment(&fence, crate::fence::HOST_ADDRESSES),
-        "203.0.113.7"
+        crate::fence::addresses(&gateways.into_iter().collect::<Vec<_>>())
+    );
+}
+
+/// Of the engine's host's addresses, a fence holding its service inside the stack is handed
+/// each inside one of its networks and none outside them, which its rules refuse anyway.
+#[test]
+fn a_fence_holding_its_service_inside_is_handed_the_hosts_addresses_inside_its_networks() {
+    let of = |subnet: &str, gateway: &str| {
+        let Some(network) = Answered::of(subnet, gateway, "id") else {
+            unreachable!("{subnet} holds {gateway}");
+        };
+        network
+    };
+    let four = of("10.80.0.0/29", "10.80.0.1");
+    let six = of("fd00:80::/64", "fd00:80::1");
+    let host: Vec<std::net::IpAddr> = [
+        "203.0.113.7",
+        "10.80.0.5",
+        "10.80.0.9",
+        "fd00:80::9",
+        "fe80::1",
+    ]
+    .iter()
+    .filter_map(|one| one.parse().ok())
+    .collect();
+
+    let handed = crate::fence::barred(&host, &[&four, &six]);
+
+    assert_eq!(
+        crate::fence::addresses(&handed),
+        "10.80.0.1,10.80.0.5,fd00:80::1,fd00:80::9"
     );
 }
 

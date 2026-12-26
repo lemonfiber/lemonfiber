@@ -154,10 +154,11 @@ pub fn expected(topology: &Topology) -> BTreeMap<String, Answered> {
         .iter()
         .filter_map(|(name, network)| {
             let (first, prefix) = network.subnet?;
+            let [a, b, c, d] = first.octets();
             let answered = Answered {
                 address: first.into(),
                 prefix,
-                gateway: std::net::Ipv4Addr::from(u32::from(first).checked_add(1)?).into(),
+                gateway: [a, b, c, d.checked_add(1)?].into(),
                 id: name.clone(),
             };
             Some((name.clone(), answered))
@@ -241,6 +242,27 @@ impl Answered {
             self.address, self.prefix, self.gateway
         )
     }
+}
+
+/// Each address of the engine's host inside one of `networks`: the gateway of each, and each
+/// of `host` in the subnet of one, once each in order.
+#[must_use]
+pub(crate) fn barred(host: &[IpAddr], networks: &[&Answered]) -> Vec<IpAddr> {
+    networks
+        .iter()
+        .map(|network| network.gateway)
+        .chain(
+            host.iter()
+                .filter(|address| {
+                    networks
+                        .iter()
+                        .any(|network| masked(**address, network.prefix) == Some(network.address))
+                })
+                .copied(),
+        )
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// The networks `held` keeps, by declared name, leaving out each line that is not a

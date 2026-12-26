@@ -1,13 +1,13 @@
 //! The fence written beside each service that runs behind one, and each held back where
 //! none can be: its own profile, which no start activates, and no network at all.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
 use super::entry::{literal, Unit};
 use super::inputs::Inputs;
-use super::{Project, Reading, UNFENCED};
+use super::{Project, Reading, REPLACED, UNFENCED};
 use crate::fence::{Rules, Unfenced};
 use crate::topology::{Placed, Topology};
 
@@ -49,13 +49,14 @@ impl<'a> Fencing<'a> {
     /// What `inputs`' fenced services come to, placed as `topology` places them, as
     /// `reading` answers what a fence needs.
     pub(super) fn of(inputs: &Inputs, topology: &Topology, reading: &Reading<'a>) -> Self {
+        let ends: Vec<&Topology> = std::iter::once(topology).chain(reading.coming).collect();
         let mut unfenced = BTreeMap::new();
         let mut fences = Vec::new();
         for fenced in &inputs.fenced {
             let networks = fenced
                 .fence
                 .as_deref()
-                .and_then(|fence| answered(fence, topology, reading));
+                .and_then(|fence| answered(fence, &ends, reading));
             let why = if fenced.fence.is_none() {
                 Some(Unfenced::Taken)
             } else if reading.fence.is_none() {
@@ -78,7 +79,7 @@ impl<'a> Fencing<'a> {
                         fenced.rules,
                         reading,
                         networks.as_deref(),
-                        &named(id, topology),
+                        &named(id, &ends),
                     ),
                 });
             } else {
@@ -93,9 +94,9 @@ impl<'a> Fencing<'a> {
     }
 
     /// `unit`, written under [`UNFENCED`] where it is a fenced service no fence can be
-    /// written for.
+    /// written for, save a part a choice of filler replaced, which no start asks for.
     pub(super) fn held_back<'u>(&self, mut unit: Unit<'u>) -> Unit<'u> {
-        if self.unfenced.contains_key(unit.id) {
+        if unit.profile != REPLACED && self.unfenced.contains_key(unit.id) {
             UNFENCED.clone_into(&mut unit.profile);
         }
         unit
@@ -130,10 +131,11 @@ impl<'a> Fencing<'a> {
             .collect()
     }
 
-    /// Each fenced service held back, and why.
-    pub(super) fn unfenced(&self) -> Vec<(String, Unfenced)> {
+    /// Each fenced service held back, and why, but the parts a choice of filler `replaced`.
+    pub(super) fn unfenced(&self, replaced: &[String]) -> Vec<(String, Unfenced)> {
         self.unfenced
             .iter()
+            .filter(|(service, _)| !replaced.contains(service))
             .map(|(service, why)| (service.clone(), *why))
             .collect()
     }
@@ -183,33 +185,46 @@ impl Fence {
     }
 }
 
-/// Each network the fence `fence` joins as `topology` places it, as `reading` answers
+/// Each network the fence `fence` joins as any of `ends` places it, as `reading` answers
 /// it, or nothing where the engine answered any of them unreadably or not at all.
 fn answered<'r>(
     fence: &str,
-    topology: &Topology,
+    ends: &[&Topology],
     reading: &Reading<'r>,
 ) -> Option<Vec<&'r crate::fence::Answered>> {
-    topology
-        .placed
-        .get(fence)
-        .and_then(Placed::on)?
-        .keys()
+    let joined: BTreeSet<&String> = ends
+        .iter()
+        .filter_map(|topology| topology.placed.get(fence).and_then(Placed::on))
+        .flat_map(BTreeMap::keys)
+        .collect();
+    joined
+        .into_iter()
         .map(|network| reading.networks.get(network))
         .collect::<Option<Vec<_>>>()
         .filter(|networks| !networks.is_empty())
 }
 
-/// The name of each service the fence `fence` shares a network with as `topology` places
+/// The name of each service the fence `fence` shares a network with as any of `ends` places
 /// them, and of each service running inside one of theirs.
-fn named(fence: &str, topology: &Topology) -> String {
+fn named(fence: &str, ends: &[&Topology]) -> String {
+    ends.iter()
+        .flat_map(|topology| beside(fence, topology))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Each service the fence `fence` shares a network with as `topology` places them, and each
+/// running inside one of theirs.
+fn beside<'t>(fence: &str, topology: &'t Topology) -> BTreeSet<&'t str> {
     let joined = topology
         .placed
         .get(fence)
         .and_then(Placed::on)
         .cloned()
         .unwrap_or_default();
-    let beside: std::collections::BTreeSet<&str> = topology
+    let beside: BTreeSet<&str> = topology
         .placed
         .iter()
         .filter(|(id, placed)| {
@@ -220,39 +235,34 @@ fn named(fence: &str, topology: &Topology) -> String {
         })
         .map(|(id, _)| id.as_str())
         .collect();
-    let inside = topology
-        .placed
-        .iter()
-        .map(|(id, _)| id.as_str())
-        .filter(|id| {
-            topology
-                .namespace(id)
-                .is_some_and(|root| beside.contains(root))
-        });
-    beside
-        .iter()
-        .copied()
-        .chain(inside)
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>()
-        .join(",")
+    let inside = topology.placed.keys().map(String::as_str).filter(|id| {
+        topology
+            .namespace(id)
+            .is_some_and(|root| beside.contains(root))
+    });
+    beside.iter().copied().chain(inside).collect()
 }
 
-/// The environment a fence holding to `rules` is handed: the host's addresses, and the
-/// subnet and gateway of each of `networks` and `names` where it holds its service inside
-/// the stack.
+/// The environment a fence holding to `rules` is handed: the host's addresses, and, where it
+/// holds its service inside the stack, the subnet and gateway of each of `networks` and
+/// `names`, with the host's addresses inside those networks alone, since its rules refuse
+/// every address outside them.
 fn handed(
     rules: Rules,
     reading: &Reading<'_>,
     networks: Option<&[&crate::fence::Answered]>,
     names: &str,
 ) -> BTreeMap<String, Value> {
+    let inside = networks.filter(|_| rules == Rules::Inward);
+    let host = inside.map_or_else(
+        || reading.host.to_vec(),
+        |networks| crate::fence::barred(reading.host, networks),
+    );
     let mut handed = BTreeMap::from([(
         crate::fence::HOST_ADDRESSES.to_owned(),
-        Value::Constant(Constant::Text(crate::fence::addresses(reading.host))),
+        Value::Constant(Constant::Text(crate::fence::addresses(&host))),
     )]);
-    if let (Rules::Inward, Some(networks)) = (rules, networks) {
+    if let Some(networks) = inside {
         handed.insert(
             crate::fence::NETWORKS.to_owned(),
             Value::Constant(Constant::Text(crate::fence::networks(

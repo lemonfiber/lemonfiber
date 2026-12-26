@@ -30,3 +30,28 @@ fn a_part_passed_over_is_written_under_a_profile_no_form_starts() {
     assert_ne!(profiles(&entry(&project, "nzbhydra2")), vec![REPLACED]);
     assert!(!entry(&project, "prowlarr").is_null());
 }
+
+/// A part passed over that no fence can be written for stays out of its form as passed
+/// over, and is not named among what a start leaves out for want of one.
+#[test]
+fn a_part_passed_over_is_not_named_as_left_out_for_want_of_a_fence() {
+    let manifest = carried();
+    let installed = crate::test_support::adapted::installed_parts();
+    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
+    let of = |chosen: &Chosen| generated(&manifest, &installed, chosen, &Reading::bare());
+    let named = |project: &crate::project::Project| {
+        project
+            .unfenced
+            .iter()
+            .any(|(service, _)| service == "gluetun-adapter")
+    };
+
+    let declined = of(&Chosen::read(None).declining(guard));
+
+    assert!(named(&of(&Chosen::read(None))));
+    assert!(!named(&declined));
+    assert_eq!(
+        profiles(&entry(&declined, "gluetun-adapter")),
+        vec![REPLACED]
+    );
+}

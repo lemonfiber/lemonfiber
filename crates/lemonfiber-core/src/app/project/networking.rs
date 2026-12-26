@@ -39,14 +39,16 @@ pub(crate) struct Networking {
     pub(crate) displaced: Vec<String>,
 }
 
-/// Create each network `topology` declares that the engine does not hold as the project
-/// gives it, and keep what the engine answers for each.
+/// Create each network `topology` declares, and each the project ends on once every part
+/// `ctx` installs is recorded, that the engine does not hold as the project gives it, and
+/// keep what the engine answers for each.
 ///
 /// # Errors
 ///
 /// Where the engine's networks cannot be listed, or one cannot be taken away or created.
 pub(crate) async fn ensured(ctx: &Ctx, topology: &Topology) -> Result<Networking, Box<Problem>> {
     let project = ctx.settings.project.as_str();
+    let topology = &super::coming::awaited(ctx, topology);
     let mut networking = Networking::default();
     let sweep = if ctx.dry_run {
         super::Sweep::default()

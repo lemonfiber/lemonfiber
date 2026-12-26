@@ -1,23 +1,31 @@
 use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading};
-use super::egressed::{EGRESS, MACHINE};
+use super::egressed::EGRESS;
 use super::{carried, entry, ports, project, sequence};
+use crate::test_support::fencing::{self, HOST, IMAGE as FENCE};
 use crate::wiring::Chosen;
 
 /// The project the carried stack and every part it installs come to on a machine whose
-/// engine answered its addresses, with the bundle's egress pinned, as a start writes it.
+/// engine answered what a fence needs, with the bundle's egress pinned, as a start writes
+/// it.
 fn installed_here() -> Project {
-    generated(
-        &carried(),
-        &crate::test_support::adapted::installed_parts(),
-        &Chosen::read(None),
-        &Reading {
-            egress: Some(EGRESS),
-            host: &MACHINE,
-            ..Reading::bare()
-        },
-    )
+    let installed = crate::test_support::adapted::installed_parts();
+    fencing::settled(|networks| {
+        generated(
+            &carried(),
+            &installed,
+            &Chosen::read(None),
+            &Reading {
+                egress: Some(EGRESS),
+                fence: Some(FENCE),
+                host: &HOST,
+                networks,
+                nftables: true,
+                ..Reading::bare()
+            },
+        )
+    })
 }
 
 /// The networks `entry` is written on, listed or keyed by name.

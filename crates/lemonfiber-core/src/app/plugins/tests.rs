@@ -594,6 +594,7 @@ mod fetching;
 mod following;
 mod fronting;
 mod gating;
+mod guarded;
 mod healthy;
 mod installing;
 mod offline;

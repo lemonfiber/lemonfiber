@@ -83,13 +83,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         (&readers, held(crate::plex_link::SETTING).as_deref()),
     );
     let after = Resolved::of(ctx, Some(&manifest), installed).changed(&changing);
-    let overwrites = writing::regenerated(
-        ctx,
-        &manifest,
-        &register,
-        &crate::app::targets::chosen_fillers(ctx),
-        &after,
-    )?;
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
     let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
     let restarts = restarting::running(ctx, &unstarted(&regenerates, &starts)).await;
@@ -131,6 +126,8 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             ..super::listing::report(ctx, &manifest, installed, Some(change))
         });
     }
+    let overwrites =
+        writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
     written(ctx, &mut change, &changing, &overwrites).await?;
     Ok(SettingsReport {
         guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,

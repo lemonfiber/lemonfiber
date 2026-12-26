@@ -116,6 +116,48 @@ async fn a_choice_journals_the_setting_and_one_rewrite_of_the_project_and_nothin
     assert_ne!(read(&project), written);
 }
 
+/// A choice moving a fenced service onto a network the engine has not been asked for makes
+/// that network first, so what it journals as written is what the next start writes and
+/// undoing the choice is not refused over it.
+#[tokio::test]
+async fn a_choice_moving_a_fenced_service_writes_the_project_the_next_start_writes() {
+    let (ctx, _) = ctx("fenced-choice");
+    a_plugin_media_server(&ctx);
+    let register =
+        crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    crate::test_support::fencing::kept_for(&ctx, &directory, register.installed());
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the stack a test stands on reads");
+    };
+    let current = || crate::app::project::current(&ctx, &manifest, register.installed());
+    let before = current();
+    assert!(before.unfenced.is_empty(), "{:?}", before.unfenced);
+    assert!(crate::app::project::kept(&ctx, &before.text).is_ok());
+
+    let chosen = agreed(&ctx, fill("identity.source", "server")).await.ok();
+
+    assert_eq!(chosen.map(|report| report.applied), Some(true));
+    let topology = crate::app::project::topology(&ctx, &manifest).unwrap_or_default();
+    assert!(crate::app::project::networks_ensured(&ctx, &topology)
+        .await
+        .is_ok());
+    let started = current();
+    assert_ne!(started.text, before.text);
+    assert!(started.unfenced.is_empty(), "{:?}", started.unfenced);
+    let written: Vec<u32> = journal(&ctx)
+        .iter()
+        .filter_map(|change| match &change.kind {
+            Kind::Rewritten { written, .. } => Some(*written),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        written,
+        [crate::materialised::checksum(started.text.as_bytes())]
+    );
+}
+
 /// The project a choice would write is the one it already holds, so it is written over
 /// with nothing.
 #[test]

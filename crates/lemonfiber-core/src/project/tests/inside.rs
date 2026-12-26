@@ -1,4 +1,4 @@
-use lemonfiber_manifest::container::Publish;
+use lemonfiber_manifest::container::{Network, Publish};
 use serde_norway::Value as Yaml;
 
 use super::{carried, entry, inside_the_guard, ports, project, sequence, text};
@@ -127,4 +127,35 @@ fn the_profiles_closed_over_take_in_the_host_of_every_service_under_them() {
 
     assert!(!guard.is_empty());
     assert!(client.union(&guard).all(|profile| closed.contains(profile)));
+}
+
+#[test]
+fn a_service_inside_a_network_an_adapter_fills_is_written_inside_the_upstream_it_fronts() {
+    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
+    let mut manifest = carried();
+    manifest
+        .services
+        .retain(|service| !service.provides.iter().any(|named| named == guard));
+    let tunnel = a_placed("tunnel", &[], None);
+    let mut adapter = a_placed("tunnel-adapter", &[guard], None);
+    adapter.fronts = Some("tunnel".to_owned());
+    let mut downloader = a_placed("downloader", &[], None);
+    downloader.fields.network = Some(Network {
+        via: Some(guard.to_owned()),
+        fenced: false,
+        internal: false,
+        egress_for: None,
+        fronted: false,
+    });
+    let project = project(
+        &manifest,
+        &[
+            an_installed("vpn", vec![tunnel, adapter]),
+            an_installed("dl", vec![downloader]),
+        ],
+    );
+    assert_eq!(
+        text(&entry(&project, "downloader"), "network_mode"),
+        "service:tunnel"
+    );
 }

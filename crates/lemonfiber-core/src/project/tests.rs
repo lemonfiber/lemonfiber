@@ -774,34 +774,3 @@ fn inside_the_guard() -> Network {
         fronted: false,
     }
 }
-
-#[test]
-fn a_service_inside_a_network_an_adapter_fills_is_written_inside_the_upstream_it_fronts() {
-    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
-    let mut manifest = carried();
-    manifest
-        .services
-        .retain(|service| !service.provides.iter().any(|named| named == guard));
-    let tunnel = a_placed("tunnel", &[], None);
-    let mut adapter = a_placed("tunnel-adapter", &[guard], None);
-    adapter.fronts = Some("tunnel".to_owned());
-    let mut downloader = a_placed("downloader", &[], None);
-    downloader.fields.network = Some(Network {
-        via: Some(guard.to_owned()),
-        fenced: false,
-        internal: false,
-        egress_for: None,
-        fronted: false,
-    });
-    let project = project(
-        &manifest,
-        &[
-            an_installed("vpn", vec![tunnel, adapter]),
-            an_installed("dl", vec![downloader]),
-        ],
-    );
-    assert_eq!(
-        text(&entry(&project, "downloader"), "network_mode"),
-        "service:tunnel"
-    );
-}
