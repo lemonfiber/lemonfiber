@@ -22,9 +22,16 @@ pub(super) fn rehearsal(
 ) -> Option<Serve> {
     let (_, sibling) = adapter.rehearsal?;
     let copy = prepared.rehearsal.as_ref()?;
+    let settled = settled_as(sibling, copy, prepared.data.as_deref(), &operator(prepared));
     Some(Serve {
         reaching: reaching.to_vec(),
-        ..settled_as(sibling, copy, prepared.data.as_deref(), &operator(prepared))
+        env: settled
+            .env
+            .iter()
+            .chain(&prepared.settings.rehearsal)
+            .cloned()
+            .collect(),
+        ..settled
     })
 }
 

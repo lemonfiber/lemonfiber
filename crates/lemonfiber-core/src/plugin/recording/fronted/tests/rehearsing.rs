@@ -5,7 +5,7 @@ use crate::ports::program::Unran;
 
 /// The fronted manifest with its adapter sharing its upstream's configuration and
 /// configuring a sibling on its upstream's image, held inside the stack, as its rehearsal.
-fn rehearsing() -> String {
+pub(super) fn rehearsing() -> String {
     FRONTED
         .replace(
             "fronts      = \"jellyfin\"\n",

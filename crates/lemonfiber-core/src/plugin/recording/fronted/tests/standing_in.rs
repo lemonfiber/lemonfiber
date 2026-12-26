@@ -1,4 +1,12 @@
-use super::{answering, engine, recorded, source, FRONTED};
+use base64::Engine as _;
+use lemonfiber_fixtures::http::Answer;
+use lemonfiber_fixtures::serving::Serves;
+
+use super::rehearsing::rehearsing;
+use super::{
+    adapter, answering, engine, failed_at, fetching, json_at, recorded, source, FRONTED, WATCH,
+    WATCHING,
+};
 
 const DECLARED: &str = r#"
 [service.env]
@@ -80,5 +88,115 @@ async fn an_adapter_is_told_the_address_of_its_upstream_s_stand_in_and_its_upstr
             .filter(|served| !served.image.contains("jellyfin-adapter"))
             .all(|served| !served.env.iter().any(|one| one.starts_with("MIRROR_URL="))),
         "{asked:?}"
+    );
+}
+
+/// The environment each container of `serving` was given, by the name it answers to.
+fn given(serving: &Serves, alias: &str) -> Vec<String> {
+    serving
+        .asked()
+        .into_iter()
+        .find(|served| served.alias == alias)
+        .map(|served| served.env)
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn an_adapter_and_its_rehearsal_are_served_the_settings_their_manifest_declares() {
+    let manifest = rehearsing()
+        .replacen(
+            "fronts      = \"jellyfin\"\n",
+            "fronts      = \"jellyfin\"\n\
+             env         = { STUCK_AFTER = { setting = \"jellyfin:stuck-after\", default = 60 }, \
+             ACCOUNT = { setting = \"jellyfin:account\", default = \"\", recorded_with = \"minted\" } }\n",
+            1,
+        )
+        .replacen(
+            "network     = { internal = true }\n",
+            "network     = { internal = true }\n\
+             env         = { LOG_LEVEL = { setting = \"jellyfin:log-level\", default = \"info\" } }\n",
+            1,
+        );
+    let at = source("fronted-adapter-settings", &manifest);
+    let serving = Serves::on(49153).besides(Ok(adapter(Some(49154))));
+    let _ = recorded(&at, &serving, &answering(), Some(7)).await;
+
+    let beside = given(&serving, "jellyfin-adapter");
+    assert!(beside.contains(&"STUCK_AFTER=60".to_owned()), "{beside:?}");
+    assert_eq!(
+        beside
+            .iter()
+            .filter(|one| one.starts_with("ACCOUNT=") && one.len() > "ACCOUNT=".len())
+            .count(),
+        1
+    );
+    let rehearsal = given(&serving, "jellyfin-rehearsal");
+    assert!(
+        rehearsal.contains(&"LOG_LEVEL=info".to_owned()),
+        "{rehearsal:?}"
+    );
+    let upstream = given(&serving, "jellyfin");
+    assert!(
+        !upstream.is_empty()
+            && !upstream
+                .iter()
+                .any(|one| one.starts_with("STUCK_AFTER=") || one.starts_with("LOG_LEVEL=")),
+        "{upstream:?}"
+    );
+    assert_eq!(
+        json_at(&at, WATCH).pointer("/note"),
+        Some(&serde_json::json!(
+            "Taken with the stand-ins the manifest declares for ACCOUNT, never with an \
+             operator's value."
+        ))
+    );
+}
+
+const JOINED: &str = r#"
+[[service]]
+id          = "jellyfin-cache"
+name        = "Redis"
+image       = "docker.io/library/redis"
+digest      = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+tag         = "7.4.1"
+criticality = "core"
+memory_mib  = 64
+
+[service.env]
+CACHE_KEY = { setting = "jellyfin:cache-key", default = "", recorded_with = "minted" }
+"#;
+
+#[tokio::test]
+async fn a_stand_in_made_for_a_joined_sibling_is_redacted_and_named_in_every_case() {
+    let manifest = FRONTED
+        .replacen(
+            "replaces    = \"jellyfin\"\n",
+            "replaces    = \"jellyfin\"\njoins       = [\"jellyfin-cache\"]\n",
+            1,
+        )
+        .replacen("\n[[proof]]", &format!("{JOINED}\n[[proof]]"), 1);
+    let at = source("fronted-joined-stand-in", &manifest);
+    let made = base64::engine::general_purpose::STANDARD.encode([7_u8; 32]);
+    let http = fetching(
+        vec![
+            Answer::served(401, "text/plain", "Unauthorized"),
+            Answer::served(200, "application/json", &format!("[\"{made}\"]")),
+        ],
+        Answer::served(200, "application/json", "null"),
+    );
+    let read = recorded(&at, &engine(), &http, Some(7)).await;
+
+    assert_eq!(failed_at(&read), Vec::new());
+    let watching = json_at(&at, WATCHING);
+    assert_eq!(
+        watching.pointer("/response/json"),
+        Some(&serde_json::json!(["<redacted>"]))
+    );
+    assert_eq!(
+        watching.pointer("/note"),
+        Some(&serde_json::json!(
+            "Taken with the stand-ins the manifest declares for CACHE_KEY, never with an \
+             operator's value."
+        ))
     );
 }

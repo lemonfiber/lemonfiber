@@ -100,6 +100,13 @@ pub(super) struct Fronting<'a> {
     pub(super) rehearsal: Option<(&'a lemonfiber_plugin::Service, &'a Placed)>,
 }
 
+impl<'a> Fronting<'a> {
+    /// The adapter and, where it names one, its rehearsal sibling, as installing places them.
+    pub(super) fn containers(&self) -> impl Iterator<Item = &'a Placed> {
+        std::iter::once(self.placed).chain(self.rehearsal.map(|(_, sibling)| sibling))
+    }
+}
+
 /// What the upstream answered each of its requests and the adapter each case, scrubbed.
 pub(super) async fn answers(
     recorder: Recorder<'_>,

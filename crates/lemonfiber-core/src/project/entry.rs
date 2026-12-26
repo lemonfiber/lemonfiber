@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use lemonfiber_manifest::container::choices;
-use lemonfiber_manifest::container::{Checked, Mount, Posture, Shape, UrlOf, UserMode, Value};
+use lemonfiber_manifest::container::{
+    Checked, Mount, Posture, Setting, Shape, UrlOf, UserMode, Value,
+};
 use serde::Serialize;
 
 use crate::config::storage::Export;
@@ -504,17 +506,23 @@ fn operated(values: &Values<'_>, key: &str, fallback: &str) -> String {
 fn valued(unit: &Unit<'_>, value: &Value, values: &Values<'_>) -> Option<String> {
     match value {
         Value::Constant(constant) => Some(constant.text()),
-        Value::Setting(setting) => {
-            let held = |named: &str| {
-                (values.setting)(named).or_else(|| choices::defaulted(unit.env, named))
-            };
-            choices::met(&setting.needs, &held).then(|| {
-                (values.setting)(&setting.setting).unwrap_or_else(|| setting.default.text())
-            })
-        }
+        Value::Setting(setting) => set(unit.env, setting, values.setting),
         Value::Url(url) => (values.address)(unit.id, url),
         Value::Secret(_) => None,
     }
+}
+
+/// What the reference `setting` is written as in a service whose environment is `env`,
+/// `given` answering the value each setting is given: its default where it is given none,
+/// and nothing where its needs are unmet.
+pub(crate) fn set(
+    env: &BTreeMap<String, Value>,
+    setting: &Setting,
+    given: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let held = |named: &str| given(named).or_else(|| choices::defaulted(env, named));
+    choices::met(&setting.needs, &held)
+        .then(|| given(&setting.setting).unwrap_or_else(|| setting.default.text()))
 }
 
 /// A value Compose reads back as exactly itself.

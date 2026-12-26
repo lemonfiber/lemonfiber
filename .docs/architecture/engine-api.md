@@ -41,7 +41,9 @@ does not hold is a `404` at creation, reported rather than pulled.
 `lemonfiber plugin record` serves each service whose requests it records in a container
 of its own, made the same way as a proof's: from the pinned digest, with the service's
 capabilities, user, read-only root and memory limit, and the entry's constants, `TZ`,
-`PUID` and `PGID` as its environment. It differs in four ways. Every container of one
+`PUID` and `PGID` in its environment. It differs in five ways. Its environment also holds
+each setting it reads as an install writes it where the operator recorded nothing: the
+`recorded_with` it declares, or its default, and nothing where its `needs` are unmet. Every container of one
 service's recording joins a bridge network made for that run alone, named
 `lemonfiber-record-<seconds>-<process>-<count>`, made empty first and read back with
 `GET /networks/{name}` for its subnet and gateway. Each container runs inside the network
