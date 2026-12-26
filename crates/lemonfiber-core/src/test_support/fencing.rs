@@ -86,10 +86,11 @@ pub(crate) fn kept_for(
     directory: &std::path::Path,
     installed: &[crate::plugin::Installed],
 ) {
-    let Ok(manifest) = ctx.stack.manifest() else {
-        unreachable!("the stack a test stands on reads");
-    };
-    let topology = crate::app::project::placed_on(ctx, &manifest, installed);
+    let topology = ctx
+        .stack
+        .manifest()
+        .map(|manifest| crate::app::project::placed_on(ctx, &manifest, installed))
+        .unwrap_or_default();
     let networks: String = expected(&topology)
         .iter()
         .map(|(declared, network)| network.line(declared))

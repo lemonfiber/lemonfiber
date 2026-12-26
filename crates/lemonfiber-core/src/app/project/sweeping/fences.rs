@@ -39,15 +39,13 @@ pub(super) async fn of(
 
 /// The engine's id for each image on this machine in the repository this build's fence is in.
 async fn images(ctx: &Ctx) -> BTreeSet<String> {
-    let Some(repository) = lemonfiber_bundled::FENCE.map(crate::fence::repository) else {
-        return BTreeSet::new();
-    };
+    let repository = lemonfiber_bundled::FENCE.map(crate::fence::repository);
     let held = ctx.seams.images.images().await.unwrap_or_default();
     let mut ids = BTreeSet::new();
     for tag in held
         .iter()
         .flat_map(|image| &image.tags)
-        .filter(|tag| crate::fence::repository(tag) == repository)
+        .filter(|tag| Some(crate::fence::repository(tag)) == repository)
     {
         if let Ok(Some(id)) = ctx.seams.images.identified(tag).await {
             ids.insert(id);

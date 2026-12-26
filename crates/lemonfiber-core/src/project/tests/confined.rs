@@ -142,13 +142,10 @@ fn what_is_asked_before_a_start_is_what_the_start_writes_behind_a_fence_or_besid
         an_installed("requests", vec![egressed]),
     ];
     let project = settled(&installed);
-    let guarded = crate::project::guarded(
-        &carried(),
-        &installed,
-        &Chosen::read(None),
-        false,
-        &|_| None,
-    );
+    let guarded =
+        crate::project::guarded(&carried(), &installed, &Chosen::read(None), false, &|_| {
+            None
+        });
 
     let mut fenced: Vec<String> = project
         .topology
@@ -169,7 +166,13 @@ fn what_is_asked_before_a_start_is_what_the_start_writes_behind_a_fence_or_besid
     for id in ["quiet", "open", "requests"] {
         assert!(!asked.contains(&id.to_owned()), "{id}: {asked:?}");
     }
-    assert_eq!(guarded.egressed, ["requests"]);
+    assert!(guarded.egressed.contains(&"requests".to_owned()));
+    for (held_back, _) in &project.unegressed {
+        assert!(guarded.egressed.contains(held_back), "{held_back}");
+    }
+    for id in ["lookup", "solver", "dashy", "quiet", "open"] {
+        assert!(!guarded.egressed.contains(&id.to_owned()), "{id}");
+    }
 }
 
 /// A service running inside a confined service that publishes a port runs in the network

@@ -182,10 +182,14 @@ async fn created(
     parts: &[crate::plugin::Installed],
     knowing: bool,
 ) -> std::collections::BTreeMap<String, std::collections::BTreeSet<Vec<String>>> {
+    let scratch =
+        lemonfiber_fixtures::scratch::Scratch::new(&format!("installing-fences-{knowing}"));
     let ctx = crate::test_support::a_context()
-        .stack_in(lemonfiber_fixtures::scratch::Scratch::new(&format!(
-            "installing-fences-{knowing}"
-        )))
+        .settings(crate::config::Settings {
+            stack_dir: Some(scratch.to_path_buf()),
+            ..crate::config::Settings::default()
+        })
+        .holding(scratch)
         .build();
     let Ok(manifest) = ctx.stack.manifest() else {
         unreachable!("the stack a test stands on reads");

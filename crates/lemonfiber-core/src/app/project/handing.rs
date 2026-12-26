@@ -9,12 +9,9 @@ use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
 
 /// The commands taking away the containers of `services`, a fence and what runs inside it,
-/// and starting them again from the project as written; none where there is no project
-/// directory.
+/// and starting them again from the project as written.
 pub(super) fn commands(ctx: &Ctx, services: &[String]) -> Vec<Vec<String>> {
-    let Some(stack) = super::directory(ctx) else {
-        return Vec::new();
-    };
+    let stack = super::directory(ctx).unwrap_or_default();
     let profiles: BTreeSet<String> = services
         .iter()
         .flat_map(|service| super::activating(ctx, service))
