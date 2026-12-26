@@ -48,7 +48,7 @@ pub(crate) struct Networking {
 /// Where the engine's networks cannot be listed, or one cannot be taken away or created.
 pub(crate) async fn ensured(ctx: &Ctx, topology: &Topology) -> Result<Networking, Box<Problem>> {
     let project = ctx.settings.project.as_str();
-    let topology = &super::coming::awaited(ctx, topology);
+    let topology = &super::awaited(ctx, topology);
     let mut networking = Networking::default();
     let sweep = if ctx.dry_run {
         super::Sweep::default()

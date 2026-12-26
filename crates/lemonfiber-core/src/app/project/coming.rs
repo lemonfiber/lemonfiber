@@ -2,6 +2,7 @@
 //! before the first of them, and handed to each fence from its first start, so no install
 //! after it creates a fence again.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_manifest::Manifest;
@@ -9,7 +10,7 @@ use lemonfiber_manifest::Manifest;
 use super::super::Ctx;
 use super::placed_on;
 use crate::plugin::Installed;
-use crate::topology::Topology;
+use crate::topology::{Block, Network, Topology};
 
 impl Ctx {
     /// The same context, installing `parts`.
@@ -37,9 +38,9 @@ pub(crate) fn coming(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) ->
 }
 
 /// `topology` with every network the project ends on once each part `ctx` installs is
-/// recorded: as it is where it installs none, or where the stack or the register cannot be
-/// read.
-pub(super) fn awaited(ctx: &Ctx, topology: &Topology) -> Topology {
+/// recorded, but one whose fixed subnet a network of `topology` holds until then: as it is
+/// where it installs none, or where the stack or the register cannot be read.
+pub(crate) fn awaited(ctx: &Ctx, topology: &Topology) -> Topology {
     let mut every = topology.clone();
     let ends = ctx
         .stack
@@ -47,8 +48,21 @@ pub(super) fn awaited(ctx: &Ctx, topology: &Topology) -> Topology {
         .ok()
         .zip(super::super::plugins::read(ctx).ok())
         .and_then(|(manifest, register)| coming(ctx, &manifest, register.installed()));
+    let held: BTreeSet<Block> = topology
+        .networks
+        .values()
+        .filter_map(|network| network.fixed)
+        .map(|fixed| fixed.whole)
+        .collect();
+    let free = |network: &Network| {
+        network
+            .fixed
+            .is_none_or(|fixed| !held.contains(&fixed.whole))
+    };
     for (name, network) in ends.into_iter().flat_map(|ends| ends.networks) {
-        every.networks.entry(name).or_insert(network);
+        if free(&network) {
+            every.networks.entry(name).or_insert(network);
+        }
     }
     every
 }

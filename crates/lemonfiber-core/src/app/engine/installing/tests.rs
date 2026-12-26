@@ -200,13 +200,30 @@ fn created(
         .chain(std::iter::once((parts.len(), &ctx)));
     let mut created: std::collections::BTreeMap<_, std::collections::BTreeSet<_>> =
         std::collections::BTreeMap::new();
+    let mut held = std::collections::BTreeMap::new();
     for (step, (installed, ctx)) in steps.enumerate() {
         let installed: Vec<_> = parts.iter().take(installed).cloned().collect();
-        let mut networks =
-            crate::fence::expected(&crate::app::project::placed_on(ctx, &manifest, &installed));
-        networks.extend(crate::fence::expected(&crate::app::project::placed_on(
-            ctx, &manifest, parts,
-        )));
+        let topology = crate::app::project::awaited(
+            ctx,
+            &crate::app::project::placed_on(ctx, &manifest, &installed),
+        )
+        .holding(&held);
+        held = topology
+            .networks
+            .iter()
+            .filter_map(|(name, network)| Some((name.clone(), network.subnet?)))
+            .collect();
+        let subnets: std::collections::BTreeSet<_> = topology
+            .networks
+            .values()
+            .map(|network| network.subnet)
+            .collect();
+        assert_eq!(
+            subnets.len(),
+            topology.networks.len(),
+            "step {step}: two networks made at once share a subnet"
+        );
+        let networks = crate::fence::expected(&topology);
         let lines: String = networks
             .iter()
             .map(|(name, network)| network.line(name))

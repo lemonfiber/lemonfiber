@@ -56,7 +56,7 @@ impl<'a> Fencing<'a> {
             let networks = fenced
                 .fence
                 .as_deref()
-                .and_then(|fence| answered(fence, &ends, reading));
+                .and_then(|fence| answered(fence, topology, reading));
             let why = if fenced.fence.is_none() {
                 Some(Unfenced::Taken)
             } else if reading.fence.is_none() {
@@ -185,23 +185,29 @@ impl Fence {
     }
 }
 
-/// Each network the fence `fence` joins as any of `ends` places it, as `reading` answers
-/// it, or nothing where the engine answered any of them unreadably or not at all.
+/// Each network the fence `fence` joins as `topology` places it, as `reading` answers it,
+/// and each it ends on once every part being installed is, where the engine holds it already;
+/// nothing where the engine answered any it joins now unreadably or not at all.
 fn answered<'r>(
     fence: &str,
-    ends: &[&Topology],
+    topology: &Topology,
     reading: &Reading<'r>,
 ) -> Option<Vec<&'r crate::fence::Answered>> {
-    let joined: BTreeSet<&String> = ends
-        .iter()
-        .filter_map(|topology| topology.placed.get(fence).and_then(Placed::on))
-        .flat_map(BTreeMap::keys)
-        .collect();
-    joined
-        .into_iter()
-        .map(|network| reading.networks.get(network))
-        .collect::<Option<Vec<_>>>()
-        .filter(|networks| !networks.is_empty())
+    let joined = topology.placed.get(fence).and_then(Placed::on)?;
+    let mut networks: BTreeMap<&String, &'r crate::fence::Answered> = joined
+        .keys()
+        .map(|network| Some((network, reading.networks.get(network)?)))
+        .collect::<Option<_>>()?;
+    networks.extend(
+        reading
+            .coming
+            .and_then(|ends| ends.placed.get(fence))
+            .and_then(Placed::on)
+            .into_iter()
+            .flat_map(BTreeMap::keys)
+            .filter_map(|network| Some((network, reading.networks.get(network)?))),
+    );
+    Some(networks.into_values().collect::<Vec<_>>()).filter(|networks| !networks.is_empty())
 }
 
 /// The name of each service the fence `fence` shares a network with as any of `ends` places
