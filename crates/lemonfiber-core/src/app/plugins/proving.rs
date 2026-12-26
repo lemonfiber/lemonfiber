@@ -37,7 +37,6 @@ pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
 use readying::{pulled, readied};
 
-use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -343,14 +342,10 @@ async fn held_to(
     (installed, placed): (&Installed, &crate::plugin::Placed),
     about: &lemonfiber_contract::adapter::About,
 ) -> Verdict {
-    let mut faults = Vec::new();
-    let declared: BTreeSet<&str> = placed.speaks.iter().map(String::as_str).collect();
-    let said: BTreeSet<&str> = about.speaks.iter().map(String::as_str).collect();
-    if said != declared {
-        faults.push(format!(
-            "it says it speaks {said:?}, and its manifest says {declared:?}"
-        ));
-    }
+    let mut faults: Vec<String> =
+        lemonfiber_plugin::conformance::departs(&placed.speaks, &about.speaks)
+            .into_iter()
+            .collect();
     let upstream = installed.upstream_of(placed);
     if let Some(upstream) = upstream.filter(|upstream| {
         placed.fronts.is_some()

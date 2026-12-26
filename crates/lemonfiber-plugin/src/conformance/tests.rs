@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::unpassed;
+use super::{unpassed, unsaid, NOTHING_SPOKEN};
 use crate::Manifest;
 
 /// Where the bundle keeps each plugin's copy, recordings and all.
@@ -33,6 +33,36 @@ fn source(tag: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&at);
     copied(&Path::new(COPIES).join(SPEAKER), &at);
     at
+}
+
+/// A copy of [`SPEAKER`]'s source whose adapter's manifest says it speaks `speaks`.
+fn speaking(tag: &str, speaks: &str) -> PathBuf {
+    let at = source(tag);
+    let manifest = at.join(lemonfiber_bundle::MANIFEST);
+    let text = std::fs::read_to_string(&manifest).unwrap_or_default();
+    assert_eq!(
+        text.lines()
+            .filter(|line| line.starts_with("speaks "))
+            .count(),
+        1
+    );
+    let respoken: Vec<String> = text
+        .lines()
+        .map(|line| {
+            if line.starts_with("speaks ") {
+                format!("speaks = {speaks}")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    let _ = std::fs::write(&manifest, respoken.join("\n") + "\n");
+    at
+}
+
+/// What [`SPEAKER`]'s adapter says it speaks, as its manifest names it.
+fn said(speaks: &[&str]) -> Vec<String> {
+    speaks.iter().map(ToString::to_string).collect()
 }
 
 #[test]
@@ -116,4 +146,112 @@ fn each_service_speaking_a_contract_is_held_to_the_pin_and_files_of_what_it_fron
                 .unwrap_or_default()
         );
     }
+}
+
+#[test]
+fn a_contract_spoken_of_which_no_recording_was_read_is_named_after_its_cases() {
+    let at = source("unread");
+    let _ = std::fs::remove_dir_all(at.join("conformance"));
+
+    let unpassed = unpassed(&at);
+
+    assert!(unpassed.len() > 1, "{unpassed:?}");
+    assert_eq!(
+        unpassed.last().map(String::as_str),
+        Some(
+            "archive.extract@1 — spoken by unpackerr-adapter, and no recording of it was read \
+             and passed"
+        )
+    );
+    assert!(
+        unpassed
+            .iter()
+            .rev()
+            .skip(1)
+            .all(|case| case.ends_with(" — no recording answers it")),
+        "{unpassed:?}"
+    );
+}
+
+#[test]
+fn a_name_spoken_that_no_published_contract_is_named_is_named() {
+    let at = speaking(
+        "unpublished",
+        r#"["archive.extract@1", "nothing.such@1", "archive.extract"]"#,
+    );
+
+    assert_eq!(
+        unpassed(&at),
+        [
+            "nothing.such@1 — spoken by unpackerr-adapter, and no published contract is named so",
+            "archive.extract — spoken by unpackerr-adapter, and no published contract is named so",
+        ]
+    );
+}
+
+#[test]
+fn a_manifest_in_which_no_service_speaks_a_contract_says_nothing_was_judged() {
+    let at = speaking("silent", "[]");
+    let _ = std::fs::remove_dir_all(at.join("conformance"));
+
+    assert_eq!(unpassed(&at), [NOTHING_SPOKEN]);
+}
+
+#[test]
+fn an_adapter_saying_it_speaks_what_its_service_declares_departs_in_nothing() {
+    assert_eq!(
+        unsaid(
+            &source("said"),
+            "unpackerr-adapter",
+            &said(&["archive.extract@1"])
+        ),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_adapter_saying_it_speaks_otherwise_than_its_service_declares_is_named_with_both() {
+    for speaks in [
+        &["archive.extract@1.1"][..],
+        &[][..],
+        &["archive.extract@1", "nothing.such@1"][..],
+    ] {
+        let unsaid = unsaid(&source("unsaid"), "unpackerr-adapter", &said(speaks));
+        let quoted: Vec<String> = speaks.iter().map(|one| format!("{one:?}")).collect();
+        assert_eq!(
+            unsaid,
+            [format!(
+                "it says it speaks {{{}}}, and its manifest says {{\"archive.extract@1\"}}",
+                quoted.join(", ")
+            )],
+            "{speaks:?}"
+        );
+    }
+}
+
+#[test]
+fn a_service_the_manifest_does_not_declare_or_that_speaks_nothing_is_named() {
+    let at = source("unsaid-service");
+
+    assert_eq!(
+        unsaid(&at, "nothing", &said(&["archive.extract@1"])),
+        ["plugin.toml declares no service nothing"]
+    );
+    assert_eq!(
+        unsaid(&at, "unpackerr", &said(&[])),
+        ["service unpackerr speaks no contract"]
+    );
+}
+
+#[test]
+fn an_adapter_whose_manifest_cannot_be_read_is_named_with_why() {
+    let at = source("unsaid-absent");
+    let _ = std::fs::remove_file(at.join(lemonfiber_bundle::MANIFEST));
+
+    let unsaid = unsaid(&at, "unpackerr-adapter", &said(&["archive.extract@1"]));
+
+    assert!(
+        matches!(&unsaid[..], [why] if why.contains("plugin.toml could not be read: ")),
+        "{unsaid:?}"
+    );
 }
