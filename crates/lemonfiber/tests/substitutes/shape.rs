@@ -55,9 +55,8 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
         assert_ne!(one.plugin, one.stands_in_for, "{one:?}");
         if pinned_in(&bundle, "offered", &one.stands_in_for).is_some() {
             assert!(
-                lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE
-                    .contains(&one.capability.as_str()),
-                "{one:?}: only what the core alone asks is stood in for where the bundle offers it"
+                lemonfiber_core::filling::ASKED_BY_THE_CORE.contains(&one.capability.as_str()),
+                "{one:?}: only what the core asks is stood in for where the bundle offers it"
             );
             assert!(one.with.is_none(), "{one:?}");
         } else {

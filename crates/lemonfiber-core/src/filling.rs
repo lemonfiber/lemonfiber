@@ -17,14 +17,15 @@
 //! false, and one whose probes could not be run is unproven — and unproven is not
 //! satisfied, or the word would mean nothing.
 
-/// The capabilities the core asks over their contracts and nothing the bundle carries
-/// asks: each is filled for the core's own use. It holds the curators to their quality
+/// The capabilities the core asks over their contracts: each is filled for the core's own
+/// use. Nothing else the bundle carries asks one, save one the core asks of each filler,
+/// [`ASKED_OF_EACH_BY_THE_CORE`], which a service may ask in the filler's own API too. It holds the curators to their quality
 /// preset, points the subtitle finder at them, unpacks what a download client finished,
 /// guards the household's streams, opens the request service, hands an invitation's
 /// refusal to the service that declines it, carries a member's ask for music or books to
 /// the curator that files it, holds the outside watcher to the monitors the stack owes it,
 /// and hands every indexer source to the indexer search.
-pub const ASKED_BY_THE_CORE_ALONE: [&str; 10] = [
+pub const ASKED_BY_THE_CORE: [&str; 10] = [
     lemonfiber_contract::capabilities::quality::sync::CAPABILITY,
     lemonfiber_contract::capabilities::subtitles::fetch::CAPABILITY,
     lemonfiber_contract::capabilities::archive::extract::CAPABILITY,

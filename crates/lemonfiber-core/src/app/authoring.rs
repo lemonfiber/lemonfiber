@@ -66,7 +66,7 @@ pub enum Asked {
 /// named could not be read.
 pub(crate) async fn answered(ctx: &Ctx, asked: Asked) -> Result<Outcome, Box<Problem>> {
     match asked {
-        Asked::Claims { path } => crate::plugin::claimed(&path)
+        Asked::Claims { path } => crate::plugin::claimed(&path, ctx.seams.confined.as_ref())
             .map(Outcome::PluginClaims)
             .map_err(|why| unreadable(&why)),
         Asked::Conform { path } => crate::plugin::conformed(&path)

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{claimed, Shown, Unreadable, Verdict, BUNDLED_CHECKS};
+use super::{Claimed, Shown, Unreadable, Verdict, BUNDLED_CHECKS};
 
 /// A plugin's source, as one lands on a reviewer's disk.
 const MANIFEST: &str = r#"
@@ -42,6 +42,10 @@ request = { method = "GET", path = "/api/series" }
 expect  = { status = 200, json_has_keys = ["content"] }
 fixture = "fixtures/catalogue.json"
 "#;
+
+fn claimed(at: &Path) -> Result<Claimed, Unreadable> {
+    super::claimed(at, &lemonfiber_adapters::Disk)
+}
 
 /// The image the manifest above pins, as a recording names it.
 const PINNED: &str = "example.invalid/kavita@sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
@@ -115,6 +119,44 @@ fn a_claim_whose_recordings_answer_it_is_demonstrated() {
         Some((Shown::Demonstrated, vec![Verdict::Passed, Verdict::Passed]))
     );
     assert!(claimed(&at).is_ok_and(|read| read.installable));
+}
+
+/// A stand-in is read by a recording alone, so the author's check is what holds the file
+/// to being there.
+#[test]
+fn a_stand_in_that_is_not_there_is_refused_naming_it() {
+    let manifest = MANIFEST.replace(
+        "criticality = \"enhancing\"\n",
+        "criticality = \"enhancing\"\nstand_ins   = { \"mirror.kavita.org\" = \"mirror.json\" }\n",
+    );
+    let recordings = [
+        ("fixtures/guarded.json", guarded()),
+        ("fixtures/catalogue.json", catalogue()),
+    ];
+    let stand_in = (
+        "mirror.json",
+        r#"{ "port": 80, "tls": false, "headers": {}, "answers": [] }"#.to_owned(),
+    );
+    let absent = source("stand-in-absent", &manifest, &recordings);
+    let there = source(
+        "stand-in-there",
+        &manifest,
+        &[recordings.as_slice(), &[stand_in]].concat(),
+    );
+
+    let read = claimed(&absent).ok();
+    assert_eq!(read.as_ref().map(|one| one.installable), Some(false));
+    let said: Vec<String> = read
+        .iter()
+        .flat_map(|one| &one.refusals)
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        said.iter()
+            .any(|one| one.contains("mirror.json, which is not there")),
+        "{said:?}"
+    );
+    assert!(claimed(&there).is_ok_and(|one| one.installable));
 }
 
 /// The whole contract is what the probes ask together, so one refused probe refutes

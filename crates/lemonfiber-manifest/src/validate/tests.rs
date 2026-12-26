@@ -632,11 +632,21 @@ fn a_service_id_that_is_not_a_label_is_caught_and_one_that_is_is_not() {
 
 #[test]
 fn a_stack_service_is_held_to_the_container_model() {
-    let text = edited(
-        AN_ID,
-        "id = \"prowlarr\"\nconfig_path = \"/data/config\"\nenv = { TZ = \"UTC\" }",
-    );
-    let said = messages(&text);
+    let mut stack: toml::Table = toml::from_str(SHIPPED).unwrap_or_default();
+    let service = stack
+        .get_mut("service")
+        .and_then(toml::Value::as_array_mut)
+        .and_then(|services| services.first_mut())
+        .and_then(toml::Value::as_table_mut);
+    assert!(service.is_some(), "the shipped stack runs a service");
+    if let Some(service) = service {
+        service.insert("config_path".to_owned(), "/data/config".into());
+        service.insert(
+            "env".to_owned(),
+            toml::Table::from_iter([("TZ".to_owned(), "UTC".into())]).into(),
+        );
+    }
+    let said = messages(&stack.to_string());
     assert!(
         said.iter().any(|m| m.contains("config_path: /data/config")),
         "{said:#?}"
