@@ -100,3 +100,31 @@ async fn the_check_is_skipped_where_no_service_declares_egress() {
         Some(Verdict::Skipped { .. })
     ));
 }
+
+#[tokio::test]
+async fn a_service_opened_to_no_host_is_said_to_reach_nothing_with_no_egress() {
+    let tracker = Egress {
+        hosts: Vec::new(),
+        opens: vec![Opens {
+            name: "Screenshot hosting".to_owned(),
+            hosts: vec![host("api.pixhost.to")],
+            settings: vec!["trackarr:screenshots".to_owned()],
+            plex_link: None,
+        }],
+        read_at: None,
+    };
+    let declared = Declared::of("trackarr", &tracker, &|_| None);
+    let findings = EgressCheck::new(vec![declared]).run().await;
+
+    assert_eq!(findings.len(), 1);
+    let said = findings
+        .first()
+        .map(|one| note(&one.verdict))
+        .unwrap_or_default();
+    assert!(
+        said.starts_with("trackarr reaches nothing outside the machine, and runs with no egress"),
+        "{said}"
+    );
+    assert!(!said.contains("through its egress"), "{said}");
+    assert!(said.contains("Screenshot hosting is closed"), "{said}");
+}

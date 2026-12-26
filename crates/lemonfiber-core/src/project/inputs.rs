@@ -52,6 +52,9 @@ pub(super) struct Egressed {
     pub(super) egress: Egress,
     /// Its egress's id, or none where another service already holds it.
     pub(super) written: Option<String>,
+    /// Whether, as the operator's settings stand, it carries its service to any host;
+    /// no egress is written beside a service it carries to none.
+    pub(super) carrying: bool,
 }
 
 /// One service a fence is written beside.
@@ -96,8 +99,9 @@ pub(super) struct Inputs {
     /// holds it to, and the fence it runs inside, or none where another service already
     /// holds that fence's id.
     pub(super) fenced: Vec<Fenced>,
-    /// Each service declaring egress, and the egress written beside it, or none where
-    /// another service already holds that egress's id.
+    /// Each service declaring egress, the id of its egress or none where another service
+    /// already holds that id, and whether it carries the service to any host; no egress is
+    /// written beside one that carries it to none.
     pub(super) egressed: Vec<Egressed>,
 }
 
@@ -139,6 +143,7 @@ pub(super) fn read(
     installed: &[Installed],
     chosen: &Chosen,
     pass: bool,
+    setting: &dyn Fn(&str) -> Option<String>,
 ) -> Inputs {
     let fill = |capability: &str| filler(manifest, installed, chosen, capability);
     let settled = settle(manifest, installed, chosen);
@@ -186,7 +191,7 @@ pub(super) fn read(
         )
         .collect();
     let fenced = holding::fences(&mut members);
-    let egressed = holding::egresses(&mut members);
+    let egressed = holding::egresses(&mut members, setting);
     let hosting: Vec<String> = members
         .iter()
         .filter(|standing| standing.publishes)

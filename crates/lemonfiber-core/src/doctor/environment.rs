@@ -238,11 +238,7 @@ const FORMAT: &str = "{{.Server.Version}}|{{.Client.APIVersion}}|{{.Server.APIVe
 /// along because they are the same connection — and the daemon they describe has to
 /// be the one the stack is run against, which is why the endpoint is named here.
 fn docker_version(target: &Target) -> Vec<String> {
-    let mut argv = vec!["docker".to_owned()];
-    if let Some(endpoint) = target.endpoint() {
-        argv.push("--host".to_owned());
-        argv.push(endpoint.to_owned());
-    }
+    let mut argv = target.command();
     argv.push("version".to_owned());
     argv.push("--format".to_owned());
     argv.push(FORMAT.to_owned());

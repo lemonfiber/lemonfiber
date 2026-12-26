@@ -46,9 +46,14 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     fenced
 }
 
-/// An egress member for each of `members` declaring egress whose egress's id no other
-/// member holds, and each declaring one with its egress, or none where that id is held.
-pub(super) fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
+/// An egress member for each of `members` declaring egress that carries it to a host as
+/// `setting` answers which of its `opens` are open and whose egress's id no other member
+/// holds, and each declaring one with its egress, or none where it carries it to no host or
+/// that id is held.
+pub(super) fn egresses(
+    members: &mut Vec<Standing>,
+    setting: &dyn Fn(&str) -> Option<String>,
+) -> Vec<Egressed> {
     let ids: std::collections::BTreeSet<String> =
         members.iter().map(|standing| standing.id.clone()).collect();
     let mut egressed = Vec::new();
@@ -59,7 +64,8 @@ pub(super) fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
         };
         let id = crate::egress::of(&standing.id);
         let taken = ids.contains(&id);
-        if !taken {
+        let carrying = !crate::egress::carried(egress, setting).is_empty();
+        if carrying && !taken {
             written.push(Standing {
                 id: id.clone(),
                 confined: true,
@@ -77,6 +83,7 @@ pub(super) fn egresses(members: &mut Vec<Standing>) -> Vec<Egressed> {
             service: standing.id.clone(),
             egress: egress.clone(),
             written: (!taken).then_some(id),
+            carrying,
         });
     }
     members.extend(written);

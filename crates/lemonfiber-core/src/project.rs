@@ -108,7 +108,13 @@ pub fn generated(
     chosen: &Chosen,
     reading: &Reading<'_>,
 ) -> Project {
-    let inputs = inputs::read(manifest, installed, chosen, reading.pass.is_some());
+    let inputs = inputs::read(
+        manifest,
+        installed,
+        chosen,
+        reading.pass.is_some(),
+        reading.setting,
+    );
     let topology = inputs.topology();
     let owing = held::owing(installed, &topology);
     let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
@@ -149,21 +155,7 @@ pub fn generated(
     units.extend(egresses);
     egressing.carry(&mut units);
     started_together(&mut units);
-    let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in &units {
-        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
-            hosted
-                .entry(literal(host))
-                .or_default()
-                .extend(ports(unit, &values));
-        }
-    }
-    let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for unit in &units {
-        if let Placed::Inside(host) = placed(unit.id) {
-            inside.entry(host).or_default().push(unit.id.to_owned());
-        }
-    }
+    let (mut hosted, inside) = housed(&units, &topology, &placed, &values);
     let fronting = fronting::Fronting::of(
         (manifest, installed, chosen),
         reading.setting,
@@ -202,6 +194,30 @@ pub fn generated(
         owing: owing.into_iter().map(|one| one.service).collect(),
         waiting,
     }
+}
+
+/// The ports each service that others run inside the network of publishes for them, by
+/// that service's literal id, and the services running inside each, by its id.
+fn housed(
+    units: &[Unit<'_>],
+    topology: &Topology,
+    placed: &dyn Fn(&str) -> Placed,
+    values: &Values<'_>,
+) -> (BTreeMap<String, Vec<String>>, BTreeMap<String, Vec<String>>) {
+    let mut hosted: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut inside: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for unit in units {
+        if let Some(Placed::Inside(host)) = topology.placed.get(unit.id) {
+            hosted
+                .entry(literal(host))
+                .or_default()
+                .extend(ports(unit, values));
+        }
+        if let Placed::Inside(host) = placed(unit.id) {
+            inside.entry(host).or_default().push(unit.id.to_owned());
+        }
+    }
+    (hosted, inside)
 }
 
 /// Every service the project writes before the fence or egress written beside any: the
@@ -271,15 +287,17 @@ impl Installed {
 }
 
 /// The networks `manifest`'s services and `installed`'s are placed on, wired as `chosen`
-/// settles them, with the pass service beside the guard where `pass` is pinned.
+/// settles them, with the pass service beside the guard where `pass` is pinned and an
+/// egress beside each service declaring one that carries it to a host as `setting` answers.
 #[must_use]
 pub fn topology(
     manifest: &Manifest,
     installed: &[Installed],
     chosen: &Chosen,
     pass: bool,
+    setting: &dyn Fn(&str) -> Option<String>,
 ) -> Topology {
-    inputs::read(manifest, installed, chosen, pass).topology()
+    inputs::read(manifest, installed, chosen, pass, setting).topology()
 }
 
 /// The profiles of the services that `services` run inside, which have to be active for

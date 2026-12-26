@@ -131,6 +131,16 @@ impl Target {
         !matches!(self.reach, Reach::Local | Reach::Socket(_) | Reach::Pipe(_))
     }
 
+    /// The Docker command line's first words, naming the endpoint where one was chosen.
+    #[must_use]
+    pub fn command(&self) -> Vec<String> {
+        let mut argv = vec!["docker".to_owned()];
+        if let Some(endpoint) = self.endpoint() {
+            argv.extend(["--host".to_owned(), endpoint.to_owned()]);
+        }
+        argv
+    }
+
     /// The endpoint, as both the client library and the Docker command line take it.
     ///
     /// `None` where nothing was chosen, which is the one case that must stay silent:

@@ -101,12 +101,7 @@ pub(crate) fn holdable(
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[Installed],
 ) -> Vec<String> {
-    let topology = crate::project::topology(
-        manifest,
-        installed,
-        &crate::app::targets::chosen_fillers(ctx),
-        crate::app::project::pinned(ctx).is_some(),
-    );
+    let topology = crate::app::project::placed_on(ctx, manifest, installed);
     super::held_back(manifest, installed, &|_| None, &|_| false, &topology)
         .into_iter()
         .map(|held| held.service)
@@ -149,19 +144,21 @@ fn held_back_once(
     entered: Option<&str>,
 ) -> Vec<crate::model::Waiting> {
     let stores = super::Stores::of(ctx);
+    let setting = |name: &str| match changing.get(name) {
+        Some(value) => value.map(str::to_owned),
+        None => stores.settings.value(name).map(str::to_owned),
+    };
     let topology = crate::project::topology(
         manifest,
         installed,
         &crate::app::targets::chosen_fillers(ctx),
         crate::app::project::pinned(ctx).is_some(),
+        &setting,
     );
     super::held_back(
         manifest,
         installed,
-        &|name| match changing.get(name) {
-            Some(value) => value.map(str::to_owned),
-            None => stores.settings.value(name).map(str::to_owned),
-        },
+        &setting,
         &|name| entered == Some(name) || stores.secrets.value(name).is_some(),
         &topology,
     )

@@ -7,8 +7,8 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
 use super::{
-    current, hosting, materialised_with, mounting, moved, networks_ensured, pinned, retired,
-    rooted, secrets_written, Networking, Pass,
+    current, hosting, materialised_with, mounting, moved, networks_ensured, retired, rooted,
+    secrets_written, Networking, Pass,
 };
 use crate::error::{Diagnose, Problem};
 use crate::model::StackEdit;
@@ -47,12 +47,7 @@ pub(crate) async fn prepared(
     let register = super::super::plugins::read(ctx)?;
     let installed = register.installed();
     let networking = if starting {
-        let topology = crate::project::topology(
-            manifest,
-            installed,
-            &super::super::targets::chosen_fillers(ctx),
-            pinned(ctx).is_some(),
-        );
+        let topology = super::placed_on(ctx, manifest, installed);
         networks_ensured(ctx, &topology).await?
     } else {
         Networking::default()

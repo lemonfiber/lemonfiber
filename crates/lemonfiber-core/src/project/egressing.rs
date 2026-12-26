@@ -1,5 +1,7 @@
-//! The egress written beside each service declaring `egress`, and each such service held
-//! back where none can be: its own profile, which no start activates, and no network at all.
+//! The egress written beside each service declaring `egress` that carries it to a host, and
+//! each such service held back where none can be: its own profile, which no start
+//! activates, and no network at all. A service whose egress would carry it to no host has
+//! none written and no proxy, and no route off the host still.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +20,8 @@ pub(super) struct Egressing<'a> {
     unegressed: BTreeMap<String, Unegressed>,
     /// Each egress written.
     egresses: Vec<Written>,
+    /// Each service declaring egress that carries it to no host, which has none written.
+    bare: Vec<String>,
     /// The image an egress runs, where one is pinned.
     image: Option<&'a str>,
 }
@@ -41,7 +45,11 @@ impl Project {
     pub fn egresses_of(&self, services: &[String]) -> Vec<String> {
         services
             .iter()
-            .filter(|service| self.routes_out.contains_key(*service))
+            .filter(|service| {
+                self.routes_out
+                    .get(*service)
+                    .is_some_and(|route| route.proxy.is_some())
+            })
             .map(|service| crate::egress::of(service))
             .collect()
     }
@@ -53,6 +61,7 @@ impl<'a> Egressing<'a> {
     pub(super) fn of(inputs: &Inputs, reading: &Reading<'a>) -> Self {
         let mut unegressed = BTreeMap::new();
         let mut egresses = Vec::new();
+        let mut bare = Vec::new();
         for egressed in &inputs.egressed {
             match (&egressed.written, reading.egress) {
                 (None, _) => {
@@ -63,6 +72,9 @@ impl<'a> Egressing<'a> {
                 }
                 (Some(_), Some(_)) if reading.host.is_empty() => {
                     unegressed.insert(egressed.service.clone(), Unegressed::Unaddressed);
+                }
+                (Some(_), Some(_)) if !egressed.carrying => {
+                    bare.push(egressed.service.clone());
                 }
                 (Some(id), Some(_)) => {
                     let carried = crate::egress::carried(&egressed.egress, reading.setting);
@@ -88,6 +100,7 @@ impl<'a> Egressing<'a> {
         Self {
             unegressed,
             egresses,
+            bare,
             image: reading.egress,
         }
     }
@@ -142,37 +155,42 @@ impl<'a> Egressing<'a> {
         self.unegressed.contains_key(id).then_some(Placed::Nowhere)
     }
 
-    /// The way out of the machine each service an egress is written for is handed: through
-    /// its egress to the hosts it carries it to, and directly to every service it reaches by
-    /// name in `topology` that `placed` writes somewhere and every name `resolved` answers
-    /// for it.
+    /// The way out of the machine each service declaring egress is handed: through the
+    /// egress written for it to the hosts it carries it to, or through no proxy to no host
+    /// where none is written for carrying it to none, and directly to every service it
+    /// reaches by name in `topology` that `placed` writes somewhere and every name `resolved`
+    /// answers for it.
     pub(super) fn routes(
         &self,
         topology: &Topology,
         placed: &dyn Fn(&str) -> Placed,
         resolved: &dyn Fn(&str) -> &'static [&'static str],
     ) -> BTreeMap<String, RouteOut> {
-        self.egresses
-            .iter()
-            .map(|written| {
-                let direct = topology
-                    .beside(&written.service)
-                    .into_iter()
-                    .filter(|other| !matches!(placed(other), Placed::Nowhere))
-                    .chain(
-                        resolved(&written.service)
-                            .iter()
-                            .map(|name| (*name).to_owned()),
-                    )
-                    .collect();
-                let route = RouteOut {
-                    proxy: Some(crate::egress::proxy(&written.id)),
-                    carried: written.carried.clone(),
-                    direct,
-                };
-                (written.service.clone(), route)
-            })
-            .collect()
+        let direct = |service: &str| {
+            topology
+                .beside(service)
+                .into_iter()
+                .filter(|other| !matches!(placed(other), Placed::Nowhere))
+                .chain(resolved(service).iter().map(|name| (*name).to_owned()))
+                .collect()
+        };
+        let written = self.egresses.iter().map(|written| {
+            let route = RouteOut {
+                proxy: Some(crate::egress::proxy(&written.id)),
+                carried: written.carried.clone(),
+                direct: direct(&written.service),
+            };
+            (written.service.clone(), route)
+        });
+        let bare = self.bare.iter().map(|service| {
+            let route = RouteOut {
+                proxy: None,
+                carried: BTreeSet::new(),
+                direct: direct(service),
+            };
+            (service.clone(), route)
+        });
+        written.chain(bare).collect()
     }
 
     /// Each service declaring egress held back, and why.
