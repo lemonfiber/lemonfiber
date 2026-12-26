@@ -478,7 +478,7 @@
         "service_name": "Trackarr",
         "title": "What each service reaches outside the machine",
         "verdict": {
-          "note": "trackarr reaches  through its egress, and nothing else outside the machine. Screenshot hosting on pixhost.to is closed; it opens while trackarr:screenshots is on",
+          "note": "trackarr reaches nothing outside the machine, and runs with no egress while nothing is open to it. Screenshot hosting on pixhost.to is closed; it opens while trackarr:screenshots is on",
           "outcome": "pass"
         }
       },
