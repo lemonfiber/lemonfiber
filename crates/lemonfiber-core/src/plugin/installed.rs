@@ -270,14 +270,6 @@ impl Placed {
     pub fn upstream_settings(&self, plugin: &str) -> Vec<String> {
         self.upstream_held(plugin).into_values().collect()
     }
-
-    /// The icon its dashboard entry shows: the one its wiring named, or its id's.
-    #[must_use]
-    pub fn icon(&self) -> String {
-        self.icon
-            .clone()
-            .unwrap_or_else(|| format!("{}.png", self.service))
-    }
 }
 
 /// One plugin's install, as it was decided.

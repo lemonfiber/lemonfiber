@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::container::{choices, earlier, within};
+use crate::container::{choices, earlier, no_icon, within};
 use crate::{Date, Manifest, Protocol, Service};
 
 mod proxied;
@@ -107,11 +107,27 @@ pub fn validate(manifest: &Manifest, today: Date) -> Vec<Violation> {
     let profiles = check_profiles(manifest, &mut found);
     check_forms(manifest, &profiles, &mut found);
     check_services(manifest, &profiles, today, &mut found);
+    check_icons(manifest, &mut found);
     check_ports(manifest, &mut found);
     proxied::check(manifest, &mut found);
     removed::checked(manifest, &mut found);
     wiring::check(manifest, &mut found);
     found
+}
+
+/// Each service's dashboard icon, where it names one, is one from the dashboard's own set.
+fn check_icons(manifest: &Manifest, found: &mut Vec<Violation>) {
+    found.extend(manifest.services.iter().filter_map(|service| {
+        service
+            .dashboard
+            .icon
+            .as_deref()
+            .and_then(no_icon)
+            .map(|message| Violation {
+                location: format!("service {}.dashboard.icon", service.id),
+                message,
+            })
+    }));
 }
 
 /// Profile ids must be unique, and each protocol claimed at most once.

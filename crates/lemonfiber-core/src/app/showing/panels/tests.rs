@@ -198,6 +198,37 @@ fn an_entry_names_a_picture_only_a_dashboard_given_pictures_was_given() {
 }
 
 #[test]
+fn no_entry_names_an_address_whatever_a_manifest_or_a_record_holds() {
+    let mut placed = crate::test_support::a_placed("ntfy", &[], Some(2586));
+    placed.name = "Push".to_owned();
+    for named in [
+        "https://example.com/a.png",
+        "//example.com/a.png",
+        "/a.png",
+        "{{X}}.png",
+        "",
+    ] {
+        let services = changed(carried(), "sonarr", |one| {
+            one.dashboard.icon = Some(named.to_owned());
+        });
+        placed.icon = Some(named.to_owned());
+        let installed = crate::test_support::an_installed("ntfy", vec![placed.clone()]);
+        let name = services
+            .iter()
+            .find(|one| one.id == "sonarr")
+            .map(|one| one.name.clone())
+            .unwrap_or_default();
+        let given: super::Held<'_> = &|name| ["sonarr.png", "ntfy.png"].contains(&name);
+        for held in [None, Some(given)] {
+            let shown = listed_with(&services, std::slice::from_ref(&installed), held);
+            let icon = |name: &str| entry(&shown, name).map(|one| one.icon.as_str());
+            assert_eq!(icon(&name), Some("sonarr.png"), "{named:?}");
+            assert_eq!(icon("Push"), Some("ntfy.png"), "{named:?}");
+        }
+    }
+}
+
+#[test]
 fn a_service_its_wiring_hides_has_no_entry() {
     let services = changed(carried(), "sonarr", |one| one.dashboard.hidden = true);
     let name = services

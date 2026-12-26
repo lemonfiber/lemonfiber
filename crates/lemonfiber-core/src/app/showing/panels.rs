@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::stream::guard;
+use lemonfiber_manifest::container::is_icon;
 use lemonfiber_manifest::{Bind, HealthKind, Service};
 use lemonfiber_ports::service::{Entry, Group, PageWidget, Panels};
 
@@ -29,9 +30,7 @@ struct Listing<'a> {
     group: Option<&'a str>,
     /// The line beside it.
     description: &'a str,
-    /// The icon it shows on a dashboard given no pictures.
-    icon: String,
-    /// The icon its wiring named.
+    /// The icon its wiring named, whatever it is.
     named: Option<&'a str>,
     /// Whether its wiring hid it.
     hidden: bool,
@@ -62,10 +61,6 @@ impl<'a> Listing<'a> {
                 .description
                 .as_deref()
                 .unwrap_or(&service.describes),
-            icon: dashboard
-                .icon
-                .clone()
-                .unwrap_or_else(|| format!("{}.png", service.id)),
             named: dashboard.icon.as_deref(),
             hidden: dashboard.hidden,
             port: service.port.filter(|_| service.egress.is_none()),
@@ -90,7 +85,6 @@ impl<'a> Listing<'a> {
             name: placed.called(),
             group: placed.reached.as_ref().and_then(Reached::group),
             description: &placed.description,
-            icon: placed.icon(),
             named: placed.icon.as_deref(),
             hidden: placed.hidden,
             port: placed.published(),
@@ -109,10 +103,19 @@ impl<'a> Listing<'a> {
     }
 
     /// The icon its entry names: the picture chosen among those `held` where the dashboard
-    /// was given pictures, and otherwise the one a dashboard finds for itself.
+    /// was given pictures, and otherwise the one its wiring named from the dashboard's own
+    /// set, or its id's.
+    ///
+    /// Never an address, whatever was named: a stack's manifest is read here without being
+    /// checked, so what is not an icon's name is dropped here rather than trusted to have
+    /// been refused.
     fn shown(&self, held: Option<Held<'_>>) -> String {
         held.map_or_else(
-            || self.icon.clone(),
+            || {
+                self.named
+                    .filter(|named| is_icon(named))
+                    .map_or_else(|| format!("{}.png", self.id), str::to_owned)
+            },
             |held| picture::chosen(self.id, self.named, held),
         )
     }

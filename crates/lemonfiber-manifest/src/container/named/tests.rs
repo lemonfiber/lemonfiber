@@ -1,4 +1,4 @@
-use super::{is_picture, wrong};
+use super::{is_icon, is_picture, no_icon, wrong};
 
 #[test]
 fn a_picture_is_a_png_by_a_plain_name() {
@@ -62,6 +62,44 @@ fn a_name_that_is_no_label_or_reads_as_a_number_is_refused_saying_why() {
             wrong(bad).is_some_and(|said| said.contains(why)),
             "{bad}: {:?}",
             wrong(bad)
+        );
+    }
+}
+
+#[test]
+fn an_icon_is_from_the_dashboards_own_set_and_anything_else_is_refused_saying_what_is() {
+    for good in [
+        "sonarr.png",
+        "sonarr.svg",
+        "sonarr.webp",
+        "mdi-magnet",
+        "si-plex",
+    ] {
+        assert!(is_icon(good), "{good}");
+        assert_eq!(no_icon(good), None, "{good}");
+    }
+    for bad in [
+        "",
+        "sonarr",
+        ".png",
+        "mdi-",
+        "Sonarr.png",
+        "https://example.com/sonarr.png",
+        "//example.com/sonarr.png",
+        "/icons/sonarr.png",
+        "{{HOMEPAGE_VAR_ICON}}",
+        "{{ x }}.png",
+        "hl-sonarr",
+        "favicon",
+    ] {
+        assert!(!is_icon(bad), "{bad:?}");
+        assert!(
+            no_icon(bad).is_some_and(|said| {
+                said.contains(&format!("{bad:?}"))
+                    && said.contains(".png, .svg or .webp")
+                    && said.contains("never an address")
+            }),
+            "{bad:?}"
         );
     }
 }
