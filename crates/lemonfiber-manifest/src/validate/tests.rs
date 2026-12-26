@@ -64,6 +64,28 @@ fn the_day_these_tests_use_is_after_everything_the_stack_records() {
 }
 
 #[test]
+fn a_dashboard_icon_that_is_no_pictures_name_is_refused_naming_the_service() {
+    let named = |icon: &str| {
+        let Ok(mut manifest) = Manifest::from_toml(SHIPPED) else {
+            unreachable!("the shipped stack reads");
+        };
+        let service = manifest.services.first_mut();
+        assert!(service.is_some());
+        if let Some(service) = service {
+            service.dashboard.icon = Some(icon.to_owned());
+        }
+        validate(&manifest, today())
+            .into_iter()
+            .filter(|one| one.message.contains("dashboard icon"))
+            .count()
+    };
+    assert_eq!(named("sonarr.png"), 0);
+    for icon in ["https://example.com/a.png", "mdi-magnet", "a.svg", ""] {
+        assert_eq!(named(icon), 1, "{icon}");
+    }
+}
+
+#[test]
 fn the_stack_this_binary_ships_is_valid() {
     assert_eq!(
         check(SHIPPED),

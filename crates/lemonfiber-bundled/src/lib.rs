@@ -102,3 +102,4 @@ pub enum Stage {
 }
 
 include!(concat!(env!("OUT_DIR"), "/bundle.rs"));
+include!(concat!(env!("OUT_DIR"), "/pictures.rs"));

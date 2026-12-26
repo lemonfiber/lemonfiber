@@ -7,7 +7,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
     let named = installed(|manifest| {
         for wiring in &mut manifest.wirings {
             wiring.dashboard_description = Some("Comics".to_owned());
-            wiring.dashboard_icon = Some("mdi-book-open".to_owned());
+            wiring.dashboard_icon = Some("kavita.png".to_owned());
         }
     });
     let one = placed(named.as_ref(), "komga");
@@ -17,7 +17,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
     );
     assert_eq!(
         one.as_ref().map(Placed::icon).as_deref(),
-        Some("mdi-book-open")
+        Some("kavita.png")
     );
 
     let own = placed(whole().as_ref(), "komga");
@@ -57,28 +57,45 @@ fn only_a_health_asked_over_http_keeps_its_path() {
 
 #[test]
 fn a_record_carrying_a_dashboard_value_this_build_would_not_have_written_is_refused() {
-    let altered: [(&str, Change); 2] = [
-        ("a health path that would name another host", |placed| {
-            placed.health = Some("@elsewhere/health".to_owned());
-        }),
-        ("an icon the page would fetch from elsewhere", |placed| {
-            placed.icon = Some("https://example.com/komga.png".to_owned());
-        }),
-    ];
-    for (what, alter) in altered {
-        let Some(mut one) = whole() else {
-            unreachable!("the fixture reads");
-        };
-        each(&mut one, alter);
-        let mut register = Register::empty();
-        assert_eq!(register.record(one), Ok(()), "{what}");
-        let read = Register::parse(&register.to_json().unwrap_or_default());
-        assert!(
-            matches!(&read, Err(Unreadable::Damaged(why)) if why.contains("would not have written")),
-            "{what}: {read:?}"
-        );
-    }
+    let read = reread(|placed| placed.health = Some("@elsewhere/health".to_owned()));
+
+    assert!(
+        matches!(&read, Err(Unreadable::Damaged(why)) if why.contains("would not have written")),
+        "{read:?}"
+    );
 }
 
-/// One change made to every service of a record, for the case above.
-type Change = fn(&mut Placed);
+#[test]
+fn a_recorded_icon_that_is_no_pictures_name_reads_as_none_named() {
+    for icon in ["mdi-magnet", "komga.svg", "https://example.com/komga.png"] {
+        let read = reread(|placed| placed.icon = Some(icon.to_owned())).ok();
+        let one = placed(read.as_ref().and_then(|read| read.holds("komga")), "komga");
+        assert_eq!(
+            one.as_ref().map(|one| one.icon.clone()),
+            Some(None),
+            "{icon}"
+        );
+        assert_eq!(
+            one.as_ref().map(Placed::icon).as_deref(),
+            Some("komga.png"),
+            "{icon}"
+        );
+    }
+    let kept = reread(|placed| placed.icon = Some("kavita.png".to_owned())).ok();
+    assert_eq!(
+        placed(kept.as_ref().and_then(|read| read.holds("komga")), "komga")
+            .and_then(|one| one.icon),
+        Some("kavita.png".to_owned())
+    );
+}
+
+/// The register read back where every service of the plugin it holds was changed by `alter`.
+fn reread(alter: impl Fn(&mut Placed)) -> Result<Register, Unreadable> {
+    let Some(mut one) = whole() else {
+        unreachable!("the fixture reads");
+    };
+    each(&mut one, alter);
+    let mut register = Register::empty();
+    assert_eq!(register.record(one), Ok(()));
+    Register::parse(&register.to_json().unwrap_or_default())
+}

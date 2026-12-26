@@ -40,6 +40,7 @@ pub(crate) mod lending;
 // same name: those say where a plugin's wiring sits, and this says what leaves the
 // machine with the plugin.
 mod owning;
+pub(crate) mod picture;
 mod profiled;
 mod register;
 // What a plugin's recipes would do, as an operator agrees to it.

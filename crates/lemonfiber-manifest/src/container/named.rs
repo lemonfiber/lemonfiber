@@ -1,4 +1,5 @@
-//! The name a container knows itself by, where its manifest declares one.
+//! The name a container knows itself by, where its manifest declares one, and the name a
+//! dashboard's picture is given.
 
 /// The field a service declares it in.
 pub(super) const FIELD: &str = "container_hostname";
@@ -23,6 +24,27 @@ pub fn is_label(text: &str) -> bool {
         && text.chars().all(|letter| letters(letter) || letter == '-')
         && text.starts_with(letters)
         && text.ends_with(letters)
+}
+
+/// What the name of a picture ends with.
+const PICTURE: &str = ".png";
+
+/// Whether `text` is a picture's name: lowercase letters, digits, `.` and `-`, beginning
+/// with a letter or a digit and ending `.png`.
+///
+/// Never an address or a path, which its alphabet keeps out: a picture is a file the stack
+/// itself holds.
+#[must_use]
+pub fn is_picture(text: &str) -> bool {
+    text.strip_suffix(PICTURE).is_some_and(|stem| {
+        stem.starts_with(|letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit())
+            && stem.chars().all(|letter| {
+                letter.is_ascii_lowercase()
+                    || letter.is_ascii_digit()
+                    || letter == '.'
+                    || letter == '-'
+            })
+    })
 }
 
 /// What is wrong with `hostname` as the name a container knows itself by, or nothing.

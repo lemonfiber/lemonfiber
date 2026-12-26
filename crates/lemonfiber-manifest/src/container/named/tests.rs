@@ -1,4 +1,40 @@
-use super::wrong;
+use super::{is_picture, wrong};
+
+#[test]
+fn a_picture_is_a_png_by_a_plain_name() {
+    for good in [
+        "sonarr.png",
+        "nzbhydra2.png",
+        "uptime-kuma.png",
+        "komga.own.png",
+        "9.png",
+    ] {
+        assert!(is_picture(good), "{good}");
+    }
+    for bad in [
+        "",
+        ".png",
+        "..png",
+        "-a.png",
+        "sonarr",
+        "sonarr.svg",
+        "sonarr.webp",
+        "Sonarr.png",
+        "sonarr.PNG",
+        "mdi-magnet",
+        "si-plex",
+        "a/b.png",
+        "../a.png",
+        "a\\b.png",
+        "a b.png",
+        "https://example.com/a.png",
+        "//example.com/a.png",
+        "a.png?x",
+        "a.png\n",
+    ] {
+        assert!(!is_picture(bad), "{bad:?}");
+    }
+}
 
 #[test]
 fn a_label_beginning_with_a_letter_is_a_container_s_name() {
