@@ -40,7 +40,7 @@ pub(crate) fn coming(ctx: &Ctx, manifest: &Manifest, installed: &[Installed]) ->
 /// `topology` with every network the project ends on once each part `ctx` installs is
 /// recorded, but one whose fixed subnet a network of `topology` holds until then: as it is
 /// where it installs none, or where the stack or the register cannot be read.
-pub(crate) fn awaited(ctx: &Ctx, topology: &Topology) -> Topology {
+pub(super) fn awaited(ctx: &Ctx, topology: &Topology) -> Topology {
     let mut every = topology.clone();
     let ends = ctx
         .stack

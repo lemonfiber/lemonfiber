@@ -43,7 +43,8 @@ use crate::topology::Topology;
 use crate::wiring::Chosen;
 
 pub(crate) use alongside::{activating, alongside, fence_beside, hosting};
-pub(crate) use coming::{awaited, coming};
+use coming::awaited;
+pub(crate) use coming::coming;
 pub(crate) use converging::renewed;
 pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::asked_inside;

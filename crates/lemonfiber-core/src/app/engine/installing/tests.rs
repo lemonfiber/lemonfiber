@@ -176,8 +176,9 @@ async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_app
 /// How each fence of the project is created while every part of `parts` is installed in turn,
 /// each step on an engine whose host took another address, and by the start after them: each
 /// entry it is written with once its part is installed. Each step knows every part to come
-/// where `knowing`.
-fn created(
+/// where `knowing`, and every step makes its networks on the one engine, which refuses two
+/// on one subnet.
+async fn created(
     parts: &[crate::plugin::Installed],
     knowing: bool,
 ) -> std::collections::BTreeMap<String, std::collections::BTreeSet<Vec<String>>> {
@@ -200,35 +201,11 @@ fn created(
         .chain(std::iter::once((parts.len(), &ctx)));
     let mut created: std::collections::BTreeMap<_, std::collections::BTreeSet<_>> =
         std::collections::BTreeMap::new();
-    let mut held = std::collections::BTreeMap::new();
     for (step, (installed, ctx)) in steps.enumerate() {
         let installed: Vec<_> = parts.iter().take(installed).cloned().collect();
-        let topology = crate::app::project::awaited(
-            ctx,
-            &crate::app::project::placed_on(ctx, &manifest, &installed),
-        )
-        .holding(&held);
-        held = topology
-            .networks
-            .iter()
-            .filter_map(|(name, network)| Some((name.clone(), network.subnet?)))
-            .collect();
-        let subnets: std::collections::BTreeSet<_> = topology
-            .networks
-            .values()
-            .map(|network| network.subnet)
-            .collect();
-        assert_eq!(
-            subnets.len(),
-            topology.networks.len(),
-            "step {step}: two networks made at once share a subnet"
-        );
-        let networks = crate::fence::expected(&topology);
-        let lines: String = networks
-            .iter()
-            .map(|(name, network)| network.line(name))
-            .collect();
-        write(crate::fence::NETWORKS_HELD, &lines);
+        let topology = crate::app::project::placed_on(ctx, &manifest, &installed);
+        let made = crate::app::project::networks_ensured(ctx, &topology).await;
+        assert!(made.is_ok(), "step {step}: {:?}", made.err());
         write(
             crate::fence::HELD,
             &format!("203.0.113.7\nfe80::{:x}\n", step + 1),
@@ -261,8 +238,8 @@ fn created(
 /// A first start handing each fence the networks it ends on creates each once, however many
 /// parts are installed after it; one that does not know them creates the proxy's adapter's
 /// again.
-#[test]
-fn a_first_start_installing_every_part_creates_each_fence_once() {
+#[tokio::test]
+async fn a_first_start_installing_every_part_creates_each_fence_once() {
     let ordered = super::in_order(uninstalled(PINNED, &[]));
     let every = crate::test_support::adapted::installed_parts();
     let parts: Vec<crate::plugin::Installed> = ordered
@@ -275,14 +252,15 @@ fn a_first_start_installing_every_part_creates_each_fence_once() {
         .cloned()
         .collect();
     assert!(parts.len() > 1);
-    let times = |knowing: bool| -> std::collections::BTreeMap<String, usize> {
+    let times = async |knowing: bool| -> std::collections::BTreeMap<String, usize> {
         created(&parts, knowing)
+            .await
             .into_iter()
             .map(|(fence, entries)| (fence, entries.len()))
             .collect()
     };
 
-    let once = times(true);
+    let once = times(true).await;
 
     for fence in ["caddy-adapter-fence", "door-fence", "request-gate-fence"] {
         assert!(once.contains_key(fence), "{fence}: {once:?}");
@@ -290,6 +268,7 @@ fn a_first_start_installing_every_part_creates_each_fence_once() {
     assert!(once.values().all(|times| *times == 1), "{once:?}");
     assert!(
         times(false)
+            .await
             .get("caddy-adapter-fence")
             .is_some_and(|times| *times > 1),
         "each install puts it on another network"
