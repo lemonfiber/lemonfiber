@@ -66,17 +66,13 @@ impl Given {
         made: &mut Vec<String>,
         upstream: &Placed,
         adapter: Fronting<'_>,
-    ) -> Result<Self, Faulted> {
-        let mut read = |placed: Option<&Placed>| -> Result<Vec<String>, Faulted> {
+    ) -> Result<Self, String> {
+        let mut read = |placed: Option<&Placed>| -> Result<Vec<String>, String> {
             let Some(placed) = placed else {
                 return Ok(Vec::new());
             };
-            let mut env = stand_ins
-                .settings(placed, minting.random)
-                .map_err(refused(STAND_INS))?;
-            let secreted =
-                environment(minting, secrets, placed, made).map_err(refused(ENVIRONMENT))?;
-            env.extend(secreted);
+            let mut env = stand_ins.settings(placed, minting.random)?;
+            env.extend(environment(minting, secrets, placed, made)?);
             Ok(env)
         };
         let apart = adapter.placed.service != upstream.service;
@@ -263,7 +259,8 @@ impl<'a> Prepared<'a> {
             &mut made,
             upstream,
             adapter,
-        )?;
+        )
+        .map_err(refused(ENVIRONMENT))?;
         made.extend(stand_ins.made.iter().cloned());
         let handed = handed(&minting, &mut secrets, adapter.placed, &mut made)
             .map_err(refused("adapter's upstream credentials"))?;
