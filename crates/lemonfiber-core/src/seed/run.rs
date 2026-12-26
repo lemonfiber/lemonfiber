@@ -207,8 +207,6 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // against the filesystem they file into and a folder pointing nowhere raised as a
     // warning.
     let data_root = crate::app::targets::data_root(ctx);
-    let curating = curators(&fillers);
-    let contested = contested(&curating);
     // The expected-state baseline — what seeding last wrote into each service — is
     // loaded so this pass records against what earlier ones set, and saved once at
     // the end. Unlike the per-connection journal, it persists across runs: it is the
@@ -222,34 +220,16 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // proceeds and re-forms it while an ordinary seed leaves the lost record untouched
     // rather than silently replacing it.
     let (mut baseline, lost) = load_baseline(ctx).starting();
-    // Each curator's wiring is independent of the others, so the curators are seeded at
-    // once rather than in series: a pass's time then tracks the slowest curator, not
-    // their sum. Each records what it wrote into its own baseline, read against the
-    // loaded snapshot; the records are folded back into one below, and since a
-    // field key carries the service, no two curators collide.
-    let seeding = CuratorSeeding {
-        contested: &contested,
-        fillers: &fillers,
-        held: &held,
-        data_root: data_root.as_deref(),
-        expected: &baseline,
-        adopt,
-    };
-    let seeded = futures_util::future::join_all(
-        curating
-            .iter()
-            .map(|curator| seed_curator(ctx, *curator, &seeding)),
-    )
-    .await;
-    for (curator, seeded) in curating.iter().zip(seeded) {
-        wirings.extend(seeded.wirings);
-        super::folded(
+    wirings.extend(
+        seed_curators(
+            ctx,
+            (&fillers, &held),
+            data_root.as_deref(),
             &mut baseline,
-            curator.name(),
-            &seeded.records,
-            &seeded.let_go,
-        );
-    }
+            adopt,
+        )
+        .await,
+    );
 
     wirings.extend(seed_download_clients(ctx, &fillers, &mut baseline).await);
 
@@ -361,6 +341,44 @@ async fn seed_requests(
     taken_back::note_held(ctx, services, fillers, baseline).await;
     let mut wirings = seed_fulfilment_targets(ctx, services, fillers).await;
     wirings.extend(taken_back::seed_taken_back(ctx, services, fillers, baseline).await);
+    wirings
+}
+
+/// Seed the root folders and download clients of every curator among `fillers`, folding
+/// what each recorded into `baseline`.
+///
+/// Each curator's wiring is independent of the others, so they are seeded at once rather
+/// than in series: a pass's time then tracks the slowest curator, not their sum. Each
+/// records what it wrote into its own baseline, read against `baseline` as it was loaded,
+/// and since a field key carries the service, no two curators collide.
+async fn seed_curators(
+    ctx: &Ctx,
+    (fillers, held): (&crate::wiring::Fillers, &Held),
+    data_root: Option<&Path>,
+    baseline: &mut crate::baseline::Baseline,
+    adopt: bool,
+) -> Vec<crate::seed::Wiring> {
+    let curating = curators(fillers);
+    let contested = contested(&curating);
+    let seeding = CuratorSeeding {
+        contested: &contested,
+        fillers,
+        held,
+        data_root,
+        expected: baseline,
+        adopt,
+    };
+    let seeded = futures_util::future::join_all(
+        curating
+            .iter()
+            .map(|curator| seed_curator(ctx, *curator, &seeding)),
+    )
+    .await;
+    let mut wirings = Vec::new();
+    for (curator, seeded) in curating.iter().zip(seeded) {
+        wirings.extend(seeded.wirings);
+        super::folded(baseline, curator.name(), &seeded.records, &seeded.let_go);
+    }
     wirings
 }
 

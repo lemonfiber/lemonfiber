@@ -16,6 +16,9 @@ use crate::stack::compose::Action;
 /// Where the adapter answers what it speaks.
 const ABOUT: &str = "/lemonfiber/adapter/v1/about";
 
+/// The digest the plugin pins the part by.
+const PINNED: &str = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
+
 /// `machine`'s record of what is installed, rewritten with the adapter owing the proof
 /// that it speaks what it says.
 fn owing_its_speaking_proof(machine: &Machine) {
@@ -169,13 +172,16 @@ async fn a_part_its_stop_left_running_is_asked_none_of_the_proofs_owed_in_front_
 
 #[tokio::test(start_paused = true)]
 async fn a_part_declared_unmanaged_is_started_and_proved_and_claimed_by_nobody() {
-    let about =
-        serde_json::json!({ "speaks": ["owner.claim@1"], "upstream": "answering", "releases": [] })
-            .to_string();
+    let about = serde_json::json!({
+        "speaks": ["owner.claim@1"],
+        "upstream": "answering",
+        "releases": [{ "version": "1.0.0", "digest": PINNED }],
+    })
+    .to_string();
     let http = Fake::by_path(vec![
         (READY, Answer::reply(200, "true")),
         (CLAIM, Answer::reply(200, "\"ours\"")),
-        (OWNER, Answer::reply(200, "\"open\"")),
+        (OWNER, Answer::reply(401, "")),
         (ABOUT, Answer::reply(200, about)),
     ]);
     let mut machine = claiming("owed-unmanaged", http.clone());

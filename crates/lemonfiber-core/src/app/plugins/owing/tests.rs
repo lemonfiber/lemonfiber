@@ -235,3 +235,28 @@ fn proofs_that_held_where_the_project_cannot_be_written_are_said_unsettled_with_
         "{paid:?}"
     );
 }
+
+#[tokio::test]
+async fn a_guard_is_secured_before_its_owed_proof_unless_it_is_declared_unmanaged() {
+    use crate::test_support::egress::{self, GUARD};
+    for (name, unmanaged, secured) in [
+        ("owing-guard", Vec::new(), 1),
+        (
+            "owing-guard-unmanaged",
+            vec![(GUARD.to_owned(), "mine to run".to_owned())],
+            0,
+        ),
+    ] {
+        let mut guard = egress::guard();
+        guard.owed = vec![crate::plugin::speaking(GUARD).proof];
+        let http = egress::answering(lemonfiber_fixtures::http::Answer::reply(204, ""));
+        let mut ctx = egress::recorded(name, guard, GUARD, http.clone(), egress::ran(), true)
+            .with_patience(std::time::Duration::ZERO);
+        ctx.settings.unmanaged = unmanaged;
+
+        let owing = asked(&ctx, &[GUARD.to_owned()]).await;
+
+        assert_eq!(owing.proved.len(), 1, "{name}: {owing:?}");
+        assert_eq!(egress::asked(&http), secured, "{name}");
+    }
+}
