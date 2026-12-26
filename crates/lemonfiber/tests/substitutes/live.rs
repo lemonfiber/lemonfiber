@@ -25,6 +25,8 @@ mod news;
 pub mod serving;
 mod site;
 pub mod solving;
+pub mod sourcing;
+mod starting;
 mod substitute;
 
 pub use self::substitute::Substitution;
@@ -33,6 +35,7 @@ use std::time::{Duration, Instant};
 
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
+use self::starting::{started, started_with};
 
 /// The service whose key adds the site as an indexer, and where its port is declared.
 const INDEXER: &str = "prowlarr";
@@ -534,110 +537,6 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
     data_location(root).join("media").join(media)
 }
 
-/// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
-/// it fetches over, its household tier published on the address the household reaches it
-/// at and on loopback rather than on every interface, which the runner's own listeners
-/// share, seeded, and each of
-/// `substitutions` put in place once it is first seeded, seeded again and each one's
-/// adapters proved. Nothing where the household has no address to reach it at.
-///
-/// # Panics
-///
-/// At the first step that does not come to what it should, naming it and what was said.
-fn started(
-    root: &std::path::Path,
-    forms: &[&str],
-    protocol: &str,
-    substitutions: &[Substitution],
-) -> Option<Core> {
-    started_with(root, (forms, &[]), protocol, substitutions)
-}
-
-/// As [`started`], with each of `settings` given its value beside the household's address
-/// before the stack is first started.
-///
-/// # Panics
-///
-/// At the first step that does not come to what it should, naming it and what was said.
-fn started_with(
-    root: &std::path::Path,
-    (forms, settings): (&[&str], &[(&str, &str)]),
-    protocol: &str,
-    substitutions: &[Substitution],
-) -> Option<Core> {
-    let core = Core::beneath(root);
-    let media = data_location(root);
-    let media = media.to_string_lossy();
-    let setup = [
-        "setup",
-        "--yes",
-        "--protocols",
-        protocol,
-        "--data-location",
-        &media,
-        "--library",
-        "docker",
-        "--vpn",
-        "false",
-        "--household",
-        "true",
-        "--autostart",
-        "false",
-    ];
-    let set_up = core.run(&setup, "");
-    assert!(
-        strings_under(&set_up.said, "outcome")
-            .iter()
-            .any(|outcome| outcome == APPLIED),
-        "setup was not applied:\n{}",
-        set_up.printed
-    );
-    let household = bridged();
-    assert!(household.is_some(), "no address the household reaches");
-    let household = household?;
-    let addressed: Vec<String> =
-        std::iter::once((lemonfiber_manifest::container::LAN_HOST, household.as_str()))
-            .chain(settings.iter().copied())
-            .map(|(setting, value)| format!("{setting}={value}"))
-            .collect();
-    let mut set = vec!["settings", "set"];
-    set.extend(addressed.iter().map(String::as_str));
-    step(&core.agreed(&set), "the household's address");
-    step(
-        &core.agreed(&[
-            "config",
-            "set",
-            lemonfiber_core::config::LAN_BIND_KEY,
-            household.as_str(),
-        ]),
-        "the household tier on the household's address",
-    );
-    let mut up = vec!["up"];
-    up.extend(forms);
-    let started = core.approved_installs(&up);
-    assert!(
-        started.succeeded,
-        "up failed:\n{}\nwhat holds the host's ports:\n{}",
-        started.printed,
-        ports_held()
-    );
-    step(&core.run(&["seed"], ""), "seed");
-    for substitution in substitutions {
-        let made = substitution.made(&core);
-        assert!(made.is_ok(), "{made:?}");
-    }
-    if !substitutions.is_empty() {
-        step(&core.run(&["seed"], ""), "seed after the substitutions");
-    }
-    for substitution in substitutions {
-        step(
-            &core.agreed(&["plugin", "prove", &substitution.plugin]),
-            "conformance",
-        );
-    }
-    Some(core)
-}
-
 /// The key the core minted for the indexer, and the port it is published on, or nothing
 /// where either cannot be read.
 ///
@@ -652,6 +551,29 @@ fn indexer(core: &Core) -> Option<(String, u16)> {
     let port = published(INDEXER, INDEXER);
     assert!(port.is_some(), "the bundle names no port for {INDEXER}");
     Some((key?, port?))
+}
+
+/// `asked`'s release served by `site` and the core's trace of it reaching a grab, each
+/// waited for.
+///
+/// # Panics
+///
+/// Where either does not come within [`GRAB_WITHIN`].
+fn grabbed(core: &Core, site: &Site, asked: &Asked) {
+    assert!(
+        waited(GRAB_WITHIN, || site.grabbed()),
+        "the site never served {}",
+        asked.release
+    );
+    assert!(
+        waited(GRAB_WITHIN, || {
+            strings_under(&core.run(&["trace", asked.traced], "").said, "furthest")
+                .iter()
+                .any(|stage| GRABBED.contains(&stage.as_str()))
+        }),
+        "no trace of {} reached a grab",
+        asked.traced
+    );
 }
 
 /// The newest change the run made, undone.
@@ -749,21 +671,7 @@ fn carried(
     }
 
     member_asked(core, asked);
-
-    assert!(
-        waited(GRAB_WITHIN, || site.grabbed()),
-        "the site never served the release's {:?}",
-        downloads.carried
-    );
-    assert!(
-        waited(GRAB_WITHIN, || {
-            strings_under(&core.run(&["trace", asked.traced], "").said, "furthest")
-                .iter()
-                .any(|stage| GRABBED.contains(&stage.as_str()))
-        }),
-        "no trace of {} reached a grab",
-        asked.traced
-    );
+    grabbed(core, &site, asked);
     if let Some(news) = &news {
         importing::imported(core, root, asked, news);
     }

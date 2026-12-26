@@ -136,6 +136,11 @@
       },
       {
         "dropped": 0,
+        "service": "trackarr",
+        "state": "unmonitored"
+      },
+      {
+        "dropped": 0,
         "service": "unpackerr",
         "state": "unmonitored"
       }

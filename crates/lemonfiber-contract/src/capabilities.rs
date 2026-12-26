@@ -250,8 +250,7 @@ pub const FACETS: [&str; 2] = [indexer::pull::CAPABILITY, owner::claim::CAPABILI
 
 /// Every capability whose contract is published before a bundled part provides it, which the
 /// vocabulary carries only once one does.
-pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 5] = [
-    indexer::source::CAPABILITY,
+pub const AWAITING_A_BUNDLED_CLAIMANT: [&str; 4] = [
     metrics::render::CAPABILITY,
     status::watch::CAPABILITY,
     torrent::crossseed::CAPABILITY,

@@ -42,7 +42,7 @@ fn a_form_resolves_to_the_closure_it_declares() {
     assert_eq!(
         profiles(&["tv"], Protocols::both()),
         Some(named(&[
-            "notify", "search", "subs", "torrent", "tv", "usenet", "watch"
+            "notify", "proxy", "search", "subs", "torrent", "tv", "usenet", "watch"
         ]))
     );
 }
@@ -96,7 +96,7 @@ fn what_was_narrowed_away_is_recorded_with_what_it_wanted() {
 
 #[test]
 fn closure_runs_before_narrowing() {
-    // `tv` needs search, subs and tv regardless of protocol. Narrowing
+    // `tv` needs search, subs, tv and proxy regardless of protocol. Narrowing
     // first would have nothing to narrow and would drop them all.
     let usenet_only = Protocols {
         usenet: true,
@@ -105,7 +105,7 @@ fn closure_runs_before_narrowing() {
     assert_eq!(
         profiles(&["tv"], usenet_only),
         Some(named(&[
-            "notify", "search", "subs", "tv", "usenet", "watch"
+            "notify", "proxy", "search", "subs", "tv", "usenet", "watch"
         ]))
     );
 }

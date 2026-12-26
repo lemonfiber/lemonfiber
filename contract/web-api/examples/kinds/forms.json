@@ -4,7 +4,7 @@
     "forms": [
       {
         "composable": true,
-        "description": "Find things. Nothing else runs.",
+        "description": "Find things. Only the indexers and the proxy run.",
         "id": "search",
         "name": "Search"
       },

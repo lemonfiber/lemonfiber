@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned, ARM,
-    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, TREE, WORKFLOW,
+    ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -33,7 +33,8 @@ fn every_arm_stands_a_substitute_in_for_what_the_bundle_fills_the_capability_wit
                 || FURTHER.contains(&one.capability.as_str())
                 || ASKING.contains(&one.capability.as_str())
                 || downloading(&one.capability).is_some()
-                || one.capability == GUARDS,
+                || one.capability == GUARDS
+                || one.capability == SOURCES,
             "{one:?}"
         );
         let minted: BTreeSet<&str> = one.minted.iter().map(String::as_str).collect();

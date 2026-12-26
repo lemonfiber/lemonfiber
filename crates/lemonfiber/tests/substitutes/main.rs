@@ -7,6 +7,7 @@
 //! `SUBSTITUTE_TREE` a checkout of its origin at its revision, it holds that checkout to
 //! what the arm says the substitute is.
 
+mod covered;
 mod live;
 mod shape;
 mod withheld;
@@ -71,6 +72,10 @@ const MUSIC: &str = lemonfiber_contract::capabilities::music::curate::CAPABILITY
 /// The capability an egress guard fills, whose arm runs a household's request for the
 /// media type it names through the torrent client behind the guard.
 const GUARDS: &str = lemonfiber_manifest::container::EGRESS_GUARD;
+
+/// The capability an indexer source fills, whose arm carries its household's request
+/// through the indexer the core hands the source to, so it names the media type asked for.
+const SOURCES: &str = lemonfiber_contract::capabilities::indexer::source::CAPABILITY;
 
 /// The capability a challenge solver fills.
 const SOLVES: &str = lemonfiber_contract::capabilities::indexer::proxy::CAPABILITY;
@@ -215,10 +220,12 @@ enum Runner {
     Asking,
     /// An egress guard standing in.
     Guarding,
+    /// An indexer source standing in.
+    Sourcing,
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 12] = [
+const RUNNERS: [(Runner, &str); 13] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -267,6 +274,10 @@ const RUNNERS: [(Runner, &str); 12] = [
         Runner::Guarding,
         "an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_tunnel_alone",
     ),
+    (
+        Runner::Sourcing,
+        "an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab",
+    ),
 ];
 
 impl Substitute {
@@ -286,6 +297,7 @@ impl Substitute {
             other if downloading(other).is_some() => Some(Runner::Downloading),
             other if applying(other).is_some() => Some(Runner::Applied),
             other if ASKING.contains(&other) => Some(Runner::Asking),
+            SOURCES => Some(Runner::Sourcing),
             _ => None,
         }
     }
@@ -582,6 +594,14 @@ fn an_indexer_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() 
         return;
     };
     live::run(&scratch(&arm), asked, &live::USENET, &[one.substitution()]);
+}
+
+#[test]
+fn an_indexer_source_standing_in_is_handed_to_the_indexer_and_carries_a_request_to_a_grab() {
+    let Some((arm, one, asked)) = standing_in(Runner::Sourcing) else {
+        return;
+    };
+    live::sourcing::run(&scratch(&arm), asked, &one.substitution());
 }
 
 /// The body of the test `name` in this file, up to the next test, or nothing where it has

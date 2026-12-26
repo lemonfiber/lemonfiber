@@ -92,7 +92,7 @@ lemonfiber doctor       # check the VPN, hardlinks, disk space and more
 ```
 
 `tv` is a *form*: a named part of the stack. `lemonfiber forms` lists them all,
-from `search` (just find things) to `full` (everything).
+from `search` (find things) to `full` (everything).
 [Your first stack](https://lemonfiber.app/docs/start/your-first-stack) walks
 through setup step by step.
 

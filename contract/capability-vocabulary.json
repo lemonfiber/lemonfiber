@@ -55,6 +55,38 @@
       ]
     },
     {
+      "name": "indexer.source",
+      "summary": "Serves a Torznab API of its own, which the core hands to the indexer search.",
+      "contract": "Serves the releases it holds over a Torznab API on the stack's network, answering a search only for a key an account of its own holds. The core hands that API and its key to the indexer search, so the curators search it as they search every other indexer; the key is not readable by anybody the operator did not give it to.",
+      "declared_by": ["trackarr", "trackarr-adapter"],
+      "probes": [
+        {
+          "id": "guarded",
+          "kind": "request",
+          "title": "A search with a key no account holds is refused",
+          "asks": "a Torznab search, presenting a key no account of the source holds",
+          "why": "The key is a credential the core hands the indexer search. A source that answered a search for a key nobody holds would answer anybody on the network what its members share.",
+          "credential": "none",
+          "requires": {
+            "status": [400, 401, 403],
+            "body": []
+          }
+        },
+        {
+          "id": "searched",
+          "kind": "request",
+          "title": "It answers a search with the operator's key",
+          "asks": "the same search, with the key the operator holds",
+          "why": "Answering a search is what the indexer search hands it on for, and a search finding nothing answers it as one finding something does, so a fresh source shows it.",
+          "credential": "operator",
+          "requires": {
+            "status": [200],
+            "body": ["content_type", "body_starts_with"]
+          }
+        }
+      ]
+    },
+    {
       "name": "download.usenet",
       "summary": "Takes an NZB, fetches the articles it names, and reports where the finished files are.",
       "contract": "Accepts an NZB from whatever asked for it, downloads what it names, and reports the path the finished files are at so a filer can move them. The queue and the provider account behind it are not readable without the operator's credential.",

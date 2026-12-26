@@ -100,6 +100,12 @@
 # guard's network namespace, what it sends to the machine's own address arrives through the
 # tunnel from the guard's address in it, and with the peer taken down it reaches nothing.
 #
+# An indexer source standing in is run live as a curator arm is, put in the place of the
+# source the bundle ships once the stack is first seeded, and given the indexer site as its
+# operator gives it one, the stack's indexer given nothing: the core's
+# wiring pass hands the source to the indexer under the core's tag, the household member's
+# request reaches a grab through it, and the run undone takes it back out of the indexer.
+#
 # Every substitute put in place is asked again, through `plugin prove`, whether its
 # adapters speak what they declare, before its arm goes on.
 #
@@ -126,6 +132,16 @@ origin        = "https://github.com/lemonfiber-plugins/nzbhydra2"
 revision      = "071bae2b9d2bd9180d6673e66298184a94b1fb0b"
 stands_in_for = "prowlarr"
 media_type    = "tv"
+claimed       = true
+
+[[substitute]]
+arm           = "indexer-source"
+capability    = "indexer.source"
+plugin        = "jackett"
+origin        = "https://github.com/lemonfiber-plugins/jackett"
+revision      = "e591b33197b0c698b15a7ba3e2ff6d1c5f576fb4"
+stands_in_for = "trackarr"
+media_type    = "movies"
 claimed       = true
 
 [[substitute]]
@@ -246,7 +262,7 @@ arm           = "proxy-front"
 capability    = "proxy.front"
 plugin        = "traefik"
 origin        = "https://github.com/lemonfiber-plugins/traefik"
-revision      = "2fb227293e651aeac831769df409ec8ac72184e8"
+revision      = "95fd3ed8269c9d85d4b13f6883415182d2f528a4"
 stands_in_for = "caddy"
 claimed       = true
 

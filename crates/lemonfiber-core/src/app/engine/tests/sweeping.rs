@@ -36,7 +36,7 @@ fn watching(networks: &Arc<Networked>) -> (Arc<Recording>, AtUp) {
 }
 
 /// The containers the engine runs for the project.
-const RUNNING: [&str; 3] = ["prowlarr", "flaresolverr", "nzbhydra2"];
+const RUNNING: [&str; 5] = ["prowlarr", "flaresolverr", "nzbhydra2", "trackarr", "caddy"];
 
 /// An engine running `services` for the project.
 fn running(services: &[&str]) -> Reporting {
@@ -248,6 +248,8 @@ async fn a_start_takes_away_an_egress_the_project_no_longer_writes_before_anythi
             "prowlarr",
             "flaresolverr",
             "nzbhydra2",
+            "trackarr",
+            "caddy",
             TRACKER,
             "tracker-egress",
             "prowlarr-egress",
@@ -290,6 +292,8 @@ async fn a_rehearsed_start_takes_no_egress_away() {
             "prowlarr",
             "flaresolverr",
             "nzbhydra2",
+            "trackarr",
+            "caddy",
             TRACKER,
             "tracker-egress",
         ]),
@@ -315,6 +319,8 @@ async fn a_teardown_takes_away_an_egress_the_project_no_longer_writes() {
             "prowlarr",
             "flaresolverr",
             "nzbhydra2",
+            "trackarr",
+            "caddy",
             TRACKER,
             "tracker-egress",
             "prowlarr-egress",
@@ -387,6 +393,8 @@ async fn said_when_the_removal_answers(
             "prowlarr",
             "flaresolverr",
             "nzbhydra2",
+            "trackarr",
+            "caddy",
             TRACKER,
             "tracker-egress",
         ]),

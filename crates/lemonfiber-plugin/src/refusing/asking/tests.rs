@@ -97,15 +97,14 @@ fn an_ask_for_a_core_shaped_name_nothing_carries_is_refused_with_what_is_carried
 
 #[test]
 fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_refused_nothing_here() {
-    let said =
-        asking("[[ask]]\ncapability = \"indexer.source\"\nnative = \"torznab\"\neach = true\n");
-    assert!(!names(&said, &["indexer.source"]), "got: {said:?}");
+    let said = asking("[[ask]]\ncapability = \"status.watch\"\neach = true\n");
+    assert!(!names(&said, &["status.watch"]), "got: {said:?}");
 }
 
 #[test]
 fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_named_for_the_caller_to_refuse() {
     let read = crate::Manifest::from_toml(&format!(
-        "{INSTALLABLE}\n[[ask]]\ncapability = \"indexer.source\"\neach = true\n"
+        "{INSTALLABLE}\n[[ask]]\ncapability = \"status.watch\"\neach = true\n"
     ));
     assert!(read.is_ok(), "{read:?}");
     let named: Vec<String> = read
@@ -117,7 +116,7 @@ fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_named_for_the_caller
     assert_eq!(
         named,
         [
-            "ask #1.capability: indexer.source awaits its bundled declarer, and until one is \
+            "ask #1.capability: status.watch awaits its bundled declarer, and until one is \
              bundled only a first-party plugin may ask for it"
         ]
     );

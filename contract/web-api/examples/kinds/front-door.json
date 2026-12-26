@@ -61,6 +61,14 @@
         "reaches": "unknown",
         "service": "Seerr",
         "unaddressed": "It is not handed to the household, so no address is given for it."
+      },
+      {
+        "address": null,
+        "because": "nothing here says what this is to the household, so it is not offered as somewhere to begin",
+        "facing": "unstated",
+        "reaches": "unknown",
+        "service": "Trackarr",
+        "unaddressed": "It is not handed to the household, so no address is given for it."
       }
     ],
     "chosen": {

@@ -235,6 +235,8 @@ async fn stopping_a_form_another_running_one_needs_is_refused_by_name() {
             "flaresolverr",
             "nzbhydra2",
             "prowlarr",
+            "trackarr",
+            "caddy",
             "sabnzbd",
             "gluetun",
             "qbittorrent",

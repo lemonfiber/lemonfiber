@@ -302,6 +302,27 @@
             "settled": "outright"
           }
         }
+      },
+      {
+        "by": "lemonfiber",
+        "origin": {
+          "origin": "bundled"
+        },
+        "reaches": {
+          "capability": "indexer.source",
+          "how": "asked",
+          "origins": {
+            "trackarr": {
+              "origin": "bundled"
+            }
+          },
+          "services": [
+            "trackarr"
+          ],
+          "settled": {
+            "settled": "each"
+          }
+        }
       }
     ]
   },

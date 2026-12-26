@@ -97,6 +97,7 @@ services:
       TZ: Europe/Amsterdam
     ports:
     - 0.0.0.0:5055:5055
+    - 0.0.0.0:3030:3030
     volumes:
     - ./config/caddy:/etc/caddy:ro
     - ./mounts/caddy/data:/data
@@ -600,6 +601,38 @@ services:
     - link__recyclarr__sonarr
     - link__unpackerr__sonarr
     - own__sonarr
+    security_opt:
+    - no-new-privileges:true
+    cap_drop:
+    - ALL
+    cap_add:
+    - CHOWN
+    - DAC_OVERRIDE
+    - FOWNER
+    - SETGID
+    - SETUID
+    - KILL
+    pids_limit: 1024
+  trackarr:
+    image: ghcr.io/lemonfiber-plugins/trackarr/trackarr@sha256:4ba3a9b0bce2bbe8ed4ea579ae8370fd2e0dbcd3f9070f7c53552fc599cba8f1
+    profiles:
+    - lemonfiber.unegressed
+    restart: unless-stopped
+    user: 1000:1000
+    environment:
+      DB_SSL: 'false'
+      NODE_ENV: production
+      NPM_CONFIG_UPDATE_NOTIFIER: 'false'
+      NUXT_PUBLIC_TRACKER_HTTP_URL: http://localhost:6969/announce
+      REDIS_URL: redis://trackarr-valkey:6379
+      TRACKER_HTTP_URL: http://localhost:6969/announce
+      TRACKER_INTERNAL_URL: http://trackarr-tracker:8090
+      TZ: Europe/Amsterdam
+      UPDATE_CHECK: 'false'
+    volumes:
+    - ./config/trackarr:/config
+    - ./mounts/trackarr/uploads:/app/public/uploads
+    network_mode: none
     security_opt:
     - no-new-privileges:true
     cap_drop:
