@@ -181,6 +181,7 @@
       "PluginSharing",
       "Provider",
       "QualityReport",
+      "Reader",
       "RegisteredDeviceKey",
       "RegisteredPushEndpoint",
       "ResetReport",
