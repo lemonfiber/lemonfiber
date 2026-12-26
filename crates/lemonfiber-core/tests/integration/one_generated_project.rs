@@ -194,7 +194,7 @@ fn given_subnets() -> Vec<(String, Option<(Ipv4Addr, u8)>)> {
         unreachable!("the embedded stack parses; the manifest crate asserts it separately");
     };
     let parts = lemonfiber_testing::adapted::installed_parts();
-    lemonfiber_core::project::topology(&manifest, &parts, &Chosen::read(None), false)
+    lemonfiber_core::project::topology(&manifest, &parts, &Chosen::read(None), false, &|_| None)
         .networks
         .into_iter()
         .map(|(name, network)| (name, network.subnet))

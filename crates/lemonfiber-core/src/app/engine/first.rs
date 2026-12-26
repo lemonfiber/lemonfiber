@@ -384,10 +384,7 @@ async fn halted_alone(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String
     if ids.is_empty() {
         return Ok(alone);
     }
-    let mut command = vec!["docker".to_owned()];
-    if let Some(endpoint) = ctx.settings.docker.endpoint() {
-        command.extend(["--host".to_owned(), endpoint.to_owned()]);
-    }
+    let mut command = ctx.settings.docker.command();
     command.push("stop".to_owned());
     command.extend(ids);
     let answered = stopping(ctx, &command).await;

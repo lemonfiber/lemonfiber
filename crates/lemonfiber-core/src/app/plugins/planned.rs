@@ -112,12 +112,7 @@ pub(crate) async fn networked(
     installed: &Installed,
 ) -> Result<super::super::project::Networking, Box<Problem>> {
     let register = super::read(ctx)?;
-    let topology = crate::project::topology(
-        manifest,
-        &beside(&register, installed),
-        &super::super::targets::chosen_fillers(ctx),
-        super::super::project::pinned(ctx).is_some(),
-    );
+    let topology = super::super::project::placed_on(ctx, manifest, &beside(&register, installed));
     super::super::project::networks_ensured(ctx, &topology).await
 }
 

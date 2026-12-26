@@ -1,6 +1,7 @@
-//! The egress lemonfiber writes beside each service that declares `egress`: a container
-//! answering `CONNECT` to the hosts it is handed and to no other, the one way out of the
-//! machine its service has. The service is given no route off the host of its own.
+//! The egress lemonfiber writes beside each service that declares `egress` while it would
+//! carry that service to at least one host: a container answering `CONNECT` to the hosts it
+//! is handed and to no other, the one way out of the machine its service has. The service
+//! is given no route off the host of its own, and with no egress it has none at all.
 
 use std::collections::BTreeSet;
 

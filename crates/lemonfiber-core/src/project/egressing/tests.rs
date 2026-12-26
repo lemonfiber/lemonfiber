@@ -33,6 +33,7 @@ fn a_service_is_handed_its_egress_and_reaches_what_the_stack_names_for_it_direct
             carried: BTreeSet::from(["api.themoviedb.org".to_owned()]),
             handed: BTreeMap::new(),
         }],
+        bare: Vec::new(),
         image: None,
     };
     let topology = Topology {

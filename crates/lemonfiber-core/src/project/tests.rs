@@ -740,6 +740,7 @@ mod inside;
 mod inward;
 mod joined;
 mod narrowed;
+mod opened_to_none;
 mod owing;
 mod pass;
 mod proxied;
