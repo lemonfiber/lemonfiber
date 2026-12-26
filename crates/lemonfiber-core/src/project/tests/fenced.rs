@@ -181,3 +181,31 @@ fn a_fenced_service_no_fence_can_be_written_for_is_held_back_on_no_network() {
         );
     }
 }
+
+/// Of the engine's host's addresses, a fence is handed each its rules refuse by no range, and
+/// the loopback ones: the rest change with every container, and leaving them out lets
+/// nothing through. A host with none but those is handed them all.
+#[test]
+fn a_fence_is_handed_the_hosts_addresses_no_range_refuses_already() {
+    let read =
+        |all: &[&str]| -> Vec<IpAddr> { all.iter().filter_map(|one| one.parse().ok()).collect() };
+    let public = read(&["8.8.8.8", "2606:4700:4700::1111"]);
+    let left_out = read(&[
+        "10.80.0.1",
+        "100.64.0.9",
+        "169.254.3.4",
+        "192.168.1.20",
+        "fd00::7",
+        "fe80::1",
+    ]);
+    let host = [read(&["127.0.0.1"]), left_out.clone(), public.clone()].concat();
+
+    assert!(left_out
+        .iter()
+        .all(|one| lemonfiber_outward::internal(*one)));
+    assert_eq!(
+        crate::fence::outside(&host),
+        [read(&["127.0.0.1"]), public].concat()
+    );
+    assert_eq!(crate::fence::outside(&left_out), left_out);
+}

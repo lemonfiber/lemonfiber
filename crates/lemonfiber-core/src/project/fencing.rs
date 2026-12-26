@@ -243,8 +243,8 @@ fn beside<'t>(fence: &str, topology: &'t Topology) -> BTreeSet<&'t str> {
     beside.iter().copied().chain(inside).collect()
 }
 
-/// The environment a fence holding to `rules` is handed: the host's addresses, and, where it
-/// holds its service inside the stack, the subnet and gateway of each of `networks` and
+/// The environment a fence holding to `rules` is handed: the host's addresses its rules do
+/// not refuse by a range already, and, where it holds its service inside the stack, the subnet and gateway of each of `networks` and
 /// `names`, with the host's addresses inside those networks alone, since its rules refuse
 /// every address outside them.
 fn handed(
@@ -255,7 +255,7 @@ fn handed(
 ) -> BTreeMap<String, Value> {
     let inside = networks.filter(|_| rules == Rules::Inward);
     let host = inside.map_or_else(
-        || reading.host.to_vec(),
+        || crate::fence::outside(reading.host),
         |networks| crate::fence::barred(reading.host, networks),
     );
     let mut handed = BTreeMap::from([(

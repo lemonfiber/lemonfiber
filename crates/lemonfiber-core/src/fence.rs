@@ -244,6 +244,23 @@ impl Answered {
     }
 }
 
+/// Each of `host`, the addresses of the engine's host, that a fence refusing every range the
+/// check on a name refuses does not refuse already, and the loopback ones; all of `host`
+/// where that leaves none, since a fence handed no address does not start.
+#[must_use]
+pub(crate) fn outside(host: &[IpAddr]) -> Vec<IpAddr> {
+    let kept: Vec<IpAddr> = host
+        .iter()
+        .filter(|address| address.is_loopback() || !lemonfiber_outward::internal(**address))
+        .copied()
+        .collect();
+    if kept.is_empty() {
+        host.to_vec()
+    } else {
+        kept
+    }
+}
+
 /// Each address of the engine's host inside one of `networks`: the gateway of each, and each
 /// of `host` in the subnet of one, once each in order.
 #[must_use]
