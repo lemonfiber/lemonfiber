@@ -107,6 +107,15 @@ fn settled(chosen: &Chosen, held: &Asking) -> Result<Asking, Box<Problem>> {
     })
 }
 
+/// What the household may ask for, or the refusal that nothing was changed.
+async fn of_the_household(access: &HouseholdAccess) -> Result<Asking, Box<Problem>> {
+    access
+        .requests
+        .asking()
+        .await
+        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))
+}
+
 /// Write the choice against the household, so it holds for everybody nobody chose
 /// otherwise for; and name each member it leaves as they were.
 ///
@@ -121,11 +130,7 @@ async fn everybody(
     manifest: &lemonfiber_manifest::Manifest,
     chosen: &Chosen,
 ) -> Result<Vec<String>, Box<Problem>> {
-    let held = access
-        .requests
-        .asking()
-        .await
-        .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
+    let held = of_the_household(access).await?;
     let wanted = settled(chosen, &held)?;
     let said = format!("the household {}", now_reads(&wanted));
     let kept = kept_as_they_were(ctx, access, manifest, &held, &wanted).await;
@@ -236,11 +241,7 @@ async fn one_person(
     let held = match held {
         Some(held) => held,
         None if ctx.dry_run => {
-            let household = access
-                .requests
-                .asking()
-                .await
-                .map_err(|why| crate::asking::unanswered(NOTHING_SET, &why))?;
+            let household = of_the_household(access).await?;
             return Ok(rehearsed(&account.name, &settled(chosen, &household)?));
         }
         None => taken_up(access.requests.as_ref(), &account.id)
