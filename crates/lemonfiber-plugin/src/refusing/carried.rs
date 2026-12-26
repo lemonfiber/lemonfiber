@@ -44,6 +44,12 @@ const PORT: usize = 5;
 /// The longest line a dashboard entry shows beside it, in characters.
 const DASHBOARD_DESCRIPTION: usize = 60;
 
+/// The file types the dashboard's icon set ships its icons as.
+const ICON_FILES: [&str; 3] = [".png", ".svg", ".webp"];
+
+/// The prefixes naming an icon from the dashboard's icon sets rather than a file.
+const ICON_SETS: [&str; 2] = ["mdi-", "si-"];
+
 /// Whether `text` is a plugin id: lowercase letters, digits and hyphens, and at
 /// least one of them.
 ///
@@ -58,7 +64,25 @@ pub fn is_plugin_id(text: &str) -> bool {
             .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '-')
 }
 
-pub use lemonfiber_manifest::container::{is_label, is_picture};
+pub use lemonfiber_manifest::container::is_label;
+
+/// Whether `text` names an icon from the dashboard's own icon set: lowercase letters,
+/// digits, `.` and `-`, and a file name of one of its types or a name from one of its
+/// sets.
+///
+/// Never an address, which its alphabet already keeps out: the page fetches nothing
+/// a plugin points it at.
+#[must_use]
+pub fn is_icon(text: &str) -> bool {
+    text.chars().all(|letter| {
+        letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '.' || letter == '-'
+    }) && (ICON_FILES
+        .iter()
+        .any(|kind| text.len() > kind.len() && text.ends_with(kind))
+        || ICON_SETS
+            .iter()
+            .any(|set| text.len() > set.len() && text.starts_with(set)))
+}
 
 /// Whether `text` is a registry path as a registry reads one, with no tag and no
 /// digest after it.
@@ -250,13 +274,14 @@ pub(super) fn carried(manifest: &Manifest, found: &mut Vec<Violation>) {
             prose(&at, description, found);
         }
         if let Some(icon) = &wiring.dashboard_icon {
-            if !is_picture(icon) {
+            if !is_icon(icon) {
                 found.push(Violation {
                     location: format!("{location}.dashboard_icon"),
                     message: format!(
-                        "{icon} is not a picture's name: lowercase letters, digits, \".\" and \"-\" \
-                         ending .png; never an address, because the page fetches nothing a \
-                         plugin points it at"
+                        "{icon} is not an icon from the dashboard's own set: a file name \
+                         ending .png, .svg or .webp, or an mdi- or si- name, of lowercase \
+                         letters, digits, \".\" and \"-\"; never an address, because the page \
+                         fetches nothing a plugin points it at"
                     ),
                 });
             }

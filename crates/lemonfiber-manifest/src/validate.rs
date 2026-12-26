@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::container::{choices, earlier, is_picture, within};
+use crate::container::{choices, earlier, within};
 use crate::{Date, Manifest, Protocol, Service};
 
 mod proxied;
@@ -189,18 +189,6 @@ fn check_ports(manifest: &Manifest, found: &mut Vec<Violation>) {
     }
 }
 
-/// The picture its dashboard entry names, where that is no picture's name.
-fn pictured(service: &Service) -> Option<String> {
-    let icon = service.dashboard.icon.as_deref()?;
-    (!is_picture(icon)).then(|| {
-        format!(
-            "its dashboard icon {icon:?} is not a picture's name: lowercase letters, digits, \
-             \".\" and \"-\" ending .png, and never an address, because the page asks no other \
-             host for one"
-        )
-    })
-}
-
 /// Everything a service has to get right.
 ///
 /// One rule per function, and the order they are chained in is the order an
@@ -234,8 +222,7 @@ fn check_services(
             .chain(offered(service))
             .chain(joined(service))
             .chain(beside(service))
-            .chain(contained(service))
-            .chain(pictured(service));
+            .chain(contained(service));
 
         let location = format!("service {}", service.id);
         found.extend(faults.map(|message| Violation {

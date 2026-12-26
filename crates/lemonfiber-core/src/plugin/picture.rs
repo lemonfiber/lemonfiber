@@ -9,6 +9,8 @@
 
 use std::ops::RangeInclusive;
 
+use lemonfiber_manifest::container::is_picture;
+
 use crate::screening::{Raster, RASTER};
 
 /// The picture of a service that has none.
@@ -87,14 +89,19 @@ pub(crate) fn own(service: &str) -> String {
 }
 
 /// The picture the entry of `service` shows, among those `held`: the one its plugin ships
-/// for it, else the one its wiring `named`, or its id where it named none, else the generic
-/// one.
+/// for it, else the one its wiring `named`, or its id where it named no picture, else the
+/// generic one.
 pub(crate) fn chosen(service: &str, named: Option<&str>, held: &dyn Fn(&str) -> bool) -> String {
     let default = format!("{service}.png");
-    [own(service), named.map_or(default, str::to_owned)]
-        .into_iter()
-        .find(|name| held(name))
-        .unwrap_or_else(|| GENERIC.to_owned())
+    [
+        own(service),
+        named
+            .filter(|named| is_picture(named))
+            .map_or(default, str::to_owned),
+    ]
+    .into_iter()
+    .find(|name| held(name))
+    .unwrap_or_else(|| GENERIC.to_owned())
 }
 
 #[cfg(test)]

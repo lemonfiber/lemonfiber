@@ -32,6 +32,15 @@ const fn place() -> Place<'static> {
 
 /// The panel list for `services` and `installed`.
 fn listed(services: &[Service], installed: &[Installed]) -> Panels {
+    listed_with(services, installed, None)
+}
+
+/// [`listed`] on a dashboard given the pictures `held`, where it was given any.
+fn listed_with(
+    services: &[Service],
+    installed: &[Installed],
+    held: Option<super::Held<'_>>,
+) -> Panels {
     let manifest = Manifest::from_toml(lemonfiber_bundled::STACK).map(|mut manifest| {
         manifest.services = services.to_vec();
         manifest
@@ -39,7 +48,7 @@ fn listed(services: &[Service], installed: &[Installed]) -> Panels {
     let fillers = manifest
         .map(|manifest| Fillers::of(&manifest, installed, &Chosen::default(), None))
         .unwrap_or_default();
-    panels(services, installed, &fillers, &place(), SEARCH)
+    panels(services, installed, &fillers, &place(), SEARCH, held)
 }
 
 /// Every entry, by its name.
@@ -159,6 +168,33 @@ fn an_entry_shows_what_its_wiring_names_and_otherwise_the_services_own() {
     );
     let sonarr_name = named("sonarr").map(|one| one.name).unwrap_or_default();
     assert_eq!(group_of(&shown, &sonarr_name), Some("Watching"));
+}
+
+#[test]
+fn an_entry_names_a_picture_only_a_dashboard_given_pictures_was_given() {
+    let services = changed(carried(), "sonarr", |one| {
+        one.dashboard.icon = Some("mdi-television".to_owned());
+    });
+    let icons = |held: Option<super::Held<'_>>| {
+        let shown = listed_with(&services, &[], held);
+        ["sonarr", "radarr"].map(|id| {
+            let name = services
+                .iter()
+                .find(|one| one.id == id)
+                .map(|one| one.name.clone())
+                .unwrap_or_default();
+            entry(&shown, &name).map(|one| one.icon.clone())
+        })
+    };
+
+    assert_eq!(
+        icons(None),
+        ["mdi-television", "radarr.png"].map(|icon| Some(icon.to_owned()))
+    );
+    assert_eq!(
+        icons(Some(&|name| name == "sonarr.png")),
+        ["sonarr.png", "generic.png"].map(|icon| Some(icon.to_owned()))
+    );
 }
 
 #[test]
@@ -328,6 +364,7 @@ fn a_proxied_service_links_through_the_proxy_or_to_this_machine() {
                 &fillers,
                 at,
                 SEARCH,
+                None,
             ),
             "Push",
         )
@@ -375,7 +412,7 @@ fn a_service_declaring_egress_links_through_the_proxy_alone() {
     };
     let link = |at: &Place<'_>, name: &str| {
         entry(
-            &panels(&stack, &installed, &Fillers::default(), at, SEARCH),
+            &panels(&stack, &installed, &Fillers::default(), at, SEARCH, None),
             name,
         )
         .map(|one| one.link.clone())

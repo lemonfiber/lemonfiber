@@ -10,7 +10,7 @@ use lemonfiber_manifest::{Bind, HealthKind, Service};
 use lemonfiber_ports::service::{Entry, Group, PageWidget, Panels};
 
 use crate::door::Place;
-use crate::plugin::{Installed, Placed, Reached};
+use crate::plugin::{picture, Installed, Placed, Reached};
 use crate::wiring::{Filler, Fillers};
 
 /// The group a household service is listed under where its wiring named none.
@@ -29,8 +29,10 @@ struct Listing<'a> {
     group: Option<&'a str>,
     /// The line beside it.
     description: &'a str,
-    /// The icon it shows.
+    /// The icon it shows on a dashboard given no pictures.
     icon: String,
+    /// The icon its wiring named.
+    named: Option<&'a str>,
     /// Whether its wiring hid it.
     hidden: bool,
     /// The port this machine publishes it on.
@@ -64,6 +66,7 @@ impl<'a> Listing<'a> {
                 .icon
                 .clone()
                 .unwrap_or_else(|| format!("{}.png", service.id)),
+            named: dashboard.icon.as_deref(),
             hidden: dashboard.hidden,
             port: service.port.filter(|_| service.egress.is_none()),
             household: service.bind == Some(Bind::Lan),
@@ -88,6 +91,7 @@ impl<'a> Listing<'a> {
             group: placed.reached.as_ref().and_then(Reached::group),
             description: &placed.description,
             icon: placed.icon(),
+            named: placed.icon.as_deref(),
             hidden: placed.hidden,
             port: placed.published(),
             household: matches!(
@@ -103,10 +107,23 @@ impl<'a> Listing<'a> {
             health: placed.health.as_deref(),
         }
     }
+
+    /// The icon its entry names: the picture chosen among those `held` where the dashboard
+    /// was given pictures, and otherwise the one a dashboard finds for itself.
+    fn shown(&self, held: Option<Held<'_>>) -> String {
+        held.map_or_else(
+            || self.icon.clone(),
+            |held| picture::chosen(self.id, self.named, held),
+        )
+    }
 }
 
+/// Whether the dashboard was given a picture of this name.
+pub(crate) type Held<'h> = &'h dyn Fn(&str) -> bool;
+
 /// The panel list for the stack's `services` and every `installed` plugin's, linked from
-/// `place`, with the search box sending to `search`.
+/// `place`, with the search box sending to `search` and each entry's icon among the pictures
+/// `held`, where the dashboard was given any.
 ///
 /// The stack's services first, in the order it declares them, then each plugin's; a stack
 /// service an installed plugin's service has taken the place of is the plugin's. Groups
@@ -117,6 +134,7 @@ pub(crate) fn panels(
     fillers: &Fillers,
     place: &Place<'_>,
     search: &str,
+    held: Option<Held<'_>>,
 ) -> Panels {
     let placed: Vec<&Placed> = installed.iter().flat_map(|one| &one.services).collect();
     let listings: Vec<Listing<'_>> = services
@@ -146,7 +164,7 @@ pub(crate) fn panels(
         }
         let entry = Entry {
             name: listing.name.to_owned(),
-            icon: listing.icon.clone(),
+            icon: listing.shown(held),
             link,
             description: listing.description.to_owned(),
             check: checked.map(|(check, _)| check),

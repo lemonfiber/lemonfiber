@@ -65,6 +65,10 @@ fn a_service_shows_its_plugins_own_picture_then_the_sets_then_the_generic_one() 
     assert_eq!(chosen("reader", Some("komga.png"), &without), "komga.png");
     assert_eq!(chosen("reader", None, &without), GENERIC);
     assert_eq!(chosen("sonarr", Some("gone.png"), &without), GENERIC);
+    for elsewhere in ["mdi-television", "sonarr.svg", "https://example.com/a.png"] {
+        assert_eq!(chosen("sonarr", Some(elsewhere), &without), "sonarr.png");
+        assert_eq!(chosen("reader", Some(elsewhere), &without), GENERIC);
+    }
 
     let with = holding("reader.own.png");
     assert_eq!(chosen("reader", Some("komga.png"), &with), own("reader"));

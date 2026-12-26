@@ -190,7 +190,7 @@ pub struct Dashboard {
     /// The line beside it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The picture it shows, by its file name in the set this build carries.
+    /// The icon it shows, from the dashboard's own icon set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     /// Whether it has no entry.

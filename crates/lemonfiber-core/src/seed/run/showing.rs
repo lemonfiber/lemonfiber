@@ -32,6 +32,7 @@ pub(super) async fn seed_dashboard(
         fillers,
         &crate::door::run::place(ctx, named.as_deref()),
         &search,
+        None,
     );
     let shown = match dashboard.panels().await {
         Ok(shown) => shown,

@@ -56,18 +56,6 @@ pub struct Register {
     installed: Vec<Installed>,
 }
 
-/// Read an icon that is no picture's name as none named: a record an earlier release wrote
-/// may name one of the icon sets a page asked another host for, and refusing the record
-/// for it would lose the only memory of what is installed.
-fn forget_icons(read: &mut Register) {
-    for placed in read.installed.iter_mut().flat_map(|one| &mut one.services) {
-        placed.icon = placed
-            .icon
-            .take()
-            .filter(|icon| lemonfiber_plugin::refusing::carried::is_picture(icon));
-    }
-}
-
 /// `written` without the adapters an older record named: each installed plugin's
 /// `adapters`, each of its services' `api`, and each of its recipe steps' `adapter`. No
 /// service or step names one now, and a record this build writes holds none.
@@ -135,9 +123,8 @@ impl Register {
         let mut written: serde_json::Value =
             serde_json::from_str(text).map_err(|why| Unreadable::Damaged(why.to_string()))?;
         forget_adapters(&mut written);
-        let mut read: Self =
+        let read: Self =
             serde_json::from_value(written).map_err(|why| Unreadable::Damaged(why.to_string()))?;
-        forget_icons(&mut read);
         read.once_each()?;
         read.as_written()?;
         Ok(read)
@@ -155,7 +142,7 @@ impl Register {
     /// than acted on.
     fn as_written(&self) -> Result<(), Unreadable> {
         use lemonfiber_plugin::refusing::carried::{
-            is_digest, is_label, is_plugin_id, is_reference, is_route, substituted,
+            is_digest, is_icon, is_label, is_plugin_id, is_reference, is_route, substituted,
         };
         let refused = |what: String| {
             Err(Unreadable::Damaged(format!(
@@ -178,6 +165,7 @@ impl Register {
                     && is_digest(&placed.digest)
                     && super::container::sound(placed)
                     && hostname.is_none_or(is_label)
+                    && placed.icon.as_deref().is_none_or(is_icon)
                     && placed.health.as_deref().is_none_or(is_route)
                     && [
                         Some(placed.name.as_str()),
