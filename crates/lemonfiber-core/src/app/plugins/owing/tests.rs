@@ -237,7 +237,7 @@ fn proofs_that_held_where_the_project_cannot_be_written_are_said_unsettled_with_
 }
 
 #[tokio::test]
-async fn a_guard_is_secured_before_its_owed_proof_unless_it_is_declared_unmanaged() {
+async fn a_guard_is_secured_before_a_proof_owed_beside_it_unless_it_is_declared_unmanaged() {
     use crate::test_support::egress::{self, GUARD};
     for (name, unmanaged, secured) in [
         ("owing-guard", Vec::new(), 1),
@@ -247,14 +247,19 @@ async fn a_guard_is_secured_before_its_owed_proof_unless_it_is_declared_unmanage
             0,
         ),
     ] {
+        let mut beside = a_placed("beside-the-guard", &[], None);
+        beside.speaks = vec!["status.watch@1".to_owned()];
+        let proof = crate::plugin::speaking(&beside.service);
+        let started = [beside.service.clone()];
         let mut guard = egress::guard();
-        guard.owed = vec![crate::plugin::speaking(GUARD).proof];
+        guard.services.push(beside);
+        guard.owed = vec![proof.proof];
         let http = egress::answering(lemonfiber_fixtures::http::Answer::reply(204, ""));
         let mut ctx = egress::recorded(name, guard, GUARD, http.clone(), egress::ran(), true)
             .with_patience(std::time::Duration::ZERO);
         ctx.settings.unmanaged = unmanaged;
 
-        let owing = asked(&ctx, &[GUARD.to_owned()]).await;
+        let owing = asked(&ctx, &started).await;
 
         assert_eq!(owing.proved.len(), 1, "{name}: {owing:?}");
         assert_eq!(egress::asked(&http), secured, "{name}");
