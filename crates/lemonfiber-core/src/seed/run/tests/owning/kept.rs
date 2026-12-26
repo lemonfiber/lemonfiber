@@ -64,6 +64,6 @@ fn a_refusal_names_every_place_the_accounts_are_kept() {
              delete /stack/mounts/one, /stack/mounts/two, which keep its accounts, and install \
              claimer again."
         ),
-        "{said}"
+        "the refusal does not name every place its accounts are kept"
     );
 }
