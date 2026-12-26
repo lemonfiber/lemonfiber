@@ -152,7 +152,7 @@ pub const EXPOSED_KEY: &str = "LEMONFIBER_EXPOSED";
 /// which is where the two registers part company and why.
 ///
 /// What an area covers, and what a declaration does and does not stop, is written in
-/// [`crate::unmanaged`] — including the one write it deliberately does not reach.
+/// [`crate::unmanaged`].
 ///
 /// `config/recyclarr=my own profiles live in here,sonarr=I tune this one by hand`
 pub(crate) const UNMANAGED_KEY: &str = "LEMONFIBER_UNMANAGED";

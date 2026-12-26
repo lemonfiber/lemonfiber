@@ -51,9 +51,24 @@ impl Entrusted {
     /// Every service among `fillers` it is handed to: each asked over its capability's
     /// contract that the operator's choices did not pass over.
     pub fn fillers(self, fillers: &Fillers) -> impl Iterator<Item = &Filler> {
-        fillers.services().filter(move |one| {
-            !fillers.passed_over(one) && one.contracted(self.capability, self.major)
-        })
+        fillers
+            .services()
+            .filter(move |one| self.handed(fillers, one))
+    }
+
+    /// What each service `fillers` leaves to the operator is called that it would otherwise
+    /// be handed to.
+    pub(crate) fn left_alone(self, fillers: &Fillers) -> impl Iterator<Item = &str> {
+        fillers
+            .unmanaged()
+            .filter(move |one| self.handed(fillers, one))
+            .map(move |one| fillers.behind(one).name.as_str())
+    }
+
+    /// Whether `one` is asked over its capability's contract and the operator's choices did
+    /// not pass it over.
+    fn handed(self, fillers: &Fillers, one: &Filler) -> bool {
+        !fillers.passed_over(one) && one.contracted(self.capability, self.major)
     }
 
     /// Whether it may be handed to `recipient`: a service of the stack's own or of a

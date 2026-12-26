@@ -29,7 +29,10 @@ pub(super) async fn acted(ctx: &Ctx, gathered: &Gathered, found: &Found) -> Heal
         .zip(curator)
         .and_then(|(entry, curator)| curator.titles.get(&entry.title_id))
         .cloned();
+    let holding = curator.map(|curator| &curator.id).into_iter();
+    let left_alone = gathered.leaves_alone(holding.chain(&found.client));
     let acts = match (curator, found.entry.as_ref()) {
+        _ if left_alone => refused_all(crate::unmanaged::UNWRITTEN),
         (Some(curator), Some(entry)) => match (&curator.held_back, entry.queued.as_ref()) {
             (Some(why), _) => refused_all(why),
             (None, None) => refused_all("its curator names no queue entry for it"),

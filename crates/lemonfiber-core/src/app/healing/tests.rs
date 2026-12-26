@@ -709,3 +709,33 @@ fn an_act_refused_for_no_reason_and_an_item_no_service_holds_are_said_plainly() 
 }
 
 mod albums;
+
+#[tokio::test]
+async fn a_curator_declared_unmanaged_is_read_and_nothing_of_it_is_dropped() {
+    let http = curating_wedged(true, answered(&DROPPED));
+    let mut ctx = ctx(
+        "healing-unmanaged",
+        &[
+            (crate::config::STUCK_SEARCH_AGAIN_KEY, "on"),
+            (crate::config::QUEUE_STRIKES_KEY, "1"),
+            (crate::config::QUEUE_GRACE_MINUTES_KEY, "0"),
+        ],
+        &http,
+    );
+    ctx.settings.unmanaged = vec![(TELEVISION.plugin.to_owned(), "mine to run".to_owned())];
+
+    let (read, said) = healed(&ctx).await;
+
+    assert!(http.asked_for("downloading"));
+    assert!(!http.asked_for("unqueue"));
+    assert!(!http.asked_for(curating(TELEVISION, "search")));
+    assert!(
+        read.runs.first().is_some_and(|run| !run.items.is_empty()
+            && run.items.iter().all(|item| item.acts.iter().all(|taken| {
+                taken.outcome == ActOutcome::Refused
+                    && taken.why.as_deref() == Some(crate::unmanaged::UNWRITTEN)
+            }))),
+        "{read:?}"
+    );
+    assert!(said.iter().all(|one| one.contains("not done")), "{said:?}");
+}

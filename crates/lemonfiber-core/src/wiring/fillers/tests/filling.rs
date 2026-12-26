@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use super::super::Fillers;
 use super::shipped;
 use crate::origin::Origin;
@@ -70,4 +72,42 @@ fn a_link_by_name_reaches_the_stacks_own_service_it_names() {
     );
     assert_eq!(fillers.named_by("seerr"), None);
     assert_eq!(gone.named_by("decline"), None);
+}
+
+#[test]
+fn an_ask_filled_by_a_service_left_to_the_operator_falls_to_no_other_service() {
+    let rival = an_installed(
+        "emby",
+        vec![a_placed("emby", &["identity.source"], Some(8920))],
+    );
+    let installed = [both_installed(), vec![rival]].concat();
+    let chosen = Chosen::read(Some("identity.source=jellyfin"));
+    let managed = shipped(&installed, &chosen, |_| ());
+    assert_eq!(
+        filled_by(&managed, "identity.source").map(|(filler, _)| filler),
+        Some("jellyfin".to_owned())
+    );
+    let kept_under = |fillers: &Fillers| {
+        managed
+            .service("jellyfin")
+            .and_then(|server| fillers.setting(server, crate::config::ADMIN_PASSWORD_SUFFIX))
+    };
+
+    let left = managed
+        .clone()
+        .leaving(BTreeSet::from(["jellyfin".to_owned()]));
+
+    assert_eq!(filled_by(&left, "identity.source"), None);
+    assert_eq!(left.service("jellyfin"), None);
+    assert!(left.unmanaged().map(|one| one.id.as_str()).eq(["jellyfin"]));
+    assert!(kept_under(&managed).is_some());
+    assert_eq!(kept_under(&left), kept_under(&managed));
+}
+
+#[test]
+fn a_capability_nothing_asks_for_is_not_filled_by_a_service_left_to_the_operator() {
+    let left =
+        shipped(&[], &Chosen::default(), |_| ()).leaving(BTreeSet::from(["seerr".to_owned()]));
+
+    assert_eq!(filled_by(&left, "request.intake"), None);
 }

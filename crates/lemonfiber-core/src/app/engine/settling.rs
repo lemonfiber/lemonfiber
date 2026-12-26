@@ -304,7 +304,7 @@ pub(crate) async fn settled_into(
     report.services = settled;
     let project =
         super::super::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
-    let fillers = super::super::targets::host_fillers(ctx, manifest, project.as_deref());
+    let fillers = super::super::targets::managed_fillers(ctx, manifest, project.as_deref());
     report.secured = crate::seed::run::secured(ctx, &fillers)
         .await
         .as_ref()

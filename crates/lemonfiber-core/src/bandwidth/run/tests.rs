@@ -699,3 +699,30 @@ fn every_refusal_this_command_makes_is_about_the_request() {
     assert_eq!(super::nothing_measured().code, NOTHING_MEASURED);
     assert_eq!(super::no_zone().code, NO_ZONE);
 }
+
+#[tokio::test]
+async fn a_client_declared_unmanaged_is_read_and_put_to_no_limit() {
+    let transport = a_transport();
+    let mut ctx = stacked("unmanaged", None, transport.clone());
+    ctx.settings.unmanaged = vec![(
+        crate::test_support::torrent::PLUGIN.to_owned(),
+        "mine to run".to_owned(),
+    )];
+
+    let shared = bandwidth(
+        &ctx,
+        &asking(|asked| {
+            asked.down = Some("2MiB".to_owned());
+            asked.cap = Some("100".to_owned());
+            asked.exceeded = Some("pause".to_owned());
+        }),
+    )
+    .await;
+
+    assert!(shared.is_ok_and(|shared| shared.clients.len() == 1));
+    let at = crate::test_support::torrent::operation;
+    assert!(transport.asked_for(at("throttled")));
+    for written in ["restrain", "stop", "resume"] {
+        assert!(!transport.asked_for(at(written)), "{written}");
+    }
+}

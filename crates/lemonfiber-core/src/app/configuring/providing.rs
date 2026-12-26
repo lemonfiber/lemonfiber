@@ -16,6 +16,7 @@ use crate::app::Ctx;
 use crate::config::store;
 use crate::credential::Propagation;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin, UsenetAccounts};
+use crate::unmanaged::UNWRITTEN;
 use crate::wiring::{Fillers, Withheld, USENET_LOGIN};
 
 #[cfg(test)]
@@ -217,6 +218,11 @@ pub(crate) fn unset(name: &str, set: &Set) -> Option<String> {
     }
 }
 
+/// What the Usenet client called `name` is said to be among what reads the login.
+fn consumer(name: &str) -> String {
+    format!("{name}, the Usenet client")
+}
+
 /// The login handed to every Usenet client the wiring uses, each reported as it stands:
 /// nothing where the settings hold no login, so a change that leaves none reaches no
 /// client.
@@ -229,7 +235,7 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
     let connections = crate::settings::usenet_connections(ctx);
     let mut reached = Vec::new();
     for one in clients(ctx, fillers).await {
-        let consumer = format!("{}, the Usenet client", one.name);
+        let consumer = consumer(&one.name);
         let client = match &one.reached {
             Reached::Over(client) => client,
             Reached::Unanswered => {
@@ -257,6 +263,11 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
             |detail| Propagation::failed(&consumer, &detail),
         ));
     }
+    reached.extend(
+        USENET_LOGIN
+            .left_alone(fillers)
+            .map(|name| Propagation::failed(&consumer(name), UNWRITTEN)),
+    );
     if !lost {
         crate::seed::run::save_baseline(ctx, &baseline);
     }

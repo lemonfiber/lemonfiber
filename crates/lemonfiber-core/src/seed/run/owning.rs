@@ -343,8 +343,7 @@ pub(crate) fn off(fillers: &Fillers, filler: &Filler, kept_off: &BTreeSet<String
 /// [`kept_off`] for the stack as it stands: the plugins the register holds, and the
 /// baseline the last seed left, an absent or unreadable one recording nothing held.
 pub(crate) fn kept_off_here(ctx: &Ctx, fillers: &Fillers) -> BTreeSet<String> {
-    let register =
-        crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let register = crate::app::plugins::read_or_empty(ctx);
     let (baseline, _) = super::load_baseline(ctx).starting();
     kept_off(fillers, register.installed(), &baseline)
 }

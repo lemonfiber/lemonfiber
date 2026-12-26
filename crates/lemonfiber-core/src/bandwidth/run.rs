@@ -49,7 +49,8 @@ use crate::config::paths::BANDWIDTH as RECORD;
 const ZONE: &str = "TZ";
 
 /// What the line is doing, and — where anything was asked for — what the clients
-/// say after being told.
+/// say after being told. A client the operator declared unmanaged is told nothing, and
+/// says what it holds.
 ///
 /// # Errors
 ///
@@ -100,11 +101,13 @@ pub(crate) async fn bandwidth(ctx: &Ctx, asked: &Asked) -> Result<Sharing, Box<P
     let wanted = wanted(&declared, lifted, reached);
 
     let writing = changing && !ctx.dry_run;
-    let fetch = declared
-        .cap
-        .map(|_| fetch(spent, declared.stopped, writing));
+    let unmanaged = crate::seed::run::unmanaged_here(ctx);
     let mut holding = Vec::new();
     for client in &clients {
+        let writing = writing && !unmanaged.contains(&client.service);
+        let fetch = declared
+            .cap
+            .map(|_| fetch(spent, declared.stopped, writing));
         holding.push(reaching::holding(client, &wanted, fetch, writing).await);
     }
 

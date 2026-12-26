@@ -20,7 +20,8 @@
 //! matches it, an indexer search declaring the minor that takes `rekey` is asked to write
 //! the key over its own; one declaring an earlier minor is said to perhaps still hold the
 //! earlier key. A rehearsal keeps no fingerprint. The fingerprints are also how the core
-//! knows which indexers it registered, so it asks to take back out only those.
+//! knows which indexers it registered, so it asks to take back out only those. A source the
+//! operator declared unmanaged is not asked and stays registered as it is.
 
 use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
 
@@ -109,7 +110,12 @@ pub(super) async fn seed_sources(
     wirings.extend(
         operators::seeded(ctx, fillers, (indexer, &mut *baseline), &operators, &names).await,
     );
-    let offered: Vec<&str> = claims.iter().map(|(name, _)| *name).collect();
+    let left_alone = left_alone(fillers);
+    let offered: Vec<&str> = claims
+        .iter()
+        .map(|(name, _)| *name)
+        .chain(left_alone.iter().map(String::as_str))
+        .collect();
     wirings.extend(removing::taken_back(ctx, fillers, (indexer, baseline), &offered).await);
     wirings
 }
@@ -127,6 +133,16 @@ fn sources(fillers: &Fillers) -> Vec<Source<'_>> {
                 registered_as: registered_as(serving),
             }
         })
+        .collect()
+}
+
+/// The name the core registers each indexer source among `fillers` that is left to the
+/// operator under.
+fn left_alone(fillers: &Fillers) -> Vec<String> {
+    fillers
+        .unmanaged()
+        .filter(|one| one.contracted(source::CAPABILITY, source::MAJOR))
+        .map(|speaking| registered_as(fillers.behind(speaking)))
         .collect()
 }
 

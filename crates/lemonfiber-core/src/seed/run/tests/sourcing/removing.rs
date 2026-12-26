@@ -245,3 +245,26 @@ async fn a_search_that_cannot_be_asked_or_does_not_answer_keeps_the_fingerprint(
     assert!(baseline.expected(SEARCH, &kept_as(GONE)).is_some());
     assert!(asked_out(&http).is_empty());
 }
+
+#[tokio::test]
+async fn a_source_left_to_the_operator_is_asked_nothing_and_stays_registered() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("removing-unmanaged");
+    let http = removing(answered(&IndexerRemoved::Removed));
+    let mut baseline = keeping(&[NAMED_BY_THE_CORE]);
+    let fillers = beside(&project, 5).leaving([SOURCE.to_owned()].into());
+
+    let wirings = reaching_over(
+        &project,
+        &fillers,
+        (http.clone(), false),
+        &[SOURCE, SEARCH],
+        &mut baseline,
+    )
+    .await;
+
+    assert!(wirings.is_empty(), "{wirings:?}");
+    assert!(http.requests().is_empty(), "{:?}", http.requests());
+    assert!(baseline
+        .expected(SEARCH, &kept_as(NAMED_BY_THE_CORE))
+        .is_some());
+}

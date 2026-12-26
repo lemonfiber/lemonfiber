@@ -286,8 +286,8 @@ pub(crate) async fn asked(
     secured
 }
 
-/// What asking an adapter what it speaks came to: whether it speaks exactly the
-/// contracts its manifest declares, asked again while it has not answered yet.
+/// What asking an adapter what it speaks came to, as [`conforming`] answers it, and what
+/// claiming the part it stands in front of did where it speaks `owner.claim`.
 pub(super) async fn spoken(
     ctx: &Ctx,
     stack: &Path,
@@ -295,6 +295,36 @@ pub(super) async fn spoken(
     placed: &crate::plugin::Placed,
     deadline: std::time::SystemTime,
 ) -> Verdict {
+    let adapter = match conforming(ctx, stack, installed, placed, deadline).await {
+        Ok(adapter) => adapter,
+        Err(departing) => return departing,
+    };
+    let restarted = Restarted {
+        ctx,
+        stack,
+        installed,
+        placed,
+        adapter: &adapter,
+    };
+    claiming(
+        ctx,
+        (stack, &adapter, deadline),
+        (installed, placed),
+        &restarted,
+    )
+    .await
+}
+
+/// The adapter where it speaks exactly the contracts its manifest declares and answers each
+/// live case as they say, asked again while it has not answered yet, or what it came to
+/// instead. Nothing is claimed.
+pub(super) async fn conforming(
+    ctx: &Ctx,
+    stack: &Path,
+    installed: &Installed,
+    placed: &crate::plugin::Placed,
+    deadline: std::time::SystemTime,
+) -> Result<lemonfiber_contract::Contracted, Verdict> {
     loop {
         let reached = crate::plugin::reaching::reached(ctx, stack, placed).await;
         let asked = match &reached {
@@ -303,24 +333,24 @@ pub(super) async fn spoken(
         };
         match (reached, asked) {
             (Ok(adapter), Ok(about)) => {
-                return held_to(
-                    ctx,
-                    (stack, deadline),
-                    &adapter,
-                    (installed, placed),
-                    &about,
-                )
-                .await
+                let faults = departing(&adapter, (installed, placed), &about).await;
+                return if faults.is_empty() {
+                    Ok(adapter)
+                } else {
+                    Err(Verdict::Failed { faults })
+                };
             }
             (Err(why), _) if ctx.seams.clock.now() >= deadline => {
-                return Verdict::Unproven {
+                return Err(Verdict::Unproven {
                     why: format!(
                         "{why}{}",
                         crate::app::engine::standing(ctx, &placed.service).await
                     ),
-                }
+                })
             }
-            (_, Err(why)) if ctx.seams.clock.now() >= deadline => return Verdict::Unproven { why },
+            (_, Err(why)) if ctx.seams.clock.now() >= deadline => {
+                return Err(Verdict::Unproven { why })
+            }
             _ => tokio::time::sleep(POLL).await,
         }
     }
@@ -335,13 +365,11 @@ pub(super) async fn spoken(
 /// digest, so it may list no release; one it does list is held to its own pin. Where the
 /// upstream is built on another's image, the release listed at its pin is the release it
 /// was built from.
-async fn held_to(
-    ctx: &Ctx,
-    (stack, deadline): (&Path, std::time::SystemTime),
+async fn departing(
     adapter: &lemonfiber_contract::Contracted,
     (installed, placed): (&Installed, &crate::plugin::Placed),
     about: &lemonfiber_contract::adapter::About,
-) -> Verdict {
+) -> Vec<String> {
     let mut faults: Vec<String> =
         lemonfiber_plugin::conformance::departs(&placed.speaks, &about.speaks)
             .into_iter()
@@ -403,23 +431,7 @@ async fn held_to(
         }
     }
     faults.extend(declaring::undeclarable(adapter, placed).await);
-    if !faults.is_empty() {
-        return Verdict::Failed { faults };
-    }
-    let restarted = Restarted {
-        ctx,
-        stack,
-        installed,
-        placed,
-        adapter,
-    };
-    claiming(
-        ctx,
-        (stack, adapter, deadline),
-        (installed, placed),
-        &restarted,
-    )
-    .await
+    faults
 }
 
 /// What claiming the part an adapter speaking `owner.claim` stands in front of came to:

@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{spoke, Recording};
@@ -88,6 +89,7 @@ fn quick(name: &str) -> Ctx {
 #[tokio::test]
 async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
     let ctx = quick("owing-kinds");
+    let nothing = BTreeSet::new();
     let stack = stack_of(&ctx);
     let deadline = ctx.seams.clock.now();
     let one = keeping("runs", "answers");
@@ -101,14 +103,21 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
 
     let speaks = crate::plugin::speaking("tunnel-adapter");
     assert_eq!(
-        came_to(&ctx, &stack, &one, &speaks, deadline).await,
+        came_to(&ctx, &stack, (&one, &nothing), &speaks, deadline).await,
         super::proving::spoken(&ctx, &stack, &one, adapter, deadline).await
     );
     let ran = one.run_proofs.first();
     assert!(ran.is_some());
     if let Some(run) = ran {
         assert_eq!(
-            came_to(&ctx, &stack, &one, &named("runs", "tunnel"), deadline).await,
+            came_to(
+                &ctx,
+                &stack,
+                (&one, &nothing),
+                &named("runs", "tunnel"),
+                deadline
+            )
+            .await,
             super::reproving::rerun(&ctx, &one, run).await
         );
     }
@@ -116,7 +125,14 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
     assert!(request.is_some());
     if let Some(request) = request {
         assert_eq!(
-            came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+            came_to(
+                &ctx,
+                &stack,
+                (&one, &nothing),
+                &named("answers", "tunnel"),
+                deadline
+            )
+            .await,
             super::proving::asked_inside(
                 &ctx,
                 tunnel,
@@ -131,18 +147,33 @@ async fn an_owed_proof_is_asked_the_way_its_kind_is_asked() {
 #[tokio::test]
 async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
     let ctx = quick("owing-unheld");
+    let nothing = BTreeSet::new();
     let stack = stack_of(&ctx);
     let deadline = ctx.seams.clock.now();
     let one = owing(&[]);
 
     assert_eq!(
-        came_to(&ctx, &stack, &one, &named("answers", "gone"), deadline).await,
+        came_to(
+            &ctx,
+            &stack,
+            (&one, &nothing),
+            &named("answers", "gone"),
+            deadline
+        )
+        .await,
         Verdict::Unproven {
             why: "its service is not in the record of what is installed".to_owned()
         }
     );
     assert_eq!(
-        came_to(&ctx, &stack, &one, &named("answers", "tunnel"), deadline).await,
+        came_to(
+            &ctx,
+            &stack,
+            (&one, &nothing),
+            &named("answers", "tunnel"),
+            deadline
+        )
+        .await,
         Verdict::Unproven {
             why: "it is not among the proofs the record of what is installed keeps".to_owned()
         }
@@ -203,4 +234,34 @@ fn proofs_that_held_where_the_project_cannot_be_written_are_said_unsettled_with_
         ),
         "{paid:?}"
     );
+}
+
+#[tokio::test]
+async fn a_guard_is_secured_before_a_proof_owed_beside_it_unless_it_is_declared_unmanaged() {
+    use crate::test_support::egress::{self, GUARD};
+    for (name, unmanaged, secured) in [
+        ("owing-guard", Vec::new(), 1),
+        (
+            "owing-guard-unmanaged",
+            vec![(GUARD.to_owned(), "mine to run".to_owned())],
+            0,
+        ),
+    ] {
+        let mut beside = a_placed("beside-the-guard", &[], None);
+        beside.speaks = vec!["status.watch@1".to_owned()];
+        let proof = crate::plugin::speaking(&beside.service);
+        let started = [beside.service.clone()];
+        let mut guard = egress::guard();
+        guard.services.push(beside);
+        guard.owed = vec![proof.proof];
+        let http = egress::answering(lemonfiber_fixtures::http::Answer::reply(204, ""));
+        let mut ctx = egress::recorded(name, guard, GUARD, http.clone(), egress::ran(), true)
+            .with_patience(std::time::Duration::ZERO);
+        ctx.settings.unmanaged = unmanaged;
+
+        let owing = asked(&ctx, &started).await;
+
+        assert_eq!(owing.proved.len(), 1, "{name}: {owing:?}");
+        assert_eq!(egress::asked(&http), secured, "{name}");
+    }
 }

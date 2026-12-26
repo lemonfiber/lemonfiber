@@ -9,7 +9,7 @@
 //! The choice is recorded first, so it is remembered even when the service cannot be
 //! reached; a rehearsal records nothing and applies nothing.
 
-use super::targets::fillers_here;
+use super::targets::{managed_fillers, project_directory};
 use super::Ctx;
 use crate::audio::Format;
 use crate::error::Problem;
@@ -50,19 +50,28 @@ pub(crate) async fn music(ctx: &Ctx, format: Format) -> Result<MusicReport, Box<
     })
 }
 
-/// Apply the format to the music service, reading what it said. A stack that cannot be
+/// Apply the format to the music service, reading what it said. One the operator declared
+/// unmanaged is left as it is and reported so. A stack that cannot be
 /// read, or no music service in it, or one that has not finished starting, is reported
 /// not-started — the choice is already recorded, and a later run reaches the service.
 async fn apply(ctx: &Ctx, format: Format) -> Triggered {
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
         return Triggered::NotStarted;
     };
-    let fillers = fillers_here(ctx, &manifest);
+    let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
+    let fillers = managed_fillers(ctx, &manifest, project.as_deref());
+    let files = |media_types: &[String]| media_types.iter().any(|media| media == MUSIC);
     let Some(curator) = crate::seed::run::curators(&fillers)
         .into_iter()
-        .find(|curator| curator.media_types().iter().any(|media| media == MUSIC))
+        .find(|curator| files(curator.media_types()))
     else {
-        return Triggered::NotStarted;
+        return if fillers.unmanaged().any(|one| files(&one.media_types)) {
+            Triggered::Failed {
+                detail: crate::unmanaged::UNWRITTEN.to_owned(),
+            }
+        } else {
+            Triggered::NotStarted
+        };
     };
     match curator.client(ctx).await {
         None => Triggered::NotStarted,

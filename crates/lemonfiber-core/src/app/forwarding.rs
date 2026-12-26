@@ -20,7 +20,7 @@ use crate::doctor::{Category, Finding, Verdict};
 use crate::error::Diagnose as _;
 use crate::instant::Instant;
 
-use super::targets::{host_fillers, project_directory};
+use super::targets::{host_fillers, managed_fillers, project_directory};
 use super::Ctx;
 
 pub use deciding::{acts, came_to, unheld, Asking, CameTo, Client, Last, Pass};
@@ -46,7 +46,7 @@ use crate::config::paths::FORWARDED as RECORD;
 /// where `asking` says to, journalling each port set as it is set.
 ///
 /// Nothing where this is a rehearsal, no guard fills the stack's egress, or the guard
-/// cannot tell.
+/// cannot tell. A client the operator declared unmanaged is passed nothing.
 pub async fn pass(
     ctx: &Ctx,
     manifest: &Manifest,
@@ -67,7 +67,8 @@ pub async fn pass(
     if !acts(asking, answer, last) {
         return Some(pass);
     }
-    for inside in reaching::inside(ctx, &fillers).await {
+    let managed = managed_fillers(ctx, manifest, project);
+    for inside in reaching::inside(ctx, &managed).await {
         let client = Client {
             came_to: to_client(answer, inside.client.as_deref()).await,
             service: inside.service,

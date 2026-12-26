@@ -8,7 +8,7 @@ use crate::app::fixtures::ctx_at;
 use crate::condition::{Conditions, Fault};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy, Severity};
-use crate::repair::{Attempt, Outcome, Repair, ATTEMPTS};
+use crate::repair::{Attempt, Outcome, Repair, Writing, ATTEMPTS};
 
 fn problem() -> Problem {
     Problem::new(
@@ -398,4 +398,23 @@ fn an_asked_consent_asks_and_holds_whatever_offer_stands() {
     assert_eq!(Consent::Asked.stance(), crate::repair::Stance::Ask);
     assert!(Consent::Asked.stands(&[repair("vpn.port")]));
     assert!(!Consent::Asked.agreed(&repair("vpn.port")));
+}
+
+#[tokio::test]
+async fn a_repair_writing_through_an_adapter_is_held_by_the_declaration_of_the_service_behind_it() {
+    use crate::test_support::media;
+    let mut ctx = ctx_at("repair-through-an-adapter");
+    media::MOVED.recorded(&ctx);
+    let check = crate::doctor::seasons::SeasonsCheck::new(Some(media::ADAPTER.to_owned()), None);
+    let mender: &dyn crate::doctor::Mend = &check;
+
+    assert_eq!(
+        super::permitted(&ctx, mender, &repair("services.seasons")).await,
+        Writing::Ours
+    );
+    ctx.settings.unmanaged = vec![(media::PLUGIN.to_owned(), "mine to run".to_owned())];
+    assert_eq!(
+        super::permitted(&ctx, mender, &repair("services.seasons")).await,
+        Writing::Unmanaged
+    );
 }
