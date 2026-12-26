@@ -3,6 +3,13 @@
   "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
   "type": "object",
   "properties": {
+    "accounts_in": {
+      "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "args": {
       "description": "The arguments its image's own entrypoint is handed, in order.",
       "type": "array",

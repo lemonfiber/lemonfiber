@@ -21550,6 +21550,13 @@
         "additionalProperties": false,
         "description": "The container fields an install record keeps for a service, beyond those every\nrecord already holds.",
         "properties": {
+          "accounts_in": {
+            "description": "The other services of its plugin whose mount trees keep the accounts that decide who\nholds it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "args": {
             "description": "The arguments its image's own entrypoint is handed, in order.",
             "items": {
