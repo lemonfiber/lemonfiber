@@ -119,9 +119,11 @@ codes! {
             take it; somebody else holds it; or it could not be asked. Nothing has been changed \
             — this is the doctor reporting what it found.",
         remedy: "Run lemonfiber seed to claim a service nobody holds, or lemonfiber reset where \
-            lemonfiber claimed it before. Where somebody else holds it and that was not you, \
-            reset its configuration and run lemonfiber seed. The message names the service and \
-            the secret lemonfiber holds for it.",
+            lemonfiber claimed it before. Where somebody else holds it and that was not you, do \
+            what the message says: reset its configuration and run lemonfiber seed, or, where \
+            its plugin keeps its accounts in another service, remove the plugin, delete the \
+            directories named and install it again. The message names the service and the \
+            secret lemonfiber holds for it.",
         household: fault,
     }
     /// Raised where the outside account a part is claimed through still shares data the

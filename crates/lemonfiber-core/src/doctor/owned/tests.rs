@@ -4,6 +4,8 @@ use lemonfiber_fixtures::owning;
 
 use super::{OwnedCheck, Part};
 use crate::doctor::{Check as _, Verdict};
+use crate::error::{Problem, Remedy};
+use crate::plugin::Accounts;
 use crate::ports::service::{Owner, Ownership, Unheld};
 
 /// How a part the check asks answers.
@@ -31,6 +33,7 @@ async fn verdicts(parts: Vec<Asked>) -> Vec<Verdict> {
                         id: format!("part-{at}"),
                         name: format!("Part {at}"),
                         secrets: vec!["CLAIMER_PASSWORD".to_owned()],
+                        accounts: None,
                         opts: false,
                     },
                     match answer {
@@ -93,6 +96,63 @@ async fn a_part_nobody_holds_or_somebody_else_holds_is_a_warning_naming_what_to_
     );
 }
 
+/// The problem reported of a part somebody else holds whose accounts are kept as `accounts`
+/// says.
+async fn theirs(accounts: Option<Accounts>) -> Option<Problem> {
+    let part = Part {
+        id: "part".to_owned(),
+        name: "Part".to_owned(),
+        secrets: Vec::new(),
+        accounts,
+        opts: false,
+    };
+    let owner = Arc::new(owning::Part::answering(Some(Owner::Theirs))) as Arc<dyn Ownership>;
+    OwnedCheck::new(vec![(part, Some(owner))])
+        .run()
+        .await
+        .into_iter()
+        .find_map(|finding| match finding.verdict {
+            Verdict::Warn(problem) => Some(problem),
+            _ => None,
+        })
+}
+
+#[tokio::test]
+async fn a_part_somebody_else_holds_is_freed_by_deleting_where_its_accounts_are_kept() {
+    let found = theirs(Some(Accounts {
+        plugin: "claimer".to_owned(),
+        trees: vec!["/srv/stack/mounts/claimer-db".into()],
+    }))
+    .await;
+
+    assert!(
+        found.as_ref().is_some_and(|problem| problem
+            .meaning
+            .contains("Only a Part holding no account can be claimed")
+            && problem.meaning.contains("/srv/stack/mounts/claimer-db")),
+        "{found:?}"
+    );
+    assert_eq!(
+        found.map(|problem| problem.remedies),
+        Some(vec![Remedy::new(
+            "Remove claimer, delete what is named below, and install it again: only a Part \
+             holding no account can be claimed"
+        )
+        .with_detail("/srv/stack/mounts/claimer-db")])
+    );
+}
+
+#[tokio::test]
+async fn a_part_somebody_else_holds_naming_nowhere_for_its_accounts_is_freed_by_its_configuration()
+{
+    assert_eq!(
+        theirs(None).await.map(|problem| problem.remedies),
+        Some(vec![Remedy::new(
+            "If that was not you, reset Part's configuration and run lemonfiber seed"
+        )])
+    );
+}
+
 #[tokio::test]
 async fn a_part_that_cannot_be_asked_over_its_contract_is_a_warning_never_a_pass() {
     let verdicts = verdicts(vec![Asked::Unaskable]).await;
@@ -141,6 +201,7 @@ async fn a_part_answering_with_no_answer_while_it_starts_is_unverified_never_any
             id: "part-0".to_owned(),
             name: "Part 0".to_owned(),
             secrets: Vec::new(),
+            accounts: None,
             opts: false,
         },
         Some(Arc::new(owning::Part::garbled("502 Bad Gateway")) as Arc<dyn Ownership>),
@@ -166,6 +227,7 @@ async fn opting(part: owning::Part) -> Vec<(String, Verdict)> {
             id: "plex".to_owned(),
             name: "Plex".to_owned(),
             secrets: Vec::new(),
+            accounts: None,
             opts: true,
         },
         Some(Arc::new(part) as Arc<dyn Ownership>),
@@ -234,6 +296,7 @@ async fn only_a_part_lemonfiber_holds_at_a_minor_declaring_it_is_asked_to_opt_ou
             id: "plex".to_owned(),
             name: "Plex".to_owned(),
             secrets: Vec::new(),
+            accounts: None,
             opts: false,
         },
         Some(Arc::clone(&part) as Arc<dyn Ownership>),

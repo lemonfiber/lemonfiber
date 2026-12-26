@@ -156,6 +156,18 @@ fn an_installed_part_whose_service_runs_beside_a_sibling_is_kept_without_it() {
 }
 
 #[test]
+fn an_installed_part_whose_accounts_a_sibling_keeps_is_kept_without_naming_it() {
+    let copy = PLAYER.replace(
+        "replaces = \"player\"\n",
+        "replaces = \"player\"\naccounts_in = [\"player-db\"]\n",
+    );
+    assert!(copy.contains("accounts_in = [\"player-db\"]"));
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert_eq!(field(&player, "image"), Some("example.invalid/player"));
+    assert!(player.get("accounts_in").is_none(), "{player:?}");
+}
+
+#[test]
 fn what_only_the_plugin_reads_stays_out_of_the_kept_service() {
     let player = player(&stack(&[held("player", Stage::Installed, PLAYER)]));
     assert_eq!(field(&player, "replaces"), None);

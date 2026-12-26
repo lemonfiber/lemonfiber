@@ -37,6 +37,10 @@ pub struct Fields {
     /// The other service of its plugin it runs only beside.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub with: Option<String>,
+    /// The other services of its plugin whose mount trees keep the accounts that decide who
+    /// holds it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accounts_in: Vec<String>,
     /// The paths beneath its configuration directory it rebuilds when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,

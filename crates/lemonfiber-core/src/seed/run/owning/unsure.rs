@@ -1,7 +1,7 @@
 //! How a part is said whose holder lemonfiber cannot be sure of: one its record says it
 //! holds that could not be checked, and one whose lapsed code could not be dropped.
 
-use super::{connection, refusal, Claimable};
+use super::{connection, theirs, Claimable};
 use crate::ports::service::{Failure, Owner};
 use crate::seed::{State, Wiring};
 
@@ -41,9 +41,7 @@ pub(super) fn unlapsed(
     let name = claimable.part.name.as_str();
     let state = match owner {
         Some(Ok(Owner::Ours)) => State::AlreadyWired,
-        Some(Ok(Owner::Theirs)) => State::Refused {
-            reason: refusal(name, &claimable.speaker.upstream_settings()),
-        },
+        Some(Ok(Owner::Theirs)) => theirs(claimable),
         _ => return Wiring::settled(connection(name), State::Failed { detail }),
     };
     let mut wiring = Wiring::settled(connection(name), state);

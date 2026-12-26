@@ -18,10 +18,8 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_contract::capabilities::owner::claim;
-
 use crate::addressing::{named, placed, PARAMETERS, QUERY, VALUED};
-use crate::schema::{Manifest, On, Recipe, Step, RUN};
+use crate::schema::{Manifest, On, Recipe, Service, Step, RUN};
 use crate::Violation;
 
 // Guards that look back, retries within the published bounds, and captures that read
@@ -84,9 +82,7 @@ pub fn claims_for_nobody(manifest: &Manifest) -> bool {
 
 /// Whether a service of this manifest speaks `owner.claim@1`, which a claim recipe waits on.
 fn claims(manifest: &Manifest) -> bool {
-    manifest.services.iter().any(|service| {
-        lemonfiber_contract::speaks(&service.speaks, claim::CAPABILITY, claim::MAJOR)
-    })
+    manifest.services.iter().any(Service::speaks_claim)
 }
 
 /// Whether a destination a manifest names is a host outside the stack, which a value

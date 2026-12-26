@@ -110,6 +110,9 @@ pub struct Filler {
     /// Each part of the credential it hands that service, where it is an adapter, to the
     /// name the secret store holds that part under.
     pub upstream: BTreeMap<String, String>,
+    /// Where the accounts that decide who holds it are kept, where its plugin's manifest
+    /// names other services that keep them and the stack has been written to disk.
+    pub accounts: Option<crate::plugin::Accounts>,
     /// The API it answers the stack's other services in, where it names one.
     pub native: Option<String>,
     /// The id of the stack's service it takes the place of, where it names one.

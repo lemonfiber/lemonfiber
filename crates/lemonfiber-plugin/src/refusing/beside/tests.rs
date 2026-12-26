@@ -1,29 +1,8 @@
-use crate::refusing::tests::{said, with};
-
-/// A sibling of the fixture's service, `id`, with `added` in its table.
-fn sibling(id: &str, added: &str) -> String {
-    format!(
-        "[[service]]\nid          = \"{id}\"\nname        = \"Komga {id}\"\n\
-         image       = \"docker.io/gotson/komga\"\n\
-         digest      = \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\n\
-         tag         = \"1.11.0\"\ncriticality = \"important\"\n{added}\n"
-    )
-}
-
-/// What the fixture says where its service declares `added` and its plugin also runs
-/// `siblings`, each a sibling's id and what its table adds.
-fn running(added: &str, siblings: &[(&str, &str)]) -> Vec<String> {
-    let siblings: String = siblings
-        .iter()
-        .map(|(id, added)| sibling(id, added))
-        .collect();
-    said(&with(added).replace("[[claim]]\n", &format!("{siblings}[[claim]]\n")))
-}
+use crate::refusing::tests::siblings::{refused_at, running};
 
 /// The refusals said where `id` names what it runs beside.
 fn refused<'a>(said: &'a [String], id: &str) -> Vec<&'a String> {
-    let at = format!("service {id}.with");
-    said.iter().filter(|one| one.contains(&at)).collect()
+    refused_at(said, id, "with")
 }
 
 #[test]
