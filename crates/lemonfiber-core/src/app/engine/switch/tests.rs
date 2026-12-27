@@ -1,8 +1,5 @@
-use super::{leaving, moved};
+use super::{beside, holding, leaving, moved};
 use crate::docker::{Criticality, Service, State};
-use lemonfiber_manifest::Manifest;
-
-const STACK: &str = lemonfiber_bundled::STACK;
 
 fn service(id: &str, state: State) -> Service {
     Service {
@@ -92,12 +89,64 @@ fn a_host_managed_service_is_neither_started_nor_stopped() {
 /// active, so the stop command has to name the profiles being left.
 #[test]
 fn the_stop_names_the_profiles_it_is_leaving_not_the_ones_it_is_going_to() {
-    let plan = Manifest::from_toml(STACK)
-        .ok()
-        .map(|manifest| leaving(&manifest, &["qbittorrent".to_owned()]));
-    assert!(
-        plan.as_ref()
-            .is_some_and(|plan| plan.profiles.iter().any(|profile| profile == "torrent")),
-        "{plan:?}"
+    let running = [
+        service("jellyfin", State::Healthy),
+        Service {
+            profile: "torrent".to_owned(),
+            ..service("qbittorrent-adapter", State::Healthy)
+        },
+    ];
+
+    let plan = leaving(&running, &["qbittorrent-adapter".to_owned()]);
+
+    assert_eq!(plan.profiles.into_iter().collect::<Vec<_>>(), ["torrent"]);
+}
+
+/// What the project holds back is in the new shape all the same: a switch leaves its
+/// container as it stands, and never says it starts one.
+#[test]
+fn a_service_the_new_shape_holds_back_is_kept_where_it_runs_and_never_started() {
+    let elsewhere = |id: &str, state| Service {
+        profile: "torrent".to_owned(),
+        ..service(id, state)
+    };
+    let running = [
+        service("jellyfin", State::Healthy),
+        service("reader", State::Healthy),
+        service("reader-adapter", State::Stopped),
+        elsewhere("client", State::Healthy),
+    ];
+    let plan = crate::stack::closure::Plan::one("jellyfin", "media");
+
+    let switched = moved(
+        &running,
+        &holding(&plan, &["jellyfin".to_owned()], &running),
     );
+
+    assert_eq!(switched.kept, ["jellyfin", "reader"]);
+    assert_eq!(switched.started, Vec::<String>::new());
+    assert_eq!(switched.stopped, ["client"]);
+}
+
+/// The fence of a service left behind is stopped with it, held back or not, and that of a
+/// service kept is left alone.
+#[test]
+fn what_lemonfiber_writes_beside_a_service_left_behind_is_stopped_with_it() {
+    let mut project = crate::test_support::a_project(
+        "\
+services:
+  client: { profiles: [torrent] }
+  client-fence: { profiles: [torrent] }
+  waiting-fence: { profiles: [lemonfiber.waiting, lemonfiber.stopping.torrent] }
+  reader-fence: { profiles: [media] }
+",
+    );
+    for service in ["client", "waiting", "reader"] {
+        project
+            .fences
+            .insert(service.to_owned(), crate::fence::of(service));
+    }
+    let plan = crate::stack::closure::Plan::one("client", "torrent");
+
+    assert_eq!(beside(&plan, &project), ["client-fence", "waiting-fence"]);
 }

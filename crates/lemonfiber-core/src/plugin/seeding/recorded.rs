@@ -12,7 +12,7 @@ use crate::plugin::program::{shipped, shipped_at, sourced, Starting, MOST_BYTES}
 /// secret no starting file of the service may. A file that is not there or cannot be read is
 /// left to the recording that starts the service over it.
 #[must_use]
-pub(crate) fn refused(manifest: &Manifest, root: &Path) -> Vec<Violation> {
+pub(super) fn refused(manifest: &Manifest, root: &Path) -> Vec<Violation> {
     manifest
         .services
         .iter()

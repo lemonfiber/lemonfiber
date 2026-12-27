@@ -201,6 +201,9 @@ pub async fn start_progress(
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
             let (offer, approved) = super::installing::answering(agreed);
+            if offer.is_some() {
+                super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
+            }
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
                     return Err(Box::new(super::installing::unanswered(&offline)));
@@ -209,13 +212,16 @@ pub async fn start_progress(
             }
         }
     }
+    if installed.is_empty() {
+        super::unheld::refused(ctx, forms, &action, &[]).await?;
+    }
     let super::Readied {
         manifest,
         command,
-        report,
         sweep,
         copies,
         renewal,
+        addressed,
         ..
     } = readied(ctx, forms, &action, false).await?;
     // Refused where the data location is not there, after waiting for it. The
@@ -230,7 +236,7 @@ pub async fn start_progress(
     crate::certificate::declared::made_before_start(ctx, &manifest)?;
     // Let go of what this start addresses, as the waited-on path does: a service that
     // falls over on the way up fell over, whoever stopped it last.
-    super::before(ctx, &action, &super::addressed(&action, &report.plan))?;
+    super::before(ctx, &action, &addressed)?;
     let held = renewal.carried_out(ctx).await?.installing(&installed);
     let progress = ctx
         .seams
@@ -266,6 +272,7 @@ pub async fn started(
     let super::Readied {
         manifest,
         mut report,
+        addressed,
         ..
     } = readied(ctx, forms, &action, false).await?;
     report.status = status;
@@ -274,7 +281,6 @@ pub async fn started(
     // last start through the *other* path named, which is worse than nothing.
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
-    let addressed = super::addressed(&action, &report.plan);
     if status == Some(0) {
         settled_into(ctx, &manifest, &mut report, (&addressed, before)).await?;
     } else {
@@ -311,9 +317,15 @@ const PULLING: [&str; 9] = [
     "Already exists",
 ];
 
+/// Whether `line` is one Compose writes about pulling an image.
+fn pulls(line: &str) -> bool {
+    PULLING.iter().any(|word| line.contains(word))
+}
+
 /// Run `command`, handing the narrator each line the engine writes while pulling as it
 /// arrives: every line of a pull, and of a start those [`PULLING`] names. The lines it keeps
-/// are those [`super::registry::decides`] reads to decide whether the command runs again.
+/// are every one that is not about pulling, so what a command that fails said last is known,
+/// and those [`super::registry::decides`] reads to decide whether the command runs again.
 pub(super) async fn narrated(
     ctx: &Ctx,
     command: &[String],
@@ -327,13 +339,13 @@ pub(super) async fn narrated(
     };
     while let Some(event) = progress.recv().await {
         if let Progress::Line(line) = &event {
-            if super::registry::decides(line) {
+            if super::registry::decides(line) || !pulls(line) {
                 output.stderr.push_str(line);
                 output.stderr.push('\n');
             }
         }
         match event {
-            Progress::Line(line) if !starting || PULLING.iter().any(|word| line.contains(word)) => {
+            Progress::Line(line) if !starting || pulls(&line) => {
                 ctx.narrator.pulled(&line).await;
             }
             Progress::Line(_) => {}

@@ -158,7 +158,17 @@ async fn read_through(
     http: Arc<dyn Http>,
     random: Option<u8>,
 ) -> Result<Recorded, super::super::Unreadable> {
-    let program = Proving::fencing();
+    read_on(at, serving, http, random, &Proving::fencing()).await
+}
+
+/// The same, on an engine running the fence's image as `program` does.
+async fn read_on(
+    at: &Path,
+    serving: &Serves,
+    http: Arc<dyn Http>,
+    random: Option<u8>,
+    program: &Arc<Proving>,
+) -> Result<Recorded, super::super::Unreadable> {
     let shared = || -> Arc<dyn Http> { Arc::clone(&http) };
     record(
         at,
@@ -557,20 +567,22 @@ async fn with_no_randomness_there_is_no_key_for_the_adapter_and_nothing_is_start
 
 #[cfg(unix)]
 #[tokio::test]
-async fn starting_files_holding_a_link_are_refused_for_the_upstream_and_for_the_adapter() {
-    for (service, step) in [
-        ("jellyfin", "starting files"),
-        ("jellyfin-adapter", "adapter's starting files"),
-    ] {
+async fn starting_files_holding_a_link_refuse_the_manifest_and_start_nothing() {
+    for service in ["jellyfin", "jellyfin-adapter"] {
         let at = source("fronted-linked", FRONTED);
         let starting = at.join("config").join(service);
         let _ = std::fs::create_dir_all(&starting);
         let _ = std::os::unix::fs::symlink("/etc/hosts", starting.join("hosts"));
-        let read = recorded(&at, &engine(), &answering(), Some(7)).await;
-        assert_eq!(
-            failed_at(&read).first().map(|(step, _)| step.as_str()),
-            Some(step)
+        let serving = engine();
+        let read = read(&at, &serving, &answering(), Some(7)).await;
+        assert!(
+            read.as_ref().is_ok_and(|read| read
+                .refusals
+                .iter()
+                .any(|one| one.location == "config" && one.message.contains("is a link"))),
+            "{service}: {read:?}"
         );
+        assert!(serving.asked().is_empty());
     }
 }
 

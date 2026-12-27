@@ -2,10 +2,11 @@
 //! them, because a proof owed them did not hold, or until the operator gives what they
 //! need to start, and what a start lemonfiber chose itself leaves out because of it.
 
+use super::gate::Hold;
 use super::{egressed, fenced, starts};
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::model::Waiting;
+use crate::model::{Unran, Waiting};
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -43,7 +44,7 @@ pub(crate) fn wanting(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Ve
 /// it waits under [`crate::project::WAITING`] for a value, for a proof owed it, or with one
 /// that does.
 pub(super) fn held(project: &Project, service: &str) -> bool {
-    !super::gate::Hold::of(project, service).is_empty()
+    !Hold::of(project, service).is_empty()
 }
 
 /// `action` with each service `project` holds back left out of the services a start names,
@@ -86,16 +87,38 @@ pub(super) async fn moved_and_waiting(
     }
 }
 
+/// Each of `services` the stack, as this machine would write it now from `manifest`, holds
+/// back, with why, in the words a start naming it is refused with.
+pub(crate) fn held_among(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    services: impl IntoIterator<Item = String>,
+) -> Vec<Unran> {
+    let project = written_now(ctx, manifest);
+    services
+        .into_iter()
+        .filter_map(|service| {
+            let because = Hold::said(&project, &service, || wanting(ctx, manifest))?;
+            Some(Unran { service, because })
+        })
+        .collect()
+}
+
+/// The project as this machine would write it now from `manifest`.
+fn written_now(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Project {
+    let installed = crate::app::plugins::read(ctx)
+        .map(|register| register.installed().to_vec())
+        .unwrap_or_default();
+    crate::app::project::current(ctx, manifest, &installed)
+}
+
 /// Whether the stack, as this machine would write it now from `manifest`, holds a service
 /// back for any reason: what a start lemonfiber makes of one service alone leaves out.
 pub(crate) fn held_now(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> impl Fn(&str) -> bool {
-    let installed = crate::app::plugins::read(ctx)
-        .map(|register| register.installed().to_vec())
-        .unwrap_or_default();
-    let project = crate::app::project::current(ctx, manifest, &installed);
+    let project = written_now(ctx, manifest);
     move |service: &str| held(&project, service)
 }
 

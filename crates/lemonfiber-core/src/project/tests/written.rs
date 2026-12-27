@@ -5,48 +5,78 @@ use super::{carried, entry, environment, project};
 use crate::plugin::Installed;
 use crate::wiring::Chosen;
 
+/// `part` as an install of another copy than the one this build pins recorded it.
+fn from_another_copy(part: &Installed) -> Installed {
+    Installed {
+        manifest: format!("{}-elsewhere", part.manifest),
+        tree: format!("{}-elsewhere", part.tree),
+        ..part.clone()
+    }
+}
+
+/// Each part of the bundle keeps the place of the stack's service whichever copy it was
+/// installed from: every service stands in the project once, in the profile the bundle
+/// names, written as it is from the pinned copy.
 #[test]
-fn a_part_installed_as_a_third_party_plugin_writes_every_field_as_it_does_first_party() {
+fn a_part_installed_from_another_copy_is_written_as_from_the_one_pinned() {
+    let manifest = carried();
     let parts = crate::test_support::adapted::installed_parts();
-    let foreign: Vec<Installed> = parts
-        .iter()
-        .cloned()
-        .map(|mut part| {
-            part.tree = format!("{}-elsewhere", part.tree);
-            part
-        })
-        .collect();
-    let mut manifest = carried();
-    manifest.services.retain(|service| {
-        !parts
-            .iter()
-            .flat_map(|part| &part.services)
-            .any(|placed| placed.service == service.id)
-    });
-    let first = project(&manifest, &parts);
-    let third = project(&manifest, &foreign);
-    let compared: Vec<&str> = parts
-        .iter()
-        .flat_map(|part| &part.services)
-        .map(|placed| placed.service.as_str())
-        .filter(|service| !entry(&third, service).is_null())
-        .collect();
-    assert!(!compared.is_empty());
-    let declared = |project: &Project, service: &str| {
-        let mut written = entry(project, service);
-        if let Some(fields) = written.as_mapping_mut() {
-            fields.remove("profiles");
-            fields.remove("networks");
-        }
-        written
-    };
-    for service in compared {
+    let behind: Vec<Installed> = parts.iter().map(from_another_copy).collect();
+    assert!(!parts.is_empty());
+
+    for (part, other) in parts.iter().zip(&behind) {
+        let written = project(&manifest, std::slice::from_ref(other));
         assert_eq!(
-            declared(&first, service),
-            declared(&third, service),
-            "{service}"
+            crate::project::document::unreadable(&written.text),
+            None,
+            "{}",
+            part.plugin
+        );
+        assert_eq!(
+            written.text,
+            project(&manifest, std::slice::from_ref(part)).text,
+            "{}",
+            part.plugin
+        );
+        assert_eq!(
+            crate::plugin::profile_of(other),
+            crate::plugin::profile_of(part)
+        );
+        assert_ne!(
+            crate::plugin::profile_of(other),
+            crate::plugin::profile(&part.plugin)
         );
     }
+    let together = project(&manifest, &behind);
+    assert_eq!(crate::project::document::unreadable(&together.text), None);
+    assert_eq!(together.text, project(&manifest, &parts).text);
+}
+
+/// A service another plugin holds the id of is written once, as the plugin's: the project
+/// holds one service under an id.
+#[test]
+fn a_stack_service_whose_id_a_plugin_holds_is_not_written_beside_it() {
+    let stranger = crate::test_support::an_installed(
+        "comics",
+        vec![crate::test_support::a_placed("jellyfin", &[], Some(25600))],
+    );
+    let written = project(&carried(), &[stranger]);
+
+    assert_eq!(crate::project::document::unreadable(&written.text), None);
+    assert_eq!(
+        entry(&written, "jellyfin")
+            .get("profiles")
+            .and_then(|profiles| profiles.get(0))
+            .and_then(Yaml::as_str),
+        Some(crate::plugin::profile("comics").as_str())
+    );
+}
+
+#[test]
+fn a_document_holding_a_service_twice_is_unreadable_and_names_it() {
+    let twice = "services:\n  seerr:\n    image: a\n  seerr:\n    image: b\n";
+    let said = crate::project::document::unreadable(twice).unwrap_or_default();
+    assert!(said.contains("seerr"), "{said}");
 }
 
 #[test]

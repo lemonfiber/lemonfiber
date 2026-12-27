@@ -222,6 +222,19 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     })
 }
 
+/// `plan` with what a start of it offers to install counted in its memory estimate, each
+/// install on offer, and the offer that answers them all.
+pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> (Plan, Vec<InstallOffered>, Option<String>) {
+    match offered(ctx, &plan).await {
+        Some(offline) => (
+            super::estimating::counting(ctx, plan, &offline.coming),
+            offline.installs,
+            offline.offer,
+        ),
+        None => (plan, Vec::new(), None),
+    }
+}
+
 /// What a start offers to install over `forms`, read through the plugin path: nothing where
 /// every part they hold is installed or has run here.
 ///
@@ -317,7 +330,8 @@ pub(crate) enum Answered {
     Installed(Vec<String>),
 }
 
-/// What a start at boot starts while installs wait: every service the forms hold but each
+/// What a start at boot starts while installs wait: every service the forms hold, those an
+/// installed plugin brings into their profiles among them, but each
 /// part awaiting its install and every service placed inside one's network, which Compose
 /// would otherwise start with it. Nothing where no install waits.
 ///
@@ -345,11 +359,9 @@ pub(crate) async fn without_waiting(
             .collect(),
         &topology.placed,
     );
-    let started = plan
-        .services
-        .into_iter()
-        .filter(|service| !left.contains(service))
-        .collect();
+    let installed = super::estimating::beside(ctx, &[]);
+    let started = super::estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan)
+        .started_without(&left);
     Ok(Some((started, offline)))
 }
 
@@ -388,6 +400,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         command: Vec::new(),
         rehearsed: false,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

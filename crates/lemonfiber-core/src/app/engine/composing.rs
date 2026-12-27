@@ -28,6 +28,8 @@ pub(super) struct Composed {
     pub(super) stack: std::path::PathBuf,
     /// Stack files the operator had edited, preserved rather than overwritten.
     pub(super) stack_edits: Vec<StackEdit>,
+    /// Each service the command runs, stops or takes away.
+    pub(super) addressed: Vec<String>,
     /// The project the command runs.
     pub(super) project: crate::project::Project,
     /// The networks a start created and created again before writing the project.
@@ -85,6 +87,57 @@ impl Renewal {
         }
         Ok(before)
     }
+}
+
+/// Each service `action` over the document of `project` keeps running, stops or takes away:
+/// each it names, or everything the profiles of `plan` start, what `plan` holds first, less
+/// each service that runs only on a schedule and each lemonfiber writes itself: a fence, an
+/// egress and the pass service. What the project holds back is in none of them but where
+/// `plan` activates the profile a stop reaches it by.
+pub(super) fn touched(
+    action: &Action,
+    plan: &Plan,
+    project: &crate::project::Project,
+) -> Vec<String> {
+    if let Some(named) = super::named(action) {
+        return named;
+    }
+    let mut active = crate::project::document::active(&project.text, &plan.profiles);
+    let mut left = crate::project::document::unkept(&project.text);
+    left.extend(project.beside());
+    active.retain(|service| !left.contains(service));
+    let (mut held, brought): (Vec<String>, Vec<String>) = active
+        .into_iter()
+        .partition(|service| plan.services.contains(service));
+    held.sort_by_key(|service| plan.services.iter().position(|one| one == service));
+    held.extend(brought);
+    held
+}
+
+/// `plan` as `action` runs it over `project`: one that stops or takes away everything the
+/// plan holds activates what the project holds back from it too, since a container may
+/// still run from before it was held back, and any other activates none of that.
+pub(super) fn reached_by(action: &Action, plan: &Plan, project: &crate::project::Project) -> Plan {
+    let mut acting = plan.clone();
+    if super::named(action).is_none() && matches!(action, Action::Down | Action::Stop(_)) {
+        acting.profiles = project.stopped_with(&plan.profiles);
+    }
+    acting
+}
+
+/// Each service `action` reaches: each it names, or everything `plan` holds with every other
+/// service of the document `text` in a profile the plan activates, which the engine starts
+/// with them.
+pub(super) fn reaching(action: &Action, plan: &Plan, text: &str) -> Vec<String> {
+    let mut reaching = super::addressed(action, plan);
+    if super::named(action).is_none() {
+        reaching.extend(
+            crate::project::document::active(text, &plan.profiles)
+                .into_iter()
+                .filter(|service| !plan.services.contains(service)),
+        );
+    }
+    reaching
 }
 
 /// Resolve the named forms to their plan and the `docker compose` argument vector
@@ -150,19 +203,22 @@ pub(super) async fn compose(
     super::gate::gated(action, &project, chooser, || {
         super::holding::wanting(ctx, &manifest)
     })?;
+    super::unmet::refused(ctx, action, &project, &plan).await?;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),
-        scope: super::addressed(action, &plan),
+        scope: reaching(action, &plan, &project.text),
         displaced: prepared.networking.displaced.clone(),
         plan: plan.clone(),
         stack: stack.clone(),
     };
-    let command = build(&plan, &ctx.settings, &stack, action, ctx.environment);
+    let acting = reached_by(action, &plan, &project);
+    let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
     Ok(Composed {
         manifest,
         plan,
         command,
+        addressed: touched(action, &acting, &project),
         action: action.clone(),
         stack,
         stack_edits: edits,

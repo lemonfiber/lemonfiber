@@ -4,17 +4,22 @@ use crate::model::LifecycleReport;
 use crate::stack::closure::Plan;
 use crate::stack::compose::Action;
 
-/// A report of a restart of `services`, as a rehearsal would read it.
-fn report(services: &[&str]) -> LifecycleReport {
+/// `services` as the ones an action is over.
+fn over(services: &[&str]) -> Vec<String> {
+    services
+        .iter()
+        .map(|service| (*service).to_owned())
+        .collect()
+}
+
+/// A report of a restart, as a rehearsal would read it.
+fn report() -> LifecycleReport {
     LifecycleReport {
         action: "restart".to_owned(),
         plan: Plan {
             forms: vec!["media".to_owned()],
             profiles: std::collections::BTreeSet::new(),
-            services: services
-                .iter()
-                .map(|service| (*service).to_owned())
-                .collect(),
+            services: Vec::new(),
             dropped: Vec::new(),
             filtered: Vec::new(),
             footprint: crate::stack::closure::Footprint::default(),
@@ -26,6 +31,7 @@ fn report(services: &[&str]) -> LifecycleReport {
         command: Vec::new(),
         rehearsed: true,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),
@@ -57,24 +63,28 @@ fn report(services: &[&str]) -> LifecycleReport {
 
 #[test]
 fn a_restart_answers_the_offer_its_services_name() {
-    let mut rehearsed = report(&["sonarr", "radarr"]);
+    let services = over(&["sonarr", "radarr"]);
+    let mut rehearsed = report();
     let restart = Action::Restart(Vec::new());
-    assert!(answered(&restart, &mut rehearsed, None).is_ok());
+    assert!(answered(&restart, (&mut rehearsed, &services), None).is_ok());
     let offer = rehearsed.offer.clone();
-    assert_eq!(
-        offer.as_deref(),
-        Some(restarting(&["sonarr".to_owned(), "radarr".to_owned()]).as_str())
-    );
+    assert_eq!(offer.as_deref(), Some(restarting(&services).as_str()));
 
-    let mut again = report(&["sonarr", "radarr"]);
-    assert!(answered(&restart, &mut again, offer.as_deref()).is_ok());
+    let mut again = report();
+    assert!(answered(&restart, (&mut again, &services), offer.as_deref()).is_ok());
 }
 
 #[test]
 fn a_restart_answering_an_offer_for_other_services_is_refused() {
-    let offer = restarting(&["sonarr".to_owned()]);
-    let mut now = report(&["sonarr", "radarr"]);
-    let refused = answered(&Action::Restart(Vec::new()), &mut now, Some(&offer)).err();
+    let offer = restarting(&over(&["sonarr"]));
+    let services = over(&["sonarr", "radarr"]);
+    let mut now = report();
+    let refused = answered(
+        &Action::Restart(Vec::new()),
+        (&mut now, &services),
+        Some(&offer),
+    )
+    .err();
     assert_eq!(
         refused.as_ref().map(|problem| problem.code),
         Some(RESTART_MOVED)
@@ -85,7 +95,8 @@ fn a_restart_answering_an_offer_for_other_services_is_refused() {
 
 #[test]
 fn only_a_restart_answers_an_offer() {
-    let mut started = report(&["sonarr"]);
-    assert!(answered(&Action::Up, &mut started, Some("anything")).is_ok());
+    let services = over(&["sonarr"]);
+    let mut started = report();
+    assert!(answered(&Action::Up, (&mut started, &services), Some("anything")).is_ok());
     assert_eq!(started.offer, None);
 }

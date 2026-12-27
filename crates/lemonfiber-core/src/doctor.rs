@@ -29,6 +29,7 @@ pub(crate) mod egressing;
 pub mod environment;
 mod examining;
 pub(crate) mod faulting;
+pub(crate) mod fencing;
 #[cfg(test)]
 mod fixtures;
 pub mod gating;

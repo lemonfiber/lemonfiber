@@ -272,6 +272,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         command: Vec::new(),
         rehearsed: false,
         status: Some(0),
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

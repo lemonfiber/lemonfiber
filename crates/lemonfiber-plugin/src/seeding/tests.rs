@@ -119,3 +119,73 @@ fn a_file_holding_more_placeholders_than_a_service_may_is_refused() {
     let most = "k = {{secret:one}}\n".repeat(super::MOST_PLACEHOLDERS);
     assert!(placeholders(&most).is_ok_and(|named| named.len() == super::MOST_PLACEHOLDERS));
 }
+
+/// The fixture as an adapter `fronting` its service, with a rehearsal of that service and an
+/// unrelated sibling beside it, each of the four holding a secret of its own.
+fn rehearsed(fronting: &str) -> Option<Manifest> {
+    let service = |id: &str, added: &str| {
+        format!(
+            "\n[[service]]\nid          = \"{id}\"\nname        = \"{id}\"\n\
+             image       = \"docker.io/gotson/komga\"\n\
+             digest      = \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\n\
+             tag         = \"1.11.0\"\ncriticality = \"optional\"\n{added}"
+        )
+    };
+    let secret = |of: &str| {
+        format!(
+            "\n[[secret]]\nid     = \"{of}-key\"\nof     = \"{of}\"\nminted = true\nwhy    = \
+             \"Sign in\"\n"
+        )
+    };
+    let adapter = format!(
+        "{fronting}shares_config = \"/upstream\"\n\
+         rehearsal   = {{ service = \"komga-rehearsal\", at = \"/rehearsal\" }}\n"
+    );
+    let text = [
+        INSTALLABLE.to_owned(),
+        service("komga-adapter", &adapter),
+        service("komga-rehearsal", ""),
+        service("komga-metrics", ""),
+        secret("komga"),
+        secret("komga-adapter"),
+        secret("komga-rehearsal"),
+        secret("komga-metrics"),
+    ]
+    .concat();
+    Manifest::from_toml(&text).ok()
+}
+
+/// Whether a starting file of `service` may name the secret of `of` in `manifest`.
+fn may_name(manifest: &Manifest, service: &str, of: &str) -> bool {
+    let file = format!("key = {{{{secret:{of}-key}}}}\n");
+    refused(manifest, service, "app.ini", file.as_bytes()).is_empty()
+}
+
+#[test]
+fn a_rehearsals_starting_file_names_its_own_secrets_and_those_of_the_service_it_stands_in_for() {
+    let read = rehearsed("fronts      = \"komga\"\n");
+    assert!(read.is_some(), "the fixture is not a manifest");
+    let Some(manifest) = read else {
+        return;
+    };
+    let services = ["komga", "komga-adapter", "komga-rehearsal", "komga-metrics"];
+    for service in services {
+        for of in services {
+            let allowed = service == of || (service, of) == ("komga-rehearsal", "komga");
+            assert_eq!(
+                may_name(&manifest, service, of),
+                allowed,
+                "{service} naming the secret of {of}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_rehearsal_whose_adapter_fronts_nothing_stands_in_for_nothing() {
+    let read = rehearsed("");
+    assert!(
+        read.is_some_and(|manifest| !may_name(&manifest, "komga-rehearsal", "komga")),
+        "a rehearsal of nothing may name another service's secret"
+    );
+}

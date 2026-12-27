@@ -363,16 +363,24 @@ pub(crate) fn declared(manifest: &Manifest) -> impl Iterator<Item = &Service> {
         .filter(|service| !service.host_managed)
 }
 
-/// Every stack service the project writes an entry for: each lemonfiber runs but one an
-/// installed service has moved in place of.
+/// Every stack service the project writes an entry for: each lemonfiber runs but one whose
+/// id a service of `installed` holds, since the project holds one service under an id.
 pub(crate) fn written<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
 ) -> impl Iterator<Item = &'a Service> {
-    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED)
+    written_trusting(manifest, installed, crate::plugin::first_party::EMBEDDED).filter(
+        move |service| {
+            installed
+                .iter()
+                .flat_map(|one| &one.services)
+                .all(|placed| placed.service != service.id)
+        },
+    )
 }
 
-/// The same, with `trusted` as the plugins that are first-party.
+/// Every stack service lemonfiber runs but one a plugin `trusted` names runs in the place
+/// of.
 pub(crate) fn written_trusting<'a>(
     manifest: &'a Manifest,
     installed: &'a [Installed],
@@ -382,14 +390,15 @@ pub(crate) fn written_trusting<'a>(
 }
 
 /// Whether one of `installed` has moved in place of the stack's service `service`: a
-/// first-party plugin's service taking its id, the one kind of service that stands in
-/// for the stack's, so no other plugin can put the stack's service out by naming it.
+/// part's service taking its id, the one kind of service that stands in for the stack's,
+/// so no other plugin can put the stack's service out by naming it.
 pub(crate) fn moved_in_place(installed: &[Installed], service: &str) -> bool {
     moving(installed, service, crate::plugin::first_party::EMBEDDED).is_some()
 }
 
-/// The plugin of `installed` that has moved in place of the stack's service `service`:
-/// one `trusted` holds as first-party, whose own service takes that id in its place.
+/// The plugin of `installed` that has moved in place of the stack's service `service`, as
+/// [`crate::plugin::first_party::stands_for`] reads its record against `trusted`: its copy
+/// may be another than the one `trusted` pins.
 pub(crate) fn moving<'a>(
     installed: &'a [Installed],
     service: &str,
@@ -397,12 +406,7 @@ pub(crate) fn moving<'a>(
 ) -> Option<&'a Installed> {
     installed
         .iter()
-        .filter(|one| crate::plugin::first_party::holds(trusted, one))
-        .find(|one| {
-            one.services.iter().any(|placed| {
-                placed.service == service && placed.replaces.as_deref() == Some(service)
-            })
-        })
+        .find(|one| crate::plugin::first_party::stands_for(trusted, one, service))
 }
 
 /// The one service that fills `capability`: none where the operator declined it, their

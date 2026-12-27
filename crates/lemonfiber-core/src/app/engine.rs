@@ -3,6 +3,8 @@
 //! version reports a surface renders. The command model and the dispatcher that routes to
 //! these live in the parent module; this is the engine work each command carries out.
 
+use std::ops::ControlFlow;
+
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::model::LifecycleReport;
@@ -16,12 +18,15 @@ mod accompanied;
 mod admitting;
 pub(crate) use admitting::admitted;
 pub(crate) use gate::{holds, Chooser};
+mod before_start;
 mod beside;
 mod composing;
 mod declared;
 pub(crate) use declared::{catalogue, forms, provenance, version};
 mod diagnosis;
 mod egressed;
+mod estimating;
+mod failing;
 mod fenced;
 mod fetching;
 pub(crate) mod first;
@@ -49,12 +54,14 @@ pub(crate) mod registry;
 mod streaming;
 mod switch;
 mod underneath;
+mod unheld;
+mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use fenced::held_back;
-pub(crate) use holding::held_now;
+pub(crate) use holding::{held_among, held_now};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, teardown};
@@ -137,6 +144,11 @@ const fn keeps_running(action: &Action) -> bool {
 /// What a stop is written down against and what a start lets go of, so the two are
 /// asked of the same list. Naming none is the whole plan, as it is to Compose.
 pub(crate) fn addressed(action: &Action, plan: &Plan) -> Vec<String> {
+    named(action).unwrap_or_else(|| plan.services.clone())
+}
+
+/// The services `action` names, where it names any.
+fn named(action: &Action) -> Option<Vec<String>> {
     match action {
         Action::Start(named)
         | Action::Stop(named)
@@ -145,9 +157,9 @@ pub(crate) fn addressed(action: &Action, plan: &Plan) -> Vec<String> {
         | Action::Pull(named)
             if !named.is_empty() =>
         {
-            named.clone()
+            Some(named.clone())
         }
-        Action::Once(service) => vec![service.clone()],
+        Action::Once(service) => Some(vec![service.clone()]),
         Action::Up
         | Action::Down
         | Action::Start(_)
@@ -155,7 +167,7 @@ pub(crate) fn addressed(action: &Action, plan: &Plan) -> Vec<String> {
         | Action::Remove(_)
         | Action::Restart(_)
         | Action::Pull(_)
-        | Action::Config => plan.services.clone(),
+        | Action::Config => None,
     }
 }
 
@@ -206,6 +218,7 @@ async fn readied(
         plan,
         command,
         action,
+        addressed,
         stack_edits,
         project,
         networking,
@@ -227,7 +240,7 @@ async fn readied(
     // a start would run into is exactly what a rehearsal is for.
     let (port_conflicts, sweep, copies) = if starts(action) {
         (
-            super::preflight::conflicting_ports(ctx, &manifest, &plan.services).await,
+            super::preflight::conflicting_ports(ctx, &manifest, &addressed).await,
             super::project::swept(ctx, &project.topology).await,
             super::project::copies(ctx, &manifest).await,
         )
@@ -239,11 +252,10 @@ async fn readied(
         )
     };
 
-    let (installing, offer) = match action {
-        Action::Up => Box::pin(installing::offered(ctx, &plan)).await,
-        _ => None,
-    }
-    .map_or_else(Default::default, |one| (one.installs, one.offer));
+    let (plan, installing, offer) = match action {
+        Action::Up => Box::pin(installing::offering(ctx, plan)).await,
+        _ => (plan, Vec::new(), None),
+    };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
@@ -252,6 +264,7 @@ async fn readied(
         command: command.clone(),
         rehearsed: ctx.dry_run,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -266,12 +279,7 @@ async fn readied(
         moves,
         guards,
         installing,
-        swept: networking
-            .swept
-            .iter()
-            .chain(&sweep.networks)
-            .cloned()
-            .collect(),
+        swept: networking.swept_with(&sweep),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         passing: beside.passing,
@@ -295,6 +303,7 @@ async fn readied(
         sweep,
         copies,
         renewal,
+        addressed,
         action: action.clone(),
     })
 }
@@ -313,6 +322,8 @@ struct Readied {
     copies: super::project::Copies,
     /// What a start takes away before it runs.
     renewal: Renewal,
+    /// Each service it runs, stops or takes away.
+    addressed: Vec<String>,
     /// The action it settled: the one asked for, less each service a start lemonfiber chose
     /// itself leaves out because the project holds it back.
     action: Action,
@@ -354,19 +365,10 @@ async fn worked(
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let mut installed = Vec::new();
-    if matches!(action, Action::Up) && !ctx.dry_run {
-        if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
-            let Readied { report, .. } =
-                Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
-            match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
-                installing::Answered::Unanswered(offline) => {
-                    return Ok(installing::unstarted(action.name(), report.plan, offline));
-                }
-                installing::Answered::Installed(services) => installed = services,
-            }
-        }
-    }
+    let installed = match before_start::installed(ctx, forms, action, (offer, approved)).await? {
+        ControlFlow::Break(unstarted) => return Ok(unstarted),
+        ControlFlow::Continue(installed) => installed,
+    };
     let Readied {
         manifest,
         command,
@@ -374,17 +376,21 @@ async fn worked(
         sweep,
         copies,
         renewal,
+        addressed,
         action,
     } = readied(ctx, forms, action, leaving_held).await?;
     let action = &action;
-    offered::answered(action, &mut report, offer)?;
+    offered::answered(action, (&mut report, &addressed), offer)?;
 
     // A rehearsal stops here deliberately: it has already done everything except
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
+        if starts(action) {
+            report.fencing = unheld::rehearsed(ctx, forms, action);
+        }
         if starts(action) || matches!(action, Action::Restart(_)) {
-            report.first = first::rehearsed(ctx, &addressed(action, &report.plan)).await;
+            report.first = first::rehearsed(ctx, &addressed).await;
         }
         return Ok(report);
     }
@@ -406,7 +412,6 @@ async fn worked(
     // Let go of what is about to start before it runs, and write down what a stop
     // stopped once it has: a start that falls over must read as the failure it is,
     // and a stop the operator asked for must not.
-    let addressed = addressed(action, &report.plan);
     before(ctx, action, &addressed)?;
     let held = renewal.carried_out(ctx).await?.installing(&installed);
     let restarting = match action {
@@ -428,6 +433,7 @@ async fn worked(
         .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
     let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
+    report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())
@@ -489,6 +495,10 @@ pub(crate) fn resolved(
     plan = crate::stack::closure::joined(plan, &manifest, &inflight::joining(ctx));
     let replaced = super::targets::replaced_parts(ctx, &manifest);
     plan.services.retain(|service| !replaced.contains(service));
+    let installed = estimating::beside(ctx, &[]);
+    let footprint =
+        estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan).estimated(ctx);
+    plan.footprint = footprint;
     Ok((manifest, plan))
 }
 

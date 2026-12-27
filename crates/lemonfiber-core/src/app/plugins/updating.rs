@@ -206,14 +206,16 @@ fn leaving<'a>(
     }
 }
 
-/// Whether `change` kept a value in the secret store or wrote one into a starting file,
-/// which an update carries to the new version rather than putting back: what the plugin's
-/// services were started with already holds it, and the new version's install keeps a
-/// value the store holds.
+/// Whether an update carries `change` to the new version rather than putting it back: a
+/// value it kept in the secret store or wrote into a starting file, which what the plugin's
+/// services were started with already holds and the new version's install keeps, or a guard's
+/// move onto its plugin, where the new version stands as the one it replaces did.
 fn carried_across(change: &crate::journal::Change) -> bool {
     matches!(
         change.kind,
-        crate::journal::Kind::Secret { .. } | crate::journal::Kind::Seeded { .. }
+        crate::journal::Kind::Secret { .. }
+            | crate::journal::Kind::Seeded { .. }
+            | crate::journal::Kind::MovedInPlace { .. }
     )
 }
 

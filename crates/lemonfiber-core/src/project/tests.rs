@@ -641,30 +641,24 @@ fn project_of_the_stack_alone() -> Project {
     project(&carried(), &[])
 }
 
-/// Only a first-party plugin's service taking the stack's service's own id moves in place
-/// of it: one a third party brings, or a first-party service under another id, naming the
-/// stack's service as the one it replaces puts nothing out.
+/// Only a part's service taking the stack's service's own id moves in place of it: one of a
+/// plugin whose id the bundle does not name, or a part's service under another id, naming
+/// the stack's service as the one it replaces puts nothing out.
 #[test]
-fn only_a_first_party_service_taking_its_id_moves_in_place_of_a_stack_service() {
-    let replacing = |service: &str| {
+fn only_a_parts_service_taking_its_id_moves_in_place_of_a_stack_service() {
+    let brought = |plugin: &str, service: &str| {
         let mut placed = a_placed(service, &["media.serve"], Some(8096));
         placed.replaces = Some("jellyfin".to_owned());
-        an_installed("jellyfin", vec![placed])
+        an_installed(plugin, vec![placed])
     };
-    let pinned = crate::test_support::pinned_as;
+    let moved = |one: Installed| super::inputs::moved_in_place(&[one], "jellyfin");
 
-    assert!(super::inputs::moved_in_place(
-        &[pinned(replacing("jellyfin"))],
-        "jellyfin"
-    ));
-    assert!(!super::inputs::moved_in_place(
-        &[replacing("jellyfin")],
-        "jellyfin"
-    ));
-    assert!(!super::inputs::moved_in_place(
-        &[pinned(replacing("elsewhere"))],
-        "jellyfin"
-    ));
+    assert!(moved(crate::test_support::pinned_as(brought(
+        "jellyfin", "jellyfin"
+    ))));
+    assert!(moved(brought("jellyfin", "jellyfin")));
+    assert!(!moved(brought("comics", "jellyfin")));
+    assert!(!moved(brought("jellyfin", "elsewhere")));
 }
 
 /// A plugin service the household reaches at a hostname shares a network with the proxy

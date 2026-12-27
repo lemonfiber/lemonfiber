@@ -595,6 +595,38 @@ async fn removing_a_moved_guard_is_refused_naming_the_release() {
     assert_eq!(installed(&ctx), vec![DECLINE.to_owned(), GATE.to_owned()]);
 }
 
+/// A moved guard is updated from its own copy, read and answered, and its move stays in the
+/// journal: the new version stands where the one it replaces did.
+#[tokio::test]
+async fn a_moved_guard_is_updated_and_its_move_is_kept() {
+    let ctx = unmoved("guards-updated");
+    let _ = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = moved_at(&ctx, GATE);
+    let updating = |agreement: Option<String>| Asked::Update {
+        plugin: GATE.to_owned(),
+        source: crate::plugin::Source::Name(GATE.to_owned()),
+        signers: Vec::new(),
+        consent: crate::app::plugins::Consent {
+            agreement,
+            ..crate::app::plugins::Consent::default()
+        },
+    };
+
+    let read = crate::app::plugins::plugins(&ctx, &updating(None)).await;
+    let offer = read.as_ref().ok().and_then(|read| read.agreement.clone());
+    assert!(offer.is_some(), "{read:?}");
+    let updated = crate::app::plugins::plugins(&ctx, &updating(offer)).await;
+
+    assert!(
+        updated
+            .as_ref()
+            .is_ok_and(|one| one.update.as_ref().is_some_and(|one| one.install.recorded)),
+        "{updated:?}"
+    );
+    assert_eq!(moved_at(&ctx, GATE), moved);
+    assert_eq!(installed(&ctx), vec![DECLINE.to_owned(), GATE.to_owned()]);
+}
+
 /// A reset carries the guard moves: its reading shows them, and the reset answering it
 /// moves both.
 #[tokio::test]
@@ -689,7 +721,16 @@ async fn up(ctx: &Ctx) -> Result<Vec<Moved>, Box<crate::error::Problem>> {
 async fn an_up_moves_the_guards_once_and_its_rehearsal_takes_none() {
     let mut ctx = unmoved("guards-up");
     let services = manifest(&ctx).services;
-    let declared: Vec<&str> = services.iter().map(|service| service.id.as_str()).collect();
+    let moving: Vec<_> = [guards::GATE, guards::DECLINE]
+        .into_iter()
+        .filter_map(Adapted::installed)
+        .flat_map(|one| one.services)
+        .collect();
+    let declared: Vec<&str> = services
+        .iter()
+        .map(|service| service.id.as_str())
+        .chain(moving.iter().map(|placed| placed.service.as_str()))
+        .collect();
     ctx.seams.engine = Arc::new(running(&declared));
 
     let rehearsed = up(&ctx.clone().rehearsing()).await;

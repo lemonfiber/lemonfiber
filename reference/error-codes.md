@@ -351,6 +351,7 @@ that it is a fault of the stack.
 | `LIFE-17` | `MOUNT_UNOWNED` | error | 1 | 409 | 0.20.0 | Raised when a start finds a directory of the stack's own on the way to a service's mount source that is another user's. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-18` | `UNCLAIMED_STOPPED` | error | 1 | 409 | 0.20.0 | Raised when the first start of a service the stack held back could not claim the part in front of it, and stopped it again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-19` | `UNCLAIMED_RUNNING` | error | 1 | 500 | 0.20.0 | Raised when a part lemonfiber could not claim is still running because stopping it again failed too. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `LIFE-20` | `RESTART_UNMET` | error | 1 | 409 | 0.20.0 | Raised when a restart reaches a service waiting for one whose container was never created. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `METRICS` — the metrics the stack's exporters are scraped for, and their dashboards
 
@@ -726,6 +727,8 @@ that it is a fault of the stack.
 | `STACK-19` | `SERVICE_OWED` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until a proof owed it holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-20` | `SERVICE_MARKED` | error | 1 | 503 | 0.20.0 | Raised where a household member's act needs a service a mark is on, stopped again or left running because a proof owed it did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-21` | `SERVICE_WAITING` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until the operator gives what it needs to start. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-22` | `FENCE_UNHELD` | error | 1 | 409 | 0.20.0 | Raised where a start would run services behind a fence and the engine was not shown to hold its rules. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-23` | `PROJECT_UNREADABLE` | error | 5 | 500 | 0.20.0 | Raised where the project lemonfiber would write for Docker is none Compose reads. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

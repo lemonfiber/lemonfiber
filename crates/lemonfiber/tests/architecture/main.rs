@@ -16,6 +16,7 @@ mod a_port_is_faked_in_one_place;
 mod a_surface_reaches_the_core_through_dispatch;
 mod an_adapter_only_reads_its_upstreams_credential;
 mod every_declared_code_is_raised;
+mod every_file_is_named;
 mod every_instant_is_seconds;
 mod how_long_a_file_may_be;
 mod modest_terminal;
