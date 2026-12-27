@@ -298,12 +298,11 @@ async fn carried_out(
         });
     }
 
-    let halted = halted(ctx, changes, run, (at, &stopping)).await;
-    let put = match halted {
+    let put = match Box::pin(halted(ctx, changes, run, (at, &stopping))).await {
         Ok(()) => put_back(ctx, (paths, stack), run, &undos, leaving).await,
         Err(refused) => Err(refused),
     };
-    brought_back(ctx, put, &stopping, noted).await
+    Box::pin(brought_back(ctx, put, &stopping, noted)).await
 }
 
 /// `undos` carried out, newest first, and `run` recorded as put back: what went back and
