@@ -500,7 +500,8 @@ pub(crate) fn resolved(
     let replaced = super::targets::replaced_parts(ctx, &manifest);
     plan.services.retain(|service| !replaced.contains(service));
     let installed = estimating::beside(ctx, &[]);
-    let footprint = estimating::Running::of(ctx, &manifest, &installed, &plan).estimated(ctx);
+    let footprint =
+        estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan).estimated(ctx);
     plan.footprint = footprint;
     Ok((manifest, plan))
 }

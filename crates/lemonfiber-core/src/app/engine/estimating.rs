@@ -24,12 +24,12 @@ pub(super) fn beside(ctx: &Ctx, coming: &[Installed]) -> Vec<Installed> {
 
 /// `plan` with its memory estimated over everything it runs once `coming` is installed.
 pub(super) fn counting(ctx: &Ctx, plan: Plan, coming: &[Installed]) -> Plan {
-    let footprint = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map_or(plan.footprint.clone(), |manifest| {
-            Running::of(ctx, &manifest, &beside(ctx, coming), &plan).estimated(ctx)
-        });
+    let footprint =
+        ctx.stack
+            .checked_manifest(ctx.today())
+            .map_or(plan.footprint.clone(), |manifest| {
+                Running::of(ctx, &manifest, (&beside(ctx, coming), coming), &plan).estimated(ctx)
+            });
     Plan { footprint, ..plan }
 }
 
@@ -48,15 +48,18 @@ pub(super) struct Running<'a> {
 }
 
 impl<'a> Running<'a> {
-    /// What `plan` runs of `manifest` with `installed` installed, as this machine wires them.
+    /// What `plan` runs of `manifest` with `installed` installed, as this machine wires them,
+    /// the profile of each of `coming` among what it activates, since a start installs them
+    /// for it.
     pub(super) fn of(
         ctx: &Ctx,
         manifest: &'a Manifest,
-        installed: &'a [Installed],
+        (installed, coming): (&'a [Installed], &[Installed]),
         plan: &'a Plan,
     ) -> Self {
         let topology = crate::app::project::placed_on(ctx, manifest, installed);
         let mut profiles = plan.profiles.clone();
+        profiles.extend(coming.iter().map(crate::plugin::profile_of));
         profiles.extend(crate::project::hosting(
             manifest,
             installed,

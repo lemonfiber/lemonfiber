@@ -67,7 +67,7 @@ fn needing(
     action: &Action,
     coming: &[Installed],
 ) -> Result<Vec<String>, Box<Problem>> {
-    let (manifest, mut plan) = super::resolved(ctx, forms)?;
+    let (manifest, plan) = super::resolved(ctx, forms)?;
     let installed = super::estimating::beside(ctx, coming);
     if let Action::Start(named) = action {
         if !named.is_empty() {
@@ -83,9 +83,7 @@ fn needing(
         .into_iter()
         .map(|one| one.service)
         .collect();
-    plan.profiles
-        .extend(coming.iter().map(crate::plugin::profile_of));
-    let mut fenced = Running::of(ctx, &manifest, &installed, &plan).behind_fences(ctx);
+    let mut fenced = Running::of(ctx, &manifest, (&installed, coming), &plan).behind_fences(ctx);
     fenced.retain(|service| !waiting.contains(service));
     Ok(fenced)
 }

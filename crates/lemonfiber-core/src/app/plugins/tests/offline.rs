@@ -679,3 +679,33 @@ async fn a_part_a_start_would_install_is_counted_in_every_estimate_of_the_form()
         assert_eq!(Some(estimate), estimates.first());
     }
 }
+
+/// The estimate of a form while every part it holds waits for its install is the estimate
+/// of it once they are installed, over the parts the bundle pins.
+#[tokio::test]
+async fn an_estimate_before_the_offer_is_taken_is_the_one_after_it() {
+    let serving = watching();
+    let ctx = fresh("offline-estimates", &serving);
+    let parts = crate::test_support::adapted::installed_parts();
+    for part in &parts {
+        let _ =
+            std::fs::remove_dir_all(crate::plugin::configuration(&stack_of(&ctx), &part.plugin));
+    }
+    let estimated = async || {
+        crate::app::engine::preview(&ctx, &library())
+            .await
+            .map(|mut plan| {
+                plan.footprint.unestimated.sort_unstable();
+                (plan.installing.len(), plan.footprint)
+            })
+            .unwrap_or_default()
+    };
+
+    let (offered, before) = estimated().await;
+    crate::test_support::adapted::parts_recorded(&ctx);
+    let (left, after) = estimated().await;
+
+    assert!(offered > 1 && left == 0, "{offered} offered, {left} left");
+    assert!(before.unestimated.len() > 1, "{before:?}");
+    assert_eq!(before, after);
+}

@@ -71,7 +71,7 @@ async fn an_engine_that_was_not_asked_is_unverified_saying_why() {
     ] {
         let verdict = found(&program, image, &["door"]).await;
         assert!(
-            matches!(&verdict, Some(Verdict::Unverified { reason }) if reason.contains(why)),
+            matches!(&verdict, Some(Verdict::Unverified { reason, .. }) if reason.contains(why)),
             "{verdict:?}"
         );
     }

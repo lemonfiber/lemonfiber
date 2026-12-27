@@ -7,7 +7,7 @@ use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::stack::FENCE_UNHELD;
-use crate::error::Problem;
+use crate::error::{Problem, Remedy};
 use crate::fence::asking::{pinned, Engine, Unshown};
 use crate::ports::program::Program;
 
@@ -62,13 +62,17 @@ impl FenceCheck {
                 )),
             },
             Err(Unshown::Cannot(why)) => Verdict::Fail(
-                Problem::declared(
+                Problem::new(
                     FENCE_UNHELD,
                     format!(
                         "This engine's containers cannot hold the firewall rules these \
                          services run behind: {}",
                         self.fenced.join(", ")
                     ),
+                    "A start leaves each of them out while that is so, and one that would \
+                     leave out a service already running here is refused before it changes \
+                     anything.",
+                    Remedy::new("Move the stack to an engine on a system with nftables"),
                 )
                 .with_detail(why),
             ),
@@ -82,6 +86,10 @@ fn unconfirmed(why: &str) -> Verdict {
     Verdict::Unverified {
         reason: format!(
             "whether this engine's containers can hold a fence's rules is not known: {why}"
+        ),
+        remedy: Remedy::new(
+            "Start a form that runs one of these services, which fetches the fence's image, \
+             then check again",
         ),
     }
 }

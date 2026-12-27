@@ -316,10 +316,14 @@ fn a_forms_estimate_counts_every_service_and_fence_and_names_an_adapter_without_
         .filter_map(|service| service.memory_mib)
         .chain(brought.iter().filter_map(|placed| placed.memory_mib));
     let declared: u64 = figures.map(u64::from).sum();
-    let fenced =
-        crate::app::engine::estimating::Running::of(&machine.ctx, &manifest, &installed, &plan)
-            .behind_fences(&machine.ctx)
-            .len();
+    let fenced = crate::app::engine::estimating::Running::of(
+        &machine.ctx,
+        &manifest,
+        (&installed, &[]),
+        &plan,
+    )
+    .behind_fences(&machine.ctx)
+    .len();
 
     assert!(fenced > 0);
     assert_eq!(
