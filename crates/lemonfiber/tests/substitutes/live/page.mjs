@@ -1,6 +1,6 @@
 /**
  * Loads one page in a headless browser and prints, as one line of JSON, what it asked another
- * host for and which pictures it drew.
+ * host for, which pictures it drew and which of the page's own status checks came back up.
  *
  * Usage: node page.mjs <browser program> <url>
  *
@@ -16,6 +16,11 @@ const PATIENCE_MS = 90_000;
 const SETTLED_MS = 4_000;
 const ASKED_EVERY_MS = 500;
 const REFUSED_FROM = 400;
+/** Where each dashboard's page asks its own server whether a service is up, and what says it is. */
+const CHECKS = {
+  '/api/siteMonitor': ({ status }) => status >= 200 && status < REFUSED_FROM,
+  '/status-check/': ({ successStatus }) => successStatus === true,
+};
 
 const [program, url] = process.argv.slice(2);
 const own = new URL(url).host;
@@ -57,9 +62,19 @@ setTimeout(() => {
 const refused = new Set();
 let shown = 'no picture yet';
 
-/** What the page came to so far: its pictures, and each request its own host refused. */
+/** What the page came to so far: its pictures, each request its own host refused, and its checks. */
 function saw() {
-  return `it showed ${shown}, and its own host refused ${[...refused].join(', ') || 'nothing'}`;
+  const turned = [...refused].join(', ') || 'nothing';
+  return `it showed ${shown}, its host refused ${turned}, its checks: ${JSON.stringify([...checks])}`;
+}
+
+/** Every status check the page asked, by its address: whether it came back up, or nothing yet. */
+const checks = new Map();
+
+/** What a check at `address` answers where it says a service is up, where it is one. */
+function upAt(address) {
+  const { host, pathname } = new URL(address);
+  return host === own ? CHECKS[pathname] : undefined;
 }
 
 const waiting = new Map();
@@ -129,6 +144,29 @@ try {
       turnedAway = response.status;
     }
   });
+  const asking = new Map();
+  heard.set('Network.requestWillBeSent', ({ requestId, request }) => {
+    if (upAt(request.url)) {
+      asking.set(requestId, request.url);
+      checks.set(request.url, checks.get(request.url));
+    }
+  });
+  heard.set('Network.loadingFinished', ({ requestId }) => {
+    const address = asking.get(requestId);
+    if (!address) {
+      return;
+    }
+    asking.delete(requestId);
+    ask('Network.getResponseBody', { requestId }, sessionId)
+      .then(({ body }) => checks.set(address, upAt(address)(JSON.parse(body))))
+      .catch(() => checks.set(address, false));
+  });
+  heard.set('Network.loadingFailed', ({ requestId }) => {
+    if (asking.has(requestId)) {
+      checks.set(asking.get(requestId), false);
+      asking.delete(requestId);
+    }
+  });
   await ask('Network.enable', {}, sessionId);
   await ask('Network.setBypassServiceWorker', { bypass: true }, sessionId);
   await ask('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
@@ -157,10 +195,23 @@ try {
       since = Date.now();
     }
   }
+  while ([...checks.values()].includes(undefined)) {
+    await new Promise((resolve) => setTimeout(resolve, ASKED_EVERY_MS));
+  }
+  const checked = (up) =>
+    [...checks].filter(([, came]) => came === up).map(([address]) => decodeURIComponent(address));
   const at = (drawn) => [
     ...new Set(pictures.filter((one) => one.drawn === drawn).map((one) => one.at)),
   ];
-  console.log(JSON.stringify({ outside: [...outside], drawn: at(true), undrawn: at(false) }));
+  console.log(
+    JSON.stringify({
+      outside: [...outside],
+      drawn: at(true),
+      undrawn: at(false),
+      up: checked(true),
+      down: checked(false),
+    }),
+  );
   done(0);
 } catch (why) {
   console.error(why.message);

@@ -80,7 +80,7 @@ pub const FRONTED: Part = Part {
 
 /// The dashboard, proved through the page it serves holding the media server's entry, and,
 /// for it and for the one it stands in for, a browser drawing every picture on the page from
-/// the stack alone.
+/// the stack alone and finding every service that runs up.
 pub const SHOWN: Part = Part {
     forms: &["full"],
     connection: Connection::Named("The dashboard's panels"),
@@ -137,7 +137,7 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
-        let drawn = drawn(&substitution.stands_in_for, &household, entry.1);
+        let drawn = drawn(&substitution.stands_in_for, &household, entry.1, &[]);
         assert!(drawn.is_ok(), "{}: {drawn:?}", substitution.stands_in_for);
     }
     substituted(&core, std::slice::from_ref(substitution));
@@ -265,7 +265,8 @@ fn served(
             let answered = fetched(&format!("http://{household}:{port}{path}"), &[])?;
             let titles = titles(&answered)?;
             if titles.contains(&named) {
-                drawn(&substitution.plugin, household, service)
+                let stopped = substitution.passed_over();
+                drawn(&substitution.plugin, household, service, &stopped)
             } else {
                 Err(format!("no entry {named} among {titles:?}"))
             }
@@ -279,13 +280,14 @@ fn served(
 const BROWSER: &str = "google-chrome";
 
 /// What a browser asked and drew of the page the dashboard `plugin` serves `household`, held
-/// to it asking no other host for anything, drawing every picture it shows, and drawing the
-/// one of `service`.
+/// to it asking no other host for anything, drawing every picture it shows, drawing the one
+/// of `service`, and each service it asks whether it is up, but one of `stopped`, coming back
+/// up.
 ///
 /// # Errors
 ///
-/// What it asked or left undrawn, or why the page could not be loaded.
-fn drawn(plugin: &str, household: &str, service: &str) -> Result<(), String> {
+/// What it asked, left undrawn or found down, or why the page could not be loaded.
+fn drawn(plugin: &str, household: &str, service: &str, stopped: &[String]) -> Result<(), String> {
     let port =
         super::published(plugin, plugin).ok_or_else(|| format!("{plugin} publishes no port"))?;
     let page = format!("http://{household}:{port}/");
@@ -313,6 +315,17 @@ fn drawn(plugin: &str, household: &str, service: &str) -> Result<(), String> {
             .collect()
     };
     let picture = format!("{service}.png");
+    let down: Vec<&str> = named("down")
+        .into_iter()
+        .filter(|check| {
+            !stopped
+                .iter()
+                .any(|one| check.contains(&format!("//{one}:")))
+        })
+        .collect();
+    if named("up").is_empty() || !down.is_empty() {
+        return Err(format!("{page} finds {down:?} down: {read}"));
+    }
     if named("outside").is_empty()
         && named("undrawn").is_empty()
         && named("drawn").iter().any(|at| at.contains(&picture))
