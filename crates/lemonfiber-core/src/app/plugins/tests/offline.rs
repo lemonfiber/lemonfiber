@@ -617,3 +617,33 @@ async fn torrents_chosen_without_a_vpn_are_offered_no_egress_guard() {
 }
 
 mod claimed;
+
+/// A yes to an install is refused by every start of the form before the part is installed
+/// where the engine cannot hold the rules of a fence the form needs.
+#[tokio::test]
+async fn a_start_answering_the_offer_installs_nothing_on_an_engine_that_cannot_hold_a_fence() {
+    let serving = watching();
+    let ctx = fresh("offline-unheld", &serving);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
+    assert!(offer.is_some());
+    let ctx = ctx.with_program(lemonfiber_fixtures::proving::Proving::exiting(
+        1,
+        "nft: Operation not permitted",
+    ));
+
+    let upped = up(&ctx, offer.clone()).await.err();
+    let switched = switch(&ctx, offer.clone()).await.err();
+    let streamed = crate::app::start_progress(&ctx, &library(), &[], offer.as_ref())
+        .await
+        .err();
+
+    for refused in [upped, switched, streamed] {
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(crate::error::codes::stack::FENCE_UNHELD),
+            "{refused:?}"
+        );
+    }
+    assert!(!started(&serving));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}

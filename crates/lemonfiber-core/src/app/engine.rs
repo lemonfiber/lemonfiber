@@ -49,6 +49,7 @@ pub(crate) mod registry;
 mod streaming;
 mod switch;
 mod underneath;
+mod unheld;
 mod waiting;
 
 pub use diagnosis::diagnose;
@@ -359,6 +360,9 @@ async fn worked(
         if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
             let Readied { report, .. } =
                 Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
+            if offer.is_some() {
+                unheld::refused(ctx, forms, action, &offline.coming).await?;
+            }
             match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
                 installing::Answered::Unanswered(offline) => {
                     return Ok(installing::unstarted(action.name(), report.plan, offline));
@@ -366,6 +370,9 @@ async fn worked(
                 installing::Answered::Installed(services) => installed = services,
             }
         }
+    }
+    if starts(action) && !ctx.dry_run && installed.is_empty() {
+        unheld::refused(ctx, forms, action, &[]).await?;
     }
     let Readied {
         manifest,
@@ -383,6 +390,9 @@ async fn worked(
     // the one irreversible step, so what it reports is what would run rather
     // than an approximation of it.
     if ctx.dry_run {
+        if starts(action) {
+            report.fencing = unheld::rehearsed(ctx, forms, action);
+        }
         if starts(action) || matches!(action, Action::Restart(_)) {
             report.first = first::rehearsed(ctx, &addressed(action, &report.plan)).await;
         }
@@ -489,6 +499,12 @@ pub(crate) fn resolved(
     plan = crate::stack::closure::joined(plan, &manifest, &inflight::joining(ctx));
     let replaced = super::targets::replaced_parts(ctx, &manifest);
     plan.services.retain(|service| !replaced.contains(service));
+    let installed = super::plugins::read(ctx).unwrap_or_default();
+    plan.footprint.estimated_mib +=
+        unheld::behind_fences(ctx, &manifest, installed.installed(), &plan)
+            .iter()
+            .map(|_| crate::fence::AT_REST_MIB)
+            .sum::<u64>();
     Ok((manifest, plan))
 }
 

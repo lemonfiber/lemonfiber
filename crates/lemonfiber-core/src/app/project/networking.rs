@@ -8,9 +8,10 @@
 //! hold as the project gives it is created under its engine name, labelled with the project
 //! and its declared name, in the shape the project gives it. One the engine already holds
 //! under that name, labelled and shaped so, is kept with every container on it, whichever
-//! program created it. Each service whose container is on a network created again is named,
-//! so a start creates it again. Then each one's subnet, gateway and id are read back and kept
-//! where the project reads them. A rehearsal creates, takes away and keeps nothing, and names
+//! program created it, and so is one a container held back for want of a fence stands on.
+//! Each service whose container is on a network created again is named, so a start creates it
+//! again. Then each one's subnet, gateway and id are read back and kept where the project
+//! reads them. A rehearsal creates, takes away and keeps nothing, and names
 //! what a start would create and create again.
 
 use lemonfiber_ports::docker::{Network, Wanted};
@@ -68,12 +69,15 @@ pub(crate) async fn ensured(ctx: &Ctx, topology: &Topology) -> Result<Networking
             .filter_map(|one| Some((one.declared.clone(), block(one.shape.subnet.as_deref()?)?)))
             .collect(),
     );
+    let standing = super::sweeping::standing_unfenced(ctx, &topology).await;
     let mut wanted = Vec::new();
     for (declared, network) in &topology.networks {
         let name = named(project, declared);
         let shape = shaped(network);
         let found = held.iter().find(|one| one.name == name);
-        if found.is_some_and(|one| one.declared == *declared && one.shape == shape) {
+        if standing.contains(&name)
+            || found.is_some_and(|one| one.declared == *declared && one.shape == shape)
+        {
             continue;
         }
         if found.is_some() {

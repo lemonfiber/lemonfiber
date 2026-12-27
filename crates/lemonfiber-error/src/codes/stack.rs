@@ -261,4 +261,21 @@ codes! {
             starts it otherwise.",
         household: fault,
     }
+    /// Raised where a start would run services behind a fence and the engine was not shown to
+    /// hold its rules.
+    FENCE_UNHELD = "STACK-22" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Services the start would run have a fence of firewall rules around them, and \
+            the engine's containers cannot hold those rules, or could not be asked. The \
+            start would have installed a part, or left out a service that is already \
+            here, so nothing was changed, and what runs keeps running. The message names \
+            the services and why.",
+        remedy: "Where the engine could not be asked, check it is running and can fetch the \
+            fence's image, then start again. Where its containers cannot hold the rules, \
+            move the stack to an engine on a system with nftables; until then what runs \
+            here keeps running, and lemonfiber up changes nothing.",
+        household: fault,
+    }
 }

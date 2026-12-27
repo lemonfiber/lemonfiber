@@ -142,7 +142,8 @@ pub struct LifecycleReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passing: Option<String>,
     /// Why the addresses of the engine's host were not asked or not kept for a fence, where
-    /// a service is fenced and they were not. Absent for every other action.
+    /// a service is fenced and they were not; on a rehearsal, that a start asks the engine
+    /// first. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fencing: Option<String>,
     /// Each fenced service a start holds back because no fence can be written for it, in

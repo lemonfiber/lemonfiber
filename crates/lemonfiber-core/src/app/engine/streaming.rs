@@ -201,6 +201,9 @@ pub async fn start_progress(
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
             let (offer, approved) = super::installing::answering(agreed);
+            if offer.is_some() {
+                super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
+            }
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
                     return Err(Box::new(super::installing::unanswered(&offline)));
@@ -208,6 +211,9 @@ pub async fn start_progress(
                 super::installing::Answered::Installed(one) => installed = one,
             }
         }
+    }
+    if installed.is_empty() {
+        super::unheld::refused(ctx, forms, &action, &[]).await?;
     }
     let super::Readied {
         manifest,

@@ -1,0 +1,318 @@
+//! A start on an engine whose containers were not shown to hold a fence's rules: refused
+//! before it changes anything where a service it would hold back has a container, and gone on
+//! with otherwise; a rehearsal asks the engine nothing.
+
+use std::sync::Arc;
+
+use lemonfiber_fixtures::networked::Networked;
+use lemonfiber_fixtures::proving::Proving;
+use lemonfiber_fixtures::scratch::Scratch;
+use lemonfiber_fixtures::support::{spoke, Recording};
+
+use super::sweeping::{machine_running, running};
+use crate::app::{Command, Ctx, Outcome};
+use crate::error::codes::stack::FENCE_UNHELD;
+use crate::error::Problem;
+use crate::model::LifecycleReport;
+use crate::stack::compose::Action;
+
+/// A service running behind a fence.
+const FENCED: &str = "door";
+
+/// One running behind none.
+const PLAIN: &str = "navidrome";
+
+/// What the fence's image says where its container could not hold the rules.
+const REFUSED: &str = "nft: Operation not permitted";
+
+/// The form holding both.
+fn form() -> Vec<String> {
+    vec!["library".to_owned()]
+}
+
+/// An engine whose containers cannot hold a fence's rules.
+fn unable() -> Arc<Proving> {
+    Proving::exiting(1, REFUSED)
+}
+
+/// A machine with every part the bundle installs installed.
+struct Machine {
+    /// What it keeps on disk, held for as long as the test runs.
+    _dir: Scratch,
+    /// The context over it.
+    ctx: Ctx,
+    /// Its networks.
+    networks: Arc<Networked>,
+    /// What runs its commands.
+    runner: Arc<Recording>,
+}
+
+impl Machine {
+    /// A machine running `services`, its engine running the fence's image as `program` does.
+    fn running(name: &str, services: &[&str], program: &Arc<Proving>) -> Self {
+        let networks = Networked::holding(&[("lemonfiber", "gone__left")]);
+        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+        let (dir, ctx) = machine_running(name, &networks, runner.clone(), running(services));
+        let ctx = ctx.with_program(program.clone());
+        crate::test_support::adapted::parts_recorded(&ctx);
+        Self {
+            _dir: dir,
+            ctx,
+            networks,
+            runner,
+        }
+    }
+
+    /// Whether it wrote its project, changed a network or ran a command changing anything.
+    fn changed(&self) -> bool {
+        crate::app::project::path(&self.ctx).is_some_and(|project| project.exists())
+            || !self.networks.taken().is_empty()
+            || !self.networks.made().is_empty()
+            || self.runner.seen().iter().any(|argv| {
+                argv.iter()
+                    .any(|word| ["up", "rm", "stop"].contains(&word.as_str()))
+            })
+    }
+}
+
+/// What `command` came to on `ctx`.
+async fn asked(ctx: &Ctx, command: Command) -> Result<LifecycleReport, Box<Problem>> {
+    match crate::app::dispatch(command, ctx).await? {
+        Outcome::Lifecycle(report) => Ok(*report),
+        other => unreachable!("a start answers with its lifecycle report, not {other:?}"),
+    }
+}
+
+/// An up of the form.
+fn up() -> Command {
+    Command::Up {
+        forms: form(),
+        offer: None,
+    }
+}
+
+#[tokio::test]
+async fn a_start_that_would_leave_out_a_service_with_a_container_is_refused_and_changes_nothing() {
+    let switch = Command::Switch {
+        forms: form(),
+        offer: None,
+    };
+    for (index, (program, summary, detail)) in [
+        (unable(), "cannot hold the firewall rules", REFUSED),
+        (
+            Proving::unreachable(),
+            "could not be asked",
+            "no engine in a test",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let machine = Machine::running(&format!("unheld-{index}"), &[FENCED, PLAIN], &program);
+
+        for command in [up(), switch.clone()] {
+            let refused = asked(&machine.ctx, command).await.err();
+
+            assert_eq!(
+                refused.as_ref().map(|problem| problem.code),
+                Some(FENCE_UNHELD),
+                "{refused:?}"
+            );
+            assert!(
+                refused.is_some_and(|problem| problem.summary.contains(summary)
+                    && problem.summary.contains(FENCED)
+                    && !problem.summary.contains(PLAIN)
+                    && problem.summary.contains("nothing was changed")
+                    && problem.detail.is_some_and(|said| said.contains(detail))),
+                "{summary}"
+            );
+        }
+        let streamed = crate::app::start_progress(&machine.ctx, &form(), &[], None).await;
+        assert_eq!(
+            streamed.err().map(|problem| problem.code),
+            Some(FENCE_UNHELD)
+        );
+        let login = Box::pin(crate::app::engine::booted(
+            &machine.ctx,
+            &form(),
+            &Action::Up,
+        ))
+        .await;
+        assert_eq!(login.err().map(|problem| problem.code), Some(FENCE_UNHELD));
+        assert!(!machine.changed(), "{:?}", machine.runner.seen());
+    }
+}
+
+#[tokio::test]
+async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_names_what_it_holds_back() {
+    let machine = Machine::running("unheld-fresh", &[PLAIN], &unable());
+
+    let report = Box::pin(crate::app::engine::lifecycle(
+        &machine.ctx,
+        &form(),
+        &Action::Up,
+    ))
+    .await;
+
+    assert!(
+        report.as_ref().map_or_else(
+            |problem| problem.code != FENCE_UNHELD,
+            |report| report.unfenced.iter().any(|why| why.contains(FENCED))
+        ),
+        "{report:?}"
+    );
+    assert!(machine.changed());
+}
+
+#[tokio::test]
+async fn a_start_naming_a_service_is_refused_only_where_that_one_needs_a_fence() {
+    let machine = Machine::running("unheld-named", &[FENCED, PLAIN], &unable());
+    let mut codes = Vec::new();
+    for service in [FENCED, PLAIN] {
+        let start = Action::Start(vec![service.to_owned()]);
+        let came_to = Box::pin(crate::app::engine::lifecycle(&machine.ctx, &form(), &start)).await;
+        codes.push(came_to.err().map(|problem| problem.code));
+    }
+
+    assert_eq!(codes.first(), Some(&Some(FENCE_UNHELD)));
+    assert_ne!(codes.last(), Some(&Some(FENCE_UNHELD)));
+}
+
+#[tokio::test]
+async fn a_rehearsed_start_asks_the_engine_nothing_and_says_the_start_asks_first() {
+    let program = unable();
+    let machine = Machine::running("unheld-rehearsed", &[FENCED], &program);
+    let rehearsing = machine.ctx.clone().rehearsing();
+
+    for command in [
+        up(),
+        Command::Switch {
+            forms: form(),
+            offer: None,
+        },
+    ] {
+        let said = asked(&rehearsing, command)
+            .await
+            .ok()
+            .and_then(|report| report.fencing)
+            .unwrap_or_default();
+
+        assert!(
+            said.contains("the start asks first") && said.contains(FENCED),
+            "{said}"
+        );
+    }
+
+    assert!(program.asked().is_empty(), "{:?}", program.asked());
+    assert!(!machine.changed());
+}
+
+/// Making the networks for a change that names no service held back leaves each network one
+/// stands on, undeclared or in another shape, and takes every other away; while a fence can
+/// be written it takes away those too.
+#[tokio::test]
+async fn a_change_leaves_every_network_a_service_held_back_stands_on() {
+    for (name, held) in [("unheld-standing", false), ("held-standing", true)] {
+        let mut machine = Machine::running(name, &[], &unable());
+        let Ok(manifest) = machine.ctx.stack.manifest() else {
+            unreachable!("the stack a test stands on reads");
+        };
+        let installed = crate::test_support::adapted::installed_parts();
+        let mut topology = crate::app::project::placed_on(&machine.ctx, &manifest, &installed);
+        let own = topology
+            .networks
+            .keys()
+            .find(|declared| declared.starts_with(&format!("own__{FENCED}")))
+            .cloned()
+            .unwrap_or_default();
+        topology.networks.retain(|declared, _| *declared == own);
+        assert_eq!(topology.networks.len(), 1, "the door has its own network");
+        let own_named = format!("lemonfiber_{own}");
+        let networks = Networked::holding(&[
+            ("lemonfiber", "gone__left"),
+            ("lemonfiber", "gone__under"),
+            ("lemonfiber", &own),
+        ]);
+        machine.ctx.seams.networks = networks.clone();
+        machine.ctx.seams.engine = Arc::new(running(&[FENCED]).labelled(
+            FENCED,
+            Some("before"),
+            &[own_named.as_str(), "lemonfiber_gone__under"],
+        ));
+        if held {
+            let directory = crate::app::project::directory(&machine.ctx).unwrap_or_default();
+            assert!(std::fs::create_dir_all(&directory).is_ok());
+            for (file, text) in [
+                (crate::fence::HELD, "203.0.113.7\n"),
+                (crate::fence::NFTABLES_HELD, crate::fence::HOLDS),
+            ] {
+                assert!(std::fs::write(directory.join(file), text).is_ok());
+            }
+        }
+
+        let made = crate::app::project::networks_ensured(&machine.ctx, &topology).await;
+
+        assert!(made.is_ok(), "{name}: {:?}", made.err());
+        let taken = networks.taken();
+        let took = |network: &str| taken.iter().any(|one| one == network);
+        assert!(took("lemonfiber_gone__left"), "{name}: {taken:?}");
+        assert_eq!(took("lemonfiber_gone__under"), held, "{name}: {taken:?}");
+        assert_eq!(took(&own_named), held, "{name}: {taken:?}");
+    }
+}
+
+/// A start of forms reaches every service of a profile it activates for one of its own to
+/// run inside, whichever plugin brings it, and an action naming services reaches those.
+#[test]
+fn a_start_reaches_every_service_the_profiles_it_activates_start() {
+    let plan = crate::stack::closure::Plan::one("client", "torrent");
+    let mut hosted = plan.clone();
+    hosted.profiles.insert("vpn".to_owned());
+    let text = "\
+services:
+  client: { profiles: [torrent] }
+  guard: { profiles: [vpn] }
+  guard-adapter: { profiles: [vpn] }
+  elsewhere: { profiles: [media] }
+  always: { image: a }
+";
+    let reaching = |action: &Action, plan| {
+        let mut reached = crate::app::engine::composing::reaching(action, plan, text);
+        reached.sort_unstable();
+        reached
+    };
+
+    assert_eq!(reaching(&Action::Up, &plan), ["client"]);
+    assert_eq!(
+        reaching(&Action::Up, &hosted),
+        ["client", "guard", "guard-adapter"]
+    );
+    assert_eq!(
+        reaching(&Action::Start(vec!["guard".to_owned()]), &hosted),
+        ["guard"]
+    );
+}
+
+/// A form's estimate counts what the fence of each service behind one holds at rest.
+#[test]
+fn a_forms_estimate_counts_the_fence_of_each_service_running_behind_one() {
+    let machine = Machine::running("unheld-estimate", &[], &unable());
+    let Ok((manifest, plan)) = crate::app::engine::resolved(&machine.ctx, &form()) else {
+        unreachable!("the form resolves");
+    };
+    let declared =
+        crate::stack::closure::resolve(&manifest, &form(), machine.ctx.settings.supported())
+            .map(|plan| plan.footprint.estimated_mib)
+            .unwrap_or_default();
+    let installed = crate::test_support::adapted::installed_parts();
+    let fenced =
+        crate::app::engine::unheld::behind_fences(&machine.ctx, &manifest, &installed, &plan);
+
+    assert!(fenced.iter().any(|service| service == FENCED), "{fenced:?}");
+    assert_eq!(
+        plan.footprint.estimated_mib,
+        fenced
+            .iter()
+            .fold(declared, |sum, _| sum + crate::fence::AT_REST_MIB)
+    );
+}

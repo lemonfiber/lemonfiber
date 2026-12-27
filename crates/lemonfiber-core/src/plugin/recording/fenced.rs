@@ -92,7 +92,7 @@ impl<'a> Fences<'a> {
         };
         probed(engine, image, &[REPORTING])
             .await
-            .map_err(|why| (FENCE, why))?;
+            .map_err(|unshown| (FENCE, unshown.why()))?;
         let host = asked(engine, image).await.map_err(|why| (FENCE, why))?;
         let network = recorder
             .serving

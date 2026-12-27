@@ -100,6 +100,26 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each service of the document `text` in one of `profiles`.
+pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
+    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    document
+        .get("services")
+        .and_then(serde_norway::Value::as_mapping)
+        .into_iter()
+        .flatten()
+        .filter(|(_, entry)| {
+            entry
+                .get("profiles")
+                .map(keys)
+                .unwrap_or_default()
+                .iter()
+                .any(|profile| profiles.contains(profile))
+        })
+        .filter_map(|(service, _)| service.as_str().map(str::to_owned))
+        .collect()
+}
+
 /// Each of `addressed` and every service of the document `text` the engine starts with one
 /// of them: each it depends on, and the one whose network it runs inside, and theirs in
 /// turn.

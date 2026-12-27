@@ -131,10 +131,11 @@ pub struct Filtered {
 ///
 /// An estimate by name as well as by description, because a figure read as a
 /// measurement is one an operator believes and acts on. It is the sum of what each
-/// service declares; nothing here has looked at anything running.
+/// service declares and its fence holds; nothing here has looked at anything running.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct Footprint {
-    /// The sum of the estimates the services declare, in MiB.
+    /// The sum of the estimates the services declare, with what the fence of each running
+    /// behind one holds at rest, in MiB.
     pub estimated_mib: u64,
     /// The services that declare no estimate, and so are not in the sum.
     pub unestimated: Vec<String>,

@@ -16,8 +16,12 @@ use crate::topology::Topology;
 pub(crate) mod asking;
 
 /// Every refusal a start answers with for a fenced service: one it names that no fence can
-/// be written for.
-pub const REFUSALS: [crate::error::Code; 1] = [crate::error::codes::stack::SERVICE_UNFENCED];
+/// be written for, and any it would install or leave out on an engine not shown to hold a
+/// fence's rules.
+pub const REFUSALS: [crate::error::Code; 2] = [
+    crate::error::codes::stack::SERVICE_UNFENCED,
+    crate::error::codes::stack::FENCE_UNHELD,
+];
 
 /// What a fence's id is its service's id followed by.
 pub const SUFFIX: &str = "-fence";
@@ -134,6 +138,9 @@ pub const NETWORKS_HELD: &str = "fence.networks";
 
 /// The memory a fence is held to, in MiB.
 pub const MEMORY_MIB: u32 = 32;
+
+/// The memory a fence holds at rest, in MiB, which a form's estimate counts for each.
+pub(crate) const AT_REST_MIB: u64 = 1;
 
 /// The repository the image `reference` names is in: `reference` without its tag and digest.
 #[must_use]

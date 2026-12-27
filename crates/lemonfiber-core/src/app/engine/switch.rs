@@ -78,6 +78,9 @@ async fn answered(
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
+            if offer.is_some() {
+                super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
+            }
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
                     return Ok(super::installing::unstarted(
@@ -90,8 +93,12 @@ async fn answered(
             }
         }
     }
+    if !ctx.dry_run && installed.is_empty() {
+        super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
+    }
     let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
     if ctx.dry_run {
+        report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
         if let Some(offline) = Box::pin(super::installing::offered(ctx, &report.plan)).await {
             report.installing = offline.installs;
             report.offer = offline.offer;

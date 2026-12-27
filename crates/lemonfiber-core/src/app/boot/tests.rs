@@ -445,7 +445,15 @@ async fn a_boot_with_a_part_waiting_leaves_out_a_service_held_back_and_starts_th
         )),
         spoke(""),
     )
-    .with_program(lemonfiber_fixtures::proving::Proving::unreachable())
+    .with_program(lemonfiber_fixtures::proving::Proving::commanded(
+        vec![(
+            crate::app::project::FENCE_PROBED,
+            lemonfiber_fixtures::proving::Proving::exited(0, crate::fence::HOLDS),
+        )],
+        Err(crate::ports::program::Unran::Unreachable {
+            reason: "no engine in a test".to_owned(),
+        }),
+    ))
     .holding(dir);
     asked_for_the_library(&ctx);
 

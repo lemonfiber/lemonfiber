@@ -82,6 +82,21 @@ impl Renewal {
     }
 }
 
+/// Each service `action` reaches: each it names, or everything `plan` holds with every other
+/// service of the document `text` in a profile the plan activates, which the engine starts
+/// with them.
+pub(super) fn reaching(action: &Action, plan: &Plan, text: &str) -> Vec<String> {
+    let mut reaching = super::addressed(action, plan);
+    if matches!(action, Action::Up) {
+        reaching.extend(
+            crate::project::document::active(text, &plan.profiles)
+                .into_iter()
+                .filter(|service| !plan.services.contains(service)),
+        );
+    }
+    reaching
+}
+
 /// Resolve the named forms to their plan and the `docker compose` argument vector
 /// for `action`, materialising the stack so Compose can read it.
 ///
@@ -148,7 +163,7 @@ pub(super) async fn compose(
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),
-        scope: super::addressed(action, &plan),
+        scope: reaching(action, &plan, &project.text),
         displaced: prepared.networking.displaced.clone(),
         plan: plan.clone(),
         stack: stack.clone(),
