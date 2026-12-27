@@ -37,6 +37,10 @@ const DOOR: &str = "door";
 /// What the id of the fence of a service ends with after the service's.
 const FENCE: &str = "-fence";
 
+/// What the id of what a newer copy may bring beside a service ends with after the
+/// service's: its egress, its adapter and its fence.
+const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
+
 /// How long every container may take to run and be healthy.
 const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
 
@@ -89,15 +93,31 @@ fn settled(container: &Value) -> bool {
         && ["", "healthy"].contains(&at(container, "/State/Health/Status"))
 }
 
-/// Every container of the stack `whose` set up, once each runs and is healthy.
+/// Every document `ran` printed.
+fn documents(ran: &Ran) -> impl Iterator<Item = &Value> {
+    std::iter::once(&ran.said).chain(ran.said.as_array().into_iter().flatten())
+}
+
+/// What `ran` lists at `pointer`, in every document it printed.
+fn listed<'a>(ran: &'a Ran, pointer: &'a str) -> impl Iterator<Item = &'a Value> {
+    documents(ran)
+        .filter_map(move |said| said.pointer(pointer)?.as_array())
+        .flatten()
+}
+
+/// Every container of the stack `whose` set up, but one of a service `left_out` of the
+/// project, once each runs and is healthy.
 ///
 /// # Panics
 ///
 /// Where one does not within [`SETTLES_WITHIN`], naming each.
-fn running(whose: &str) -> BTreeMap<String, Value> {
+fn running(whose: &str, left_out: Option<&str>) -> BTreeMap<String, Value> {
     let mut held = Err("the engine was not asked".to_owned());
     let came_up = waited(SETTLES_WITHIN, || {
-        held = containers();
+        held = containers().map(|mut held| {
+            held.retain(|service, _| left_out != Some(service.as_str()));
+            held
+        });
         held.as_ref()
             .is_ok_and(|held| !held.is_empty() && held.values().all(settled))
     });
@@ -237,8 +257,7 @@ fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
 /// still runs: the pass service, which runs this build's own published image, where none
 /// was published.
 fn left_out(up: &Ran) -> Option<&'static str> {
-    std::iter::once(&up.said)
-        .chain(up.said.as_array().into_iter().flatten())
+    documents(up)
         .any(|said| {
             said.pointer("/data/passing")
                 .is_some_and(|why| !why.is_null())
@@ -297,10 +316,7 @@ fn behind_fences(before: &Value, after: &BTreeMap<String, Value>, left_out: Opti
 /// Each plugin `ran` names at `pointer` as installed at another copy than this build's, with
 /// the release its copy came with.
 fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
-    std::iter::once(&ran.said)
-        .chain(ran.said.as_array().into_iter().flatten())
-        .filter_map(|said| said.pointer(pointer)?.as_array())
-        .flatten()
+    listed(ran, pointer)
         .filter(|one| one.get("from").is_some())
         .map(|one| {
             (
@@ -316,18 +332,14 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
 ///
 /// # Panics
 ///
-/// Where the update names others, makes no backup, or leaves one at its copy.
+/// Where the update names others, makes no backup, leaves one at its copy, or stops
+/// anything of a stack that ran whole.
 fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     let read = core.run(&["update", "stack"], "");
     step(&read, "an update read");
     assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
     let begun = Instant::now();
-    let approvals: Vec<&str> = read
-        .said
-        .pointer("/data/moves")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+    let approvals: Vec<&str> = listed(&read, "/data/moves")
         .filter_map(|one| one.get("approvals")?.as_array())
         .flatten()
         .filter_map(Value::as_str)
@@ -339,12 +351,7 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     }
     let update = core.run(&confirming, "");
     step(&update, "an update of the stack");
-    let taken: BTreeSet<&str> = update
-        .said
-        .pointer("/data/moved")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+    let taken: BTreeSet<&str> = listed(&update, "/data/moved")
         .filter(|one| one.get("taken") == Some(&Value::Bool(true)))
         .map(|one| at(one, "/plugin"))
         .collect();
@@ -355,11 +362,37 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
         update.printed
     );
     assert!(
-        !at(&update.said, "/data/backup").is_empty(),
+        documents(&update).any(|said| !at(said, "/data/backup").is_empty()),
         "no backup:\n{}",
         update.printed
     );
+    let stopped: Vec<&Value> = listed(&update, "/data/left_stopped").collect();
+    assert!(stopped.is_empty(), "everything ran before: {stopped:?}");
     begun.elapsed()
+}
+
+/// Hold `updated` to every service of `after`, and to nothing more but what stands beside
+/// one of these.
+fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>) {
+    let lost: Vec<&String> = after
+        .keys()
+        .filter(|service| !updated.contains_key(*service))
+        .collect();
+    let stray: Vec<&String> = updated
+        .keys()
+        .filter(|service| {
+            !after.contains_key(*service)
+                && !BESIDE.iter().any(|suffix| {
+                    service
+                        .strip_suffix(suffix)
+                        .is_some_and(|whose| after.contains_key(whose))
+                })
+        })
+        .collect();
+    assert!(
+        lost.is_empty() && stray.is_empty(),
+        "the update lost {lost:?} and started {stray:?}"
+    );
 }
 
 /// Which container runs each service, and since when.
@@ -384,10 +417,10 @@ fn stuck(root: &Path) {
     let Some(release) = std::env::var_os(STUCK) else {
         return;
     };
-    let before = running("the release");
+    let before = running("the release", None);
     let up = Core::of(Path::new(&release), root).approved_installs(&["up", FORM]);
     assert!(!up.succeeded, "it is not stuck:\n{}", up.printed);
-    let after = running("the release between");
+    let after = running("the release between", None);
     assert_eq!(since(&before), since(&after), "the start that failed");
     println!("A start by the release between failed and changed no container.");
 }
@@ -405,7 +438,7 @@ pub fn run(release: &Path, root: &Path) {
     else {
         return;
     };
-    let before = running("the release");
+    let before = running("the release", None);
     let door = before.get(DOOR).cloned().unwrap_or_default();
     let port = port_of(&published(&door));
     assert!(
@@ -437,13 +470,17 @@ pub fn run(release: &Path, root: &Path) {
         away.as_secs_f64()
     );
 
-    let after = running("this build");
-    assert!(port.is_some_and(answers), "the {DOOR} behind its fence");
     let left_out = left_out(&up);
+    let after = running("this build", left_out);
+    assert!(port.is_some_and(answers), "the {DOOR} behind its fence");
     println!("This build leaves out {left_out:?}.");
     behind_fences(&door, &after, left_out);
     let named = behind(&up, "/data/moves");
     println!("Behind after the start: {named:?}.");
+    let guards: Vec<&Value> = listed(&up, "/data/guards")
+        .filter(|one| one.get("taken") != Some(&Value::Bool(true)))
+        .collect();
+    assert!(guards.is_empty(), "a guard did not move: {guards:?}");
     assert!(
         !named.is_empty(),
         "the release shipped every copy this build does"
@@ -457,25 +494,21 @@ pub fn run(release: &Path, root: &Path) {
         "The update of the stack took {:.0} seconds.",
         took.as_secs_f64()
     );
-    let updated = running("this build, updated");
-    assert_eq!(
-        updated.keys().collect::<Vec<_>>(),
-        after.keys().collect::<Vec<_>>(),
-        "the update started or lost a service"
-    );
+    let updated = running("this build, updated", left_out);
+    kept_whole(&after, &updated);
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();
     assert!(broken.is_empty(), "the update broke {broken:?}");
 
-    let first = running("this build");
+    let first = running("this build", left_out);
     step(&core.approved_installs(&["up", FORM]), "a second up");
     assert!(
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"
     );
-    let second = running("this build");
+    let second = running("this build", left_out);
     assert_eq!(
         since(&first),
         since(&second),

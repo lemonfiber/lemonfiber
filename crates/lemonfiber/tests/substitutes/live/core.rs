@@ -159,7 +159,7 @@ impl Core {
     /// how the read ended.
     #[must_use]
     pub fn kept_outside(&self) -> String {
-        let read = Command::new(&self.program)
+        let read = Command::new(env!("CARGO_BIN_EXE_lemonfiber"))
             .arg("--json")
             .args(self.dirs())
             .args(["plugin", "installed"])
