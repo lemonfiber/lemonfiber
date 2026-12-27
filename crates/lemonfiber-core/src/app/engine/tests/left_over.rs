@@ -193,3 +193,45 @@ async fn a_teardown_takes_the_pass_service_away_and_leaves_what_else_is_left() {
     assert!(removing(&seen, "id-pass").is_some(), "{seen:?}");
     assert_eq!(removing(&seen, "id-readarr"), None, "{seen:?}");
 }
+
+/// A part the project holds back for what only the operator can give, and one still at an
+/// earlier release's copy, are both the project's, stopped or not.
+#[tokio::test]
+async fn a_part_held_back_and_one_that_is_behind_are_never_left_over() {
+    const BEHIND: &str = "seerr";
+    let env_file =
+        crate::test_support::env_at("left-over-parts", &crate::test_support::a_password());
+    let stack = env_file.with_file_name("data").join("stack");
+    let mut ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env_file.to_path_buf()),
+            stack_dir: Some(stack),
+            ..crate::config::Settings::default()
+        })
+        .holding(env_file)
+        .build();
+    crate::test_support::adapted::parts_recorded(&ctx);
+    crate::test_support::aged(&ctx, BEHIND, |_| ());
+    let Ok(manifest) = ctx.stack.manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+    let held: Vec<String> = crate::app::engine::holding::wanting(&ctx, &manifest)
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    let Some(held) = held.first() else {
+        unreachable!("a stack nobody configured holds a part back");
+    };
+    ctx.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::holding(
+        &[BEHIND, "seerr-adapter", "seerr-egress", held, "readarr"],
+        crate::ports::docker::Lifecycle::Exited,
+        crate::ports::docker::Health::None,
+    ));
+    let Ok(topology) = crate::app::project::topology(&ctx, &manifest) else {
+        unreachable!("the register reads");
+    };
+
+    let left = crate::app::project::strays(&ctx, &topology).await;
+
+    assert_eq!(left, vec![readarr(false)]);
+}
