@@ -788,6 +788,74 @@
         }
       },
       {
+        "choices": [
+          {
+            "description": "Anime list is open: seerr may reach raw.githubusercontent.com for it.",
+            "needs": {},
+            "open": true,
+            "value": "on"
+          },
+          {
+            "description": "Anime list is closed: seerr may not reach raw.githubusercontent.com for it.",
+            "needs": {},
+            "open": true,
+            "value": "off"
+          }
+        ],
+        "default": null,
+        "description": "Decides whether seerr may reach raw.githubusercontent.com outside this machine, for Anime list.",
+        "environment": null,
+        "name": "seerr:anime_list",
+        "readers": [
+          {
+            "default": "off",
+            "met": true,
+            "needs": {},
+            "service": "seerr",
+            "variable": "egress"
+          }
+        ],
+        "value": null,
+        "whose": {
+          "namespace": "seerr",
+          "of": "namespace"
+        }
+      },
+      {
+        "choices": [
+          {
+            "description": "Artwork cache is open: seerr may reach image.tmdb.org for it. TheTVDB artwork is open while seerr:tvdb is on too: seerr may reach artworks.thetvdb.com for it.",
+            "needs": {},
+            "open": true,
+            "value": "on"
+          },
+          {
+            "description": "Artwork cache is closed: seerr may not reach image.tmdb.org for it. TheTVDB artwork is closed: seerr may not reach artworks.thetvdb.com for it.",
+            "needs": {},
+            "open": true,
+            "value": "off"
+          }
+        ],
+        "default": null,
+        "description": "Decides whether seerr may reach image.tmdb.org outside this machine, for Artwork cache; and whether seerr may reach artworks.thetvdb.com outside this machine, for TheTVDB artwork while seerr:tvdb is on too.",
+        "environment": null,
+        "name": "seerr:image_cache",
+        "readers": [
+          {
+            "default": "off",
+            "met": true,
+            "needs": {},
+            "service": "seerr",
+            "variable": "egress"
+          }
+        ],
+        "value": null,
+        "whose": {
+          "namespace": "seerr",
+          "of": "namespace"
+        }
+      },
+      {
         "choices": null,
         "default": null,
         "environment": "SEERR_LOG_LEVEL",

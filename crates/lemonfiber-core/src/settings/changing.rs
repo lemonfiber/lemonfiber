@@ -54,6 +54,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         if let Some(value) = value {
             fences::valued(setting, value)?;
             fences::timed(&scheduled, setting, value)?;
+            fences::opens(&readers, setting, value)?;
         }
     }
     let changing: BTreeMap<&str, Option<&str>> = asked
@@ -269,7 +270,7 @@ fn moves(
             setting: (*setting).to_owned(),
             was: held(setting),
             value: value.map(str::to_owned),
-            consequence: consequence(ctx, setting, *value),
+            consequence: consequence(ctx, &reading_after, setting, *value),
             default: fallback(setting, &reading_after),
         })
         .collect()
@@ -312,7 +313,11 @@ fn fallback(setting: &str, readers: &Readers) -> SettingDefault {
     }
 }
 
-fn consequence(ctx: &Ctx, setting: &str, value: Option<&str>) -> Option<String> {
+fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>) -> Option<String> {
+    if let Some(openings) = readers.openings.get(setting) {
+        let on = value.is_some_and(crate::config::reads_as_on);
+        return Some(super::opening::meaning(openings, on));
+    }
     if setting == crate::plex_link::SETTING {
         return crate::plex_link::consequence(value);
     }

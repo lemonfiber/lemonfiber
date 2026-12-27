@@ -1,6 +1,7 @@
 use crate::error::codes::setting::{A_SECRET, NO_SUCH_SETTING, TAKEN_ELSEWHERE, UNWRITABLE_VALUE};
 use crate::error::{Problem, Remedy};
 
+use super::readers::Readers;
 use super::{legacy, own};
 
 pub(crate) fn secret(name: &str) -> Problem {
@@ -86,14 +87,27 @@ pub(crate) fn valued(name: &str, value: &str) -> Result<(), Box<Problem>> {
     } else {
         own::refusal(name, value)
     };
-    why.map_or(Ok(()), |why| {
-        Err(Box::new(Problem::new(
-            UNWRITABLE_VALUE,
-            format!("That value cannot be written as {name}"),
-            format!("{why}. Nothing was changed."),
-            Remedy::new("Give the value in that form"),
-        )))
-    })
+    why.map_or(Ok(()), |why| Err(Box::new(unwritable(name, &why))))
+}
+
+/// Refuse `value` for `name` where `readers` read it only to open something and it is
+/// neither on nor off.
+pub(crate) fn opens(readers: &Readers, name: &str, value: &str) -> Result<(), Box<Problem>> {
+    if !readers.only_opens(name) {
+        return Ok(());
+    }
+    own::switched(name, value)
+        .map(|_| ())
+        .map_err(|why| Box::new(unwritable(name, &why)))
+}
+
+fn unwritable(name: &str, why: &str) -> Problem {
+    Problem::new(
+        UNWRITABLE_VALUE,
+        format!("That value cannot be written as {name}"),
+        format!("{why}. Nothing was changed."),
+        Remedy::new("Give the value in that form"),
+    )
 }
 
 pub(crate) fn timed(
@@ -107,15 +121,13 @@ pub(crate) fn timed(
     if value.trim().is_empty() || lemonfiber_manifest::schedule::Cron::parse(value).is_some() {
         return Ok(());
     }
-    Err(Box::new(Problem::new(
-        UNWRITABLE_VALUE,
-        format!("That value cannot be written as {name}"),
-        format!(
+    Err(Box::new(unwritable(
+        name,
+        &format!(
             "{name} names when {} runs, as a five-field cron expression or one of @hourly, \
-             @daily, @weekly and @monthly, and {value} is none of them. Nothing was changed.",
+             @daily, @weekly and @monthly, and {value} is none of them",
             one.service
         ),
-        Remedy::new("Give the value in that form"),
     )))
 }
 

@@ -16,6 +16,7 @@ lemonfiber-adapters = { workspace = true }
 lemonfiber-contract = { workspace = true }
 lemonfiber-core = { workspace = true, features = ["testing"] }
 lemonfiber-fixtures = { workspace = true }
+lemonfiber-manifest = { workspace = true }
 lemonfiber-testing = { workspace = true }
 base64 = { workspace = true }
 rcgen = { workspace = true }

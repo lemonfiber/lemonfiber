@@ -9,9 +9,9 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-/// How many releases, groups of the running release and entries in each group an
-/// example keeps.
-const KEPT: usize = 2;
+/// How many releases, groups of the running release, entries in each group and settings
+/// that only open hosts an example keeps.
+pub(crate) const KEPT: usize = 2;
 
 /// `envelope` with the release record it carries cut to [`KEPT`] of each list, and to
 /// the requirements its kept entries cite.
