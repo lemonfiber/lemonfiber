@@ -113,8 +113,15 @@ pub(crate) async fn renewed(
 ) -> Result<(), Box<Problem>> {
     let owed = before_start(ctx, (showing, installing), scope)?;
     super::renewed(ctx, scope, &[displaced, &owed].concat(), removing).await?;
-    owed.iter().for_each(|service| taken_up(ctx, service));
+    all_taken_up(ctx, &owed);
     Ok(())
+}
+
+/// Record that none of `services` is owed a start over its pictures, as [`taken_up`] does.
+fn all_taken_up(ctx: &Ctx, services: &[String]) {
+    for service in services {
+        taken_up(ctx, service);
+    }
 }
 
 /// Give each service of `showing` a start of `scope` reaches its pictures as [`renewed`]
