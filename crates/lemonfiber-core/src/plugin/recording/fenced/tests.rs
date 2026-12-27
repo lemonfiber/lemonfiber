@@ -38,7 +38,7 @@ async fn taken(
             confined: &lemonfiber_adapters::Disk,
             patience: std::time::Duration::from_secs(2),
             fence,
-            pull: false,
+            fetching: None,
         },
     )
     .await
@@ -393,7 +393,7 @@ async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_h
         confined: &lemonfiber_adapters::Disk,
         patience: std::time::Duration::from_secs(2),
         fence: Some(FENCE_IMAGE),
-        pull: false,
+        fetching: None,
     };
     let fences = Fences::readied(recorder, &["sonarr", "adapter"], &[], (&[], &[])).await;
     assert!(fences.is_ok());
@@ -443,7 +443,7 @@ async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_ano
         confined: &lemonfiber_adapters::Disk,
         patience: std::time::Duration::from_secs(2),
         fence: Some(FENCE_IMAGE),
-        pull: false,
+        fetching: None,
     };
     let Ok(fences) = Fences::readied(recorder, &["sonarr", "adapter"], &[], (&[], &[])).await
     else {
@@ -500,7 +500,7 @@ async fn only_the_fence_of_a_service_declaring_discovery_is_handed_it() {
         confined: &lemonfiber_adapters::Disk,
         patience: std::time::Duration::from_secs(2),
         fence: Some(FENCE_IMAGE),
-        pull: false,
+        fetching: None,
     };
     let declaring = lemonfiber_plugin::Manifest::from_toml(&SERVED.replace(
         "media_types = [\"tv\"]\n",

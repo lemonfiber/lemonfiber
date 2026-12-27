@@ -1,6 +1,7 @@
 //! The one gate every action the engine is composed for passes, whoever chose it: each
 //! service it names to run, refused where the stack holds it back, for whichever reason.
 
+use super::registry::GivenUp;
 use crate::error::codes::stack::{
     SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
 };
@@ -61,6 +62,15 @@ impl<'a> Hold<'a> {
         (!why.is_empty()).then(|| why.join("; "))
     }
 
+    /// Whether it is for want of what the engine answers a run of the fence's image.
+    const fn unanswered(self) -> bool {
+        match self {
+            Self::Owed | Self::Waiting => false,
+            Self::Unfenced(why) => why.unanswered(),
+            Self::Unegressed(why) => why.unanswered(),
+        }
+    }
+
     /// The refusal of an action naming `service` held back for this reason, `wanting`
     /// saying what each service held back waits for.
     fn refusal(self, service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {
@@ -119,11 +129,13 @@ fn named(action: &Action) -> &[String] {
 /// # Errors
 ///
 /// The refusal for the first reason of the first service it names that is held back,
-/// `wanting` saying what each service held back waits for.
+/// `wanting` saying what each service held back waits for, with the rate limit an image of
+/// `given_up` was refused for beneath it where the engine was not asked over that.
 pub(super) fn gated(
     action: &Action,
     project: &Project,
     chooser: Chooser,
+    given_up: &GivenUp,
     wanting: impl FnOnce() -> Vec<Waiting>,
 ) -> Result<(), Box<Problem>> {
     for service in named(action) {
@@ -131,7 +143,12 @@ pub(super) fn gated(
             .into_iter()
             .find(|hold| !chooser.passes(*hold))
         {
-            return Err(hold.refusal(service, wanting));
+            let refused = hold.refusal(service, wanting);
+            return Err(if hold.unanswered() {
+                Box::new(given_up.beneath(*refused))
+            } else {
+                refused
+            });
         }
     }
     Ok(())

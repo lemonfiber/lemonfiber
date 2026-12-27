@@ -39,7 +39,10 @@ pub(super) async fn refused(
     }
     match crate::app::project::fences_shown(ctx, lemonfiber_bundled::FENCE).await {
         Ok(()) => Ok(()),
-        Err(why) => Err(Box::new(refusal(&needing, why))),
+        Err(why @ Unshown::Cannot(_)) => Err(Box::new(refusal(&needing, why))),
+        Err(why @ Unshown::Unasked(_)) => {
+            Err(Box::new(ctx.given_up.beneath(refusal(&needing, why))))
+        }
     }
 }
 

@@ -1,15 +1,17 @@
 //! An engine that runs an image's own program as a test scripts it.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lemonfiber_ports::program::{Ended, Program, Ran, Run, Unran};
 
-/// Answers every run the same way, or by its first argument where it is told to, and
-/// keeps every run it was asked for.
+/// Answers every run the same way, or by its first argument where it is told to, once each
+/// answer it was given to start with is spent, and keeps every run it was asked for.
 pub struct Proving {
     answer: Result<Ran, Unran>,
     commanded: Vec<(String, Result<Ran, Unran>)>,
+    first: Mutex<VecDeque<Result<Ran, Unran>>>,
     asked: Mutex<Vec<Run>>,
 }
 
@@ -78,7 +80,19 @@ impl Proving {
         commanded: Vec<(&str, Result<Ran, Unran>)>,
         rest: Result<Ran, Unran>,
     ) -> Arc<Self> {
+        Self::beginning(Vec::new(), commanded, rest)
+    }
+
+    /// The first runs answered with each of `first` in turn, and every run after them as
+    /// [`Self::commanded`] answers it.
+    #[must_use]
+    pub fn beginning(
+        first: Vec<Result<Ran, Unran>>,
+        commanded: Vec<(&str, Result<Ran, Unran>)>,
+        rest: Result<Ran, Unran>,
+    ) -> Arc<Self> {
         Arc::new(Self {
+            first: Mutex::new(first.into()),
             answer: rest,
             commanded: commanded
                 .into_iter()
@@ -92,6 +106,10 @@ impl Proving {
     fn answering_to(&self, run: &Run) -> Result<Ran, Unran> {
         if let Ok(mut held) = self.asked.lock() {
             held.push(run.clone());
+        }
+        let first = self.first.lock().ok().and_then(|mut held| held.pop_front());
+        if let Some(answer) = first {
+            return answer;
         }
         self.commanded
             .iter()

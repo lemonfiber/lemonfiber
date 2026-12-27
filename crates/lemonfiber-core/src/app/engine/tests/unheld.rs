@@ -16,6 +16,8 @@ use crate::error::Problem;
 use crate::model::LifecycleReport;
 use crate::stack::compose::Action;
 
+mod unfetched;
+
 /// A service running behind a fence.
 const FENCED: &str = "door";
 

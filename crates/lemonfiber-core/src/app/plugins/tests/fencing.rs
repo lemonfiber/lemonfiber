@@ -153,3 +153,30 @@ async fn an_install_on_an_engine_whose_containers_cannot_hold_the_rules_is_refus
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
+
+/// An install whose fence no try fetches for the registry's rate limit is refused with that
+/// beneath it, having waited for the image once.
+#[tokio::test(start_paused = true)]
+async fn an_install_whose_fence_a_registry_keeps_refusing_says_the_rate_limit_beneath() {
+    let name = "fenced-limited";
+    let program = Proving::answering(Err(crate::ports::program::Unran::Unfetched {
+        reason: "error from registry: retry-after: 871.419µs, allowed: 44000/minute".to_owned(),
+    }));
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = machine(name, &program);
+    ctx.narrator = heard.clone();
+
+    let outcome = installing(&ctx, &source(name, &fenced())).await;
+
+    assert_eq!(
+        super::proving::beneath(outcome),
+        (
+            crate::error::codes::stack::SERVICE_UNFENCED.to_string(),
+            crate::error::codes::life::PULL_THROTTLED.to_string()
+        )
+    );
+    let waits = heard.said();
+    let again = waits.iter().filter(|said| said.contains("tries again"));
+    assert_eq!(again.count(), 3, "{waits:?}");
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
