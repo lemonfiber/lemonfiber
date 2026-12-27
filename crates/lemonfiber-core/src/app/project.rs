@@ -43,12 +43,12 @@ use crate::stack::Failure;
 use crate::topology::Topology;
 use crate::wiring::Chosen;
 
-pub(crate) use alongside::{activating, alongside, fence_beside, hosting};
+pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
-pub(crate) use converging::{renewed, running_with_insiders};
+pub(crate) use converging::{overlays, renewed, running_with_insiders};
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::asked_inside;
+pub(crate) use fencing::{asked_inside, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use host::{asked as host_asked, Asked};
@@ -380,6 +380,7 @@ pub(crate) fn materialised_with(
     pass: Pass,
     started: Option<&BTreeSet<String>>,
 ) -> Result<Option<StackEdit>, Failure> {
+    readable(text)?;
     let edit = materialised_as(ctx, FILE, text, pass)?;
     if pass != Pass::Preview {
         started.map_or_else(
@@ -388,6 +389,17 @@ pub(crate) fn materialised_with(
         )?;
     }
     Ok(edit)
+}
+
+/// Refuse `text` as the project where Compose would not read it, whatever wrote it so: the
+/// file the last act wrote stays as it is.
+///
+/// # Errors
+///
+/// Where it would not, saying why.
+fn readable(text: &str) -> Result<(), Failure> {
+    crate::project::document::unreadable(text)
+        .map_or(Ok(()), |reason| Err(Failure::Uncomposed { reason }))
 }
 
 /// Write `text` as the file `name` beneath the project directory as `pass` says,

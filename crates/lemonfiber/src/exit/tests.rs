@@ -57,6 +57,7 @@ fn a_wizard() -> WizardReport {
 fn lifecycle(status: Option<i32>) -> LifecycleReport {
     LifecycleReport {
         status,
+        compose_said: None,
         ..crate::render::fixtures::a_lifecycle(
             "up",
             crate::render::fixtures::a_plan("tv", Vec::new()),

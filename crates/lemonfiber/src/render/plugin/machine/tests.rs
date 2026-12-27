@@ -51,6 +51,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
             asks: Vec::new(),
             reaches: None,
             asks_for: None,
+            memory_mib: None,
             starting: None,
         }],
         provides: Vec::new(),

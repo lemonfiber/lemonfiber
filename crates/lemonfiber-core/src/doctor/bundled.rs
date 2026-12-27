@@ -53,6 +53,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.astray.",
     "services.decline-key",
     "services.egress",
+    "services.fence",
     "services.household-asking",
     "services.move-offered",
     "services.plex-link",

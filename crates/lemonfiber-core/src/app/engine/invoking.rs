@@ -2,7 +2,7 @@
 //! themselves: a start of services alone, and an invocation as each chooser chose it.
 
 use super::composing::{compose, Composed};
-use super::{addressed, before, gate, registry, Renewal};
+use super::{before, gate, registry, Renewal};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::StackEdit;
@@ -84,7 +84,7 @@ async fn invoked(
 ) -> Result<Invocation, Box<Problem>> {
     let composed = Box::pin(compose(ctx, forms, action, chooser)).await?;
     Ok(Invocation {
-        addressed: addressed(&composed.action, &composed.plan),
+        addressed: composed.addressed,
         command: composed.command,
         stack_edits: composed.stack_edits,
         renewal: composed.renewal,

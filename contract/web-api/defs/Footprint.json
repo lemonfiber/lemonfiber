@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "The memory the stack estimates a set of services needs.\n\nAn estimate by name as well as by description, because a figure read as a\nmeasurement is one an operator believes and acts on. It is the sum of what each\nservice declares; nothing here has looked at anything running.",
+  "description": "The memory the stack estimates a set of services needs.\n\nAn estimate by name as well as by description, because a figure read as a\nmeasurement is one an operator believes and acts on. It is the sum of what each\nservice declares and its fence holds; nothing here has looked at anything running.",
   "type": "object",
   "properties": {
     "estimated_mib": {
-      "description": "The sum of the estimates the services declare, in MiB.",
+      "description": "The sum of the estimates the services declare, with what the fence of each running\nbehind one holds at rest, in MiB.",
       "type": "integer",
       "format": "uint64",
       "minimum": 0

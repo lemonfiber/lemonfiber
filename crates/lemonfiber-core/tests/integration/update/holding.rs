@@ -1,9 +1,13 @@
 //! What an update does with a change to a service the stack holds back.
 
-use super::{asking, ctx, pulled, reported, Coming, Kept, Machine};
+use std::sync::Arc;
+
+use super::{asking, behind, ctx, pulled, reported, Coming, Kept, Machine, CURATOR_BEHIND};
 
 use lemonfiber_core::app::{dispatch, Waiting};
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::update::State;
+use lemonfiber_fixtures::support::Reporting;
 
 #[tokio::test]
 async fn an_update_whose_every_change_is_held_back_moves_nothing_and_names_each() {
@@ -38,4 +42,36 @@ async fn an_update_whose_every_change_is_held_back_moves_nothing_and_names_each(
     );
     assert_eq!(archive.written(), 0, "nothing was captured");
     assert_eq!(machine.asked(), Vec::<Vec<String>>::new(), "nothing ran");
+}
+
+/// A service running from before the stack held it back is stopped for the backup and
+/// started by nothing after it, which the report says with what it waits for; one no longer
+/// running that the stack holds back from nothing is not named.
+#[tokio::test]
+async fn an_update_names_each_service_it_stopped_that_the_stack_holds_back_and_why() {
+    let running = Reporting::holding(
+        &["gluetun", "navidrome"],
+        Lifecycle::Running,
+        Health::Healthy,
+    );
+    let machine = Machine::coming(Coming::Answering).beside(Arc::new(running));
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+
+    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    let stayed = report.map(|report| report.stayed_down).unwrap_or_default();
+    assert_eq!(
+        stayed
+            .iter()
+            .map(|one| one.service.as_str())
+            .collect::<Vec<_>>(),
+        ["gluetun"]
+    );
+    assert!(
+        stayed
+            .iter()
+            .all(|one| one.because.starts_with("gluetun waits for ")),
+        "{stayed:?}"
+    );
 }

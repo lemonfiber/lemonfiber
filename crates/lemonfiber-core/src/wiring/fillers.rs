@@ -115,7 +115,7 @@ pub struct Filler {
     pub accounts: Option<crate::plugin::Accounts>,
     /// The API it answers the stack's other services in, where it names one.
     pub native: Option<String>,
-    /// The id of the stack's service it takes the place of, where it names one.
+    /// The id of the stack's service it runs in the place of, where it does.
     pub replaces: Option<String>,
     /// The capability whose filler's network it runs inside, where it takes `network.via`.
     pub via: Option<String>,
@@ -128,11 +128,11 @@ pub struct Filler {
 }
 
 impl Filler {
-    /// Whether it is a first-party plugin's service taking the place of the stack's
-    /// service of its own id, which keeps that service's names and links.
+    /// Whether it is a part's service taking the place of the stack's service of its own
+    /// id, which keeps that service's names and links.
     #[must_use]
     pub fn stands_in(&self) -> bool {
-        self.first_party && self.replaces.as_deref() == Some(self.id.as_str())
+        self.replaces.as_deref() == Some(self.id.as_str())
     }
 
     /// The API it answers in, where it declares one as its `native`.
@@ -255,10 +255,9 @@ impl Fillers {
             .iter()
             .map(|service| bundled(service, &manifest.services, project));
         let brought = installed.iter().flat_map(|one| {
-            let first_party = crate::plugin::first_party::holds(trusted, one);
             one.services
                 .iter()
-                .map(move |placed| brought(one, placed, project, first_party))
+                .map(move |placed| brought(one, placed, project, trusted))
         });
         let mut services: Vec<Filler> = bundled.chain(brought).collect();
         for one in services

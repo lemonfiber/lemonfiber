@@ -78,11 +78,14 @@ async fn answered(
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
             let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
             let (offer, approved) = super::installing::answering(agreed);
+            if offer.is_some() {
+                super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
+            }
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
                     return Ok(super::installing::unstarted(
                         SWITCH,
-                        rehearsed.plan,
+                        super::estimating::counting(ctx, rehearsed.plan, &offline.coming),
                         offline,
                     ));
                 }
@@ -90,12 +93,15 @@ async fn answered(
             }
         }
     }
+    if !ctx.dry_run && installed.is_empty() {
+        super::unheld::refused(ctx, forms, &Action::Up, &[]).await?;
+    }
     let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
     if ctx.dry_run {
-        if let Some(offline) = Box::pin(super::installing::offered(ctx, &report.plan)).await {
-            report.installing = offline.installs;
-            report.offer = offline.offer;
-        }
+        report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
+        let plan = report.plan.clone();
+        (report.plan, report.installing, report.offer) =
+            Box::pin(super::installing::offering(ctx, plan)).await;
     }
     Ok(report)
 }
@@ -109,10 +115,20 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
+    let beside = crate::plugin::every(
+        crate::app::plugins::read(ctx)
+            .unwrap_or_default()
+            .installed(),
+    );
+    let profiles: Vec<String> = manifest
+        .profile_ids::<Vec<String>>()
+        .into_iter()
+        .chain(beside.iter().map(|one| one.profile.clone()))
+        .collect();
     Ok(survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
-        &manifest.profile_ids::<Vec<String>>(),
+        &beside,
+        &profiles,
         &containers,
         &halted::load(ctx),
         ctx.settings.supported(),
@@ -137,6 +153,7 @@ async fn moving(
         manifest,
         plan,
         command,
+        addressed,
         stack,
         stack_edits,
         project,
@@ -152,7 +169,7 @@ async fn moving(
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let switched = stopping_off(ctx, (&manifest, &stack), &running, &plan.services);
+    let switched = stopping_off(ctx, (&project, &stack), &running, (&plan, &addressed));
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -170,6 +187,7 @@ async fn moving(
         command: command.clone(),
         rehearsed: ctx.dry_run,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -184,12 +202,7 @@ async fn moving(
         moves: Vec::new(),
         guards,
         installing: Vec::new(),
-        swept: networking
-            .swept
-            .iter()
-            .chain(&sweep.networks)
-            .cloned()
-            .collect(),
+        swept: networking.swept_with(&sweep),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         passing: beside.passing,
@@ -204,10 +217,10 @@ async fn moving(
     };
 
     if ctx.dry_run {
-        report.first = super::first::rehearsed(ctx, &report.plan.services).await;
+        report.first = super::first::rehearsed(ctx, &addressed).await;
         return Ok(report);
     }
-    super::before(ctx, &Action::Up, &report.plan.services)?;
+    super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {
         let output = ctx
@@ -217,6 +230,7 @@ async fn moving(
             .await
             .map_err(|err| Box::new(err.problem()))?;
         report.status = output.status;
+        report.compose_said = super::failing::said(ctx, &output);
         halted::after(ctx, &Action::Stop(leaving_behind.clone()), &leaving_behind).await;
         if !output.succeeded() {
             return Ok(report);
@@ -226,10 +240,10 @@ async fn moving(
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
-    let addressed = report.plan.services.clone();
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
+    report.compose_said = super::failing::said(ctx, &started);
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
@@ -241,25 +255,56 @@ async fn moving(
     Ok(report)
 }
 
-/// What a switch moves, given what is running and what the new closure holds, with the
-/// command stopping what it leaves behind where it leaves anything.
+/// Each service the new closure holds: each in `addressed`, which the switch starts, and
+/// each up already of `plan`'s own or in one of its profiles, one the project holds back
+/// among them, which no start runs and the switch leaves as it stands.
+fn holding(plan: &Plan, addressed: &[String], running: &[Service]) -> Vec<String> {
+    let mut holds = addressed.to_vec();
+    holds.extend(
+        running
+            .iter()
+            .filter(|service| service.state.stoppable() && !addressed.contains(&service.id))
+            .filter(|service| {
+                plan.services.contains(&service.id) || plan.profiles.contains(&service.profile)
+            })
+            .map(|service| service.id.clone()),
+    );
+    holds
+}
+
+/// What a switch to `plan`, which starts `addressed`, moves of what is running, with the
+/// command stopping what it leaves behind where it leaves anything, each service `project`
+/// has lemonfiber write beside one of those among it.
 fn stopping_off(
     ctx: &Ctx,
-    (manifest, stack): (&Manifest, &std::path::Path),
+    (project, stack): (&crate::project::Project, &std::path::Path),
     running: &[Service],
-    holds: &[String],
+    (plan, addressed): (&Plan, &[String]),
 ) -> Switched {
-    let mut switched = moved(running, holds);
+    let mut switched = moved(running, &holding(plan, addressed, running));
     if !switched.stopped.is_empty() {
+        let behind = leaving(running, &switched.stopped);
+        let mut stopping = switched.stopped.clone();
+        stopping.extend(beside(&behind, project));
         switched.stop_command = Some(build(
-            &leaving(manifest, &switched.stopped),
+            &behind,
             &ctx.settings,
             stack,
-            &Action::Stop(switched.stopped.clone()),
+            &Action::Stop(stopping),
             ctx.environment,
         ));
     }
     switched
+}
+
+/// Each service lemonfiber writes itself in `project` that runs with what `plan` leaves
+/// behind and with nothing else.
+fn beside(plan: &Plan, project: &crate::project::Project) -> Vec<String> {
+    let written = project.beside();
+    crate::project::document::active(&project.text, &project.stopped_with(&plan.profiles))
+        .into_iter()
+        .filter(|service| written.contains(service))
+        .collect()
 }
 
 /// What a switch moves, given what is running and what the new closure holds.
@@ -323,11 +368,10 @@ fn host_managed(running: &[Service], id: &str) -> bool {
 /// so stopping what falls outside the new closure means naming the profiles being
 /// *left* rather than the ones being arrived at. Naming the new closure's profiles
 /// here would produce a command that quietly stopped nothing.
-fn leaving(manifest: &Manifest, stopping: &[String]) -> Plan {
+fn leaving(running: &[Service], stopping: &[String]) -> Plan {
     Plan {
         forms: Vec::new(),
-        profiles: manifest
-            .services
+        profiles: running
             .iter()
             .filter(|service| stopping.contains(&service.id))
             .map(|service| service.profile.clone())

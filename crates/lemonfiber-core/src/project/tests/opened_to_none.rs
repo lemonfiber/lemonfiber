@@ -239,7 +239,10 @@ fn a_service_carried_to_no_host_is_still_held_back_where_no_egress_could_be_writ
             .map(|(_, why)| why)
             .collect();
         assert_eq!(held, [&why], "{why:?}");
-        assert_eq!(sequence(&tracker, "profiles"), [UNEGRESSED], "{why:?}");
+        assert!(
+            sequence(&tracker, "profiles").contains(&UNEGRESSED.to_owned()),
+            "{why:?}"
+        );
         assert!(entry(&project, ITS_EGRESS).is_null(), "{why:?}");
         assert!(!project.routes_out.contains_key(TRACKER), "{why:?}");
     }

@@ -113,7 +113,7 @@ pub use owning::{owned_by, owner, owns};
 pub use placing::{
     configuration, key_file, mount_sources, mount_tree, pictures, writes, Accounts, Lands, Write,
 };
-pub use profiled::{joining, profile_of, profiled, Profiled};
+pub use profiled::{every, joining, profile_of, profiled, Profiled};
 #[cfg(test)]
 pub(crate) use provenance::P256_SPKI_PREFIX;
 pub use provenance::{

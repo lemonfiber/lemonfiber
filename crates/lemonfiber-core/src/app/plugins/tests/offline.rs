@@ -617,3 +617,134 @@ async fn torrents_chosen_without_a_vpn_are_offered_no_egress_guard() {
 }
 
 mod claimed;
+
+/// A yes to an install is refused by every start of the form before the part is installed
+/// where the engine cannot hold the rules of a fence the form needs.
+#[tokio::test]
+async fn a_start_answering_the_offer_installs_nothing_on_an_engine_that_cannot_hold_a_fence() {
+    let serving = watching();
+    let ctx = fresh("offline-unheld", &serving);
+    let offer = up(&ctx, None).await.ok().and_then(yes);
+    assert!(offer.is_some());
+    let ctx = ctx.with_program(lemonfiber_fixtures::proving::Proving::exiting(
+        1,
+        "nft: Operation not permitted",
+    ));
+
+    let upped = up(&ctx, offer.clone()).await.err();
+    let switched = switch(&ctx, offer.clone()).await.err();
+    let streamed = crate::app::start_progress(&ctx, &library(), &[], offer.as_ref())
+        .await
+        .err();
+
+    for refused in [upped, switched, streamed] {
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code),
+            Some(crate::error::codes::stack::FENCE_UNHELD),
+            "{refused:?}"
+        );
+    }
+    assert!(!started(&serving));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
+/// Every reading of a form that would install a part estimates the memory of what that part
+/// brings: the preview, a rehearsal and a start answered with the offer alike.
+#[tokio::test]
+async fn a_part_a_start_would_install_is_counted_in_every_estimate_of_the_form() {
+    let serving = watching();
+    let ctx = fresh("offline-estimated", &serving);
+    let rehearsing = ctx.clone().rehearsing();
+    let plans = [
+        crate::app::engine::preview(&ctx, &library()).await.ok(),
+        up(&rehearsing, None).await.ok().map(|report| report.plan),
+        up(&ctx, None).await.ok().map(|report| report.plan),
+        switch(&rehearsing, None)
+            .await
+            .ok()
+            .map(|report| report.plan),
+        switch(&ctx, None).await.ok().map(|report| report.plan),
+    ];
+
+    let estimates: Vec<_> = plans.iter().flatten().map(|plan| &plan.footprint).collect();
+    assert_eq!(estimates.len(), plans.len());
+    for estimate in &estimates {
+        assert!(
+            estimate
+                .unestimated
+                .iter()
+                .any(|service| service == ADAPTER),
+            "{estimate:?}"
+        );
+        assert_eq!(Some(estimate), estimates.first());
+    }
+}
+
+/// The estimate of a form while every part it holds waits for its install is the estimate
+/// of it once they are installed, over the parts the bundle pins that the stack declares.
+#[tokio::test]
+async fn an_estimate_before_the_offer_is_taken_is_the_one_after_it() {
+    let serving = watching();
+    let ctx = fresh("offline-estimates", &serving);
+    let parts = crate::test_support::adapted::installed_parts();
+    for part in &parts {
+        let _ =
+            std::fs::remove_dir_all(crate::plugin::configuration(&stack_of(&ctx), &part.plugin));
+    }
+    let estimated = async || {
+        crate::app::engine::preview(&ctx, &library())
+            .await
+            .map(|mut plan| {
+                plan.footprint.unestimated.sort_unstable();
+                (plan.installing.len(), plan.footprint)
+            })
+            .unwrap_or_default()
+    };
+
+    let (offered, before) = estimated().await;
+    let services = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map(|manifest| manifest.services)
+        .unwrap_or_default();
+    let mut register = crate::plugin::Register::empty();
+    for part in parts {
+        if services.iter().any(|one| one.id == part.plugin) {
+            assert!(register.record(part).is_ok());
+        }
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    let (left, after) = estimated().await;
+
+    assert!(offered > 1 && left == 0, "{offered} offered, {left} left");
+    assert!(before.unestimated.len() > 1, "{before:?}");
+    assert_eq!(before, after);
+}
+
+/// A start at login while an install waits names the adapters of what it starts, and none of
+/// what waits.
+#[tokio::test]
+async fn a_start_at_login_beside_a_waiting_install_brings_the_adapters_of_the_rest() {
+    let serving = watching();
+    let ctx = fresh("offline-login", &serving);
+    let mut register = crate::plugin::Register::empty();
+    for part in crate::test_support::adapted::installed_parts() {
+        if part.plugin != PART {
+            assert!(register.record(part).is_ok());
+        }
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+
+    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+
+    let started = waiting
+        .ok()
+        .flatten()
+        .map(|(started, _)| started)
+        .unwrap_or_default();
+    let starts = |service: &str| started.iter().any(|one| one == service);
+    assert!(starts("seerr") && starts("seerr-adapter"), "{started:?}");
+    assert!(!starts(PART) && !starts(ADAPTER), "{started:?}");
+}

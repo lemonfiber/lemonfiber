@@ -230,15 +230,6 @@ fn read(ctx: &Ctx) -> BTreeMap<String, Wanted> {
         .unwrap_or_default()
 }
 
-/// The text of each of the operator's overlays that can be read.
-fn overlays(ctx: &Ctx) -> Vec<String> {
-    ctx.settings
-        .overlays
-        .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
-        .collect()
-}
-
 /// `renewed`, and every service with a container in `containers` running inside the network
 /// of one of them, through every service each runs inside: a container whose namespace is
 /// created again is left on the one that went.
@@ -361,6 +352,15 @@ pub(super) fn labelled(ctx: &Ctx, directory: &Path, document: &str) -> Result<()
     wanted_labelled(ctx, directory, document)
         .map(|_| ())
         .map_err(|(_, why)| why)
+}
+
+/// Each file the operator layers over the project that can be read, in their order.
+pub(crate) fn overlays(ctx: &Ctx) -> Vec<String> {
+    ctx.settings
+        .overlays
+        .iter()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect()
 }
 
 /// What each service `document` and the operator's overlays declare wants, its digest

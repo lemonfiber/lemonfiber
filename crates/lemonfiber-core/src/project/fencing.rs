@@ -96,8 +96,8 @@ impl<'a> Fencing<'a> {
     /// `unit`, written under [`UNFENCED`] where it is a fenced service no fence can be
     /// written for, save a part a choice of filler replaced, which no start asks for.
     pub(super) fn held_back<'u>(&self, mut unit: Unit<'u>) -> Unit<'u> {
-        if unit.profile != REPLACED && self.unfenced.contains_key(unit.id) {
-            UNFENCED.clone_into(&mut unit.profile);
+        if unit.held != Some(REPLACED) && self.unfenced.contains_key(unit.id) {
+            unit.held = Some(UNFENCED);
         }
         unit
     }
@@ -150,6 +150,7 @@ impl Fence {
         Unit {
             id: &self.id,
             profile: service.profile.clone(),
+            held: service.held,
             image: literal(image),
             published: Vec::new(),
             contract: None,
@@ -251,9 +252,9 @@ fn beside<'t>(fence: &str, topology: &'t Topology) -> BTreeSet<&'t str> {
 }
 
 /// The environment a fence holding to `rules` is handed: the host's addresses its rules do
-/// not refuse by a range already, and, where it holds its service inside the stack, the subnet and gateway of each of `networks` and
-/// `names`, with the host's addresses inside those networks alone, since its rules refuse
-/// every address outside them.
+/// not refuse by a range already, and, where it holds its service inside the stack, the
+/// subnet and gateway of each of `networks` and `names`, with the host's addresses inside
+/// those networks alone, since its rules refuse every address outside them.
 fn handed(
     rules: Rules,
     reading: &Reading<'_>,

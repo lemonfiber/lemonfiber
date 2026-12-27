@@ -10,10 +10,13 @@
 //! teardown, every container labelled with the project and with the egress of a service
 //! declaring egress the project places, which neither it nor the operator's overlay
 //! declares, is taken away first, and so is every one labelled with the project, running the
-//! image of a fence and named as one, that neither declares; a rehearsal takes none.
+//! image of a fence and named as one, that neither declares; a rehearsal takes none. A
+//! network a container held back for want of a fence stands on is left where it is.
 
 mod egresses;
 mod fences;
+
+pub(super) use fences::standing_unfenced;
 
 use crate::topology::Topology;
 
@@ -60,12 +63,14 @@ pub(crate) async fn swept(ctx: &Ctx, topology: &Topology) -> Sweep {
         .networks(&ctx.settings.project)
         .await
         .unwrap_or_default();
+    let standing = standing_unfenced(ctx, topology).await;
     Sweep {
         networks: held
             .into_iter()
             .filter(|network| {
                 !topology.networks.contains_key(&network.declared)
                     && !networks.contains(&network.declared)
+                    && !standing.contains(&network.name)
             })
             .map(|network| network.name)
             .collect(),

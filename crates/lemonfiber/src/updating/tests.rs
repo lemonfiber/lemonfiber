@@ -59,6 +59,7 @@ fn rehearsed(changes: Vec<Change>, moves: Vec<MoveOffered>) -> Report {
         applied: Vec::new(),
         halted: None,
         held: Vec::new(),
+        stayed_down: Vec::new(),
         changelog: crate::render::fixtures::notes("0.4.0"),
         offer: "the-offer".to_owned(),
         unvetted: None,
