@@ -182,6 +182,38 @@ async fn a_backup_is_taken_before_configuration_is_destroyed() {
     );
 }
 
+/// A removal whose backup is not made removes nothing, says that what it stopped stays
+/// stopped, and gives the way to start it.
+#[tokio::test]
+async fn a_removal_without_its_backup_says_the_stack_stays_stopped() {
+    let vault = Arc::new(crate::app::fixtures::FakeArchive {
+        write: Err(crate::archive::Fault::new("read-only filesystem")),
+        ..crate::app::fixtures::FakeArchive::roomy()
+    });
+    let ctx = crate::app::fixtures::keeping(a_machine(), &vault);
+    let agreement = read(&ctx, Tier::Configuration)
+        .await
+        .map(|manifest| manifest.agreement);
+    let asked = Removing::surveying(Tier::Configuration)
+        .confirmed(true)
+        .agreeing(agreement.filter(|_| Tier::Configuration.needs_its_own_agreement()));
+
+    let problem = uninstall(&ctx, asked).await.err();
+
+    assert!(
+        problem.as_ref().is_some_and(|one| {
+            one.detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains("stays stopped"))
+                && one
+                    .remedies
+                    .iter()
+                    .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber up"))
+        }),
+        "{problem:?}"
+    );
+}
+
 /// An image another project's container is standing on is listed, marked
 /// with why it is kept, and left out of the total.
 #[tokio::test]

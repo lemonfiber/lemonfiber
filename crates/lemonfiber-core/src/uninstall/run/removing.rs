@@ -105,11 +105,13 @@ fn not_backed_up(cause: &Problem) -> Problem {
         "The backup that comes before a removal could not be taken",
         format!(
             "Nothing has been removed. What this destroys cannot be made again, so it is \
-             taken behind a backup or not at all — and the backup did not happen: {}",
+             taken behind a backup or not at all — and the backup did not happen: {}. What \
+             was stopped for it stays stopped.",
             cause.summary
         ),
         Remedy::new("Deal with what stopped the backup, then ask for the removal again"),
     )
+    .or_try(Remedy::new("To keep everything instead, start the stack").with_detail("lemonfiber up"))
     .in_state(State::Actionable)
 }
 

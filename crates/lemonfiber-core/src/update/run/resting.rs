@@ -34,9 +34,8 @@ async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<Container> {
     parked
 }
 
-/// Start each of `parked` again; the service of each the engine would not start.
-async fn unparked(ctx: &Ctx, parked: Vec<Container>) -> Vec<String> {
-    let mut down = Vec::new();
+/// Start each of `parked` again, saying which the engine would not start.
+async fn unparked(ctx: &Ctx, parked: &[Container]) {
     for container in parked {
         if !told(ctx, "start", &container.id).await {
             ctx.narrator
@@ -46,10 +45,8 @@ async fn unparked(ctx: &Ctx, parked: Vec<Container>) -> Vec<String> {
                     container.service
                 ))
                 .await;
-            down.push(container.service);
         }
     }
-    down
 }
 
 /// The backup of a stack that was stopped for it, `ran` being the services that ran before.
@@ -65,21 +62,19 @@ pub(super) async fn captured(
 ) -> Result<backup::Report, Box<Problem>> {
     let parked = parked(ctx, manifest).await;
     let captured = backup::backup(ctx, None).await;
-    let mut down = unparked(ctx, parked).await;
+    unparked(ctx, &parked).await;
     let cause = match captured {
         Ok(report) => return Ok(report),
         Err(cause) => cause,
     };
     let returning = engine::returning(ctx, manifest, ran.iter().cloned());
     if !returning.is_empty() {
-        let started = whole(ctx, &Action::Start(returning.clone())).await;
-        let living = engine::Containers::read(ctx).await.living();
-        down.extend(
-            returning
-                .into_iter()
-                .filter(|service| started.is_err() || !living.contains(service)),
-        );
+        if let Err(refused) = whole(ctx, &Action::Start(returning)).await {
+            ctx.narrator.say(&refused.summary).await;
+        }
     }
+    let living = engine::Containers::read(ctx).await.living();
+    let down: Vec<String> = ran.difference(&living).cloned().collect();
     Err(Box::new(if down.is_empty() {
         super::nothing_updated(*cause)
     } else {
