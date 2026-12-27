@@ -322,7 +322,22 @@ fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
     step(&read, "an update read");
     assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
     let begun = Instant::now();
-    let update = core.run(&["update", "stack", "--confirm"], "");
+    let approvals: Vec<&str> = read
+        .said
+        .pointer("/data/moves")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("approvals")?.as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    println!("The update asks for {approvals:?}.");
+    let mut confirming = vec!["update", "stack", "--confirm"];
+    for approval in &approvals {
+        confirming.extend(["--approve", approval]);
+    }
+    let update = core.run(&confirming, "");
     step(&update, "an update of the stack");
     let taken: BTreeSet<&str> = update
         .said
@@ -427,7 +442,6 @@ pub fn run(release: &Path, root: &Path) {
     let left_out = left_out(&up);
     println!("This build leaves out {left_out:?}.");
     behind_fences(&door, &after, left_out);
-    println!("The guards: {:?}.", up.said.pointer("/data/guards"));
     let named = behind(&up, "/data/moves");
     println!("Behind after the start: {named:?}.");
     assert!(
