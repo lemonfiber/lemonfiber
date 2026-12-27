@@ -135,10 +135,8 @@ fn before_start(
     (showing, installing): (&[Installed], Option<&Installed>),
     scope: &[String],
 ) -> Result<Vec<String>, Box<Problem>> {
-    let given = given(ctx, showing, installing, &|service| {
-        scope.is_empty() || scope.iter().any(|one| one == service)
-    })?;
-    Ok(given
+    let reached = |service: &str| scope.is_empty() || scope.iter().any(|one| one == service);
+    Ok(given(ctx, showing, installing, &reached)?
         .into_iter()
         .filter(|one| one.owed)
         .map(|one| one.service)
@@ -201,7 +199,7 @@ fn laid(
 ) -> Result<Given, Box<Problem>> {
     let confined = ctx.seams.confined.as_ref();
     let mark = owed(stack, service);
-    let others = others(ctx, stack, at, set).map_err(|fault| unwritten(at, fault))?;
+    let others = others(ctx, stack, at, set).map_err(unwritten(at))?;
     let wanting: Vec<(PathBuf, &[u8])> = set
         .iter()
         .map(|(name, bytes)| (at.join(name), bytes.as_ref()))
@@ -214,16 +212,14 @@ fn laid(
         made(ctx, stack, at)?;
         confined
             .replaced(&mark, stack, &[], Readable::Shared)
-            .map_err(|fault| unwritten(&mark, fault))?;
+            .map_err(unwritten(&mark))?;
         for (path, bytes) in &wanting {
             confined
                 .replaced(path, stack, bytes, Readable::Shared)
-                .map_err(|fault| unwritten(path, fault))?;
+                .map_err(unwritten(path))?;
         }
         for path in &others {
-            confined
-                .removed(path, stack)
-                .map_err(|fault| unwritten(path, fault))?;
+            confined.removed(path, stack).map_err(unwritten(path))?;
         }
     }
     Ok(Given {
@@ -271,15 +267,15 @@ fn others(ctx: &Ctx, stack: &Path, at: &Path, set: &Set) -> Result<Vec<PathBuf>,
     Ok(others.into_iter().collect())
 }
 
-/// The refusal where `path` could not be written.
-fn unwritten(path: &Path, fault: Fault) -> Box<Problem> {
-    Box::new(
-        Failure::NotWritten {
+/// The refusal where `path` could not be written, for what stopped it.
+fn unwritten(path: &Path) -> impl FnOnce(Fault) -> Box<Problem> + '_ {
+    move |fault| {
+        let failure = Failure::NotWritten {
             path: path.to_path_buf(),
             reason: fault.message,
-        }
-        .problem(),
-    )
+        };
+        Box::new(failure.problem())
+    }
 }
 
 #[cfg(test)]
