@@ -167,3 +167,23 @@ fn a_refusal_names_the_question_or_the_address_and_a_documentation_address_is_no
     assert_eq!(refused("fence: holding the namespace"), None);
     assert_eq!(refused("an application line"), None);
 }
+
+#[test]
+fn an_image_is_in_its_repository_whatever_its_tag_and_digest() {
+    for reference in [
+        "ghcr.io/lemonfiber/fence",
+        "ghcr.io/lemonfiber/fence:0.19.0",
+        "ghcr.io/lemonfiber/fence@sha256:9e1d",
+        "ghcr.io/lemonfiber/fence:0.19.0@sha256:9e1d",
+    ] {
+        assert_eq!(
+            super::repository(reference),
+            "ghcr.io/lemonfiber/fence",
+            "{reference}"
+        );
+    }
+    assert_eq!(
+        super::repository("localhost:5000/fence"),
+        "localhost:5000/fence"
+    );
+}

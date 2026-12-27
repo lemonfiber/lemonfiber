@@ -160,7 +160,8 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.18.0",
-        meaning: "The service declares itself fenced or held inside the stack: it runs \
+        meaning: "The service declares itself fenced or held inside the stack, or is \
+            confined and publishes a port: it runs \
             inside a fence lemonfiber writes beside it, which refuses every connection it opens \
             to a private address or to the host, or, holding it inside the stack, to anything \
             outside the stack's own networks. No fence can be written for it here, so it was \

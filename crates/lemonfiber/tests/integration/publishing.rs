@@ -83,7 +83,7 @@ const HOUSEHOLD: &[(&str, &str)] = &[
 /// One published port: which service publishes it, on what address, and where
 /// that is written.
 struct Publication {
-    /// The Compose service carrying the `ports:` entry.
+    /// The Compose service carrying the `ports:` entry, or the one it is the fence of.
     service: String,
     /// The port on the host, which is the one an operator types.
     port: u16,
@@ -104,6 +104,10 @@ fn publications(operator: &dyn Fn(&str) -> Option<String>) -> Vec<Publication> {
         .into_iter()
         .flatten();
     for (service, entry) in services {
+        let service = service.as_str().unwrap_or_default();
+        let service = service
+            .strip_suffix(lemonfiber_core::fence::SUFFIX)
+            .unwrap_or(service);
         let ports = entry
             .get("ports")
             .and_then(serde_norway::Value::as_sequence)
@@ -114,7 +118,7 @@ fn publications(operator: &dyn Fn(&str) -> Option<String>) -> Vec<Publication> {
             ports
                 .filter_map(mapping)
                 .map(|(port, address)| Publication {
-                    service: service.as_str().unwrap_or_default().to_owned(),
+                    service: service.to_owned(),
                     port,
                     address,
                     file: lemonfiber_core::project::FILE.to_owned(),
@@ -173,19 +177,25 @@ pub(super) fn generated() -> serde_norway::Value {
 /// The project generated from the embedded stack, where the operator's environment file
 /// holds `operator`.
 fn generated_reading(operator: &dyn Fn(&str) -> Option<String>) -> serde_norway::Value {
-    let project = lemonfiber_core::project::generated(
-        &manifest(),
-        &[],
-        &lemonfiber_core::wiring::Chosen::read(None),
-        &lemonfiber_core::project::Reading {
-            operator,
-            fence: lemonfiber_bundled::FENCE,
-            egress: lemonfiber_bundled::EGRESS,
-            host: &HOST,
-            nftables: true,
-            ..lemonfiber_core::project::Reading::bare()
-        },
-    );
+    let written =
+        |networks: &std::collections::BTreeMap<String, lemonfiber_core::fence::Answered>| {
+            lemonfiber_core::project::generated(
+                &manifest(),
+                &[],
+                &lemonfiber_core::wiring::Chosen::read(None),
+                &lemonfiber_core::project::Reading {
+                    operator,
+                    fence: lemonfiber_bundled::FENCE,
+                    egress: lemonfiber_bundled::EGRESS,
+                    host: &HOST,
+                    networks,
+                    nftables: true,
+                    ..lemonfiber_core::project::Reading::bare()
+                },
+            )
+        };
+    let unanswered = written(&std::collections::BTreeMap::new());
+    let project = written(&lemonfiber_core::fence::expected(&unanswered.topology));
     serde_norway::from_str(&project.text).unwrap_or_default()
 }
 

@@ -11,7 +11,9 @@
 //! here than the one it runs, or it was on a network created again, so the start creates it
 //! again. Every other container is connected to each network its service joins and
 //! disconnected from each network of the project it no longer joins, and one the engine
-//! would not connect or disconnect goes as well where the start reaches it. A service's
+//! would not connect or disconnect goes as well where the start reaches it. A container on
+//! networks of its own whose service now joins none, run inside another's network or held
+//! back, is left on them until a start reaches it. A service's
 //! digest takes in that of each service it runs inside the network of, and a container
 //! running inside the network of one that goes goes too, so none is left on a namespace that
 //! went. Where a container cannot be taken away, the start is refused.
@@ -19,7 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use lemonfiber_ports::docker::{Container, Endpoint, Joining, ENTRY_LABEL};
+use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
 
 use super::super::Ctx;
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
@@ -39,30 +41,60 @@ struct Wanted {
     image: Option<String>,
     /// The service whose network it runs inside.
     inside: Option<String>,
+    /// Whether it is a fence handed the subnet of each network it joins, whose rules refuse
+    /// a network it joins later.
+    handed: bool,
+}
+
+/// What a start does with the containers the project holds.
+#[derive(Debug, Default)]
+struct Converged {
+    /// Each service whose container the start creates again itself.
+    gone: Vec<String>,
+    /// Each fence the start does not reach that now joins a network it was not handed, and
+    /// every service running inside it, but those not running.
+    unreached: Vec<String>,
 }
 
 /// Bring every container of the project onto its service's networks, take away first each
 /// one a start of `scope`, or of everything where `scope` is empty, creates again, by
-/// running the command `removing` builds for those services, and label what it creates.
+/// running the command `removing` builds for those services, and label what it creates; then
+/// create again each running fence outside that reach that now joins a network it was not
+/// handed, with the services running inside it.
 ///
 /// # Errors
 ///
-/// Where the containers to be created again could not be taken away.
+/// Where the containers to be created again could not be taken away, or those of such a fence
+/// could not be created again.
 pub(crate) async fn renewed(
     ctx: &Ctx,
     scope: &[String],
     displaced: &[String],
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    let gone = converged(ctx, scope, displaced).await;
-    if gone.is_empty() {
+    let Converged { gone, unreached } = converged(ctx, scope, displaced).await;
+    if !gone.is_empty() {
+        obeyed(ctx, &removing(gone.clone()))
+            .await
+            .map_err(|why| unrenewed(&gone, &why))?;
+    }
+    if unreached.is_empty() {
         return Ok(());
     }
-    let command = removing(gone.clone());
-    match ctx.seams.runner.run(&command).await {
+    for command in super::handing::commands(ctx, &unreached) {
+        obeyed(ctx, &command)
+            .await
+            .map_err(|why| unrenewed(&unreached, &why))?;
+    }
+    Ok(())
+}
+
+/// Run `command`, answering why not where it did not succeed.
+async fn obeyed(ctx: &Ctx, command: &[String]) -> Result<(), String> {
+    match ctx.seams.runner.run(command).await {
         Ok(output) if output.succeeded() => Ok(()),
-        Ok(refused) => Err(unrenewed(&gone, refused.stderr.trim())),
-        Err(why) => Err(unrenewed(&gone, &why.to_string())),
+        Ok(refused) => Err(refused.stderr.trim().to_owned()),
+        Err(why) => Err(why.to_string()),
     }
 }
 
@@ -72,7 +104,7 @@ fn unrenewed(gone: &[String], why: &str) -> Box<Problem> {
         Problem::new(
             CONTAINER_NOT_RENEWED,
             format!(
-                "The containers of {} could not be taken away to be created again, so nothing \
+                "The containers of {} could not be taken away and created again, so nothing \
                  was started",
                 gone.join(", ")
             ),
@@ -85,11 +117,11 @@ fn unrenewed(gone: &[String], why: &str) -> Box<Problem> {
     )
 }
 
-/// Each service of `scope`, or of everything, whose container a start creates again, every
-/// other container of the project brought onto its service's networks.
-async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Vec<String> {
+/// What a start of `scope`, or of everything, creates again, every other container of the
+/// project brought onto its service's networks.
+async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converged {
     let Some((text, wanted, unlabelled)) = written(ctx) else {
-        return Vec::new();
+        return Converged::default();
     };
     if let Some(why) = unlabelled {
         ctx.narrator
@@ -107,11 +139,19 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Vec<Str
         .await
         .unwrap_or_default();
     let mut renewed = BTreeSet::new();
+    let mut unreached = BTreeSet::new();
     for container in &containers {
         let Some(one) = wanted.get(&container.service) else {
             continue;
         };
         let within = reached.contains(container.service.as_str());
+        if !within && one.networks.is_empty() && !container.networks.is_empty() {
+            continue;
+        }
+        if !within && one.handed && running(container) && unhanded(container, one, displaced) {
+            unreached.insert(container.service.clone());
+            continue;
+        }
         let stale = container.entry.as_deref() != Some(one.digest.as_str())
             || displaced.contains(&container.service)
             || (within && moved(ctx, container, one).await);
@@ -120,9 +160,38 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Vec<Str
             renewed.insert(container.service.clone());
         }
     }
-    with_insiders(&wanted, &containers, renewed)
-        .into_iter()
-        .collect()
+    let up: Vec<Container> = containers
+        .iter()
+        .filter(|container| running(container))
+        .cloned()
+        .collect();
+    let gone = with_insiders(&wanted, &containers, renewed);
+    Converged {
+        unreached: with_insiders(&wanted, &up, unreached)
+            .into_iter()
+            .filter(|service| !gone.contains(service))
+            .collect(),
+        gone: gone.into_iter().collect(),
+    }
+}
+
+/// Whether `container` is up, or on its way there.
+fn running(container: &Container) -> bool {
+    matches!(
+        container.lifecycle,
+        Lifecycle::Running | Lifecycle::Restarting
+    )
+}
+
+/// Whether the fence `one` wants joins a network `container` is not on and was created
+/// handed something else, or one of its networks was created again under it.
+fn unhanded(container: &Container, one: &Wanted, displaced: &[String]) -> bool {
+    displaced.contains(&container.service)
+        || (container.entry.as_deref() != Some(one.digest.as_str())
+            && one
+                .networks
+                .iter()
+                .any(|(network, ..)| !container.networks.contains(network)))
 }
 
 /// `renewed`, and every service with a container in `containers` running inside the network
@@ -299,6 +368,10 @@ fn wanted(
                 depends: one.depends.clone(),
                 image: one.image.clone(),
                 inside: one.inside.clone(),
+                handed: one
+                    .entries
+                    .iter()
+                    .any(|entry| entry.contains(crate::fence::NETWORKS)),
             };
             (service.clone(), wanted)
         })

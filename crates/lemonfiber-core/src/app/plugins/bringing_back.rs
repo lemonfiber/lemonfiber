@@ -30,21 +30,23 @@ pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
     if replaced.is_empty() || !stack_running(ctx, would).await {
         return Vec::new();
     }
-    let (because, unchecked) = match super::super::engine::started_alone(ctx, &replaced).await {
+    said_left(
+        &replaced,
+        super::super::engine::started_alone(ctx, &replaced).await,
+    )
+}
+
+/// Each of `replaced`, where `started` says it was not started again, with why, and each part
+/// it says was left running since who holds it could not be checked.
+fn said_left(
+    replaced: &[String],
+    started: Result<(bool, Vec<crate::model::Unchecked>), Box<crate::error::Problem>>,
+) -> Vec<Left> {
+    let (because, unchecked) = match started {
         Ok((true, unchecked)) => (None, unchecked),
         Ok((false, unchecked)) => (Some(NOT_STARTED.to_owned()), unchecked),
         Err(problem) => (Some(problem.summary), Vec::new()),
     };
-    said_left(&replaced, because, unchecked)
-}
-
-/// Each of `replaced`, where `because` says why it was not started again, and each of
-/// `unchecked`, left running since who holds it could not be checked.
-fn said_left(
-    replaced: &[String],
-    because: Option<String>,
-    unchecked: Vec<crate::model::Unchecked>,
-) -> Vec<Left> {
     let unstarted = because.into_iter().flat_map(|because| {
         replaced.iter().map(move |service| Left {
             target: service.clone(),

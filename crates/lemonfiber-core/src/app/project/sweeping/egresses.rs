@@ -77,40 +77,24 @@ fn declaring(ctx: &Ctx) -> BTreeSet<String> {
 }
 
 /// The engine's identifier of each container of an egress `topology` no longer places
-/// beside a service declaring egress it places, leaving each service `theirs` names. An
-/// engine that will not say holds none.
-pub(super) async fn of(ctx: &Ctx, topology: &Topology, theirs: &[String]) -> Vec<String> {
-    let project = ctx.settings.project.as_str();
-    let containers = ctx.seams.engine.list(project).await.unwrap_or_default();
+/// beside a service declaring egress it places among `containers`, leaving each service
+/// `theirs` names.
+pub(super) fn of(
+    ctx: &Ctx,
+    containers: &[Container],
+    topology: &Topology,
+    theirs: &[String],
+) -> Vec<String> {
     let declaring = declaring(ctx);
     stale(
-        &containers,
+        containers,
         &Beside {
-            project,
+            project: ctx.settings.project.as_str(),
             topology,
             declaring: &declaring,
             theirs,
         },
     )
-}
-
-/// Take each of `containers` away, saying each that would not go and why.
-pub(super) async fn taken_away(ctx: &Ctx, containers: &[String]) {
-    for container in containers {
-        let mut command = ctx.settings.docker.command();
-        command.extend(["rm".to_owned(), "--force".to_owned(), container.clone()]);
-        let why = match ctx.seams.runner.run(&command).await {
-            Ok(output) if output.succeeded() => continue,
-            Ok(refused) => refused.stderr.trim().to_owned(),
-            Err(failure) => failure.to_string(),
-        };
-        ctx.narrator
-            .say(&format!(
-                "an egress the project no longer writes could not be taken away: \
-                 {container}: {why}"
-            ))
-            .await;
-    }
 }
 
 #[cfg(test)]

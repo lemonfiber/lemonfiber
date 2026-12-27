@@ -23,6 +23,7 @@ pub(crate) struct Resolved {
     host: Vec<std::net::IpAddr>,
     networks: BTreeMap<String, crate::fence::Answered>,
     nftables: bool,
+    coming: Option<crate::topology::Topology>,
     entering: Option<String>,
 }
 
@@ -56,6 +57,8 @@ impl Resolved {
             host: crate::app::project::host_addresses(ctx),
             networks: crate::app::project::networks_answered(ctx),
             nftables: crate::app::project::nftables_held(ctx),
+            coming: manifest
+                .and_then(|manifest| crate::app::project::coming(ctx, manifest, installed)),
             entering: None,
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
@@ -78,6 +81,14 @@ impl Resolved {
                 .iter()
                 .map(|(name, value)| ((*name).to_owned(), value.map(str::to_owned)))
                 .collect(),
+            ..self
+        }
+    }
+
+    /// The same, with each network of the project as the engine last answered it.
+    pub(crate) fn networked(self, ctx: &Ctx) -> Self {
+        Self {
+            networks: crate::app::project::networks_answered(ctx),
             ..self
         }
     }
@@ -189,6 +200,7 @@ impl Resolved {
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,
+            coming: self.coming.as_ref(),
             held: &|name| {
                 self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)
             },

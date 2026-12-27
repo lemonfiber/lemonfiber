@@ -180,6 +180,7 @@ pub(super) fn proving(
         .holding(env_file)
         .build()
         .with_http(http)
+        .with_program(crate::test_support::fencing::alone())
         .with_patience(std::time::Duration::ZERO)
 }
 
@@ -593,6 +594,7 @@ mod fetching;
 mod following;
 mod fronting;
 mod gating;
+mod guarded;
 mod healthy;
 mod installing;
 mod offline;

@@ -89,6 +89,8 @@ pub struct Offline {
     /// The offer the start answers, each plugin by its install's offer: none where an
     /// install could not be read, which no yes can take.
     pub offer: Option<String>,
+    /// Each plugin whose install could be read, as it is recorded once installed.
+    pub coming: Vec<crate::plugin::Installed>,
 }
 
 /// Every part the bundle installs that `plan` holds, whose plugin is not installed and
@@ -213,7 +215,11 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
             .collect();
         over(&words)
     });
-    Some(Offline { installs, offer })
+    Some(Offline {
+        installs,
+        offer,
+        coming: before,
+    })
 }
 
 /// What a start offers to install over `forms`, read through the plugin path: nothing where
@@ -265,6 +271,7 @@ pub(crate) async fn answer(
         .map(|one| (one.plugin.as_str(), one.approvals.as_slice()))
         .collect();
     crate::app::plugins::all_approved(&asked, approved)?;
+    let ctx = &ctx.clone().expecting(offline.coming);
     let mut services = Vec::new();
     for one in &offline.installs {
         let consent = Consent {

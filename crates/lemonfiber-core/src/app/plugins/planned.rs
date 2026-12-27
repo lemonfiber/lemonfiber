@@ -47,9 +47,18 @@ pub(crate) fn writes(
 }
 
 /// Ask the engine's host what starting `installed`'s services reads of it, and keep each
-/// answer where the project reads it.
+/// answer where the project reads it: what a fence or an egress needs where the project
+/// written with it holds one, and nothing for either where the stack or the register
+/// cannot be read, which holds every such service back.
 pub(crate) async fn asked(ctx: &Ctx, installed: &Installed) -> Asked {
-    super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed)).await
+    let guarded = super::writing::stack_manifest(ctx)
+        .ok()
+        .zip(super::read(ctx).ok())
+        .map(|(manifest, register)| {
+            super::super::project::guarded(ctx, &manifest, &beside(&register, installed))
+        })
+        .unwrap_or_default();
+    super::super::project::host_asked(ctx, &[], std::slice::from_ref(installed), &guarded).await
 }
 
 /// Refuse to start `installed`'s services where the project written with it holds a

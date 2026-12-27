@@ -1,5 +1,5 @@
 //! The networks the engine holds for the project that the project no longer declares, and
-//! the containers of an egress it no longer writes.
+//! the containers of an egress and of a fence it no longer writes.
 //!
 //! Compose never takes away a network its file stopped declaring, and one left holding a
 //! subnet the project now fixes elsewhere stops the start that would create the new one.
@@ -9,21 +9,24 @@
 //! whose service its file stopped declaring either, so before a start, and after a
 //! teardown, every container labelled with the project and with the egress of a service
 //! declaring egress the project places, which neither it nor the operator's overlay
-//! declares, is taken away first; a rehearsal takes none.
+//! declares, is taken away first, and so is every one labelled with the project, running the
+//! image of a fence and named as one, that neither declares; a rehearsal takes none.
 
 mod egresses;
+mod fences;
 
 use crate::topology::Topology;
 
 use super::super::Ctx;
 
-/// The networks and the containers of egresses a start would take away.
+/// The networks and the containers of egresses and fences a start would take away.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Sweep {
     /// Each network, by the engine's name.
     pub(crate) networks: Vec<String>,
-    /// Each container of an egress the project no longer writes, by the engine's identifier.
-    pub(crate) egresses: Vec<String>,
+    /// Each container of an egress or a fence the project no longer writes, by the engine's
+    /// identifier.
+    pub(crate) unwritten: Vec<String>,
 }
 
 /// What the operator's overlay declares: its services and its networks, none where there
@@ -47,8 +50,8 @@ async fn theirs(ctx: &Ctx) -> (Vec<String>, Vec<String>) {
 
 /// The networks the engine holds for this project that neither `topology` nor the
 /// operator's overlay declares, and each container of an egress `topology` no longer places
-/// beside a service declaring egress it places. An engine that will not say holds none this
-/// could name.
+/// beside a service declaring egress it places and of a fence it places nowhere. An engine
+/// that will not say holds none this could name.
 pub(crate) async fn swept(ctx: &Ctx, topology: &Topology) -> Sweep {
     let (services, networks) = theirs(ctx).await;
     let held = ctx
@@ -66,22 +69,36 @@ pub(crate) async fn swept(ctx: &Ctx, topology: &Topology) -> Sweep {
             })
             .map(|network| network.name)
             .collect(),
-        egresses: egresses::of(ctx, topology, &services).await,
+        unwritten: unwritten(ctx, topology, &services).await,
     }
 }
 
-/// Take away each container of an egress `topology` no longer places, once a teardown has
-/// run, so nothing it left keeps the project's networks held.
-pub(crate) async fn egresses_taken_down(ctx: &Ctx, topology: &Topology) {
+/// Each container of an egress or a fence `topology` no longer places, leaving each service
+/// `theirs` names.
+async fn unwritten(ctx: &Ctx, topology: &Topology, theirs: &[String]) -> Vec<String> {
+    let containers = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default();
+    let mut unwritten = egresses::of(ctx, &containers, topology, theirs);
+    unwritten.extend(fences::of(ctx, &containers, topology, theirs).await);
+    unwritten
+}
+
+/// Take away each container of an egress or a fence `topology` no longer places, once a
+/// teardown has run, so nothing it left keeps the project's networks held.
+pub(crate) async fn unwritten_taken_down(ctx: &Ctx, topology: &Topology) {
     let (services, _) = theirs(ctx).await;
-    egresses::taken_away(ctx, &egresses::of(ctx, topology, &services).await).await;
+    taken_away(ctx, &unwritten(ctx, topology, &services).await).await;
 }
 
 impl Sweep {
     /// Take every one of them away, the containers first, saying each that would not go
     /// and why.
     pub(crate) async fn taken_away(&self, ctx: &Ctx) {
-        egresses::taken_away(ctx, &self.egresses).await;
+        taken_away(ctx, &self.unwritten).await;
         for network in &self.networks {
             if let Err(why) = ctx.seams.networks.removed(network).await {
                 ctx.narrator
@@ -92,5 +109,24 @@ impl Sweep {
                     .await;
             }
         }
+    }
+}
+
+/// Take each of `containers` away, saying each that would not go and why.
+async fn taken_away(ctx: &Ctx, containers: &[String]) {
+    for container in containers {
+        let mut command = ctx.settings.docker.command();
+        command.extend(["rm".to_owned(), "--force".to_owned(), container.clone()]);
+        let why = match ctx.seams.runner.run(&command).await {
+            Ok(output) if output.succeeded() => continue,
+            Ok(refused) => refused.stderr.trim().to_owned(),
+            Err(failure) => failure.to_string(),
+        };
+        ctx.narrator
+            .say(&format!(
+                "an egress or a fence the project no longer writes could not be taken away: \
+                 {container}: {why}"
+            ))
+            .await;
     }
 }

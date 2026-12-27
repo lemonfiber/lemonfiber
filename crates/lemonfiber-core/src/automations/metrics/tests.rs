@@ -150,10 +150,16 @@ fn each_service_declaring_an_exporter_is_scraped_where_its_network_is_published(
     let sonarr = exporter(9707, &["sonarr_queue_total"]);
     let inside = exporter(9708, &["qbittorrent_up"]);
     let topology = Topology {
-        placed: BTreeMap::from([(
-            "qbit-exporter".to_owned(),
-            Placed::Inside("gluetun".to_owned()),
-        )]),
+        placed: BTreeMap::from([
+            (
+                "qbit-exporter".to_owned(),
+                Placed::Inside("gluetun".to_owned()),
+            ),
+            (
+                "gluetun".to_owned(),
+                Placed::Inside("gluetun-fence".to_owned()),
+            ),
+        ]),
         ..Topology::default()
     };
     let targets = derived(
@@ -175,7 +181,7 @@ fn each_service_declaring_an_exporter_is_scraped_where_its_network_is_published(
             .map(|target| (target.service.as_str(), target.published_by.as_str()))
             .collect::<Vec<_>>(),
         vec![
-            ("qbit-exporter", "gluetun"),
+            ("qbit-exporter", "gluetun-fence"),
             ("sonarr-exporter", "sonarr-exporter")
         ]
     );

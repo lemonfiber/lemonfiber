@@ -127,10 +127,7 @@ fn the_install_shows_the_container_that_is_written_for_it() {
         said.contains("The container lemonfiber writes for it"),
         "{said}"
     );
-    for line in one
-        .project_entries(&lemonfiber_core::project::Reading::bare())
-        .lines()
-    {
+    for line in one.preview().lines() {
         assert!(said.contains(&format!("      {line}")), "{line} in {said}");
     }
     assert!(said.contains("      services:"), "{said}");
@@ -163,7 +160,7 @@ fn a_rehearsal_is_shown_the_same_container_the_install_is() {
         })
         .text()
     };
-    let written = one.project_entries(&lemonfiber_core::project::Reading::bare());
+    let written = one.preview();
     for line in written.lines() {
         let indented = format!("      {line}");
         assert!(shown(false).contains(&indented), "{line}");

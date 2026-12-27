@@ -7,6 +7,7 @@ fn project() -> Project {
     Project {
         text: String::new(),
         topology: crate::topology::Topology::default(),
+        fences: std::collections::BTreeMap::new(),
         unfenced: vec![("solver".to_owned(), Unfenced::Unaddressed)],
         unegressed: Vec::new(),
         unrendered: Vec::new(),

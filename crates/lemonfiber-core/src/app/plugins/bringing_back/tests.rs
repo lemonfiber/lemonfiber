@@ -1,4 +1,5 @@
 use super::said_left;
+use crate::error::{Problem, Remedy};
 use crate::model::Unchecked;
 
 #[test]
@@ -12,8 +13,17 @@ fn a_put_back_start_says_what_it_did_not_start_and_each_part_it_left_unchecked()
         }]
     };
 
-    let started = said_left(&replaced, None, unchecked());
-    let unstarted = said_left(&replaced, Some("refused".to_owned()), unchecked());
+    let started = said_left(&replaced, Ok((true, unchecked())));
+    let unstarted = said_left(&replaced, Ok((false, unchecked())));
+    let refused = said_left(
+        &replaced,
+        Err(Box::new(Problem::new(
+            crate::error::codes::stack::SERVICE_UNFENCED,
+            "jellyfin was refused",
+            "",
+            Remedy::new("Start it"),
+        ))),
+    );
 
     assert_eq!(
         started
@@ -32,5 +42,12 @@ fn a_put_back_start_says_what_it_did_not_start_and_each_part_it_left_unchecked()
             .map(|one| one.target.as_str())
             .collect::<Vec<_>>(),
         ["jellyfin", "answering"]
+    );
+    assert_eq!(
+        refused
+            .iter()
+            .map(|one| (one.target.as_str(), one.because.as_str()))
+            .collect::<Vec<_>>(),
+        [("jellyfin", "jellyfin was refused")]
     );
 }

@@ -3,7 +3,8 @@
 //! The core runs on the host, so it reaches an adapter on the host's loopback interface,
 //! at the host port the engine gave the port the adapter listens on, under the key the
 //! install wrote beside the adapter's configuration. An adapter running inside the egress
-//! guard it fronts has that port published by the guard. Each of the three is read where
+//! guard it fronts has that port published by the guard, and one running behind a fence by
+//! the fence. Each of the three is read where
 //! it is held, and nothing here composes an address from anything else.
 
 use std::path::Path;
@@ -96,11 +97,12 @@ fn keyed(ctx: &Ctx, at: &Path, service: &str) -> Result<String, String> {
     }
 }
 
-/// The host port the engine published `listens` on for `service`, on loopback.
+/// The host port the engine published `listens` on for `service`, on loopback: on its own
+/// container, or on that of its fence where its own publishes none.
 ///
 /// # Errors
 ///
-/// A sentence saying the engine would not answer, or that `service` publishes no such port.
+/// A sentence saying the engine would not answer, or that neither publishes such a port.
 pub(crate) async fn published(ctx: &Ctx, service: &str, listens: u16) -> Result<u16, String> {
     let containers = ctx
         .seams
@@ -108,12 +110,16 @@ pub(crate) async fn published(ctx: &Ctx, service: &str, listens: u16) -> Result<
         .list(&ctx.settings.project)
         .await
         .map_err(|_| format!("the engine would not say where {service} is published"))?;
-    containers
-        .iter()
-        .filter(|container| container.service == service)
-        .flat_map(|container| &container.published)
-        .find(|published| published.private == listens && published.address.is_loopback())
-        .map(|published| published.port)
+    let on = |holder: &str| {
+        containers
+            .iter()
+            .filter(|container| container.service == holder)
+            .flat_map(|container| &container.published)
+            .find(|published| published.private == listens && published.address.is_loopback())
+            .map(|published| published.port)
+    };
+    on(service)
+        .or_else(|| on(&crate::app::project::fence_beside(ctx, service)?))
         .ok_or_else(|| {
             format!("{service} publishes no port on this machine's loopback for {listens}")
         })

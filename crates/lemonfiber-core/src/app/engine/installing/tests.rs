@@ -1,4 +1,6 @@
-use super::{answer, held_back, unheld, InstallOffered, Offline};
+use lemonfiber_bundled::PINNED;
+
+use super::{answer, held_back, unheld, uninstalled, InstallOffered, Offline};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -113,6 +115,7 @@ fn guarding() -> Offline {
             approvals: vec!["egress-guard@gluetun".to_owned()],
         }],
         offer: Some("the-offer".to_owned()),
+        coming: Vec::new(),
     }
 }
 
@@ -168,4 +171,110 @@ async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_app
         unreachable!("a start answering no offer leaves the installs on offer")
     };
     assert_eq!(offline, guarding());
+}
+
+/// How each fence of the project is created while every part of `parts` is installed in turn,
+/// each step on an engine whose host took another address, and by the start after them: each
+/// entry it is written with once its part is installed. Each step knows every part to come
+/// where `knowing`, and every step makes its networks on the one engine, which refuses two
+/// on one subnet.
+async fn created(
+    parts: &[crate::plugin::Installed],
+    knowing: bool,
+) -> std::collections::BTreeMap<String, std::collections::BTreeSet<Vec<String>>> {
+    let scratch =
+        lemonfiber_fixtures::scratch::Scratch::new(&format!("installing-fences-{knowing}"));
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            stack_dir: Some(scratch.to_path_buf()),
+            ..crate::config::Settings::default()
+        })
+        .holding(scratch)
+        .build();
+    let Ok(manifest) = ctx.stack.manifest() else {
+        unreachable!("the stack a test stands on reads");
+    };
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    let write = |name: &str, text: &str| {
+        assert!(std::fs::write(directory.join(name), text).is_ok());
+    };
+    write(crate::fence::NFTABLES_HELD, crate::fence::HOLDS);
+    let expecting = ctx.clone().expecting(parts.to_vec());
+    let steps = (1..=parts.len())
+        .map(|installed| (installed, if knowing { &expecting } else { &ctx }))
+        .chain(std::iter::once((parts.len(), &ctx)));
+    let mut created: std::collections::BTreeMap<_, std::collections::BTreeSet<_>> =
+        std::collections::BTreeMap::new();
+    for (step, (installed, ctx)) in steps.enumerate() {
+        let installed: Vec<_> = parts.iter().take(installed).cloned().collect();
+        let topology = crate::app::project::placed_on(ctx, &manifest, &installed);
+        let made = crate::app::project::networks_ensured(ctx, &topology).await;
+        assert!(made.is_ok(), "step {step}: {:?}", made.err());
+        write(
+            crate::fence::HELD,
+            &format!("203.0.113.7\nfe80::{:x}\n", step + 1),
+        );
+        let project = crate::app::project::current(ctx, &manifest, &installed);
+        let written = crate::project::document::written(&project.text, &[], "lemonfiber");
+        let services: Vec<String> = installed
+            .iter()
+            .flat_map(|one| &one.services)
+            .filter(|placed| {
+                placed
+                    .fields
+                    .network
+                    .as_ref()
+                    .is_none_or(|network| !network.fenced)
+            })
+            .map(|placed| placed.service.clone())
+            .collect();
+        for fence in project.fences_of(&services) {
+            let entries = written
+                .get(&fence)
+                .map(|one| one.entries.clone())
+                .unwrap_or_default();
+            created.entry(fence).or_default().insert(entries);
+        }
+    }
+    created
+}
+
+/// A first start handing each fence the networks it ends on creates each once, however many
+/// parts are installed after it; one that does not know them creates the proxy's adapter's
+/// again.
+#[tokio::test]
+async fn a_first_start_installing_every_part_creates_each_fence_once() {
+    let ordered = super::in_order(uninstalled(PINNED, &[]));
+    let every = crate::test_support::adapted::installed_parts();
+    let parts: Vec<crate::plugin::Installed> = ordered
+        .iter()
+        .filter_map(|one| {
+            every
+                .iter()
+                .find(|part| part.plugin == one.first_party.plugin)
+        })
+        .cloned()
+        .collect();
+    assert!(parts.len() > 1);
+    let times = async |knowing: bool| -> std::collections::BTreeMap<String, usize> {
+        created(&parts, knowing)
+            .await
+            .into_iter()
+            .map(|(fence, entries)| (fence, entries.len()))
+            .collect()
+    };
+
+    let once = times(true).await;
+
+    for fence in ["caddy-adapter-fence", "door-fence", "request-gate-fence"] {
+        assert!(once.contains_key(fence), "{fence}: {once:?}");
+    }
+    assert!(once.values().all(|times| *times == 1), "{once:?}");
+    assert!(
+        times(false)
+            .await
+            .get("caddy-adapter-fence")
+            .is_some_and(|times| *times > 1),
+        "each install puts it on another network"
+    );
 }

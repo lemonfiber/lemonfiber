@@ -18,7 +18,18 @@ fn a_plugin_media_server_as(
 ) -> std::path::PathBuf {
     let mut server = crate::test_support::a_placed("server", &["identity.source"], Some(8097));
     change(&mut server);
-    let installed = crate::test_support::an_installed("serving", vec![server]);
+    recorded_as_installed(
+        ctx,
+        crate::test_support::an_installed("serving", vec![server]),
+    )
+}
+
+/// `installed` recorded as installed beside every plugin recorded before, with the project
+/// written as lemonfiber last wrote it; answers where the project is.
+fn recorded_as_installed(
+    ctx: &crate::app::Ctx,
+    installed: crate::plugin::Installed,
+) -> std::path::PathBuf {
     let mut register =
         crate::app::plugins::read(ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
     assert!(register.record(installed).is_ok());
@@ -114,6 +125,109 @@ async fn a_choice_journals_the_setting_and_one_rewrite_of_the_project_and_nothin
         "{rewrites:?}"
     );
     assert_ne!(read(&project), written);
+}
+
+/// The networks of the project the engine holds for the door's ask of a media server.
+async fn asked_of_a_media_server(ctx: &crate::app::Ctx) -> Vec<String> {
+    let held = ctx.seams.networks.networks("lemonfiber").await;
+    held.unwrap_or_default()
+        .into_iter()
+        .map(|network| network.declared)
+        .filter(|declared| declared.starts_with("ask__door__media.serve__"))
+        .collect()
+}
+
+/// Choose `service` for `capability` on a machine of its own named `name`, running with
+/// `installed` beside the stack on an engine holding every network of the project and a
+/// fence's rules, and hold what the choice journalled as written to what the next start
+/// writes; the networks the engine held for the door's ask of a media server before and
+/// after.
+async fn chosen_while_running(
+    name: &str,
+    installed: crate::plugin::Installed,
+    (capability, service): (&str, &str),
+) -> [Vec<String>; 2] {
+    let (ctx, _) = ctx(name);
+    recorded_as_installed(&ctx, installed);
+    let register =
+        crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    crate::test_support::fencing::kept_for(&ctx, &directory, register.installed());
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the stack a test stands on reads");
+    };
+    let networked = async || {
+        let topology = crate::app::project::topology(&ctx, &manifest).unwrap_or_default();
+        let made = crate::app::project::networks_ensured(&ctx, &topology).await;
+        assert!(made.is_ok(), "{name}: {:?}", made.err());
+        crate::app::project::current(&ctx, &manifest, register.installed())
+    };
+    let before = networked().await;
+    assert!(before.unfenced.is_empty(), "{name}: {:?}", before.unfenced);
+    assert!(crate::app::project::kept(&ctx, &before.text).is_ok());
+    let held = asked_of_a_media_server(&ctx).await;
+
+    let chosen = agreed(&ctx, fill(capability, service)).await.ok();
+
+    assert_eq!(chosen.map(|report| report.applied), Some(true), "{name}");
+    let after = asked_of_a_media_server(&ctx).await;
+    let started = networked().await;
+    assert_ne!(started.text, before.text, "{name}");
+    assert!(
+        started.unfenced.is_empty(),
+        "{name}: {:?}",
+        started.unfenced
+    );
+    let written: Vec<u32> = journal(&ctx)
+        .iter()
+        .filter_map(|change| match &change.kind {
+            Kind::Rewritten { written, .. } => Some(*written),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        written,
+        [crate::materialised::checksum(started.text.as_bytes())],
+        "{name}"
+    );
+    [held, after]
+}
+
+/// A choice moving a fenced service onto a network the engine has not been asked for makes
+/// that network first, so what it journals as written is what the next start writes and
+/// undoing the choice is not refused over it.
+#[tokio::test]
+async fn a_choice_moving_a_fenced_service_writes_the_project_the_next_start_writes() {
+    let server = crate::test_support::a_placed("server", &["identity.source"], Some(8097));
+    let [before, after] = chosen_while_running(
+        "fenced-choice",
+        crate::test_support::an_installed("serving", vec![server]),
+        ("identity.source", "server"),
+    )
+    .await;
+
+    assert_eq!(before, after);
+}
+
+/// The door asks whichever media server is chosen on one fixed subnet, so a choice of
+/// another takes the network of the one before away before it makes its own.
+#[tokio::test]
+async fn a_choice_of_another_media_server_moves_the_doors_fixed_subnet_to_its_network() {
+    let [before, after] = chosen_while_running(
+        "guarded-choice",
+        crate::test_support::a_contracted_media_server(None),
+        ("media.serve", crate::test_support::MEDIA_ADAPTER),
+    )
+    .await;
+
+    assert_eq!(before, ["ask__door__media.serve__jellyfin"]);
+    assert_eq!(
+        after,
+        [format!(
+            "ask__door__media.serve__{}",
+            crate::test_support::MEDIA_ADAPTER
+        )]
+    );
 }
 
 /// The project a choice would write is the one it already holds, so it is written over

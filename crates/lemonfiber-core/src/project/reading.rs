@@ -40,6 +40,9 @@ pub struct Reading<'a> {
     /// Whether the engine's containers held the rules a fence installs, as the engine
     /// last answered.
     pub nftables: bool,
+    /// Where every service and network is placed once each part being installed is, where
+    /// any is: what each fence is handed from its first start.
+    pub coming: Option<&'a crate::topology::Topology>,
     /// The user and group owning the stack directory, root's handed to the fallback user,
     /// where that owner can be read.
     pub owner: Option<(u32, u32)>,
@@ -68,6 +71,7 @@ impl Reading<'_> {
             host: &[],
             networks: &NO_NETWORKS,
             nftables: false,
+            coming: None,
             owner: None,
         }
     }

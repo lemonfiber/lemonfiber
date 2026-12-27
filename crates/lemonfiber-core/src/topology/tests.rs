@@ -12,6 +12,7 @@ use super::{
 const fn member(id: &str) -> Member<'_> {
     Member {
         id,
+        stands_for: None,
         confined: false,
         publishes: false,
         inside: None,
@@ -593,4 +594,44 @@ fn a_joined_sibling_has_no_route_off_the_host_whatever_its_posture() {
 
     assert!(!topology.networks.contains_key("own__trackarr-postgres"));
     assert!(topology.networks.values().all(|network| network.internal));
+}
+
+/// Whatever runs in a namespace, however many services deep, joins networks through the one
+/// service holding it, and is reached beside whatever shares one with that service.
+#[test]
+fn a_service_inside_one_inside_another_joins_networks_through_the_one_holding_the_namespace() {
+    let fence = Member {
+        stands_for: Some("tunnel"),
+        publishes: true,
+        confined: true,
+        ..member("tunnel-fence")
+    };
+    let tunnel = Member {
+        inside: Some("tunnel-fence"),
+        ..member("tunnel")
+    };
+    let client = Member {
+        inside: Some("tunnel"),
+        ..member("client")
+    };
+    let topology = derived(
+        &[member("sonarr"), tunnel, client, fence],
+        &[ask("client", "library.curate", "sonarr")],
+        &[],
+        None,
+        false,
+    );
+    let shared = "ask__tunnel__library.curate__sonarr".to_owned();
+
+    assert_eq!(
+        names(&topology, "tunnel-fence"),
+        [shared.clone(), "own__tunnel".to_owned()]
+    );
+    assert!(names(&topology, "sonarr").contains(&shared));
+    assert_eq!(topology.namespace("client"), Some("tunnel-fence"));
+    assert_eq!(topology.namespace("sonarr"), None);
+    assert_eq!(
+        topology.beside("sonarr"),
+        BTreeSet::from(["client", "tunnel", "tunnel-fence"].map(str::to_owned))
+    );
 }

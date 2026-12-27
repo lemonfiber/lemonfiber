@@ -192,6 +192,7 @@ fn each_service_written_without_its_render_devices_is_said_to_run_without_hardwa
     let project = crate::project::Project {
         text: String::new(),
         topology: crate::topology::Topology::default(),
+        fences: std::collections::BTreeMap::new(),
         unfenced: Vec::new(),
         unegressed: Vec::new(),
         unrendered: vec!["jellyfin".to_owned()],
