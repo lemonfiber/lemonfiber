@@ -305,4 +305,17 @@ codes! {
         remedy: "Run lemonfiber up, which creates each of them again behind its fence.",
         household: fault,
     }
+    /// Raised where the engine holds a container of the project of a service nothing
+    /// declares.
+    LEFT_OVER = "STACK-25" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The container engine still holds a container of a service this stack no \
+            longer has, such as one a newer version left out. lemonfiber does not remove it, \
+            because it may hold something you want to keep.",
+        remedy: "Look whether you still need what it holds, then remove it with the command \
+            named beside it.",
+        household: fault,
+    }
 }

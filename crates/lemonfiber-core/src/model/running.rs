@@ -19,6 +19,20 @@ pub struct Forwarded {
     pub pushed: bool,
 }
 
+/// A container the engine holds for the project of a service neither the project nor the
+/// operator's overlay declares.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct LeftOver {
+    /// The service the engine reports it under.
+    pub service: String,
+    /// The command that removes it.
+    pub remove: String,
+    /// Whether a start takes away the network it runs on, because a network of the project
+    /// needs its addresses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cut_off: bool,
+}
+
 /// What a lifecycle command did, or would have done.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct LifecycleReport {
@@ -146,6 +160,15 @@ pub struct LifecycleReport {
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub passing: Option<String>,
+    /// What it means for the household that this start takes the pass service's container
+    /// away, or on a rehearsal would, because the project no longer runs one: in words, with
+    /// why. Absent for every other action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwatched: Option<String>,
+    /// Each container of the project whose service neither the project nor the operator's
+    /// overlay declares, which lemonfiber leaves alone. Empty for every action but a start.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_over: Vec<LeftOver>,
     /// Why the addresses of the engine's host were not asked or not kept for a fence, where
     /// a service is fenced and they were not; on a rehearsal, that a start asks the engine
     /// first. Absent for every other action.

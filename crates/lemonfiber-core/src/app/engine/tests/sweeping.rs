@@ -88,7 +88,7 @@ pub(super) fn machine_running(
 }
 
 /// What starting the indexer's form came to.
-async fn started(ctx: &Ctx) -> Option<LifecycleReport> {
+pub(super) async fn started(ctx: &Ctx) -> Option<LifecycleReport> {
     match crate::app::dispatch(
         Command::Up {
             forms: vec!["search".to_owned()],
@@ -228,7 +228,7 @@ fn installing_tracker(ctx: &Ctx) {
 }
 
 /// The position among `seen` of the command taking the container `id` away.
-fn removing(seen: &[Vec<String>], id: &str) -> Option<usize> {
+pub(super) fn removing(seen: &[Vec<String>], id: &str) -> Option<usize> {
     seen.iter().position(|argv| {
         argv.first().map(String::as_str) == Some("docker")
             && argv.iter().any(|word| word == "rm")

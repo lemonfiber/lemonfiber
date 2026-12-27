@@ -49,6 +49,8 @@ fn report() -> LifecycleReport {
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
         passing: None,
+        unwatched: None,
+        left_over: Vec::new(),
         fencing: None,
         unfenced: Vec::new(),
         outside_fence: Vec::new(),

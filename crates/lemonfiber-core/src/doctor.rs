@@ -36,6 +36,7 @@ pub mod gating;
 pub mod guides;
 pub mod headroom;
 pub mod indexer;
+pub(crate) mod left_over;
 pub mod moving;
 pub mod narrowing;
 pub mod overlay;
