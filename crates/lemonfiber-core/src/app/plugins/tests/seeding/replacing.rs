@@ -389,25 +389,6 @@ async fn an_adapter_the_new_key_cannot_be_handed_to_is_named_as_not_reached() {
 }
 
 #[tokio::test]
-async fn services_that_do_not_restart_are_left_to_lemonfiber_restart() {
-    let (mut ctx, _) = installed("seeded-replaced-unrestarted").await;
-    ctx.seams.runner = std::sync::Arc::new(Recording::answering(Err(
-        lemonfiber_ports::process::Failure::NotFound {
-            program: "docker".to_owned(),
-        },
-    )));
-
-    let rotated = rotating(&ctx).await;
-    assert!(
-        matches!(
-            reach(rotated.as_ref(), "the services reading it"),
-            Some(Reach::Pending { detail }) if detail.contains("lemonfiber restart finishes it")
-        ),
-        "{rotated:?}"
-    );
-}
-
-#[tokio::test]
 async fn a_minted_key_nothing_holds_yet_is_said_to_be_minted_at_install() {
     let (ctx, _) = installed("seeded-unheld-listed").await;
     let _ = std::fs::remove_file(crate::settings::secrets_at(&ctx).unwrap_or_default());
@@ -447,6 +428,112 @@ async fn replaced(name: &str) -> (Ctx, String, String) {
     let _ = rotating(&ctx).await;
     let after = minted(&ctx).unwrap_or_default();
     (ctx, before, after)
+}
+
+/// A key replaced twice keeps no value from before the second replacement, so putting both
+/// back stops short; the removal forgets the key all the same and says nothing is left of it.
+#[tokio::test]
+async fn a_plugin_whose_key_was_replaced_twice_is_removed_leaving_no_value_of_it() {
+    let (ctx, before, after) = replaced("seeded-replaced-twice-removed").await;
+    assert_ne!(after, before);
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(minted(&ctx), None);
+    let store = crate::settings::secrets_at(&ctx)
+        .map(|at| read(&at))
+        .unwrap_or_default();
+    assert!(!store.contains(&before) && !store.contains(&after));
+    let left = removal(removed)
+        .map(|one| one.went_back.left)
+        .unwrap_or_default();
+    assert!(
+        left.iter().all(|one| one.target != "komga:upstream-key"),
+        "{left:?}"
+    );
+    assert!(!starting_of(&ctx).exists());
+}
+
+#[tokio::test]
+async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_removed() {
+    let (ctx, _) = installed("seeded-replaced-since-removed").await;
+    let _ = rotating(&ctx).await;
+    let since = format!("{}  theme: dark\n", read(&starting_of(&ctx)));
+    let _ = std::fs::write(starting_of(&ctx), since);
+
+    let own = stack_of(&ctx).join("config/komga/database.sqlite");
+    let _ = std::fs::write(&own, "theirs");
+
+    let mut reading = ctx.clone();
+    reading.dry_run = true;
+    let said = removal(removing(&reading, "komga").await)
+        .map(|one| one.went_back.reversed)
+        .unwrap_or_default();
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(
+        said.iter().any(
+            |undo| matches!(&undo.action, crate::journal::Action::Delete { path }
+            if *path == starting_of(&ctx).display().to_string())
+        ),
+        "the reading does not say the settings file goes: {said:?}"
+    );
+    assert!(removed.is_ok(), "{removed:?}");
+    let left = removal(removed)
+        .map(|one| one.went_back.left)
+        .unwrap_or_default();
+    assert!(
+        left.iter().any(|one| one.target.ends_with("config/komga")),
+        "what the service wrote itself is not named: {left:?}"
+    );
+    assert_eq!(read(&own), "theirs");
+    assert_eq!(minted(&ctx), None);
+    assert!(!starting_of(&ctx).exists());
+}
+
+/// A settings file the plugin did not make stays when it goes, holding what it held last.
+#[tokio::test]
+async fn a_removal_leaves_a_file_that_stays_as_the_replacement_wrote_it() {
+    let name = "seeded-replaced-stays-as-written";
+    let ctx = seeding(name);
+    let standing = starting_of(&ctx);
+    let _ = standing.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(&standing, settled("theirs"));
+    let _ = installing(&ctx, &shipped(name)).await;
+    let _ = rotating(&ctx).await;
+    let after = minted(&ctx).unwrap_or_default();
+    assert_eq!(read(&standing), settled(&after));
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(minted(&ctx), None);
+    assert_eq!(read(&standing), settled(&after));
+}
+
+/// A settings file the plugin did not make stays when it goes, so a change to it is judged.
+#[tokio::test]
+async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_replacement() {
+    let name = "seeded-replaced-stays";
+    let ctx = seeding(name);
+    let standing = starting_of(&ctx);
+    let _ = standing.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(&standing, settled("theirs"));
+    let _ = installing(&ctx, &shipped(name)).await;
+    let _ = rotating(&ctx).await;
+    let since = settled("chosen-since");
+    let _ = std::fs::write(&standing, &since);
+
+    let refused = removing(&ctx, "komga").await.err();
+
+    assert!(
+        refused.is_some_and(|problem| problem
+            .meaning
+            .contains("holds something other than the value this change wrote")),
+        "the removal was not refused"
+    );
+    assert_eq!(read(&standing), since);
 }
 
 #[tokio::test]
@@ -489,7 +576,7 @@ async fn a_replacement_put_back_writes_the_old_key_back_where_the_service_keeps_
 #[tokio::test]
 async fn a_settings_file_written_since_the_replacement_is_not_written_over_putting_it_back() {
     let (ctx, _, after) = replaced("seeded-reseeded-since").await;
-    let since = format!("{}  theme: dark\n", settled(&after));
+    let since = settled("chosen-since");
     let _ = std::fs::write(starting_of(&ctx), &since);
 
     let run = seeded_in(&ctx).map(|change| change.at);
@@ -498,7 +585,7 @@ async fn a_settings_file_written_since_the_replacement_is_not_written_over_putti
     assert!(
         reversal.as_ref().err().is_some_and(|problem| problem
             .meaning
-            .contains("written since lemonfiber wrote the new value")),
+            .contains("holds something other than the value this change wrote")),
         "{reversal:?}"
     );
     assert_eq!(read(&starting_of(&ctx)), since);
@@ -522,8 +609,7 @@ async fn a_settings_file_that_became_a_link_is_not_written_through_putting_it_ba
         reversal
             .as_ref()
             .err()
-            .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|said| said.contains("reached through a link")),
+            .is_some_and(|problem| problem.meaning.contains("reached through a link")),
         "{reversal:?}"
     );
     assert_eq!(read(&target), settled(&after));
@@ -565,6 +651,25 @@ async fn a_settings_file_that_cannot_be_written_back_is_named_putting_it_back() 
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
 }
 
+#[tokio::test]
+async fn a_settings_file_no_longer_among_the_kept_starting_files_is_named_putting_it_back() {
+    let (ctx, _, after) = replaced("seeded-reseeded-dropped").await;
+    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::remove_file(kept.join("config/komga/application.yml")).is_ok());
+
+    let run = seeded_in(&ctx).map(|change| change.at);
+    let refused = crate::app::putting_back::undo(&ctx, run).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.meaning.contains("no longer say which line")),
+        "{refused:?}"
+    );
+    assert_eq!(minted(&ctx), Some(after.clone()));
+    assert_eq!(read(&starting_of(&ctx)), settled(&after));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putting_it_back() {
@@ -582,9 +687,11 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
         reversal
             .as_ref()
             .err()
-            .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|said| said.contains("no starting file may be either")),
+            .is_some_and(|problem| problem.meaning.contains("no starting file may be either")),
         "{reversal:?}"
     );
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
 }
+
+mod stopping;
+mod undoing;

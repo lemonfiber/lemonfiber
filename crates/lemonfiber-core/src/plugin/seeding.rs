@@ -14,7 +14,7 @@ use std::path::Path;
 use base64::Engine as _;
 use lemonfiber_contract::adapter::{MINTED_DOMAIN, MINTED_HEX};
 use lemonfiber_manifest::container::{Minted, RecordedWith, RECORDED_MINTED};
-use lemonfiber_plugin::seeding::{filled, placeholders, Form};
+use lemonfiber_plugin::seeding::{filled, placeholders, Form, Placeholder};
 use lemonfiber_plugin::Manifest;
 use lemonfiber_ports::random::Random;
 
@@ -359,12 +359,14 @@ pub(crate) fn written(
 /// nothing where `template` names no such placeholder.
 ///
 /// The line is found by the text around the placeholder on its line in `template`, which
-/// has to stand on exactly one line of `current` and has to be some text.
+/// has to stand on exactly one line of `current` and has to be some text. Where `template`
+/// holds nothing but the placeholder, it is the one line of `current` that is not blank.
 ///
 /// # Errors
 ///
-/// Where `template` or `current` is not text, the text around a placeholder is none or
-/// is found on no line or on more than one, or a hash has no random bytes to salt it.
+/// Where `template` or `current` is not text, a placeholder stands alone on its line among
+/// others, its line is found nowhere or more than once, or a hash has no random bytes to
+/// salt it.
 pub(crate) fn replaced(
     template: &[u8],
     current: &[u8],
@@ -384,46 +386,118 @@ pub(crate) fn replaced(
         .map_err(|_| NOT_TEXT.to_owned())?
         .to_owned();
     for placeholder in named {
-        let before = shipped[..placeholder.span.start]
-            .rsplit('\n')
-            .next()
-            .unwrap_or_default();
-        let after = shipped[placeholder.span.end..]
-            .split('\n')
-            .next()
-            .unwrap_or_default();
-        if before.trim().is_empty() && after.trim().is_empty() {
-            return Err(format!(
-                "{} stands alone on its line, so nothing finds where its value is now",
-                placeholder.named()
-            ));
-        }
+        let (before, after) = around(shipped, &placeholder)?;
         let written = match placeholder.form {
             Form::Plain => value.to_owned(),
             Form::Pbkdf2 => hashed(value, random).ok_or_else(|| UNMINTED.to_owned())?,
             Form::Bcrypt => bcrypt_hashed(value, random, &placeholder.named())?,
         };
-        now = anchored(&now, before, after, &written).ok_or_else(|| {
-            format!("the line holding {secret} is not where the service keeps it now")
-        })?;
+        now = anchored(&now, before, after, &written).ok_or_else(|| unfound(secret))?;
     }
     Ok(Some(now.into_bytes()))
 }
 
-/// `text` with the one line that starts with `before` and ends with `after` holding
-/// `written` between them, or nothing where no line or more than one does.
-fn anchored(text: &str, before: &str, after: &str, written: &str) -> Option<String> {
-    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    let mut found = lines.iter_mut().filter(|line| {
-        line.len() >= before.len() + after.len()
-            && line.starts_with(before)
-            && line.ends_with(after)
-    });
-    let line = found.next()?;
-    *line = format!("{before}{written}{after}");
-    if found.next().is_some() {
-        return None;
+/// Whether each line of `current` that `template` puts a placeholder naming `secret` on
+/// holds `value`, in the form that placeholder names: for a hashed form, any hash of it.
+///
+/// # Errors
+///
+/// Where `template` is not text, a line is found nowhere or more than once, or one holds
+/// anything else.
+pub(crate) fn holding(
+    template: &[u8],
+    current: &str,
+    secret: &str,
+    value: &str,
+) -> Result<(), String> {
+    let shipped = std::str::from_utf8(template).map_err(|_| NOT_TEXT.to_owned())?;
+    for placeholder in placeholders(shipped)?
+        .iter()
+        .filter(|placeholder| placeholder.secret == secret)
+    {
+        let (before, after) = around(shipped, placeholder)?;
+        let (_, held) = found(current, before, after).ok_or_else(|| unfound(secret))?;
+        if !holds(held, value, placeholder.form) {
+            return Err(format!(
+                "the line holding {secret} holds something other than the value this change \
+                 wrote, and writing the old one over it would discard that"
+            ));
+        }
     }
+    Ok(())
+}
+
+/// Whether `held` is `value` in `form`: itself, or a hash of it under whatever salt.
+fn holds(held: &str, value: &str, form: Form) -> bool {
+    match form {
+        Form::Plain => held == value,
+        Form::Pbkdf2 => derived(held, value).unwrap_or(false),
+        Form::Bcrypt => bcrypt::verify(value, held).unwrap_or(false),
+    }
+}
+
+/// Whether `held` is what [`hashed`] writes of `value` under the salt `held` names; nothing
+/// where it is not written as one.
+fn derived(held: &str, value: &str) -> Option<bool> {
+    let (salt, hash) = held
+        .strip_prefix("@ByteArray(")?
+        .strip_suffix(')')?
+        .split_once(':')?;
+    let encoded = base64::engine::general_purpose::STANDARD;
+    let (salt, hash) = (encoded.decode(salt).ok()?, encoded.decode(hash).ok()?);
+    let algorithm = ring::pbkdf2::PBKDF2_HMAC_SHA512;
+    Some(ring::pbkdf2::verify(algorithm, ROUNDS, &salt, value.as_bytes(), &hash).is_ok())
+}
+
+/// The text around `placeholder` on its line in `shipped`, before it and after it.
+///
+/// # Errors
+///
+/// Where it stands alone on its line among others, so nothing finds the line again.
+fn around<'a>(
+    shipped: &'a str,
+    placeholder: &Placeholder<'_>,
+) -> Result<(&'a str, &'a str), String> {
+    let before = shipped[..placeholder.span.start]
+        .rsplit('\n')
+        .next()
+        .unwrap_or_default();
+    let after = shipped[placeholder.span.end..]
+        .split('\n')
+        .next()
+        .unwrap_or_default();
+    let sole = shipped.trim().len() == placeholder.span.len();
+    if !sole && before.trim().is_empty() && after.trim().is_empty() {
+        return Err(format!(
+            "{} stands alone on its line, so nothing finds where its value is now",
+            placeholder.named()
+        ));
+    }
+    Ok((before, after))
+}
+
+/// What is said where the line `secret` stands on is found nowhere, or more than once.
+fn unfound(secret: &str) -> String {
+    format!("the line holding {secret} is not where the service keeps it now")
+}
+
+/// The one line of `text` that is not blank, starts with `before` and ends with `after`, by
+/// its number and what it holds between them; nothing where no line or more than one does.
+fn found<'a>(text: &'a str, before: &str, after: &str) -> Option<(usize, &'a str)> {
+    let mut lines = text.split('\n').enumerate().filter_map(|(at, line)| {
+        let held = line.strip_prefix(before)?.strip_suffix(after)?;
+        (!line.trim().is_empty()).then_some((at, held))
+    });
+    let one = lines.next()?;
+    lines.next().is_none().then_some(one)
+}
+
+/// `text` with the line [`found`] finds holding `written` between `before` and `after`, or
+/// nothing where it finds none.
+fn anchored(text: &str, before: &str, after: &str, written: &str) -> Option<String> {
+    let (at, _) = found(text, before, after)?;
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    *lines.get_mut(at)? = format!("{before}{written}{after}");
     Some(lines.join("\n"))
 }
 

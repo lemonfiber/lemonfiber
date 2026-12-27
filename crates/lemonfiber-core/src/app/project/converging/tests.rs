@@ -10,6 +10,7 @@ use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 use lemonfiber_ports::docker::{Endpoint, Health, Lifecycle, ENTRY_LABEL};
+use lemonfiber_ports::process::Failure;
 
 use crate::app::Ctx;
 use crate::test_support::Holds as _;
@@ -709,23 +710,56 @@ async fn a_fence_that_will_not_be_created_again_refuses_the_start_naming_it() {
     );
     let networks = Networked::holding(&[("lemonfiber", "a")]);
     let running: [Running<'_>; 2] = [("fence", None, &["lemonfiber_a"]), ("crawler", None, &[])];
-    let runner = Arc::new(Recording::answering(Ok(refused("the engine is busy"))));
-    let ctx = machine("handed-refused", &document, &running, (&networks, &runner));
+    let absent = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    let unrun = absent.to_string();
+    for (name, answer, why) in [
+        (
+            "handed-refused",
+            Ok(refused("the engine is busy")),
+            "the engine is busy",
+        ),
+        ("handed-unrun", Err(absent), unrun.as_str()),
+    ] {
+        let runner = Arc::new(Recording::answering(answer));
+        let ctx = machine(name, &document, &running, (&networks, &runner));
 
-    let refusal = super::renewed(
-        &ctx,
-        &["elsewhere".to_owned()],
-        &["fence".to_owned()],
-        |gone| gone,
-    )
-    .await
-    .err();
+        let refusal = super::renewed(
+            &ctx,
+            &["elsewhere".to_owned()],
+            &["fence".to_owned()],
+            |gone| gone,
+        )
+        .await
+        .err();
 
-    assert!(
-        refusal.is_some_and(|problem| problem.summary.contains("crawler, fence")
-            && problem.detail.as_deref() == Some("the engine is busy")),
-        "the fence is named"
-    );
+        assert!(
+            refusal.is_some_and(|problem| problem.summary.contains("crawler, fence")
+                && problem.detail.as_deref() == Some(why)),
+            "{name}: the fence is named"
+        );
+    }
+}
+
+#[tokio::test]
+async fn what_stops_with_a_service_is_every_running_one_inside_its_network_through_a_chain() {
+    let runner = obeying();
+    let running = [
+        ("fence", None, &["lemonfiber_a"][..]),
+        ("crawler", None, &[][..]),
+        ("helper", None, &[][..]),
+        ("tv", None, &["lemonfiber_a"][..]),
+    ];
+    let ctx = machine("insiders", FENCED, &running, (&Networked::none(), &runner));
+    let stopping = |named: &'static str| {
+        let ctx = &ctx;
+        async move { super::running_with_insiders(ctx, &[named.to_owned()]).await }
+    };
+
+    assert_eq!(stopping("fence").await, ["crawler", "fence", "helper"]);
+    assert_eq!(stopping("tv").await, ["tv"]);
+    assert!(stopping("absent").await.is_empty());
 }
 
 /// Only a running container labelled with another digest than the project gives its service

@@ -214,3 +214,22 @@ fn a_build_carrying_no_record_says_that_rather_than_showing_an_empty_changelog()
     );
     assert!(!said.contains("recorded, back to"), "{said}");
 }
+
+/// What somebody has to do comes before anything the release changed, and a release that
+/// asks nothing says nothing of it.
+#[test]
+fn what_somebody_has_to_do_is_said_above_what_changed() {
+    let said = read("0.4.0");
+    let at = |what: &str| said.find(what);
+
+    assert!(at("Before you take this release:").is_some(), "{said}");
+    assert!(
+        at("Go back to 0.3.0 first.") < at("Run no update by hand."),
+        "{said}"
+    );
+    assert!(
+        at("Run no update by hand.") < at("The panel shows the forwarded port"),
+        "{said}"
+    );
+    assert!(!read("0.3.1").contains("Before you take"));
+}

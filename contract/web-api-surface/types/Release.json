@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "notices": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "patches": {
       "type": [
         "null|string"

@@ -187,6 +187,7 @@
       "Reader",
       "RegisteredDeviceKey",
       "RegisteredPushEndpoint",
+      "Release",
       "ResetReport",
       "Role",
       "Schedule",

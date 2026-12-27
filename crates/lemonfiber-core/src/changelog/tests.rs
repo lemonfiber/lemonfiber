@@ -437,3 +437,32 @@ fn a_listing_entry_keeps_what_a_reader_chooses_by_and_drops_the_rest() {
         })
     );
 }
+
+/// A release's notices are read in order, and a file written without any holds none and is
+/// published without the word.
+#[test]
+fn a_releases_notices_are_read_and_one_without_any_holds_none() {
+    let noticed = OLDER.replace(
+        "\"user_facing\": false,",
+        "\"user_facing\": true, \"notices\": [\"Go back first.\", \"Run nothing by hand.\"],",
+    );
+    let read = |release: &str| {
+        kept(&[("0.1.0", release, NONE_CITED)]).and_then(|record| record.release("0.1.0").cloned())
+    };
+
+    assert_eq!(
+        read(&noticed).map(|release| release.notices),
+        Some(vec![
+            "Go back first.".to_owned(),
+            "Run nothing by hand.".to_owned()
+        ])
+    );
+    let without = read(OLDER);
+    assert_eq!(
+        without.as_ref().map(|release| release.notices.len()),
+        Some(0)
+    );
+    let published = serde_json::to_string(&without).unwrap_or_default();
+    assert!(published.contains("Bump a dependency"), "{published}");
+    assert!(!published.contains("notices"), "{published}");
+}

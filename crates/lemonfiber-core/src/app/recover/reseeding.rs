@@ -1,14 +1,17 @@
 //! Writing a plugin's minted secret back into a starting file a replacement wrote.
 //!
-//! The journal keeps a checksum of what was written and never what the file held, since
-//! the file holds the secret. So the value goes back the way it came in: the secret store
-//! holds it again once its own change is put back, and the shipped file says which line
-//! it stands on.
+//! The journal never keeps what the file held, since the file holds the secret. So the value
+//! goes back the way it came in: the secret store holds it again once its own change is put
+//! back, and the shipped file says which line it stands on. That line is all an undo looks
+//! at, since the service writes the rest of the file as it runs: it goes back while the line
+//! holds the value the replacement wrote, and is refused where it holds anything else.
 
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::Problem;
+use crate::journal::{Change, Kind};
 use crate::ports::filesystem::{Beneath, Readable};
+use crate::rollback::Standing;
 
 use super::refusing::Fault;
 use super::Ctx;
@@ -16,10 +19,73 @@ use super::Ctx;
 /// What is said of a starting file reached through a link.
 const LINKED: &str = "it is reached through a link";
 
-/// The starting file at `path` written with the value the secret store holds of
-/// `plugin`'s `secret` where the shipped file puts its placeholder, while it still holds
-/// what was written, its checksum `written`; nothing where it is gone, holds anything
-/// else, or the store or the files kept for the plugin no longer say what to write.
+/// What is said of a starting file the plugin's kept files no longer include.
+const UNKEPT: &str = "the files kept for the plugin no longer say which line its secret stands on";
+
+/// What is said of a secret that no longer holds what the change being undone wrote.
+const CHANGED: &str =
+    "its secret was changed again since, so this change's value is not the one held";
+
+/// Why `change`, one of `changes`, cannot be put back, where it wrote a new value of a
+/// secret into a starting file and the line it stands on no longer holds that value.
+pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Option<Standing> {
+    let Kind::Seeded {
+        path,
+        plugin,
+        secret,
+        ..
+    } = &change.kind
+    else {
+        return None;
+    };
+    let name = crate::settings::named(plugin, secret);
+    let wrote = changes.iter().rev().find_map(|one| match &one.kind {
+        Kind::Secret {
+            name: of, current, ..
+        } if one.at == change.at && *of == name => current.as_deref(),
+        _ => None,
+    });
+    let judged = found(ctx, Path::new(path), plugin)?.and_then(|file| {
+        let secrets = crate::settings::Stores::of(ctx).secrets;
+        let value = secrets
+            .value(&name)
+            .filter(|_| wrote.is_some() && secrets.fingerprint(&name).as_deref() == wrote)
+            .ok_or_else(|| CHANGED.to_owned())?;
+        crate::plugin::seeding::holding(&file.template, &file.current, secret, value)
+    });
+    judged.err().map(|why| {
+        Standing::refused(
+            &format!("{path} cannot be given the old value of {secret}: {why}"),
+            Some("put the later change back first, or replace the secret again"),
+        )
+    })
+}
+
+/// Every running service that reads a starting file one of `run` wrote a new value into,
+/// but the plugin `leaving`'s, and every service inside the network of one: what stops while
+/// those files are written.
+pub(crate) async fn read_by(ctx: &Ctx, run: &[&Change], leaving: Option<&str>) -> Vec<String> {
+    let owners: Vec<String> = crate::app::project::directory(ctx)
+        .map(|stack| {
+            run.iter()
+                .filter_map(|change| match &change.kind {
+                    Kind::Seeded { path, plugin, .. } if leaving != Some(plugin.as_str()) => {
+                        beneath(&stack, Path::new(path)).map(|(service, _)| service)
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if owners.is_empty() {
+        return owners;
+    }
+    crate::app::project::running_with_insiders(ctx, &owners).await
+}
+
+/// The starting file at `path` written with the value the secret store holds of `plugin`'s
+/// `secret` where the shipped file puts its placeholder; nothing where it is gone, or the
+/// store holds none.
 ///
 /// # Errors
 ///
@@ -29,7 +95,6 @@ pub(super) fn reseeded(
     path: &str,
     plugin: &str,
     secret: &str,
-    written: u32,
 ) -> Result<(), Box<Problem>> {
     let at = Path::new(path);
     let refused = |reason: String| {
@@ -41,26 +106,37 @@ pub(super) fn reseeded(
             .problem(),
         )
     };
-    match rewritten(ctx, at, (plugin, secret), written) {
-        Some(Ok((stack, bytes))) => ctx
-            .seams
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    let held = found(ctx, at, plugin).zip(secrets.value(&crate::settings::named(plugin, secret)));
+    let Some((file, value)) = held else {
+        return Ok(());
+    };
+    let file = file.map_err(&refused)?;
+    let random = ctx.seams.random.as_ref();
+    let current = file.current.as_bytes();
+    let bytes = crate::plugin::seeding::replaced(&file.template, current, secret, value, random)
+        .map_err(&refused)?;
+    bytes.map_or(Ok(()), |bytes| {
+        ctx.seams
             .confined
-            .written(at, &stack, &bytes, Readable::Owner)
-            .map_err(|fault| refused(fault.message)),
-        Some(Err(reason)) => Err(refused(reason)),
-        None => Ok(()),
-    }
+            .written(at, &file.stack, &bytes, Readable::Owner)
+            .map_err(|fault| refused(fault.message))
+    })
 }
 
-/// What the starting file at `at` holds once `plugin`'s `secret` is written back into it,
-/// and the stack it lies beneath: nothing where there is no stack, it is gone or it holds
-/// other than what was written, and why where it cannot be worked out.
-fn rewritten(
-    ctx: &Ctx,
-    at: &Path,
-    (plugin, secret): (&str, &str),
-    written: u32,
-) -> Option<Result<(PathBuf, Vec<u8>), String>> {
+/// A starting file as it stands, and as its plugin shipped it.
+struct Found {
+    /// The stack it lies beneath.
+    stack: PathBuf,
+    /// What it holds.
+    current: String,
+    /// What was shipped for it.
+    template: Vec<u8>,
+}
+
+/// The starting file of `plugin` at `at`: nothing where there is no stack or it is gone, and
+/// why where it cannot be read or nothing kept says what was shipped for it.
+fn found(ctx: &Ctx, at: &Path, plugin: &str) -> Option<Result<Found, String>> {
     let stack = crate::app::project::directory(ctx)?;
     let kept = crate::app::plugins::kept::root(ctx, plugin)?;
     let (service, file) = beneath(&stack, at)?;
@@ -69,26 +145,21 @@ fn rewritten(
         Beneath::Absent => return None,
         Beneath::Escaped => return Some(Err(LINKED.to_owned())),
     };
-    (crate::materialised::checksum(current.as_bytes()) == written).then_some(())?;
-    let value = crate::settings::Stores::of(ctx)
-        .secrets
-        .value(&crate::settings::named(plugin, secret))?
-        .to_owned();
     let starting = crate::plugin::program::Starting {
         root: &kept,
         service: &service,
     };
-    let template = match crate::plugin::program::shipped(Some(starting)) {
-        Ok(shipped) => shipped
+    let template = crate::plugin::program::shipped(Some(starting)).and_then(|shipped| {
+        shipped
             .into_iter()
-            .find_map(|(named, bytes)| (Path::new(&named) == file).then_some(bytes))?,
-        Err(why) => return Some(Err(why)),
-    };
-    let random = ctx.seams.random.as_ref();
-    let bytes =
-        crate::plugin::seeding::replaced(&template, current.as_bytes(), secret, &value, random)
-            .transpose()?;
-    Some(bytes.map(|bytes| (stack, bytes)))
+            .find_map(|(named, bytes)| (Path::new(&named) == file).then_some(bytes))
+            .ok_or_else(|| UNKEPT.to_owned())
+    });
+    Some(template.map(|template| Found {
+        stack,
+        current,
+        template,
+    }))
 }
 
 /// The service whose configuration directory beneath `stack` holds `at`, and where it is
