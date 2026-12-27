@@ -15,4 +15,5 @@ requirement = [
   { id = "E5-R11", state = "done", evidence = ["crates/lemonfiber-core/src/changelog.rs", "reference/changelog/", "scripts/the_record_a_release_leaves.py", ".github/workflows/build.yml"] },
   { id = "E5-R12", state = "done", evidence = [".github/workflows/release-changelog.yml", "scripts/the_record_a_release_leaves.py"] },
   { id = "E5-R13", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", ".github/workflows/release-changelog.yml", ".github/workflows/build.yml"] },
+  { id = "E5-R14", state = "done", evidence = ["scripts/the_record_a_release_leaves.py", "crates/lemonfiber-core/src/changelog.rs", "crates/lemonfiber-core/src/changelog/tests.rs::a_releases_notices_are_read_and_one_without_any_holds_none", "crates/lemonfiber/src/render/changelog.rs", "crates/lemonfiber/src/render/changelog/tests.rs::what_somebody_has_to_do_is_said_above_what_changed"] },
 ]

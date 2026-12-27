@@ -18862,6 +18862,13 @@
             },
             "type": "array"
           },
+          "notices": {
+            "description": "What somebody has to do or avoid because of it, a paragraph each, in the order its\ncommits were made.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "patches": {
             "default": null,
             "description": "The version this one patched, where it is a patch.",

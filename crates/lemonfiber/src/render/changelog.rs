@@ -21,6 +21,7 @@
 
 use lemonfiber_core::changelog::{Notes, Release, State, Summary};
 use lemonfiber_error::plural::s;
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
@@ -75,6 +76,12 @@ fn changed(release: &Release, notes: &Notes) -> Lines {
     }
     if let Some(reason) = &release.withdrawn {
         lines.put(format!("Withdrawn: {reason}"));
+    }
+    if !release.notices.is_empty() {
+        lines.spaced("Before you take this release:");
+        for notice in &release.notices {
+            lines.put(plain(notice));
+        }
     }
     if !release.user_facing {
         lines.put("Internal only — nothing an operator would notice.");
