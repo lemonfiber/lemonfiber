@@ -129,14 +129,7 @@ pub(crate) async fn remove(
         .await;
 
     // Off the machine before the files that describe it go back.
-    let directory = super::super::project::directory(ctx).unwrap_or_default();
-    let stayed = !super::proving::removed(ctx, &going, &directory).await;
-    super::super::project::picturing::cleared(ctx, &going);
-    let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(&going))
-        .into_iter()
-        .map(|one| one.service)
-        .collect();
-    super::super::hosting::runs_withdrawn(ctx, &scheduled).await;
+    let stayed = !taken_off(ctx, &going).await;
 
     // Carried out through the one call the rehearsal asked, so what goes back is the
     // same machinery reporting rather than a second description of it.
@@ -179,14 +172,7 @@ pub(crate) async fn remove(
     )?;
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
-    // The credentials lemonfiber minted for its services, which go with the plugin: a
-    // later plugin is somebody else, and the next service to take one of these ids would
-    // otherwise be handed this one's password.
-    forget_credentials(ctx, &going.plugin, &kept);
-    crate::settings::forgotten(ctx, &going);
-    forget_left(ctx, &going.plugin, &mut went_back.left);
-    super::kept::forgotten(ctx, &going.plugin);
-
+    forget_kept(ctx, &going, &kept, &mut went_back.left);
     crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
@@ -201,6 +187,35 @@ pub(crate) async fn remove(
         },
         offer,
     ))
+}
+
+/// Take `going`'s containers, its pictures and the runs of its scheduled services off the
+/// machine: whether none of its containers is left.
+async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
+    let directory = super::super::project::directory(ctx).unwrap_or_default();
+    let removed = super::proving::removed(ctx, going, &directory).await;
+    super::super::project::picturing::cleared(ctx, going);
+    let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(going))
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    super::super::hosting::runs_withdrawn(ctx, &scheduled).await;
+    removed
+}
+
+/// Forget everything kept for `going`: the credentials `kept` for its services, which the
+/// next service to take one of their ids would otherwise be handed, its settings and
+/// secrets, taken out of `left` too, and its files as shipped.
+fn forget_kept(
+    ctx: &Ctx,
+    going: &Installed,
+    kept: &[String],
+    left: &mut Vec<crate::app::putting_back::Left>,
+) {
+    forget_credentials(ctx, &going.plugin, kept);
+    crate::settings::forgotten(ctx, going);
+    forget_left(ctx, &going.plugin, left);
+    super::kept::forgotten(ctx, &going.plugin);
 }
 
 /// Every path the journal says `plugin` made, each of which its removal takes away.
