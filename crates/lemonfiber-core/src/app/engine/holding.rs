@@ -122,5 +122,20 @@ pub(crate) fn held_now(
     move |service: &str| held(&project, service)
 }
 
+/// Each of `ran`, the services running before the stack was stopped, that a start brings back
+/// by name: one the project written now from `manifest` declares and does not hold back.
+pub(crate) fn returning(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    ran: impl IntoIterator<Item = String>,
+) -> Vec<String> {
+    let project = written_now(ctx, manifest);
+    let profiles = crate::project::document::profiles(&project.text);
+    let declared = crate::project::document::active(&project.text, &profiles);
+    ran.into_iter()
+        .filter(|service| declared.contains(service) && !held(&project, service))
+        .collect()
+}
+
 #[cfg(test)]
 pub(super) mod tests;

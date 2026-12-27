@@ -285,10 +285,16 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
         .iter()
         .map(|step| step.change.service.clone())
         .collect();
-    let halted = if halted.is_some() {
+    //
+    // What ran is started again by name: a start that names nothing starts every service
+    // the stack declares, those this household never ran among them. A run that found
+    // nothing running and moved a service starts everything, and one that moved none
+    // leaves the stack as down as it was.
+    let returning = engine::returning(ctx, manifest, before.living());
+    let halted = if halted.is_some() || (returning.is_empty() && taking.is_empty()) {
         halted
     } else {
-        let restored = whole(ctx, &Action::Start(Vec::new())).await;
+        let restored = whole(ctx, &Action::Start(returning)).await;
         addressed.extend(engine::Containers::read(ctx).await.living());
         restored.err().map(|cause| unrestored(&cause))
     };
