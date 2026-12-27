@@ -75,6 +75,7 @@
       "IndexerCredential",
       "IndexerProtocol",
       "ItemFetched",
+      "LeftOver",
       "LimitChange",
       "MatchDecision",
       "MatchedItem",

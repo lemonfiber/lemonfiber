@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "cut_off": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "remove": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

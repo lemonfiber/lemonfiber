@@ -85,6 +85,13 @@
         "$ref": "UpInstallOffered.json"
       }
     },
+    "left_over": {
+      "description": "Each container of the project whose service neither the project nor the operator's\noverlay declares, which lemonfiber leaves alone. Empty for every action but a start.",
+      "type": "array",
+      "items": {
+        "$ref": "LeftOver.json"
+      }
+    },
     "moves": {
       "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice, a move in place on offer, and each plugin installed at another copy than\nthis release's, an update of it on offer: named by every start and taken by none.",
       "type": "array",
@@ -269,6 +276,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "unwatched": {
+      "description": "What it means for the household that this start takes the pass service's container\naway, or on a rehearsal would, because the project no longer runs one: in words, with\nwhy. Absent for every other action.",
+      "type": [
+        "string",
+        "null"
       ]
     },
     "waiting": {

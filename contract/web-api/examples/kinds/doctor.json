@@ -519,6 +519,18 @@
           "note": null,
           "outcome": "pass"
         }
+      },
+      {
+        "category": "services",
+        "check": "services.left-over",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Containers of services the stack no longer has",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
       }
     ],
     "overall": "broken",

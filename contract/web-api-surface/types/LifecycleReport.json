@@ -66,6 +66,12 @@
       ],
       "required": false
     },
+    "left_over": {
+      "type": [
+        "array[ref:LeftOver]"
+      ],
+      "required": false
+    },
     "moves": {
       "type": [
         "array[ref:MoveOffered]"
@@ -219,6 +225,12 @@
     "unvetted": {
       "type": [
         "anyOf(null,ref:Unvetted)"
+      ],
+      "required": false
+    },
+    "unwatched": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

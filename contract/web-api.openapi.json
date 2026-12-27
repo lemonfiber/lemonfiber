@@ -9878,6 +9878,28 @@
         ],
         "type": "object"
       },
+      "LeftOver": {
+        "description": "A container the engine holds for the project of a service neither the project nor the\noperator's overlay declares.",
+        "properties": {
+          "cut_off": {
+            "description": "Whether a start takes away the network it runs on, because a network of the project\nneeds its addresses.",
+            "type": "boolean"
+          },
+          "remove": {
+            "description": "The command that removes it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service the engine reports it under.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "remove"
+        ],
+        "type": "object"
+      },
       "Letting": {
         "description": "One completed download, what letting it go would cost, and what became of it.",
         "properties": {
@@ -10092,6 +10114,13 @@
             },
             "type": "array"
           },
+          "left_over": {
+            "description": "Each container of the project whose service neither the project nor the operator's\noverlay declares, which lemonfiber leaves alone. Empty for every action but a start.",
+            "items": {
+              "$ref": "#/components/schemas/LeftOver"
+            },
+            "type": "array"
+          },
           "moves": {
             "description": "Each part this release installs as a plugin that the stack still runs as its own\nservice, a move in place on offer, and each plugin installed at another copy than\nthis release's, an update of it on offer: named by every start and taken by none.",
             "items": {
@@ -10277,6 +10306,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run starts, and held to nothing lemonfiber vets."
+          },
+          "unwatched": {
+            "description": "What it means for the household that this start takes the pass service's container\naway, or on a rehearsal would, because the project no longer runs one: in words, with\nwhy. Absent for every other action.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "waiting": {
             "description": "Each service a start holds back until the operator gives what it needs to start, and\neach held back with one, with everything it waits for and never a value: neither\nstarted nor waited on, and not among the services. Empty for every other action.",
