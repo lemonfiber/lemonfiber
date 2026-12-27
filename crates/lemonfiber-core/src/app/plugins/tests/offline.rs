@@ -681,7 +681,7 @@ async fn a_part_a_start_would_install_is_counted_in_every_estimate_of_the_form()
 }
 
 /// The estimate of a form while every part it holds waits for its install is the estimate
-/// of it once they are installed, over the parts the bundle pins.
+/// of it once they are installed, over the parts the bundle pins that the stack declares.
 #[tokio::test]
 async fn an_estimate_before_the_offer_is_taken_is_the_one_after_it() {
     let serving = watching();
@@ -702,7 +702,19 @@ async fn an_estimate_before_the_offer_is_taken_is_the_one_after_it() {
     };
 
     let (offered, before) = estimated().await;
-    crate::test_support::adapted::parts_recorded(&ctx);
+    let services = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map(|manifest| manifest.services)
+        .unwrap_or_default();
+    let mut register = crate::plugin::Register::empty();
+    for part in parts {
+        if services.iter().any(|one| one.id == part.plugin) {
+            assert!(register.record(part).is_ok());
+        }
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     let (left, after) = estimated().await;
 
     assert!(offered > 1 && left == 0, "{offered} offered, {left} left");

@@ -22,6 +22,9 @@ const FENCED: &str = "door";
 /// One running behind none.
 const PLAIN: &str = "navidrome";
 
+/// One running behind none that nobody has to claim.
+const UNCLAIMED: &str = "caddy";
+
 /// What the fence's image says where its container could not hold the rules.
 const REFUSED: &str = "nft: Operation not permitted";
 
@@ -146,7 +149,7 @@ async fn a_start_that_would_leave_out_a_service_with_a_container_is_refused_and_
 #[tokio::test]
 async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_waits_on_nothing_it_left_out()
 {
-    let machine = Machine::running("unheld-fresh", &[PLAIN], &unable());
+    let machine = Machine::running("unheld-fresh", &[UNCLAIMED], &unable());
 
     let report = Box::pin(crate::app::engine::lifecycle(
         &machine.ctx,
@@ -167,6 +170,27 @@ async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_waits_on_no
     assert!(missing.contains(&"seerr-adapter"), "{missing:?}");
     assert!(!missing.contains(&FENCED), "{missing:?}");
     assert!(machine.changed());
+}
+
+/// An engine lemonfiber cannot drive is refused as one by the start's own pre-flight rather
+/// than over its firewall rules.
+#[tokio::test]
+async fn a_start_on_an_engine_that_cannot_be_driven_is_refused_as_that() {
+    let mut machine = Machine::running("unheld-undriven", &[FENCED, PLAIN], &unable());
+    machine.ctx.settings.docker = crate::ports::docker::Target::at(
+        "gopher://nas.local",
+        crate::ports::docker::Origin::Variable,
+    );
+    let undriven = machine.ctx.settings.docker.refusal();
+
+    let refused = asked(&machine.ctx, up()).await.err();
+
+    assert!(undriven.is_some());
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        undriven.map(|why| crate::error::Diagnose::problem(&why).code)
+    );
+    assert!(!machine.changed(), "{:?}", machine.runner.seen());
 }
 
 #[tokio::test]

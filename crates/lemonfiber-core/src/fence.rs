@@ -251,9 +251,11 @@ impl Answered {
     }
 }
 
-/// Each of `host`, the addresses of the engine's host, that a fence refusing every range the
-/// check on a name refuses does not refuse already, and the loopback ones; all of `host`
-/// where that leaves none, since a fence handed no address does not start.
+/// Each of `host`, the addresses of the engine's host, that a fence or an egress refusing
+/// every range the check on a name refuses does not refuse already, and the loopback ones; all
+/// of `host` where that leaves none, since neither starts handed no address. A link-local one
+/// is of an interface the engine makes for a container, so a list of them changes as
+/// containers come and go.
 #[must_use]
 pub(crate) fn outside(host: &[IpAddr]) -> Vec<IpAddr> {
     let kept: Vec<IpAddr> = host

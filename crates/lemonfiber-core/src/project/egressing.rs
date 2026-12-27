@@ -85,7 +85,9 @@ impl<'a> Egressing<'a> {
                         ),
                         (
                             crate::egress::HOST_ADDRESSES.to_owned(),
-                            Value::Constant(Constant::Text(crate::fence::addresses(reading.host))),
+                            Value::Constant(Constant::Text(crate::fence::addresses(
+                                &crate::fence::outside(reading.host),
+                            ))),
                         ),
                     ]);
                     egresses.push(Written {

@@ -721,7 +721,16 @@ async fn up(ctx: &Ctx) -> Result<Vec<Moved>, Box<crate::error::Problem>> {
 async fn an_up_moves_the_guards_once_and_its_rehearsal_takes_none() {
     let mut ctx = unmoved("guards-up");
     let services = manifest(&ctx).services;
-    let declared: Vec<&str> = services.iter().map(|service| service.id.as_str()).collect();
+    let moving: Vec<_> = [guards::GATE, guards::DECLINE]
+        .into_iter()
+        .filter_map(Adapted::installed)
+        .flat_map(|one| one.services)
+        .collect();
+    let declared: Vec<&str> = services
+        .iter()
+        .map(|service| service.id.as_str())
+        .chain(moving.iter().map(|placed| placed.service.as_str()))
+        .collect();
     ctx.seams.engine = Arc::new(running(&declared));
 
     let rehearsed = up(&ctx.clone().rehearsing()).await;
