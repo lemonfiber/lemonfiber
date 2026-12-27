@@ -88,7 +88,7 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         .map_or_else(Vec::new, |one| one.asked(&crate::plugin::taking(one)));
     let installs = Box::pin(brought(ctx, &offered, Consent::default())).await;
     let (mut taking, mut asked, mut changes) = (Vec::new(), Vec::new(), Vec::new());
-    if let Some(install) = installs.as_ref().ok().and_then(|one| account(one)) {
+    if let Some(install) = installs.as_ref().ok().and_then(account) {
         taking = crate::plugin::taking(&install.would);
         asked = install.would.asked(&taking);
         changes = was.map_or_else(Vec::new, |was| stepped(&was, &install.would));

@@ -2,6 +2,8 @@
 //! them, because a proof owed them did not hold, or until the operator gives what they
 //! need to start, and what a start lemonfiber chose itself leaves out because of it.
 
+use std::collections::BTreeSet;
+
 use super::gate::Hold;
 use super::{egressed, fenced, starts};
 use crate::app::Ctx;
@@ -120,6 +122,30 @@ pub(crate) fn held_now(
 ) -> impl Fn(&str) -> bool {
     let project = written_now(ctx, manifest);
     move |service: &str| held(&project, service)
+}
+
+/// `ran`, the services running before an update, with every service that belongs with them in
+/// the project written now from `manifest`: each other service of a plugin one of them is of,
+/// and each the engine starts with any of these.
+pub(crate) fn belonging(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    ran: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let theirs = register
+        .installed()
+        .iter()
+        .filter(|one| {
+            one.services
+                .iter()
+                .any(|placed| ran.contains(&placed.service))
+        })
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone());
+    let seeds: Vec<String> = ran.iter().cloned().chain(theirs).collect();
+    let project = written_now(ctx, manifest);
+    crate::project::document::started_with(&project.text, &seeds)
 }
 
 /// Each of `ran`, the services running before the stack was stopped, that a start brings back

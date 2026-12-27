@@ -125,13 +125,13 @@ async fn a_run_asked_to_wait_lets_what_is_coming_down_finish_first() {
 
     let report = reported(dispatch(asking(true, Waiting::ForTheDownloads), &context).await);
 
-    let read = report.map(|report| (report.state, report.in_flight.len()));
+    let read = report.map(|report| (report.state, report.in_flight.len(), report.left_stopped));
     assert_eq!(
         read,
-        Some((State::Updated, 1)),
-        "the wait was taken and what it was waiting on is still named"
+        Some((State::Updated, 1, vec!["sonarr".to_owned()])),
+        "the wait was taken, what it was waiting on is still named, and what did not run \
+         before is stopped again"
     );
-    assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
 }
 
 /// Every configuration directory and further mount source of the stack's services beneath

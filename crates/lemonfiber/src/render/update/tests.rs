@@ -32,6 +32,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         halted: None,
         held: Vec::new(),
         stayed_down: Vec::new(),
+        left_stopped: Vec::new(),
         changelog: crate::render::fixtures::notes("0.4.0"),
         offer: String::new(),
         unvetted: None,
@@ -262,4 +263,31 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
     );
     assert!(told.contains("seerr is installed at 0.19.2"), "{told}");
     assert!(told.contains("lemonfiber update stack --confirm"), "{told}");
+}
+
+/// What an update started only to prove it is said to be stopped again, with what starts it.
+#[test]
+fn a_service_stopped_again_after_the_update_is_said_with_what_starts_it() {
+    let mut run = report(Vec::new(), Vec::new(), true);
+    run.backup = Some("one.tar.gz".to_owned());
+    run.moves = vec![lemonfiber_core::app::plugins::MoveOffered {
+        plugin: "seerr".to_owned(),
+        service: "seerr".to_owned(),
+        configured_by: None,
+        from: Some("0.19.2".to_owned()),
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
+        taking: Vec::new(),
+        approvals: Vec::new(),
+    }];
+    run.left_stopped = vec!["sonarr".to_owned(), "seerr".to_owned()];
+
+    let told = update(&run).text();
+
+    assert!(
+        told.contains("did not run before the update: sonarr, seerr"),
+        "{told}"
+    );
+    assert!(told.contains("lemonfiber up"), "{told}");
 }

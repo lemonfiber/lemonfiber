@@ -18,6 +18,7 @@
 //! capture with the archive. Nothing here is a second implementation of any of them.
 
 pub(crate) mod moving;
+mod resting;
 mod staging;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
@@ -96,6 +97,9 @@ pub struct Report {
     /// not hold, or that no fence or no egress can be written for it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub stayed_down: Vec<crate::model::Unran>,
+    /// Each service the run had to start and stopped again, since it did not run before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_stopped: Vec<String>,
     /// What the release that brought these pins changed.
     ///
     /// The stack this would move to is the one this build carries, and the release
@@ -168,6 +172,7 @@ impl Report {
             halted: None,
             held: Vec::new(),
             stayed_down: Vec::new(),
+            left_stopped: Vec::new(),
             changelog: brought(),
             offer: String::new(),
             unvetted: None,
@@ -212,6 +217,11 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     }
     moving::unstray(&moving_in, &asked.approved)?;
 
+    let before = if asked.confirm {
+        resting::running(ctx).await
+    } else {
+        None
+    };
     let guards = if asked.confirm {
         crate::app::plugins::guarding::taken(ctx, &manifest).await
     } else {
@@ -235,8 +245,14 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         Vec::new()
     };
+    let left_stopped = if ctx.dry_run || report.halted.is_some() {
+        Vec::new()
+    } else {
+        resting::stopped_again(ctx, &manifest, before).await
+    };
     Ok(Report {
         offer,
+        left_stopped,
         unvetted: crate::overlay::unvetted(ctx),
         moves: moving::stated(
             crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,

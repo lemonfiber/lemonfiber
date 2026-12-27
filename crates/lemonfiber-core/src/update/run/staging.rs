@@ -130,6 +130,7 @@ pub(super) async fn apply(
         halted,
         held,
         stayed_down,
+        left_stopped: Vec::new(),
         changelog: super::brought(),
         offer: String::new(),
         unvetted: None,
@@ -256,7 +257,9 @@ struct Ran {
     stayed_down: Vec<crate::model::Unran>,
 }
 
-/// Stop, capture, and move — the three that must happen in that order.
+/// Stop, capture, and move — the three that must happen in that order — then start again
+/// by name each service that ran, since a start naming none starts every one the stack
+/// declares.
 async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
@@ -285,13 +288,8 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
         .iter()
         .map(|step| step.change.service.clone())
         .collect();
-    //
-    // What ran is started again by name: a start that names nothing starts every service
-    // the stack declares, those this household never ran among them. A run that found
-    // nothing running and moved a service starts everything, and one that moved none
-    // leaves the stack as down as it was.
     let returning = engine::returning(ctx, manifest, before.living());
-    let halted = if halted.is_some() || (returning.is_empty() && taking.is_empty()) {
+    let halted = if halted.is_some() || returning.is_empty() {
         halted
     } else {
         let restored = whole(ctx, &Action::Start(returning)).await;
@@ -337,7 +335,7 @@ async fn fetched(ctx: &Ctx, taking: &[Step]) {
     }
 }
 
-/// Run one Compose action over the whole stack, and the operator's own edits it left
+/// Run one Compose action, over the whole stack where it names no service, and the operator's own edits it left
 /// in place while materialising.
 ///
 /// The exit status is not read. What the stop has to establish is that nothing is
@@ -346,7 +344,10 @@ async fn fetched(ctx: &Ctx, taking: &[Step]) {
 /// second opinion about the same thing. What the start afterwards has to establish
 /// was established service by service for everything this run moved, and the rest is
 /// on the versions it was already running.
-async fn whole(ctx: &Ctx, action: &Action) -> Result<Vec<crate::model::StackEdit>, Box<Problem>> {
+pub(super) async fn whole(
+    ctx: &Ctx,
+    action: &Action,
+) -> Result<Vec<crate::model::StackEdit>, Box<Problem>> {
     let invocation = engine::invocation(ctx, &[], action).await?;
     engine::before(ctx, action, &invocation.addressed)?;
     invocation.renewal.carried_out(ctx).await?;

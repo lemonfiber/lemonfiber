@@ -162,6 +162,13 @@ fn carried(report: &Report) -> Lines {
     for one in &report.stayed_down {
         lines.put(format!("  {}", plain(&one.because)));
     }
+    if !report.left_stopped.is_empty() {
+        lines.spaced(format!(
+            "Stopped again, since it did not run before the update: {}. `lemonfiber up` with the \
+             name of a form starts what that form holds.",
+            plain(&report.left_stopped.join(", "))
+        ));
+    }
     if !report.held.is_empty() {
         lines.spaced(format!(
             "Not moved, as each is held back: {}. Each stays on offer here, and its first start \
