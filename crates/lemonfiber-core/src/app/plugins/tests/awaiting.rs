@@ -43,7 +43,7 @@ async fn a_plugin_not_first_party_is_refused_an_ask_for_a_capability_awaiting_it
 {
     let ctx = ctx("install-asks-awaited");
     let manifest = format!(
-        "{}\n[[ask]]\nservice    = \"komga\"\ncapability = \"indexer.source\"\neach       = true\n",
+        "{}\n[[ask]]\nservice    = \"komga\"\ncapability = \"status.watch\"\neach       = true\n",
         speaking()
     );
 
@@ -55,7 +55,7 @@ async fn a_plugin_not_first_party_is_refused_an_ask_for_a_capability_awaiting_it
         .unwrap_or_default();
     assert!(
         detail.contains(
-            "ask komga.capability: indexer.source awaits its bundled declarer, and until one is \
+            "ask komga.capability: status.watch awaits its bundled declarer, and until one is \
              bundled only a first-party plugin may ask for it"
         ),
         "{detail}"

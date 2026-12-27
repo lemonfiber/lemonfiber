@@ -64,6 +64,14 @@
             "reaches": "unknown",
             "service": "Seerr",
             "unaddressed": "It is not handed to the household, so no address is given for it."
+          },
+          {
+            "address": null,
+            "because": "nothing here says what this is to the household, so it is not offered as somewhere to begin",
+            "facing": "unstated",
+            "reaches": "unknown",
+            "service": "Trackarr",
+            "unaddressed": "It is not handed to the household, so no address is given for it."
           }
         ],
         "chosen": {
@@ -296,6 +304,17 @@
           "id": "seerr",
           "name": "Seerr",
           "profile": "media",
+          "state": "absent"
+        },
+        {
+          "criticality": "enhancing",
+          "depends_on": [],
+          "describes": "Runs a private tracker of your own and serves what it holds to your indexer",
+          "exit": null,
+          "forms": [],
+          "id": "trackarr",
+          "name": "Trackarr",
+          "profile": "search",
           "state": "absent"
         },
         {

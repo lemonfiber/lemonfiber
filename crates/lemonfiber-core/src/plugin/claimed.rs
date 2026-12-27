@@ -20,6 +20,7 @@ use lemonfiber_plugin::{Claim, ClaimProbe, Manifest, Service};
 use crate::doctor::BUNDLED_CHECKS;
 use crate::filling::{fills, Claimant, Filling, Shown};
 use crate::plugin::{capabilities, Ungenerated};
+use crate::ports::filesystem::Confined;
 pub(in crate::plugin) use asserting::{pinned_to, Asks, ASKS_NO_ONE_THING};
 pub use asserting::{Asserted, Assertion};
 
@@ -301,12 +302,13 @@ pub(in crate::plugin) fn sourced(path: &Path) -> Result<(PathBuf, Manifest), Unr
 ///
 /// [`Unreadable`] where there is no manifest at the path, where this build cannot read
 /// the one that is there, or where the stack this build pins cannot be read.
-pub fn claimed(path: &Path) -> Result<Claimed, Unreadable> {
+pub fn claimed(path: &Path, confined: &dyn Confined) -> Result<Claimed, Unreadable> {
     let (root, manifest) = sourced(path)?;
     let published = capabilities()?;
 
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
     refusals.extend(super::seeding::recorded::refused(&manifest, &root));
+    refusals.extend(super::standing_in::refused(&manifest, &root, confined));
     let mut capabilities = Vec::new();
     for service in &manifest.services {
         for name in &service.provides {

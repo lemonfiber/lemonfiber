@@ -4,7 +4,7 @@ use std::time::Duration;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{refused, spoke, Sequenced};
 
-use super::{decides, pinned, ran, throttled, FETCHING, LONGEST, WAITS};
+use super::{cut_off, decides, pinned, ran, throttled, FETCHING, LONGEST, WAITS};
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::ports::process::{Output, Runner};
 
@@ -58,6 +58,18 @@ const REFERRED_TAG: &str = " Image ghcr.io/lemonfiber/lidarr-adapter@sha256:07e4
 /// by its digest: Compose naming the image as it pulled, then the registry's server failing
 /// the request for a manifest named by its digest.
 const FAILING: &str = " Image docker.io/emby/embyserver@sha256:3313223be3d014300d53f75e4d3ea891848125b9a36058dca366d6333af5d808 Pulling \n 117b6fd44e85 Downloading 2.487MB\nunknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/emby/embyserver/manifests/sha256:5a0fe93f6018f91a94ac5fede77056d44dbe470e3a67cc7327e7ee50403e6bfd: 502 Bad Gateway";
+
+/// What a run of the substitutes workflow recorded during an install's start of byparr, both
+/// its images pinned by their digests: Compose naming each, then the connection a layer came
+/// over reset.
+const CUT_OFF: &str = " Image ghcr.io/thephaseless/byparr@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b Pulling \n Image ghcr.io/lemonfiber-plugins/byparr@sha256:55839f62954145a4c219baf526d099695c95bc3962529598d46774b582343551 Pulled \n bcc187d3f544 Downloading 55.57MB\nfailed to copy: read tcp 10.0.128.9:39678->185.199.109.154:443: read: connection reset by peer";
+
+/// Why [`CUT_OFF`] stopped, as the engine wrote it.
+const RESET: &str =
+    "read tcp 10.0.128.9:39678->185.199.109.154:443: read: connection reset by peer";
+
+/// The address a layer is fetched from.
+const LAYER: &str = "https://ghcr.io/v2/thephaseless/byparr/blobs/sha256:bcc187d3f544";
 
 #[test]
 fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() {
@@ -154,18 +166,69 @@ fn a_failed_request_for_an_image_named_by_its_tag_is_not_recognised() {
 }
 
 #[test]
-fn a_line_decides_a_run_again_where_it_names_the_rate_limit_a_digest_or_a_failed_request() {
+fn a_layer_cut_off_is_recognised_however_the_connection_or_the_registry_ended_it() {
+    for why in [
+        RESET.to_owned(),
+        "read tcp 10.0.128.9:39678->185.199.109.154:443: i/o timeout".to_owned(),
+        "unexpected EOF".to_owned(),
+        "stream error: stream ID 5; INTERNAL_ERROR; received from peer".to_owned(),
+        "http2: server sent GOAWAY and closed the connection; LastStreamID=5, ErrCode=NO_ERROR, debug=\"\"".to_owned(),
+        "http2: client connection lost".to_owned(),
+        format!("httpReadSeeker: failed open: failed to do request: Get \"{LAYER}\": dial tcp 185.199.109.154:443: connect: connection refused"),
+        format!("httpReadSeeker: failed open: unexpected status from GET request to {LAYER}: 503 Service Unavailable"),
+    ] {
+        assert!(cut_off(&CUT_OFF.replace(RESET, &why)), "{why}");
+    }
+    assert!(cut_off(&CUT_OFF.replace(
+        &format!("failed to copy: {RESET}"),
+        "short read: expected 5242880 bytes but got 1048576: unexpected EOF"
+    )));
+    assert!(cut_off(&format!(
+        "Unable to find image 'nginx@sha256:0d17b565c37b' locally\nfailed to copy: {RESET}"
+    )));
+}
+
+#[test]
+fn a_layer_not_copied_for_any_other_reason_is_not_recognised() {
+    for why in [
+        "write /var/lib/containerd/ingest/data: no space left on device".to_owned(),
+        "stream error: stream ID 5; PROTOCOL_ERROR".to_owned(),
+        format!("httpReadSeeker: failed open: content at {LAYER} not found: not found"),
+        format!("httpReadSeeker: failed open: unexpected status from GET request to {LAYER}: 403 Forbidden"),
+        "httpReadSeeker: failed open: failed to authorize: failed to fetch anonymous token".to_owned(),
+        String::new(),
+    ] {
+        assert!(!cut_off(&CUT_OFF.replace(RESET, &why)), "{why}");
+    }
+    assert!(!cut_off(&CUT_OFF.replace("failed to copy: ", "")));
+}
+
+#[test]
+fn a_layer_cut_off_is_not_recognised_where_an_image_is_named_by_its_tag_or_none_is_named() {
+    assert!(!cut_off(&CUT_OFF.replace(
+        "ghcr.io/lemonfiber-plugins/byparr@sha256:55839f62954145a4c219baf526d099695c95bc3962529598d46774b582343551",
+        "ghcr.io/lemonfiber-plugins/byparr:latest"
+    )));
+    assert!(!cut_off(&format!("failed to copy: {RESET}")));
+}
+
+#[test]
+fn a_line_decides_a_run_again_where_it_names_the_rate_limit_an_image_or_a_failed_fetch() {
     assert!(decides(LIMITED));
     assert!(decides(UNRESOLVED));
     assert!(decides(UNREACHED_DAEMON));
-    for recorded in [REFERRED, FAILING] {
+    for recorded in [REFERRED, FAILING, CUT_OFF] {
         assert!(recorded
             .lines()
             .all(|line| decides(line) != line.contains("Downloading")));
     }
     assert!(!decides(UNRESOLVED_TAG));
-    assert!(!decides(
-        " Image lscr.io/linuxserver/lidarr:latest Pulling "
+    assert!(
+        decides(" Image lscr.io/linuxserver/lidarr:latest Pulling "),
+        "an image named by its tag keeps a layer cut off beside it from counting"
+    );
+    assert!(decides(
+        "short read: expected 5242880 bytes but got 1048576: unexpected EOF"
     ));
     assert!(!decides(" 7b15768d8948 Downloading 41.94MB"));
 }
@@ -181,6 +244,8 @@ async fn no_failure_but_the_rate_limit_or_an_unfetched_digest_runs_a_command_aga
         (refused(UNRESOLVED_TAG), true),
         (refused(UNREACHED_DAEMON), true),
         (refused(REFERRED_TAG), true),
+        (spoke(CUT_OFF), false),
+        (refused(&format!("failed to copy: {RESET}")), true),
     ] {
         let runner = Sequenced::answering(vec![Ok(answer), Ok(spoke(""))]);
         let heard = Heard::default();
@@ -303,7 +368,7 @@ async fn an_unresolved_digest_is_tried_again_and_each_wait_is_said_before_it_sta
 
 #[tokio::test(start_paused = true)]
 async fn a_manifest_request_failed_for_a_digest_is_tried_again_as_an_unresolved_one_is() {
-    let mut answers = vec![Ok(refused(UNREACHED)), Ok(refused(FAILING))];
+    let mut answers = vec![Ok(refused(CUT_OFF)), Ok(refused(FAILING))];
     answers.push(Ok(Output {
         status: Some(1),
         stdout: REFERRED.lines().next().unwrap_or_default().to_owned(),

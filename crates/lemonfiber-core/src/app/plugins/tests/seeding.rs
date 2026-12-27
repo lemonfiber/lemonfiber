@@ -128,6 +128,25 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
     );
 }
 
+/// Its adapter is handed the key the removal forgets, and is owed no file again for it.
+#[tokio::test]
+async fn a_plugin_whose_adapter_is_handed_a_minted_key_is_removed_with_the_key() {
+    let ctx = seeding("seeded-removed");
+    let installed = installing(&ctx, &shipped("seeded-removed")).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    assert!(minted(&ctx).is_some(), "no key was minted");
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(removal(removed).map(|one| one.removed), Some(true));
+    assert_eq!(minted(&ctx), None);
+    assert!(!stack_of(&ctx)
+        .join("config/komga-adapter/upstream.json")
+        .exists());
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
 #[tokio::test]
 async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
     let ctx = rehearsing("seeded-rehearsed");

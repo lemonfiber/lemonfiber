@@ -467,6 +467,56 @@ async fn a_start_a_registry_keeps_refusing_for_its_rate_limit_is_refused_as_its_
     );
 }
 
+/// A start whose layer was cut off is run again three times more where every image it named
+/// as it streamed is pinned by its digest, and not at all where one is named by its tag.
+#[tokio::test(start_paused = true)]
+async fn a_start_whose_layer_was_cut_off_runs_again_only_where_every_image_is_pinned() {
+    let cut_off = |second: &str| {
+        format!(
+            " Image ghcr.io/hotio/sabnzbd@sha256:c66fa161187b Pulling \n Image {second} Pulling \n\
+             failed to copy: read tcp 10.0.0.2:39678->203.0.113.7:443: read: connection reset by peer"
+        )
+    };
+    for (second, runs) in [("caddy@sha256:55839f629541", 4), ("caddy:latest", 1)] {
+        let runner = lemonfiber_fixtures::support::Keyed::answering(
+            vec![(
+                "up",
+                Ok(lemonfiber_fixtures::support::refused(&cut_off(second))),
+            )],
+            Ok(lemonfiber_fixtures::support::spoke("")),
+        );
+        let ctx = a_context()
+            .runner(runner.clone())
+            .engine(Arc::new(Reporting::holding(
+                &["sabnzbd", "gluetun", "qbittorrent"],
+                Lifecycle::Running,
+                Health::Healthy,
+            )))
+            .settings(Settings {
+                protocols: crate::config::Protocols::both(),
+                ..Settings::default()
+            })
+            .build()
+            .with_patience(std::time::Duration::ZERO);
+        let command = Command::Start {
+            forms: vec!["dl".to_owned()],
+            services: vec!["sabnzbd".to_owned()],
+        };
+
+        let came_to = dispatch(command, &ctx).await;
+
+        assert_eq!(
+            runner
+                .seen()
+                .iter()
+                .filter(|argv| argv.iter().any(|word| word == "up"))
+                .count(),
+            runs,
+            "{second}: {came_to:?}"
+        );
+    }
+}
+
 /// A pull a registry keeps refusing for its rate limit is refused as its own code, and
 /// asks nothing of what it fetched for.
 #[tokio::test(start_paused = true)]

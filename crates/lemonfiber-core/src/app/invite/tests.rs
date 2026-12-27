@@ -89,6 +89,92 @@ async fn a_request_service_speaking_the_contract_is_told_over_it() {
     );
 }
 
+/// What `told` answers for one member on a disk with no room, the request service answering
+/// `asked_after` where it is asked after them and `held` where it is to hold them back, and
+/// what it was asked.
+async fn told_on_a_full_disk(
+    tag: &str,
+    asked_after: Answer,
+    held: Answer,
+) -> (super::Told, std::sync::Arc<Fake>, crate::app::Ctx) {
+    let http = Fake::by_path(vec![
+        ("/answers", Answer::reply(204, "")),
+        ("/link_members", Answer::reply(204, "")),
+        ("/requesting", asked_after),
+        ("/hold_requests", held),
+    ]);
+    let mut ctx = beside_contracted_requests(tag, true, http.clone()).with_filesystem(
+        std::sync::Arc::new(crate::test_support::SeedFs::keyed(None).with_facts(
+            crate::ports::filesystem::StorageFacts {
+                point: std::path::PathBuf::new(),
+                kind: crate::ports::filesystem::FsKind::Linking("test".to_owned()),
+                removable: false,
+                available: 0,
+                total: 4 * 1024 * 1024 * 1024 * 1024,
+            },
+        )),
+    );
+    ctx.settings.data_root = ctx
+        .settings
+        .env_file
+        .as_ref()
+        .and_then(|env| env.parent())
+        .map(std::path::Path::to_path_buf);
+    let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
+        unreachable!("the stack without its request service does not read");
+    };
+    let said = told(&ctx, &manifest, &["1".to_owned()], None).await;
+    (said, http, ctx)
+}
+
+/// What `ctx` keeps of who is held back.
+fn kept_of(ctx: &crate::app::Ctx) -> String {
+    ctx.settings
+        .env_file
+        .as_ref()
+        .and_then(|env| std::fs::read_to_string(env.with_file_name("held-back.json")).ok())
+        .unwrap_or_default()
+}
+
+/// The request service holding an account for the member, able to ask.
+fn held_there() -> Answer {
+    Answer::reply(200, r#"{"id": "7", "approves_own": true}"#)
+}
+
+/// Somebody invited while the disk has no room is held back like everybody else, and what
+/// was taken is written down to be given back.
+#[tokio::test]
+async fn somebody_linked_while_the_disk_has_no_room_is_held_back() {
+    let (said, http, ctx) = told_on_a_full_disk(
+        "invite-full",
+        held_there(),
+        Answer::reply(200, r#"{"taken": 32}"#),
+    )
+    .await;
+
+    assert_eq!(said.linked, Linked::Made);
+    assert!(http.asked_for("/hold_requests"));
+    let kept = kept_of(&ctx);
+    assert!(kept.contains(r#""7":32"#), "{kept}");
+}
+
+/// A request service that would not hold them back, or would not say which account is
+/// theirs, leaves the invitation standing.
+#[tokio::test]
+async fn somebody_who_could_not_be_held_back_is_linked_all_the_same() {
+    let refused = || Answer::reply(500, "");
+    for (tag, asked_after, asked_to_hold) in [
+        ("invite-full-unheld", held_there(), true),
+        ("invite-full-unread", refused(), false),
+    ] {
+        let (said, http, ctx) = told_on_a_full_disk(tag, asked_after, refused()).await;
+
+        assert_eq!(said.linked, Linked::Made, "{tag}");
+        assert_eq!(http.asked_for("/hold_requests"), asked_to_hold, "{tag}");
+        assert!(!kept_of(&ctx).contains("32"), "{tag}");
+    }
+}
+
 /// A request service speaking the contract that cannot be asked over it is told
 /// nothing, and never as the bundled request service.
 #[tokio::test]

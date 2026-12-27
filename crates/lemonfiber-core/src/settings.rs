@@ -83,6 +83,16 @@ pub(crate) fn published_from(name: &str) -> Option<&'static str> {
         .map(|(_, held)| *held)
 }
 
+/// What a setting the core publishes from another holds where nothing is recorded, which is
+/// what a service reading it is given in place of the default its manifest declares.
+pub(crate) fn published_unset(name: &str) -> Option<&'static str> {
+    match name {
+        lemonfiber_manifest::container::TIMEZONE => Some(crate::config::DEFAULT_ZONE),
+        lemonfiber_manifest::container::LOCALE => Some(crate::locale::DEFAULT),
+        _ => None,
+    }
+}
+
 pub(crate) fn in_namespace(name: &str, namespace: &str) -> bool {
     name.split_once(lemonfiber_manifest::container::NAMESPACED)
         .is_some_and(|(space, _)| space == namespace)

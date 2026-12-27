@@ -21,11 +21,17 @@ fn written(domain: Option<&str>) -> Project {
 }
 
 #[test]
-fn with_no_domain_recorded_the_proxy_publishes_only_the_port_of_the_service_it_alone_fronts() {
+fn with_no_domain_recorded_the_proxy_publishes_only_the_ports_of_the_services_it_alone_fronts() {
     let project = written(None);
 
-    assert_eq!(ports(&entry(&project, "caddy")), ["0.0.0.0:5055:5055"]);
+    assert_eq!(
+        ports(&entry(&project, "caddy")),
+        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030"]
+    );
     assert!(ports(&entry(&project, "seerr")).is_empty());
+    let trackarr = entry(&project, "trackarr");
+    assert!(trackarr.get("image").is_some(), "{trackarr:?}");
+    assert!(ports(&trackarr).is_empty());
 }
 
 #[test]
@@ -35,10 +41,16 @@ fn with_a_domain_recorded_the_proxy_publishes_its_own_ports_beside_the_fronted_s
 
         assert_eq!(
             ports(&entry(&project, "caddy")),
-            ["0.0.0.0:80:8080", "0.0.0.0:443:8443", "0.0.0.0:5055:5055"],
+            [
+                "0.0.0.0:80:8080",
+                "0.0.0.0:443:8443",
+                "0.0.0.0:5055:5055",
+                "0.0.0.0:3030:3030"
+            ],
             "{domain}"
         );
         assert!(ports(&entry(&project, "seerr")).is_empty(), "{domain}");
+        assert!(ports(&entry(&project, "trackarr")).is_empty(), "{domain}");
     }
 }
 
@@ -46,5 +58,8 @@ fn with_a_domain_recorded_the_proxy_publishes_its_own_ports_beside_the_fronted_s
 fn a_domain_kept_for_examples_is_no_domain_recorded() {
     let project = written(Some("home.test"));
 
-    assert_eq!(ports(&entry(&project, "caddy")), ["0.0.0.0:5055:5055"]);
+    assert_eq!(
+        ports(&entry(&project, "caddy")),
+        ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030"]
+    );
 }

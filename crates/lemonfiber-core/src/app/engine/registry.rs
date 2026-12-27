@@ -10,8 +10,11 @@
 //! would do: a digest names one image for good, so a registry that cannot be reached for
 //! it now may well answer a moment later. An image named by its tag is fetched through
 //! manifests named by their digests too, so only the repository the run names by a digest
-//! decides it. Every other failure is handed back the first time: running again a command
-//! that failed for another reason only delays the report.
+//! decides it. A layer whose download was cut off names no image, so it counts only where
+//! every image the run names is pinned by its digest: `failed to copy:` and what cut it off,
+//! or `short read:`. The engine says `failed to copy:` of a full disk too, so what cuts a
+//! download off is listed. Every other failure is handed back the first time: running again
+//! a command that failed for another reason only delays the report.
 //!
 //! **A bounded number of times, said as it waits.** For the rate limit, three more runs at
 //! most, after [`WAITS`] or the longer wait the registry named, never longer than
@@ -52,6 +55,33 @@ const ANSWERED: &str = "unexpected status from ";
 
 /// What each status a server answers its own failure with starts with.
 const SERVER_ERROR: char = '5';
+
+/// What the container engine writes before why it stopped copying a layer it was fetching,
+/// or writing one to its disk.
+const COPYING: &str = "failed to copy: ";
+
+/// What the container engine writes where a registry ended a layer before its last byte.
+const SHORT_READ: &str = "short read: ";
+
+/// What the container engine writes, where it was copying a layer, before why it could not
+/// ask the registry for the rest of it.
+const REOPENED: &str = "httpReadSeeker: failed open: ";
+
+/// What each way a connection to a registry ends in the middle of a layer starts with.
+const SEVERED: [&str; 4] = [
+    "read tcp ",
+    "unexpected EOF",
+    "http2: server sent ",
+    "http2: client connection lost",
+];
+
+/// What an HTTP/2 stream that ended in an error starts with, and what ends the words of one
+/// the other side ended.
+const STREAM: (&str, &str) = ("stream error: ", "received from peer");
+
+/// What the container engine writes before a reference it names: as Compose fetches an
+/// image, and as a run looks for one.
+const NAMING: [&str; 2] = ["Image ", "Unable to find image '"];
 
 /// What the address of a registry carries before its host.
 const SCHEME: &str = "://";
@@ -167,7 +197,7 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
                 ))
                 .await;
             wait
-        } else if !output.succeeded() && pinned(&[&*output.stderr, &*output.stdout].join("\n")) {
+        } else if unfetched_by(&output) {
             let Some(wait) = unfetched.next() else {
                 return Ok(output);
             };
@@ -189,11 +219,62 @@ pub(crate) async fn ran(narrator: &dyn Narrator, running: &Running<'_>) -> Resul
 }
 
 /// Whether `line` is one [`ran`] reads to decide whether to run a command again: one naming
-/// the rate limit, a reference carrying its digest, or a request to a registry that failed.
+/// the rate limit, an image, a reference carrying its digest, a request to a registry that
+/// failed, or a layer that was not copied.
 pub(crate) fn decides(line: &str) -> bool {
-    [RATE_LIMITED, DIGEST, REQUESTED, ANSWERED]
+    image(line).is_some()
+        || [
+            RATE_LIMITED,
+            DIGEST,
+            REQUESTED,
+            ANSWERED,
+            COPYING,
+            SHORT_READ,
+        ]
         .iter()
         .any(|said| line.contains(said))
+}
+
+/// Whether `output` failed and the engine says it could not fetch an image pinned by its
+/// digest, or that a layer was cut off while every image it names is pinned so.
+fn unfetched_by(output: &Output) -> bool {
+    let printed = [&*output.stderr, &*output.stdout].join("\n");
+    !output.succeeded() && (pinned(&printed) || cut_off(&printed))
+}
+
+/// Whether `printed` says a layer's download was cut off, and names images that are each
+/// pinned by their digest: the engine names no image where it says so.
+fn cut_off(printed: &str) -> bool {
+    let mut images = printed.lines().filter_map(image).peekable();
+    images.peek().is_some()
+        && images.all(|reference| reference.contains(DIGEST))
+        && (printed.contains(SHORT_READ) || printed.split(COPYING).skip(1).any(severed))
+}
+
+/// Whether `after`, what the engine wrote of why it stopped copying a layer, is that the
+/// registry's connection failed, that the registry ended it, or that the rest could not be
+/// asked for: the request failed on the way, or the registry's server failed it.
+fn severed(after: &str) -> bool {
+    let why = after.lines().next().unwrap_or_default();
+    let (ended, theirs) = STREAM;
+    SEVERED.iter().any(|said| why.starts_with(said))
+        || (why.starts_with(ended) && why.contains(theirs))
+        || why.strip_prefix(REOPENED).is_some_and(|asked| {
+            asked.starts_with(REQUESTED)
+                || asked
+                    .strip_prefix(ANSWERED)
+                    .is_some_and(|answered| failing(answered).is_some())
+        })
+}
+
+/// The reference of the image `line` names, where it is one the engine names an image it
+/// fetches in.
+fn image(line: &str) -> Option<&str> {
+    NAMING
+        .iter()
+        .find_map(|naming| line.trim_start().strip_prefix(naming))?
+        .split(|c: char| c.is_whitespace() || QUOTES.contains(&c))
+        .next()
 }
 
 /// Whether `printed` says the engine could not fetch an image pinned by its digest: could

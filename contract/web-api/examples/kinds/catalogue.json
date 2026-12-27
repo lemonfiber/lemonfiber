@@ -166,6 +166,13 @@
       },
       {
         "criticality": "enhancing",
+        "describes": "Runs a private tracker of your own and serves what it holds to your indexer",
+        "id": "trackarr",
+        "name": "Trackarr",
+        "without_it": "What your household shares stays on whichever public tracker it was found on"
+      },
+      {
+        "criticality": "enhancing",
         "describes": "Extracts archived releases so they can be imported",
         "id": "unpackerr",
         "name": "Unpackerr",

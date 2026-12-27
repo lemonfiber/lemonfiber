@@ -4,6 +4,7 @@
 use super::*;
 use crate::ports::service::{AnnounceDestinations, CrossSeedClient, Handed};
 use crate::test_support::adapted::{answered, asked_at, refused};
+use lemonfiber_contract::capabilities::indexer::search;
 use lemonfiber_contract::wire::Kind;
 
 /// Where a cross-seed tool is handed its torrent client.
@@ -275,10 +276,22 @@ async fn an_indexer_below_the_minor_that_answers_feeds_hands_no_indexer_and_says
         (USE_INDEXERS, answered(&Handed::Changed)),
     ]);
 
+    let below = INDEXER.installed().map(|mut installed| {
+        for placed in &mut installed.services {
+            if placed.service == INDEXER.adapter {
+                placed.speaks = vec![lemonfiber_contract::spoken(
+                    search::CAPABILITY,
+                    search::MAJOR,
+                )];
+            }
+        }
+        installed
+    });
+
     let wirings = handed(
         &project,
         "cross-seed",
-        &beside(&project, (SEEDING, cross_seed(None)), INDEXER.installed()),
+        &beside(&project, (SEEDING, cross_seed(None)), below),
         (http.clone(), false),
     )
     .await;

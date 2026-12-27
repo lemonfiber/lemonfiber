@@ -121,7 +121,7 @@ fn the_same_request_always_produces_the_same_command() {
     assert_eq!(first, second);
     assert_eq!(
         first.as_deref().map(|command| command.contains(concat!(
-            "--profile notify --profile search --profile subs ",
+            "--profile notify --profile proxy --profile search --profile subs ",
             "--profile torrent --profile tv --profile usenet --profile watch"
         ))),
         Some(true),

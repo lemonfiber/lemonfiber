@@ -86,6 +86,7 @@ jobs:
       matrix:
         arm:
           - indexer-search
+          - indexer-source
           - media-serve-music
           - media-serve-audiobooks
           - media-serve-plex-unclaimed
