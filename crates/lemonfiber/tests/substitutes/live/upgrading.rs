@@ -24,6 +24,10 @@ use super::{http, ports_held, started_by, step, waited, USENET};
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
 
+/// The variable naming a released lemonfiber whose own start of that stack fails before this
+/// build is given it.
+const STUCK: &str = "UPGRADE_STUCK";
+
 /// The form the stack runs.
 const FORM: &str = "library";
 
@@ -355,6 +359,24 @@ fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
         .collect()
 }
 
+/// Start the stack beneath `root` with the release [`STUCK`] names, where it names one, held
+/// to failing and to leaving what runs running.
+///
+/// # Panics
+///
+/// Where that start succeeds, or a container stops over it.
+fn stuck(root: &Path) {
+    let Some(release) = std::env::var_os(STUCK) else {
+        return;
+    };
+    let before = running("the release");
+    let up = Core::of(Path::new(&release), root).approved_installs(&["up", FORM]);
+    assert!(!up.succeeded, "it is not stuck:\n{}", up.printed);
+    let after = running("the release between");
+    assert_eq!(since(&before), since(&after), "the start that failed");
+    println!("A start by the release between failed and changed no container.");
+}
+
 /// A stack the lemonfiber at `release` sets up beneath `root`, held to running whole, then
 /// started by this build under the same settings, which prints how long the door was away
 /// and what every container holds in memory at rest.
@@ -382,6 +404,8 @@ pub fn run(release: &Path, root: &Path) {
     );
     let failed = failing(&released);
     println!("The release's doctor fails {failed:?}.");
+
+    stuck(root);
 
     let core = Core::beneath(root);
     let watched = port.map(Watched::on);
@@ -419,7 +443,12 @@ pub fn run(release: &Path, root: &Path) {
         "The update of the stack took {:.0} seconds.",
         took.as_secs_f64()
     );
-    running("this build, updated");
+    let updated = running("this build, updated");
+    assert_eq!(
+        updated.keys().collect::<Vec<_>>(),
+        after.keys().collect::<Vec<_>>(),
+        "the update started or lost a service"
+    );
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
