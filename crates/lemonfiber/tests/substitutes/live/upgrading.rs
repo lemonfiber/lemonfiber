@@ -232,16 +232,21 @@ fn failing(core: &Core) -> BTreeSet<(String, String)> {
         .collect()
 }
 
+/// The document the project holds as `named`, among the files `container` was created from.
+fn document(container: &Value, named: &str) -> Result<Value, String> {
+    let files = label(container, "com.docker.compose.project.config_files").unwrap_or_default();
+    let file = files
+        .split(',')
+        .find(|file| file.ends_with(named))
+        .ok_or_else(|| format!("no {named} among {files}"))?;
+    let written = std::fs::read_to_string(file).map_err(|why| format!("{file}: {why}"))?;
+    serde_norway::from_str(&written).map_err(|why| why.to_string())
+}
+
 /// The digest the project gives each service's entry, from the labels file beside the
 /// project `container` was created from.
 fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
-    let files = label(container, "com.docker.compose.project.config_files").unwrap_or_default();
-    let labels = files
-        .split(',')
-        .find(|file| file.ends_with(LABELS))
-        .ok_or_else(|| format!("no labels file among {files}"))?;
-    let written = std::fs::read_to_string(labels).map_err(|why| format!("{labels}: {why}"))?;
-    let read: Value = serde_norway::from_str(&written).map_err(|why| why.to_string())?;
+    let read = document(container, LABELS)?;
     Ok(read
         .get("services")
         .and_then(Value::as_object)
@@ -252,6 +257,79 @@ fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
             Some((service.clone(), entry.to_owned()))
         })
         .collect())
+}
+
+/// Every network the project gives each service, as the engine names it, from the project
+/// `container` was created from: none for one that runs inside another's network or on none.
+fn joined(container: &Value) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    let read = document(container, FILE)?;
+    let named = |network: &str| {
+        read.pointer(&format!("/networks/{network}/name"))
+            .and_then(Value::as_str)
+            .unwrap_or(network)
+            .to_owned()
+    };
+    Ok(read
+        .get("services")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(service, one)| {
+            let networks = match one.get("networks") {
+                Some(Value::Array(listed)) => {
+                    listed.iter().filter_map(Value::as_str).map(named).collect()
+                }
+                Some(Value::Object(keyed)) => keyed.keys().map(|one| named(one)).collect(),
+                _ => BTreeSet::new(),
+            };
+            (service.clone(), networks)
+        })
+        .collect())
+}
+
+/// Hold every container of `held`, but one of a service `left_out` of the project this build
+/// writes, to standing on exactly the networks the project gives its service.
+///
+/// # Panics
+///
+/// Where one misses a network or stands on one more, naming each service with both.
+fn on_its_networks(held: &BTreeMap<String, Value>, left_out: Option<&str>) {
+    let written = held
+        .get(&format!("{DOOR}{FENCE}"))
+        .ok_or_else(|| format!("no fence of {DOOR}"))
+        .and_then(joined);
+    assert!(
+        written
+            .as_ref()
+            .is_ok_and(|written| written.values().any(|networks| !networks.is_empty())),
+        "no networks read from the project: {written:?}"
+    );
+    let written = written.unwrap_or_default();
+    let astray: Vec<String> = held
+        .iter()
+        .filter(|(service, _)| left_out != Some(service.as_str()))
+        .filter_map(|(service, container)| {
+            let stands: BTreeSet<String> = container
+                .pointer("/NetworkSettings/Networks")
+                .and_then(Value::as_object)
+                .into_iter()
+                .flat_map(|networks| networks.keys().cloned())
+                .filter(|network| network != "none")
+                .collect();
+            let wanted = written.get(service);
+            (wanted != Some(&stands))
+                .then(|| format!("{service} stands on {stands:?} and is written on {wanted:?}"))
+        })
+        .collect();
+    assert!(
+        astray.is_empty(),
+        "not on the networks the project gives them:\n{}",
+        astray.join("\n")
+    );
+    println!(
+        "Each of {} containers is on its networks alone.",
+        held.len()
+    );
 }
 
 /// The service `up` says it left out of the project it wrote, whose container from before
@@ -539,6 +617,7 @@ pub fn run(release: &Path, root: &Path) {
         "the start left the container of {left_out:?}"
     );
     behind_fences(&door, &after, left_out);
+    on_its_networks(&after, left_out);
     let named = behind(&up, "/data/moves");
     println!("Behind after the start: {named:?}.");
     let guards: Vec<&Value> = listed(&up, "/data/guards")
@@ -560,6 +639,7 @@ pub fn run(release: &Path, root: &Path) {
     );
     let updated = running("this build, updated", left_out);
     kept_whole(&after, &updated);
+    on_its_networks(&updated, left_out);
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
