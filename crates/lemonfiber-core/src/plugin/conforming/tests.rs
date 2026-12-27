@@ -428,3 +428,21 @@ async fn a_recording_of_an_added_operation_is_judged_as_any_other() {
         .iter()
         .any(|one| one.case == "watch-answers" && matches!(one.verdict, Verdict::Failed { .. })));
 }
+
+#[tokio::test]
+async fn a_plugin_whose_starting_files_an_install_refuses_does_not_conform() {
+    let at = source("shipping", MANIFEST, &conforming());
+    let _ = std::fs::create_dir_all(at.join("config/subber"));
+    let _ = std::fs::write(at.join("config/subber/app.conf"), "key={{secret:nobody}}\n");
+
+    let read = judged(&at).await;
+
+    assert!(!read.conforms && read.not_passed().next().is_none());
+    assert_eq!(
+        read.refusals
+            .iter()
+            .map(|one| one.location.as_str())
+            .collect::<Vec<_>>(),
+        vec!["config/subber/app.conf"]
+    );
+}

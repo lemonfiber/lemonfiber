@@ -22,7 +22,7 @@ use super::placing::{configuration, Lands, Write};
 use super::program::{shipped as held, Starting};
 use super::stating::placeholding;
 
-pub(crate) mod recorded;
+mod recorded;
 
 /// How many random bytes a minted secret is made of, each written as two of its
 /// [`MINTED_HEX`] hexadecimal digits.
@@ -104,10 +104,28 @@ pub(crate) fn shipped_by(
     )
 }
 
+/// Everything refused of the starting files the source at `root` ships for the services of
+/// `manifest`: the files themselves, whatever else lies in their tree, and each file a
+/// recording lays in place of one. An install, an update and every command the plugin's
+/// author runs refuse this alike.
+#[must_use]
+pub(crate) fn unshippable(manifest: &Manifest, root: &Path) -> Vec<Violation> {
+    let services = || manifest.services.iter().map(|service| service.id.as_str());
+    let mut found = match shipped(services(), root) {
+        Ok(files) => refused(manifest, &files),
+        Err(message) => vec![Violation {
+            location: crate::project::entry::CONFIGURATION_TREE.to_owned(),
+            message,
+        }],
+    };
+    found.extend(strays(services(), root));
+    found.extend(recorded::refused(manifest, root));
+    found
+}
+
 /// Every entry of the configuration tree of the source at `source` that is not the
 /// directory of one of `services`, refused naming its path.
-#[must_use]
-pub fn strays<'a>(services: impl IntoIterator<Item = &'a str>, source: &Path) -> Vec<Violation> {
+fn strays<'a>(services: impl IntoIterator<Item = &'a str>, source: &Path) -> Vec<Violation> {
     let tree = crate::project::entry::CONFIGURATION_TREE;
     let declared: BTreeSet<&str> = services.into_iter().collect();
     let mut found: Vec<String> = std::fs::read_dir(source.join(tree))
@@ -135,8 +153,7 @@ pub fn strays<'a>(services: impl IntoIterator<Item = &'a str>, source: &Path) ->
 
 /// What is wrong with any of the starting files `shipped` against `manifest`, each file on
 /// its own and each service's files together.
-#[must_use]
-pub fn refused(manifest: &Manifest, shipped: &[Shipped]) -> Vec<Violation> {
+fn refused(manifest: &Manifest, shipped: &[Shipped]) -> Vec<Violation> {
     shipped
         .iter()
         .flat_map(|file| {

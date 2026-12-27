@@ -307,7 +307,7 @@ pub fn claimed(path: &Path, confined: &dyn Confined) -> Result<Claimed, Unreadab
     let published = capabilities()?;
 
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
-    refusals.extend(super::seeding::recorded::refused(&manifest, &root));
+    refusals.extend(super::seeding::unshippable(&manifest, &root));
     refusals.extend(super::standing_in::refused(&manifest, &root, confined));
     let mut capabilities = Vec::new();
     for service in &manifest.services {
