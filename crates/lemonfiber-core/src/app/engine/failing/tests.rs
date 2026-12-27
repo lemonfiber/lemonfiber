@@ -14,11 +14,9 @@ fn output(status: i32, stdout: &str, stderr: &str) -> Output {
 #[test]
 fn a_command_that_failed_is_said_by_the_last_lines_it_wrote() {
     let ctx = a_context().build();
-    let many: String = (0..LAST + 5)
-        .map(|line| format!("line {line}\n\n"))
-        .collect();
+    let many: Vec<String> = (0..LAST + 5).map(|line| format!("line {line}")).collect();
 
-    let last = said(&ctx, &output(1, "", &many)).unwrap_or_default();
+    let last = said(&ctx, &output(1, "", &many.join("\n\n"))).unwrap_or_default();
 
     assert_eq!(last.lines().count(), LAST);
     assert_eq!(last.lines().next(), Some("line 5"));
