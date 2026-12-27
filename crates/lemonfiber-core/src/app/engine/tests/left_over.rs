@@ -21,9 +21,17 @@ const HELD: [(&str, &str); 3] = [
     ("lemonfiber", "empty"),
 ];
 
-/// Every container of the project: two it declares, one the overlay's network is of, the
-/// pass service's and one of a service nothing declares.
-const RUNNING: [&str; 4] = ["prowlarr", "caddy", "pass", "readarr"];
+/// Every container of the project: those the indexer's form declares, the pass service's and
+/// one of a service nothing declares.
+const RUNNING: [&str; 7] = [
+    "prowlarr",
+    "flaresolverr",
+    "nzbhydra2",
+    "trackarr",
+    "caddy",
+    "pass",
+    "readarr",
+];
 
 /// The id of the image the pass service runs.
 const PASS_IMAGE: &str = "image-pass";

@@ -135,6 +135,26 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
     ))
 }
 
+/// Run `stopping`, which stops each service of `leaving_behind`, and keep in `report` what it
+/// came to: whether it went through.
+async fn stopped(
+    ctx: &Ctx,
+    stopping: &[String],
+    leaving_behind: &[String],
+    report: &mut LifecycleReport,
+) -> Result<bool, Box<Problem>> {
+    let output = ctx
+        .seams
+        .runner
+        .run(stopping)
+        .await
+        .map_err(|err| Box::new(err.problem()))?;
+    report.status = output.status;
+    report.compose_said = super::failing::said(ctx, &output);
+    halted::after(ctx, &Action::Stop(leaving_behind.to_vec()), leaving_behind).await;
+    Ok(output.succeeded())
+}
+
 /// The switch itself, with the stack already claimed for it, none of the services it just
 /// `installed` judged again by its start.
 async fn moving(
@@ -226,16 +246,7 @@ async fn moving(
     super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {
-        let output = ctx
-            .seams
-            .runner
-            .run(&stopping)
-            .await
-            .map_err(|err| Box::new(err.problem()))?;
-        report.status = output.status;
-        report.compose_said = super::failing::said(ctx, &output);
-        halted::after(ctx, &Action::Stop(leaving_behind.clone()), &leaving_behind).await;
-        if !output.succeeded() {
+        if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {
             return Ok(report);
         }
     }

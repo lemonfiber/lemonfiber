@@ -106,12 +106,14 @@ pub(crate) async fn republished(ctx: &Ctx) {
     if !crate::app::project::outdated(ctx, &proxy).await {
         return;
     }
-    let brought = crate::settings::restarting::brought_up(ctx, &[proxy.clone()], &[]);
+    let named = [proxy];
+    let brought = crate::settings::restarting::brought_up(ctx, &named, &[]);
     if let Err(why) = Box::pin(brought).await {
         ctx.narrator
             .say(&format!(
-                "the ports {proxy} publishes could not be brought up to date: {}. \
-                 `lemonfiber up` tries it again",
+                "the ports {} publishes could not be brought up to date: {}. The next start \
+                 tries it again",
+                named.concat(),
                 why.said()
             ))
             .await;

@@ -201,7 +201,7 @@ impl Sweep {
                 "Live TV does not play in a web browser for now. lemonfiber's pass service \
                  checks who may watch it, and this start could not run it: {why}. The one that \
                  still ran from before is taken away. Live TV in a browser comes back with the \
-                 next `lemonfiber up` that can run it."
+                 next start that can run it."
             )
         })
     }
