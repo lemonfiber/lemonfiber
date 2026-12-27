@@ -1,0 +1,350 @@
+//! A stack the last release set up and runs, carried on by this build: every container the
+//! release created is created again as this build writes it, what a service now behind a
+//! fence published is published by its fence, and a second start changes nothing.
+//!
+//! The release's own stack is held to running and answering first, so what is wrong with it
+//! is not read as the upgrade's.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use lemonfiber_core::ports::docker::ENTRY_LABEL;
+use serde_json::Value;
+
+use super::core::Core;
+use super::guarding::docker;
+use super::{http, ports_held, started_by, step, waited, USENET};
+
+/// The variable naming the released lemonfiber the stack is set up by.
+pub const RELEASE: &str = "UPGRADE_RELEASE";
+
+/// The form the stack runs.
+const FORM: &str = "library";
+
+/// The service that publishes a port and keeps an address of its own, behind a fence.
+const DOOR: &str = "door";
+
+/// What the id of the fence of a service ends with after the service's.
+const FENCE: &str = "-fence";
+
+/// How long every container may take to run and be healthy.
+const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
+
+/// How often the door is asked while the stack moves.
+const ASKED_EVERY: Duration = Duration::from_millis(250);
+
+/// How long the door may take to answer once asked.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
+
+/// Every container of the stack, by its service, as the engine inspects it.
+fn containers() -> Result<BTreeMap<String, Value>, String> {
+    let listed = docker(&[
+        "ps",
+        "--all",
+        "--quiet",
+        "--filter",
+        "label=com.docker.compose.project=lemonfiber",
+        "--filter",
+        "label=com.docker.compose.oneoff=False",
+    ])?;
+    let mut inspecting = vec!["inspect"];
+    inspecting.extend(listed.split_whitespace());
+    let inspected: Vec<Value> =
+        serde_json::from_str(&docker(&inspecting)?).map_err(|why| why.to_string())?;
+    Ok(inspected
+        .into_iter()
+        .filter_map(|one| Some((label(&one, "com.docker.compose.service")?, one)))
+        .collect())
+}
+
+/// What `container` is labelled with under `name`.
+fn label(container: &Value, name: &str) -> Option<String> {
+    container
+        .pointer("/Config/Labels")?
+        .get(name)?
+        .as_str()
+        .map(str::to_owned)
+}
+
+/// The text `held` holds at `pointer`, or nothing written.
+fn at<'a>(held: &'a Value, pointer: &str) -> &'a str {
+    held.pointer(pointer)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+/// Whether `container` runs, and is healthy where it says.
+fn settled(container: &Value) -> bool {
+    at(container, "/State/Status") == "running"
+        && ["", "healthy"].contains(&at(container, "/State/Health/Status"))
+}
+
+/// Every container of the stack `whose` set up, once each runs and is healthy.
+///
+/// # Panics
+///
+/// Where one does not within [`SETTLES_WITHIN`], naming each.
+fn running(whose: &str) -> BTreeMap<String, Value> {
+    let mut held = Err("the engine was not asked".to_owned());
+    let whole = waited(SETTLES_WITHIN, || {
+        held = containers();
+        held.as_ref()
+            .is_ok_and(|held| !held.is_empty() && held.values().all(settled))
+    });
+    let unsettled: Vec<(&String, Option<&Value>)> = held
+        .iter()
+        .flatten()
+        .filter(|(_, container)| !settled(container))
+        .map(|(service, container)| (service, container.pointer("/State")))
+        .collect();
+    assert!(
+        whole,
+        "the stack of {whose} does not run whole: {unsettled:?} {:?}",
+        held.as_ref().err()
+    );
+    held.unwrap_or_default()
+}
+
+/// Every port `container` publishes with where on this machine, or null where it
+/// publishes none.
+fn published(container: &Value) -> Value {
+    container
+        .pointer("/HostConfig/PortBindings")
+        .filter(|ports| ports.as_object().is_some_and(|ports| !ports.is_empty()))
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Each address `container` was given to keep, by the network it keeps it on.
+fn addressed(container: &Value) -> BTreeMap<String, String> {
+    container
+        .pointer("/NetworkSettings/Networks")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(network, held)| {
+            (
+                network.clone(),
+                at(held, "/IPAMConfig/IPv4Address").to_owned(),
+            )
+        })
+        .filter(|(_, address)| !address.is_empty())
+        .collect()
+}
+
+/// The first port on this machine `ports` publish on.
+fn port_of(ports: &Value) -> Option<u16> {
+    ports
+        .as_object()?
+        .values()
+        .find_map(|bound| bound.get(0)?.get("HostPort")?.as_str()?.parse().ok())
+}
+
+/// Whether what listens on `port` of this machine answers over HTTP, whatever it answers.
+fn answers(port: u16) -> bool {
+    http::call_within("GET", port, "/", "", None, ANSWERS_WITHIN).is_ok()
+}
+
+/// A service asked over and over, and how long at most it went without answering.
+struct Watched {
+    /// Set once nobody asks any more.
+    done: Arc<AtomicBool>,
+    /// The asking.
+    asking: JoinHandle<Duration>,
+}
+
+impl Watched {
+    /// The service on `port`, asked from now on.
+    fn on(port: u16) -> Self {
+        let done = Arc::new(AtomicBool::new(false));
+        let over = Arc::clone(&done);
+        let asking = std::thread::spawn(move || {
+            let mut answered = Instant::now();
+            let mut away = Duration::ZERO;
+            while !over.load(Ordering::Relaxed) {
+                if answers(port) {
+                    away = away.max(answered.elapsed());
+                    answered = Instant::now();
+                }
+                std::thread::sleep(ASKED_EVERY);
+            }
+            away.max(answered.elapsed())
+        });
+        Self { done, asking }
+    }
+
+    /// The longest it went without answering.
+    fn away(self) -> Duration {
+        self.done.store(true, Ordering::Relaxed);
+        self.asking.join().unwrap_or_default()
+    }
+}
+
+/// Every check the doctor of `core` fails, with the service it is about.
+///
+/// # Panics
+///
+/// Where it reports no finding at all.
+fn failing(core: &Core) -> BTreeSet<(String, String)> {
+    let read = core.run(&["doctor"], "");
+    let findings = read
+        .said
+        .pointer("/data/findings")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    assert!(!findings.is_empty(), "no finding:\n{}", read.printed);
+    findings
+        .iter()
+        .filter(|one| at(one, "/verdict/outcome") == "fail")
+        .map(|one| (at(one, "/check").to_owned(), at(one, "/service").to_owned()))
+        .collect()
+}
+
+/// The digest the project gives each service's entry, from the labels file beside the
+/// project `container` was created from.
+fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
+    let files = label(container, "com.docker.compose.project.config_files").unwrap_or_default();
+    let labels = files
+        .split(',')
+        .find(|file| file.ends_with(lemonfiber_core::project::LABELS))
+        .ok_or_else(|| format!("no labels file among {files}"))?;
+    let written = std::fs::read_to_string(labels).map_err(|why| format!("{labels}: {why}"))?;
+    let read: Value = serde_norway::from_str(&written).map_err(|why| why.to_string())?;
+    Ok(read
+        .get("services")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(service, one)| {
+            let entry = one.get("labels")?.get(ENTRY_LABEL)?.as_str()?;
+            Some((service.clone(), entry.to_owned()))
+        })
+        .collect())
+}
+
+/// Hold every container of `after` to being created as this build writes its service, what
+/// the door published `before` to being published by its fence at every address the door
+/// kept, and each service behind a fence to running inside it and publishing nothing.
+fn behind_fences(before: &Value, after: &BTreeMap<String, Value>) {
+    let services: Vec<&String> = after.keys().collect();
+    let fence = after.get(&format!("{DOOR}{FENCE}"));
+    assert!(fence.is_some(), "no fence of {DOOR} among {services:?}");
+    let Some(fence) = fence else {
+        return;
+    };
+    assert_eq!(published(fence), published(before), "the door's ports");
+    let kept = addressed(fence);
+    for (network, address) in addressed(before) {
+        assert_eq!(kept.get(&network), Some(&address), "{network}");
+    }
+    let entries = entries(fence);
+    assert!(entries.is_ok(), "{entries:?}");
+    let entries = entries.unwrap_or_default();
+    let stale: Vec<&String> = after
+        .iter()
+        .filter(|(service, container)| {
+            label(container, ENTRY_LABEL).as_ref() != entries.get(*service)
+        })
+        .map(|(service, _)| service)
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "not created as this build writes them: {stale:?}"
+    );
+    for (service, container) in after {
+        let Some(fence) = after.get(&format!("{service}{FENCE}")) else {
+            continue;
+        };
+        assert_eq!(
+            at(container, "/HostConfig/NetworkMode"),
+            format!("container:{}", at(fence, "/Id")),
+            "{service}"
+        );
+        assert_eq!(published(container), Value::Null, "{service}");
+    }
+}
+
+/// Which container runs each service, and since when.
+fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
+    held.iter()
+        .map(|(service, container)| {
+            (
+                service.as_str(),
+                (at(container, "/Id"), at(container, "/State/StartedAt")),
+            )
+        })
+        .collect()
+}
+
+/// A stack the lemonfiber at `release` sets up beneath `root`, held to running whole, then
+/// started by this build, which prints how long the door was away and what every container
+/// holds in memory at rest.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub fn run(release: &Path, root: &Path) {
+    let released = Core::of(release, root);
+    let Some(released) = started_by(released, root, (&[FORM], &[]), USENET.protocol, &[]) else {
+        return;
+    };
+    let before = running("the release");
+    let door = before.get(DOOR).cloned().unwrap_or_default();
+    let port = port_of(&published(&door));
+    assert!(
+        !before.contains_key(&format!("{DOOR}{FENCE}")) && port.is_some_and(answers),
+        "the release's {DOOR} does not answer at a port of its own: {port:?}"
+    );
+    println!(
+        "The release's {DOOR} publishes {} and keeps {:?}.",
+        published(&door),
+        addressed(&door)
+    );
+    let failed = failing(&released);
+    println!("The release's doctor fails {failed:?}.");
+
+    let core = Core::beneath(root);
+    let watched = port.map(Watched::on);
+    let up = core.approved_installs(&["up", FORM]);
+    let away = watched.map(Watched::away).unwrap_or_default();
+    assert!(
+        up.succeeded,
+        "up failed:\n{}\nwhat holds the host's ports:\n{}",
+        up.printed,
+        ports_held()
+    );
+    println!(
+        "The {DOOR} went {:.1} seconds at most without answering.",
+        away.as_secs_f64()
+    );
+
+    let after = running("this build");
+    assert!(port.is_some_and(answers), "the {DOOR} behind its fence");
+    behind_fences(&door, &after);
+    step(&core.run(&["seed"], ""), "seed");
+    let fails = failing(&core);
+    let broken: Vec<_> = fails.difference(&failed).collect();
+    assert!(broken.is_empty(), "the upgrade broke {broken:?}");
+
+    let first = running("this build");
+    step(&core.approved_installs(&["up", FORM]), "a second up");
+    let second = running("this build");
+    assert_eq!(
+        since(&first),
+        since(&second),
+        "a second up created or started a container again"
+    );
+    let resting = docker(&[
+        "stats",
+        "--no-stream",
+        "--format",
+        "{{.Name}}\t{{.MemUsage}}",
+    ]);
+    assert!(resting.is_ok(), "{resting:?}");
+    println!("Memory at rest:\n{}", resting.unwrap_or_default());
+}

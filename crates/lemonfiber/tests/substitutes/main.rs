@@ -507,6 +507,14 @@ fn a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
     live::run(&scratch(&arm), asked, &live::USENET, &[substitution]);
 }
 
+#[test]
+fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
+    let Some(release) = std::env::var_os(live::upgrading::RELEASE) else {
+        return;
+    };
+    live::upgrading::run(Path::new(&release), &scratch("upgrade"));
+}
+
 /// The directory `arm` runs its stack beneath, emptied of any earlier run's.
 fn scratch(arm: &str) -> PathBuf {
     let root = std::env::temp_dir().join(format!("lemonfiber-arm-{arm}"));

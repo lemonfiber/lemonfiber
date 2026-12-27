@@ -26,6 +26,7 @@ pub mod serving;
 mod site;
 pub mod solving;
 mod substitute;
+pub mod upgrading;
 
 pub use self::substitute::Substitution;
 
@@ -567,7 +568,27 @@ fn started_with(
     protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
-    let core = Core::beneath(root);
+    started_by(
+        Core::beneath(root),
+        root,
+        (forms, settings),
+        protocol,
+        substitutions,
+    )
+}
+
+/// As [`started_with`], by the lemonfiber `core` runs.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+fn started_by(
+    core: Core,
+    root: &std::path::Path,
+    (forms, settings): (&[&str], &[(&str, &str)]),
+    protocol: &str,
+    substitutions: &[Substitution],
+) -> Option<Core> {
     let media = data_location(root);
     let media = media.to_string_lossy();
     let setup = [
