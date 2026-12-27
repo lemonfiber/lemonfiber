@@ -63,6 +63,16 @@ fn ran(machine: &Machine, word: &str) -> bool {
         .any(|argv| argv.iter().any(|one| one == word))
 }
 
+/// Whether `machine` was asked to fetch an image before the stack was stopped, as an update
+/// with a service to move asks it.
+fn fetched_before_the_stop(machine: &Machine) -> bool {
+    machine
+        .asked()
+        .iter()
+        .take_while(|argv| argv.iter().all(|word| word != "stop"))
+        .any(|argv| argv.iter().any(|word| word == "pull"))
+}
+
 #[tokio::test]
 async fn a_plugin_is_brought_along_only_once_the_stack_is_backed_up() {
     let machine = Machine::coming(Coming::Answering);
@@ -73,6 +83,7 @@ async fn a_plugin_is_brought_along_only_once_the_stack_is_backed_up() {
 
     assert_eq!(archive.writes().len(), 1, "{report:?}");
     assert!(ran(&machine, "stop"));
+    assert!(!fetched_before_the_stop(&machine), "{:?}", machine.asked());
     let Ok(report) = report else {
         unreachable!("the update answers: {report:?}")
     };
