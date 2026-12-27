@@ -70,10 +70,14 @@ pub(crate) async fn remove(
     .kept_for(&going.plugin);
 
     // What leaves with the plugin, asked for by the same two answers on every call
-    // below: the name the reversal goes by, and which journalled changes are its own.
+    // below: the name the reversal goes by, and which journalled changes are its own. A
+    // new value written into a file that goes with the plugin is not put back first.
     let at = crate::plugin::owner(&going.plugin);
+    let going_too = made_by(ctx, &going.plugin)?;
     let whose = |change: &crate::journal::Change| {
-        crate::plugin::owns(&going.plugin, change) && !super::super::project::holds(ctx, change)
+        crate::plugin::owns(&going.plugin, change)
+            && !super::super::project::holds(ctx, change)
+            && !rewrote(change, &going_too)
     };
 
     // What stops, named before anything does. A reading carries it in its report,
@@ -125,14 +129,7 @@ pub(crate) async fn remove(
         .await;
 
     // Off the machine before the files that describe it go back.
-    let directory = super::super::project::directory(ctx).unwrap_or_default();
-    let stayed = !super::proving::removed(ctx, &going, &directory).await;
-    super::super::project::picturing::cleared(ctx, &going);
-    let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(&going))
-        .into_iter()
-        .map(|one| one.service)
-        .collect();
-    super::super::hosting::runs_withdrawn(ctx, &scheduled).await;
+    let stayed = !taken_off(ctx, &going).await;
 
     // Carried out through the one call the rehearsal asked, so what goes back is the
     // same machinery reporting rather than a second description of it.
@@ -175,13 +172,7 @@ pub(crate) async fn remove(
     )?;
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
-    // The credentials lemonfiber minted for its services, which go with the plugin: a
-    // later plugin is somebody else, and the next service to take one of these ids would
-    // otherwise be handed this one's password.
-    forget_credentials(ctx, &going.plugin, &kept);
-    crate::settings::forgotten(ctx, &going);
-    super::kept::forgotten(ctx, &going.plugin);
-
+    forget_kept(ctx, &going, &kept, &mut went_back.left);
     crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
@@ -196,6 +187,70 @@ pub(crate) async fn remove(
         },
         offer,
     ))
+}
+
+/// Take `going`'s containers, its pictures and the runs of its scheduled services off the
+/// machine: whether none of its containers is left.
+async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
+    let directory = super::super::project::directory(ctx).unwrap_or_default();
+    let removed = super::proving::removed(ctx, going, &directory).await;
+    super::super::project::picturing::cleared(ctx, going);
+    let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(going))
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    super::super::hosting::runs_withdrawn(ctx, &scheduled).await;
+    removed
+}
+
+/// Forget everything kept for `going`: the credentials `kept` for its services, which the
+/// next service to take one of their ids would otherwise be handed, its settings and
+/// secrets, taken out of `left` too, and its files as shipped.
+fn forget_kept(
+    ctx: &Ctx,
+    going: &Installed,
+    kept: &[String],
+    left: &mut Vec<crate::app::putting_back::Left>,
+) {
+    forget_credentials(ctx, &going.plugin, kept);
+    crate::settings::forgotten(ctx, going);
+    forget_left(ctx, &going.plugin, left);
+    super::kept::forgotten(ctx, &going.plugin);
+}
+
+/// Every path the journal says `plugin` made, each of which its removal takes away.
+///
+/// # Errors
+///
+/// Where the journal is there and cannot be read.
+fn made_by(ctx: &Ctx, plugin: &str) -> Result<BTreeSet<String>, Box<Problem>> {
+    let journal = super::super::targets::layout(ctx)
+        .map(|paths| super::super::recover::journal_at(&paths.journal()))
+        .transpose()
+        .map_err(|failure| Box::new(failure.problem()))?;
+    Ok(journal
+        .iter()
+        .flat_map(crate::journal::Journal::changes)
+        .filter(|change| crate::plugin::owns(plugin, change))
+        .filter_map(|change| match &change.kind {
+            crate::journal::Kind::Made { path } => Some(path.clone()),
+            _ => None,
+        })
+        .collect())
+}
+
+/// Whether `change` wrote a new value of a secret into one of the files `going`.
+fn rewrote(change: &crate::journal::Change, going: &BTreeSet<String>) -> bool {
+    matches!(&change.kind, crate::journal::Kind::Seeded { path, .. } if going.contains(path))
+}
+
+/// Take out of `left` each setting and secret in `plugin`'s namespace whose value the secret
+/// store no longer holds: nothing of it is left behind.
+fn forget_left(ctx: &Ctx, plugin: &str, left: &mut Vec<crate::app::putting_back::Left>) {
+    let secrets = crate::settings::Stores::of(ctx).secrets;
+    left.retain(|one| {
+        !crate::settings::in_namespace(&one.target, plugin) || secrets.value(&one.target).is_some()
+    });
 }
 
 /// Forget each of these credentials of `plugin` from the secret store, journalled under

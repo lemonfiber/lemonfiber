@@ -114,7 +114,7 @@ pub(super) fn a_version() -> VersionReport {
 /// The newest of a record of three releases, a file each and an index each, which is
 /// enough for every shape one can take.
 ///
-/// `0.4.0` changed something somebody asked for; `0.3.1` is a patch, withdrawn,
+/// `0.4.0` changed something somebody asked for and says what to do first; `0.3.1` is a patch, withdrawn,
 /// with the reason; `0.3.0` changed nothing an operator would notice. Written here
 /// rather than taken from the record this build carries, because a renderer test
 /// asserting against the real history would be a test that has to be rewritten
@@ -127,6 +127,7 @@ const NEWEST: &str = r##"{
   "version": "0.4.0", "tag": "v0.4.0", "released_on": "2026-04-01",
   "delivers": "Seeing what is happening", "patches": null, "carried": null,
   "withdrawn": null, "user_facing": true,
+  "notices": ["Go back to 0.3.0 first.", "Run no update by hand."],
   "groups": [
     {"title": "New", "entries": [
       {"summary": "The panel shows the forwarded port",

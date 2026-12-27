@@ -632,6 +632,38 @@ async fn a_journal_that_cannot_be_read_refuses_a_removal() {
     );
 }
 
+/// A plugin whose journal cannot be read stays installed: what is its own is read there.
+#[tokio::test]
+async fn an_installed_plugin_whose_journal_cannot_be_read_is_not_removed() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = proving("remove-unreadable-journal", runner.clone(), answering(200));
+    assert_eq!(
+        counted(installing(&ctx, &source("remove-unreadable-journal", PROVING)).await),
+        Some(1)
+    );
+    let journal = crate::app::targets::layout(&ctx)
+        .map(|paths| paths.journal())
+        .unwrap_or_default();
+    assert!(std::fs::remove_file(&journal).is_ok());
+    assert!(std::fs::create_dir_all(journal.join("held")).is_ok());
+    let before = runner.seen().len();
+
+    let refused = removing(&ctx, "komga").await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.summary.contains("could not be read")),
+        "{refused:?}"
+    );
+    assert_eq!(counted(reading(&ctx).await), Some(1));
+    assert_eq!(
+        runner.seen().len(),
+        before,
+        "nothing was asked of the engine"
+    );
+}
+
 /// An answer naming a reading other than the one standing now takes nothing away: the
 /// plugin is still installed and still recorded.
 #[tokio::test]

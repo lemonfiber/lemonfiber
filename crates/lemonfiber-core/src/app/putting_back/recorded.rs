@@ -119,6 +119,19 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
             grant: grant.clone(),
             given: !given,
         }),
+        Kind::Seeded {
+            path,
+            plugin,
+            secret,
+            ..
+        } => Some(Kind::Seeded {
+            path: path.clone(),
+            plugin: plugin.clone(),
+            secret: secret.clone(),
+            written: std::fs::read(path)
+                .map(|bytes| crate::materialised::checksum(&bytes))
+                .unwrap_or_default(),
+        }),
         Kind::Ran { service, running } => Some(Kind::Ran {
             service: service.clone(),
             running: !running,
@@ -132,7 +145,6 @@ fn reversed(kind: &crate::journal::Kind) -> Option<crate::journal::Kind> {
         | Kind::Copied { .. }
         | Kind::Region { .. }
         | Kind::Rewritten { .. }
-        | Kind::Seeded { .. }
         | Kind::Pinned { .. }
         | Kind::KeyRevoked { .. }
         | Kind::DeviceKeyRevoked { .. }

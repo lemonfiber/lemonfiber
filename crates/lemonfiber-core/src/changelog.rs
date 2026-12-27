@@ -122,6 +122,10 @@ pub struct Release {
     pub withdrawn: Option<String>,
     /// Whether anything in it is a change an operator would notice.
     pub user_facing: bool,
+    /// What somebody has to do or avoid because of it, a paragraph each, in the order its
+    /// commits were made.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<String>,
     /// The changes, gathered by what kind of change each is.
     pub groups: Vec<Group>,
 }

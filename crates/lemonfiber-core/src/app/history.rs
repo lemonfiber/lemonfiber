@@ -49,7 +49,8 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
             let later = changes.get(at + 1..).unwrap_or_default();
             told(
                 change,
-                standing(change, later, &holds, &reads),
+                super::recover::unseedable(ctx, changes, change)
+                    .unwrap_or_else(|| standing(change, later, &holds, &reads)),
                 together(changes, &change.operation, change.at).len(),
             )
         })
