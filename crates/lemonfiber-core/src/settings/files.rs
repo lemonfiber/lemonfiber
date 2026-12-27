@@ -200,10 +200,27 @@ pub(crate) const UNREACHED: &str = "The value itself changed. A service reading 
 /// Where a store cannot be read or a file cannot be written, saying that the value changed
 /// all the same.
 pub(crate) fn reread_now(ctx: &Ctx, holding: &Holding) -> Result<(), Box<Problem>> {
+    reread_without(ctx, holding, None)
+}
+
+/// [`reread_now`], writing no file of the plugin `leaving`: one being taken off the machine
+/// is owed no value, and its files are going with it.
+///
+/// # Errors
+///
+/// As [`reread_now`].
+pub(crate) fn reread_without(
+    ctx: &Ctx,
+    holding: &Holding,
+    leaving: Option<&str>,
+) -> Result<(), Box<Problem>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let installed: Vec<Installed> = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|one| leaving != Some(one.plugin.as_str()))
+        .collect();
     let resolved = Resolved::of(ctx, manifest.as_ref(), &installed);
     let read = reread(ctx, manifest.as_ref(), &installed, &resolved, holding);
     let handed = match holding {

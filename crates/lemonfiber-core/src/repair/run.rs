@@ -285,7 +285,7 @@ pub async fn retract(ctx: &Ctx, paths: &Paths) -> Result<Vec<Undo>, Box<Problem>
         &paths.env_file(),
         reached.unreached,
     )?;
-    crate::app::recover::reheld(ctx, &carried)?;
+    crate::app::recover::reheld(ctx, &carried, None)?;
     crate::app::recover::refused_over(&carried)?;
     Ok(undos.into_iter().map(told).collect())
 }

@@ -375,7 +375,7 @@ fn handed(machine: &Machine) -> std::path::PathBuf {
 async fn a_secret_put_back_by_an_undo_reaches_every_file_that_reads_it() {
     let (machine, carried) = put_back("reheld");
 
-    let reheld = crate::app::recover::reheld(&machine.ctx, &carried);
+    let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(reheld.is_ok(), "{reheld:?}");
     assert!(std::fs::read_to_string(holder_file(&machine))
@@ -394,7 +394,7 @@ async fn a_secret_put_back_that_cannot_reach_its_adapter_is_refused() {
     let (machine, carried) = put_back("reheld-unhanded");
     assert!(std::fs::create_dir_all(handed(&machine).join("in-the-way")).is_ok());
 
-    let reheld = crate::app::recover::reheld(&machine.ctx, &carried);
+    let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(refused_as_unreached(reheld.err()));
 }
@@ -481,7 +481,7 @@ async fn a_crossing_key_put_back_by_an_undo_reaches_every_file_that_reads_it() {
         ..crate::app::recover::Carried::default()
     };
 
-    let reheld = crate::app::recover::reheld(&machine.ctx, &carried);
+    let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(reheld.is_ok(), "{reheld:?}");
     assert!(std::fs::read_to_string(&file)
@@ -540,7 +540,7 @@ async fn a_crossing_key_put_back_that_cannot_reach_its_reader_is_refused() {
         ..crate::app::recover::Carried::default()
     };
 
-    let reheld = crate::app::recover::reheld(&machine.ctx, &carried);
+    let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(refused_as_unreached(reheld.err()));
 }

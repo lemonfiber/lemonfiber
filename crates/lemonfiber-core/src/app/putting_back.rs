@@ -177,7 +177,14 @@ async fn named(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Problem>> {
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
     let run: Vec<&Change> = together(changes, &operation, at);
-    carried_out(ctx, (&paths, &stack), changes, &run, &at.to_string()).await
+    carried_out(
+        ctx,
+        (&paths, &stack),
+        changes,
+        &run,
+        (&at.to_string(), None),
+    )
+    .await
 }
 
 /// The run stamped `at` that moved a guard onto its plugin, where one did: judged as that
@@ -217,7 +224,8 @@ pub(crate) async fn everything(
     let changes = journal.changes();
 
     let run = crate::rollback::everything(changes, whose);
-    carried_out(ctx, (&paths, &stack), changes, &run, at).await
+    let leaving = crate::plugin::owned_by(at);
+    carried_out(ctx, (&paths, &stack), changes, &run, (at, leaving)).await
 }
 
 /// Whether [`everything`] would go ahead, asked without touching anything.
@@ -253,13 +261,14 @@ pub(crate) fn admitted(
 ///
 /// `at` is what a refusal calls the thing being put back: the stamp where an operator
 /// asked for a run, and the plugin where one is being removed. It is read into the
-/// sentence and never looked up by, which is what lets one path serve both.
+/// sentence and never looked up by, which is what lets one path serve both. `leaving` is
+/// the plugin being removed, none of whose files is written again.
 async fn carried_out(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
     changes: &[Change],
     run: &[&Change],
-    at: &str,
+    (at, leaving): (&str, Option<&str>),
 ) -> Result<Reversal, Box<Problem>> {
     let noted = judged(ctx, changes, run, at)?;
 
@@ -314,7 +323,7 @@ async fn carried_out(
         &paths.env_file(),
         Vec::new(),
     )?;
-    super::recover::reheld(ctx, &carried)?;
+    super::recover::reheld(ctx, &carried, leaving)?;
     let (ran, unran) = running::ran(ctx, stack, &running).await;
 
     // The account rather than the instruction, which is the division `told` exists to
