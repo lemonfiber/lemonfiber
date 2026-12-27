@@ -440,14 +440,15 @@ async fn told(
     } else {
         Linked::Made
     };
-    Told {
-        linked,
-        // After the link, because there has to be an account over there to hold.
-        requesting: match narrowed {
-            None => Linked::NotTried,
-            Some(member) => holding(&access, member).await,
-        },
+    // After the link, because there has to be an account over there to hold.
+    let requesting = match narrowed {
+        None => Linked::NotTried,
+        Some(member) => holding(&access, member).await,
+    };
+    if linked == Linked::Made {
+        crate::household::run::once_linked(ctx, access.requests.as_ref(), members).await;
     }
+    Told { linked, requesting }
 }
 
 /// What both halves of this errand need before either can act: a way to reach the media
