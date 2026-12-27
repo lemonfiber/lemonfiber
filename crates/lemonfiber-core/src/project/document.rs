@@ -52,18 +52,19 @@ pub(crate) fn sliced(text: &str, names: &[&str]) -> String {
 /// The document `text` without the environment of each of `names`.
 pub(super) fn unanswered(text: &str, names: &[String]) -> String {
     let mut document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
-    if let Some(services) = document
+    let entries = document
         .get_mut("services")
         .and_then(serde_norway::Value::as_mapping_mut)
-    {
-        for name in names {
-            if let Some(entry) = services
-                .get_mut(name.as_str())
-                .and_then(serde_norway::Value::as_mapping_mut)
-            {
-                entry.shift_remove("environment");
-            }
-        }
+        .into_iter()
+        .flatten()
+        .filter(|(named, _)| {
+            names
+                .iter()
+                .any(|name| named.as_str() == Some(name.as_str()))
+        })
+        .filter_map(|(_, entry)| entry.as_mapping_mut());
+    for entry in entries {
+        entry.shift_remove("environment");
     }
     yaml(&document)
 }
