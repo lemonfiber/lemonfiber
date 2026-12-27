@@ -265,7 +265,6 @@ services:
     - 0.0.0.0:3000:3000
     volumes:
     - ./config/homepage:/app/config
-    - ./mounts/homepage/pictures:/app/public/icons:ro
     networks:
     - own__homepage
     security_opt:

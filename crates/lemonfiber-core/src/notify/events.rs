@@ -43,11 +43,12 @@ pub(crate) const TOLD_OVER: [(&str, u32); 2] = [
     ),
 ];
 
-/// Whether a service speaking `speaks` tells the core what happened.
+/// Whether a service speaking `speaks`, each contract at whatever minor, tells the core what
+/// happened.
 pub(crate) fn tells(speaks: &[String]) -> bool {
-    TOLD_OVER.iter().any(|(capability, major)| {
-        speaks.contains(&lemonfiber_contract::spoken(capability, *major))
-    })
+    TOLD_OVER
+        .iter()
+        .any(|(capability, major)| lemonfiber_contract::speaks(speaks, capability, *major))
 }
 
 /// Where the keys are kept, where anywhere is configured.
