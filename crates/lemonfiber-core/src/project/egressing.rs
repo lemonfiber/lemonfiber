@@ -109,7 +109,7 @@ impl<'a> Egressing<'a> {
     /// egress can be written for.
     pub(super) fn held_back<'u>(&self, mut unit: Unit<'u>) -> Unit<'u> {
         if self.unegressed.contains_key(unit.id) {
-            UNEGRESSED.clone_into(&mut unit.profile);
+            unit.held = Some(UNEGRESSED);
         }
         unit
     }
@@ -120,12 +120,8 @@ impl<'a> Egressing<'a> {
         self.egresses
             .iter()
             .filter_map(|written| {
-                let profile = units
-                    .iter()
-                    .find(|unit| unit.id == written.service)?
-                    .profile
-                    .clone();
-                Some(written.unit(profile, self.image?))
+                let service = units.iter().find(|unit| unit.id == written.service)?;
+                Some(written.unit(service, self.image?))
             })
             .collect()
     }
@@ -203,12 +199,13 @@ impl<'a> Egressing<'a> {
 }
 
 impl Written {
-    /// The egress, running `image` in `profile` with the hosts it is handed, confined with
-    /// no capability, mount or published port.
-    fn unit(&self, profile: String, image: &str) -> Unit<'_> {
+    /// The egress, running `image` in the profile of `service`, the one it carries, with
+    /// the hosts it is handed, confined with no capability, mount or published port.
+    fn unit(&self, service: &Unit<'_>, image: &str) -> Unit<'_> {
         Unit {
             id: &self.id,
-            profile,
+            profile: service.profile.clone(),
+            held: service.held,
             image: literal(image),
             published: Vec::new(),
             contract: None,

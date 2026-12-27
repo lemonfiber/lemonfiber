@@ -186,7 +186,13 @@ fn a_service_held_inside_the_stack_whose_networks_were_not_answered_is_held_back
         .iter()
         .all(|(_, why)| *why == Unfenced::Unread));
     let dashy = entry(&project, "dashy");
-    assert_eq!(sequence(&dashy, "profiles"), [UNFENCED]);
+    assert_eq!(
+        sequence(&dashy, "profiles"),
+        [
+            UNFENCED.to_owned(),
+            crate::project::stopping(&crate::plugin::profile("dashy"))
+        ]
+    );
     assert_eq!(text(&dashy, "network_mode"), "none");
     assert!(entry(&project, "dashy-fence").is_null());
 }

@@ -160,7 +160,7 @@ fn a_service_waits_on_no_sibling_written_outside_its_own_profile() {
         .collect();
     for unit in &mut units {
         if unit.id == "trackarr-postgres" {
-            WAITING.clone_into(&mut unit.profile);
+            unit.held = Some(WAITING);
         }
     }
     started_together(&mut units);

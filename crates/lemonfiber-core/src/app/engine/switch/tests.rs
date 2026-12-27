@@ -1,4 +1,4 @@
-use super::{holding, leaving, moved};
+use super::{beside, holding, leaving, moved};
 use crate::docker::{Criticality, Service, State};
 
 fn service(id: &str, state: State) -> Service {
@@ -126,4 +126,27 @@ fn a_service_the_new_shape_holds_back_is_kept_where_it_runs_and_never_started() 
     assert_eq!(switched.kept, ["jellyfin", "reader"]);
     assert_eq!(switched.started, Vec::<String>::new());
     assert_eq!(switched.stopped, ["client"]);
+}
+
+/// The fence of a service left behind is stopped with it, held back or not, and that of a
+/// service kept is left alone.
+#[test]
+fn what_lemonfiber_writes_beside_a_service_left_behind_is_stopped_with_it() {
+    let mut project = crate::test_support::a_project(
+        "\
+services:
+  client: { profiles: [torrent] }
+  client-fence: { profiles: [torrent] }
+  waiting-fence: { profiles: [lemonfiber.waiting, lemonfiber.stopping.torrent] }
+  reader-fence: { profiles: [media] }
+",
+    );
+    for service in ["client", "waiting", "reader"] {
+        project
+            .fences
+            .insert(service.to_owned(), crate::fence::of(service));
+    }
+    let plan = crate::stack::closure::Plan::one("client", "torrent");
+
+    assert_eq!(beside(&plan, &project), ["client-fence", "waiting-fence"]);
 }

@@ -169,7 +169,12 @@ async fn moving(
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let switched = stopping_off(ctx, &stack, &running, &holding(&plan, &addressed, &running));
+    let switched = stopping_off(
+        ctx,
+        (&project, &stack),
+        &running,
+        &holding(&plan, &addressed, &running),
+    );
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -275,24 +280,38 @@ fn holding(plan: &Plan, addressed: &[String], running: &[Service]) -> Vec<String
 }
 
 /// What a switch moves, given what is running and what the new closure holds, with the
-/// command stopping what it leaves behind where it leaves anything.
+/// command stopping what it leaves behind where it leaves anything, each service `project`
+/// has lemonfiber write beside one of those among it.
 fn stopping_off(
     ctx: &Ctx,
-    stack: &std::path::Path,
+    (project, stack): (&crate::project::Project, &std::path::Path),
     running: &[Service],
     holds: &[String],
 ) -> Switched {
     let mut switched = moved(running, holds);
     if !switched.stopped.is_empty() {
+        let plan = leaving(running, &switched.stopped);
+        let mut stopping = switched.stopped.clone();
+        stopping.extend(beside(&plan, project));
         switched.stop_command = Some(build(
-            &leaving(running, &switched.stopped),
+            &plan,
             &ctx.settings,
             stack,
-            &Action::Stop(switched.stopped.clone()),
+            &Action::Stop(stopping),
             ctx.environment,
         ));
     }
     switched
+}
+
+/// Each service lemonfiber writes itself in `project` that runs with what `plan` leaves
+/// behind and with nothing else.
+fn beside(plan: &Plan, project: &crate::project::Project) -> Vec<String> {
+    let written = project.beside();
+    crate::project::document::active(&project.text, &project.stopped_with(&plan.profiles))
+        .into_iter()
+        .filter(|service| written.contains(service))
+        .collect()
 }
 
 /// What a switch moves, given what is running and what the new closure holds.

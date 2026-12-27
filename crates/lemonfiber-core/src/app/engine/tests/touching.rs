@@ -147,40 +147,100 @@ async fn a_port_only_a_plugins_service_publishes_is_asked_after_before_a_start()
     );
 }
 
-/// A service that runs only on a schedule and one lemonfiber writes itself are in the
-/// project and in none of what a whole form is over.
-#[test]
-fn what_runs_on_a_schedule_and_what_lemonfiber_writes_beside_a_service_are_left_out() {
-    let project = crate::project::Project {
-        text: "\
+/// A project of two forms: one with an adapter behind a fence, a service on a schedule, the
+/// pass service and one service held back, the other with one held back too.
+fn holding_back() -> crate::project::Project {
+    let mut project = crate::test_support::a_project(
+        "\
 services:
   client: { profiles: [torrent] }
   client-adapter: { profiles: [torrent] }
   client-adapter-fence: { profiles: [torrent] }
   pass: { profiles: [torrent] }
   sweeper: { profiles: [torrent], scale: 0 }
-  waiting: { profiles: [lemonfiber.waiting] }
-"
-        .to_owned(),
-        topology: crate::topology::Topology::default(),
-        fences: std::collections::BTreeMap::from([(
-            "client-adapter".to_owned(),
-            "client-adapter-fence".to_owned(),
-        )]),
-        unfenced: Vec::new(),
-        unegressed: Vec::new(),
-        unrendered: Vec::new(),
-        routes_out: std::collections::BTreeMap::new(),
-        owing: Vec::new(),
-        waiting: Vec::new(),
-    };
-    let plan = crate::stack::closure::Plan::one("client", "torrent");
+  waiting: { profiles: [lemonfiber.waiting, lemonfiber.stopping.torrent] }
+  elsewhere: { profiles: [lemonfiber.waiting, lemonfiber.stopping.media] }
+",
+    );
+    project.fences.insert(
+        "client-adapter".to_owned(),
+        "client-adapter-fence".to_owned(),
+    );
+    project
+}
 
-    for whole in [Action::Up, Action::Stop(Vec::new())] {
+/// A service that runs only on a schedule and one lemonfiber writes itself are in the
+/// project and in none of what a whole form is over, and one held back is in what stops it
+/// alone.
+#[test]
+fn a_whole_form_is_over_what_it_keeps_running_and_its_stop_over_what_is_held_back_too() {
+    let project = holding_back();
+    let plan = crate::stack::closure::Plan::one("client", "torrent");
+    let over = |action: &Action| {
+        let acting = crate::app::engine::composing::reached_by(action, &plan, &project);
+        crate::app::engine::composing::touched(action, &acting, &project)
+    };
+
+    for starting in [
+        Action::Up,
+        Action::Start(Vec::new()),
+        Action::Restart(Vec::new()),
+        Action::Pull(Vec::new()),
+    ] {
         assert_eq!(
-            crate::app::engine::composing::touched(&whole, &plan, &project),
+            over(&starting),
             ["client", "client-adapter"],
-            "{whole:?}"
+            "{starting:?}"
         );
+    }
+    for stopping in [Action::Down, Action::Stop(Vec::new())] {
+        assert_eq!(
+            over(&stopping),
+            ["client", "client-adapter", "waiting"],
+            "{stopping:?}"
+        );
+    }
+}
+
+/// The command stopping or taking down everything activates what the project holds back, by
+/// the profile each such service sits in when it is not; no other command does.
+#[tokio::test]
+async fn only_a_stop_of_everything_activates_what_the_project_holds_back() {
+    let (_dir, mut ctx) = machine("touching-held", Reporting::absent());
+    ctx.settings.protocols = crate::config::Protocols::both();
+    let stopping = crate::project::stopping("torrent");
+    let named = vec!["qbittorrent".to_owned()];
+
+    for (action, reached) in [
+        (Action::Down, true),
+        (Action::Stop(Vec::new()), true),
+        (Action::Stop(named.clone()), false),
+        (Action::Up, false),
+        (Action::Start(Vec::new()), false),
+        (Action::Restart(Vec::new()), false),
+        (Action::Pull(Vec::new()), false),
+    ] {
+        let invoked = Box::pin(crate::app::engine::invocation(&ctx, &[], &action)).await;
+        let command = invoked.map(|one| one.command).unwrap_or_default();
+        assert!(
+            command.contains(&"torrent".to_owned()),
+            "{action:?}: {command:?}"
+        );
+        assert_eq!(
+            command.contains(&stopping),
+            reached,
+            "{action:?}: {command:?}"
+        );
+        for held in [
+            crate::project::WAITING,
+            crate::project::REPLACED,
+            crate::project::UNFENCED,
+            crate::project::UNEGRESSED,
+        ] {
+            assert!(
+                !command.contains(&held.to_owned()),
+                "{action:?}: {command:?}"
+            );
+        }
     }
 }

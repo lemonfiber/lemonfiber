@@ -14,6 +14,7 @@ use lemonfiber_core::migration::version::Jump;
 use lemonfiber_core::space::Room;
 use lemonfiber_core::update::run::Report;
 use lemonfiber_core::update::{Applied, Change, Ending, Reversal, State};
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
@@ -149,6 +150,12 @@ fn carried(report: &Report) -> Lines {
         lines.spaced(halted.clone());
     }
     lines.extend(super::first::first(&report.first));
+    if !report.stayed_down.is_empty() {
+        lines.spaced("Stopped for the backup and not started again, as each is held back:");
+    }
+    for one in &report.stayed_down {
+        lines.put(format!("  {}", plain(&one.because)));
+    }
     if !report.held.is_empty() {
         lines.spaced(format!(
             "Not moved, as each is held back: {}. Each stays on offer here, and its first start \

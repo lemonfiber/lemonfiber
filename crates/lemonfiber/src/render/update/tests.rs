@@ -31,6 +31,7 @@ fn report(changes: Vec<Change>, applied: Vec<Applied>, confirmed: bool) -> Repor
         applied,
         halted: None,
         held: Vec::new(),
+        stayed_down: Vec::new(),
         changelog: crate::render::fixtures::notes("0.4.0"),
         offer: String::new(),
         unvetted: None,
@@ -212,4 +213,22 @@ fn a_run_that_moved_nothing_held_back_names_each_and_says_its_first_start_takes_
         "{said}"
     );
     assert!(said.contains("its first start"), "{said}");
+}
+
+#[test]
+fn a_service_stopped_for_the_backup_and_held_back_is_named_with_why() {
+    let mut run = report(vec![change(Jump::Minor, false)], Vec::new(), true);
+    assert!(!update(&run).text().contains("not started again"));
+    run.stayed_down = vec![lemonfiber_core::model::Unran {
+        service: "gluetun".to_owned(),
+        because: "gluetun waits for a key".to_owned(),
+    }];
+
+    let said = update(&run).text();
+
+    assert!(
+        said.contains("Stopped for the backup and not started again")
+            && said.contains("  gluetun waits for a key"),
+        "{said}"
+    );
 }

@@ -81,6 +81,7 @@ pub(crate) fn unit<'a>(
     Unit {
         id: &placed.service,
         profile: super::profile_of(installed),
+        held: None,
         image: format!("{}@{}", literal(&placed.image), literal(&placed.digest)),
         published: published(placed),
         contract: placed.contract_port(),

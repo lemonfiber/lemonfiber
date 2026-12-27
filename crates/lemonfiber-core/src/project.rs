@@ -43,6 +43,7 @@ use housed::Housed;
 pub(crate) use inputs::filler as placed_at;
 use inputs::Inputs;
 pub(crate) use inputs::{declared, moved_in_place, moving, pass_taken, written, written_trusting};
+pub use profiled::stopping;
 use profiled::{replaced_by, started_together, waiting_for};
 
 /// The file the project is written to, beneath the project directory.
@@ -74,6 +75,10 @@ pub const UNFENCED: &str = "lemonfiber.unfenced";
 /// The profile a service declaring egress no egress can be written for is held under: one
 /// no start activates, and no form or plugin can be named.
 pub const UNEGRESSED: &str = "lemonfiber.unegressed";
+
+/// What the profile a stop activates to reach what a profile holds back starts with, before
+/// that profile: one no start activates, and no form or plugin can be named.
+pub const STOPPING: &str = "lemonfiber.stopping.";
 
 /// The file each service's label naming the digest of its entry is written to, beneath the
 /// project directory, layered over the project by every start.
@@ -376,6 +381,7 @@ fn pass_unit<'a>(
     Some(Unit {
         id: crate::pass::SERVICE,
         profile,
+        held: None,
         image: literal(image),
         published: Vec::new(),
         contract: None,
@@ -440,6 +446,7 @@ fn stack_unit<'a>(service: &'a Service, reading: &Reading<'_>) -> Unit<'a> {
     Unit {
         id: &service.id,
         profile: service.profile.clone(),
+        held: None,
         image,
         published,
         contract: None,

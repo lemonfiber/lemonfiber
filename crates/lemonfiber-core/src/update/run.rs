@@ -91,6 +91,11 @@ pub struct Report {
     /// the release it is pinned to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held: Vec<String>,
+    /// Each service the run stopped for the backup that its last start did not bring back,
+    /// since the stack holds it back, with why: what it waits for, a proof owed it that did
+    /// not hold, or that no fence or no egress can be written for it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stayed_down: Vec<crate::model::Unran>,
     /// What the release that brought these pins changed.
     ///
     /// The stack this would move to is the one this build carries, and the release
@@ -159,6 +164,7 @@ impl Report {
             applied: Vec::new(),
             halted: None,
             held: Vec::new(),
+            stayed_down: Vec::new(),
             changelog: brought(),
             offer: String::new(),
             unvetted: None,

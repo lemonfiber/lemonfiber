@@ -87,7 +87,8 @@ impl Renewal {
 /// Each service `action` over the document of `project` keeps running, stops or takes away:
 /// each it names, or everything the profiles of `plan` start, what `plan` holds first, less
 /// each service that runs only on a schedule and each lemonfiber writes itself: a fence, an
-/// egress and the pass service. What the project holds back is in none of them.
+/// egress and the pass service. What the project holds back is in none of them but where
+/// `plan` activates the profile a stop reaches it by.
 pub(super) fn touched(
     action: &Action,
     plan: &Plan,
@@ -98,9 +99,7 @@ pub(super) fn touched(
     }
     let mut active = crate::project::document::active(&project.text, &plan.profiles);
     let mut left = crate::project::document::unkept(&project.text);
-    left.extend(project.egresses_of(&active));
-    left.extend(project.fences.values().cloned());
-    left.push(crate::pass::SERVICE.to_owned());
+    left.extend(project.beside());
     active.retain(|service| !left.contains(service));
     let (mut held, brought): (Vec<String>, Vec<String>) = active
         .into_iter()
@@ -108,6 +107,17 @@ pub(super) fn touched(
     held.sort_by_key(|service| plan.services.iter().position(|one| one == service));
     held.extend(brought);
     held
+}
+
+/// `plan` as `action` runs it over `project`: one that stops or takes away everything the
+/// plan holds activates what the project holds back from it too, since a container may
+/// still run from before it was held back, and any other activates none of that.
+pub(super) fn reached_by(action: &Action, plan: &Plan, project: &crate::project::Project) -> Plan {
+    let mut acting = plan.clone();
+    if super::named(action).is_none() && matches!(action, Action::Down | Action::Stop(_)) {
+        acting.profiles = project.stopped_with(&plan.profiles);
+    }
+    acting
 }
 
 /// Each service `action` reaches: each it names, or everything `plan` holds with every other
@@ -197,12 +207,13 @@ pub(super) async fn compose(
         plan: plan.clone(),
         stack: stack.clone(),
     };
-    let command = build(&plan, &ctx.settings, &stack, action, ctx.environment);
+    let acting = reached_by(action, &plan, &project);
+    let command = build(&acting, &ctx.settings, &stack, action, ctx.environment);
     Ok(Composed {
         manifest,
         plan,
         command,
-        addressed: touched(action, &plan, &project),
+        addressed: touched(action, &acting, &project),
         action: action.clone(),
         stack,
         stack_edits: edits,

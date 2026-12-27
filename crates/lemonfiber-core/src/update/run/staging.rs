@@ -96,7 +96,14 @@ pub(super) async fn apply(
     let claim = engine::claimed(ctx, OPERATION).await?;
     let run = moved(ctx, manifest, &taking).await;
     engine::released(claim).await;
-    let (backup, edits, applied, halted, first) = run?;
+    let Ran {
+        backup,
+        edits,
+        applied,
+        halted,
+        first,
+        stayed_down,
+    } = run?;
 
     // Recorded before the report is built, so a run that is reported is a run that is
     // in the record. Until this, the largest change this product makes to a machine
@@ -121,6 +128,7 @@ pub(super) async fn apply(
         applied,
         halted,
         held,
+        stayed_down,
         changelog: super::brought(),
         offer: String::new(),
         unvetted: None,
@@ -231,21 +239,24 @@ fn held_apart(taking: Vec<Change>, held: impl Fn(&str) -> bool) -> (Vec<String>,
     )
 }
 
+/// What stopping, capturing and moving came to.
+struct Ran {
+    /// Where the backup was written.
+    backup: String,
+    /// The operator's own edits the stop left in place.
+    edits: Vec<crate::model::StackEdit>,
+    /// What became of each service the run reached.
+    applied: Vec<Applied>,
+    /// Why the stack is not as the run found it, where it is not.
+    halted: Option<String>,
+    /// What first starting what came back came to.
+    first: crate::model::FirstStart,
+    /// Each service the run stopped that is held back from every start, and why.
+    stayed_down: Vec<crate::model::Unran>,
+}
+
 /// Stop, capture, and move — the three that must happen in that order.
-async fn moved(
-    ctx: &Ctx,
-    manifest: &Manifest,
-    taking: &[Step],
-) -> Result<
-    (
-        String,
-        Vec<crate::model::StackEdit>,
-        Vec<Applied>,
-        Option<String>,
-        crate::model::FirstStart,
-    ),
-    Box<Problem>,
-> {
+async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
     let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
@@ -284,13 +295,19 @@ async fn moved(
     // the run addressed, and that the stack holds back or owes a proof is first-started,
     // as any start's is: claimed, or stopped again and said.
     let first = engine::first::started(ctx, &before, &addressed).await;
-    Ok((
-        archive.path.display().to_string(),
+    let living = engine::Containers::read(ctx).await.living();
+    let stopped = before
+        .living()
+        .into_iter()
+        .filter(|service| !living.contains(service));
+    Ok(Ran {
+        backup: archive.path.display().to_string(),
         edits,
         applied,
         halted,
         first,
-    ))
+        stayed_down: engine::held_among(ctx, manifest, stopped),
+    })
 }
 
 /// Fetch the image each step moves onto, while the stack is still running.

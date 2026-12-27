@@ -529,3 +529,18 @@ pub(crate) fn every_part_has_run(ctx: &crate::app::Ctx) {
         let _ = std::fs::write(at.join("ran"), "");
     }
 }
+
+/// A project written as `text`, with nothing beside it and nothing held back.
+pub(crate) fn a_project(text: &str) -> crate::project::Project {
+    crate::project::Project {
+        text: text.to_owned(),
+        topology: crate::topology::Topology::default(),
+        fences: std::collections::BTreeMap::new(),
+        unfenced: Vec::new(),
+        unegressed: Vec::new(),
+        unrendered: Vec::new(),
+        routes_out: std::collections::BTreeMap::new(),
+        owing: Vec::new(),
+        waiting: Vec::new(),
+    }
+}

@@ -109,6 +109,8 @@ pub struct Unit<'a> {
     pub id: &'a str,
     /// The Compose profile it sits in.
     pub profile: String,
+    /// The profile it is held back under, where it is.
+    pub held: Option<&'static str>,
     /// The image it runs, pinned.
     pub image: String,
     /// Where it is published, and on which interface: the first port and each further one.
@@ -347,7 +349,7 @@ pub fn entry(unit: &Unit<'_>, placed: &Placed, values: &Values<'_>) -> Entry {
     }));
     Entry {
         image: unit.image.clone(),
-        profiles: vec![unit.profile.clone()],
+        profiles: super::profiled::written(unit),
         restart: if unit.schedule.is_some() {
             RUN_TO_COMPLETION
         } else {

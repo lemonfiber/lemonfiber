@@ -7,7 +7,8 @@
 //! to the torrent client behind it, and the guard is held to what it promises: the core
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
 //! outside the stack arrives through the tunnel from the guard's address in it, and with
-//! the peer gone the client reaches nothing outside.
+//! the peer gone the client reaches nothing outside. Last the guard is held back while it
+//! runs, and taking the stack down leaves no container of it.
 
 use std::net::{IpAddr, TcpListener};
 use std::path::Path;
@@ -21,8 +22,8 @@ use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
 use super::{
-    bridged, carried, container, declared, provider, providing, started, undone, waited, Asked,
-    Substitution, TORRENT,
+    bridged, carried, container, declared, provider, providing, started, step, undone, waited,
+    Asked, Substitution, TORRENT,
 };
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
@@ -116,6 +117,9 @@ impl Answered {
         }
     }
 }
+
+/// What picks out the containers of the stack among the engine's.
+const STACK: &str = "label=com.docker.compose.project=lemonfiber";
 
 /// The check the doctor reports the tunnel's exit under, which it compares only once the
 /// guard said its tunnel is up or could not be asked.
@@ -458,4 +462,35 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     );
 
     undone(&core);
+    taken_down_held_back(&core, &substitution, &guard);
+}
+
+/// The stack of `core` taken down while its running `guard` is held back, waiting again
+/// for where it dials the peer: no container of the stack is left.
+fn taken_down_held_back(core: &Core, substitution: &Substitution, guard: &str) {
+    let endpoint = format!(
+        "{}{NAMESPACED}{}",
+        substitution.plugin,
+        Answered::Endpoint.name()
+    );
+    let cleared = core.agreed(&["settings", "clear", &endpoint]);
+    assert!(
+        strings_under(&cleared.said, "service")
+            .iter()
+            .any(|one| one == guard),
+        "{guard} does not wait for {endpoint}:\n{}",
+        cleared.printed
+    );
+    let running = docker(&["inspect", "-f", "{{.State.Running}}", &container(guard)]);
+    assert_eq!(running.as_deref(), Ok("true"), "{guard} held back");
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let left = docker(&[
+        "ps",
+        "--all",
+        "--filter",
+        STACK,
+        "--format",
+        "{{.Names}} {{.Status}}",
+    ]);
+    assert_eq!(left.as_deref(), Ok(""), "left after a down");
 }

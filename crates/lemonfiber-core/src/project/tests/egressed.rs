@@ -377,7 +377,10 @@ fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_ne
         let project = written_on(&[installed], egress, &|_| None, host);
         let lookup = entry(&project, "lookup");
 
-        assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");
+        assert!(
+            sequence(&lookup, "profiles").contains(&UNEGRESSED.to_owned()),
+            "{why:?}"
+        );
         assert_eq!(text(&lookup, "network_mode"), "none", "{why:?}");
         assert!(ports(&lookup).is_empty(), "{why:?}");
         assert_eq!(

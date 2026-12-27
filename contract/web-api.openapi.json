@@ -23883,6 +23883,13 @@
             "$ref": "#/components/schemas/UpdateState",
             "description": "The one word the run comes to."
           },
+          "stayed_down": {
+            "description": "Each service the run stopped for the backup that its last start did not bring back,\nsince the stack holds it back, with why: what it waits for, a proof owed it that did\nnot hold, or that no fence or no egress can be written for it.",
+            "items": {
+              "$ref": "#/components/schemas/SubstitutionUnran"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",
             "items": {

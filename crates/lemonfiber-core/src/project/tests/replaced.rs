@@ -26,8 +26,9 @@ fn a_part_passed_over_is_written_under_a_profile_no_form_starts() {
 
     let project = generated(&manifest, &[], &chosen, &Reading::bare());
 
-    assert_eq!(profiles(&entry(&project, "prowlarr")), vec![REPLACED]);
-    assert_ne!(profiles(&entry(&project, "nzbhydra2")), vec![REPLACED]);
+    let replaced = REPLACED.to_owned();
+    assert!(profiles(&entry(&project, "prowlarr")).contains(&replaced));
+    assert!(!profiles(&entry(&project, "nzbhydra2")).contains(&replaced));
     assert!(!entry(&project, "prowlarr").is_null());
 }
 
@@ -50,8 +51,5 @@ fn a_part_passed_over_is_not_named_as_left_out_for_want_of_a_fence() {
 
     assert!(named(&of(&Chosen::read(None))));
     assert!(!named(&declined));
-    assert_eq!(
-        profiles(&entry(&declined, "gluetun-adapter")),
-        vec![REPLACED]
-    );
+    assert!(profiles(&entry(&declined, "gluetun-adapter")).contains(&REPLACED.to_owned()));
 }
