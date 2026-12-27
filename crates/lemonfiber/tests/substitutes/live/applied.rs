@@ -119,20 +119,21 @@ pub const WATCHED: Part = Part {
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
-    let Some(core) = started_with(
-        root,
-        (
-            part.forms,
-            &[(lemonfiber_manifest::container::DOMAIN, DOMAIN)],
-        ),
-        USENET.protocol,
-        &[],
-    ) else {
-        return;
-    };
     let household = bridged();
     assert!(household.is_some(), "no address the household reaches");
     let Some(household) = household else {
+        return;
+    };
+    let answering = answering(part.serves, &substitution.stands_in_for, &household);
+    let settings: Vec<(&str, &str)> =
+        std::iter::once((lemonfiber_manifest::container::DOMAIN, DOMAIN))
+            .chain(
+                answering
+                    .iter()
+                    .map(|(setting, host)| (setting.as_str(), host.as_str())),
+            )
+            .collect();
+    let Some(core) = started_with(root, (part.forms, &settings), USENET.protocol, &[]) else {
         return;
     };
     if let Serves::Shown { entry, .. } = part.serves {
@@ -151,6 +152,24 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
     let served = served(part.serves, substitution, &household, &core);
     assert!(served.is_ok(), "{substitution:?}: {served:?}");
     undone(&core);
+}
+
+/// The setting naming the hosts the dashboard `plugin` answers and what it is given to
+/// answer at `household`, where `serves` has its page loaded there and it answers this
+/// machine's own name alone until told another.
+fn answering(serves: Serves, plugin: &str, household: &str) -> Option<(String, String)> {
+    let Serves::Shown { .. } = serves else {
+        return None;
+    };
+    let port = super::published(plugin, plugin)?;
+    let alone = format!("localhost:{port}");
+    declared(plugin, plugin, "env")?
+        .as_table()?
+        .values()
+        .find(|value| value.get("default").and_then(toml::Value::as_str) == Some(alone.as_str()))?
+        .get("setting")?
+        .as_str()
+        .map(|setting| (setting.to_owned(), format!("{household}:{port}")))
 }
 
 /// Every connection `connection` names in the report of a seed run again, held to there

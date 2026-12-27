@@ -15,6 +15,7 @@ import { join } from 'node:path';
 const PATIENCE_MS = 90_000;
 const SETTLED_MS = 4_000;
 const ASKED_EVERY_MS = 500;
+const REFUSED_FROM = 400;
 
 const [program, url] = process.argv.slice(2);
 const own = new URL(url).host;
@@ -49,9 +50,17 @@ browser.once('error', (why) => {
   process.exit(1);
 });
 setTimeout(() => {
-  console.error(`${url} did not settle within ${PATIENCE_MS} ms`);
+  console.error(`${url} did not settle within ${PATIENCE_MS} ms: ${saw()}`);
   done(1);
 }, PATIENCE_MS).unref();
+
+const refused = new Set();
+let shown = 'no picture yet';
+
+/** What the page came to so far: its pictures, and each request its own host refused. */
+function saw() {
+  return `it showed ${shown}, and its own host refused ${[...refused].join(', ') || 'nothing'}`;
+}
 
 const waiting = new Map();
 const heard = new Map();
@@ -62,7 +71,7 @@ function ask(method, params = {}, session = undefined) {
   asked += 1;
   const id = asked;
   told.write(`${JSON.stringify({ id, method, params, sessionId: session })}\0`);
-  return new Promise((answered, refused) => waiting.set(id, { answered, refused, method }));
+  return new Promise((answered, failed) => waiting.set(id, { answered, failed, method }));
 }
 
 let held = '';
@@ -75,10 +84,10 @@ said.on('data', (text) => {
       heard.get(message.method)?.(message.params);
       continue;
     }
-    const { answered, refused, method } = waiting.get(message.id);
+    const { answered, failed, method } = waiting.get(message.id);
     waiting.delete(message.id);
     if (message.error) {
-      refused(new Error(`${method}: ${message.error.message}`));
+      failed(new Error(`${method}: ${message.error.message}`));
     } else {
       answered(message.result);
     }
@@ -110,6 +119,16 @@ try {
       : ask('Fetch.continueRequest', { requestId }, sessionId);
     next.catch(() => undefined);
   });
+  let turnedAway;
+  heard.set('Network.responseReceived', ({ type, response }) => {
+    if (response.status < REFUSED_FROM || !isOwn(response.url)) {
+      return;
+    }
+    refused.add(`${response.url} (${response.status})`);
+    if (type === 'Document') {
+      turnedAway = response.status;
+    }
+  });
   await ask('Network.enable', {}, sessionId);
   await ask('Network.setBypassServiceWorker', { bypass: true }, sessionId);
   await ask('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, sessionId);
@@ -119,20 +138,22 @@ try {
     throw new Error(`${url}: ${errorText}`);
   }
 
-  let last = '';
   let since = Date.now();
   let pictures = [];
   while (pictures.length === 0 || Date.now() - since < SETTLED_MS) {
     await new Promise((resolve) => setTimeout(resolve, ASKED_EVERY_MS));
+    if (turnedAway) {
+      throw new Error(`${url} answered ${turnedAway}`);
+    }
     const { result } = await ask(
       'Runtime.evaluate',
       { expression: DRAWN, returnByValue: true },
       sessionId,
     );
     pictures = result.value ?? [];
-    const now = JSON.stringify([pictures, [...outside]]);
-    if (now !== last) {
-      last = now;
+    const now = JSON.stringify({ pictures, outside: [...outside] });
+    if (now !== shown) {
+      shown = now;
       since = Date.now();
     }
   }
