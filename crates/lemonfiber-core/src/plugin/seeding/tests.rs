@@ -554,7 +554,7 @@ fn only_a_declared_services_directory_may_hold_starting_files() {
 
 /// What the line of a file shipped as `key = <placeholder>` is said of where it now holds
 /// `held`, asked whether that is `value`.
-fn held(form: &str, held: &str, value: &str) -> Result<(), String> {
+fn judged_line(form: &str, held: &str, value: &str) -> Result<(), String> {
     super::holding(
         format!("[a]\nkey = {{{{secret:one{form}}}}}\n").as_bytes(),
         &format!("[a]\nkey = {held}\nport = 1\n"),
@@ -568,13 +568,13 @@ fn a_line_holds_a_value_in_the_form_asked_for_under_whatever_salt() {
     let salted = |byte: u8| lemonfiber_fixtures::ports::Chance::turning(byte);
     for byte in [1, 9] {
         let derived = super::hashed("new", &salted(byte)).unwrap_or_default();
-        assert_eq!(held("|pbkdf2", &derived, "new"), Ok(()));
-        assert!(held("|pbkdf2", &derived, "other").is_err());
+        assert_eq!(judged_line("|pbkdf2", &derived, "new"), Ok(()));
+        assert!(judged_line("|pbkdf2", &derived, "other").is_err());
         let hash = super::bcrypt_hashed("new", &salted(byte), "one").unwrap_or_default();
-        assert_eq!(held("|bcrypt", &hash, "new"), Ok(()));
-        assert!(held("|bcrypt", &hash, "other").is_err());
+        assert_eq!(judged_line("|bcrypt", &hash, "new"), Ok(()));
+        assert!(judged_line("|bcrypt", &hash, "other").is_err());
     }
-    assert_eq!(held("", "new", "new"), Ok(()));
+    assert_eq!(judged_line("", "new", "new"), Ok(()));
     for (form, holds) in [
         ("", "other"),
         ("|pbkdf2", "new"),
@@ -582,7 +582,7 @@ fn a_line_holds_a_value_in_the_form_asked_for_under_whatever_salt() {
         ("|bcrypt", "new"),
     ] {
         assert!(
-            held(form, holds, "new").is_err_and(|why| why.contains("something other than")),
+            judged_line(form, holds, "new").is_err_and(|why| why.contains("something other than")),
             "{form} {holds}"
         );
     }
