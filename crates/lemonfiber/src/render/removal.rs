@@ -29,8 +29,8 @@ pub(super) fn removal(report: &HouseholdRemoval) -> Lines {
         // Said rather than left silent: an operator who expected two revocations and
         // saw one has to be told which, and that nothing failed.
         lines.put(
-            "  They never signed in to the request service, so there was no account \
-             there to take."
+            "  The request service holds no account for them, so there was none there to \
+             take."
                 .to_owned(),
         );
     }

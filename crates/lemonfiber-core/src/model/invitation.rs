@@ -255,7 +255,7 @@ pub struct HouseholdRemoval {
     pub requests: usize,
     /// Whether the request service holds an account for them at all.
     ///
-    /// False where they never signed in there, which is nothing to revoke rather than a
+    /// False where it holds none, which is nothing to revoke rather than a
     /// revocation that failed.
     pub asks_through_the_request_service: bool,
     /// How far it got.

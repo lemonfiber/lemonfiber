@@ -8865,7 +8865,7 @@
         "description": "What removing somebody costs, and what it did.\n\nRead before anything is written: the whole point of the unconfirmed run is that every\nfigure here is knowable without removing anybody.",
         "properties": {
           "asks-through-the-request-service": {
-            "description": "Whether the request service holds an account for them at all.\n\nFalse where they never signed in there, which is nothing to revoke rather than a\nrevocation that failed.",
+            "description": "Whether the request service holds an account for them at all.\n\nFalse where it holds none, which is nothing to revoke rather than a\nrevocation that failed.",
             "type": "boolean"
           },
           "confirmed": {

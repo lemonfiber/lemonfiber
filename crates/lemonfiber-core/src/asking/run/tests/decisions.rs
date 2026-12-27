@@ -316,10 +316,83 @@ async fn a_name_with_no_media_server_behind_it_is_refused() {
     );
 }
 
-/// Somebody the request service has never heard of is an invitation nobody used.
-///
-/// Not a fault and not a member who is missing: the service learns of somebody the
-/// first time they sign in, so until then there is nobody there to hold to a limit.
+/// The one member trusted with everything they ask for.
+fn trusting() -> Chosen {
+    Chosen {
+        member: Some("alex".to_owned()),
+        policy: Some(Policy::Trusted),
+        quota: None,
+    }
+}
+
+/// The request service holding no account for the one member, and then the one it made.
+fn made_once_asked() -> (&'static str, Vec<Answer>) {
+    let made = Requesting {
+        id: MEMBER.to_owned(),
+        approves_own: false,
+    };
+    (
+        intake("requesting"),
+        vec![answered(&None::<Requesting>), answered(&Some(made))],
+    )
+}
+
+#[tokio::test]
+async fn a_member_an_invitation_could_not_link_is_taken_up_and_held_to_the_choice() {
+    let (ctx, http) = answering_in_turn("taken-up", vec![made_once_asked()]);
+
+    let report = allowing(&ctx, &trusting()).await;
+
+    assert!(report.is_ok(), "{report:?}");
+    let linked: Vec<String> = http
+        .requests()
+        .into_iter()
+        .filter(|one| one.url.ends_with(intake("link_members")))
+        .filter_map(|one| one.body)
+        .collect();
+    assert_eq!(linked, [r#"{"members":["a1"]}"#]);
+    assert!(http.asked_for(intake("approves_own")));
+}
+
+#[tokio::test]
+async fn a_member_the_request_service_could_not_take_up_is_refused_with_why_and_not_as_absent() {
+    let (ctx, http) = answering_in_turn(
+        "not-taken-up",
+        vec![
+            made_once_asked(),
+            (intake("link_members"), vec![request_service::refusing()]),
+        ],
+    );
+
+    let refused = allowing(&ctx, &trusting()).await.err();
+
+    assert_eq!(
+        refused.map(|problem| problem.code),
+        Some(crate::error::codes::quota::UNREACHABLE)
+    );
+    assert!(!http.asked_for(intake("approves_own")));
+}
+
+#[tokio::test]
+async fn a_rehearsed_choice_for_a_member_not_taken_up_links_nobody_and_says_what_it_comes_to() {
+    let (ctx, http) = answering_in_turn(
+        "rehearsed-taking-up",
+        vec![(intake("requesting"), vec![answered(&None::<Requesting>)])],
+    );
+
+    let report = allowing(&ctx.rehearsing(), &trusting()).await;
+
+    let said = report.map(|report| report.noted).unwrap_or_default();
+    assert!(
+        said.first()
+            .is_some_and(|line| line.contains("Alex") && line.contains("rehearsed")),
+        "{said:?}"
+    );
+    assert!(!http.asked_for(intake("link_members")));
+}
+
+/// Somebody the request service holds no account for once asked to take them up, as where
+/// it finds nobody by their id, has nobody there to hold to a limit.
 #[tokio::test]
 async fn somebody_the_request_service_never_heard_of_has_no_limit_to_set() {
     let ctx = answering(
