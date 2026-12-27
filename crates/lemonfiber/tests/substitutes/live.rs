@@ -540,9 +540,8 @@ fn library(root: &std::path::Path, media: &str) -> std::path::PathBuf {
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over, its household tier published on the address the household reaches it
 /// at and on loopback rather than on every interface, which the runner's own listeners
-/// share, seeded, and each of
-/// `substitutions` put in place once it is first seeded, seeded again and each one's
-/// adapters proved. Nothing where the household has no address to reach it at.
+/// share, seeded, and each of `substitutions` put in place once it is first seeded, seeded
+/// again and each one's adapters proved. Nothing where no address reaches the household.
 ///
 /// # Panics
 ///
@@ -571,13 +570,14 @@ fn started_with(
     started_by(
         Core::beneath(root),
         root,
-        (forms, settings),
+        (forms, settings, true),
         protocol,
         substitutions,
     )
 }
 
-/// As [`started_with`], by the lemonfiber `core` runs.
+/// As [`started_with`], by the lemonfiber `core` runs, its household tier on every
+/// interface unless `narrowed`.
 ///
 /// # Panics
 ///
@@ -585,7 +585,7 @@ fn started_with(
 fn started_by(
     core: Core,
     root: &std::path::Path,
-    (forms, settings): (&[&str], &[(&str, &str)]),
+    (forms, settings, narrowed): (&[&str], &[(&str, &str)], bool),
     protocol: &str,
     substitutions: &[Substitution],
 ) -> Option<Core> {
@@ -626,15 +626,13 @@ fn started_by(
     let mut set = vec!["settings", "set"];
     set.extend(addressed.iter().map(String::as_str));
     step(&core.agreed(&set), "the household's address");
-    step(
-        &core.agreed(&[
-            "config",
-            "set",
-            lemonfiber_core::config::LAN_BIND_KEY,
-            household.as_str(),
-        ]),
-        "the household tier on the household's address",
-    );
+    if narrowed {
+        let key = lemonfiber_core::config::LAN_BIND_KEY;
+        step(
+            &core.agreed(&["config", "set", key, household.as_str()]),
+            "the household tier on the household's address",
+        );
+    }
     let mut up = vec!["up"];
     up.extend(forms);
     let started = core.approved_installs(&up);

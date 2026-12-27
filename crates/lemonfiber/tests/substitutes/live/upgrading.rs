@@ -90,7 +90,7 @@ fn settled(container: &Value) -> bool {
 /// Where one does not within [`SETTLES_WITHIN`], naming each.
 fn running(whose: &str) -> BTreeMap<String, Value> {
     let mut held = Err("the engine was not asked".to_owned());
-    let whole = waited(SETTLES_WITHIN, || {
+    let came_up = waited(SETTLES_WITHIN, || {
         held = containers();
         held.as_ref()
             .is_ok_and(|held| !held.is_empty() && held.values().all(settled))
@@ -102,7 +102,7 @@ fn running(whose: &str) -> BTreeMap<String, Value> {
         .map(|(service, container)| (service, container.pointer("/State")))
         .collect();
     assert!(
-        whole,
+        came_up,
         "the stack of {whose} does not run whole: {unsettled:?} {:?}",
         held.as_ref().err()
     );
@@ -282,15 +282,16 @@ fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
 }
 
 /// A stack the lemonfiber at `release` sets up beneath `root`, held to running whole, then
-/// started by this build, which prints how long the door was away and what every container
-/// holds in memory at rest.
+/// started by this build under the same settings, which prints how long the door was away
+/// and what every container holds in memory at rest.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(release: &Path, root: &Path) {
     let released = Core::of(release, root);
-    let Some(released) = started_by(released, root, (&[FORM], &[]), USENET.protocol, &[]) else {
+    let Some(released) = started_by(released, root, (&[FORM], &[], false), USENET.protocol, &[])
+    else {
         return;
     };
     let before = running("the release");
@@ -328,6 +329,7 @@ pub fn run(release: &Path, root: &Path) {
     behind_fences(&door, &after);
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
+    println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();
     assert!(broken.is_empty(), "the upgrade broke {broken:?}");
 
