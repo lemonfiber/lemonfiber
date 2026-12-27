@@ -123,7 +123,9 @@ fn what_the_pictures_are_shipped_under_stays_in_the_stack_and_is_never_given_to_
     assert_eq!(names(&notices), before);
     assert!(!names(&notices.join("licences")).is_empty());
     assert_eq!(names(&at).len(), CARRIED);
-    assert!(names(&at).iter().all(|name| name.ends_with(".png")));
+    assert!(names(&at)
+        .iter()
+        .all(|name| lemonfiber_manifest::container::is_picture(name)));
 }
 
 #[test]

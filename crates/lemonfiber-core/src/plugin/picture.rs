@@ -22,8 +22,8 @@ use crate::screening::{Raster, RASTER};
 pub(crate) const GENERIC: &str = "generic.png";
 
 /// What the name a plugin's own picture is kept under ends with, after its service's id. No
-/// picture of the set holds a second dot, and no two services share an id, so it is no
-/// other picture's name.
+/// picture of the set ends so and no two services share an id, so it is no other picture's
+/// name, and a wiring naming one is read as naming none.
 const OWN: &str = ".own.png";
 
 /// The most bytes a picture weighs.
@@ -192,7 +192,7 @@ pub(crate) fn chosen(service: &str, named: Option<&str>, held: &dyn Fn(&str) -> 
     [
         own(service),
         named
-            .filter(|named| is_picture(named))
+            .filter(|named| is_picture(named) && !named.ends_with(OWN))
             .map_or(default, str::to_owned),
     ]
     .into_iter()

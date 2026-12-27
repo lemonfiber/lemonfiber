@@ -111,18 +111,31 @@ pub(crate) async fn renewed(
     displaced: &[String],
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    let owed: Vec<String> = given(ctx, showing, installing, &|service| {
-        scope.is_empty() || scope.iter().any(|one| one == service)
-    })?
-    .into_iter()
-    .filter(|one| one.owed)
-    .map(|one| one.service)
-    .collect();
+    let owed = before_start(ctx, (showing, installing), scope)?;
     super::renewed(ctx, scope, &[displaced, &owed].concat(), removing).await?;
-    for service in &owed {
-        taken_up(ctx, service);
-    }
+    owed.iter().for_each(|service| taken_up(ctx, service));
     Ok(())
+}
+
+/// Give each service of `showing` a start of `scope` reaches its pictures as [`renewed`]
+/// does; each of them owed a start over them.
+///
+/// # Errors
+///
+/// As [`given`].
+fn before_start(
+    ctx: &Ctx,
+    (showing, installing): (&[Installed], Option<&Installed>),
+    scope: &[String],
+) -> Result<Vec<String>, Box<Problem>> {
+    let given = given(ctx, showing, installing, &|service| {
+        scope.is_empty() || scope.iter().any(|one| one == service)
+    })?;
+    Ok(given
+        .into_iter()
+        .filter(|one| one.owed)
+        .map(|one| one.service)
+        .collect())
 }
 
 /// Record that `service` is owed no start over its pictures, having none running that was

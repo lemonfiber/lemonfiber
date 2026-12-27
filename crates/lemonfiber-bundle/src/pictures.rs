@@ -97,7 +97,7 @@ pub fn pictures(root: &Path) -> Result<Pictures, Refused> {
     let named: BTreeSet<&str> = every(&index).map(|one| one.file.as_str()).collect();
     said.extend(
         held.iter()
-            .filter(|path| path.ends_with(".png") && !named.contains(path.as_str()))
+            .filter(|path| is_png(path) && !named.contains(path.as_str()))
             .map(|path| format!("{path} is held and {INDEX} does not name it")),
     );
     for one in every(&index).filter(|one| is_picture(&one.file)) {
@@ -129,6 +129,13 @@ pub fn pictures(root: &Path) -> Result<Pictures, Refused> {
     } else {
         Err(broken(said))
     }
+}
+
+/// Whether the file at `path` is one a picture's name ends as.
+fn is_png(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|kind| kind == "png")
 }
 
 /// Every picture the index names, the drawn one first.

@@ -140,3 +140,15 @@ fn a_picture_reached_through_a_link_is_refused() {
 
     assert!(refused(&root).contains("sonarr.png is a symbolic link"));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_directory_of_pictures_reached_through_a_link_is_refused() {
+    let elsewhere = catalogue("linked-to", &index(1, &[]), &[]);
+    let root = catalogue("linked-from", &index(1, &[]), &[]);
+    let at = root.join(PICTURES);
+    assert!(std::fs::remove_dir_all(&at).is_ok());
+    assert!(std::os::unix::fs::symlink(elsewhere.join(PICTURES), &at).is_ok());
+
+    assert!(refused(&root).contains("is a symbolic link"));
+}

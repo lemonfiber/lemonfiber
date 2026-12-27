@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::Manifest;
 
-use super::{chosen, judged, own, shipped, Unfit, GENERIC, MOST_BYTES};
+use super::{chosen, judged, own, shipped, Unfit, GENERIC, MOST_BYTES, OWN};
 use crate::plugin::first_party::FirstParty;
 
 /// A PNG's signature and header giving `wide` and `high`, padded to `weighs` bytes.
@@ -217,4 +217,14 @@ fn no_picture_is_read_through_a_link() {
         matches!(&refused, Err(why) if why.iter().any(|one| one.contains("through no link"))),
         "{refused:?}"
     );
+}
+
+#[test]
+fn no_wiring_shows_the_picture_another_plugin_ships_for_its_own_service() {
+    let held = |name: &str| name == own("shower") || name == GENERIC;
+    assert_eq!(chosen("shower", None, &held), own("shower"));
+    assert_eq!(chosen("other", Some(&own("shower")), &held), GENERIC);
+    assert!(lemonfiber_bundled::PICTURES
+        .iter()
+        .all(|(name, _)| !name.ends_with(OWN)));
 }
