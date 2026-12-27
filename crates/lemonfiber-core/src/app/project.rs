@@ -379,6 +379,7 @@ pub(crate) fn materialised_with(
     pass: Pass,
     started: Option<&BTreeSet<String>>,
 ) -> Result<Option<StackEdit>, Failure> {
+    readable(text)?;
     let edit = materialised_as(ctx, FILE, text, pass)?;
     if pass != Pass::Preview {
         started.map_or_else(
@@ -387,6 +388,17 @@ pub(crate) fn materialised_with(
         )?;
     }
     Ok(edit)
+}
+
+/// Refuse `text` as the project where Compose would not read it, whatever wrote it so: the
+/// file the last act wrote stays as it is.
+///
+/// # Errors
+///
+/// Where it would not, saying why.
+fn readable(text: &str) -> Result<(), Failure> {
+    crate::project::document::unreadable(text)
+        .map_or(Ok(()), |reason| Err(Failure::Uncomposed { reason }))
 }
 
 /// Write `text` as the file `name` beneath the project directory as `pass` says,

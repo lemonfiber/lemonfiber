@@ -38,6 +38,10 @@ pub struct LifecycleReport {
     pub rehearsed: bool,
     /// The exit status, absent for a rehearsal or a signalled process.
     pub status: Option<i32>,
+    /// The last lines Compose wrote where the command it ran did not succeed, each value the
+    /// secret store holds withheld. Absent where it succeeded, said nothing or did not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compose_said: Option<String>,
     /// What each service ended up doing, where the action waited to find out, or
     /// where a start did not complete, read once when it ended.
     ///

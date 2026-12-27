@@ -258,6 +258,9 @@ fn every_failure() -> [Failure; 9] {
         Failure::Unrecognised {
             names: vec!["service jellyfin: health.kind: unknown variant plex".to_owned()],
         },
+        Failure::Uncomposed {
+            reason: "services: duplicate entry with key \"twin\"".to_owned(),
+        },
         Failure::NowhereToWrite,
         Failure::NotWritten {
             path: "/tmp/x".into(),

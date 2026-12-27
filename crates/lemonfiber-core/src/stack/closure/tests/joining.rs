@@ -109,3 +109,17 @@ fn a_plugin_runs_with_the_forms_the_last_start_ran() {
         && !comics.runs_with(&named(&["tv"]), manifest)
         && comics.runs_with(&[], manifest)));
 }
+
+#[test]
+fn a_service_the_plan_already_holds_is_not_named_a_second_time() {
+    let held = planned(&["books"], &[])
+        .and_then(|plan| plan.services.first().cloned())
+        .unwrap_or_default();
+    let plan = planned(&["books"], &[plugin(&held, &["books"])]);
+
+    assert!(!held.is_empty());
+    assert_eq!(
+        plan.map(|plan| plan.services.iter().filter(|one| **one == held).count()),
+        Some(1)
+    );
+}

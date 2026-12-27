@@ -85,6 +85,12 @@ pub enum Failure {
         /// Every violation, each naming where it is.
         violations: Vec<String>,
     },
+    /// The project lemonfiber would write is none Compose reads.
+    #[error("the project lemonfiber would write is none Compose reads: {reason}")]
+    Uncomposed {
+        /// What stands in it twice or does not read, and where.
+        reason: String,
+    },
     /// The stack could not be written where it was asked to go.
     #[error("the stack could not be written to {path}: {reason}")]
     NotWritten {
@@ -171,6 +177,15 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(violations.join("\n")),
+            Self::Uncomposed { reason } => Problem::new(
+                STACK_INVALID,
+                "The project lemonfiber would write for Docker cannot be read",
+                "A name in it stands twice, or it does not read at all, so Docker would refuse the whole of it. Nothing was written: the project already there is as it was, and what runs keeps running.",
+                Remedy::new("See which installed plugin brings the name below, and remove it")
+                    .with_detail("lemonfiber plugin installed"),
+            )
+            .in_state(State::Guided)
+            .with_detail(reason.clone()),
             Self::NowhereToWrite => Problem::new(
                 STACK_NOT_SET_UP,
                 "lemonfiber has not been set up on this machine yet",

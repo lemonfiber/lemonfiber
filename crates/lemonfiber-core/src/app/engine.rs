@@ -23,6 +23,7 @@ pub(crate) use declared::{catalogue, forms, provenance, version};
 mod diagnosis;
 mod egressed;
 mod estimating;
+mod failing;
 mod fenced;
 mod fetching;
 pub(crate) mod first;
@@ -260,6 +261,7 @@ async fn readied(
         command: command.clone(),
         rehearsed: ctx.dry_run,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -448,6 +450,7 @@ async fn worked(
         .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
     let output = first::ran_or_judged(ctx, ran, judging).await?;
     report.status = output.status;
+    report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
     let down = (action == &Action::Down && output.succeeded())
         .then(|| super::project::topology(ctx, &manifest).ok())

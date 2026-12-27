@@ -528,3 +528,38 @@ fn a_service_inside_the_guard_the_operator_chose_is_reached_at_that_guard() {
         Some("rival-guard")
     );
 }
+
+/// A part installed from another copy than the one trusted keeps the place, the names and
+/// the links of the stack's service, and is handed what a third-party plugin is.
+#[test]
+fn a_part_from_another_copy_stands_in_and_is_trusted_as_a_third_party() {
+    let mut replacing = crate::test_support::a_placed("jellyfin", &[], Some(8096));
+    replacing.replaces = Some("jellyfin".to_owned());
+    let installed = crate::test_support::an_installed("jellyfin", vec![replacing]);
+    let set = [crate::plugin::first_party::FirstParty {
+        plugin: "jellyfin",
+        manifest: "cd34",
+        tree: crate::test_support::A_TREE,
+    }];
+    let fillers = crate::test_support::stack()
+        .manifest()
+        .map(|manifest| {
+            super::Fillers::trusting(
+                &manifest,
+                &[installed],
+                &super::super::Chosen::default(),
+                None,
+                &set,
+            )
+        })
+        .unwrap_or_default();
+
+    let jellyfin: Vec<_> = fillers
+        .services()
+        .filter(|one| one.id == "jellyfin")
+        .collect();
+    assert_eq!(jellyfin.len(), 1);
+    assert!(jellyfin
+        .iter()
+        .all(|one| { one.stands_in() && one.holder() == super::Holder::ThirdParty("jellyfin") }));
+}

@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "compose_said": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "condition": {
       "type": [
         "anyOf(null,ref:Condition)"

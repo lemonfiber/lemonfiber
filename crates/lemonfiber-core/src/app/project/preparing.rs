@@ -7,7 +7,7 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
 use super::{
-    current, materialised_with, mounting, moved, networks_ensured, retired, rooted,
+    current, materialised_with, mounting, moved, networks_ensured, readable, retired, rooted,
     secrets_written, Networking, Pass,
 };
 use crate::error::{Diagnose, Problem};
@@ -36,7 +36,8 @@ pub(crate) struct Prepared {
 ///
 /// # Errors
 ///
-/// Where the register cannot be read, a network cannot be made, the project, a secrets
+/// Where the project is none Compose would read, before a network is made or a file is
+/// written; where the register cannot be read, a network cannot be made, the project, a secrets
 /// file or the journal cannot be written, or a start is asked over a refused `DATA_ROOT`.
 pub(crate) async fn prepared(
     ctx: &Ctx,
@@ -46,13 +47,19 @@ pub(crate) async fn prepared(
 ) -> Result<Prepared, Box<Problem>> {
     let register = super::super::plugins::read(ctx)?;
     let installed = register.installed();
+    let written = current(ctx, manifest, installed);
+    readable(&written.text).map_err(|failure| Box::new(failure.problem()))?;
     let networking = if starting {
         let topology = super::placed_on(ctx, manifest, installed);
         networks_ensured(ctx, &topology).await?
     } else {
         Networking::default()
     };
-    let project = current(ctx, manifest, installed);
+    let project = if starting {
+        current(ctx, manifest, installed)
+    } else {
+        written
+    };
     let pass = if ctx.dry_run {
         Pass::Preview
     } else {

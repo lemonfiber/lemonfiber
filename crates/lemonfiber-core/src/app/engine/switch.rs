@@ -169,12 +169,7 @@ async fn moving(
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let switched = stopping_off(
-        ctx,
-        (&project, &stack),
-        &running,
-        &holding(&plan, &addressed, &running),
-    );
+    let switched = stopping_off(ctx, (&project, &stack), &running, (&plan, &addressed));
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -192,6 +187,7 @@ async fn moving(
         command: command.clone(),
         rehearsed: ctx.dry_run,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -239,6 +235,7 @@ async fn moving(
             .await
             .map_err(|err| Box::new(err.problem()))?;
         report.status = output.status;
+        report.compose_said = super::failing::said(ctx, &output);
         halted::after(ctx, &Action::Stop(leaving_behind.clone()), &leaving_behind).await;
         if !output.succeeded() {
             return Ok(report);
@@ -251,6 +248,7 @@ async fn moving(
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
+    report.compose_said = super::failing::said(ctx, &started);
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
@@ -279,22 +277,22 @@ fn holding(plan: &Plan, addressed: &[String], running: &[Service]) -> Vec<String
     holds
 }
 
-/// What a switch moves, given what is running and what the new closure holds, with the
+/// What a switch to `plan`, which starts `addressed`, moves of what is running, with the
 /// command stopping what it leaves behind where it leaves anything, each service `project`
 /// has lemonfiber write beside one of those among it.
 fn stopping_off(
     ctx: &Ctx,
     (project, stack): (&crate::project::Project, &std::path::Path),
     running: &[Service],
-    holds: &[String],
+    (plan, addressed): (&Plan, &[String]),
 ) -> Switched {
-    let mut switched = moved(running, holds);
+    let mut switched = moved(running, &holding(plan, addressed, running));
     if !switched.stopped.is_empty() {
-        let plan = leaving(running, &switched.stopped);
+        let behind = leaving(running, &switched.stopped);
         let mut stopping = switched.stopped.clone();
-        stopping.extend(beside(&plan, project));
+        stopping.extend(beside(&behind, project));
         switched.stop_command = Some(build(
-            &plan,
+            &behind,
             &ctx.settings,
             stack,
             &Action::Stop(stopping),

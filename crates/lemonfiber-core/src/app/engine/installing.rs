@@ -400,6 +400,7 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
         command: Vec::new(),
         rehearsed: false,
         status: None,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

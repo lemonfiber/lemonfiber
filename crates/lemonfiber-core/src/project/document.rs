@@ -15,6 +15,14 @@ pub(crate) fn yaml(document: &impl Serialize) -> String {
     serde_norway::to_string(document).unwrap_or_default()
 }
 
+/// Why `text` is no document Compose reads, where it is none: it does not parse, or a
+/// service, a network or a key of one stands in it twice.
+pub(crate) fn unreadable(text: &str) -> Option<String> {
+    serde_norway::from_str::<serde_norway::Value>(text)
+        .err()
+        .map(|why| why.to_string())
+}
+
 /// Every profile a service of the document `text` sits in.
 pub(crate) fn profiles(text: &str) -> std::collections::BTreeSet<String> {
     let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();

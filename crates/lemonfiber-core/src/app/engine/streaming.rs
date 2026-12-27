@@ -317,9 +317,15 @@ const PULLING: [&str; 9] = [
     "Already exists",
 ];
 
+/// Whether `line` is one Compose writes about pulling an image.
+fn pulls(line: &str) -> bool {
+    PULLING.iter().any(|word| line.contains(word))
+}
+
 /// Run `command`, handing the narrator each line the engine writes while pulling as it
 /// arrives: every line of a pull, and of a start those [`PULLING`] names. The lines it keeps
-/// are those [`super::registry::decides`] reads to decide whether the command runs again.
+/// are every one that is not about pulling, so what a command that fails said last is known,
+/// and those [`super::registry::decides`] reads to decide whether the command runs again.
 pub(super) async fn narrated(
     ctx: &Ctx,
     command: &[String],
@@ -333,13 +339,13 @@ pub(super) async fn narrated(
     };
     while let Some(event) = progress.recv().await {
         if let Progress::Line(line) = &event {
-            if super::registry::decides(line) {
+            if super::registry::decides(line) || !pulls(line) {
                 output.stderr.push_str(line);
                 output.stderr.push('\n');
             }
         }
         match event {
-            Progress::Line(line) if !starting || PULLING.iter().any(|word| line.contains(word)) => {
+            Progress::Line(line) if !starting || pulls(&line) => {
                 ctx.narrator.pulled(&line).await;
             }
             Progress::Line(_) => {}

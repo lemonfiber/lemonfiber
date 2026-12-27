@@ -21,6 +21,13 @@
         "type": "string"
       }
     },
+    "compose_said": {
+      "description": "The last lines Compose wrote where the command it ran did not succeed, each value the\nsecret store holds withheld. Absent where it succeeded, said nothing or did not run.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "condition": {
       "description": "What those services amount to, as one word.",
       "anyOf": [
