@@ -446,7 +446,7 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
 }
 
 /// A proxy whose published ports the project changed is created again at once, and one
-/// created from what the project says is left as it runs.
+/// created from what the project says is left as it runs, as is one the operator runs.
 #[tokio::test]
 async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-republished");
@@ -482,6 +482,10 @@ async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry(
     republished(&other).await;
     let (unlabelled, idle) = running(&ctx, None);
     republished(&unlabelled).await;
+    let mut theirs = ctx.clone();
+    theirs.settings.unmanaged = vec![("proxy".to_owned(), "mine to run".to_owned())];
+    let (theirs, untouched) = running(&theirs, Some("another"));
+    republished(&theirs).await;
 
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-unproxied");
     let unproxied = proxied_beside(&project, Fake::silent(), vec![the_comics()]);
@@ -490,6 +494,7 @@ async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry(
 
     assert!(brought(&ran), "{:?}", ran.seen());
     assert!(!brought(&idle), "{:?}", idle.seen());
+    assert!(!brought(&untouched), "{:?}", untouched.seen());
     assert!(!brought(&none), "{:?}", none.seen());
 }
 
