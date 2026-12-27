@@ -202,6 +202,7 @@ impl Machine {
             exit: None,
             entry: None,
             networks: Vec::new(),
+            inside: None,
             image_id: String::new(),
         }
     }

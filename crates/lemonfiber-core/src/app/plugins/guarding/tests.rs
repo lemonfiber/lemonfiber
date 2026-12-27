@@ -139,6 +139,7 @@ fn both_moved() -> Vec<Moved> {
         .map(|guard| Moved {
             plugin: guard.to_owned(),
             service: guard.to_owned(),
+            from: None,
             taken: true,
             why: None,
         })
@@ -744,3 +745,5 @@ async fn an_up_moves_the_guards_once_and_its_rehearsal_takes_none() {
     assert!(second.as_ref().is_ok_and(Vec::is_empty), "{second:?}");
     assert_eq!(moves_journalled(&ctx).len(), 2);
 }
+
+mod behind;

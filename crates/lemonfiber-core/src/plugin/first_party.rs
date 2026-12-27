@@ -1,8 +1,12 @@
 //! Which installed plugins are first-party: the ones this build embeds from the signed
-//! default bundle, by id and the digests of their manifest and their tree.
+//! default bundle, by id and the digests of their manifest and their tree, and those an
+//! earlier release's bundle pinned that are installed still.
 //!
 //! Read off the build rather than off the record, so a plugin the build no longer names
-//! is third-party at once, however it was installed.
+//! is third-party at once, however it was installed. What earlier releases pinned says only
+//! whose what is installed is: what may be installed is asked of [`EMBEDDED`] alone.
+
+use lemonfiber_bundled::{Earlier, Stage, EARLIER, PINNED};
 
 use super::Installed;
 
@@ -10,6 +14,41 @@ pub use lemonfiber_bundled::FirstParty;
 
 /// Every first-party plugin this build embeds, as the bundle pins them.
 pub const EMBEDDED: &[FirstParty] = lemonfiber_bundled::FIRST_PARTY;
+
+/// Every copy an installed plugin is first-party at: each this build embeds, and each an
+/// earlier release pinned that was not withdrawn.
+pub const TRUSTED: &[FirstParty] = lemonfiber_bundled::TRUSTED;
+
+/// A plugin installed at another copy than the one this build pins for its id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Behind {
+    /// The newest release whose bundle pinned the copy installed, where one did.
+    pub release: Option<&'static str>,
+    /// Why that copy is not trusted any more, where it was withdrawn.
+    pub withdrawn: Option<&'static str>,
+}
+
+/// How `installed` is behind, where this build installs or offers a plugin of its id and
+/// what is installed is not the copy it pins.
+#[must_use]
+pub fn behind(installed: &Installed) -> Option<Behind> {
+    let through_the_plugin_path = PINNED.iter().any(|one| {
+        one.first_party.plugin == installed.plugin
+            && matches!(one.stage, Some(Stage::Installed | Stage::Offered))
+    });
+    (through_the_plugin_path && !holds(EMBEDDED, installed)).then(|| since(EARLIER, installed))
+}
+
+/// What `earlier` says of the copy `installed` is at: nothing where no release pinned it.
+fn since(earlier: &[Earlier], installed: &Installed) -> Behind {
+    let copy = earlier
+        .iter()
+        .find(|one| holds(std::slice::from_ref(&one.first_party), installed));
+    Behind {
+        release: copy.map(|one| one.release),
+        withdrawn: copy.and_then(|one| one.withdrawn),
+    }
+}
 
 /// Whether `installed` is one of `set`, by id, manifest and tree alike.
 #[must_use]

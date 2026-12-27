@@ -353,7 +353,7 @@ pub enum Kind {
         current: Option<String>,
     },
     /// One of lemonfiber's own guards was moved from the stack's own service onto its
-    /// plugin, which the release that moved it moves for good.
+    /// plugin, or to the copy of it a release ships, which that release does for good.
     MovedInPlace {
         /// The stack's own service the guard's plugin took the place of.
         service: String,

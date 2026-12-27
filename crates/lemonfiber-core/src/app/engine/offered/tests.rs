@@ -51,6 +51,7 @@ fn report() -> LifecycleReport {
         passing: None,
         fencing: None,
         unfenced: Vec::new(),
+        outside_fence: Vec::new(),
         unegressed: Vec::new(),
         waiting: Vec::new(),
         rendering: None,

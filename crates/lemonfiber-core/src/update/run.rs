@@ -117,14 +117,17 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unvetted: Option<crate::model::Unvetted>,
     /// Each part this release installs as a plugin that the stack still runs as its own
-    /// service after this run: a move in place on offer, which a confirmed update takes.
+    /// service after this run, a move in place on offer, and each plugin still installed at
+    /// another copy than this release's, an update of it on offer: a confirmed update takes
+    /// both.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moves: Vec<crate::app::plugins::MoveOffered>,
-    /// Each move in place this run took, or tried to take and could not, with why.
+    /// Each move in place and each update of a plugin this run took, or tried to take and
+    /// could not, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub moved: Vec<Moved>,
-    /// Each of lemonfiber's own guards this run moved onto its plugin, or would move once
-    /// confirmed, for good and with no yes of its own; one it could not move stays on
+    /// Each of lemonfiber's own guards this run moved onto its plugin or brought to this
+    /// release's copy of it, or would once confirmed, for good and with no yes of its own; one it could not move stays on
     /// offer and says why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guards: Vec<Moved>,
@@ -201,6 +204,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         .await
         .map_err(|_| Box::new(not_checked()))?;
     let changes = update::changes(&moving, &images, &ctx.settings.project);
+    let changes = moving::apart(ctx, changes);
     let moving_in = moving::read(ctx, &manifest, asked.service.as_deref()).await;
     let offer = offered(&changes, &moving::words(&moving_in));
     if let Some(answered) = asked.offer.as_deref().filter(|answered| *answered != offer) {
@@ -214,7 +218,14 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         crate::app::plugins::guarding::rehearsed(ctx, &manifest).await
     };
     let report = if asked.confirm {
-        Box::pin(staging::apply(ctx, &manifest, changes, asked.wait)).await?
+        let bringing = moving::updates(&moving_in, &asked.approved);
+        Box::pin(staging::apply(
+            ctx,
+            &manifest,
+            (changes, bringing),
+            asked.wait,
+        ))
+        .await?
     } else {
         let active = waiting(ctx, &changes).await;
         Report::proposed(changes, active, false)

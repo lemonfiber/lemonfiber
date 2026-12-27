@@ -35,6 +35,7 @@ fn exited(service: &str) -> Container {
         exit: Some(1),
         entry: None,
         networks: Vec::new(),
+        inside: None,
         image_id: String::new(),
     }
 }

@@ -53,7 +53,7 @@ async fn acting(ctx: &Ctx, mode: Mode, confirmed: bool) -> Result<Outcome, Box<P
             &found.survey,
             &found.running,
             confirmed,
-            crate::plugin::first_party::EMBEDDED,
+            crate::plugin::first_party::TRUSTED,
         )
         .await
         .map(Outcome::Import),

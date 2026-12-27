@@ -41,6 +41,10 @@ fn moving(plugin: &str, approvals: &[&str]) -> MoveOffered {
         plugin: plugin.to_owned(),
         service: plugin.to_owned(),
         configured_by: None,
+        from: None,
+        shipped_in: None,
+        withdrawn: None,
+        changes: Vec::new(),
         taking: Vec::new(),
         approvals: approvals.iter().map(|one| (*one).to_owned()).collect(),
     }

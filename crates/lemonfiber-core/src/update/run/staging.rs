@@ -46,11 +46,12 @@ pub(crate) const OPERATION: &str = "update";
 /// How often a started service is asked whether it is answering yet.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// Take the steps, behind the backup, and say what each of them came to.
+/// Take the steps, behind the backup, and say what each of them came to: the backup alone
+/// where there is no step to take and `bringing` says a plugin is updated after it.
 pub(super) async fn apply(
     ctx: &Ctx,
     manifest: &Manifest,
-    changes: Vec<Change>,
+    (changes, bringing): (Vec<Change>, bool),
     wait: Waiting,
 ) -> Result<Report, Box<Problem>> {
     // First, and of the confirmed run alone: this is the one lifecycle path that does
@@ -62,14 +63,14 @@ pub(super) async fn apply(
     engine::verified(ctx).await?;
 
     let taking = ordered(manifest, &changes);
-    if taking.is_empty() {
+    if taking.is_empty() && !bringing {
         return Ok(Report::proposed(changes, Vec::new(), true));
     }
     // Built while nothing has been touched, so a stack that cannot be resolved or
     // written stops the run before the first service is stopped rather than after a
     // backup has been taken and half of them have moved.
     let (taking, held) = steps(ctx, manifest, taking).await?;
-    if taking.is_empty() {
+    if taking.is_empty() && !bringing {
         return Ok(Report {
             held,
             ..Report::proposed(changes, Vec::new(), true)
@@ -315,9 +316,12 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
 /// Best effort, and nothing is reported from it: a fetch that did not land leaves the
 /// start that follows to fetch for itself, which reports what it could not fetch the
 /// way it always has. A machine where fetching is switched off fetches nothing here,
-/// and its starts are told never to. `taking` holds a step: an update left with none
-/// returns before it fetches.
+/// and its starts are told never to. Nothing is fetched for a run with no step to take,
+/// since a fetch that names no service is one of every service.
 async fn fetched(ctx: &Ctx, taking: &[Step]) {
+    if taking.is_empty() {
+        return;
+    }
     let services = taking
         .iter()
         .map(|step| step.change.service.clone())

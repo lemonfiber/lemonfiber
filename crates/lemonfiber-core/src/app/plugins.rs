@@ -84,7 +84,7 @@ mod newest;
 pub(crate) mod claimed;
 mod following;
 pub(crate) use browsing::routed;
-pub(crate) use embedding::{from_this_build, read_after};
+pub(crate) use embedding::{from_this_build, read_after, updated_from_this_build};
 pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;

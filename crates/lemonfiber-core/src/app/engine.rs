@@ -282,6 +282,7 @@ async fn readied(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced,
+        outside_fence: Vec::new(),
         unegressed,
         waiting,
         rendering: beside.rendering,
@@ -475,6 +476,9 @@ async fn worked(
     }
     if let Some(before) = restarting {
         report.first = first::started(ctx, &before, &addressed).await;
+    }
+    if starts(action) || matches!(action, Action::Restart(_)) {
+        report.outside_fence = super::project::outside::left_outside(ctx, &manifest).await;
     }
 
     Ok(report)

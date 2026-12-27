@@ -123,3 +123,34 @@ pub(crate) fn settings_recorded(ctx: &crate::app::Ctx, recorded: &[(&str, &str)]
         )
     });
 }
+
+/// `plugin`, installed on `ctx`, recorded instead at the newest copy an earlier release
+/// shipped of it, then as `change` makes it.
+#[track_caller]
+pub(crate) fn aged(
+    ctx: &crate::app::Ctx,
+    plugin: &str,
+    change: impl Fn(&mut crate::plugin::Installed),
+) {
+    let earlier = lemonfiber_bundled::EARLIER
+        .iter()
+        .rfind(|one| one.first_party.plugin == plugin && one.withdrawn.is_none());
+    let mut register = crate::app::plugins::read_or_empty(ctx);
+    let mut was = register
+        .installed()
+        .iter()
+        .find(|one| one.plugin == plugin)
+        .cloned()
+        .unwrap_or_else(|| unreachable!("{plugin} is installed"));
+    let Some(earlier) = earlier else {
+        unreachable!("an earlier release shipped {plugin}");
+    };
+    earlier.first_party.manifest.clone_into(&mut was.manifest);
+    earlier.first_party.tree.clone_into(&mut was.tree);
+    earlier.release.clone_into(&mut was.version);
+    change(&mut was);
+    register.forget(plugin);
+    assert!(register.record(was).is_ok());
+    let kept = crate::app::plugins::kept_at(ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+}

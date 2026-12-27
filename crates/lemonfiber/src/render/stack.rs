@@ -270,6 +270,13 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     for unrendered in &report.unrendered {
         lines.put(unrendered.clone());
     }
+    if !report.outside_fence.is_empty() {
+        lines.put(format!(
+            "running outside their fence, as they did before it: {}. `lemonfiber up` puts each \
+             behind it.",
+            plain(&report.outside_fence.join(", "))
+        ));
+    }
     for why in report.fencing.iter().chain(&report.rendering) {
         lines.put(format!("not asked: {why}"));
     }

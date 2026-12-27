@@ -60,7 +60,9 @@ pub async fn diagnose(
 }
 
 /// The checks only a diagnosis runs, each running an image: whether the engine holds a
-/// fence's rules, and every run proof an installed plugin declares.
+/// fence's rules, and every run proof an installed plugin declares; beside them, whether
+/// each service behind a fence runs behind it, which an install that starts one service
+/// leaves as it found it.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -71,12 +73,19 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         random: Arc::clone(&ctx.seams.random),
         confined: Arc::clone(&ctx.seams.confined),
     };
+    let fenced = crate::app::project::guarded(ctx, &stack.manifest, &stack.installed).fenced;
     let fence = crate::doctor::fencing::FenceCheck::new(
         Arc::clone(&ctx.seams.program),
         lemonfiber_bundled::FENCE,
-        crate::app::project::guarded(ctx, &stack.manifest, &stack.installed).fenced,
+        fenced.clone(),
     );
-    std::iter::once(Box::new(fence) as Box<dyn Check>)
+    let unfenced = crate::doctor::unfenced::UnfencedCheck::new(
+        Arc::clone(&ctx.seams.engine),
+        ctx.settings.project.clone(),
+        fenced,
+    );
+    [Box::new(fence) as Box<dyn Check>, Box::new(unfenced)]
+        .into_iter()
         .chain(
             stack
                 .installed

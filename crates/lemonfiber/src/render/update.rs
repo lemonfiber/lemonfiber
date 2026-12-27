@@ -34,7 +34,13 @@ pub(crate) fn asking(report: &Report) -> Lines {
 fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = Lines::default();
     let current = report.state == State::Current;
-    if current {
+    let behind = report.moves.iter().any(|one| one.from.is_some());
+    if current && behind {
+        lines.put(
+            "Every service the stack runs itself is on the version this build of lemonfiber pins, \
+             and what is installed from an earlier release is not:",
+        );
+    } else if current {
         lines.put("Every service is on the version this build of lemonfiber pins.");
     } else {
         lines.put(heading(report.state));
@@ -80,7 +86,7 @@ fn heading(state: State) -> &'static str {
 }
 
 /// One step, with the size of it and what taking it means.
-fn step(change: &Change) -> Lines {
+pub(super) fn step(change: &Change) -> Lines {
     let mut lines = Lines::default();
     lines.put(format!(
         "  {}  {} to {}  ({})",

@@ -125,6 +125,9 @@ pub struct Container {
     pub entry: Option<String>,
     /// The engine's name for each network it is on.
     pub networks: Vec<String>,
+    /// The engine's id for the container whose network it runs inside, where it runs inside
+    /// another's.
+    pub inside: Option<String>,
     /// The engine's id for the image it runs.
     pub image_id: String,
 }

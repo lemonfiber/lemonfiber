@@ -51,6 +51,7 @@ pub mod scheduled;
 pub mod seasons;
 pub mod storage;
 pub mod telling;
+pub(crate) mod unfenced;
 pub mod vpn;
 pub mod waiting;
 pub mod wiring;

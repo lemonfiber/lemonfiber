@@ -199,7 +199,7 @@ async fn moving(
         held: None,
         offer: None,
         unvetted: crate::overlay::unvetted(ctx),
-        moves: Vec::new(),
+        moves: crate::app::plugins::moving_in::on_offer(ctx, &manifest).await,
         guards,
         installing: Vec::new(),
         swept: networking.swept_with(&sweep),
@@ -208,6 +208,7 @@ async fn moving(
         passing: beside.passing,
         fencing: beside.fencing,
         unfenced: super::fenced::held_back(&Action::Up, &project)?,
+        outside_fence: Vec::new(),
         unegressed: super::egressed::held_back(&Action::Up, &project)?,
         waiting: super::holding::wanting(ctx, &manifest),
         rendering: beside.rendering,
@@ -244,6 +245,7 @@ async fn moving(
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);

@@ -107,7 +107,8 @@ pub struct Tunnel {
 
 impl Reporting {
     /// An engine reporting the named services in one state, each running the image of the
-    /// id `image-` and its name.
+    /// id `image-` and its name, and each in the network of the service of its name and
+    /// `-fence` where that is one of them.
     #[must_use]
     pub fn holding(services: &[&str], lifecycle: Lifecycle, health: Health) -> Self {
         Self {
@@ -124,6 +125,10 @@ impl Reporting {
                     exit: None,
                     entry: None,
                     networks: Vec::new(),
+                    inside: services
+                        .iter()
+                        .find(|one| one.strip_suffix("-fence") == Some(*service))
+                        .map(|fence| format!("id-{fence}")),
                     image_id: format!("image-{service}"),
                 })
                 .collect(),

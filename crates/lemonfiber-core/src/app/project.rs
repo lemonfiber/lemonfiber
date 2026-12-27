@@ -14,6 +14,7 @@ mod linking;
 mod mounting;
 mod moving;
 mod networking;
+pub(crate) mod outside;
 pub(crate) mod passing;
 pub(crate) mod picturing;
 mod preparing;

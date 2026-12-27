@@ -20,6 +20,7 @@ fn container(project: &str, service: &str) -> Container {
         exit: None,
         entry: None,
         networks: Vec::new(),
+        inside: None,
         image_id: String::new(),
     }
 }
