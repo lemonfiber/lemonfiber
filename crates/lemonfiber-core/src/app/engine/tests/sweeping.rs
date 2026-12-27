@@ -410,10 +410,12 @@ async fn said_when_the_removal_answers(
 
 /// The containers of a machine a plugin with a fence was removed from: the fence it left
 /// behind, one lemonfiber did not write, and the one of a service still in the project.
-const LEFT: [&str; 6] = [
+const LEFT: [&str; 8] = [
     "prowlarr",
     "flaresolverr",
     "nzbhydra2",
+    "trackarr",
+    "caddy",
     "byparr-fence",
     "theirs-fence",
     "flaresolverr-fence",
