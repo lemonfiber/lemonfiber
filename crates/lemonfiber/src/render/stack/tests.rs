@@ -187,6 +187,20 @@ fn a_run_that_was_not_rehearsed_and_reports_no_condition_says_only_what_it_did()
     assert_eq!(text, "down: media");
 }
 
+#[test]
+fn a_failed_run_is_followed_by_what_compose_said() {
+    let failed = LifecycleReport {
+        status: Some(1),
+        compose_said: Some("services.seerr: bad\nline two".to_owned()),
+        ..a_lifecycle("up", a_plan("media", Vec::new()))
+    };
+    let said = lifecycle(&failed).text();
+    assert!(
+        said.contains("Compose exited 1\n  services.seerr: bad\n  line two"),
+        "{said}"
+    );
+}
+
 /// The half of the failed-start defect a person sees. The other half is the exit
 /// status, and both are read from the same field so a screen and a script cannot
 /// come away with different accounts of one run.

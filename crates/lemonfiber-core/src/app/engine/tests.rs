@@ -254,6 +254,7 @@ async fn a_rehearsed_start_takes_nothing_away() {
 }
 
 mod sweeping;
+mod unfenced;
 
 #[test]
 fn a_part_a_choice_passed_over_is_not_among_what_starting_everything_starts() {
@@ -286,3 +287,6 @@ fn a_part_a_choice_passed_over_is_not_among_what_starting_everything_starts() {
         "{services:?}"
     );
 }
+
+mod touching;
+mod unheld;

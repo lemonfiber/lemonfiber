@@ -46,6 +46,21 @@ impl<'a> Hold<'a> {
             .collect()
     }
 
+    /// Why `project` holds `service` back, in the words a start naming it is refused with,
+    /// `wanting` saying what each service held back waits for; nothing where it does not.
+    pub(super) fn said(
+        project: &'a Project,
+        service: &str,
+        wanting: impl Fn() -> Vec<Waiting>,
+    ) -> Option<String> {
+        let why: Vec<String> = Self::of(project, service)
+            .into_iter()
+            .map(|hold| hold.refusal(service, &wanting))
+            .map(|refused| refused.detail.unwrap_or(refused.summary))
+            .collect();
+        (!why.is_empty()).then(|| why.join("; "))
+    }
+
     /// The refusal of an action naming `service` held back for this reason, `wanting`
     /// saying what each service held back waits for.
     fn refusal(self, service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {

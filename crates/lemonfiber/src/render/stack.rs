@@ -243,6 +243,9 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     // screen and a caller cannot come away with different accounts of one run.
     if !report.rehearsed && report.status != Some(0) {
         lines.put(unfinished(report));
+        for said in report.compose_said.iter().flat_map(|said| said.lines()) {
+            lines.put(format!("  {}", plain(said)));
+        }
     }
 
     // What narrowing moved. The kept list is the point of the verb — it is the

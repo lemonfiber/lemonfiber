@@ -7234,10 +7234,10 @@
         "type": "object"
       },
       "Footprint": {
-        "description": "The memory the stack estimates a set of services needs.\n\nAn estimate by name as well as by description, because a figure read as a\nmeasurement is one an operator believes and acts on. It is the sum of what each\nservice declares; nothing here has looked at anything running.",
+        "description": "The memory the stack estimates a set of services needs.\n\nAn estimate by name as well as by description, because a figure read as a\nmeasurement is one an operator believes and acts on. It is the sum of what each\nservice declares and its fence holds; nothing here has looked at anything running.",
         "properties": {
           "estimated_mib": {
-            "description": "The sum of the estimates the services declare, in MiB.",
+            "description": "The sum of the estimates the services declare, with what the fence of each running\nbehind one holds at rest, in MiB.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -10028,6 +10028,13 @@
             },
             "type": "array"
           },
+          "compose_said": {
+            "description": "The last lines Compose wrote where the command it ran did not succeed, each value the\nsecret store holds withheld. Absent where it succeeded, said nothing or did not run.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "condition": {
             "anyOf": [
               {
@@ -10040,7 +10047,7 @@
             "description": "What those services amount to, as one word."
           },
           "fencing": {
-            "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not. Absent for every other action.",
+            "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
             "type": [
               "string",
               "null"
@@ -15950,6 +15957,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "memory_mib": {
+            "description": "The memory it expects to need, in MiB, where its manifest declares it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "name": {
             "default": "",
@@ -23880,6 +23896,13 @@
           "state": {
             "$ref": "#/components/schemas/UpdateState",
             "description": "The one word the run comes to."
+          },
+          "stayed_down": {
+            "description": "Each service the run stopped for the backup that its last start did not bring back,\nsince the stack holds it back, with why: what it waits for, a proof owed it that did\nnot hold, or that no fence or no egress can be written for it.",
+            "items": {
+              "$ref": "#/components/schemas/SubstitutionUnran"
+            },
+            "type": "array"
           },
           "stopped": {
             "description": "Every service it started that was stopped again because a proof owed it did not\nhold.",

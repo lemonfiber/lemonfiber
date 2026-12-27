@@ -45,6 +45,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         }],
         halted: Some("sonarr did not come back".to_owned()),
         held: vec!["gluetun".to_owned()],
+        stayed_down: Vec::new(),
         offer: String::new(),
         unvetted: None,
         moved: Vec::new(),

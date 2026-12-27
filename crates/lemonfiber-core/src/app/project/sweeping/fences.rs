@@ -37,6 +37,35 @@ pub(super) async fn of(
         .collect()
 }
 
+/// Each network of the project the container of a service `topology` holds behind a fence, or
+/// of that fence, stands on, while the engine was last not shown to hold a fence's rules or
+/// its host answered no address: what no change takes away from under a service it holds
+/// back. None while a fence can be written, or where the engine will not say what it holds.
+pub(in crate::app::project) async fn standing_unfenced(
+    ctx: &Ctx,
+    topology: &Topology,
+) -> BTreeSet<String> {
+    if super::super::nftables_held(ctx) && !super::super::host_addresses(ctx).is_empty() {
+        return BTreeSet::new();
+    }
+    let behind = |service: &str| {
+        topology.placed.contains_key(service)
+            && topology
+                .namespace(service)
+                .unwrap_or(service)
+                .ends_with(crate::fence::SUFFIX)
+    };
+    ctx.seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|container| behind(&container.service))
+        .flat_map(|container| container.networks)
+        .collect()
+}
+
 /// The engine's id for each image on this machine in the repository this build's fence is in.
 async fn images(ctx: &Ctx) -> BTreeSet<String> {
     let repository = lemonfiber_bundled::FENCE.map(crate::fence::repository);

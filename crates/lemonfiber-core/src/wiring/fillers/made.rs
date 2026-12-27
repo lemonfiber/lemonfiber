@@ -60,7 +60,7 @@ pub(super) fn brought(
     one: &Installed,
     placed: &Placed,
     project: Option<&Path>,
-    first_party: bool,
+    trusted: &[crate::plugin::first_party::FirstParty],
 ) -> Filler {
     let plugin = one.plugin.as_str();
     Filler {
@@ -81,7 +81,7 @@ pub(super) fn brought(
         media_types: placed.media_types.clone(),
         provides: placed.provides.clone(),
         contracts: placed.speaks.clone(),
-        first_party,
+        first_party: crate::plugin::first_party::holds(trusted, one),
         granted: one
             .granted
             .iter()
@@ -105,7 +105,10 @@ pub(super) fn brought(
         upstream: placed.upstream_held(plugin),
         accounts: project.and_then(|project| Accounts::of(one, placed, project)),
         native: placed.native.clone(),
-        replaces: placed.replaces.clone(),
+        replaces: placed
+            .replaces
+            .clone()
+            .filter(|service| crate::plugin::first_party::stands_for(trusted, one, service)),
         via: placed
             .fields
             .network

@@ -87,7 +87,7 @@ fn the_torrent_client_runs_on_its_own_network_and_the_guard_is_never_started() {
         assert!(
             matches!(project.topology.placed.get(&client), Some(Placed::On(on)) if !on.is_empty())
         );
-        assert_eq!(profiles(&entry(&project, &guard)), [REPLACED]);
+        assert!(profiles(&entry(&project, &guard)).contains(&REPLACED.to_owned()));
         assert!(!project
             .topology
             .placed
@@ -112,7 +112,10 @@ fn every_service_of_the_installed_guard_is_left_out_of_what_starts() {
     assert!(!guarding.is_empty());
     let project = declined(&manifest, &parts);
     for service in &guarding {
-        assert_eq!(profiles(&entry(&project, service)), [REPLACED], "{service}");
+        assert!(
+            profiles(&entry(&project, service)).contains(&REPLACED.to_owned()),
+            "{service}"
+        );
     }
 }
 

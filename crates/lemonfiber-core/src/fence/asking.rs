@@ -51,6 +51,39 @@ pub(crate) struct Engine<'a> {
     pub(crate) pull: bool,
 }
 
+/// What [`probed`] answers of the fence `image` a build pins, reaching nothing, or that it
+/// pins none.
+///
+/// # Errors
+///
+/// Why they were not shown to hold them.
+pub(crate) async fn pinned(engine: Engine<'_>, image: Option<&str>) -> Result<(), Unshown> {
+    match image {
+        Some(image) => probed(engine, image, &[]).await,
+        None => Err(Unshown::Unasked(
+            "this build pins no fence image".to_owned(),
+        )),
+    }
+}
+
+/// Why the engine's containers were not shown to hold the rules a fence installs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unshown {
+    /// They cannot, in the words the fence's image gave.
+    Cannot(String),
+    /// They were not asked, or answered nothing that can be read.
+    Unasked(String),
+}
+
+impl Unshown {
+    /// Why, in words.
+    pub(crate) fn why(self) -> String {
+        match self {
+            Self::Cannot(why) | Self::Unasked(why) => why,
+        }
+    }
+}
+
 /// What `image` answers, run as `fence addresses` on the host's network.
 ///
 /// # Errors
@@ -76,7 +109,7 @@ pub(crate) async fn probed(
     engine: Engine<'_>,
     image: &str,
     reaching: &[&str],
-) -> Result<(), String> {
+) -> Result<(), Unshown> {
     let args: Vec<&str> = std::iter::once(PROBED)
         .chain(reaching.iter().copied())
         .collect();
@@ -88,23 +121,24 @@ pub(crate) async fn probed(
         (&GRANTED, MEMORY),
         PROBING,
     )
-    .await?;
+    .await
+    .map_err(Unshown::Unasked)?;
     match ran.ended {
         Ended::Exited(0) => {
-            let said = text(ran.stdout)?;
+            let said = text(ran.stdout).map_err(Unshown::Unasked)?;
             if super::holds(&said) {
                 return Ok(());
             }
-            Err(format!(
+            Err(Unshown::Unasked(format!(
                 "asked {PROBING}, the engine answered {:?} rather than {HOLDS:?}",
                 said.trim()
-            ))
+            )))
         }
-        Ended::Exited(UNHELD) => Err(format!(
+        Ended::Exited(UNHELD) => Err(Unshown::Cannot(format!(
             "the engine's containers cannot hold the nftables rules a fence installs: {}",
-            text(ran.stdout)?.trim()
-        )),
-        ended => Err(unanswered(ended, PROBING)),
+            text(ran.stdout).map_err(Unshown::Unasked)?.trim()
+        ))),
+        ended => Err(Unshown::Unasked(unanswered(ended, PROBING))),
     }
 }
 

@@ -59,7 +59,8 @@ pub async fn diagnose(
     Ok(report)
 }
 
-/// A check for every run proof an installed plugin declares, which only a diagnosis runs.
+/// The checks only a diagnosis runs, each running an image: whether the engine holds a
+/// fence's rules, and every run proof an installed plugin declares.
 fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
     let running = crate::doctor::proved::Running {
         program: Arc::clone(&ctx.seams.program),
@@ -70,10 +71,18 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         random: Arc::clone(&ctx.seams.random),
         confined: Arc::clone(&ctx.seams.confined),
     };
-    stack
-        .installed
-        .iter()
-        .flat_map(|installed| crate::doctor::proved::declared(installed, &running))
+    let fence = crate::doctor::fencing::FenceCheck::new(
+        Arc::clone(&ctx.seams.program),
+        lemonfiber_bundled::FENCE,
+        crate::app::project::guarded(ctx, &stack.manifest, &stack.installed).fenced,
+    );
+    std::iter::once(Box::new(fence) as Box<dyn Check>)
+        .chain(
+            stack
+                .installed
+                .iter()
+                .flat_map(|installed| crate::doctor::proved::declared(installed, &running)),
+        )
         .collect()
 }
 

@@ -28,12 +28,11 @@ use crate::stack::closure::{Plan, Running};
 /// or the forms cannot be resolved — an unknown name among them, a form that
 /// refuses company, or a closure the configuration empties.
 pub(crate) async fn preview(ctx: &Ctx, forms: &[String]) -> Result<Plan, Box<Problem>> {
-    let (_, mut plan) = resolved(ctx, forms)?;
+    let (_, plan) = resolved(ctx, forms)?;
+    let (mut plan, installing, offer) = super::installing::offering(ctx, plan).await;
     plan.running = already_running(ctx, &plan.services).await;
-    if let Some(offline) = super::installing::offline(ctx, forms).await? {
-        plan.installing = offline.installs;
-        plan.offer = offline.offer;
-    }
+    plan.installing = installing;
+    plan.offer = offer;
     Ok(plan)
 }
 
