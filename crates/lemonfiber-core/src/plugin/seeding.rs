@@ -14,15 +14,18 @@ use std::path::Path;
 use base64::Engine as _;
 use lemonfiber_contract::adapter::{MINTED_DOMAIN, MINTED_HEX};
 use lemonfiber_manifest::container::{Minted, RecordedWith, RECORDED_MINTED};
-use lemonfiber_plugin::seeding::{filled, placeholders, Form, MOST_PLACEHOLDERS};
-use lemonfiber_plugin::{Manifest, Violation};
+use lemonfiber_plugin::seeding::{filled, placeholders, Form};
+use lemonfiber_plugin::Manifest;
 use lemonfiber_ports::random::Random;
 
 use super::placing::{configuration, Lands, Write};
 use super::program::{shipped as held, Starting};
 use super::stating::placeholding;
 
-pub(crate) mod recorded;
+mod recorded;
+mod refusing;
+
+pub(crate) use refusing::unshippable;
 
 /// How many random bytes a minted secret is made of, each written as two of its
 /// [`MINTED_HEX`] hexadecimal digits.
@@ -102,90 +105,6 @@ pub(crate) fn shipped_by(
             .map(|placed| placed.service.as_str()),
         source,
     )
-}
-
-/// Every entry of the configuration tree of the source at `source` that is not the
-/// directory of one of `services`, refused naming its path.
-#[must_use]
-pub fn strays<'a>(services: impl IntoIterator<Item = &'a str>, source: &Path) -> Vec<Violation> {
-    let tree = crate::project::entry::CONFIGURATION_TREE;
-    let declared: BTreeSet<&str> = services.into_iter().collect();
-    let mut found: Vec<String> = std::fs::read_dir(source.join(tree))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
-            (!directory || !declared.contains(name.as_str())).then(|| format!("{tree}/{name}"))
-        })
-        .collect();
-    found.sort();
-    found
-        .into_iter()
-        .map(|location| Violation {
-            location,
-            message: format!(
-                "is not the directory of a service the plugin declares, and a plugin ships \
-                 starting files only under {tree}/<service id>/"
-            ),
-        })
-        .collect()
-}
-
-/// What is wrong with any of the starting files `shipped` against `manifest`, each file on
-/// its own and each service's files together.
-#[must_use]
-pub fn refused(manifest: &Manifest, shipped: &[Shipped]) -> Vec<Violation> {
-    shipped
-        .iter()
-        .flat_map(|file| {
-            lemonfiber_plugin::seeding::refused(manifest, &file.service, &file.path, &file.bytes)
-        })
-        .chain(crowded(shipped))
-        .chain(covered(manifest, shipped))
-        .collect()
-}
-
-/// Each starting file shipped where its service's declared certificate or key is written.
-fn covered(manifest: &Manifest, shipped: &[Shipped]) -> Vec<Violation> {
-    shipped
-        .iter()
-        .filter(|file| {
-            manifest
-                .services
-                .iter()
-                .filter(|service| service.id == file.service)
-                .filter_map(|service| service.certificate.as_ref())
-                .any(|laid| file.path == laid.key || file.path == laid.certificate)
-        })
-        .map(|file| Violation {
-            location: format!("service {}.certificate", file.service),
-            message: format!(
-                "{} is a starting file, where lemonfiber writes the certificate it declares",
-                file.path
-            ),
-        })
-        .collect()
-}
-
-/// Each service whose starting files hold more placeholders in all than one may.
-fn crowded(shipped: &[Shipped]) -> Vec<Violation> {
-    let mut counted: BTreeMap<&str, usize> = BTreeMap::new();
-    for file in shipped {
-        *counted.entry(&file.service).or_default() += placeholding(&file.bytes).len();
-    }
-    counted
-        .into_iter()
-        .filter(|(_, count)| *count > MOST_PLACEHOLDERS)
-        .map(|(service, count)| Violation {
-            location: format!("config/{service}"),
-            message: format!(
-                "holds {count} placeholders, past the {MOST_PLACEHOLDERS} a service's starting \
-                 files may hold"
-            ),
-        })
-        .collect()
 }
 
 /// Whether `bytes` name a secret, and so are written with its value, owner-only.

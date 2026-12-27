@@ -191,18 +191,26 @@ async fn a_sibling_that_exits_before_its_health_passes_fails_its_service_with_it
     assert_eq!(serving.removed().len(), 1);
 }
 
-#[cfg(unix)]
+/// The joining manifest, its Redis started over `recording/redis.conf` in its recordings.
+fn replacing() -> String {
+    joining().replace(
+        "args        = [\"redis-server\", \"/config/redis.conf\"]\n",
+        "args        = [\"redis-server\", \"/config/redis.conf\"]\n\
+         recorded_replacements = { \"redis.conf\" = \"recording/redis.conf\" }\n",
+    )
+}
+
 #[tokio::test]
 async fn a_sibling_whose_starting_files_will_not_be_copied_fails_its_service_before_any_starts() {
-    let at = source("joining-uncopied", &joining());
+    let at = source("joining-uncopied", &replacing());
     seeded(&at);
-    let _ = std::os::unix::fs::symlink("/etc/hosts", at.join("config/sonarr-redis/linked"));
     let serving = sonarr();
     let read = recorded(&at, &serving).await;
     let failed = read.map(|read| read.failed).unwrap_or_default();
     assert!(
         matches!(failed.as_slice(), [Failed { service, step, why, .. }]
-            if service == "sonarr" && step == "joined sibling" && why.contains("linked is a link")),
+            if service == "sonarr" && step == "joined sibling"
+                && why.contains("recording/redis.conf is not there")),
         "{failed:?}"
     );
     assert!(serving.asked().is_empty());
@@ -210,14 +218,7 @@ async fn a_sibling_whose_starting_files_will_not_be_copied_fails_its_service_bef
 
 #[tokio::test]
 async fn a_joined_sibling_is_started_over_the_file_that_replaces_its_starting_file() {
-    let at = source(
-        "joining-replaced",
-        &joining().replace(
-            "args        = [\"redis-server\", \"/config/redis.conf\"]\n",
-            "args        = [\"redis-server\", \"/config/redis.conf\"]\n\
-             recorded_replacements = { \"redis.conf\" = \"recording/redis.conf\" }\n",
-        ),
-    );
+    let at = source("joining-replaced", &replacing());
     seeded(&at);
     let _ = std::fs::create_dir_all(at.join("recording"));
     let _ = std::fs::write(

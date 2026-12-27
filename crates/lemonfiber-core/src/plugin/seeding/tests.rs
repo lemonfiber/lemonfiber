@@ -162,7 +162,7 @@ fn a_services_starting_files_hold_no_more_placeholders_in_all_than_it_may() {
         path: path.to_owned(),
         bytes: text.clone().into_bytes(),
     };
-    let said = super::crowded(&[
+    let said = super::refusing::crowded(&[
         shipped("komga", "a.ini"),
         shipped("komga", "b.ini"),
         shipped("adapter", "c.ini"),
@@ -477,7 +477,7 @@ fn a_starting_file_where_a_declared_certificate_is_written_is_refused() {
     };
     let said = manifest
         .map(|manifest| {
-            super::covered(
+            super::refusing::covered(
                 &manifest,
                 &[
                     shipped("qualitysync", "tls/key.pem"),
@@ -512,11 +512,11 @@ fn only_a_declared_services_directory_may_hold_starting_files() {
             .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
         assert!(std::fs::write(file, bytes).is_ok());
     }
-    let found: Vec<String> = super::strays(["komga"], &source)
+    let found: Vec<String> = super::refusing::strays(["komga"], &source)
         .into_iter()
         .map(|refused| refused.location)
         .collect();
     assert_eq!(found, ["config/kavita", "config/loose.yml"]);
     let nowhere = lemonfiber_fixtures::scratch::Scratch::new("seeding-no-tree");
-    assert!(super::strays(["komga"], &nowhere).is_empty());
+    assert!(super::refusing::strays(["komga"], &nowhere).is_empty());
 }

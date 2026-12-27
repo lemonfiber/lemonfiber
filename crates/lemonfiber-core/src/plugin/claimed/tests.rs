@@ -684,3 +684,53 @@ fn a_check_refuses_a_replacement_for_a_recording_where_no_starting_file_lies() {
     let _ = std::fs::write(at.join("config/kavita/app.conf"), "dht=true\n");
     assert_eq!(refused(), Some(false));
 }
+
+/// What a check refuses of the starting files of a plugin shipping `text` at `path`, and
+/// whether it says the plugin would be installed.
+fn shipping(named: &str, path: &str, text: &str) -> Option<(Vec<String>, bool)> {
+    let at = source(
+        named,
+        MANIFEST,
+        &[
+            ("fixtures/guarded.json", guarded()),
+            ("fixtures/catalogue.json", catalogue()),
+        ],
+    );
+    let file = at.join(path);
+    let _ = file.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(file, text);
+    claimed(&at).ok().map(|read| {
+        (
+            read.refusals.into_iter().map(|one| one.location).collect(),
+            read.installable,
+        )
+    })
+}
+
+#[test]
+fn a_check_refuses_the_starting_files_an_install_refuses() {
+    for (named, path, text, location) in [
+        (
+            "shipping-undeclared",
+            "config/kavita/app.conf",
+            "key={{secret:nobody}}\n",
+            "config/kavita/app.conf",
+        ),
+        (
+            "shipping-stray",
+            "config/elsewhere/app.conf",
+            "dht=true\n",
+            "config/elsewhere",
+        ),
+    ] {
+        assert_eq!(
+            shipping(named, path, text),
+            Some((vec![location.to_owned()], false)),
+            "{named}"
+        );
+    }
+    assert_eq!(
+        shipping("shipping-held", "config/kavita/app.conf", "dht=true\n"),
+        Some((Vec::new(), true))
+    );
+}
