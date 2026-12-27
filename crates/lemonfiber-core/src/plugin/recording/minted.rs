@@ -5,27 +5,32 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use lemonfiber_manifest::container::Value;
+use lemonfiber_manifest::container::{Secret, Value};
 
-use super::stood_in::StandIns;
+use super::stood_in::{needed, StandIns};
 use crate::plugin::installed::Placed;
 use crate::plugin::seeding::{shapes, Shapes, UNMINTED};
 use crate::ports::random::Random;
 
-/// What a run mints with: the randomness, and the shape each secret is declared in.
+/// What a run mints with: the randomness, each secret declared, and the shape it is
+/// declared in.
 pub(super) struct Minting<'a> {
     /// Where minted values come from.
     pub(super) random: &'a dyn Random,
     /// The plugin and the shape each secret it declares is minted in.
     pub(super) shapes: Shapes,
+    /// Each secret the plugin declares.
+    pub(super) declared: &'a [Secret],
 }
 
 impl<'a> Minting<'a> {
-    /// Minting from `random` in the shapes the plugin at `root` declares.
-    pub(super) fn at(root: &Path, random: &'a dyn Random) -> Self {
+    /// Minting from `random` in the shapes the plugin at `root` declares its secrets
+    /// `declared` in.
+    pub(super) fn at(root: &Path, random: &'a dyn Random, declared: &'a [Secret]) -> Self {
         Self {
             random,
             shapes: shapes(root),
+            declared,
         }
     }
 }
@@ -72,7 +77,7 @@ pub(super) fn valued(
 }
 
 /// Each variable of `placed`'s environment that names a secret holding a value for the run,
-/// as `NAME=value`.
+/// as `NAME=value`: none whose secret's needs the run leaves unmet.
 pub(super) fn environment(
     minting: &Minting<'_>,
     secrets: &mut BTreeMap<String, String>,
@@ -82,6 +87,9 @@ pub(super) fn environment(
     let mut env = Vec::new();
     for (name, value) in &placed.fields.env {
         if let Value::Secret(of) = value {
+            if !needed(placed, minting.declared, &of.secret) {
+                continue;
+            }
             if let Some(value) = valued(minting, secrets, &of.secret, made)? {
                 let value = match &of.within {
                     Some(within) => lemonfiber_manifest::container::within::written(within, &value),

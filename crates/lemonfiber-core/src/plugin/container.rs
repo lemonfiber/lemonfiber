@@ -3,9 +3,7 @@
 
 use std::path::PathBuf;
 
-use lemonfiber_manifest::container::{
-    choices, exposes, inside, is_target, Mount, Reach, UserMode, Value,
-};
+use lemonfiber_manifest::container::{exposes, inside, is_target, Mount, Reach, UserMode, Value};
 
 use super::installed::{Installed, Placed, Reached};
 use crate::project::entry::{self, literal, Tier, Unit};
@@ -230,12 +228,7 @@ pub(crate) fn needed(
         .secrets
         .iter()
         .find(|secret| secret.id == id)
-        .is_none_or(|secret| {
-            choices::met(&secret.needs, &|setting| {
-                (reading.setting)(setting)
-                    .or_else(|| choices::defaulted(&placed.fields.env, setting))
-            })
-        })
+        .is_none_or(|secret| entry::met(&placed.fields.env, &secret.needs, reading.setting))
 }
 
 /// Where the plugin's secret `id` is read from: the secret store where it is the plugin's
