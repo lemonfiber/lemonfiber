@@ -71,7 +71,7 @@ const REOPENED: &str = "httpReadSeeker: failed open: ";
 const SEVERED: [&str; 4] = [
     "read tcp ",
     "unexpected EOF",
-    "http2: server sent GOAWAY",
+    "http2: server sent ",
     "http2: client connection lost",
 ];
 
