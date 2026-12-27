@@ -125,3 +125,44 @@ async fn a_guard_given_away_is_left_to_an_update_of_the_stack() {
     assert_eq!(by_an_act, vec![DECLINE.to_owned()]);
     assert_eq!(by_an_update, vec![GATE.to_owned()]);
 }
+
+/// Two plugins updated in one act create the proxy again once, when the act ends, and
+/// neither update does so itself.
+#[tokio::test]
+async fn an_act_updating_several_plugins_creates_the_proxy_again_once() {
+    let mut ctx = both_behind("guards-behind-proxied").await;
+    let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        lemonfiber_fixtures::support::spoke(""),
+    )));
+    ctx.seams.runner = runner.clone();
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["caddy"], Lifecycle::Running, Health::Healthy)
+            .labelled("caddy", Some("another entry"), &[])
+            .over(Arc::new(running(&[GATE, DECLINE]))),
+    );
+    let created = || {
+        runner
+            .seen()
+            .iter()
+            .filter(|argv| {
+                argv.iter().any(|word| word == "up")
+                    && argv.last().is_some_and(|last| last == "caddy")
+            })
+            .count()
+    };
+    let before = crate::app::plugins::read_or_empty(&ctx)
+        .installed()
+        .to_vec();
+
+    let moved = super::super::taken(&ctx, &manifest(&ctx)).await;
+    let by_the_updates = created();
+    crate::seed::run::republished_since(&ctx, &before).await;
+
+    assert_eq!(moved.iter().filter(|one| one.taken).count(), 2, "{moved:?}");
+    assert_eq!((by_the_updates, created()), (0, 1), "{:?}", runner.seen());
+    let now = crate::app::plugins::read_or_empty(&ctx)
+        .installed()
+        .to_vec();
+    crate::seed::run::republished_since(&ctx, &now).await;
+    assert_eq!(created(), 1, "nothing changed since");
+}

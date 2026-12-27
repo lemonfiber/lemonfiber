@@ -85,7 +85,7 @@ pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
-pub(crate) use fronting::{refront, republished, served};
+pub(crate) use fronting::{refront, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
@@ -106,11 +106,10 @@ pub(crate) use withholding::{
     unmanaged_here, watched, Watched,
 };
 
-/// Hold the proxy's routes and ports and the outside watcher's monitors to what is installed
-/// now, as installing, updating or removing a plugin owes each.
+/// Hold the proxy's routes and the outside watcher's monitors to what is installed now, as
+/// installing, updating or removing a plugin owes both.
 pub(crate) async fn reinstalled(ctx: &Ctx) {
     let _ = refront(ctx).await;
-    republished(ctx).await;
     let _ = remonitor(ctx).await;
 }
 

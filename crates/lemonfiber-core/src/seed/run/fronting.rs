@@ -86,6 +86,14 @@ pub(crate) async fn refront(ctx: &Ctx) -> Option<State> {
         .map(|wiring| wiring.state)
 }
 
+/// Bring the ports the proxy publishes up to date, once, where what is installed is no longer
+/// `before`: what an act that installs, updates or removes plugins owes when it ends.
+pub(crate) async fn republished_since(ctx: &Ctx, before: &[Installed]) {
+    if crate::app::plugins::read_or_empty(ctx).installed() != before {
+        republished(ctx).await;
+    }
+}
+
 /// Create the proxy's container again where the ports the project publishes on it for the
 /// services only it reaches are others than it runs with, as installing, updating or
 /// removing a plugin leaves them, and wait until it answers; say why where it did not.

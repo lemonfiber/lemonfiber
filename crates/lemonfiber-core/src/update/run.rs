@@ -218,6 +218,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     }
     moving::unstray(&moving_in, &asked.approved)?;
 
+    let installed = crate::app::plugins::read_or_empty(ctx).installed().to_vec();
     let before = if asked.confirm {
         resting::running(ctx).await
     } else {
@@ -246,6 +247,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         Vec::new()
     };
+    Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
     let left_stopped = if ctx.dry_run || report.halted.is_some() {
         Vec::new()
     } else {
