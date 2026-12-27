@@ -169,7 +169,7 @@ async fn moving(
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let switched = stopping_off(ctx, &stack, &running, &holding(&plan, &addressed));
+    let switched = stopping_off(ctx, &stack, &running, &holding(&plan, &addressed, &running));
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -257,15 +257,19 @@ async fn moving(
     Ok(report)
 }
 
-/// Each service the new closure holds: `plan`'s own, those it holds back among them, and
-/// every other one in `addressed`, which its profiles start.
-fn holding(plan: &Plan, addressed: &[String]) -> Vec<String> {
-    let mut holds = plan.services.clone();
+/// Each service the new closure holds: each in `addressed`, which the switch starts, and
+/// each up already of `plan`'s own or in one of its profiles, one the project holds back
+/// among them, which no start runs and the switch leaves as it stands.
+fn holding(plan: &Plan, addressed: &[String], running: &[Service]) -> Vec<String> {
+    let mut holds = addressed.to_vec();
     holds.extend(
-        addressed
+        running
             .iter()
-            .filter(|service| !plan.services.contains(service))
-            .cloned(),
+            .filter(|service| service.state.stoppable() && !addressed.contains(&service.id))
+            .filter(|service| {
+                plan.services.contains(&service.id) || plan.profiles.contains(&service.profile)
+            })
+            .map(|service| service.id.clone()),
     );
     holds
 }

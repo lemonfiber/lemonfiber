@@ -14,10 +14,7 @@ use crate::app::{Command, Ctx, Restarting};
 use crate::error::codes::life::RESTART_UNMET;
 use crate::stack::compose::Action;
 
-/// Each container running without the fence its service is placed behind.
-const UNFENCED: [&str; 4] = ["door", "decline", "request-gate", "caddy-adapter"];
-
-/// The form every one of them runs with.
+/// The form every container runs with.
 const FORM: &str = "library";
 
 /// A machine with every part the bundle installs installed.
@@ -30,10 +27,13 @@ struct Machine {
     networks: Arc<Networked>,
     /// What runs its commands.
     runner: Arc<Recording>,
+    /// Each container running without the fence its service is placed behind.
+    unfenced: BTreeSet<String>,
 }
 
-/// A machine whose engine runs [`UNFENCED`], each on the networks the project now gives its
-/// fence, and holds every network of the project.
+/// A machine whose engine runs every service of the form the project places behind a fence,
+/// each on the networks the project now gives its fence, and holds every network of the
+/// project.
 async fn machine(name: &str) -> Machine {
     let networks = Networked::holding(&[("lemonfiber", "theirs")]);
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -57,7 +57,9 @@ async fn machine(name: &str) -> Machine {
     }
     let project = crate::app::project::current(&ctx, &manifest, &installed);
     let written = crate::project::document::written(&project.text, &[], "lemonfiber");
-    let engine = UNFENCED.iter().fold(running(&UNFENCED), |engine, service| {
+    let unfenced = placed_behind(&ctx, &manifest, &project);
+    let held: Vec<&str> = unfenced.iter().map(String::as_str).collect();
+    let engine = held.iter().fold(running(&held), |engine, service| {
         let on: Vec<&str> = written
             .get(&crate::fence::of(service))
             .into_iter()
@@ -73,7 +75,28 @@ async fn machine(name: &str) -> Machine {
         ctx,
         networks,
         runner,
+        unfenced,
     }
+}
+
+/// Each service of the form `project` places behind a fence, the stack's own and an
+/// adapter's among them.
+fn placed_behind(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    project: &crate::project::Project,
+) -> BTreeSet<String> {
+    let Ok(plan) =
+        crate::stack::closure::resolve(manifest, &[FORM.to_owned()], ctx.settings.supported())
+    else {
+        unreachable!("the form resolves");
+    };
+    let behind: BTreeSet<String> = crate::project::document::active(&project.text, &plan.profiles)
+        .into_iter()
+        .filter(|service| project.fences.contains_key(service))
+        .collect();
+    assert!(behind.contains("door") && behind.contains("caddy-adapter"));
+    behind
 }
 
 /// Where among `seen` the first Compose command running `verb` is, and the services it names.
@@ -124,7 +147,7 @@ async fn a_start_takes_each_container_away_before_its_fence_takes_its_ports() {
         let up = aimed(&seen, "up");
         assert_eq!(
             gone.as_ref().map(|(_, services)| services.clone()),
-            Some(named(&UNFENCED)),
+            Some(machine.unfenced.clone()),
             "{name}: {came_to:?}: {seen:?}"
         );
         assert!(
@@ -194,6 +217,7 @@ async fn a_restart_of_everything_is_refused_while_a_fence_was_never_created() {
         ctx,
         networks,
         runner,
+        unfenced,
     } = machine("unfenced-restart-all").await;
 
     for ctx in [ctx.clone().rehearsing(), ctx] {
@@ -210,7 +234,7 @@ async fn a_restart_of_everything_is_refused_while_a_fence_was_never_created() {
             refused
                 .as_ref()
                 .is_some_and(|problem| problem.code == RESTART_UNMET
-                    && UNFENCED
+                    && unfenced
                         .iter()
                         .all(|service| problem.summary.contains(&format!(
                             "{service} waits for {}",

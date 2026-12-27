@@ -146,3 +146,41 @@ async fn a_port_only_a_plugins_service_publishes_is_asked_after_before_a_start()
         [(PORT, "tracker")]
     );
 }
+
+/// A service that runs only on a schedule and one lemonfiber writes itself are in the
+/// project and in none of what a whole form is over.
+#[test]
+fn what_runs_on_a_schedule_and_what_lemonfiber_writes_beside_a_service_are_left_out() {
+    let project = crate::project::Project {
+        text: "\
+services:
+  client: { profiles: [torrent] }
+  client-adapter: { profiles: [torrent] }
+  client-adapter-fence: { profiles: [torrent] }
+  pass: { profiles: [torrent] }
+  sweeper: { profiles: [torrent], scale: 0 }
+  waiting: { profiles: [lemonfiber.waiting] }
+"
+        .to_owned(),
+        topology: crate::topology::Topology::default(),
+        fences: std::collections::BTreeMap::from([(
+            "client-adapter".to_owned(),
+            "client-adapter-fence".to_owned(),
+        )]),
+        unfenced: Vec::new(),
+        unegressed: Vec::new(),
+        unrendered: Vec::new(),
+        routes_out: std::collections::BTreeMap::new(),
+        owing: Vec::new(),
+        waiting: Vec::new(),
+    };
+    let plan = crate::stack::closure::Plan::one("client", "torrent");
+
+    for whole in [Action::Up, Action::Stop(Vec::new())] {
+        assert_eq!(
+            crate::app::engine::composing::touched(&whole, &plan, &project),
+            ["client", "client-adapter"],
+            "{whole:?}"
+        );
+    }
+}

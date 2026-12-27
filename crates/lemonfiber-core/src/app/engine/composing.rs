@@ -84,18 +84,24 @@ impl Renewal {
     }
 }
 
-/// Each service `action` over the document of `project` runs, stops or takes away, less the
-/// fence and the egress written beside one: each it names, or everything the profiles of
-/// `plan` start, what `plan` holds first. What the project holds back is in none of them.
-fn touched(action: &Action, plan: &Plan, project: &crate::project::Project) -> Vec<String> {
+/// Each service `action` over the document of `project` keeps running, stops or takes away:
+/// each it names, or everything the profiles of `plan` start, what `plan` holds first, less
+/// each service that runs only on a schedule and each lemonfiber writes itself: a fence, an
+/// egress and the pass service. What the project holds back is in none of them.
+pub(super) fn touched(
+    action: &Action,
+    plan: &Plan,
+    project: &crate::project::Project,
+) -> Vec<String> {
     if let Some(named) = super::named(action) {
         return named;
     }
     let mut active = crate::project::document::active(&project.text, &plan.profiles);
-    let beside = project.egresses_of(&active);
-    active.retain(|service| {
-        !beside.contains(service) && !project.fences.values().any(|fence| fence == service)
-    });
+    let mut left = crate::project::document::unkept(&project.text);
+    left.extend(project.egresses_of(&active));
+    left.extend(project.fences.values().cloned());
+    left.push(crate::pass::SERVICE.to_owned());
+    active.retain(|service| !left.contains(service));
     let (mut held, brought): (Vec<String>, Vec<String>) = active
         .into_iter()
         .partition(|service| plan.services.contains(service));
