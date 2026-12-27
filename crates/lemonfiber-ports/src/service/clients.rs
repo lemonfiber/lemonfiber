@@ -345,8 +345,8 @@ pub enum TransferState {
 
 /// Reading a download client's active transfers for the dashboard.
 ///
-/// Like [`Queues`], a read-only telemetry port kept off the wiring [`Client`]: the
-/// dashboard asks a download client what it is moving right now, a question
+/// Like [`Queues`], a read-only telemetry port kept off the wiring [`Client`](super::Client):
+/// the dashboard asks a download client what it is moving right now, a question
 /// seeding never needs, so the fakes that stand in for wiring need not answer it.
 #[async_trait]
 pub trait Transfers: Send + Sync {
@@ -414,7 +414,7 @@ pub trait Seeding: Send + Sync {
 
 /// Reading a service's queue for the dashboard.
 ///
-/// A port of its own, not a method on [`Client`], because it is a read-only
+/// A port of its own, not a method on [`Client`](super::Client), because it is a read-only
 /// telemetry capability the dashboard uses rather than part of the wiring shape
 /// seeding drives — keeping it apart means the fakes that stand in for a service
 /// being wired need not answer for a question they are never asked.
