@@ -15960,12 +15960,12 @@
           },
           "memory_mib": {
             "description": "The memory it expects to need, in MiB, where its manifest declares it.",
+            "format": "uint32",
+            "minimum": 0,
             "type": [
               "integer",
               "null"
-            ],
-            "format": "uint32",
-            "minimum": 0
+            ]
           },
           "name": {
             "default": "",

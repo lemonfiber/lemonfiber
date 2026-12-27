@@ -147,7 +147,7 @@
         "service": "sonarr"
       }
     ],
-    "offer": "83ef31db",
+    "offer": "ce8d734c",
     "rehearsed": false,
     "stack_edits": [],
     "state": "current"

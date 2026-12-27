@@ -160,6 +160,7 @@
       "DeviceKeyListing",
       "Disposition",
       "Failed",
+      "Footprint",
       "GrantReport",
       "GuardQuestion",
       "HouseholdRemoval",
