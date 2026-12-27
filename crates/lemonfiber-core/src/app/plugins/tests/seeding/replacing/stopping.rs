@@ -59,7 +59,10 @@ fn note(told: &Told, what: &'static str, at: &Path) {
 
 /// Everything `told` noted, in order.
 pub(super) fn noted(told: &Told) -> Vec<(&'static str, String)> {
-    told.lock().map(|told| told.clone()).unwrap_or_default()
+    told.lock()
+        .iter()
+        .flat_map(|told| told.iter().cloned())
+        .collect()
 }
 
 /// Whether `rotation` replaced the key.

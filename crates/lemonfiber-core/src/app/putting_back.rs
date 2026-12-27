@@ -183,7 +183,7 @@ async fn named(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Problem>> {
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
     let run: Vec<&Change> = together(changes, &operation, at);
-    let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().any(|one| made(one)));
+    let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().copied().any(made));
     carried_out(
         ctx,
         (&paths, &stack),
