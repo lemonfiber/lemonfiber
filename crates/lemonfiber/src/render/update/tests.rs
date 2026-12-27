@@ -252,7 +252,7 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
         withdrawn: None,
         changes: Vec::new(),
         taking: Vec::new(),
-        approvals: Vec::new(),
+        approvals: vec!["render@seerr".to_owned()],
     }];
 
     let told = update(&behind).text();
@@ -262,7 +262,10 @@ fn a_plugin_that_is_behind_is_never_shown_as_up_to_date() {
         "{told}"
     );
     assert!(told.contains("seerr is installed at 0.19.2"), "{told}");
-    assert!(told.contains("lemonfiber update stack --confirm"), "{told}");
+    assert!(
+        told.contains("lemonfiber update stack --confirm --approve render@seerr"),
+        "{told}"
+    );
 }
 
 /// What an update started only to prove it is said to be stopped again, with what starts it.

@@ -34,17 +34,28 @@ codes! {
             ask again.",
         household: fault,
     }
-    /// Raised when the stack came down for the capture and the capture would not write.
+    /// Raised when the stack came down for a backup that was not made, and something of it
+    /// would not start again.
     CAPTURE_LEFT_IT_DOWN = "UPDATE-4" {
         severity: Error,
         status: 500,
         since: "0.14.0",
         meaning: "The stack was stopped so the backup could run against databases nothing was \
-            writing to, and the backup would not write. Nothing was updated and nothing opened \
-            its state on a newer image, so there is nothing to undo — but the stack is down, \
-            because stopping it is what came first.",
-        remedy: "Bring the stack back up with lemonfiber up, then fix what stopped the capture \
-            and ask again.",
+            writing to, and the backup was not made. Nothing was updated and nothing opened \
+            its state on a newer image, so there is nothing to undo — but not everything that \
+            was stopped started again. The message names what is down.",
+        remedy: "Start it again with lemonfiber up, then fix what stopped the backup and ask \
+            again.",
+        household: fault,
+    }
+    /// Raised when the stack came down for a backup that was not made, and runs again.
+    BACKUP_NOT_MADE = "UPDATE-6" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "An update makes a backup first, and this one was not made. The stack was \
+            stopped for it and everything that ran runs again. Nothing was updated.",
+        remedy: "Read why the backup was not made, fix that, and ask for the update again.",
         household: fault,
     }
     /// Raised where an update names an offer that is not the one a fresh look at the

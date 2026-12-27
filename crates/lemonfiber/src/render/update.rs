@@ -65,7 +65,16 @@ fn read(report: &Report, telling: bool) -> Lines {
         // know which services moved, and this would be between them and it.
         lines.extend(super::changelog::brought(&report.changelog));
         if telling {
-            lines.spaced("Take them with:  lemonfiber update stack --confirm");
+            let approving: String = report
+                .moves
+                .iter()
+                .flat_map(|one| &one.approvals)
+                .flat_map(|approval| [" --approve ", approval.as_str()])
+                .collect();
+            lines.spaced(format!(
+                "Take them with:  lemonfiber update stack --confirm{}",
+                plain(&approving)
+            ));
         }
     }
     lines

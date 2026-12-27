@@ -1,8 +1,9 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 
-use super::{parked, unparked};
+use super::{captured, parked, unparked};
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -38,9 +39,11 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
     };
 
     let held = parked(&ctx, &manifest).await;
-    unparked(&ctx, &held).await;
+    let ids: Vec<String> = held.iter().map(|one| one.id.clone()).collect();
+    let down = unparked(&ctx, held).await;
 
-    assert_eq!(held, vec!["id-orphan".to_owned()]);
+    assert_eq!(ids, vec!["id-orphan".to_owned()]);
+    assert!(down.is_empty(), "{down:?}");
     assert_eq!(
         asked(&runner),
         vec![
@@ -50,16 +53,48 @@ async fn a_container_the_stack_does_not_hold_is_stopped_for_the_backup_and_start
     );
 }
 
-/// One the engine would not stop is not held as stopped, so it is not started either.
+/// One the engine would not stop is not held as stopped, so it is not started either, and
+/// one it would not start again is named.
 #[tokio::test]
-async fn a_container_the_engine_would_not_stop_is_left_to_the_backup_to_refuse() {
-    let runner = Arc::new(Recording::answering(Ok(refused("no"))));
-    let ctx = machine(&runner);
+async fn a_container_the_engine_would_not_stop_or_start_again_is_told_apart() {
+    let willing = Arc::new(Recording::answering(Ok(spoke(""))));
+    let unwilling = Arc::new(Recording::answering(Ok(refused("no"))));
+    let ctx = machine(&unwilling);
     let Ok(manifest) = crate::test_support::stack().manifest() else {
         unreachable!("the carried stack has a manifest");
     };
 
     assert!(parked(&ctx, &manifest).await.is_empty());
-    unparked(&ctx, &["id-orphan".to_owned()]).await;
-    assert_eq!(asked(&runner).len(), 2);
+    let held = parked(&machine(&willing), &manifest).await;
+    assert_eq!(unparked(&ctx, held).await, vec!["orphan".to_owned()]);
+}
+
+/// A backup refused beside one starts it again as it does the rest, and one that did not
+/// start is named with what else is down.
+#[tokio::test]
+async fn a_refused_backup_starts_the_container_the_stack_does_not_hold_again() {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let ctx = machine(&runner);
+    let Ok(manifest) = crate::test_support::stack().manifest() else {
+        unreachable!("the carried stack has a manifest");
+    };
+
+    let refused = captured(&ctx, &manifest, &BTreeSet::from(["orphan".to_owned()])).await;
+
+    let problem = refused.err();
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(crate::error::codes::update::BACKUP_NOT_MADE)
+    );
+    assert!(
+        problem
+            .and_then(|one| one.cause)
+            .and_then(|cause| cause.detail)
+            .is_some_and(|detail| detail.contains("caddy")),
+        "the backup says what still runs"
+    );
+    assert_eq!(
+        asked(&runner).last(),
+        Some(&vec!["start".to_owned(), "id-orphan".to_owned()])
+    );
 }

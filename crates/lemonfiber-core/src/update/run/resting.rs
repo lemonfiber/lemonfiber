@@ -9,13 +9,15 @@ use lemonfiber_manifest::Manifest;
 
 use super::staging::whole;
 use crate::app::{engine, Ctx};
+use crate::backup::run as backup;
+use crate::error::Problem;
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
 /// Each container of the project the engine still runs whose service the project written now
-/// from `manifest` does not declare, so no stop of the project reached it, by the engine's
-/// id: stopped, and to be started again once the backup is made.
-pub(super) async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<String> {
+/// from `manifest` does not declare, so no stop of the project reached it: stopped, and to be
+/// started again once the backup is made.
+async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<Container> {
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     let left: Vec<Container> = running
         .unwrap_or_default()
@@ -26,24 +28,63 @@ pub(super) async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<String> {
     let mut parked = Vec::new();
     for container in left {
         if !declared.contains(&container.service) && told(ctx, "stop", &container.id).await {
-            parked.push(container.id);
+            parked.push(container);
         }
     }
     parked
 }
 
-/// Start each of `parked` again.
-pub(super) async fn unparked(ctx: &Ctx, parked: &[String]) {
+/// Start each of `parked` again; the service of each the engine would not start.
+async fn unparked(ctx: &Ctx, parked: Vec<Container>) -> Vec<String> {
+    let mut down = Vec::new();
     for container in parked {
-        if !told(ctx, "start", container).await {
+        if !told(ctx, "start", &container.id).await {
             ctx.narrator
                 .say(&format!(
-                    "the container {container}, which the stack no longer holds, was stopped for \
-                     the backup and could not be started again"
+                    "the container of {}, which the stack no longer holds, was stopped for the \
+                     backup and could not be started again",
+                    container.service
                 ))
                 .await;
+            down.push(container.service);
         }
     }
+    down
+}
+
+/// The backup of a stack that was stopped for it, `ran` being the services that ran before.
+///
+/// # Errors
+///
+/// Where it was refused or would not write, once each of `ran` is started again: that
+/// everything runs as before, or which of them does not.
+pub(super) async fn captured(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    ran: &BTreeSet<String>,
+) -> Result<backup::Report, Box<Problem>> {
+    let parked = parked(ctx, manifest).await;
+    let captured = backup::backup(ctx, None).await;
+    let mut down = unparked(ctx, parked).await;
+    let cause = match captured {
+        Ok(report) => return Ok(report),
+        Err(cause) => cause,
+    };
+    let returning = engine::returning(ctx, manifest, ran.iter().cloned());
+    if !returning.is_empty() {
+        let started = whole(ctx, &Action::Start(returning.clone())).await;
+        let living = engine::Containers::read(ctx).await.living();
+        down.extend(
+            returning
+                .into_iter()
+                .filter(|service| started.is_err() || !living.contains(service)),
+        );
+    }
+    Err(Box::new(if down.is_empty() {
+        super::nothing_updated(*cause)
+    } else {
+        super::left_down(&down, *cause)
+    }))
 }
 
 /// Whether the engine did `verb` to `container`.

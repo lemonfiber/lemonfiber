@@ -36,7 +36,8 @@ use crate::agreement::over;
 use crate::app::engine::{in_flight, Unfinished};
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
-    CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING, UPDATE_MOVED,
+    BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
+    UPDATE_MOVED,
 };
 
 /// What was asked of an update.
@@ -375,25 +376,34 @@ fn no_such_service(named: &str, manifest: &Manifest) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The refusal for a capture that would not write, once the stack is already down.
+/// The refusal for a backup that was not made, once everything stopped for it runs again.
 ///
-/// A capture is refused while anything might be writing, so the stack is stopped
-/// before one is attempted. That makes the capture the first thing in the run whose
-/// failure leaves the machine somewhere the operator did not put it, and the backup's
-/// own words are about the archive rather than about the stack — true, and not the
-/// part that needs acting on. So what stopped the capture is carried as the cause and
-/// the state of the stack leads.
-fn left_down(cause: Problem) -> Problem {
+/// What stopped the backup is carried as the cause: the backup's own words are about the
+/// archive, and nothing in them says that the stack was stopped for it and runs again.
+fn nothing_updated(cause: Problem) -> Problem {
+    Problem::declared(
+        BACKUP_NOT_MADE,
+        "the backup could not be made, so nothing was updated and everything runs as before",
+    )
+    .caused_by(cause)
+}
+
+/// The refusal for a backup that was not made, where each of `down`, stopped for it, could
+/// not be started again.
+fn left_down(down: &[String], cause: Problem) -> Problem {
     Problem::new(
         CAPTURE_LEFT_IT_DOWN,
-        "the stack was stopped for the backup, and the backup would not write",
+        format!(
+            "the backup could not be made, and these were stopped for it and did not start \
+             again: {}",
+            down.join(", ")
+        ),
         "Nothing was updated and nothing opened its state on a newer image, so there is \
-         nothing to undo. The stack is down, because it was stopped so the capture could \
-         run with nothing writing to a database.",
-        Remedy::new("Bring the stack back up").with_detail("lemonfiber up"),
+         nothing to undo.",
+        Remedy::new("Start them again").with_detail("lemonfiber up"),
     )
     .or_try(Remedy::new(
-        "Then fix what stopped the capture and ask for the update again",
+        "Then fix what stopped the backup and ask for the update again",
     ))
     .caused_by(cause)
 }
