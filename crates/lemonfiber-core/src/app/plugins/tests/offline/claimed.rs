@@ -46,7 +46,7 @@ fn claimed_over(owner: Vec<Answer>) -> Arc<Fake> {
             "/lemonfiber/adapter/v1/about",
             vec![Answer::reply(
                 200,
-                r#"{"speaks":["owner.claim@1","media.serve@1"],"upstream":"Navidrome","releases":[{"version":"0.65.0","digest":"sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4"}]}"#,
+                r#"{"speaks":["owner.claim@1","media.serve@1"],"upstream":"Navidrome","releases":[{"version":"0.66.0","digest":"sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f"}]}"#,
             )],
         ),
         (

@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use self::core::{strings_under, Core};
 use self::site::{Carried, Release, Site};
-use self::starting::{started, started_with};
+use self::starting::{started, started_with, substituted};
 
 /// The service whose key adds the site as an indexer, and where its port is declared.
 const INDEXER: &str = "prowlarr";

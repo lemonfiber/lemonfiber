@@ -145,7 +145,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:13f957a7e52d9b40b02f40c7ece322aa4702af45a23b88272b0d3f673c46cb3f
+    image: ghcr.io/lemonfiber/decline@sha256:84a47c2e9913d87a15dbcd47cb48256f228c76266d3d2a62e861f6b3d4ca1a66
     profiles:
     - media
     restart: unless-stopped
@@ -265,6 +265,7 @@ services:
     - 0.0.0.0:3000:3000
     volumes:
     - ./config/homepage:/app/config
+    - ./mounts/homepage/pictures:/app/public/icons:ro
     networks:
     - own__homepage
     security_opt:
@@ -339,7 +340,7 @@ services:
     - KILL
     pids_limit: 1024
   navidrome:
-    image: ghcr.io/navidrome/navidrome@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
+    image: ghcr.io/navidrome/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
     profiles:
     - media
     restart: unless-stopped
@@ -457,13 +458,14 @@ services:
     - KILL
     pids_limit: 1024
   radarr:
-    image: lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b
+    image: lscr.io/linuxserver/radarr@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     profiles:
     - movies
     restart: unless-stopped
     environment:
       PGID: '1000'
       PUID: '1000'
+      RADARR__LOG__ANALYTICSENABLED: 'False'
       TZ: Europe/Amsterdam
     ports:
     - 127.0.0.1:7878:7878
@@ -516,7 +518,7 @@ services:
     - KILL
     pids_limit: 1024
   request-gate:
-    image: ghcr.io/lemonfiber/request-gate@sha256:a7b860b6707a01ded86fe52623c03421390ff08022608dd33d7895bc0410a402
+    image: ghcr.io/lemonfiber/request-gate@sha256:048755fd4e713e0fe302ba81f71d22335806a44ed9f2444560464b2cf700f419
     profiles:
     - media
     restart: unless-stopped
@@ -594,6 +596,7 @@ services:
     environment:
       PGID: '1000'
       PUID: '1000'
+      SONARR__LOG__ANALYTICSENABLED: 'False'
       TZ: Europe/Amsterdam
     ports:
     - 127.0.0.1:8989:8989

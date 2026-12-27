@@ -409,8 +409,8 @@ pub struct Wiring {
     /// description.
     #[serde(default)]
     pub dashboard_description: Option<String>,
-    /// The icon its entry on the bundled dashboard shows, named from the dashboard's own
-    /// icon set. Defaults to the service's id with `.png` after it.
+    /// The picture its entry on the bundled dashboard shows, by its file name in the set
+    /// lemonfiber carries. Defaults to the service's id with `.png` after it.
     #[serde(default)]
     pub dashboard_icon: Option<String>,
     /// Whether it has no entry on the bundled dashboard.
