@@ -90,6 +90,12 @@
       ],
       "required": false
     },
+    "outside_fence": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "passing": {
       "type": [
         "null|string"

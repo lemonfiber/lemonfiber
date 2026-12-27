@@ -201,6 +201,7 @@
       "SettingsReport",
       "SetupGuarded",
       "SignInCode",
+      "StackMoveTaken",
       "StackStanding",
       "StackUpdateReport",
       "StatusReport",
@@ -337,6 +338,7 @@
       "STACK-19",
       "STACK-21",
       "STACK-22",
+      "STACK-23",
       "XSEED-1",
       "XSEED-2"
     ],

@@ -466,7 +466,7 @@ that it is a fault of the stack.
 | `PLUGIN-39` | `NOTHING_TO_PROVE` | error | 1 | 404 | 0.18.0 | Nothing by that id is installed, so there is nothing to prove again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-40` | `STRANGER_REPLACING` | error | 1 | 403 | 0.18.0 | Raised when a plugin that is not first-party declares a service replacing one the stack ships. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-41` | `PROOF_RUN_FAILED` | error | 1 | 409 | 0.18.0 | Raised when a proof an installed plugin declares, run as the image's own program, does not hold in the doctor. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-42` | `MOVE_OFFERED` | warning | 1 | 409 | 0.18.0 | Raised when a part this build installs as a plugin still runs as the stack's own service, so moving it in place is on offer. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-42` | `MOVE_OFFERED` | warning | 1 | 409 | 0.18.0 | Raised when a part this build installs as a plugin still runs as the stack's own service, or a plugin is installed at another copy than the one this build ships, so moving or updating it is on offer. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-43` | `PROOF_ASKED_FAILED` | error | 1 | 409 | 0.18.0 | Raised when a proof an installed plugin declares, asked of its service, does not hold in the doctor. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-44` | `NOTHING_TO_RUN` | error | 1 | 404 | 0.18.0 | Raised when a run names a plugin that is not installed, or a demand recipe the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-45` | `MANIFEST_UNKEPT` | error | 1 | 409 | 0.18.0 | Raised when the manifest kept for an installed plugin is missing or is not the one that was installed, so its demand recipes cannot be read. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -728,6 +728,8 @@ that it is a fault of the stack.
 | `STACK-20` | `SERVICE_MARKED` | error | 1 | 503 | 0.20.0 | Raised where a household member's act needs a service a mark is on, stopped again or left running because a proof owed it did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-21` | `SERVICE_WAITING` | error | 1 | 409 | 0.20.0 | Raised where a start or a restart names a service held back until the operator gives what it needs to start. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-22` | `FENCE_UNHELD` | error | 1 | 409 | 0.20.0 | Raised where a start would run services behind a fence and the engine was not shown to hold its rules. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-23` | `PROJECT_UNREADABLE` | error | 5 | 500 | 0.20.0 | Raised where the project lemonfiber would write for Docker is none Compose reads. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-24` | `OUTSIDE_FENCE` | error | 1 | 409 | 0.20.0 | Raised where a service the project places behind a fence runs outside it. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 
