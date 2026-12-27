@@ -259,7 +259,9 @@ struct Ran {
 /// by name each service that ran, since a start naming none starts every one the stack
 /// declares.
 async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, Box<Problem>> {
-    fetched(ctx, taking).await;
+    if !taking.is_empty() {
+        fetched(ctx, taking).await;
+    }
     let before = engine::Containers::read(ctx).await;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // The safety net, and a precondition rather than an offer: a capture that will
@@ -313,12 +315,9 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
 /// Best effort, and nothing is reported from it: a fetch that did not land leaves the
 /// start that follows to fetch for itself, which reports what it could not fetch the
 /// way it always has. A machine where fetching is switched off fetches nothing here,
-/// and its starts are told never to. Nothing is fetched for a run with no step to take,
-/// since a fetch that names no service is one of every service.
+/// and its starts are told never to. `taking` holds a step, since a fetch that names no
+/// service is one of every service.
 async fn fetched(ctx: &Ctx, taking: &[Step]) {
-    if taking.is_empty() {
-        return;
-    }
     let services = taking
         .iter()
         .map(|step| step.change.service.clone())

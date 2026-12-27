@@ -184,6 +184,51 @@ async fn a_backup_that_is_not_made_names_what_would_not_start_again() {
     }));
 }
 
+/// A run where every step succeeded and the stack would not come back afterwards.
+///
+/// The update is done and there is nothing here to roll back. Reporting it as a
+/// failure is what would have an operator reverse a database migration that worked,
+/// which is the one move this whole feature exists to make unnecessary — so the
+/// report survives, and where the stack was left is said in it.
+#[tokio::test]
+async fn a_stack_that_will_not_come_back_does_not_undo_the_update_it_reports() {
+    let machine =
+        Machine::coming(Coming::Answering).refusing_to_bring_it_back(Err(RunFailure::NotFound {
+            program: "docker".to_owned(),
+        }));
+    let machine = running(machine, &["sonarr"]);
+    let archive = Kept::writing(true);
+    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+
+    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    let read = report.as_ref().map(|report| report.state);
+    assert_eq!(
+        read,
+        Some(State::Updated),
+        "a run whose every step succeeded was reported as the update failing"
+    );
+    assert_eq!(
+        machine.started(),
+        vec!["sonarr".to_owned()],
+        "the service moved and answered its probe"
+    );
+    assert!(
+        report
+            .as_ref()
+            .and_then(|report| report.backup.as_ref())
+            .is_some(),
+        "the backup taken before anything moved was dropped with the error"
+    );
+    let halted = report.and_then(|report| report.halted);
+    assert!(
+        halted
+            .as_deref()
+            .is_some_and(|why| why.contains("lemonfiber up")),
+        "nothing said the stack is down or how to bring it back: {halted:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_stack_that_will_not_come_down_is_never_captured_and_never_moved() {
     // The capture is refused while anything might be writing, so a stop that could

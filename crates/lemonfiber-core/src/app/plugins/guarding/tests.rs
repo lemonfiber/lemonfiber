@@ -11,10 +11,9 @@ use crate::app::plugins::Asked;
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::Installs;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::adapted::Adapted;
-use crate::test_support::{a_context, a_password, env_at, guards, Reporting};
+use crate::test_support::{a_context, a_password, a_plugin_act, env_at, guards, Reporting};
 use crate::update::run::Moved;
 
 /// The request gate, the stack's own service and the plugin moving into its place.
@@ -400,46 +399,6 @@ async fn an_update_moves_the_guards_and_offers_neither_as_its_own() {
     assert_eq!(installed(&ctx), vec![DECLINE.to_owned(), GATE.to_owned()]);
 }
 
-/// What a plugin act on `plugin` came to, as a report says it: recorded where `landed`.
-fn act(plugin: &str, landed: bool) -> Installs {
-    let would = crate::test_support::an_installed(plugin, Vec::new());
-    Installs {
-        demand: None,
-        nonconforming: Vec::new(),
-        proof: None,
-        rehearsed: false,
-        agreement: None,
-        removal: None,
-        installed: Vec::new(),
-        install: Some(Box::new(crate::plugin::Install {
-            would,
-            recorded: landed,
-            changes: Vec::new(),
-            proofs: Vec::new(),
-            against: None,
-            verified: None,
-            overrides: Vec::new(),
-            reversed: None,
-            asks: Vec::new(),
-            contests: Vec::new(),
-            recipes_ran: Vec::new(),
-            awaits: Vec::new(),
-            ended: Vec::new(),
-            taking: Vec::new(),
-            granting: Vec::new(),
-            sharing: Vec::new(),
-            waiting: Vec::new(),
-            secured: None,
-        })),
-        update: None,
-        substituted: Vec::new(),
-        sources: Vec::new(),
-        unvetted: None,
-        guards: Vec::new(),
-        unproxied: false,
-    }
-}
-
 /// An install of `plugin` answering `agreement`, where there is one.
 fn installing(plugin: &str, agreement: Option<&str>) -> Asked {
     Asked::Install {
@@ -459,20 +418,35 @@ fn installing(plugin: &str, agreement: Option<&str>) -> Asked {
 async fn installing_another_plugin_moves_the_guards_once_it_lands() {
     let ctx = unmoved("guards-beside-an-install");
 
-    let read = super::carried(&ctx, &installing("komga", None), &act("komga", false)).await;
+    let read = super::carried(
+        &ctx,
+        &installing("komga", None),
+        &a_plugin_act("komga", false),
+    )
+    .await;
     let unlanded = super::carried(
         &ctx,
         &installing("komga", Some("yes")),
-        &act("komga", false),
+        &a_plugin_act("komga", false),
     )
     .await;
-    let itself = super::carried(&ctx, &installing(GATE, Some("yes")), &act(GATE, true)).await;
-    let listed = super::carried(&ctx, &Asked::Installed, &act("komga", true)).await;
+    let itself = super::carried(
+        &ctx,
+        &installing(GATE, Some("yes")),
+        &a_plugin_act(GATE, true),
+    )
+    .await;
+    let listed = super::carried(&ctx, &Asked::Installed, &a_plugin_act("komga", true)).await;
     assert_eq!(read, both_read());
     assert!(unlanded.is_empty() && itself.is_empty() && listed.is_empty());
     assert!(installed(&ctx).is_empty());
 
-    let landed = super::carried(&ctx, &installing("komga", Some("yes")), &act("komga", true)).await;
+    let landed = super::carried(
+        &ctx,
+        &installing("komga", Some("yes")),
+        &a_plugin_act("komga", true),
+    )
+    .await;
 
     assert_eq!(landed, both_moved());
     assert_eq!(installed(&ctx), vec![DECLINE.to_owned(), GATE.to_owned()]);
@@ -507,8 +481,12 @@ async fn an_act_over_a_stack_that_cannot_be_read_carries_no_move() {
     let mut ctx = unmoved("guards-unread");
     ctx.stack = crate::test_support::nowhere();
 
-    let carried =
-        super::carried(&ctx, &installing("komga", Some("yes")), &act("komga", true)).await;
+    let carried = super::carried(
+        &ctx,
+        &installing("komga", Some("yes")),
+        &a_plugin_act("komga", true),
+    )
+    .await;
 
     assert!(carried.is_empty(), "{carried:?}");
     assert!(installed(&ctx).is_empty());

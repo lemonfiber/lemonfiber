@@ -681,3 +681,17 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
 }
 
 mod watching;
+
+#[test]
+fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    assert!(!lifecycle(&report).text().contains("outside their fence"));
+    report.outside_fence = vec!["jellyfin".to_owned(), "seerr".to_owned()];
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains("running outside their fence, as they did before it: jellyfin, seerr."),
+        "{text}"
+    );
+}

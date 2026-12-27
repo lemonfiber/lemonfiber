@@ -259,9 +259,10 @@ fn run(fake: &Machine, argv: &[String]) -> Result<Output, RunFailure> {
             .unwrap_or_else(|| Ok(spoke("")));
     };
     if argv.iter().any(|word| word == "stop") {
-        if let Ok(mut started) = fake.started.lock() {
-            started.retain(|one| !argv.contains(one));
-        }
+        let _ = fake
+            .started
+            .lock()
+            .map(|mut started| started.retain(|one| !argv.contains(one)));
         return Ok(spoke(""));
     }
     if let Some(said) = fake.start.lock().ok().and_then(|mut start| start.take()) {

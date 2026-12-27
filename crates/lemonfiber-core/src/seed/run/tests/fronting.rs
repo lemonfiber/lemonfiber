@@ -483,8 +483,14 @@ async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry(
     let (unlabelled, idle) = running(&ctx, None);
     republished(&unlabelled).await;
 
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-unproxied");
+    let unproxied = proxied_beside(&project, Fake::silent(), installed(false));
+    let (unproxied, none) = running(&unproxied, Some("another"));
+    republished(&unproxied).await;
+
     assert!(brought(&ran), "{:?}", ran.seen());
     assert!(!brought(&idle), "{:?}", idle.seen());
+    assert!(!brought(&none), "{:?}", none.seen());
 }
 
 /// A proxy the engine would not create again is said, with what tries it again.

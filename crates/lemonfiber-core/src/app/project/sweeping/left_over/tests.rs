@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{meeting, of, passes};
-use crate::ports::docker::{Container, Engine, Health, Lifecycle};
+use super::{meeting, of, passes, stood_on};
+use crate::ports::docker::{Container, Engine, Health, Lifecycle, Network, Shape};
 use crate::topology::{Placed, Topology};
 
 /// The containers of `services`, as an engine lists them.
@@ -67,4 +67,28 @@ fn two_blocks_meet_where_either_holds_an_address_of_the_other() {
     assert!(meeting(block(8, 29), block(0, 24)));
     assert!(meeting(block(0, 0), block(8, 29)));
     assert!(!meeting(block(0, 29), block(8, 29)));
+}
+
+/// Only a container that runs keeps the network it is on.
+#[tokio::test]
+async fn a_network_is_stood_on_only_by_a_container_that_runs() {
+    let network = Network {
+        name: "lemonfiber_old".to_owned(),
+        declared: "old".to_owned(),
+        id: "old-0".to_owned(),
+        shape: Shape::default(),
+        gateway: None,
+    };
+    let mut held = containers(&["readarr"]).await;
+    let mut stands = |lifecycle| {
+        for container in &mut held {
+            container.lifecycle = lifecycle;
+            container.networks = vec![network.name.clone()];
+        }
+        let held: Vec<&Container> = held.iter().collect();
+        stood_on(&network, &held, &Topology::default())
+    };
+
+    assert!(stands(Lifecycle::Running));
+    assert!(!stands(Lifecycle::Exited));
 }

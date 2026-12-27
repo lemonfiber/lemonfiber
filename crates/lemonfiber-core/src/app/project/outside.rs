@@ -31,10 +31,9 @@ pub(crate) fn outside(containers: &[Container], fenced: &[String]) -> Vec<String
 /// Each service this machine's project places behind a fence that runs outside it now: none
 /// where the engine or the record of what is installed cannot be read.
 pub(crate) async fn left_outside(ctx: &Ctx, manifest: &Manifest) -> Vec<String> {
-    let Ok(register) = crate::app::plugins::read(ctx) else {
-        return Vec::new();
-    };
-    let fenced = super::guarded(ctx, manifest, register.installed()).fenced;
+    let fenced = crate::app::plugins::read(ctx)
+        .map(|register| super::guarded(ctx, manifest, register.installed()).fenced)
+        .unwrap_or_default();
     if fenced.is_empty() {
         return Vec::new();
     }

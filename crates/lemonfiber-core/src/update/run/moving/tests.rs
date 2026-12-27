@@ -1,5 +1,8 @@
 use super::{held, taken, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
+use crate::doctor::{Category, Finding, Verdict};
+use crate::plugin::{Changed, Restored, Update, Verification};
+use crate::test_support::a_plugin_act;
 
 /// An install that answered with nothing to record took no move, and says so.
 #[tokio::test]
@@ -95,4 +98,58 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
     );
     assert!(!updates(&[reading("3.3.0")], &[]));
     assert!(updates(&[reading("3.5.0")], &[]));
+}
+
+/// An install that was taken back names each check of the stack's it broke.
+#[test]
+fn an_install_taken_back_names_each_check_it_broke() {
+    let mut installs = a_plugin_act("seerr", false);
+    if let Some(install) = installs.install.as_mut() {
+        install.verified = Some(Verification {
+            broke: vec![Changed {
+                now: Finding::in_category(
+                    Category::Services,
+                    "service.door",
+                    "it answers",
+                    Verdict::Pass { note: None },
+                ),
+                before: None,
+            }],
+            unsettled: Vec::new(),
+        });
+    }
+
+    assert_eq!(
+        held(&installs),
+        Err("its install was taken back over service.door".to_owned())
+    );
+}
+
+/// An update that was stopped says why, and that the version it replaced does not run where
+/// it could not be brought back.
+#[test]
+fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
+    let mut installs = a_plugin_act("seerr", false);
+    installs.update = installs.install.take().map(|install| {
+        Box::new(Update {
+            plugin: "seerr".to_owned(),
+            from: "0.18.0".to_owned(),
+            to: "0.20.0".to_owned(),
+            interrupts: Vec::new(),
+            went_back: crate::app::putting_back::Reversal::default(),
+            install: *install,
+            reshipped: Vec::new(),
+            stopped: Some("no image".to_owned()),
+            restored: Some(Restored {
+                version: "0.18.0".to_owned(),
+                placed: true,
+                running: false,
+            }),
+        })
+    });
+
+    assert_eq!(
+        held(&installs),
+        Err("its update was put back: no image; version 0.18.0 is not running again".to_owned())
+    );
 }

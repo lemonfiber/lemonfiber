@@ -136,21 +136,59 @@ pub(crate) fn aged(
         .iter()
         .rfind(|one| one.first_party.plugin == plugin && one.withdrawn.is_none());
     let mut register = crate::app::plugins::read_or_empty(ctx);
-    let mut was = register
+    let installed = register
         .installed()
         .iter()
         .find(|one| one.plugin == plugin)
-        .cloned()
-        .unwrap_or_else(|| unreachable!("{plugin} is installed"));
-    let Some(earlier) = earlier else {
-        unreachable!("an earlier release shipped {plugin}");
-    };
-    earlier.first_party.manifest.clone_into(&mut was.manifest);
-    earlier.first_party.tree.clone_into(&mut was.tree);
-    earlier.release.clone_into(&mut was.version);
-    change(&mut was);
-    register.forget(plugin);
-    assert!(register.record(was).is_ok());
-    let kept = crate::app::plugins::kept_at(ctx);
-    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+        .cloned();
+    let recorded = earlier.zip(installed).map(|(earlier, mut was)| {
+        earlier.first_party.manifest.clone_into(&mut was.manifest);
+        earlier.first_party.tree.clone_into(&mut was.tree);
+        earlier.release.clone_into(&mut was.version);
+        change(&mut was);
+        register.forget(plugin);
+        let kept = crate::app::plugins::kept_at(ctx);
+        register.record(was).is_ok() && crate::app::record::keep(kept.as_deref(), &register).is_ok()
+    });
+    assert_eq!(recorded, Some(true), "{plugin}");
+}
+
+/// What a plugin act on `plugin` came to, as a report says it: recorded where `landed`.
+pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Installs {
+    let would = crate::test_support::an_installed(plugin, Vec::new());
+    crate::plugin::Installs {
+        demand: None,
+        nonconforming: Vec::new(),
+        proof: None,
+        rehearsed: false,
+        agreement: None,
+        removal: None,
+        installed: Vec::new(),
+        install: Some(Box::new(crate::plugin::Install {
+            would,
+            recorded: landed,
+            changes: Vec::new(),
+            proofs: Vec::new(),
+            against: None,
+            verified: None,
+            overrides: Vec::new(),
+            reversed: None,
+            asks: Vec::new(),
+            contests: Vec::new(),
+            recipes_ran: Vec::new(),
+            awaits: Vec::new(),
+            ended: Vec::new(),
+            taking: Vec::new(),
+            granting: Vec::new(),
+            sharing: Vec::new(),
+            waiting: Vec::new(),
+            secured: None,
+        })),
+        update: None,
+        substituted: Vec::new(),
+        sources: Vec::new(),
+        unvetted: None,
+        guards: Vec::new(),
+        unproxied: false,
+    }
 }
