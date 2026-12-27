@@ -39,7 +39,7 @@ pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Opti
         return None;
     };
     let name = crate::settings::named(plugin, secret);
-    let wrote = changes.iter().find_map(|one| match &one.kind {
+    let wrote = changes.iter().rev().find_map(|one| match &one.kind {
         Kind::Secret {
             name: of, current, ..
         } if one.at == change.at && *of == name => current.as_deref(),

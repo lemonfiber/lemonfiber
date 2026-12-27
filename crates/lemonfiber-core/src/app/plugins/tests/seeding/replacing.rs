@@ -609,8 +609,7 @@ async fn a_settings_file_that_became_a_link_is_not_written_through_putting_it_ba
         reversal
             .as_ref()
             .err()
-            .map(|problem| problem.meaning.as_str())
-            .is_some_and(|said| said.contains("reached through a link")),
+            .is_some_and(|problem| problem.meaning.contains("reached through a link")),
         "{reversal:?}"
     );
     assert_eq!(read(&target), settled(&after));
@@ -669,8 +668,7 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
         reversal
             .as_ref()
             .err()
-            .map(|problem| problem.meaning.as_str())
-            .is_some_and(|said| said.contains("no starting file may be either")),
+            .is_some_and(|problem| problem.meaning.contains("no starting file may be either")),
         "{reversal:?}"
     );
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
