@@ -126,18 +126,12 @@ pub(crate) fn held_now(
 
 /// Every service the project written now from `manifest` declares.
 pub(crate) fn declaring(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<String> {
-    declared_by(&written_now(ctx, manifest))
-}
-
-/// Every service `project` declares.
-fn declared_by(project: &Project) -> Vec<String> {
-    let profiles = crate::project::document::profiles(&project.text);
-    crate::project::document::active(&project.text, &profiles)
+    crate::project::document::declared(&written_now(ctx, manifest).text)
 }
 
 /// `ran`, the services running before an update, with every service that belongs with them in
 /// the project written now from `manifest`: each other service of a plugin one of them is of,
-/// and each the engine starts with any of these.
+/// each the engine starts with any of these, and what lemonfiber writes beside any of them.
 pub(crate) fn belonging(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -155,8 +149,23 @@ pub(crate) fn belonging(
         .flat_map(|one| &one.services)
         .map(|placed| placed.service.clone());
     let seeds: Vec<String> = ran.iter().cloned().chain(theirs).collect();
-    let project = written_now(ctx, manifest);
-    crate::project::document::started_with(&project.text, &seeds)
+    with_beside(&written_now(ctx, manifest), &seeds)
+}
+
+/// `seeds` with each service of `project` the engine starts with one of them, the egress
+/// written beside each of these, and the pass service where one of them asks it.
+fn with_beside(project: &Project, seeds: &[String]) -> BTreeSet<String> {
+    let mut kept = crate::project::document::started_with(&project.text, seeds);
+    let started: Vec<String> = kept.iter().cloned().collect();
+    kept.extend(project.egresses_of(&started));
+    if !project
+        .topology
+        .beside(crate::pass::SERVICE)
+        .is_disjoint(&kept)
+    {
+        kept.insert(crate::pass::SERVICE.to_owned());
+    }
+    kept
 }
 
 /// Each of `ran`, the services running before the stack was stopped, that a start brings back
@@ -167,7 +176,7 @@ pub(crate) fn returning(
     ran: impl IntoIterator<Item = String>,
 ) -> Vec<String> {
     let project = written_now(ctx, manifest);
-    let declared = declared_by(&project);
+    let declared = crate::project::document::declared(&project.text);
     ran.into_iter()
         .filter(|service| declared.contains(service) && !held(&project, service))
         .collect()
