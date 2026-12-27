@@ -21680,6 +21680,13 @@
             ],
             "description": "The network it runs inside."
           },
+          "pictures": {
+            "description": "Where inside its container the pictures its page shows are mounted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "posture": {
             "$ref": "#/components/schemas/ServicePosture",
             "description": "How tightly it is held."

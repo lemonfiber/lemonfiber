@@ -246,6 +246,28 @@ async fn installing_what_is_installed_is_refused_naming_it() {
     assert_eq!(counted(reading(&ctx).await), Some(1));
 }
 
+#[tokio::test]
+async fn a_plugin_shipping_what_is_no_picture_of_its_own_is_refused_naming_it() {
+    let ctx = ctx("no-picture");
+    let at = source("no-picture", MANIFEST);
+    let _ = std::fs::create_dir_all(at.join("pictures"));
+    let _ = std::fs::write(at.join("pictures/komga.png"), "<svg/>");
+
+    let refused = installing(&ctx, &at).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|problem| problem.code.to_string()),
+        Some("PLUGIN-3".to_owned())
+    );
+    assert!(
+        refused
+            .and_then(|problem| problem.detail)
+            .is_some_and(|detail| detail.contains("pictures/komga.png: is not a PNG")),
+        "names the path"
+    );
+    assert!(!record_of(&ctx).exists());
+}
+
 /// One name from a second source is refused naming both, and nothing is written.
 #[tokio::test]
 async fn one_name_from_a_second_source_is_refused_naming_both() {

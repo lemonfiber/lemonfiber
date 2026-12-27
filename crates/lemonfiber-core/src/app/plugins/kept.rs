@@ -1,14 +1,16 @@
 //! What an installed plugin is run with again once its source may be gone: the starting
-//! files its run proofs use and the manifest its demand recipes are read from, kept
-//! beside the install record once the install holds and taken away with the plugin.
+//! files its run proofs use, the manifest its demand recipes are read from and the pictures
+//! it ships for its own services, kept beside the install record once the install holds and
+//! taken away with the plugin.
 
 use std::path::{Path, PathBuf};
 
 use lemonfiber_bundle::MANIFEST;
+use lemonfiber_manifest::container::PICTURES;
 
 use crate::config::paths::STARTING_KEPT;
 use crate::plugin::program::{keep, Starting};
-use crate::plugin::Installed;
+use crate::plugin::{first_party, picture, Installed, Violation};
 
 use super::super::Ctx;
 
@@ -17,9 +19,9 @@ pub(crate) fn root(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
     crate::app::targets::beside_env(ctx, STARTING_KEPT).map(|kept| kept.join(plugin))
 }
 
-/// Keep a copy of the plugin's manifest and of the starting files of every service
-/// `installed` runs a proof of or whose files name a secret, from the plugin's source at
-/// `source`, in place of any kept before.
+/// Keep a copy of the plugin's manifest, of the pictures it ships and of the starting files
+/// of every service `installed` runs a proof of or whose files name a secret, from the
+/// plugin's source at `source`, in place of any kept before.
 pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     let Some(into) = root(ctx, &installed.plugin) else {
         return;
@@ -27,6 +29,7 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
     let _ = std::fs::remove_dir_all(&into);
     if std::fs::create_dir_all(&into).is_ok() {
         let _ = std::fs::copy(source.join(MANIFEST), into.join(MANIFEST));
+        pictures_kept(ctx, source, &into.join(PICTURES));
     }
     for service in proved(installed, source) {
         let _ = keep(
@@ -37,6 +40,59 @@ pub(crate) fn kept(ctx: &Ctx, installed: &Installed, source: &Path) {
             &into,
         );
     }
+}
+
+/// Keep in `into` a copy of each picture the plugin at `source` ships for its services.
+fn pictures_kept(ctx: &Ctx, source: &Path, into: &Path) {
+    let shipped = crate::plugin::read_digested(source)
+        .ok()
+        .and_then(|read| shipped(ctx, &read.manifest, source).ok())
+        .unwrap_or_default();
+    if shipped.is_empty() || std::fs::create_dir_all(into).is_err() {
+        return;
+    }
+    for (service, bytes) in shipped {
+        let _ = std::fs::write(into.join(format!("{service}.png")), bytes);
+    }
+}
+
+/// Every picture the plugin of `manifest` ships in its source at `source`, by the service
+/// it is for.
+///
+/// # Errors
+///
+/// Everything under `pictures/` there that a plugin may not ship.
+pub(crate) fn shipped(
+    ctx: &Ctx,
+    manifest: &lemonfiber_plugin::Manifest,
+    source: &Path,
+) -> Result<Vec<(String, Vec<u8>)>, Vec<Violation>> {
+    picture::shipped(
+        manifest,
+        source,
+        first_party::EMBEDDED,
+        ctx.seams.confined.as_ref(),
+    )
+}
+
+/// Each picture kept for the services of `installed`, by the name a dashboard is given it
+/// under: none for a plugin the bundle pins, and none that is no picture as it lies there.
+pub(crate) fn pictures(ctx: &Ctx, installed: &Installed) -> Vec<(String, Vec<u8>)> {
+    let Some(at) = root(ctx, &installed.plugin)
+        .filter(|_| !picture::is_pinned(&installed.plugin, first_party::EMBEDDED))
+        .map(|kept| kept.join(PICTURES))
+    else {
+        return Vec::new();
+    };
+    installed
+        .services
+        .iter()
+        .filter_map(|placed| {
+            let bytes = std::fs::read(at.join(format!("{}.png", placed.service))).ok()?;
+            picture::judged(&bytes).ok()?;
+            Some((picture::own(&placed.service), bytes))
+        })
+        .collect()
 }
 
 /// The manifest kept for `installed`, read and held to the digest its record holds.

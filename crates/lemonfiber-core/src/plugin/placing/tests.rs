@@ -231,6 +231,26 @@ fn a_service_with_further_mounts_gets_its_mount_tree_and_each_writable_source_be
 }
 
 #[test]
+fn a_service_showing_pictures_gets_where_they_are_kept_before_the_document() {
+    let mut plugin = installed("komga", &["komga"]);
+    let kept = PathBuf::from("/opt/lemonfiber/stack/mounts/komga/pictures");
+    for (to, planned) in [("/app/public/icons", true), ("/data/icons", false)] {
+        for service in &mut plugin.services {
+            service.fields.pictures = Some(to.to_owned());
+        }
+        let paths: Vec<PathBuf> = writes(&plugin, stack(), &Reading::bare())
+            .into_iter()
+            .map(|one| one.path)
+            .collect();
+        let at = |path: &Path| paths.iter().position(|one| one == path);
+        assert_eq!(at(&kept).is_some(), planned, "{to}");
+        assert!(at(&kept) < at(&project_at()), "{to}");
+        let sources = super::mount_sources(&plugin, stack());
+        assert_eq!(sources.contains(&kept), planned, "{to}");
+    }
+}
+
+#[test]
 fn a_mount_the_model_refuses_plans_no_directory_and_is_no_source() {
     let mut plugin = installed("komga", &["komga"]);
     let mount = |from: &str, to: &str| lemonfiber_manifest::container::Mount {

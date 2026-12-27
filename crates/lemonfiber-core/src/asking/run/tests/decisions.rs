@@ -354,6 +354,45 @@ async fn a_member_an_invitation_could_not_link_is_taken_up_and_held_to_the_choic
     assert!(http.asked_for(intake("approves_own")));
 }
 
+/// Choosing for somebody just taken up reads the household again after, which holds them
+/// back with everybody else while the disk has no room.
+#[tokio::test]
+async fn a_member_taken_up_while_the_disk_has_no_room_is_held_back() {
+    let (ctx, http) = answering_in_turn(
+        "taken-up-full",
+        vec![
+            made_once_asked(),
+            (
+                intake("hold_requests"),
+                vec![answered(&crate::ports::service::Holding { taken: 32 })],
+            ),
+        ],
+    );
+    let mut ctx = ctx.with_filesystem(Arc::new(
+        crate::test_support::SeedFs::keyed(None).with_facts(
+            crate::ports::filesystem::StorageFacts {
+                point: std::path::PathBuf::new(),
+                kind: crate::ports::filesystem::FsKind::Linking("test".to_owned()),
+                removable: false,
+                available: 0,
+                total: 4 * 1024 * 1024 * 1024 * 1024,
+            },
+        ),
+    ));
+    ctx.settings.data_root = ctx
+        .settings
+        .env_file
+        .as_ref()
+        .and_then(|env| env.parent())
+        .map(std::path::Path::to_path_buf);
+
+    let report = allowing(&ctx, &trusting()).await;
+
+    assert!(report.is_ok(), "{report:?}");
+    let held = request_service::told::<String>(&http.requests(), "hold_requests", "id");
+    assert_eq!(held, [MEMBER]);
+}
+
 #[tokio::test]
 async fn a_member_the_request_service_could_not_take_up_is_refused_with_why_and_not_as_absent() {
     let (ctx, http) = answering_in_turn(

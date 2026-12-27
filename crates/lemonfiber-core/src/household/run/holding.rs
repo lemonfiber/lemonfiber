@@ -29,6 +29,8 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_contract::capabilities::request::intake;
+
 use crate::app::{record, targets, Ctx};
 use crate::error::codes::quota::{UNREACHABLE, UNRECORDED};
 use crate::error::household::Obstacle;
@@ -89,6 +91,26 @@ pub(super) async fn as_the_disk_stands(
         );
     }
     said
+}
+
+/// Hold back the media server's `members`, just linked, where the disk has no room.
+///
+/// An account a link makes may ask from the moment it is made, so one made while the
+/// household is held back is held back with it, and written down to be let go with it.
+/// One that could not be is left to the next reading of the household, which holds it
+/// back or says why it could not.
+pub(crate) async fn once_linked(ctx: &Ctx, requests: &dyn intake::Fills, members: &[String]) {
+    if crate::space::run::admits(ctx).await.is_ok() {
+        return;
+    }
+    let mut linked = Vec::new();
+    for member in members {
+        if let Ok(Some(held)) = requests.requesting(member).await {
+            linked.push(held.id);
+        }
+    }
+    let linked: Vec<&str> = linked.iter().map(String::as_str).collect();
+    let _ = as_the_disk_stands(ctx, requests, &linked, true, ctx.dry_run).await;
 }
 
 /// Take the asking from everybody who still has it, adding what came off to the record.

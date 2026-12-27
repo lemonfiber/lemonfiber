@@ -22,6 +22,8 @@
 
 use std::path::{Path, PathBuf};
 
+use lemonfiber_manifest::container::{is_target, PICTURES};
+
 use super::container::Reading;
 use super::installed::{Installed, Placed};
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
@@ -125,8 +127,20 @@ pub fn mount_tree(stack: &Path, service: &str) -> PathBuf {
     stack.join(MOUNT_TREE).join(service)
 }
 
-/// Every further mount source of an installed plugin's services the model allows, each
-/// inside its service's mount tree.
+/// Where the pictures the page of one of a plugin's services shows are kept, in that
+/// service's mount tree, where it says they are served from somewhere the model allows.
+#[must_use]
+pub fn pictures(stack: &Path, placed: &Placed) -> Option<PathBuf> {
+    placed
+        .fields
+        .pictures
+        .as_deref()
+        .filter(|to| is_target(to, placed.takes_data))
+        .map(|_| mount_tree(stack, &placed.service).join(PICTURES))
+}
+
+/// Every further mount source of an installed plugin's services the model allows, and where
+/// the pictures of each are kept, each inside its service's mount tree.
 #[must_use]
 pub fn mount_sources(installed: &Installed, stack: &Path) -> Vec<PathBuf> {
     installed
@@ -134,7 +148,9 @@ pub fn mount_sources(installed: &Installed, stack: &Path) -> Vec<PathBuf> {
         .iter()
         .flat_map(|placed| {
             let tree = mount_tree(stack, &placed.service);
-            super::container::mounts(placed).map(move |mount| tree.join(&mount.from))
+            super::container::mounts(placed)
+                .map(move |mount| tree.join(&mount.from))
+                .chain(pictures(stack, placed))
         })
         .collect()
 }
@@ -209,7 +225,8 @@ pub fn writes(
         .collect();
     for placed in &installed.services {
         let mut writable = super::container::mounts(placed).peekable();
-        if writable.peek().is_none() {
+        let pictures = pictures(stack, placed);
+        if writable.peek().is_none() && pictures.is_none() {
             continue;
         }
         let tree = mount_tree(stack, &placed.service);
@@ -217,7 +234,8 @@ pub fn writes(
         planned.extend(
             writable
                 .filter(|mount| !mount.ro)
-                .map(|mount| Write::directory(tree.join(&mount.from), stack)),
+                .map(|mount| Write::directory(tree.join(&mount.from), stack))
+                .chain(pictures.map(|at| Write::directory(at, stack))),
         );
     }
     planned.extend(

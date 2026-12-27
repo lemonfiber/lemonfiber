@@ -65,6 +65,7 @@ pub(super) async fn reversing(
     stamp: Instant,
 ) -> Reversal {
     let off = super::proving::removed(ctx, would, stack).await;
+    super::super::project::picturing::cleared(ctx, would);
     let mut back = super::super::putting_back::undo(ctx, Some(stamp))
         .await
         .unwrap_or_default();

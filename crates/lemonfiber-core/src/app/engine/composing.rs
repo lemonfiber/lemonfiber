@@ -1,6 +1,7 @@
 //! Resolving the named forms into the Compose invocation an action runs, with the stack
 //! materialised and the project written as the action writes it.
 
+use super::super::project::picturing;
 use super::super::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::model::StackEdit;
@@ -54,12 +55,14 @@ pub(crate) struct Renewal {
 
 impl Renewal {
     /// Read each service's container, then, where this starts anything and is no
-    /// rehearsal, bring every container onto its networks and take away each one the
-    /// start creates again; each service's container as it stood before.
+    /// rehearsal, give each dashboard it reaches the pictures its page shows, bring every
+    /// container onto its networks and take away each one the start creates again; each
+    /// service's container as it stood before.
     ///
     /// # Errors
     ///
-    /// Where a container the start creates again could not be taken away.
+    /// Where a picture could not be written, or a container the start creates again could not
+    /// be taken away.
     pub(crate) async fn carried_out(
         &self,
         ctx: &Ctx,
@@ -69,7 +72,9 @@ impl Renewal {
         }
         let before = super::recreated::Containers::read(ctx).await;
         if !ctx.dry_run {
-            super::super::project::renewed(ctx, &self.scope, &self.displaced, |gone| {
+            let register = super::super::plugins::read(ctx)?;
+            let showing = (register.installed(), None);
+            picturing::renewed(ctx, showing, &self.scope, &self.displaced, |gone| {
                 build(
                     &self.plan,
                     &ctx.settings,

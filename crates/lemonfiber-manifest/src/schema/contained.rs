@@ -18,6 +18,7 @@ impl Service {
             config_path: self.config_path.as_deref(),
             config_ro: self.config_ro,
             mounts: &self.mount,
+            pictures: None,
             shares_config: self.shares_config.as_deref(),
             rehearsal: self.rehearsal.as_ref(),
             rebuilt: &self.rebuilt,

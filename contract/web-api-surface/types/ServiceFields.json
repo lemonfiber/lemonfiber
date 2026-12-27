@@ -84,6 +84,12 @@
       ],
       "required": false
     },
+    "pictures": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "posture": {
       "type": [
         "ref:ServicePosture"

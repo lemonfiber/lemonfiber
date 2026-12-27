@@ -148,3 +148,39 @@ fn a_rehearsal_lands_beside_the_configuration_an_adapter_shares() {
         );
     }
 }
+
+#[test]
+fn a_dashboards_pictures_land_apart_and_nothing_else_comes_from_where_they_are_kept() {
+    let none = NONE;
+    let mounts = ["pictures", "pictures/own", "pictures-owed", "picturesque"].map(|from| Mount {
+        from: from.to_owned(),
+        to: format!("/{from}"),
+        ro: false,
+    });
+    let kept = "is where lemonfiber keeps its pictures";
+    let mut mounting = plain(&none);
+    mounting.mounts = mounts.get(2..).unwrap_or_default();
+    assert_eq!(wrong(&mounting), Vec::<String>::new());
+
+    mounting.pictures = Some("/icons");
+    let said = wrong(&mounting);
+    assert!(
+        matches!(said.as_slice(), [one] if one.contains("pictures-owed") && one.ends_with(kept)),
+        "{said:#?}"
+    );
+    mounting.mounts = &mounts;
+    assert_eq!(
+        wrong(&mounting)
+            .iter()
+            .filter(|one| one.ends_with(kept))
+            .count(),
+        3
+    );
+
+    mounting.mounts = &[];
+    mounting.pictures = Some("/config");
+    assert_eq!(
+        wrong(&mounting),
+        ["service jellyfin.pictures: /config is the target of another mount"]
+    );
+}

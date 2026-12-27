@@ -176,7 +176,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
 }
 
 /// Whether `container` is up, or on its way there.
-fn running(container: &Container) -> bool {
+pub(super) fn running(container: &Container) -> bool {
     matches!(
         container.lifecycle,
         Lifecycle::Running | Lifecycle::Restarting
