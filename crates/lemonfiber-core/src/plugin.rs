@@ -40,6 +40,7 @@ pub(crate) mod lending;
 // same name: those say where a plugin's wiring sits, and this says what leaves the
 // machine with the plugin.
 mod owning;
+pub(crate) mod picture;
 mod profiled;
 mod register;
 // What a plugin's recipes would do, as an operator agrees to it.
@@ -110,7 +111,7 @@ pub use installed::{
 pub use lemonfiber_manifest::container::Fields;
 pub use owning::{owned_by, owner, owns};
 pub use placing::{
-    configuration, key_file, mount_sources, mount_tree, writes, Accounts, Lands, Write,
+    configuration, key_file, mount_sources, mount_tree, pictures, writes, Accounts, Lands, Write,
 };
 pub use profiled::{joining, profile_of, profiled, Profiled};
 #[cfg(test)]

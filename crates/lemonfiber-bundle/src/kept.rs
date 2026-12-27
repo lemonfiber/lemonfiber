@@ -11,10 +11,11 @@ use crate::{Held, Stage};
 /// itself and the port it speaks them on, which only the plugin's install reaches, the
 /// upstream image it is built on, which only the plugin's install holds its provenance to,
 /// the sibling it runs beside, the siblings it joins, those keeping its accounts and the one
-/// it stands in front of, which only the plugin runs, and what only a recording of it reads:
+/// it stands in front of, which only the plugin runs, where its page's pictures are served
+/// from, which only the plugin's dashboard is given, and what only a recording of it reads:
 /// what stands in for the hosts it asks, the certificates it trusts them by, what it is
 /// given, sends and answers there.
-pub const PLUGIN_ONLY: [&str; 15] = [
+pub const PLUGIN_ONLY: [&str; 16] = [
     "native",
     "speaks",
     "contract",
@@ -23,6 +24,7 @@ pub const PLUGIN_ONLY: [&str; 15] = [
     "joins",
     "accounts_in",
     "fronts",
+    "pictures",
     "outside",
     "stand_ins",
     "trusts",

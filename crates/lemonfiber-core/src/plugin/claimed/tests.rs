@@ -121,6 +121,21 @@ fn a_claim_whose_recordings_answer_it_is_demonstrated() {
     assert!(claimed(&at).is_ok_and(|read| read.installable));
 }
 
+#[test]
+fn what_a_plugin_may_not_ship_as_a_picture_is_refused_before_it_is_installed() {
+    let at = whole("picture-refused");
+    let _ = std::fs::create_dir_all(at.join("pictures"));
+    let _ = std::fs::write(at.join("pictures/logo.svg"), "<svg/>");
+
+    let read = claimed(&at).ok();
+
+    assert_eq!(read.as_ref().map(|read| read.installable), Some(false));
+    assert!(read.is_some_and(|read| read
+        .refusals
+        .iter()
+        .any(|refused| refused.location == "pictures/logo.svg")));
+}
+
 /// A stand-in is read by a recording alone, so the author's check is what holds the file
 /// to being there.
 #[test]

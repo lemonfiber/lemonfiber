@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use lemonfiber_manifest::container::{exposes, inside, is_target, Mount, Reach, UserMode, Value};
+use lemonfiber_manifest::container::{
+    exposes, holds_pictures, inside, is_target, Mount, Reach, UserMode, Value,
+};
 
 use super::installed::{Installed, Placed, Reached};
 use crate::project::entry::{self, literal, Tier, Unit};
@@ -89,6 +91,7 @@ pub(crate) fn unit<'a>(
         config_path: Some(&placed.config_path),
         config_ro: fields.config_ro,
         mounts: &fields.mount,
+        pictures: fields.pictures.as_deref(),
         shares: placed
             .fronts
             .as_deref()
@@ -287,17 +290,26 @@ pub(super) fn sound(placed: &Placed) -> bool {
             .tmpfs
             .iter()
             .all(|path| is_target(path, placed.takes_data))
+        && placed.fields.pictures.as_deref().is_none_or(|to| {
+            is_target(to, placed.takes_data)
+                && !placed
+                    .fields
+                    .mount
+                    .iter()
+                    .any(|mount| holds_pictures(&mount.from))
+        })
         && landing_apart(placed)
 }
 
-/// Whether the configuration directory, the fronted configuration, each mount and each
-/// scratch path land at targets of their own.
+/// Whether the configuration directory, the fronted configuration, each mount, the pictures
+/// and each scratch path land at targets of their own.
 fn landing_apart(placed: &Placed) -> bool {
     let fields = &placed.fields;
     let mut landed = std::collections::BTreeSet::new();
     std::iter::once(placed.config_path.as_str())
         .chain(fields.shares_config.as_deref())
         .chain(fields.mount.iter().map(|mount| mount.to.as_str()))
+        .chain(fields.pictures.as_deref())
         .chain(fields.tmpfs.iter().map(String::as_str))
         .all(|target| landed.insert(target))
 }

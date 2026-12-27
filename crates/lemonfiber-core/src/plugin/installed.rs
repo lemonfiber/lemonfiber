@@ -176,6 +176,7 @@ impl Placed {
                 joins: service.joins.clone(),
                 with: service.with.clone(),
                 accounts_in: service.accounts_in.clone(),
+                pictures: service.pictures.clone(),
                 checked: service
                     .health
                     .as_ref()
@@ -269,14 +270,6 @@ impl Placed {
     #[must_use]
     pub fn upstream_settings(&self, plugin: &str) -> Vec<String> {
         self.upstream_held(plugin).into_values().collect()
-    }
-
-    /// The icon its dashboard entry shows: the one its wiring named, or its id's.
-    #[must_use]
-    pub fn icon(&self) -> String {
-        self.icon
-            .clone()
-            .unwrap_or_else(|| format!("{}.png", self.service))
     }
 }
 

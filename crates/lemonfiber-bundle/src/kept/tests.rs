@@ -168,6 +168,18 @@ fn an_installed_part_whose_accounts_a_sibling_keeps_is_kept_without_naming_it() 
 }
 
 #[test]
+fn an_installed_dashboard_is_kept_without_where_its_pictures_are_served_from() {
+    let copy = PLAYER.replace(
+        "replaces = \"player\"\n",
+        "replaces = \"player\"\npictures = \"/icons\"\n",
+    );
+    assert!(copy.contains("pictures = \"/icons\""));
+    let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
+    assert_eq!(field(&player, "image"), Some("example.invalid/player"));
+    assert!(player.get("pictures").is_none(), "{player:?}");
+}
+
+#[test]
 fn what_only_the_plugin_reads_stays_out_of_the_kept_service() {
     let player = player(&stack(&[held("player", Stage::Installed, PLAYER)]));
     assert_eq!(field(&player, "replaces"), None);

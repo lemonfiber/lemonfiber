@@ -117,6 +117,13 @@
         }
       ]
     },
+    "pictures": {
+      "description": "Where inside its container the pictures its page shows are mounted.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "posture": {
       "description": "How tightly it is held.",
       "$ref": "ServicePosture.json"

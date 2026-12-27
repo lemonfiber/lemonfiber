@@ -118,6 +118,31 @@ fn further_mounts_come_from_the_mount_tree_and_the_configuration_may_be_read_onl
 }
 
 #[test]
+fn a_page_is_handed_its_pictures_read_only_where_they_may_land() {
+    let mounted = |to: &str| {
+        strings(
+            &entry_of(&document(with(Fields {
+                pictures: Some(to.to_owned()),
+                ..Fields::default()
+            }))),
+            "volumes",
+        )
+    };
+    assert_eq!(
+        mounted("/app/public/icons"),
+        [
+            "./data:/data",
+            "./config/komga:/config",
+            "./mounts/komga/pictures:/app/public/icons:ro",
+        ]
+    );
+    assert_eq!(
+        mounted("/data/icons"),
+        ["./data:/data", "./config/komga:/config"]
+    );
+}
+
+#[test]
 fn an_adapter_shares_the_whole_configuration_directory_of_the_service_it_fronts() {
     let sharing = |fronts: Option<&str>, at: &str| {
         let mut placed = with(Fields {

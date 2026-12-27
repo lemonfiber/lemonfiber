@@ -1,6 +1,7 @@
 use super::{validate, Date, Violation};
 use crate::Manifest;
 
+mod icons;
 mod licensing;
 
 /// The stack this build ships.

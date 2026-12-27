@@ -259,16 +259,20 @@ fn the_port_a_service_answers_on_survives_the_install() {
 }
 
 #[test]
-fn where_a_service_keeps_its_accounts_survives_the_install() {
+fn where_a_service_keeps_its_accounts_and_shows_its_pictures_survives_the_install() {
     let record = installed(|manifest| {
         set(manifest, |service| {
             service.accounts_in = vec!["komga-sidecar".to_owned()];
+            service.pictures = Some("/app/public/icons".to_owned());
         });
     });
 
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.fields.accounts_in),
-        Some(vec!["komga-sidecar".to_owned()])
+        placed(record.as_ref(), "komga").map(|one| (one.fields.accounts_in, one.fields.pictures)),
+        Some((
+            vec!["komga-sidecar".to_owned()],
+            Some("/app/public/icons".to_owned())
+        ))
     );
     assert_eq!(
         placed(record.as_ref(), "komga-sidecar").map(|one| one.fields.accounts_in),
@@ -618,8 +622,29 @@ fn alterations() -> [(&'static str, Alter); 14] {
 
 /// Each path a record could land a mount or scratch space at that this build would not
 /// have written, with what it is.
-fn landings() -> [(&'static str, Alter); 6] {
+fn landings() -> [(&'static str, Alter); 9] {
     [
+        ("pictures landing on the library", |one| {
+            each(one, |placed| {
+                placed.takes_data = true;
+                placed.fields.pictures = Some("/data/icons".to_owned());
+            });
+        }),
+        ("pictures landing on the configuration", |one| {
+            each(one, |placed| {
+                placed.fields.pictures = Some(placed.config_path.clone());
+            });
+        }),
+        ("a mount from where the pictures are kept", |one| {
+            each(one, |placed| {
+                placed.fields.pictures = Some("/icons".to_owned());
+                placed.fields.mount = vec![lemonfiber_manifest::container::Mount {
+                    from: "pictures".to_owned(),
+                    to: "/own".to_owned(),
+                    ro: false,
+                }];
+            });
+        }),
         ("a mount leaving its tree", |one| {
             each(one, |placed| {
                 placed.fields.mount = vec![lemonfiber_manifest::container::Mount {

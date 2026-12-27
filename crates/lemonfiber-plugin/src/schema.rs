@@ -254,6 +254,9 @@ pub struct Service {
     /// holds it, each by id: declared only on a service a speaker of `owner.claim@1` claims.
     #[serde(default)]
     pub accounts_in: Vec<String>,
+    /// Where inside its container the pictures its page shows are served from.
+    #[serde(default)]
+    pub pictures: Option<String>,
     /// Each conformance case it is asked that reaches a host outside the stack, as
     /// `<capability>@<major>/<case>`, to that host: `plugin record --check` leaves such a
     /// case as recorded rather than reaching the host, and still requires its recording.
@@ -345,6 +348,7 @@ impl Service {
             config_path: self.config_path.as_deref(),
             config_ro: self.config_ro,
             mounts: &self.mount,
+            pictures: self.pictures.as_deref(),
             shares_config: self.shares_config.as_deref(),
             rehearsal: self.rehearsal.as_ref(),
             rebuilt: &self.rebuilt,
