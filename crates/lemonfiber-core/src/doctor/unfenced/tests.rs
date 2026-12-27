@@ -51,12 +51,7 @@ async fn every_service_behind_its_fence_passes_and_none_fenced_is_skipped() {
 
 #[tokio::test]
 async fn an_engine_that_does_not_answer_leaves_it_unverified_never_passed() {
-    let silent = Reporting {
-        reachable: false,
-        ..up(&["door"])
-    };
-
-    let verdict = found(silent, &["door"]).await;
+    let verdict = found(Reporting::absent(), &["door"]).await;
 
     assert!(
         matches!(verdict, Some(Verdict::Unverified { .. })),

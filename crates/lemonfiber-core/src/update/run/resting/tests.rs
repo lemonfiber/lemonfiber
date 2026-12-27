@@ -7,8 +7,8 @@ use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 use super::{captured, parked, unparked};
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::ports::narration::Narrator;
 use crate::ports::process::Failure;
+use crate::ports::Narrator;
 
 /// A machine running a service of the stack and one the stack does not hold, whose engine
 /// answers every command with `answer`.

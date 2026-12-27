@@ -24,14 +24,9 @@ pub enum Stack {
     Unknown,
 }
 
-/// What the engine says about whether lemonfiber's own stack is running.
-pub async fn stack(ctx: &Ctx) -> Stack {
-    of(ctx, &ctx.settings.project).await
-}
-
 /// What the engine says about whether a named Compose project is running.
 ///
-/// Separate from [`stack`] because the project that must be still is not always
+/// The project is named because the one that must be still is not always
 /// lemonfiber's. A capture taken before a takeover covers the setup that is already
 /// here, and it is *that* project's containers which might be mid-write to the
 /// databases being copied; asking about lemonfiber's own would be asking about a
