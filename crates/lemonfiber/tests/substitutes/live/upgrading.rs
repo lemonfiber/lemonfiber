@@ -474,6 +474,10 @@ pub fn run(release: &Path, root: &Path) {
     let after = running("this build", left_out);
     assert!(port.is_some_and(answers), "the {DOOR} behind its fence");
     println!("This build leaves out {left_out:?}.");
+    assert!(
+        containers().is_ok_and(|held| left_out.is_none_or(|service| !held.contains_key(service))),
+        "the start left the container of {left_out:?}"
+    );
     behind_fences(&door, &after, left_out);
     let named = behind(&up, "/data/moves");
     println!("Behind after the start: {named:?}.");
