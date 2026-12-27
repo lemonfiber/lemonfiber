@@ -1,6 +1,6 @@
 //! A start waits on no service the stack holds back until the operator gives what it needs
-//! to start, nor on one that runs through it, and names each, with what it waits for,
-//! beside the services rather than among them.
+//! to start, nor on one that runs through it, and names each the stack holds back, with what
+//! it waits for, beside the services rather than among them.
 //!
 //! From here rather than from a `#[cfg(test)]` module because the start is `async`, and an
 //! async path exercised only in-crate has its coverage counted from the copy that never ran.
@@ -32,6 +32,11 @@ const FORM: &str = "dl";
 /// The services of the form held back while nothing is recorded: the tunnel, and the
 /// client running through it.
 const HELD: [&str; 2] = ["gluetun", "qbittorrent"];
+
+/// Every service the stack holds back while nothing is recorded, in the form or not: the
+/// form's own, and the private tracker, which waits for the announce URL only the operator
+/// names.
+const WAITING: [&str; 3] = ["gluetun", "qbittorrent", "trackarr"];
 
 /// Every service the form holds, as the stack this build carries resolves it.
 fn holds() -> Vec<String> {
@@ -96,7 +101,7 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
         .map(|one| one.service.as_str())
         .collect();
     waiting.sort_unstable();
-    assert_eq!(waiting, HELD, "{:?}", report.waiting);
+    assert_eq!(waiting, WAITING, "{:?}", report.waiting);
     assert!(
         report
             .waiting
@@ -117,11 +122,21 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
         report.waiting
     );
     assert!(
+        report
+            .waiting
+            .iter()
+            .filter(|one| one.service == "trackarr")
+            .flat_map(|one| &one.wants)
+            .any(|want| matches!(want, Wanted::Setting { setting, .. } if setting == "trackarr:announce-url")),
+        "{:?}",
+        report.waiting
+    );
+    assert!(
         !report.services.is_empty()
             && report
                 .services
                 .iter()
-                .all(|service| !HELD.contains(&service.id.as_str())),
+                .all(|service| !WAITING.contains(&service.id.as_str())),
         "a service held back is not among the services: {:?}",
         report.services
     );

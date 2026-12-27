@@ -1,3 +1,4 @@
+use lemonfiber_contract::capabilities::indexer::search;
 use lemonfiber_core::ports::http::{Method, Request};
 use lemonfiber_core::ports::service::{Application, ApplicationKind};
 
@@ -15,10 +16,7 @@ fn the_moved_plugin_is_prowlarrs_with_an_adapter_searching_in_front_of_it() {
         installed.is_some_and(|one| one.services.iter().any(|placed| {
             placed.service == INDEXER.adapter
                 && placed.fronts.as_deref() == Some(INDEXER.plugin)
-                && placed
-                    .speaks
-                    .iter()
-                    .any(|spoken| spoken == "indexer.search@1")
+                && lemonfiber_contract::speaks(&placed.speaks, search::CAPABILITY, search::MAJOR)
         }))
     );
 }

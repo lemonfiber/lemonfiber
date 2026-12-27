@@ -224,7 +224,8 @@ fn updating(
 
 /// A rehearsal of an update names every move the bundle offers, the media server's, each
 /// download client's, the subtitle finder's, the listening server's, every curator's, both
-/// indexer aggregators', the indexer proxy's and the request service's, and takes none.
+/// indexer aggregators', the indexer proxy's, the indexer source's and the request
+/// service's, and takes none.
 #[tokio::test]
 async fn a_rehearsal_of_an_update_names_every_move_on_offer() {
     let serving = Arc::new(Serving::listing("", MANIFEST));
@@ -262,6 +263,7 @@ async fn a_rehearsal_of_an_update_names_every_move_on_offer() {
             "sabnzbd".to_owned(),
             "seerr".to_owned(),
             "sonarr".to_owned(),
+            "trackarr".to_owned(),
             "unpackerr".to_owned()
         ]
     );
@@ -281,7 +283,7 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
     assert_eq!(
         read.as_ref()
             .map(|report| (report.moves.len(), report.moved.len())),
-        Some((21, 0))
+        Some((22, 0))
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
 
@@ -322,6 +324,7 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
             "sabnzbd",
             "seerr",
             "sonarr",
+            "trackarr",
             "unpackerr"
         ])
     );
@@ -348,7 +351,7 @@ async fn an_update_narrowed_to_a_part_already_moved_takes_no_move_and_leaves_the
             .as_ref()
             .ok()
             .map(|report| (report.moves.len(), report.moved.len())),
-        Some((20, 0)),
+        Some((21, 0)),
         "{confirmed:?}"
     );
     assert!(

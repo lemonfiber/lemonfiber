@@ -391,6 +391,10 @@ fn every_confined_service_of_the_bundle_that_publishes_a_port_runs_behind_a_fenc
             ("homepage-adapter".to_owned(), contract(8080)),
             ("recyclarr-adapter".to_owned(), contract(8080)),
             ("request-gate".to_owned(), contract(5058)),
+            (
+                "trackarr-tracker".to_owned(),
+                vec!["0.0.0.0:6969:8080".to_owned()]
+            ),
             ("unpackerr-adapter".to_owned(), contract(8080)),
         ])
     );

@@ -288,11 +288,11 @@
         "service": "nzbhydra2"
       },
       {
-        "destination": "the indexers you configured",
+        "destination": "the indexers you configured; indexers.prowlarr.com for the definitions that say how each indexer is searched, all of them when it starts and once a day and their list when it checks its own health or shows you what you can add, naming an indexer only where it holds no definition for it; and prowlarr.servarr.com when it starts, every six hours, and when you save its general settings or open its updates, for updates, notices and the time, sending its version and branch, the system, processor and .NET version it runs on, and which kind of database it keeps",
         "origin": {
           "origin": "bundled"
         },
-        "purpose": "Runs the searches everything else asks for, and reads each indexer's capabilities and remaining allowance, authenticating with the keys you gave it.",
+        "purpose": "Runs the searches everything else asks for, and reads each indexer's capabilities and remaining allowance, authenticating with the keys you gave it. It also fetches the definitions its indexers are searched by, and asks whether a newer Prowlarr is out.",
         "recorded": true,
         "service": "prowlarr"
       },
@@ -358,6 +358,15 @@
         "purpose": "Reads series, season and episode information, artwork and air dates for what is in your library and what you add to it.",
         "recorded": true,
         "service": "sonarr"
+      },
+      {
+        "destination": "pixhost.to, a third-party image host, only while you turn on trackarr:screenshots",
+        "origin": {
+          "origin": "bundled"
+        },
+        "purpose": "Tells every torrent's peers to announce to the announce URL you set: the address of Trackarr's tracker as peers outside this machine reach it, such as http://192.168.1.20:6969/announce on your home network. Until you set one it waits, since an address only this machine answers reaches no peer. With trackarr:screenshots on, the screenshots the upload assistant takes are sent to pixhost.to, a third-party image host, automatically and with no confirmation for each image; with it off that step fails and the torrent is published without screenshots.",
+        "recorded": true,
+        "service": "trackarr"
       },
       {
         "destination": "",

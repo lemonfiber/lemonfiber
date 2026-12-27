@@ -18,6 +18,9 @@ use lemonfiber_fixtures::support::Reporting;
 /// The service a restore puts back.
 const SERVICE: &str = "sonarr";
 
+/// A service only a plugin this build offers brings, which the stack it carries does not.
+const PLUGGED: &str = "nzbget";
+
 /// A stopped run at the archives' data root keeping them through `vault`, whose baseline
 /// records lemonfiber holding the service and another.
 fn recorded(name: &str, vault: &Arc<FakeArchive>) -> Ctx {
@@ -130,9 +133,13 @@ async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_w
     let stacked = Arc::new(FakeArchive::of_service(SERVICE));
     let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
     unregistered(&unregistered_ctx);
-    let plugged = Arc::new(FakeArchive::of_service("trackarr"));
+    let plugged = Arc::new(FakeArchive::of_service(PLUGGED));
     let unplugged_ctx = recorded("restore-claimed-named-unplugged", &plugged);
     unregistered(&unplugged_ctx);
+    let carried = unplugged_ctx.stack.manifest();
+    assert!(carried.is_ok_and(|stack| {
+        !stack.services.is_empty() && stack.services.iter().all(|service| service.id != PLUGGED)
+    }));
     let unstacked = Arc::new(FakeArchive::of_service(SERVICE));
     let mut unstacked_ctx = recorded("restore-claimed-named-unstacked", &unstacked);
     unstacked_ctx.stack = crate::test_support::nowhere();

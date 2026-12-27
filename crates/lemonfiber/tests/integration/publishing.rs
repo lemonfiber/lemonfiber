@@ -78,6 +78,11 @@ const HOUSEHOLD: &[(&str, &str)] = &[
         "navidrome",
         "a speaker in another room plays the music, and the speaker is not the host",
     ),
+    (
+        "trackarr",
+        "a member finds and shares torrents on the household's own tracker from their own \
+         device",
+    ),
 ];
 
 /// One published port: which service publishes it, on what address, and where

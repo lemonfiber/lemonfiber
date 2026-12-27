@@ -96,6 +96,44 @@ pub(super) const CARRIED: &[Capability] = &[
         listens: true,
     },
     Capability {
+        name: "indexer.source",
+        summary: "Serves a Torznab API of its own, which the core hands to the indexer search.",
+        contract: "Serves the releases it holds over a Torznab API on the stack's network, \
+                   answering a search only for a key an account of its own holds. The core \
+                   hands that API and its key to the indexer search, so the curators search it \
+                   as they search every other indexer; the key is not readable by anybody the \
+                   operator did not give it to.",
+        probes: &[
+            Probe {
+                id: "guarded",
+                title: "A search with a key no account holds is refused",
+                asks: "a Torznab search, presenting a key no account of the source holds",
+                why: "The key is a credential the core hands the indexer search. A source that \
+                      answered a search for a key nobody holds would answer anybody on the \
+                      network what its members share.",
+                credential: Credential::None,
+                requires: Requirement::Request {
+                    status: &[400, 401, 403],
+                    body: &[],
+                },
+            },
+            Probe {
+                id: "searched",
+                title: "It answers a search with the operator's key",
+                asks: "the same search, with the key the operator holds",
+                why: "Answering a search is what the indexer search hands it on for, and a \
+                      search finding nothing answers it as one finding something does, so a \
+                      fresh source shows it.",
+                credential: Credential::Operator,
+                requires: Requirement::Request {
+                    status: &[200],
+                    body: &[Constraint::ContentType, Constraint::BodyStartsWith],
+                },
+            },
+        ],
+        listens: true,
+    },
+    Capability {
         name: "download.usenet",
         summary: "Takes an NZB, fetches the articles it names, and reports where the finished \
                   files are.",

@@ -202,12 +202,16 @@ pub(crate) fn carrying_out(
 
 /// Every secrets file that reads a secret or setting `carried` put back, written again
 /// with the value it holds now, and every starting file it put back given the value its
-/// secret holds now.
+/// secret holds now; none of the plugin `leaving`, where one is being taken off.
 ///
 /// # Errors
 ///
 /// Returns a [`Problem`] for a store that cannot be read or a file that cannot be written.
-pub(crate) fn reheld(ctx: &Ctx, carried: &Carried) -> Result<(), Box<Problem>> {
+pub(crate) fn reheld(
+    ctx: &Ctx,
+    carried: &Carried,
+    leaving: Option<&str>,
+) -> Result<(), Box<Problem>> {
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
         Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
         Action::Regrant {
@@ -217,7 +221,7 @@ pub(crate) fn reheld(ctx: &Ctx, carried: &Carried) -> Result<(), Box<Problem>> {
         Action::Restore { key, .. } => Some(crate::settings::files::holding_of(key)),
         _ => None,
     }) {
-        crate::settings::files::reread_now(ctx, &holding)?;
+        crate::settings::files::reread_without(ctx, &holding, leaving)?;
     }
     for undo in &carried.done {
         if let Action::Reseed {
@@ -227,7 +231,9 @@ pub(crate) fn reheld(ctx: &Ctx, carried: &Carried) -> Result<(), Box<Problem>> {
             written,
         } = &undo.action
         {
-            reseeding::reseeded(ctx, path, plugin, secret, *written)?;
+            if leaving != Some(plugin.as_str()) {
+                reseeding::reseeded(ctx, path, plugin, secret, *written)?;
+            }
         }
     }
     Ok(())

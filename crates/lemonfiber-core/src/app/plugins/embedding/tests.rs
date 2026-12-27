@@ -100,3 +100,39 @@ fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service(
         }
     );
 }
+
+/// The one plugin this build carries and an install refuses: its rehearsal's starting file
+/// names the secret of the service it stands in for.
+const REFUSED: &str = "cross-seed";
+
+/// Every plugin this build installs or offers but [`REFUSED`] passes, from the tree it
+/// carries, the gate an install of it is held to: that tree holds nothing only a recording
+/// reads.
+#[tokio::test]
+async fn every_plugin_this_build_carries_is_accepted_from_the_tree_it_carries() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("embedded-accepted");
+    let ctx = crate::test_support::a_context().build();
+    let carried: Vec<&str> = lemonfiber_bundled::PINNED
+        .iter()
+        .map(|one| one.first_party.plugin)
+        .filter(|plugin| pinned(plugin).is_some())
+        .collect();
+    assert!(!carried.is_empty());
+    let mut refused = Vec::new();
+    for plugin in carried {
+        let into = scratch.path().join(plugin);
+        let held = pinned(plugin).is_some_and(|one| written(&into, one).is_ok());
+        assert!(held, "{plugin}");
+        if let Err(why) = crate::app::plugins::installing::accepted(&ctx, &into, None, &[]).await {
+            refused.push((plugin, format!("{why:?}")));
+        }
+    }
+    let (known, others): (Vec<_>, Vec<_>) = refused
+        .into_iter()
+        .partition(|(plugin, _)| *plugin == REFUSED);
+    assert!(others.is_empty(), "{others:?}");
+    assert!(
+        matches!(known.as_slice(), [(_, why)] if why.contains("holds only its own service's secrets")),
+        "{known:?}"
+    );
+}
