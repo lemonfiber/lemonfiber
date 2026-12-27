@@ -230,15 +230,15 @@ pub(super) fn words(read: &[Read]) -> Vec<String> {
 
 /// Take every move `read` holds, each answering its own install's offer and every
 /// approval it lists where `approved` gives each, and otherwise left on offer naming
-/// those it was not given. Once one is taken each after it is read again, since what an
-/// install or an update names is read off what is installed beside it.
+/// those it was not given. Each after the first is read again, since what an install or an
+/// update names is read off what is installed beside it, one put back included.
 pub(crate) async fn taken(ctx: &Ctx, read: &[Read], approved: &[String]) -> Vec<Moved> {
     let mut moved: Vec<Moved> = Vec::new();
     for named in read {
-        let again = if moved.iter().any(|one| one.taken) {
-            Some(read_now(ctx, named.offered.clone()).await)
-        } else {
+        let again = if moved.is_empty() {
             None
+        } else {
+            Some(read_now(ctx, named.offered.clone()).await)
         };
         let one = again.as_ref().unwrap_or(named);
         let outcome = match (one.agreement.clone(), one.refusal(approved)) {

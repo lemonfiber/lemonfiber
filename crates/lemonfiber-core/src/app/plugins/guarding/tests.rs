@@ -600,7 +600,7 @@ async fn removing_a_moved_guard_is_refused_naming_the_release() {
 /// journal: the new version stands where the one it replaces did.
 #[tokio::test]
 async fn a_moved_guard_is_updated_and_its_move_is_kept() {
-    let ctx = unmoved("guards-updated");
+    let ctx = unmoved("guards-moved-then-updated");
     let _ = super::taken(&ctx, &manifest(&ctx)).await;
     let moved = moved_at(&ctx, GATE);
     let updating = |agreement: Option<String>| Asked::Update {

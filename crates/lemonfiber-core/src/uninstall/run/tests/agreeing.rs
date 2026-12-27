@@ -202,9 +202,7 @@ async fn a_removal_without_its_backup_says_the_stack_stays_stopped() {
 
     assert!(
         problem.as_ref().is_some_and(|one| {
-            one.detail
-                .as_deref()
-                .is_some_and(|detail| detail.contains("stays stopped"))
+            one.meaning.contains("stays stopped")
                 && one
                     .remedies
                     .iter()
