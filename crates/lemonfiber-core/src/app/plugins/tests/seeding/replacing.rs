@@ -389,25 +389,6 @@ async fn an_adapter_the_new_key_cannot_be_handed_to_is_named_as_not_reached() {
 }
 
 #[tokio::test]
-async fn services_that_do_not_restart_are_left_to_lemonfiber_restart() {
-    let (mut ctx, _) = installed("seeded-replaced-unrestarted").await;
-    ctx.seams.runner = std::sync::Arc::new(Recording::answering(Err(
-        lemonfiber_ports::process::Failure::NotFound {
-            program: "docker".to_owned(),
-        },
-    )));
-
-    let rotated = rotating(&ctx).await;
-    assert!(
-        matches!(
-            reach(rotated.as_ref(), "the services reading it"),
-            Some(Reach::Pending { detail }) if detail.contains("lemonfiber restart finishes it")
-        ),
-        "{rotated:?}"
-    );
-}
-
-#[tokio::test]
 async fn a_minted_key_nothing_holds_yet_is_said_to_be_minted_at_install() {
     let (ctx, _) = installed("seeded-unheld-listed").await;
     let _ = std::fs::remove_file(crate::settings::secrets_at(&ctx).unwrap_or_default());
@@ -447,6 +428,92 @@ async fn replaced(name: &str) -> (Ctx, String, String) {
     let _ = rotating(&ctx).await;
     let after = minted(&ctx).unwrap_or_default();
     (ctx, before, after)
+}
+
+/// A key replaced twice keeps no value from before the second replacement, so putting both
+/// back stops short; the removal forgets the key all the same and says nothing is left of it.
+#[tokio::test]
+async fn a_plugin_whose_key_was_replaced_twice_is_removed_leaving_no_value_of_it() {
+    let (ctx, before, after) = replaced("seeded-replaced-twice-removed").await;
+    assert_ne!(after, before);
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(minted(&ctx), None);
+    let store = crate::settings::secrets_at(&ctx)
+        .map(|at| read(&at))
+        .unwrap_or_default();
+    assert!(!store.contains(&before) && !store.contains(&after));
+    let left = removal(removed)
+        .map(|one| one.went_back.left)
+        .unwrap_or_default();
+    assert!(
+        left.iter().all(|one| one.target != "komga:upstream-key"),
+        "{left:?}"
+    );
+    assert!(!starting_of(&ctx).exists());
+}
+
+#[tokio::test]
+async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_removed() {
+    let (ctx, _) = installed("seeded-replaced-since-removed").await;
+    let _ = rotating(&ctx).await;
+    let since = format!("{}  theme: dark\n", read(&starting_of(&ctx)));
+    let _ = std::fs::write(starting_of(&ctx), since);
+
+    let own = stack_of(&ctx).join("config/komga/database.sqlite");
+    let _ = std::fs::write(&own, "theirs");
+
+    let mut reading = ctx.clone();
+    reading.dry_run = true;
+    let said = removal(removing(&reading, "komga").await)
+        .map(|one| one.went_back.reversed)
+        .unwrap_or_default();
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(
+        said.iter().any(
+            |undo| matches!(&undo.action, crate::journal::Action::Delete { path }
+            if *path == starting_of(&ctx).display().to_string())
+        ),
+        "the reading does not say the settings file goes: {said:?}"
+    );
+    assert!(removed.is_ok(), "{removed:?}");
+    let left = removal(removed)
+        .map(|one| one.went_back.left)
+        .unwrap_or_default();
+    assert!(
+        left.iter().any(|one| one.target.ends_with("config/komga")),
+        "what the service wrote itself is not named: {left:?}"
+    );
+    assert_eq!(read(&own), "theirs");
+    assert_eq!(minted(&ctx), None);
+    assert!(!starting_of(&ctx).exists());
+}
+
+/// A settings file the plugin did not make stays when it goes, so a change to it is judged.
+#[tokio::test]
+async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_replacement() {
+    let name = "seeded-replaced-stays";
+    let ctx = seeding(name);
+    let standing = starting_of(&ctx);
+    let _ = standing.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(&standing, settled("theirs"));
+    let _ = installing(&ctx, &shipped(name)).await;
+    let _ = rotating(&ctx).await;
+    let since = format!("{}  theme: dark\n", read(&standing));
+    let _ = std::fs::write(&standing, &since);
+
+    let refused = removing(&ctx, "komga").await.err();
+
+    assert!(
+        refused.is_some_and(|problem| problem
+            .meaning
+            .contains("written since lemonfiber wrote the new value")),
+        "the removal was not refused"
+    );
+    assert_eq!(read(&standing), since);
 }
 
 #[tokio::test]
@@ -588,3 +655,5 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
     );
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
 }
+
+mod stopping;

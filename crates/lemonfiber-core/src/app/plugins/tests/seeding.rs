@@ -147,6 +147,27 @@ async fn a_plugin_whose_adapter_is_handed_a_minted_key_is_removed_with_the_key()
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
+/// Putting its install back forgets the key it minted, and writes no file that would hold it.
+#[tokio::test]
+async fn an_install_put_back_by_its_stamp_forgets_the_key_and_hands_the_adapter_none() {
+    let ctx = seeding("seeded-undone");
+    let installed = installing(&ctx, &shipped("seeded-undone")).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let stamp = journalled(&ctx)
+        .into_iter()
+        .find(|change| matches!(change.kind, crate::journal::Kind::Secret { .. }))
+        .map(|change| change.at);
+    assert!(stamp.is_some(), "no key was minted");
+
+    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert_eq!(minted(&ctx), None);
+    assert!(!stack_of(&ctx)
+        .join("config/komga-adapter/upstream.json")
+        .exists());
+}
+
 #[tokio::test]
 async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
     let ctx = rehearsing("seeded-rehearsed");

@@ -359,12 +359,14 @@ pub(crate) fn written(
 /// nothing where `template` names no such placeholder.
 ///
 /// The line is found by the text around the placeholder on its line in `template`, which
-/// has to stand on exactly one line of `current` and has to be some text.
+/// has to stand on exactly one line of `current` and has to be some text. Where `template`
+/// holds nothing but the placeholder, it is the one line of `current` that is not blank.
 ///
 /// # Errors
 ///
-/// Where `template` or `current` is not text, the text around a placeholder is none or
-/// is found on no line or on more than one, or a hash has no random bytes to salt it.
+/// Where `template` or `current` is not text, a placeholder stands alone on its line among
+/// others, its line is found nowhere or more than once, or a hash has no random bytes to
+/// salt it.
 pub(crate) fn replaced(
     template: &[u8],
     current: &[u8],
@@ -392,7 +394,8 @@ pub(crate) fn replaced(
             .split('\n')
             .next()
             .unwrap_or_default();
-        if before.trim().is_empty() && after.trim().is_empty() {
+        let sole = shipped.trim().len() == placeholder.span.len();
+        if !sole && before.trim().is_empty() && after.trim().is_empty() {
             return Err(format!(
                 "{} stands alone on its line, so nothing finds where its value is now",
                 placeholder.named()
@@ -410,12 +413,13 @@ pub(crate) fn replaced(
     Ok(Some(now.into_bytes()))
 }
 
-/// `text` with the one line that starts with `before` and ends with `after` holding
-/// `written` between them, or nothing where no line or more than one does.
+/// `text` with the one line that is not blank, starts with `before` and ends with `after`
+/// holding `written` between them, or nothing where no line or more than one does.
 fn anchored(text: &str, before: &str, after: &str, written: &str) -> Option<String> {
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
     let mut found = lines.iter_mut().filter(|line| {
-        line.len() >= before.len() + after.len()
+        !line.trim().is_empty()
+            && line.len() >= before.len() + after.len()
             && line.starts_with(before)
             && line.ends_with(after)
     });

@@ -201,6 +201,27 @@ fn a_replaced_value_is_written_where_the_old_one_stands_and_nothing_else_moves()
 }
 
 #[test]
+fn a_file_holding_nothing_but_a_secret_holds_it_on_its_one_line_that_is_not_blank() {
+    for (template, current, replaced) in [
+        ("{{secret:api-key}}", "0123", "fedcba"),
+        ("{{secret:api-key}}\n", "0123\n", "fedcba\n"),
+        ("{{secret:api-key}}", "\n0123\n\n", "\nfedcba\n\n"),
+    ] {
+        assert_eq!(
+            super::replaced(
+                template.as_bytes(),
+                current.as_bytes(),
+                "api-key",
+                "fedcba",
+                &Chance::cycling()
+            ),
+            Ok(Some(replaced.as_bytes().to_vec())),
+            "{current:?}"
+        );
+    }
+}
+
+#[test]
 fn a_replacement_whose_line_is_gone_twice_there_or_unanchored_is_refused() {
     let random = Chance::cycling();
     let template = b"api_key = {{secret:api-key}}\n";
@@ -216,9 +237,19 @@ fn a_replacement_whose_line_is_gone_twice_there_or_unanchored_is_refused() {
             "is not where the service keeps it now",
         ),
         (
-            &b"{{secret:api-key}}\n"[..],
-            &b"0123\n"[..],
+            &b"[misc]\n{{secret:api-key}}\n"[..],
+            &b"[misc]\n0123\n"[..],
             "stands alone on its line",
+        ),
+        (
+            &b"{{secret:api-key}}"[..],
+            &b"0123\n4567\n"[..],
+            "is not where the service keeps it now",
+        ),
+        (
+            &b"{{secret:api-key}}"[..],
+            &b"\n"[..],
+            "is not where the service keeps it now",
         ),
         (&template[..], &[0xff, 0xfe][..], "it is not text"),
         (

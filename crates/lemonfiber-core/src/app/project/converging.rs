@@ -194,6 +194,51 @@ fn unhanded(container: &Container, one: &Wanted, displaced: &[String]) -> bool {
                 .any(|(network, ..)| !container.networks.contains(network)))
 }
 
+/// Each of `services` running now, and every service running inside the network of one of
+/// them: what stops where they stop, and starts where they start again.
+pub(crate) async fn running_with_insiders(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let up: Vec<Container> = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(running)
+        .collect();
+    let named = up
+        .iter()
+        .map(|container| container.service.clone())
+        .filter(|service| services.contains(service))
+        .collect();
+    with_insiders(&read(ctx), &up, named).into_iter().collect()
+}
+
+/// What the project as written beneath the project directory wants of each service it
+/// declares; nothing where no project is written.
+fn read(ctx: &Ctx) -> BTreeMap<String, Wanted> {
+    super::directory(ctx)
+        .and_then(|directory| {
+            let text = std::fs::read_to_string(directory.join(crate::project::FILE)).ok()?;
+            Some(wanted(
+                &text,
+                &overlays(ctx),
+                &directory,
+                &ctx.settings.project,
+            ))
+        })
+        .unwrap_or_default()
+}
+
+/// The text of each of the operator's overlays that can be read.
+fn overlays(ctx: &Ctx) -> Vec<String> {
+    ctx.settings
+        .overlays
+        .iter()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect()
+}
+
 /// `renewed`, and every service with a container in `containers` running inside the network
 /// of one of them, through every service each runs inside: a container whose namespace is
 /// created again is left on the one that went.
@@ -326,13 +371,7 @@ fn wanted_labelled(
     directory: &Path,
     document: &str,
 ) -> Result<BTreeMap<String, Wanted>, (BTreeMap<String, Wanted>, String)> {
-    let overlays: Vec<String> = ctx
-        .settings
-        .overlays
-        .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
-        .collect();
-    let wanted = wanted(document, &overlays, directory, &ctx.settings.project);
+    let wanted = wanted(document, &overlays(ctx), directory, &ctx.settings.project);
     match super::fencing::kept(&directory.join(crate::project::LABELS), &labels(&wanted)) {
         Ok(()) => Ok(wanted),
         Err(why) => Err((wanted, why)),

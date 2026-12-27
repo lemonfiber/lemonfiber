@@ -46,7 +46,7 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside, hosting};
 use coming::awaited;
 pub(crate) use coming::coming;
-pub(crate) use converging::renewed;
+pub(crate) use converging::{renewed, running_with_insiders};
 pub(crate) use copying::{pending as copies, Copies};
 pub(crate) use fencing::asked_inside;
 #[cfg(test)]

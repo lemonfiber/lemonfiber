@@ -53,6 +53,56 @@ pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<Str
     )
 }
 
+/// `services` stopped where they run, for a change to be written while none of them can
+/// write over it. What stopped is the caller's to start again, by [`resumed`].
+///
+/// # Errors
+///
+/// Why not, where the engine would not stop them.
+pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String> {
+    let action = Action::Stop(services.to_vec());
+    let invocation = crate::app::engine::invocation_proving(ctx, &action)
+        .await
+        .map_err(|problem| problem.summary)?;
+    match ctx.seams.runner.run(&invocation.command).await {
+        Ok(output) if output.succeeded() => Ok(()),
+        Ok(refused) => {
+            let why = refused.stderr.trim();
+            let said = format!("the container engine would not stop them: {why}");
+            Err(withheld(ctx, &Unrestarted::Refused(said)))
+        }
+        Err(why) => Err(why.to_string()),
+    }
+}
+
+/// `services` brought up on the project as it is written, each of `paused` among them
+/// started again, and each waited on: each that did not come up, with why.
+pub(crate) async fn resumed(
+    ctx: &Ctx,
+    services: &[String],
+    paused: &[String],
+) -> Vec<(String, String)> {
+    let unrisen: Vec<(String, String)> = match brought_up(ctx, services, paused).await {
+        Ok(()) => Vec::new(),
+        Err(Unrestarted::Refused(why)) => services
+            .iter()
+            .map(|service| (service.clone(), why.clone()))
+            .collect(),
+        Err(Unrestarted::Unrisen(unran)) => unran
+            .into_iter()
+            .map(|one| (one.service, one.because))
+            .collect(),
+    };
+    let held = crate::app::engine::first::withheld::held(ctx);
+    unrisen
+        .into_iter()
+        .map(|(service, why)| {
+            let said = crate::app::engine::first::withheld::text(held.as_deref(), &why);
+            (service, said)
+        })
+        .collect()
+}
+
 /// What `unrestarted` says, with each value the secret store holds withheld from the
 /// words the services and the engine wrote into it.
 fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {

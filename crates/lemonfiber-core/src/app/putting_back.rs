@@ -27,10 +27,12 @@ use super::Ctx;
 
 // What a reversal that cannot go ahead says, and why.
 mod refused;
-use refused::{cannot_succeed, more_than_one, no_such_run, nowhere_to_look};
+use refused::{cannot_succeed, nowhere_to_look};
 #[cfg(test)]
 mod tests;
 
+mod naming;
+use naming::{made, moved_at, operation_at};
 mod recorded;
 use recorded::recording;
 mod running;
@@ -177,26 +179,15 @@ async fn named(ctx: &Ctx, at: Instant) -> Result<Reversal, Box<Problem>> {
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
     let run: Vec<&Change> = together(changes, &operation, at);
+    let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().any(|one| made(one)));
     carried_out(
         ctx,
         (&paths, &stack),
         changes,
         &run,
-        (&at.to_string(), None),
+        (&at.to_string(), leaving),
     )
     .await
-}
-
-/// The run stamped `at` that moved a guard onto its plugin, where one did: judged as that
-/// run whatever else shares its stamp, so it is refused for good rather than as one of
-/// several.
-fn moved_at(changes: &[Change], at: Instant) -> Option<String> {
-    changes
-        .iter()
-        .find(|change| {
-            change.at == at && matches!(change.kind, crate::journal::Kind::MovedInPlace { .. })
-        })
-        .map(|change| change.operation.clone())
 }
 
 /// Put back every change `whose` claims, called `at` in what is said about it.
@@ -262,7 +253,8 @@ pub(crate) fn admitted(
 /// `at` is what a refusal calls the thing being put back: the stamp where an operator
 /// asked for a run, and the plugin where one is being removed. It is read into the
 /// sentence and never looked up by, which is what lets one path serve both. `leaving` is
-/// the plugin being removed, none of whose files is written again.
+/// the plugin being removed, or whose secrets are put back to never having been minted, none
+/// of whose files is written again.
 async fn carried_out(
     ctx: &Ctx,
     (paths, stack): (&crate::config::paths::Paths, &std::path::Path),
@@ -394,22 +386,6 @@ pub(crate) fn would_reverse(undos: Vec<Undo>) -> Reversal {
         ..Reversal::default()
     }
     .crossing()
-}
-
-/// The one operation a stamp names, refusing where it names none or several.
-fn operation_at(changes: &[Change], at: Instant) -> Result<String, Box<Problem>> {
-    let mut named: Vec<&str> = changes
-        .iter()
-        .filter(|change| change.at == at)
-        .map(|change| change.operation.as_str())
-        .collect();
-    named.sort_unstable();
-    named.dedup();
-    match named.as_slice() {
-        [] => Err(Box::new(no_such_run(&at.to_string()))),
-        [one] => Ok((*one).to_owned()),
-        several => Err(Box::new(more_than_one(&at.to_string(), several))),
-    }
 }
 
 /// The judgement, made whole before anything is touched.
