@@ -15,6 +15,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use lemonfiber_core::ports::docker::ENTRY_LABEL;
+use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 use super::core::{Core, Ran};
@@ -237,7 +238,7 @@ fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
     let files = label(container, "com.docker.compose.project.config_files").unwrap_or_default();
     let labels = files
         .split(',')
-        .find(|file| file.ends_with(lemonfiber_core::project::LABELS))
+        .find(|file| file.ends_with(LABELS))
         .ok_or_else(|| format!("no labels file among {files}"))?;
     let written = std::fs::read_to_string(labels).map_err(|why| format!("{labels}: {why}"))?;
     let read: Value = serde_norway::from_str(&written).map_err(|why| why.to_string())?;
@@ -395,6 +396,63 @@ fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>
     );
 }
 
+/// What the project says of `service` beneath `root`: its entry, and the digest a container
+/// of it is labelled with.
+fn written(root: &Path, service: &str) -> [String; 2] {
+    let stack = root.join("data").join("lemonfiber").join("stack");
+    [FILE, LABELS].map(|file| {
+        let text = std::fs::read_to_string(stack.join(file)).unwrap_or_default();
+        text.lines()
+            .skip_while(|line| *line != format!("  {service}:"))
+            .enumerate()
+            .take_while(|(at, line)| *at == 0 || line.starts_with("   "))
+            .map(|(_, line)| format!("{line}\n"))
+            .collect()
+    })
+}
+
+/// What the engine says a container was created from and stands on.
+fn stands(container: &Value) -> String {
+    ["/Config/Labels", "/Image", "/NetworkSettings/Networks"]
+        .map(|pointer| format!("{:?}", container.pointer(pointer)))
+        .join("\n")
+}
+
+/// Start the stack again, holding every container to staying as it is.
+///
+/// # Panics
+///
+/// Where one was created or started again, with what the project and the engine say of it
+/// before and after.
+fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
+    let first = running("this build", left_out);
+    let before: BTreeMap<&String, [String; 2]> = first
+        .keys()
+        .map(|service| (service, written(root, service)))
+        .collect();
+    step(&core.approved_installs(&["up", FORM]), "a second up");
+    let second = running("this build", left_out);
+    let (was, is) = (since(&first), since(&second));
+    let moved: Vec<String> = first
+        .iter()
+        .filter(|(service, _)| was.get(service.as_str()) != is.get(service.as_str()))
+        .map(|(service, container)| {
+            format!(
+                "{service} was\n{:?}\n{}\nand is\n{:?}\n{}",
+                before.get(service),
+                stands(container),
+                written(root, service),
+                second.get(service).map(stands).unwrap_or_default()
+            )
+        })
+        .collect();
+    assert!(
+        moved.is_empty() && was.len() == is.len(),
+        "a second up created or started a container again:\n{}",
+        moved.join("\n\n")
+    );
+}
+
 /// Which container runs each service, and since when.
 fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
     held.iter()
@@ -506,17 +564,10 @@ pub fn run(release: &Path, root: &Path) {
     let broken: Vec<_> = fails.difference(&failed).collect();
     assert!(broken.is_empty(), "the update broke {broken:?}");
 
-    let first = running("this build", left_out);
-    step(&core.approved_installs(&["up", FORM]), "a second up");
+    started_again(&core, root, left_out);
     assert!(
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"
-    );
-    let second = running("this build", left_out);
-    assert_eq!(
-        since(&first),
-        since(&second),
-        "a second up created or started a container again"
     );
     let resting = docker(&[
         "stats",
