@@ -9,6 +9,7 @@ use lemonfiber_manifest::container::{Constant, RecordedWith, Secret, Value};
 use crate::plugin::installed::Placed;
 use crate::ports::random::Random;
 use crate::project::entry::{met, set};
+use crate::settings::published_unset;
 
 /// The step a recording names where its stand-ins could not be made.
 pub(super) const STAND_INS: &str = "stand-ins";
@@ -43,7 +44,8 @@ impl StandIns {
 
     /// Each variable of `placed`'s environment that reads a setting, as `NAME=value`,
     /// written as an install writes it with each stand-in `placed` declares recorded and
-    /// nothing else: the stand-in, or the default, or nothing where its needs are unmet.
+    /// nothing else: the stand-in, or what the core publishes, or the default, or nothing
+    /// where its needs are unmet.
     pub(super) fn settings(
         &mut self,
         placed: &Placed,
@@ -62,6 +64,7 @@ impl StandIns {
                 .any(|(setting, _)| setting == named)
                 .then(|| self.settings.get(named).cloned())
                 .flatten()
+                .or_else(|| published_unset(named).map(str::to_owned))
         };
         Ok(env
             .iter()
@@ -103,11 +106,13 @@ fn declared(env: &BTreeMap<String, Value>) -> impl Iterator<Item = (&str, &Recor
     })
 }
 
-/// The stand-in `env` declares for the setting `named`, as its manifest writes it.
-fn written(env: &BTreeMap<String, Value>, named: &str) -> Option<String> {
+/// What a recording gives the setting `named` in place of its default: the stand-in `env`
+/// declares, as its manifest writes it, or what the core publishes.
+fn given(env: &BTreeMap<String, Value>, named: &str) -> Option<String> {
     declared(env)
         .find(|(setting, _)| *setting == named)
         .map(|(_, recorded)| Constant::from(recorded.clone()).text())
+        .or_else(|| published_unset(named).map(str::to_owned))
 }
 
 /// Whether `placed` is given the secret `id` of `secrets`: what it needs is met by the
@@ -117,7 +122,7 @@ pub(super) fn needed(placed: &Placed, secrets: &[Secret], id: &str) -> bool {
     secrets
         .iter()
         .find(|secret| secret.id == id)
-        .is_none_or(|secret| met(env, &secret.needs, &|named| written(env, named)))
+        .is_none_or(|secret| met(env, &secret.needs, &|named| given(env, named)))
 }
 
 /// Each variable of `placed`'s environment a recording gives a stand-in, by name: none
@@ -129,11 +134,12 @@ pub(super) fn named(placed: &Placed, secrets: &[Secret]) -> Vec<String> {
             .any(|declared| declared.id == secret && declared.recorded_with.is_some())
     };
     let env = &placed.fields.env;
-    let given = |named: &str| written(env, named);
+    let given = |named: &str| given(env, named);
+    let stands = |named: &str| declared(env).any(|(setting, _)| setting == named);
     env.iter()
         .filter(|(_, value)| match value {
             Value::Setting(setting) => {
-                given(&setting.setting).is_some() && set(env, setting, &given).is_some()
+                stands(&setting.setting) && set(env, setting, &given).is_some()
             }
             Value::Secret(of) => stood_in(&of.secret) && needed(placed, secrets, &of.secret),
             Value::Constant(_) | Value::Url(_) => false,
