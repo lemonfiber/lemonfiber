@@ -1,7 +1,7 @@
 //! An indexer source standing in: Jackett put in Trackarr's place once the stack is first
 //! seeded, given the site as its operator gives it one, handed to the stack's indexer by
 //! the core's wiring pass alone, the household's request carried through it to a grab, and
-//! the run undone, which takes it back out of the indexer.
+//! the plugin removed, after which the wiring pass takes it back out of the indexer.
 //!
 //! Jackett lists no site that answers Torznab as it is, so the site is given to it as a
 //! definition of its own: written where Jackett reads the definitions its operator adds,
@@ -109,7 +109,8 @@ pub fn run(root: &std::path::Path, asked: &Asked, substitution: &Substitution) {
     grabbed(&core, &site, asked);
 
     undone(&core);
-    step(&core.run(&["seed"], ""), "seed after the undo");
+    step(&core.agreed(&["plugin", "remove", PLUGIN]), "plugin remove");
+    step(&core.run(&["seed"], ""), "seed after the removal");
     let held = indexers(&key, port);
     assert!(
         held.as_ref()

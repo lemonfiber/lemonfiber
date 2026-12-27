@@ -130,7 +130,7 @@ async fn every_plugin_this_build_carries_is_accepted_from_the_tree_it_carries() 
     let (known, others): (Vec<_>, Vec<_>) = refused
         .into_iter()
         .partition(|(plugin, _)| *plugin == REFUSED);
-    assert_eq!(others, Vec::new());
+    assert!(others.is_empty(), "{others:?}");
     assert!(
         matches!(known.as_slice(), [(_, why)] if why.contains("holds only its own service's secrets")),
         "{known:?}"
