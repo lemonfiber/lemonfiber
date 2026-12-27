@@ -102,7 +102,7 @@ fn each_key_a_pin_names_is_checked_as_the_key_or_identity_it_is_for_its_service(
 }
 
 /// The one plugin this build carries and an install refuses: its rehearsal's starting file
-/// names the secret of the service it stands in for (`ARCH-R316`).
+/// names the secret of the service it stands in for.
 const REFUSED: &str = "cross-seed";
 
 /// Every plugin this build installs or offers but [`REFUSED`] passes, from the tree it
