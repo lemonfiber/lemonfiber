@@ -3,6 +3,8 @@
 //! version reports a surface renders. The command model and the dispatcher that routes to
 //! these live in the parent module; this is the engine work each command carries out.
 
+use std::ops::ControlFlow;
+
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::model::LifecycleReport;
@@ -16,6 +18,7 @@ mod accompanied;
 mod admitting;
 pub(crate) use admitting::admitted;
 pub(crate) use gate::{holds, Chooser};
+mod before_start;
 mod beside;
 mod composing;
 mod declared;
@@ -362,25 +365,10 @@ async fn worked(
     approved: &[String],
     leaving_held: bool,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    let mut installed = Vec::new();
-    if matches!(action, Action::Up) && !ctx.dry_run {
-        if let Some(offline) = Box::pin(installing::pending(ctx, forms)).await {
-            let Readied { report, .. } =
-                Box::pin(readied(&ctx.clone().rehearsing(), forms, action, false)).await?;
-            if offer.is_some() {
-                unheld::refused(ctx, forms, action, &offline.coming).await?;
-            }
-            match Box::pin(installing::answer(ctx, offline, offer, approved)).await? {
-                installing::Answered::Unanswered(offline) => {
-                    return Ok(installing::unstarted(action.name(), report.plan, offline));
-                }
-                installing::Answered::Installed(services) => installed = services,
-            }
-        }
-    }
-    if starts(action) && !ctx.dry_run && installed.is_empty() {
-        unheld::refused(ctx, forms, action, &[]).await?;
-    }
+    let installed = match before_start::installed(ctx, forms, action, (offer, approved)).await? {
+        ControlFlow::Break(unstarted) => return Ok(unstarted),
+        ControlFlow::Continue(installed) => installed,
+    };
     let Readied {
         manifest,
         command,

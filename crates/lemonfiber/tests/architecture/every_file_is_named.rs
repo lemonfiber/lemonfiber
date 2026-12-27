@@ -6,6 +6,7 @@
 //! cargo builds by where it is.
 
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
 use syn::{Expr, ExprLit, Item, ItemMacro, ItemMod, Lit, Meta};
@@ -31,9 +32,7 @@ fn plain(path: &Path) -> PathBuf {
 
 /// `path`'s last part, without its extension.
 fn stem(path: &Path) -> &str {
-    path.file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or_default()
+    path.file_stem().and_then(OsStr::to_str).unwrap_or_default()
 }
 
 /// Whether cargo builds `path` by where it is: a crate's root, its build script, or a file
