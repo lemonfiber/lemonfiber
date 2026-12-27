@@ -34,6 +34,28 @@ use crate::ports::docker::{Container, Image};
 
 use super::Ctx;
 
+/// Each port of this machine a service only an installed plugin brings publishes, as one the
+/// start would want.
+fn brought<'a>(
+    manifest: &'a Manifest,
+    installed: &'a [crate::plugin::Installed],
+) -> impl Iterator<Item = Ours> + 'a {
+    installed
+        .iter()
+        .flat_map(|one| &one.services)
+        .filter(move |placed| manifest.services.iter().all(|one| one.id != placed.service))
+        .flat_map(|placed| {
+            placed.ports().map(|port| Ours {
+                service: placed.service.clone(),
+                image: placed.image.clone(),
+                tag: placed.tag.clone(),
+                port: Some(port),
+                configuration: placed.config_path.clone(),
+                takes_data: placed.takes_data,
+            })
+        })
+}
+
 /// Every host port the services in this plan would publish that another Compose
 /// project on this machine already answers on.
 ///
@@ -59,8 +81,10 @@ pub(crate) async fn conflicting_ports(
     // daemon whose answer is decided in advance is a question worth not asking — a
     // teardown, a stack of services that bind nothing, and a machine with no engine
     // reachable at all all come out here.
+    let installed = super::plugins::read(ctx).unwrap_or_default();
     let ours: Vec<Ours> = pins(manifest)
         .into_iter()
+        .chain(brought(manifest, installed.installed()))
         .filter(|one| one.port.is_some())
         .filter(|one| starting.iter().any(|service| service == &one.service))
         .collect();

@@ -18,6 +18,7 @@ use lemonfiber_core::plugin::Installed;
 use lemonfiber_core::project::{generated, Project, Reading};
 use lemonfiber_core::topology::Placed;
 use lemonfiber_core::wiring::Chosen;
+use lemonfiber_manifest::container::Posture;
 use lemonfiber_manifest::Manifest;
 use serde_norway::Value;
 
@@ -349,18 +350,31 @@ fn behind(project: &Project) -> [BTreeMap<String, Vec<String>>; 2] {
     })
 }
 
-/// Every offered plugin with a confined service publishing a port, from its copy in the
-/// bundle this build carries.
-fn offered(plugin: &str) -> Installed {
-    let at = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../assets/plugins/bundle/plugins")
-        .join(plugin)
-        .join("plugin.toml");
-    let text = fs::read_to_string(&at).unwrap_or_default();
-    let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(&text) else {
-        unreachable!("{plugin}'s copy in the bundle reads");
-    };
-    Installed::of(&manifest)
+/// Every plugin the bundle offers, read from the copy this build carries.
+fn offered() -> Vec<Installed> {
+    lemonfiber_bundled::PINNED
+        .iter()
+        .filter(|one| one.stage == Some(lemonfiber_bundled::Stage::Offered))
+        .map(|one| {
+            let Ok(manifest) = lemonfiber_plugin::Manifest::from_toml(one.copy) else {
+                unreachable!("{}'s copy in the bundle reads", one.first_party.plugin);
+            };
+            Installed::of(&manifest)
+        })
+        .collect()
+}
+
+/// Each confined service of `project` that publishes a port of its own, fences apart.
+fn publishing_themselves(project: &Project) -> Vec<String> {
+    services(&document(project))
+        .into_iter()
+        .filter(|(name, entry)| {
+            entry.get("read_only").is_some()
+                && !project.fences.values().any(|fence| fence == name)
+                && !published(entry).is_empty()
+        })
+        .map(|(name, _)| name)
+        .collect()
 }
 
 #[test]
@@ -402,31 +416,37 @@ fn every_confined_service_of_the_bundle_that_publishes_a_port_runs_behind_a_fenc
         outward,
         BTreeMap::from([("flaresolverr".to_owned(), Vec::new())])
     );
-    for (name, entry) in services(&document(&project)) {
-        let confined = entry.get("read_only").is_some();
-        assert!(
-            !confined
-                || project.fences.values().any(|fence| *fence == name)
-                || published(&entry).is_empty(),
-            "{name} is confined and publishes a port of its own"
-        );
-    }
+    assert_eq!(publishing_themselves(&project), Vec::<String>::new());
 }
 
 #[test]
 fn every_confined_service_of_an_offered_plugin_that_publishes_a_port_runs_behind_a_fence() {
-    for (plugin, service) in [
-        ("byparr", "byparr-adapter"),
-        ("configarr", "configarr-adapter"),
-        ("dashy", "dashy-adapter"),
-        ("ntfy", "ntfy"),
-        ("traefik", "traefik-adapter"),
-    ] {
-        let [inward, _] = behind(&started(&[offered(plugin)]));
+    let mut held = BTreeSet::new();
+    for installed in offered() {
+        let project = started(std::slice::from_ref(&installed));
+        let [inward, _] = behind(&project);
+        let plugin = &installed.plugin;
 
-        assert!(
-            inward.get(service).is_some_and(|ports| !ports.is_empty()),
-            "{plugin}: {inward:?}"
+        assert_eq!(project.unfenced, Vec::new(), "{plugin}");
+        assert_eq!(
+            publishing_themselves(&project),
+            Vec::<String>::new(),
+            "{plugin}"
         );
+        for placed in installed
+            .services
+            .iter()
+            .filter(|placed| placed.fields.posture == Posture::Confined && placed.publishes())
+        {
+            assert!(
+                inward
+                    .get(&placed.service)
+                    .is_some_and(|ports| !ports.is_empty()),
+                "{plugin}: {}: {inward:?}",
+                placed.service
+            );
+            held.insert(placed.service.clone());
+        }
     }
+    assert!(held.contains("byparr-adapter"), "{held:?}");
 }

@@ -158,7 +158,17 @@ async fn read_through(
     http: Arc<dyn Http>,
     random: Option<u8>,
 ) -> Result<Recorded, super::super::Unreadable> {
-    let program = Proving::fencing();
+    read_on(at, serving, http, random, &Proving::fencing()).await
+}
+
+/// The same, on an engine running the fence's image as `program` does.
+async fn read_on(
+    at: &Path,
+    serving: &Serves,
+    http: Arc<dyn Http>,
+    random: Option<u8>,
+    program: &Arc<Proving>,
+) -> Result<Recorded, super::super::Unreadable> {
     let shared = || -> Arc<dyn Http> { Arc::clone(&http) };
     record(
         at,

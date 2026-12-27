@@ -7,7 +7,7 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
 use super::{
-    current, hosting, materialised_with, mounting, moved, networks_ensured, retired, rooted,
+    current, materialised_with, mounting, moved, networks_ensured, readable, retired, rooted,
     secrets_written, Networking, Pass,
 };
 use crate::error::{Diagnose, Problem};
@@ -20,7 +20,7 @@ pub(crate) struct Prepared {
     pub(crate) project: Project,
     /// An operator's edit to it, kept and reported, where there is one.
     pub(crate) edits: Vec<StackEdit>,
-    /// The profiles of the services the planned ones run inside.
+    /// The planned profiles with those of the services theirs run inside.
     pub(crate) hosting: BTreeSet<String>,
     /// The networks a start created and created again before writing it.
     pub(crate) networking: Networking,
@@ -36,7 +36,8 @@ pub(crate) struct Prepared {
 ///
 /// # Errors
 ///
-/// Where the register cannot be read, a network cannot be made, the project, a secrets
+/// Where the project is none Compose would read, before a network is made or a file is
+/// written; where the register cannot be read, a network cannot be made, the project, a secrets
 /// file or the journal cannot be written, or a start is asked over a refused `DATA_ROOT`.
 pub(crate) async fn prepared(
     ctx: &Ctx,
@@ -46,19 +47,30 @@ pub(crate) async fn prepared(
 ) -> Result<Prepared, Box<Problem>> {
     let register = super::super::plugins::read(ctx)?;
     let installed = register.installed();
+    let written = current(ctx, manifest, installed);
+    readable(&written.text).map_err(|failure| Box::new(failure.problem()))?;
     let networking = if starting {
         let topology = super::placed_on(ctx, manifest, installed);
         networks_ensured(ctx, &topology).await?
     } else {
         Networking::default()
     };
-    let project = current(ctx, manifest, installed);
+    let project = if starting {
+        current(ctx, manifest, installed)
+    } else {
+        written
+    };
     let pass = if ctx.dry_run {
         Pass::Preview
     } else {
         Pass::Write
     };
-    let hosting = hosting(manifest, installed, &project, &plan.services);
+    let hosting = crate::project::closed(
+        manifest,
+        installed,
+        &project.topology,
+        plan.profiles.clone(),
+    );
     if let Err(refused) = rooted(ctx) {
         return if starting {
             Err(refused)
@@ -71,9 +83,7 @@ pub(crate) async fn prepared(
             })
         };
     }
-    let profiles: Option<BTreeSet<String>> =
-        starting.then(|| plan.profiles.iter().chain(&hosting).cloned().collect());
-    let edits = materialised_with(ctx, &project.text, pass, profiles.as_ref())
+    let edits = materialised_with(ctx, &project.text, pass, starting.then_some(&hosting))
         .map_err(|failure| Box::new(failure.problem()))?
         .into_iter()
         .collect();

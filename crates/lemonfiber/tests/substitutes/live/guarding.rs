@@ -7,7 +7,8 @@
 //! to the torrent client behind it, and the guard is held to what it promises: the core
 //! reads its tunnel up, the client runs in its network namespace, what the client sends
 //! outside the stack arrives through the tunnel from the guard's address in it, and with
-//! the peer gone the client reaches nothing outside.
+//! the peer gone the client reaches nothing outside. Last the guard is held back while it
+//! runs, and taking the stack down leaves no container of it.
 
 use std::net::{IpAddr, TcpListener};
 use std::path::Path;
@@ -21,8 +22,8 @@ use lemonfiber_manifest::container::NAMESPACED;
 
 use super::core::{strings_under, Core};
 use super::{
-    bridged, carried, container, declared, provider, providing, started, undone, waited, Asked,
-    Substitution, TORRENT,
+    bridged, carried, container, declared, provider, providing, started, step, undone, waited,
+    Asked, Substitution, TORRENT,
 };
 
 /// The image the peer runs, and every look from inside the guard's network namespace,
@@ -116,6 +117,9 @@ impl Answered {
         }
     }
 }
+
+/// What picks out the containers of the stack among the engine's.
+const STACK: &str = "label=com.docker.compose.project=lemonfiber";
 
 /// The check the doctor reports the tunnel's exit under, which it compares only once the
 /// guard said its tunnel is up or could not be asked.
@@ -346,6 +350,35 @@ fn read_up(core: &Core) -> bool {
     checks.iter().any(|check| check == TUNNEL) && !checks.iter().any(|check| check == TUNNEL_UP)
 }
 
+/// `substitution` with what `peer` answers entered for it: where it dials the peer, and the
+/// key the peer minted for it under each of `minted`.
+fn entered(substitution: &Substitution, minted: &[String], peer: &Peer) -> Substitution {
+    let answered = Answered::ALL.iter().map(|one| {
+        (
+            format!("{}{NAMESPACED}{}", substitution.plugin, one.name()),
+            one.value(peer),
+        )
+    });
+    Substitution {
+        configured: vec![(
+            lemonfiber_core::config::VPN_KEY.to_owned(),
+            lemonfiber_core::wizard::on_off(true),
+        )],
+        settings: substitution
+            .settings
+            .iter()
+            .cloned()
+            .chain(answered)
+            .collect(),
+        secrets: minted
+            .iter()
+            .map(|secret| (secret.clone(), peer.minted.clone()))
+            .collect(),
+        after_what_it_stands_in_for: false,
+        ..substitution.clone()
+    }
+}
+
 /// Run `substitution`, an egress guard, live through a stack this build sets up beneath
 /// `root`, torrenting what `asked` asks for, with each of `minted`, the secrets it waits
 /// for that the peer mints, entered as the key the peer minted for it.
@@ -363,30 +396,7 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     let Ok(peer) = peer else {
         return;
     };
-    let answered = Answered::ALL.iter().map(|one| {
-        (
-            format!("{}{NAMESPACED}{}", substitution.plugin, one.name()),
-            one.value(&peer),
-        )
-    });
-    let substitution = Substitution {
-        configured: vec![(
-            lemonfiber_core::config::VPN_KEY.to_owned(),
-            lemonfiber_core::wizard::on_off(true),
-        )],
-        settings: substitution
-            .settings
-            .iter()
-            .cloned()
-            .chain(answered)
-            .collect(),
-        secrets: minted
-            .iter()
-            .map(|secret| (secret.clone(), peer.minted.clone()))
-            .collect(),
-        after_what_it_stands_in_for: false,
-        ..substitution.clone()
-    };
+    let substitution = entered(substitution, minted, &peer);
     let substitutions = std::slice::from_ref(&substitution);
     let Some(core) = started(root, asked.forms, TORRENT.protocol, substitutions) else {
         return;
@@ -458,4 +468,35 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
     );
 
     undone(&core);
+    taken_down_held_back(&core, &substitution, &guard);
+}
+
+/// The stack of `core` taken down while its running `guard` is held back, waiting again
+/// for where it dials the peer: no container of the stack is left.
+fn taken_down_held_back(core: &Core, substitution: &Substitution, guard: &str) {
+    let endpoint = format!(
+        "{}{NAMESPACED}{}",
+        substitution.plugin,
+        Answered::Endpoint.name()
+    );
+    let cleared = core.agreed(&["settings", "clear", &endpoint]);
+    assert!(
+        strings_under(&cleared.said, "service")
+            .iter()
+            .any(|one| one == guard),
+        "{guard} does not wait for {endpoint}:\n{}",
+        cleared.printed
+    );
+    let running = docker(&["inspect", "-f", "{{.State.Running}}", &container(guard)]);
+    assert_eq!(running.as_deref(), Ok("true"), "{guard} held back");
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let left = docker(&[
+        "ps",
+        "--all",
+        "--filter",
+        STACK,
+        "--format",
+        "{{.Names}} {{.Status}}",
+    ]);
+    assert_eq!(left.as_deref(), Ok(""), "left after a down");
 }

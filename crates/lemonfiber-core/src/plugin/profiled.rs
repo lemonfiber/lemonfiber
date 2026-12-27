@@ -29,8 +29,9 @@ pub struct Profiled {
     pub criticality: Criticality,
 }
 
-/// The bundle's pin of `installed` and the stack profile it names, where `installed` is a
-/// first-party plugin the bundle places in one.
+/// The bundle's pin of `installed` and the stack profile it names, where the bundle places
+/// it in one: a first-party plugin, or a part running in the place of the stack's service
+/// from another copy than the one pinned.
 fn pinned(installed: &Installed) -> Option<(&'static Pinned, &'static str)> {
     pinned_in(PINNED, installed)
 }
@@ -38,7 +39,11 @@ fn pinned(installed: &Installed) -> Option<(&'static Pinned, &'static str)> {
 /// The pin of `installed` among `pins` and the stack profile it names, whatever its stage.
 fn pinned_in<'p>(pins: &'p [Pinned], installed: &Installed) -> Option<(&'p Pinned, &'p str)> {
     pins.iter()
-        .filter(|pin| super::first_party::holds(std::slice::from_ref(&pin.first_party), installed))
+        .filter(|pin| {
+            let set = std::slice::from_ref(&pin.first_party);
+            super::first_party::holds(set, installed)
+                || super::first_party::stands_for(set, installed, pin.first_party.plugin)
+        })
         .find_map(|pin| pin.profile.map(|profile| (pin, profile)))
 }
 
@@ -64,20 +69,46 @@ pub fn profiled(installed: &[Installed]) -> Vec<Profiled> {
         let declared = lemonfiber_plugin::Manifest::from_toml(pin.copy)
             .map(|manifest| manifest.services)
             .unwrap_or_default();
-        for (service, placed) in declared.iter().filter_map(|service| {
-            one.services
-                .iter()
-                .find(|placed| placed.service == service.id && placed.fields.schedule.is_none())
-                .map(|placed| (service, placed))
-        }) {
+        for placed in one
+            .services
+            .iter()
+            .filter(|placed| placed.fields.schedule.is_none())
+        {
             found.push(Profiled {
                 id: placed.service.clone(),
                 name: placed.called().to_owned(),
                 describes: placed.description.clone(),
                 profile: profile.to_owned(),
-                criticality: criticality(service.criticality),
+                criticality: declared
+                    .iter()
+                    .find(|service| service.id == placed.service)
+                    .map_or(Criticality::Optional, |service| {
+                        criticality(service.criticality)
+                    }),
             });
         }
+    }
+    found
+}
+
+/// Every service of `installed` kept running, those of a plugin the bundle does not pin in
+/// the profile of its own among them, whose absence its record gives no weight.
+#[must_use]
+pub fn every(installed: &[Installed]) -> Vec<Profiled> {
+    let mut found = profiled(installed);
+    for one in installed.iter().filter(|one| pinned(one).is_none()) {
+        found.extend(
+            one.services
+                .iter()
+                .filter(|placed| placed.fields.schedule.is_none())
+                .map(|placed| Profiled {
+                    id: placed.service.clone(),
+                    name: placed.called().to_owned(),
+                    describes: placed.description.clone(),
+                    profile: super::profile(&one.plugin),
+                    criticality: Criticality::Optional,
+                }),
+        );
     }
     found
 }

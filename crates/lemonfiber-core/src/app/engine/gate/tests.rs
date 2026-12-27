@@ -1,7 +1,7 @@
 //! Every action, every reason the stack holds a service back, and every chooser, through
 //! the one gate.
 
-use super::{gated, Chooser};
+use super::{gated, Chooser, Hold};
 use crate::error::codes::stack::{
     SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
 };
@@ -120,4 +120,24 @@ fn a_service_both_owed_and_unfenced_is_refused_for_its_fence_where_its_proof_may
         .map(|problem| problem.code),
         Some(SERVICE_UNFENCED)
     );
+}
+
+#[test]
+fn why_a_service_is_held_back_is_said_in_the_words_a_start_naming_it_is_refused_with() {
+    let project = holding_back();
+    for (service, _) in HELD {
+        let refused = gated(
+            &Action::Start(vec![service.to_owned()]),
+            &project,
+            Chooser::Naming,
+            wanting,
+        )
+        .err();
+        assert_eq!(
+            Hold::said(&project, service, wanting),
+            refused.map(|problem| problem.detail.unwrap_or(problem.summary)),
+            "{service}"
+        );
+    }
+    assert_eq!(Hold::said(&project, "navidrome", wanting), None);
 }

@@ -14,7 +14,7 @@ use std::path::Path;
 
 use super::super::Ctx;
 use crate::config::{store, REACH_REGISTRY_KEY};
-use crate::fence::asking::{ran, unanswered, Engine};
+use crate::fence::asking::{ran, unanswered, Engine, Unshown};
 use crate::fence::{HELD, HOLDS, MEMORY_MIB, NFTABLES_HELD};
 use crate::plugin::program::MEBIBYTE;
 use crate::ports::program::{Ended, Joined};
@@ -35,6 +35,16 @@ pub(super) fn engine(ctx: &Ctx) -> Engine<'_> {
     }
 }
 
+/// Whether the engine's containers hold the rules a fence installs, as `image`, the fence
+/// this build pins, answers; nothing it answers is kept.
+///
+/// # Errors
+///
+/// Why they were not shown to hold them.
+pub(crate) async fn shown(ctx: &Ctx, image: Option<&str>) -> Result<(), Unshown> {
+    crate::fence::asking::pinned(engine(ctx), image).await
+}
+
 /// Ask the engine whether its containers hold the rules a fence installs, where `guarded`
 /// holds a service behind a fence, and for its host's addresses, where they do or it holds
 /// one beside an egress, `image` being the fence this build pins; keep each answer where
@@ -49,7 +59,9 @@ pub(crate) async fn readied(ctx: &Ctx, guarded: &Guarded, image: Option<&str>) -
     let image = image?;
     let directory = super::directory(ctx)?;
     let (probed, unkept) = if fenced {
-        let probed = crate::fence::asking::probed(engine(ctx), image, &[]).await;
+        let probed = crate::fence::asking::probed(engine(ctx), image, &[])
+            .await
+            .map_err(Unshown::why);
         let held = if probed.is_ok() { HOLDS } else { "" };
         let unkept = kept(&directory.join(NFTABLES_HELD), held).err();
         (probed, unkept)

@@ -104,6 +104,15 @@
         "type": "string"
       }
     },
+    "memory_mib": {
+      "description": "The memory it expects to need, in MiB, where its manifest declares it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
     "name": {
       "description": "What it is called, for a reader, which is what its dashboard entry is listed as;\na record written before this was kept lists it by its id.",
       "type": "string",

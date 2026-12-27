@@ -33,6 +33,7 @@ fn placed(service: &str, reached: Option<Reached>) -> Placed {
         asks: Vec::new(),
         reaches: None,
         asks_for: None,
+        memory_mib: None,
         starting: None,
     }
 }

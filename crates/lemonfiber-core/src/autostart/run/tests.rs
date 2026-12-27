@@ -46,6 +46,7 @@ fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         command: Vec::new(),
         rehearsed,
         status,
+        compose_said: None,
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

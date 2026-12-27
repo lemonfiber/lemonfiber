@@ -108,6 +108,12 @@
       ],
       "required": true
     },
+    "stayed_down": {
+      "type": [
+        "array[ref:SubstitutionUnran]"
+      ],
+      "required": false
+    },
     "stopped": {
       "type": [
         "array[string]"

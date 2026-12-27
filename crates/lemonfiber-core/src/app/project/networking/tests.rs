@@ -456,3 +456,37 @@ async fn an_engine_that_cannot_list_its_networks_refuses_the_start() {
         Some(NETWORK_NOT_MADE.to_string())
     );
 }
+
+/// A project in which a service stands twice is refused, naming it, before a network is
+/// created or a file is written, whatever put it there twice.
+#[tokio::test]
+async fn a_start_whose_project_holds_a_service_twice_is_refused_before_anything_is_made() {
+    let networks = Networked::none();
+    let (_dir, ctx) = machine("doubled", &networks);
+    let mut register = crate::plugin::Register::empty();
+    for plugin in ["comics", "magazines"] {
+        let twin = crate::test_support::a_placed("twin", &[], None);
+        assert!(register
+            .record(crate::test_support::an_installed(plugin, vec![twin]))
+            .is_ok());
+    }
+    assert!(
+        crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
+    );
+
+    let refused = crate::app::dispatch(
+        Command::Up {
+            forms: vec!["search".to_owned()],
+            offer: None,
+        },
+        &ctx,
+    )
+    .await
+    .err()
+    .map(|problem| format!("{problem:?}"))
+    .unwrap_or_default();
+
+    assert!(refused.contains("twin"), "{refused}");
+    assert!(networks.made().is_empty());
+    assert_eq!(written(&ctx), "");
+}

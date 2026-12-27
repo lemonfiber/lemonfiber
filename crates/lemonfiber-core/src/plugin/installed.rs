@@ -145,6 +145,9 @@ pub struct Placed {
     /// What it asks for there, where it says.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asks_for: Option<String>,
+    /// The memory it expects to need, in MiB, where its manifest declares it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mib: Option<u32>,
     /// The digest of the starting files kept for its run proofs, where it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starting: Option<String>,
@@ -235,6 +238,7 @@ impl Placed {
             asks: asks(manifest, service),
             reaches: service.reaches.clone(),
             asks_for: service.asks_for.clone(),
+            memory_mib: service.memory_mib,
             starting: None,
         }
     }

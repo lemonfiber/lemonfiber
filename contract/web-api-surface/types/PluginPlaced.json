@@ -90,6 +90,12 @@
       ],
       "required": false
     },
+    "memory_mib": {
+      "type": [
+        "integer|null/uint32"
+      ],
+      "required": false
+    },
     "name": {
       "type": [
         "string"

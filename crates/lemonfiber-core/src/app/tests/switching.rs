@@ -235,6 +235,12 @@ async fn a_switch_whose_start_fails_reports_it_without_waiting() {
     );
 
     assert_eq!(report.as_ref().and_then(|report| report.status), Some(1));
+    assert_eq!(
+        report
+            .as_ref()
+            .and_then(|report| report.compose_said.as_deref()),
+        Some("no such image")
+    );
     assert!(
         report
             .as_ref()
@@ -276,6 +282,12 @@ async fn a_switch_whose_stop_fails_does_not_go_on_to_start_anything() {
         report.as_ref().and_then(|report| report.status),
         Some(1),
         "the failure the stop reported is what the switch reports"
+    );
+    assert_eq!(
+        report
+            .as_ref()
+            .and_then(|report| report.compose_said.as_deref()),
+        Some("that one is busy")
     );
     assert!(
         report
