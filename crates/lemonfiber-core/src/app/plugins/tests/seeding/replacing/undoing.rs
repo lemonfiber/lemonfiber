@@ -10,7 +10,23 @@ use crate::ports::docker::Lifecycle;
 /// A context whose running upstream's key was replaced once, with the key it replaced, the
 /// one that replaced it and the stamp of the replacement.
 async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
-    let (mut ctx, before) = beside(name, Lifecycle::Running).await;
+    let (ctx, before) = beside(name, Lifecycle::Running).await;
+    started(&ctx).await;
+    replacing_once(ctx, before).await
+}
+
+/// Start the upstream over the project `ctx` writes, so a later start finds every directory
+/// it mounts made.
+async fn started(ctx: &Ctx) {
+    assert_eq!(
+        crate::settings::restarted(ctx, &["komga".to_owned()]).await,
+        None
+    );
+}
+
+/// `ctx` with its upstream's key, `before`, replaced a minute in, as [`replaced_once`]
+/// answers it.
+async fn replacing_once(mut ctx: Ctx, before: String) -> (Ctx, String, String, Option<Instant>) {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     let after = minted(&ctx).unwrap_or_default();
@@ -38,6 +54,27 @@ async fn a_service_stops_before_its_old_key_is_written_back_and_starts_after() {
         noted(&told),
         vec![("stop", settled(&after)), ("up", settled(&before))]
     );
+}
+
+/// The start inside a replacement makes the directories the project mounts that are not
+/// there yet, and journals them as the project's own under the stamp the replacement has.
+#[tokio::test(start_paused = true)]
+async fn a_replacement_whose_start_made_directories_too_is_the_run_its_stamp_names() {
+    let (ctx, before) = beside("seeded-undone-upkeep", Lifecycle::Running).await;
+    let (ctx, before, _, run) = replacing_once(ctx, before).await;
+    assert!(
+        journalled(&ctx)
+            .iter()
+            .any(|change| Some(change.at) == run
+                && change.operation == crate::app::project::OPERATION),
+        "the start journalled nothing of its own"
+    );
+
+    let reversal = undo(&ctx, run).await;
+
+    assert!(reversal.is_ok(), "{reversal:?}");
+    assert_eq!(minted(&ctx), Some(before.clone()));
+    assert_eq!(read(&starting_of(&ctx)), settled(&before));
 }
 
 #[tokio::test(start_paused = true)]
@@ -125,7 +162,7 @@ async fn a_service_that_does_not_start_once_its_key_is_back_is_named_with_what_s
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_rehearsed_undo_names_the_service_it_would_stop_and_stops_nothing() {
     let (mut ctx, _, after, run) = replaced_once("seeded-undone-rehearsed").await;
     let told = noting(&mut ctx, None);
@@ -195,6 +232,7 @@ async fn a_service_reading_the_key_from_its_environment_alone_is_started_again_o
         crate::ports::docker::Health::Healthy,
     ));
     let before = minted(&ctx).unwrap_or_default();
+    started(&ctx).await;
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     let _ = rotating(&ctx).await;
     let run = journalled(&ctx).last().map(|change| change.at);

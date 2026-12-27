@@ -28,7 +28,8 @@ pub(super) fn moved_at(changes: &[Change], at: Instant) -> Option<String> {
         .map(|change| change.operation.clone())
 }
 
-/// The one operation a stamp names, refusing where it names none or several.
+/// The one operation a stamp names, refusing where it names none or several. What a start
+/// journals of the project's own upkeep beside a run is not the run meant.
 pub(super) fn operation_at(changes: &[Change], at: Instant) -> Result<String, Box<Problem>> {
     let mut named: Vec<&str> = changes
         .iter()
@@ -37,6 +38,9 @@ pub(super) fn operation_at(changes: &[Change], at: Instant) -> Result<String, Bo
         .collect();
     named.sort_unstable();
     named.dedup();
+    if named.len() > 1 {
+        named.retain(|one| *one != crate::app::project::OPERATION);
+    }
     match named.as_slice() {
         [] => Err(Box::new(no_such_run(&at.to_string()))),
         [one] => Ok((*one).to_owned()),

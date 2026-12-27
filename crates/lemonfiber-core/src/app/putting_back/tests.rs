@@ -1,8 +1,10 @@
-//! A reversal says each grant it ends or gives again in the shape every grant is said in.
+//! A reversal says each grant it ends or gives again in the shape every grant is said in,
+//! and a stamp names one run.
 
 use super::{would_reverse, Reversal};
 use crate::credential::{Ended, Granted};
-use crate::journal::{Action, Undo};
+use crate::instant::Instant;
+use crate::journal::{Action, Change, Kind, Undo};
 use crate::plugin::Grant;
 
 /// The grant of Sonarr's API key to the plugin `tdarr`, for what its service asks.
@@ -74,4 +76,34 @@ fn a_rehearsal_says_each_grant_it_would_end() {
     let would = would_reverse(vec![regrant("tdarr", &grant, false)]);
     assert!(would.rehearsed);
     assert_eq!(would.ended, vec![Ended::of("tdarr", &grant)]);
+}
+
+/// The run named by a stamp every one of `operations` journalled a change under.
+fn run_named(operations: &[&str]) -> Option<String> {
+    let at = Instant::from_seconds(60);
+    let changes: Vec<Change> = operations
+        .iter()
+        .map(|operation| Change {
+            at,
+            operation: (*operation).to_owned(),
+            target: "/stack/mounts/komga".to_owned(),
+            kind: Kind::Made {
+                path: "/stack/mounts/komga".to_owned(),
+            },
+        })
+        .collect();
+    super::naming::operation_at(&changes, at).ok()
+}
+
+#[test]
+fn a_stamp_a_run_shares_with_the_projects_upkeep_names_the_run() {
+    let upkeep = crate::app::project::OPERATION;
+    for (operations, named) in [
+        (&["plugin komga", upkeep][..], Some("plugin komga")),
+        (&[upkeep][..], Some(upkeep)),
+        (&["plugin komga", "seed", upkeep][..], None),
+        (&[][..], None),
+    ] {
+        assert_eq!(run_named(operations).as_deref(), named, "{operations:?}");
+    }
 }

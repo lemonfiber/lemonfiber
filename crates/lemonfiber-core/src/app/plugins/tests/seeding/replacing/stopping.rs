@@ -212,11 +212,13 @@ async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it
     assert_ne!(after, before);
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
     assert!(
-        matches!(
-            reach(rotated.as_ref(), "komga"),
-            Some(Reach::Pending { detail })
-                if detail.contains("lemonfiber up --service komga starts it")
-        ),
+        rotated
+            .as_ref()
+            .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
+                one.consumer == "komga"
+                    && matches!(&one.reach, Reach::Pending { detail }
+                        if detail.contains("lemonfiber up --service komga starts it"))
+            })),
         "{rotated:?}"
     );
 }
