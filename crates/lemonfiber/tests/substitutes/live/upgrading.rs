@@ -1,6 +1,8 @@
 //! A stack the last release set up and runs, carried on by this build: every container the
 //! release created is created again as this build writes it, what a service now behind a
-//! fence published is published by its fence, and a second start changes nothing.
+//! fence published is published by its fence, and everything keeps working at the copies the
+//! release installed; an update of the stack then brings every plugin to this build's copy,
+//! and a second start changes nothing.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
 //! is not read as the upgrade's.
@@ -288,6 +290,59 @@ fn behind_fences(before: &Value, after: &BTreeMap<String, Value>, left_out: Opti
     }
 }
 
+/// Each plugin `ran` names at `pointer` as installed at another copy than this build's, with
+/// the release its copy came with.
+fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
+    std::iter::once(&ran.said)
+        .chain(ran.said.as_array().into_iter().flatten())
+        .filter_map(|said| said.pointer(pointer)?.as_array())
+        .flatten()
+        .filter(|one| one.get("from").is_some())
+        .map(|one| {
+            (
+                at(one, "/plugin").to_owned(),
+                at(one, "/shipped_in").to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// Bring every plugin `up` named as behind to this build's copy with an update of the
+/// stack, once it is held to naming the same ones; how long that took.
+///
+/// # Panics
+///
+/// Where the update names others, makes no backup, or leaves one at its copy.
+fn brought_along(core: &Core, named: &BTreeMap<String, String>) -> Duration {
+    let read = core.run(&["update", "stack"], "");
+    step(&read, "an update read");
+    assert_eq!(&behind(&read, "/data/moves"), named, "what is behind");
+    let begun = Instant::now();
+    let update = core.run(&["update", "stack", "--confirm"], "");
+    step(&update, "an update of the stack");
+    let taken: BTreeSet<&str> = update
+        .said
+        .pointer("/data/moved")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|one| one.get("taken") == Some(&Value::Bool(true)))
+        .map(|one| at(one, "/plugin"))
+        .collect();
+    assert_eq!(
+        taken,
+        named.keys().map(String::as_str).collect(),
+        "what the update brought along:\n{}",
+        update.printed
+    );
+    assert!(
+        !at(&update.said, "/data/backup").is_empty(),
+        "no backup:\n{}",
+        update.printed
+    );
+    begun.elapsed()
+}
+
 /// Which container runs each service, and since when.
 fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
     held.iter()
@@ -348,14 +403,35 @@ pub fn run(release: &Path, root: &Path) {
     let left_out = left_out(&up);
     println!("This build leaves out {left_out:?}.");
     behind_fences(&door, &after, left_out);
+    println!("The guards: {:?}.", up.said.pointer("/data/guards"));
+    let named = behind(&up, "/data/moves");
+    println!("Behind after the start: {named:?}.");
+    assert!(
+        !named.is_empty(),
+        "the release shipped every copy this build does"
+    );
+    step(&core.run(&["seed"], ""), "seed with plugins behind");
+    let fails = failing(&core);
+    let broken: Vec<_> = fails.difference(&failed).collect();
+    assert!(broken.is_empty(), "the start broke {broken:?}");
+    let took = brought_along(&core, &named);
+    println!(
+        "The update of the stack took {:.0} seconds.",
+        took.as_secs_f64()
+    );
+    running("this build, updated");
     step(&core.run(&["seed"], ""), "seed");
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();
-    assert!(broken.is_empty(), "the upgrade broke {broken:?}");
+    assert!(broken.is_empty(), "the update broke {broken:?}");
 
     let first = running("this build");
     step(&core.approved_installs(&["up", FORM]), "a second up");
+    assert!(
+        behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
+        "a plugin is still behind"
+    );
     let second = running("this build");
     assert_eq!(
         since(&first),
