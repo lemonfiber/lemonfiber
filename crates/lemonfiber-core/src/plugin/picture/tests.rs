@@ -1,4 +1,8 @@
-use super::{chosen, judged, own, Unfit, GENERIC, MOST_BYTES};
+use lemonfiber_fixtures::scratch::Scratch;
+use lemonfiber_plugin::Manifest;
+
+use super::{chosen, judged, own, shipped, Unfit, GENERIC, MOST_BYTES};
+use crate::plugin::first_party::FirstParty;
 
 /// A PNG's signature and header giving `wide` and `high`, padded to `weighs` bytes.
 fn png(wide: u32, high: u32, weighs: usize) -> Vec<u8> {
@@ -80,4 +84,137 @@ fn a_plugins_own_picture_is_shown_for_no_other_service() {
 
     assert_eq!(chosen("reader-sidecar", None, &held), GENERIC);
     assert_eq!(chosen("other", Some("reader.png"), &held), GENERIC);
+}
+
+/// What a source of the plugin `quality`, whose one service is `qualitysync`, holding
+/// `files` ships: each service with a picture, or each path refused with why.
+fn shipping(
+    source: &Scratch,
+    files: &[(&str, Vec<u8>)],
+    pinned: &[FirstParty],
+) -> Result<Vec<String>, Vec<String>> {
+    for (path, bytes) in files {
+        let at = source.join(path);
+        let _ = at.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(at, bytes);
+    }
+    let Ok(manifest) = Manifest::from_toml(crate::plugin::program::tests::RUNNING) else {
+        return Err(vec!["the manifest does not read".to_owned()]);
+    };
+    shipped(&manifest, source, pinned, &lemonfiber_adapters::Disk)
+        .map(|found| found.into_iter().map(|(service, _)| service).collect())
+        .map_err(|refused| {
+            refused
+                .into_iter()
+                .map(|one| format!("{}: {}", one.location, one.message))
+                .collect()
+        })
+}
+
+#[test]
+fn a_plugin_may_ship_one_picture_for_each_service_it_declares() {
+    let source = Scratch::new("picture-shipped");
+    assert_eq!(shipping(&source, &[], &[]), Ok(Vec::new()));
+    assert_eq!(
+        shipping(
+            &source,
+            &[("pictures/qualitysync.png", png(64, 64, 0))],
+            &[]
+        ),
+        Ok(vec!["qualitysync".to_owned()])
+    );
+}
+
+#[test]
+fn anything_else_among_a_plugins_pictures_is_refused_naming_its_path() {
+    let source = Scratch::new("picture-strays");
+    let refused = shipping(
+        &source,
+        &[
+            ("pictures/other.png", png(64, 64, 0)),
+            ("pictures/qualitysync.png", png(8, 64, 0)),
+            ("pictures/deep/qualitysync.png", png(64, 64, 0)),
+        ],
+        &[],
+    );
+    let undeclared = "is not <service id>.png of a service the plugin declares";
+    assert_eq!(
+        refused,
+        Err(vec![
+            format!("pictures/deep: {undeclared}"),
+            format!("pictures/other.png: {undeclared}"),
+            "pictures/qualitysync.png: is not from 16 to 1024 pixels wide and high".to_owned(),
+        ])
+    );
+}
+
+#[test]
+fn a_picture_too_heavy_to_be_read_is_refused_for_its_weight() {
+    let source = Scratch::new("picture-heavy");
+    assert_eq!(
+        shipping(
+            &source,
+            &[("pictures/qualitysync.png", png(64, 64, 2 * 1024 * 1024))],
+            &[]
+        ),
+        Err(vec![
+            "pictures/qualitysync.png: is larger than 128 KiB".to_owned()
+        ])
+    );
+}
+
+#[test]
+fn a_plugin_the_bundle_pins_ships_no_picture_of_its_own() {
+    let source = Scratch::new("picture-pinned");
+    let pinned = [FirstParty {
+        plugin: "quality",
+        manifest: "",
+        tree: "",
+    }];
+    let refused = shipping(
+        &source,
+        &[("pictures/qualitysync.png", png(64, 64, 0))],
+        &pinned,
+    );
+    assert!(
+        matches!(&refused, Err(why) if why.iter().any(|one| one.contains("the bundle pins"))),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn pictures_that_are_no_directory_are_refused() {
+    let source = Scratch::new("picture-file");
+    let refused = shipping(&source, &[("pictures", b"a file".to_vec())], &[]);
+    assert!(
+        matches!(&refused, Err(why) if why.iter().any(|one| one.contains("no directory"))),
+        "{refused:?}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn no_picture_is_read_through_a_link() {
+    let outside = Scratch::new("picture-outside");
+    let _ = std::fs::write(outside.join("qualitysync.png"), png(64, 64, 0));
+
+    let whole = Scratch::new("picture-linked");
+    assert!(std::os::unix::fs::symlink(outside.path(), whole.join("pictures")).is_ok());
+    assert_eq!(
+        shipping(&whole, &[], &[]),
+        Err(vec!["pictures: is reached through a link".to_owned()])
+    );
+
+    let one = Scratch::new("picture-one-linked");
+    let _ = std::fs::create_dir_all(one.join("pictures"));
+    assert!(std::os::unix::fs::symlink(
+        outside.join("qualitysync.png"),
+        one.join("pictures/qualitysync.png")
+    )
+    .is_ok());
+    let refused = shipping(&one, &[], &[]);
+    assert!(
+        matches!(&refused, Err(why) if why.iter().any(|one| one.contains("through no link"))),
+        "{refused:?}"
+    );
 }

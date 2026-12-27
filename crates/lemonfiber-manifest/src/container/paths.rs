@@ -51,6 +51,23 @@ pub fn is_source(path: &str) -> bool {
             .all(|step| !step.is_empty() && step != "." && step != "..")
 }
 
+/// The directory of a service's own mount tree lemonfiber keeps the pictures of a dashboard
+/// in.
+pub const PICTURES: &str = "pictures";
+
+/// The file beside it lemonfiber leaves while a running dashboard has pictures it was not
+/// started again over.
+pub const PICTURES_OWED: &str = "pictures-owed";
+
+/// Whether the source `path` is, or lies inside, what lemonfiber keeps in the mount tree of
+/// a service it gives pictures.
+#[must_use]
+pub fn holds_pictures(path: &str) -> bool {
+    [PICTURES, PICTURES_OWED]
+        .iter()
+        .any(|kept| path == *kept || lies_inside(path, kept))
+}
+
 /// Whether `text` is written only in letters, digits, `.`, `_`, `/` and `-`.
 #[must_use]
 pub fn is_plain(text: &str) -> bool {

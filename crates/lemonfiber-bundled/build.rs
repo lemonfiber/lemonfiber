@@ -29,7 +29,7 @@ const CARRIED: &str = "stack";
 fn main() {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default());
     let catalogue = Path::new(env!("CARGO_MANIFEST_DIR")).join(CATALOGUE);
-    pictures(&catalogue, &out);
+    let notices = pictures(&catalogue, &out);
     let held = bundle(&catalogue, &out);
     let unpassed = conforming::unpassed(
         &catalogue.join(lemonfiber_bundle::COPIES),
@@ -48,7 +48,7 @@ fn main() {
         &catalogue,
         &catalogue.join(lemonfiber_bundle::COPIES),
         &text,
-        &held,
+        (&held, &notices),
         &out,
     );
 }
@@ -83,9 +83,10 @@ fn stack(catalogue: &Path, held: &[lemonfiber_bundle::Held], out: &Path) -> Stri
     text
 }
 
-/// The dashboard's pictures in `catalogue`, held to their digests, with the licences they are
-/// shipped under, written as Rust into `pictures.rs` in `out`.
-fn pictures(catalogue: &Path, out: &Path) {
+/// The dashboard's pictures in `catalogue`, held to their digests, written as Rust into
+/// `pictures.rs` in `out`; each licence they are shipped under and the index naming what is
+/// under which, by its path beside them.
+fn pictures(catalogue: &Path, out: &Path) -> Vec<String> {
     let at = catalogue.join(lemonfiber_bundle::PICTURES);
     println!("cargo::rerun-if-changed={}", at.display());
     let read = lemonfiber_bundle::pictures(catalogue).unwrap_or_else(|refused| {
@@ -95,29 +96,23 @@ fn pictures(catalogue: &Path, out: &Path) {
             catalogue,
         )
     });
-    let included = |files: &std::collections::BTreeMap<String, Vec<u8>>| {
-        files.keys().fold(String::new(), |mut rows, name| {
-            let _ = writeln!(
-                rows,
-                "    ({name:?}, include_bytes!({:?})),",
-                at.join(name).display().to_string()
-            );
-            rows
-        })
-    };
+    let rows = read.files.keys().fold(String::new(), |mut rows, name| {
+        let _ = writeln!(
+            rows,
+            "    ({name:?}, include_bytes!({:?})),",
+            at.join(name).display().to_string()
+        );
+        rows
+    });
     let text = format!(
         "/// Every picture the dashboard shows, by its file's name.\n\
-         pub const PICTURES: &[(&str, &[u8])] = &[\n{}];\n\n\
-         /// Each licence the pictures are shipped under, and the index naming what is under\n\
-         /// which, by its path beside them.\n\
-         pub const PICTURE_NOTICES: &[(&str, &[u8])] = &[\n{}];\n",
-        included(&read.files),
-        included(&read.notices)
+         pub const PICTURES: &[(&str, &[u8])] = &[\n{rows}];\n"
     );
     if let Err(unwritten) = std::fs::write(out.join("pictures.rs"), text) {
         eprintln!("error: the dashboard's pictures could not be written: {unwritten}");
         exit(1);
     }
+    read.notices.into_keys().collect()
 }
 
 /// Stop the build, saying `what` and why, at `at`.

@@ -217,6 +217,7 @@ impl Written {
             config_path: None,
             config_ro: true,
             mounts: &[],
+            pictures: None,
             shares: None,
             rehearses: None,
             tmpfs: &[],

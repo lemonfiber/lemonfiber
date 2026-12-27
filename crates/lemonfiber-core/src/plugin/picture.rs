@@ -8,8 +8,13 @@
 //! asked to see it.
 
 use std::ops::RangeInclusive;
+use std::path::Path;
 
-use lemonfiber_manifest::container::is_picture;
+use lemonfiber_manifest::container::{is_picture, PICTURES};
+use lemonfiber_plugin::{Manifest, Violation};
+
+use super::first_party::FirstParty;
+use crate::ports::filesystem::{Confined, Lying};
 
 use crate::screening::{Raster, RASTER};
 
@@ -81,6 +86,97 @@ fn sides(raster: Raster, bytes: &[u8]) -> Option<[u32; 2]> {
     let (wide, rest) = header.split_first_chunk::<4>()?;
     let (high, _) = rest.split_first_chunk::<4>()?;
     Some([u32::from_be_bytes(*wide), u32::from_be_bytes(*high)])
+}
+
+/// Every picture the plugin of `manifest` ships in its source at `source`, each as the
+/// service it is for and its bytes.
+///
+/// # Errors
+///
+/// Each thing under `pictures/` that is no picture of a service it declares, by its path,
+/// and that it ships any where `pinned` names it, whose pictures the bundle carries.
+pub(crate) fn shipped(
+    manifest: &Manifest,
+    source: &Path,
+    pinned: &[FirstParty],
+    confined: &dyn Confined,
+) -> Result<Vec<(String, Vec<u8>)>, Vec<Violation>> {
+    let refused = |location: String, message: String| Violation { location, message };
+    let whole = |message: &str| vec![refused(PICTURES.to_owned(), message.to_owned())];
+    let top = source.join(PICTURES);
+    match confined.lies(&top, source) {
+        Lying::Absent => return Ok(Vec::new()),
+        Lying::Escaped => return Err(whole("is reached through a link")),
+        Lying::Plain => {}
+    }
+    if is_pinned(&manifest.plugin.id, pinned) {
+        return Err(whole(
+            "is shipped by a plugin the bundle pins, whose pictures the bundle carries",
+        ));
+    }
+    let mut entries: Vec<std::fs::DirEntry> =
+        std::fs::read_dir(&top)
+            .and_then(Iterator::collect)
+            .map_err(|why| whole(&format!("is no directory that can be read: {why}")))?;
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    let mut found = Vec::new();
+    let mut violations = Vec::new();
+    for entry in entries {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let service = manifest
+            .services
+            .iter()
+            .find(|service| name == format!("{}.png", service.id));
+        let read = service
+            .ok_or_else(|| UNDECLARED.to_owned())
+            .and_then(|service| {
+                read(&entry, source, confined).map(|bytes| (service.id.clone(), bytes))
+            });
+        match read {
+            Ok(one) => found.push(one),
+            Err(why) => violations.push(refused(format!("{PICTURES}/{name}"), why)),
+        }
+    }
+    if violations.is_empty() {
+        Ok(found)
+    } else {
+        Err(violations)
+    }
+}
+
+/// Why a file under `pictures/` is not one a plugin may ship there.
+const UNDECLARED: &str = "is not <service id>.png of a service the plugin declares";
+
+/// Why a picture's file is not read.
+const UNREAD: &str = "is not a plain file inside the plugin's source that can be read \
+                      through no link";
+
+/// Whether the bundle pins the plugin `id`, by `pinned`.
+pub(crate) fn is_pinned(id: &str, pinned: &[FirstParty]) -> bool {
+    pinned.iter().any(|one| one.plugin == id)
+}
+
+/// The bytes of `entry` in the plugin's source at `source`, judged a picture; or why they
+/// are none.
+fn read(
+    entry: &std::fs::DirEntry,
+    source: &Path,
+    confined: &dyn Confined,
+) -> Result<Vec<u8>, String> {
+    let heavy = entry
+        .metadata()
+        .is_ok_and(|held| held.is_file() && held.len() > MOST_BYTES as u64);
+    if heavy {
+        return Err(Unfit::Heavy.to_string());
+    }
+    let bytes = confined
+        .bytes(&entry.path(), source)
+        .ok()
+        .flatten()
+        .ok_or_else(|| UNREAD.to_owned())?;
+    judged(&bytes)
+        .map(|()| bytes)
+        .map_err(|unfit| unfit.to_string())
 }
 
 /// The name the picture a plugin ships for its own `service` is kept under.

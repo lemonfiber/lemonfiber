@@ -12,6 +12,8 @@
 //!   offers are not carried: the plugin path writes their starting files, each secret they
 //!   name filled in, where none is yet, and a file already there is never written again.
 //! - **The licence the stack is published under:** the catalogue's.
+//! - **What the dashboard's pictures are shipped under:** the index naming each and every
+//!   licence it names, from the catalogue; the pictures themselves are compiled in.
 //! - **What a claim names:** every recording the manifest's claims are proven against,
 //!   from the copy of the part whose recording it is. A recording a claim names and no
 //!   copy holds refuses the build, because a claim nothing can prove is a stack that
@@ -25,16 +27,26 @@ use lemonfiber_bundle::Held;
 /// The licence the stack is published under, relative to the catalogue's root.
 pub const LICENCE: &str = "LICENSE";
 
+/// Where what the dashboard's pictures are shipped under is, relative to a stack's root.
+const PICTURES: &str = "pictures";
+
 /// Where a part's starting configuration is, relative to a stack's root or its copy's.
 const CONFIG: &str = "config";
 
 /// Write what runs of the stack `text` the bundle declares into `out/stack`: the copies
-/// of the parts `held` from `copies`, and the licence from the catalogue at `catalogue`,
-/// and never the manifest, which the crate hands over whole as `STACK`.
-pub fn stack(catalogue: &Path, copies: &Path, text: &str, held: &[Held], out: &Path) {
+/// of the parts `held` from `copies`, and from the catalogue at `catalogue` the licence and
+/// each of `notices` beside its pictures, and never the manifest, which the crate hands over
+/// whole as `STACK`.
+pub fn stack(
+    catalogue: &Path,
+    copies: &Path,
+    text: &str,
+    (held, notices): (&[Held], &[String]),
+    out: &Path,
+) {
     let into = out.join(super::CARRIED);
     let _ = std::fs::remove_dir_all(&into);
-    for (relative, from) in runtime(catalogue, copies, text, held) {
+    for (relative, from) in runtime(catalogue, copies, text, (held, notices)) {
         let target = into.join(&relative);
         let made = target
             .parent()
@@ -56,11 +68,15 @@ fn runtime(
     catalogue: &Path,
     copies: &Path,
     text: &str,
-    held: &[Held],
+    (held, notices): (&[Held], &[String]),
 ) -> BTreeMap<PathBuf, PathBuf> {
     let mut carried = BTreeMap::new();
     if catalogue.join(LICENCE).is_file() {
         carried.insert(PathBuf::from(LICENCE), catalogue.join(LICENCE));
+    }
+    let beside = catalogue.join(lemonfiber_bundle::PICTURES);
+    for notice in notices {
+        carried.insert(Path::new(PICTURES).join(notice), beside.join(notice));
     }
     for one in held
         .iter()

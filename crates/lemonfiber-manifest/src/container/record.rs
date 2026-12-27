@@ -41,6 +41,9 @@ pub struct Fields {
     /// holds it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accounts_in: Vec<String>,
+    /// Where inside its container the pictures its page shows are mounted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pictures: Option<String>,
     /// The paths beneath its configuration directory it rebuilds when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,

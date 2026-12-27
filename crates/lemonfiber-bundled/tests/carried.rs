@@ -1,5 +1,6 @@
 //! What the stack carries: every recording a claim names, from the part's copy where the copy
-//! holds it, and the starting files of no plugin the plugin path installs.
+//! holds it, what the dashboard's pictures are shipped under, and the starting files of no
+//! plugin the plugin path installs.
 
 use std::path::Path;
 
@@ -76,4 +77,32 @@ fn no_plugin_the_plugin_path_installs_has_its_starting_files_carried_with_a_secr
             );
         }
     }
+}
+
+#[test]
+fn the_licence_of_every_picture_is_carried_beside_the_index_naming_it() {
+    let index = lemonfiber_bundled::CARRIED
+        .get_file("pictures/icons.toml")
+        .and_then(include_dir::File::contents_utf8)
+        .unwrap_or_default();
+    let index: toml::Table = toml::from_str(index).unwrap_or_default();
+    let licences: Vec<&str> = index
+        .get("source")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|source| source.get("text")?.as_str())
+        .collect();
+    assert!(!licences.is_empty());
+    for licence in licences {
+        assert!(
+            lemonfiber_bundled::CARRIED
+                .get_file(Path::new("pictures").join(licence))
+                .is_some_and(|text| !text.contents().is_empty()),
+            "{licence}"
+        );
+    }
+    assert!(lemonfiber_bundled::PICTURES
+        .iter()
+        .any(|(name, _)| *name == "generic.png"));
 }

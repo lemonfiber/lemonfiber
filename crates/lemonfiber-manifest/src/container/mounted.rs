@@ -1,7 +1,7 @@
 //! Where a container's paths land: its configuration directory, its mounts, its
 //! temporary filesystems and the configuration it shares, each a target of its own.
 
-use super::{is_source, lies_inside, shares_a_source, target, Container};
+use super::{holds_pictures, is_source, lies_inside, shares_a_source, target, Container};
 
 impl Container<'_> {
     pub(super) fn placed(&self, found: &mut Vec<(String, String)>) {
@@ -32,6 +32,12 @@ impl Container<'_> {
                 ));
             }
             self.landed(at.clone(), &mount.to, &mut targets, found);
+            if self.pictures.is_some() && holds_pictures(&mount.from) {
+                found.push((
+                    at.clone(),
+                    format!("{} is where lemonfiber keeps its pictures", mount.from),
+                ));
+            }
             if let Some(outer) = self
                 .mounts
                 .iter()
@@ -45,6 +51,9 @@ impl Container<'_> {
                     ),
                 ));
             }
+        }
+        if let Some(path) = self.pictures {
+            self.landed(self.at("pictures"), path, &mut targets, found);
         }
         for path in self.tmpfs {
             self.landed(self.at(&format!("tmpfs {path}")), path, &mut targets, found);

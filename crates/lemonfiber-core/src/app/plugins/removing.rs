@@ -127,6 +127,7 @@ pub(crate) async fn remove(
     // Off the machine before the files that describe it go back.
     let directory = super::super::project::directory(ctx).unwrap_or_default();
     let stayed = !super::proving::removed(ctx, &going, &directory).await;
+    super::super::project::picturing::cleared(ctx, &going);
     let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(&going))
         .into_iter()
         .map(|one| one.service)
