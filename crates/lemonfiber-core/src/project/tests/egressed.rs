@@ -355,6 +355,34 @@ fn the_egress_is_handed_the_addresses_of_the_engines_host_as_the_engine_last_ans
     }
 }
 
+/// The addresses the egress refuses by a range are not handed to it, those of the interfaces
+/// the engine makes for containers among them, so its entry stays as it is as they come and go.
+#[test]
+fn the_egress_is_handed_no_address_of_the_host_a_range_refuses_already() {
+    let read =
+        |all: &[&str]| -> Vec<IpAddr> { all.iter().filter_map(|one| one.parse().ok()).collect() };
+    let written = |host: &[&str]| {
+        environment(
+            &entry(
+                &written_on(
+                    &[egressed("lookup", Posture::Standard)],
+                    Some(EGRESS),
+                    &|_| None,
+                    &read(host),
+                ),
+                "lookup-egress",
+            ),
+            HOST_ADDRESSES,
+        )
+    };
+
+    let before = written(&["10.80.1.49", "127.0.0.1", "8.8.8.8", "fe80::1"]);
+    let after = written(&["10.80.1.49", "127.0.0.1", "8.8.8.8", "fe80::1", "fe80::2"]);
+
+    assert_eq!(before, "127.0.0.1,8.8.8.8");
+    assert_eq!(before, after);
+}
+
 #[test]
 fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_network() {
     let mut taken = egressed("lookup", Posture::Standard);
@@ -377,7 +405,10 @@ fn a_service_declaring_egress_no_egress_can_be_written_for_is_held_back_on_no_ne
         let project = written_on(&[installed], egress, &|_| None, host);
         let lookup = entry(&project, "lookup");
 
-        assert_eq!(sequence(&lookup, "profiles"), [UNEGRESSED], "{why:?}");
+        assert!(
+            sequence(&lookup, "profiles").contains(&UNEGRESSED.to_owned()),
+            "{why:?}"
+        );
         assert_eq!(text(&lookup, "network_mode"), "none", "{why:?}");
         assert!(ports(&lookup).is_empty(), "{why:?}");
         assert_eq!(

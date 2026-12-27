@@ -163,7 +163,10 @@ fn a_fenced_service_no_fence_can_be_written_for_is_held_back_on_no_network() {
         let project = written_holding(&[installed], (fence, host), nftables);
         let solver = entry(&project, "solver");
 
-        assert_eq!(sequence(&solver, "profiles"), [UNFENCED], "{why:?}");
+        assert!(
+            sequence(&solver, "profiles").contains(&UNFENCED.to_owned()),
+            "{why:?}"
+        );
         assert_eq!(text(&solver, "network_mode"), "none", "{why:?}");
         assert!(ports(&solver).is_empty(), "{why:?}");
         assert_eq!(

@@ -710,6 +710,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
             asks: Vec::new(),
             reaches: None,
             asks_for: None,
+            memory_mib: None,
             starting: None,
         }],
         provides: vec![capability.to_owned()],

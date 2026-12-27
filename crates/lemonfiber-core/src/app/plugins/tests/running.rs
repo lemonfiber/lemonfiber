@@ -167,12 +167,18 @@ async fn the_doctor_runs_it_once_and_keeps_what_it_came_to() {
                 && matches!(one.verdict, crate::doctor::Verdict::Pass { .. }))),
         "{found:?}"
     );
-    assert_eq!(first.asked().len(), 1);
+    assert_eq!(
+        crate::test_support::fencing::unfencing(first.asked()).len(),
+        1
+    );
 
     let later = Proving::exiting(1, "broken");
     let ctx = ctx.with_program(Arc::clone(&later) as Arc<dyn crate::ports::program::Program>);
     let _ = crate::app::engine::diagnose(&ctx, &services, false).await;
-    assert!(later.asked().is_empty(), "a kept verdict is not run again");
+    assert!(
+        crate::test_support::fencing::unfencing(later.asked()).is_empty(),
+        "a kept verdict is not run again"
+    );
 }
 
 #[tokio::test]

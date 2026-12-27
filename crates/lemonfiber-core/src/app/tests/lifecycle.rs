@@ -554,3 +554,38 @@ async fn a_pull_a_registry_keeps_refusing_for_its_rate_limit_is_refused_and_judg
     );
     assert!(!runner.ran("stop"), "{:?}", runner.seen());
 }
+
+/// A start Compose ends with an error answers with what Compose said, apart from the lines
+/// it wrote while pulling, which were said as they came.
+#[tokio::test]
+async fn a_start_that_fails_answers_with_what_compose_said() {
+    let ctx = a_context()
+        .runner(Arc::new(Scripted(Ok(Output {
+            status: Some(1),
+            stdout: " jellyfin Pulling\n".to_owned(),
+            stderr: "yaml: construct errors:\n  mapping key already defined\n".to_owned(),
+        }))))
+        .engine(Arc::new(Reporting::default()))
+        .settings(Settings {
+            protocols: crate::config::Protocols::both(),
+            ..Settings::default()
+        })
+        .build()
+        .with_patience(std::time::Duration::ZERO);
+
+    let produced = report(
+        dispatch(
+            Command::Up {
+                forms: vec!["library".to_owned()],
+                offer: None,
+            },
+            &ctx,
+        )
+        .await,
+    );
+
+    assert_eq!(
+        produced.and_then(|report| report.compose_said).as_deref(),
+        Some("yaml: construct errors:\n  mapping key already defined")
+    );
+}

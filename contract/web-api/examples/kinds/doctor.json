@@ -495,6 +495,18 @@
           "note": "caddy publishes only the port of each service it alone fronts; its own ports stay unpublished until a domain is recorded, with lemonfiber settings set domain=<domain>",
           "outcome": "pass"
         }
+      },
+      {
+        "category": "services",
+        "check": "services.fence",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services running behind a fence",
+        "verdict": {
+          "note": "this engine's containers hold the rules these services run behind: decline, door, flaresolverr",
+          "outcome": "pass"
+        }
       }
     ],
     "overall": "broken",

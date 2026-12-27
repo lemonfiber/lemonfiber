@@ -43,13 +43,13 @@ fn profiles(installed: &Installed, id: &str) -> Vec<String> {
 
 #[test]
 fn a_service_declared_with_another_is_held_back_with_it_and_so_is_a_sibling_only_it_joins() {
-    let waiting = vec![crate::project::WAITING.to_owned()];
+    let waiting = crate::project::WAITING.to_owned();
     let owed = tracklog(true);
     for held in ["tracklog-adapter", "tracklog-tracker", "tracklog-db"] {
-        assert_eq!(profiles(&owed, held), waiting, "{held}");
+        assert!(profiles(&owed, held).contains(&waiting), "{held}");
     }
     for running in ["tracklog", "tracklog-cache"] {
-        assert_ne!(profiles(&owed, running), waiting, "{running}");
+        assert!(!profiles(&owed, running).contains(&waiting), "{running}");
     }
     let paid = tracklog(false);
     for id in [
@@ -59,7 +59,7 @@ fn a_service_declared_with_another_is_held_back_with_it_and_so_is_a_sibling_only
         "tracklog-db",
         "tracklog-cache",
     ] {
-        assert_ne!(profiles(&paid, id), waiting, "{id}");
+        assert!(!profiles(&paid, id).contains(&waiting), "{id}");
     }
 }
 

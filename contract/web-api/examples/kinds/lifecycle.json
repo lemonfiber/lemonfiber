@@ -6,45 +6,51 @@
     "condition": null,
     "installing": [
       {
-        "offer": "c870b057146c5e78ab8046e0f8fb0d10-b59aad79-90bd3b5a-90bd3b5a-d202ef8d",
+        "offer": "c42c0c20711ae8ccb20f4ac5e731399b-b59aad79-90bd3b5a-90bd3b5a-d202ef8d",
         "plugin": "caddy"
       },
       {
-        "offer": "0ada4ca76e2e4a3a1d620a00e9b6270d-1e8dcd5a-90bd3b5a-829050d6-d202ef8d",
+        "offer": "b1c55967804bdf6c10aa8d98398af35f-1e8dcd5a-90bd3b5a-829050d6-d202ef8d",
         "plugin": "audiobookshelf"
       },
       {
-        "offer": "21a4dc3d71f27bf16c9da803fb679a33-5a3fe540-90bd3b5a-499d55d2-d202ef8d",
+        "offer": "f2489860b2ea9284cb1723fe310ad636-5a3fe540-90bd3b5a-499d55d2-d202ef8d",
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "ece59bf674ff2537a9e4e69d06932dbe-5aa95d08-90bd3b5a-12ef0c0a-d202ef8d",
+        "offer": "5252e733811fc5dcd037ca70d18df062-5aa95d08-90bd3b5a-12ef0c0a-d202ef8d",
         "plugin": "decline"
       },
       {
-        "offer": "9d7a0c84188e1ea7ccfbce19ddb1ddbd-ca58b0a3-90bd3b5a-a50794fa-d202ef8d",
+        "offer": "294f1f5e7bbe9745ad3b228dff2bd1f2-ca58b0a3-90bd3b5a-a50794fa-d202ef8d",
         "plugin": "navidrome"
       },
       {
-        "offer": "5c92c573d0d65a4ff04d110f78ef5ab5-8ad139bd-90bd3b5a-e9b37cae-d202ef8d",
+        "offer": "cb056702cb2d48faf431bbf7e8dd690b-8ad139bd-90bd3b5a-e9b37cae-d202ef8d",
         "plugin": "door"
       },
       {
-        "offer": "2c70d1f06a9571fa19ce04f658983f78-b8d8d888-90bd3b5a-f5713cff-d202ef8d",
+        "offer": "8da48d48abf950ab20ec9b3694062d57-b8d8d888-90bd3b5a-f5713cff-d202ef8d",
         "plugin": "request-gate"
       },
       {
-        "offer": "6c780c50e305d010af50b91ef5a656b6-e9102281-90bd3b5a-f76e3866-d202ef8d",
+        "offer": "2e8ac24ed39e8cb2f07dd0a9dfeb5445-e9102281-90bd3b5a-f76e3866-d202ef8d",
         "plugin": "seerr"
       }
     ],
-    "offer": "630086ff",
+    "offer": "67aacaa0",
     "plan": {
       "dropped": [],
       "filtered": [],
       "footprint": {
-        "estimated_mib": 1614,
-        "unestimated": []
+        "estimated_mib": 1634,
+        "unestimated": [
+          "caddy-adapter",
+          "audiobookshelf-adapter",
+          "calibre-web-automated-adapter",
+          "navidrome-adapter",
+          "seerr-adapter"
+        ]
       },
       "forms": [
         "library"

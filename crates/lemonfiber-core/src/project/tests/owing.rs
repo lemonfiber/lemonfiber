@@ -25,10 +25,10 @@ fn profiles(installed: &crate::plugin::Installed, id: &str) -> Vec<String> {
 
 #[test]
 fn a_service_owed_a_proof_is_written_where_no_start_reaches_it_until_the_proof_holds() {
-    let waiting = vec![crate::project::WAITING.to_owned()];
+    let waiting = crate::project::WAITING.to_owned();
     let owed = owing(true);
-    assert_eq!(profiles(&owed, "tunnel-adapter"), waiting);
-    assert_ne!(profiles(&owed, "tunnel"), waiting);
+    assert!(profiles(&owed, "tunnel-adapter").contains(&waiting));
+    assert!(!profiles(&owed, "tunnel").contains(&waiting));
     let paid = owing(false);
-    assert_ne!(profiles(&paid, "tunnel-adapter"), waiting);
+    assert!(!profiles(&paid, "tunnel-adapter").contains(&waiting));
 }

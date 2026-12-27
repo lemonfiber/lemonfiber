@@ -67,7 +67,12 @@ pub fn joined(mut plan: Plan, manifest: &Manifest, plugins: &[Joining]) -> Plan 
             });
         }
         if plugin.runs_with(&plan.forms, manifest) && plan.profiles.insert(plugin.profile.clone()) {
-            plan.services.extend(plugin.services.iter().cloned());
+            let joining = plugin
+                .services
+                .iter()
+                .filter(|service| !plan.services.contains(service));
+            let joining: Vec<String> = joining.cloned().collect();
+            plan.services.extend(joining);
         }
     }
     plan

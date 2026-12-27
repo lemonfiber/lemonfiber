@@ -132,3 +132,47 @@ fn only_a_plugin_the_bundle_does_not_place_joins_forms_of_its_own() {
         vec![("komga", "plugin-komga", vec!["books".to_owned()])]
     );
 }
+
+/// A part installed from another copy than the one pinned is listed in the same profile, and
+/// joins no form as a plugin of its own, so a plan names each of its services once.
+#[test]
+fn a_part_from_another_copy_sits_where_the_pinned_one_does_and_joins_nothing_twice() {
+    let parts = crate::test_support::adapted::installed_parts();
+    let behind: Vec<crate::plugin::Installed> = parts
+        .iter()
+        .cloned()
+        .map(|part| crate::plugin::Installed {
+            tree: format!("{}-elsewhere", part.tree),
+            ..part
+        })
+        .collect();
+
+    assert!(!parts.is_empty());
+    assert_eq!(profiled(&behind), profiled(&parts));
+    assert!(joining(&behind).is_empty());
+}
+
+/// A service the pinned copy does not declare is one of the profile all the same, weighed
+/// as optional.
+#[test]
+fn a_service_only_the_installed_copy_holds_is_listed_as_optional() {
+    let found = profiled(
+        &media::moved()
+            .map(|mut installed| {
+                installed
+                    .services
+                    .push(crate::test_support::a_placed("retired", &[], None));
+                installed
+            })
+            .into_iter()
+            .collect::<Vec<_>>(),
+    );
+
+    assert_eq!(
+        found
+            .iter()
+            .find(|one| one.id == "retired")
+            .map(|one| one.criticality),
+        Some(Criticality::Optional)
+    );
+}

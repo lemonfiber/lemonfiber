@@ -138,8 +138,7 @@ pub use engine::{
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 pub use walkthrough::{walkthrough, worth_offering};
-// Named at the import rather than at the arm: the module and the variant behind this
-// one are together long enough that spelling it out there takes the arm past a line.
+// Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
 
 pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
@@ -148,9 +147,9 @@ pub use scheduled::REFUSALS as SCHEDULED_REFUSALS;
 pub use watch::{supervise, WATCH};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
-/// registry refusing it, a project the operator edited, a data location it cannot write from,
-/// a mount source linked or beneath another user's directory, and a registry's lasting rate limit.
-pub const REFUSALS: [Code; 7] = [
+/// registry refusing it or limiting its rate, a project the operator edited, a data location it
+/// cannot write from, a mount source linked or another user's, and a restart of what waits.
+pub const REFUSALS: [Code; 8] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -158,6 +157,7 @@ pub const REFUSALS: [Code; 7] = [
     crate::error::codes::life::MOUNT_LINKED,
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
+    crate::error::codes::life::RESTART_UNMET,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
