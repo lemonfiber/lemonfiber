@@ -202,12 +202,7 @@ async fn moving(
         moves: Vec::new(),
         guards,
         installing: Vec::new(),
-        swept: networking
-            .swept
-            .iter()
-            .chain(&sweep.networks)
-            .cloned()
-            .collect(),
+        swept: networking.swept_with(&sweep),
         networks_created: networking.created,
         networks_recreated: networking.recreated,
         passing: beside.passing,

@@ -40,6 +40,13 @@ pub(crate) struct Networking {
     pub(crate) displaced: Vec<String>,
 }
 
+impl Networking {
+    /// Every network taken away: each before one was created, and each `sweep` holds.
+    pub(crate) fn swept_with(&self, sweep: &super::Sweep) -> Vec<String> {
+        self.swept.iter().chain(&sweep.networks).cloned().collect()
+    }
+}
+
 /// Create each network `topology` declares, and each the project ends on once every part
 /// `ctx` installs is recorded, that the engine does not hold as the project gives it, and
 /// keep what the engine answers for each.
