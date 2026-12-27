@@ -250,9 +250,9 @@ fn beside<'t>(fence: &str, topology: &'t Topology) -> BTreeSet<&'t str> {
 }
 
 /// The environment a fence holding to `rules` is handed: the host's addresses its rules do
-/// not refuse by a range already, and, where it holds its service inside the stack, the subnet and gateway of each of `networks` and
-/// `names`, with the host's addresses inside those networks alone, since its rules refuse
-/// every address outside them.
+/// not refuse by a range already, and, where it holds its service inside the stack, the
+/// subnet and gateway of each of `networks` and `names`, with the host's addresses inside
+/// those networks alone, since its rules refuse every address outside them.
 fn handed(
     rules: Rules,
     reading: &Reading<'_>,

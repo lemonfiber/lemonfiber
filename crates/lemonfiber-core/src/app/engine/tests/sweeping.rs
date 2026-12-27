@@ -39,7 +39,7 @@ fn watching(networks: &Arc<Networked>) -> (Arc<Recording>, AtUp) {
 const RUNNING: [&str; 3] = ["prowlarr", "flaresolverr", "nzbhydra2"];
 
 /// An engine running `services` for the project.
-fn running(services: &[&str]) -> Reporting {
+pub(super) fn running(services: &[&str]) -> Reporting {
     Reporting::holding(
         services,
         crate::ports::docker::Lifecycle::Running,
@@ -55,7 +55,7 @@ fn machine(name: &str, networks: &Arc<Networked>, runner: Arc<dyn Runner>) -> (S
 
 /// A machine whose network engine holds `HELD` and whose engine is `engine`, running the
 /// stack through `runner`.
-fn machine_running(
+pub(super) fn machine_running(
     name: &str,
     networks: &Arc<Networked>,
     runner: Arc<dyn Runner>,
