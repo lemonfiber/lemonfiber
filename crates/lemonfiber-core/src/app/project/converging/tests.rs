@@ -10,6 +10,7 @@ use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
 use lemonfiber_ports::docker::{Endpoint, Health, Lifecycle, ENTRY_LABEL};
+use lemonfiber_ports::process::Failure;
 
 use crate::app::Ctx;
 use crate::test_support::Holds as _;
@@ -709,23 +710,36 @@ async fn a_fence_that_will_not_be_created_again_refuses_the_start_naming_it() {
     );
     let networks = Networked::holding(&[("lemonfiber", "a")]);
     let running: [Running<'_>; 2] = [("fence", None, &["lemonfiber_a"]), ("crawler", None, &[])];
-    let runner = Arc::new(Recording::answering(Ok(refused("the engine is busy"))));
-    let ctx = machine("handed-refused", &document, &running, (&networks, &runner));
+    let absent = Failure::NotFound {
+        program: "docker".to_owned(),
+    };
+    let unrun = absent.to_string();
+    for (name, answer, why) in [
+        (
+            "handed-refused",
+            Ok(refused("the engine is busy")),
+            "the engine is busy",
+        ),
+        ("handed-unrun", Err(absent), unrun.as_str()),
+    ] {
+        let runner = Arc::new(Recording::answering(answer));
+        let ctx = machine(name, &document, &running, (&networks, &runner));
 
-    let refusal = super::renewed(
-        &ctx,
-        &["elsewhere".to_owned()],
-        &["fence".to_owned()],
-        |gone| gone,
-    )
-    .await
-    .err();
+        let refusal = super::renewed(
+            &ctx,
+            &["elsewhere".to_owned()],
+            &["fence".to_owned()],
+            |gone| gone,
+        )
+        .await
+        .err();
 
-    assert!(
-        refusal.is_some_and(|problem| problem.summary.contains("crawler, fence")
-            && problem.detail.as_deref() == Some("the engine is busy")),
-        "the fence is named"
-    );
+        assert!(
+            refusal.is_some_and(|problem| problem.summary.contains("crawler, fence")
+                && problem.detail.as_deref() == Some(why)),
+            "{name}: the fence is named"
+        );
+    }
 }
 
 #[tokio::test]

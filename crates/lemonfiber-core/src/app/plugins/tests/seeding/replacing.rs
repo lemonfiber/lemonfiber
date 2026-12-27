@@ -492,6 +492,26 @@ async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_remove
     assert!(!starting_of(&ctx).exists());
 }
 
+/// A settings file the plugin did not make stays when it goes, holding what it held last.
+#[tokio::test]
+async fn a_removal_leaves_a_file_that_stays_as_the_replacement_wrote_it() {
+    let name = "seeded-replaced-stays-as-written";
+    let ctx = seeding(name);
+    let standing = starting_of(&ctx);
+    let _ = standing.parent().map(std::fs::create_dir_all);
+    let _ = std::fs::write(&standing, settled("theirs"));
+    let _ = installing(&ctx, &shipped(name)).await;
+    let _ = rotating(&ctx).await;
+    let after = minted(&ctx).unwrap_or_default();
+    assert_eq!(read(&standing), settled(&after));
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(minted(&ctx), None);
+    assert_eq!(read(&standing), settled(&after));
+}
+
 /// A settings file the plugin did not make stays when it goes, so a change to it is judged.
 #[tokio::test]
 async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_replacement() {

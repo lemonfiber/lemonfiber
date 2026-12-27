@@ -192,6 +192,32 @@ async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_th
     );
 }
 
+/// An engine that can no longer be run leaves the service down as one that refuses does.
+#[tokio::test(start_paused = true)]
+async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it() {
+    let (mut ctx, before) = beside("seeded-engineless", Lifecycle::Running).await;
+    ctx.seams.runner = Keyed::answering(
+        vec![("stop", Ok(spoke("")))],
+        Err(Failure::NotFound {
+            program: "docker".to_owned(),
+        }),
+    );
+
+    let rotated = rotating(&ctx).await;
+
+    let after = minted(&ctx).unwrap_or_default();
+    assert_ne!(after, before);
+    assert_eq!(read(&starting_of(&ctx)), settled(&after));
+    assert!(
+        matches!(
+            reach(rotated.as_ref(), "komga"),
+            Some(Reach::Pending { detail })
+                if detail.contains("lemonfiber up --service komga starts it")
+        ),
+        "{rotated:?}"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_service_that_is_not_running_is_written_the_new_key_and_not_started() {
     let (mut ctx, _) = beside("seeded-already-stopped", Lifecycle::Exited).await;
