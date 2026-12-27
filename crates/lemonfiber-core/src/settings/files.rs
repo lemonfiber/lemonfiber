@@ -200,11 +200,12 @@ pub(crate) const UNREACHED: &str = "The value itself changed. A service reading 
 /// Where a store cannot be read or a file cannot be written, saying that the value changed
 /// all the same.
 pub(crate) fn reread_now(ctx: &Ctx, holding: &Holding) -> Result<(), Box<Problem>> {
-    reread_without(ctx, holding, None)
+    reread_without(ctx, holding, None).map(drop)
 }
 
 /// [`reread_now`], writing no file of the plugin `leaving`: one being taken off the machine
-/// is owed no value, and its files are going with it.
+/// is owed no value, and its files are going with it. Answers each service whose secrets
+/// file was written, which reads it only as it starts.
 ///
 /// # Errors
 ///
@@ -213,7 +214,7 @@ pub(crate) fn reread_without(
     ctx: &Ctx,
     holding: &Holding,
     leaving: Option<&str>,
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<String>, Box<Problem>> {
     let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
     let installed: Vec<Installed> = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
@@ -227,12 +228,13 @@ pub(crate) fn reread_without(
         Holding::Store(name) => handed(ctx, &installed, &[name.as_str()]),
         Holding::Crossing(_) | Holding::Withheld => Ok(Vec::new()),
     };
-    read.and(handed).map(drop).map_err(|failure| {
-        Box::new(Problem {
-            meaning: UNREACHED.to_owned(),
-            ..failure.problem()
+    read.and_then(|written| handed.map(|_| written))
+        .map_err(|failure| {
+            Box::new(Problem {
+                meaning: UNREACHED.to_owned(),
+                ..failure.problem()
+            })
         })
-    })
 }
 
 /// Every variable of a stack service's secrets file, each with where its value is read

@@ -34,6 +34,7 @@ use refusing::Fault;
 pub(crate) use carried::refused_over;
 pub use carried::Carried;
 pub use journal::{journal_at, journalled, unrecorded};
+pub(crate) use reseeding::{read_by, unseedable};
 
 /// Put back the changes that live inside a service, answering with the ones left for
 /// [`undo`] to carry out on the filesystem and the environment file.
@@ -202,7 +203,8 @@ pub(crate) fn carrying_out(
 
 /// Every secrets file that reads a secret or setting `carried` put back, written again
 /// with the value it holds now, and every starting file it put back given the value its
-/// secret holds now; none of the plugin `leaving`, where one is being taken off.
+/// secret holds now; none of the plugin `leaving`, where one is being taken off. Answers
+/// each service whose secrets file was written.
 ///
 /// # Errors
 ///
@@ -211,7 +213,8 @@ pub(crate) fn reheld(
     ctx: &Ctx,
     carried: &Carried,
     leaving: Option<&str>,
-) -> Result<(), Box<Problem>> {
+) -> Result<Vec<String>, Box<Problem>> {
+    let mut readers = Vec::new();
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
         Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
         Action::Regrant {
@@ -221,22 +224,24 @@ pub(crate) fn reheld(
         Action::Restore { key, .. } => Some(crate::settings::files::holding_of(key)),
         _ => None,
     }) {
-        crate::settings::files::reread_without(ctx, &holding, leaving)?;
+        readers.extend(crate::settings::files::reread_without(
+            ctx, &holding, leaving,
+        )?);
     }
     for undo in &carried.done {
         if let Action::Reseed {
             path,
             plugin,
             secret,
-            written,
+            ..
         } = &undo.action
         {
             if leaving != Some(plugin.as_str()) {
-                reseeding::reseeded(ctx, path, plugin, secret, *written)?;
+                reseeding::reseeded(ctx, path, plugin, secret)?;
             }
         }
     }
-    Ok(())
+    Ok(readers)
 }
 
 /// What one undo amounted to: carried out, beyond a filesystem-and-config

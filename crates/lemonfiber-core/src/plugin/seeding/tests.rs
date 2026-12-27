@@ -551,3 +551,64 @@ fn only_a_declared_services_directory_may_hold_starting_files() {
     let nowhere = lemonfiber_fixtures::scratch::Scratch::new("seeding-no-tree");
     assert!(super::refusing::strays(["komga"], &nowhere).is_empty());
 }
+
+/// What the line of a file shipped as `key = <placeholder>` is said of where it now holds
+/// `held`, asked whether that is `value`.
+fn held(form: &str, held: &str, value: &str) -> Result<(), String> {
+    super::holding(
+        format!("[a]\nkey = {{{{secret:one{form}}}}}\n").as_bytes(),
+        &format!("[a]\nkey = {held}\nport = 1\n"),
+        "one",
+        value,
+    )
+}
+
+#[test]
+fn a_line_holds_a_value_in_the_form_asked_for_under_whatever_salt() {
+    let salted = |byte: u8| lemonfiber_fixtures::ports::Chance::turning(byte);
+    for byte in [1, 9] {
+        let derived = super::hashed("new", &salted(byte)).unwrap_or_default();
+        assert_eq!(held("|pbkdf2", &derived, "new"), Ok(()));
+        assert!(held("|pbkdf2", &derived, "other").is_err());
+        let hash = super::bcrypt_hashed("new", &salted(byte), "one").unwrap_or_default();
+        assert_eq!(held("|bcrypt", &hash, "new"), Ok(()));
+        assert!(held("|bcrypt", &hash, "other").is_err());
+    }
+    assert_eq!(held("", "new", "new"), Ok(()));
+    for (form, holds) in [
+        ("", "other"),
+        ("|pbkdf2", "new"),
+        ("|pbkdf2", "@ByteArray(!:!)"),
+        ("|bcrypt", "new"),
+    ] {
+        assert!(
+            held(form, holds, "new").is_err_and(|why| why.contains("something other than")),
+            "{form} {holds}"
+        );
+    }
+}
+
+#[test]
+fn a_line_that_is_gone_stands_twice_or_was_never_findable_holds_nothing() {
+    let shipped = b"key = {{secret:one}}\n";
+    for now in ["port = 1\n", "key = new\nkey = new\n"] {
+        assert!(super::holding(shipped, now, "one", "new")
+            .is_err_and(|why| why.contains("is not where the service keeps it")));
+    }
+    assert!(
+        super::holding(b"[a]\n{{secret:one}}\n", "[a]\nnew\n", "one", "new")
+            .is_err_and(|why| why.contains("stands alone on its line"))
+    );
+    assert!(super::holding(b"\xff", "new\n", "one", "new").is_err());
+}
+
+#[test]
+fn a_file_that_is_nothing_but_a_secret_holds_the_value_its_one_line_does() {
+    let holding = |now: &str| super::holding(b"{{secret:one}}", now, "one", "new");
+    assert_eq!(holding("new"), Ok(()));
+    assert_eq!(holding("\nnew\n"), Ok(()));
+    assert!(holding("other").is_err_and(|why| why.contains("something other than")));
+    for now in ["", "\n", "new\nnew\n"] {
+        assert!(holding(now).is_err_and(|why| why.contains("is not where the service keeps it")));
+    }
+}

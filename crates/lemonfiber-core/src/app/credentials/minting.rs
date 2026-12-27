@@ -203,7 +203,10 @@ async fn replaced(
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
     for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
-        consumers.push(Propagation::pending(&service, &unrisen(&service, &why)));
+        consumers.push(Propagation::pending(
+            &service,
+            &crate::settings::unrisen(&service, &why),
+        ));
     }
     consumers.extend(secured(ctx, installed, amid).await);
     consumers.extend(copies(ctx, &declared.of, amid).await);
@@ -265,23 +268,13 @@ async fn readied(
         Err(why) => {
             let down = crate::settings::resumed(ctx, &stopped, &stopped).await;
             Err(std::iter::once(why)
-                .chain(
-                    down.iter()
-                        .map(|(service, why)| format!("{service}: {}", unrisen(service, why))),
-                )
+                .chain(down.iter().map(|(service, why)| {
+                    format!("{service}: {}", crate::settings::unrisen(service, why))
+                }))
                 .collect::<Vec<_>>()
                 .join("; "))
         }
     }
-}
-
-/// What is said of `service`, stopped or restarted for a replacement, that did not come up
-/// again for `why`, with what starts it.
-fn unrisen(service: &str, why: &str) -> String {
-    format!(
-        "it did not come up again: {why}; {} up --service {service} starts it",
-        crate::PRODUCT
-    )
 }
 
 /// Every secrets file on this machine reading `setting` out of the secret store, written

@@ -522,7 +522,7 @@ async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_rep
     let _ = std::fs::write(&standing, settled("theirs"));
     let _ = installing(&ctx, &shipped(name)).await;
     let _ = rotating(&ctx).await;
-    let since = format!("{}  theme: dark\n", read(&standing));
+    let since = settled("chosen-since");
     let _ = std::fs::write(&standing, &since);
 
     let refused = removing(&ctx, "komga").await.err();
@@ -530,7 +530,7 @@ async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_rep
     assert!(
         refused.is_some_and(|problem| problem
             .meaning
-            .contains("written since lemonfiber wrote the new value")),
+            .contains("holds something other than the value this change wrote")),
         "the removal was not refused"
     );
     assert_eq!(read(&standing), since);
@@ -576,7 +576,7 @@ async fn a_replacement_put_back_writes_the_old_key_back_where_the_service_keeps_
 #[tokio::test]
 async fn a_settings_file_written_since_the_replacement_is_not_written_over_putting_it_back() {
     let (ctx, _, after) = replaced("seeded-reseeded-since").await;
-    let since = format!("{}  theme: dark\n", settled(&after));
+    let since = settled("chosen-since");
     let _ = std::fs::write(starting_of(&ctx), &since);
 
     let run = seeded_in(&ctx).map(|change| change.at);
@@ -585,7 +585,7 @@ async fn a_settings_file_written_since_the_replacement_is_not_written_over_putti
     assert!(
         reversal.as_ref().err().is_some_and(|problem| problem
             .meaning
-            .contains("written since lemonfiber wrote the new value")),
+            .contains("holds something other than the value this change wrote")),
         "{reversal:?}"
     );
     assert_eq!(read(&starting_of(&ctx)), since);
@@ -609,7 +609,7 @@ async fn a_settings_file_that_became_a_link_is_not_written_through_putting_it_ba
         reversal
             .as_ref()
             .err()
-            .and_then(|problem| problem.detail.as_deref())
+            .map(|problem| problem.meaning.as_str())
             .is_some_and(|said| said.contains("reached through a link")),
         "{reversal:?}"
     );
@@ -669,7 +669,7 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
         reversal
             .as_ref()
             .err()
-            .and_then(|problem| problem.detail.as_deref())
+            .map(|problem| problem.meaning.as_str())
             .is_some_and(|said| said.contains("no starting file may be either")),
         "{reversal:?}"
     );
@@ -677,3 +677,4 @@ async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putti
 }
 
 mod stopping;
+mod undoing;

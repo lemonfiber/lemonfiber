@@ -11,11 +11,11 @@ use crate::ports::Runner;
 use lemonfiber_fixtures::support::Reporting;
 
 /// What the upstream's settings held as the engine was told each thing.
-type Told = Arc<Mutex<Vec<(&'static str, String)>>>;
+pub(super) type Told = Arc<Mutex<Vec<(&'static str, String)>>>;
 
 /// A context the seeded plugin is installed into, its upstream as `lifecycle` beside its
 /// running adapter, with the key it minted.
-async fn beside(name: &str, lifecycle: Lifecycle) -> (Ctx, String) {
+pub(super) async fn beside(name: &str, lifecycle: Lifecycle) -> (Ctx, String) {
     let (mut ctx, key) = installed(name).await;
     standing(&mut ctx, lifecycle);
     (ctx, key)
@@ -32,7 +32,7 @@ fn standing(ctx: &mut Ctx, lifecycle: Lifecycle) {
 
 /// `ctx`'s engine noting what the upstream's settings hold as it is told to stop and to
 /// start, the upstream writing `leaving` into them as it stops where it writes anything.
-fn noting(ctx: &mut Ctx, leaving: Option<String>) -> Told {
+pub(super) fn noting(ctx: &mut Ctx, leaving: Option<String>) -> Told {
     let told = Told::default();
     let at = starting_of(ctx);
     let (stopping, starting) = (Arc::clone(&told), Arc::clone(&told));
@@ -58,7 +58,7 @@ fn note(told: &Told, what: &'static str, at: &Path) {
 }
 
 /// Everything `told` noted, in order.
-fn noted(told: &Told) -> Vec<(&'static str, String)> {
+pub(super) fn noted(told: &Told) -> Vec<(&'static str, String)> {
     told.lock().map(|told| told.clone()).unwrap_or_default()
 }
 

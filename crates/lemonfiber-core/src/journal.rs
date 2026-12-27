@@ -136,8 +136,8 @@ pub enum Kind {
     /// with a new value of it. Undoing writes the value the secret store holds back where
     /// the shipped file puts the placeholder.
     ///
-    /// Only while the file still holds what was written, kept here as a checksum, and never
-    /// what it held: the file holds the secret.
+    /// Only while the line it stands on holds the value written. What the file held is never
+    /// kept, only a checksum of it: the file holds the secret.
     Seeded {
         /// The file that was written.
         path: String,

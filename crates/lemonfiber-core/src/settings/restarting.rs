@@ -103,6 +103,15 @@ pub(crate) async fn resumed(
         .collect()
 }
 
+/// What is said of `service`, stopped or restarted for a change to a file it reads, that did
+/// not come up again for `why`, with what starts it.
+pub(crate) fn unrisen(service: &str, why: &str) -> String {
+    format!(
+        "it did not come up again: {why}; {} up --service {service} starts it",
+        crate::PRODUCT
+    )
+}
+
 /// What `unrestarted` says, with each value the secret store holds withheld from the
 /// words the services and the engine wrote into it.
 fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {
