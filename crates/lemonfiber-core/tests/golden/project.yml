@@ -623,6 +623,7 @@ services:
     image: ghcr.io/lemonfiber-plugins/trackarr/trackarr@sha256:4ba3a9b0bce2bbe8ed4ea579ae8370fd2e0dbcd3f9070f7c53552fc599cba8f1
     profiles:
     - lemonfiber.unegressed
+    - lemonfiber.stopping.search
     restart: unless-stopped
     user: 1000:1000
     environment:
