@@ -24,7 +24,7 @@ exclude_path = [".git"]
 # reasoning for each accepted code is written.
 exclude_loopback = true
 
-# One URL is not checked: the OSI licence list, named in
+# One page is not checked: the OSI licence list, named in
 # `crates/lemonfiber-manifest/src/spdx_osi.txt` as where to confirm an identifier.
 # opensource.org answers GitHub's runners `403` on some runs and `200` on others, from
 # the same commit, so the gate went red on pull requests that touched no link. A 403
@@ -34,4 +34,10 @@ exclude_loopback = true
 # every other link on the host and everywhere else still checked. The pattern spells
 # its separators as character classes because this file is itself checked, and a
 # plain address inside it would be read as a link.
-exclude = ['^https:[/][/]opensource[.]org[/]license$']
+#
+# Nor is the scorecard badge, drawn by a service that at times takes longer to answer
+# than the check waits. The page the badge links to, on scorecard.dev, is still checked.
+exclude = [
+  '^https:[/][/]opensource[.]org[/]license$',
+  '^https:[/][/]api[.]scorecard[.]dev[/]',
+]
