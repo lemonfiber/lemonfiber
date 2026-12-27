@@ -651,6 +651,25 @@ async fn a_settings_file_that_cannot_be_written_back_is_named_putting_it_back() 
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
 }
 
+#[tokio::test]
+async fn a_settings_file_no_longer_among_the_kept_starting_files_is_named_putting_it_back() {
+    let (ctx, _, after) = replaced("seeded-reseeded-dropped").await;
+    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    assert!(std::fs::remove_file(kept.join("config/komga/application.yml")).is_ok());
+
+    let run = seeded_in(&ctx).map(|change| change.at);
+    let refused = crate::app::putting_back::undo(&ctx, run).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.meaning.contains("no longer say which line")),
+        "{refused:?}"
+    );
+    assert_eq!(minted(&ctx), Some(after.clone()));
+    assert_eq!(read(&starting_of(&ctx)), settled(&after));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putting_it_back() {
