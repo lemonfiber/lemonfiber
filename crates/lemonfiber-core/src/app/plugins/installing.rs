@@ -470,6 +470,11 @@ pub(super) async fn accepted(
         &manifest,
         &crate::plugin::root(path),
     ));
+    refusals.extend(
+        super::kept::shipped(ctx, &manifest, &crate::plugin::root(path))
+            .err()
+            .unwrap_or_default(),
+    );
     if !refusals.is_empty() {
         return Err(Box::new(refused(&manifest, &refusals)));
     }

@@ -1,9 +1,10 @@
 //! What a service's entry mounts: the library where it asked for it, its own configuration
 //! directory, the directory of the service it fronts and of its rehearsal sibling, and each
-//! path from its own mount tree, each only where the model allows it.
+//! path from its own mount tree and the pictures its page shows, each only where the model
+//! allows it.
 
 use lemonfiber_manifest::container::{
-    is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION,
+    is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION, PICTURES,
 };
 
 use super::{
@@ -41,8 +42,8 @@ impl Library {
     }
 }
 
-/// The library where it asked for it, its own configuration directory, and each path
-/// mounted from its own mount tree.
+/// The library where it asked for it, its own configuration directory, each path mounted
+/// from its own mount tree, and the pictures its page shows.
 pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
     let service = literal(unit.id);
     let mut volumes = Vec::new();
@@ -87,6 +88,11 @@ pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
                 *ro,
             )
         }),
+    );
+    volumes.extend(
+        unit.pictures
+            .filter(|to| is_target(to, takes_data))
+            .map(|to| mounted(&format!("./{MOUNT_TREE}/{service}/{PICTURES}"), to, true)),
     );
     volumes
 }

@@ -47,6 +47,7 @@ mod joining;
 mod leaving;
 mod minting;
 mod naming;
+mod picturing;
 pub(crate) mod program;
 mod reaching;
 mod readable;
@@ -230,6 +231,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         joining::joined(manifest, service, found);
         beside::beside(manifest, service, found);
         accounts::kept(manifest, service, found);
+        picturing::shown(manifest, service, found);
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);
     }

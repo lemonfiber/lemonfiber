@@ -766,6 +766,11 @@
           "type": "object",
           "additionalProperties": {"type": "string"}
         },
+        "pictures": {
+          "description": "Where inside its container the pictures its page shows are served from.",
+          "type": ["string", "null"],
+          "default": null
+        },
         "port": {
           "description": "Where it is published on the host, absent for a service that publishes nothing.",
           "type": ["integer", "null"],

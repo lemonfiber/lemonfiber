@@ -10,6 +10,7 @@ mod assembly;
 mod copies;
 mod kept;
 mod parts;
+mod pictures;
 mod rules;
 mod tree;
 
@@ -22,6 +23,7 @@ use serde::Deserialize;
 
 pub use assembly::assembled;
 pub use kept::{kept, PLUGIN_ONLY, SCHEDULED};
+pub use pictures::{pictures, Pictures, GENERIC, PICTURES};
 pub use tree::{digest as tree_digest, of as tree_of};
 
 /// The bundle's file, from the root of `lemonfiber-plugins`.
@@ -303,6 +305,9 @@ pub enum Refused {
     /// The bundle breaks its rules, every one named.
     #[error("{FILE} breaks its rules:\n{}", .0.join("\n"))]
     Rules(Vec<String>),
+    /// The dashboard's pictures are not what their index says, every fault named.
+    #[error("{PICTURES} breaks its rules:\n{}", .0.join("\n"))]
+    Pictures(Vec<String>),
 }
 
 /// The bundle in the catalogue checked out at `root`, with every copy it pins.

@@ -25,6 +25,7 @@ fn wanted(ctx: &Ctx, fillers: &crate::wiring::Fillers) -> String {
         fillers,
         &crate::door::run::place(ctx, None),
         &search,
+        None,
     ))
     .unwrap_or_default()
 }

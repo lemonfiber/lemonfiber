@@ -16,7 +16,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
         Some("Comics")
     );
     assert_eq!(
-        one.as_ref().map(Placed::icon).as_deref(),
+        one.as_ref().and_then(|one| one.icon.as_deref()),
         Some("mdi-book-open")
     );
 
@@ -25,7 +25,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
         own.as_ref().map(|one| one.description.as_str()),
         Some("Reads your comics on any browser")
     );
-    assert_eq!(own.as_ref().map(Placed::icon).as_deref(), Some("komga.png"));
+    assert_eq!(own.map(|one| one.icon), Some(None));
 }
 
 #[test]

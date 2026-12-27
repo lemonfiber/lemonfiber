@@ -35,6 +35,7 @@ pub(super) fn plain(env: &BTreeMap<String, Value>) -> Container<'_> {
         config_path: None,
         config_ro: false,
         mounts: &[],
+        pictures: None,
         shares_config: None,
         rehearsal: None,
         rebuilt: &[],

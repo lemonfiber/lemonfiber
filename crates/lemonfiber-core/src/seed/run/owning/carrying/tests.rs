@@ -93,6 +93,7 @@ fn a_part_whose_state_and_claiming_adapter_stay_is_unchanged_whatever_else_moves
     let reached = with(PART, |placed| {
         placed.fields.rebuilt = vec!["cache".to_owned()];
         placed.fields.accounts_in = vec![DATABASE.to_owned()];
+        placed.fields.pictures = Some("/icons".to_owned());
         placed.listens = Some(9001);
         placed.fields.joins.reverse();
     });

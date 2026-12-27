@@ -214,7 +214,7 @@ fn no_other_services_word_is_written_as_if_it_were_ours() {
 const ORDINARY: &[&str] = &[
     "API", "URL", "TLS", "JSON", "DNS", "IP", "UI", "HTTP", "HTTPS", "OSI", "FAT", "SMB", "CIFS",
     "NFS", "WSL2", "UID", "GID", "NAT", "PMP", "P2P", "GB", "MB", "CD", "TV", "MP3", "AAC", "FLAC",
-    "ALAC", "YYYY", "MM", "DD", "NOT", "CPU", "UTC", "TZ", "HH", "TCP", "SSH", "DOMAIN",
+    "ALAC", "PNG", "YYYY", "MM", "DD", "NOT", "CPU", "UTC", "TZ", "HH", "TCP", "SSH", "DOMAIN",
 ];
 
 /// Every acronym an operator is shown is explained, or declared ordinary.

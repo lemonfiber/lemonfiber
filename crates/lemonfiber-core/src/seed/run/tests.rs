@@ -747,6 +747,7 @@ mod linking;
 mod owing;
 mod owning;
 mod passes;
+mod pictured;
 mod plex;
 mod proxies;
 mod publishing;

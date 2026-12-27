@@ -127,6 +127,8 @@ pub struct Unit<'a> {
     pub config_ro: bool,
     /// Its further mounts.
     pub mounts: &'a [Mount],
+    /// Where the pictures its page shows are mounted.
+    pub pictures: Option<&'a str>,
     /// The service of its own plugin whose whole configuration directory it shares, and
     /// where that lands inside it.
     pub shares: Option<(&'a str, &'a str)>,

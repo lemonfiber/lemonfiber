@@ -78,3 +78,43 @@ fn where_the_place_to_keep_them_cannot_be_made_nothing_is_kept() {
     );
     assert!(manifest(&ctx, &installed).is_err());
 }
+
+#[test]
+fn a_picture_the_plugin_ships_is_kept_under_a_name_of_its_own_and_goes_with_it() {
+    let home = Scratch::new("kept-pictures");
+    let source = Scratch::new("kept-pictures-source");
+    let ctx = a_context()
+        .settings(Settings {
+            env_file: Some(home.join(".env")),
+            ..Settings::default()
+        })
+        .build();
+    let Some(installed) = installed() else {
+        return;
+    };
+    let named = |ctx: &crate::app::Ctx| -> Vec<String> {
+        super::pictures(ctx, &installed)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    };
+    let _ = std::fs::write(
+        source.join(lemonfiber_bundle::MANIFEST),
+        crate::plugin::program::tests::RUNNING,
+    );
+    kept(&ctx, &installed, &source);
+    assert!(named(&ctx).is_empty());
+
+    let picture = lemonfiber_bundled::PICTURES
+        .first()
+        .map(|(_, bytes)| *bytes)
+        .unwrap_or_default();
+    let _ = std::fs::create_dir_all(source.join("pictures"));
+    let _ = std::fs::write(source.join("pictures/qualitysync.png"), picture);
+    kept(&ctx, &installed, &source);
+    assert_eq!(named(&ctx), ["qualitysync.own.png"]);
+
+    forgotten(&ctx, "quality");
+    assert!(named(&ctx).is_empty());
+    assert!(super::pictures(&a_context().build(), &installed).is_empty());
+}
