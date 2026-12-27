@@ -32,6 +32,8 @@ pub(crate) struct Reading<'a> {
     pub(crate) env: &'a BTreeMap<String, Value>,
     /// Every secret it reads.
     pub(crate) secrets: Vec<Read<'a>>,
+    /// The setting holding it inside the stack, where one does.
+    pub(crate) inside: Option<super::inside::Held>,
 }
 
 /// Every service `manifest` and `installed` hold, each with its settings and secrets: the
@@ -53,6 +55,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
             service: container.id,
             env: container.env,
             secrets,
+            inside: super::inside::Held::of(container.id, container.network),
         }
     });
     let plugins = installed.iter().flat_map(|one| {
@@ -76,6 +79,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 service: placed.service.as_str(),
                 env: &placed.fields.env,
                 secrets,
+                inside: super::inside::Held::of(&placed.service, placed.fields.network.as_ref()),
             }
         })
     });
@@ -96,7 +100,8 @@ pub(crate) fn waiting(
     readings
         .into_iter()
         .filter_map(|reading| {
-            let wants = wanted(reading.env, &reading.secrets, &described, recorded, held);
+            let mut wants = wanted(reading.env, &reading.secrets, &described, recorded, held);
+            wants.extend(reading.inside.and_then(|inside| inside.wanted(recorded)));
             (!wants.is_empty()).then(|| Waiting {
                 service: reading.service.to_owned(),
                 wants,

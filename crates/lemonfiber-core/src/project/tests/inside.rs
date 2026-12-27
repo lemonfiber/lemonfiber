@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use lemonfiber_manifest::container::{Network, Publish};
 use serde_norway::Value as Yaml;
 
@@ -143,7 +144,7 @@ fn a_service_inside_a_network_an_adapter_fills_is_written_inside_the_upstream_it
     downloader.fields.network = Some(Network {
         via: Some(guard.to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

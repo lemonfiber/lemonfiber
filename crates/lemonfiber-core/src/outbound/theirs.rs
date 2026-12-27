@@ -33,6 +33,8 @@
 //! the two is the one anything consults.
 
 use super::Elsewhere;
+use lemonfiber_manifest::container::inside::ON;
+use lemonfiber_manifest::container::Network;
 use lemonfiber_manifest::Service;
 
 /// Where an unrecorded service is said to reach, which is the one thing that can
@@ -54,7 +56,10 @@ const NO_RECORD: &str = "This service is not one lemonfiber knows, so nothing he
 /// Every service declared, whether or not it describes itself. One that does not is
 /// carried anyway and reported as undescribed: never dropped, and never rendered as
 /// reaching nothing.
-pub(super) fn elsewhere(services: &[Service]) -> Vec<Elsewhere> {
+pub(super) fn elsewhere(
+    services: &[Service],
+    recorded: &dyn Fn(&str) -> Option<String>,
+) -> Vec<Elsewhere> {
     services
         .iter()
         .map(|service| {
@@ -62,13 +67,26 @@ pub(super) fn elsewhere(services: &[Service]) -> Vec<Elsewhere> {
                 &service.id,
                 service.reaches.as_deref(),
                 service.asks_for.as_deref(),
+                held_by(service.network.as_ref(), recorded),
                 crate::origin::Origin::Bundled,
             )
         })
         .collect()
 }
 
-/// What a service says about itself, or the admission that nothing describes it.
+/// The setting holding the service declaring `network` inside the stack, where one does and
+/// `recorded` reads it as on.
+fn held_by<'a>(
+    network: Option<&'a Network>,
+    recorded: &dyn Fn(&str) -> Option<String>,
+) -> Option<&'a str> {
+    let network = network?;
+    let decided = network.internal.decided()?;
+    crate::fence::inside(&network.internal, recorded).then_some(decided.setting.as_str())
+}
+
+/// What a service says about itself, or the admission that nothing describes it; that it
+/// reaches nothing outside the stack where the setting `held_by` holds it inside.
 ///
 /// Both halves or neither, which the manifest's own validation holds it to: half an
 /// answer here would attribute a purpose to a service the same report says goes
@@ -85,8 +103,18 @@ fn said(
     service: &str,
     reaches: Option<&str>,
     asks_for: Option<&str>,
+    held_by: Option<&str>,
     origin: crate::origin::Origin,
 ) -> Elsewhere {
+    if let Some(setting) = held_by {
+        return Elsewhere {
+            service: service.to_owned(),
+            destination: String::new(),
+            purpose: format!("Nothing outside the stack, while {setting} is {ON}."),
+            recorded: true,
+            origin,
+        };
+    }
     let (destination, purpose, recorded) = match (reaches, asks_for) {
         (Some(destination), Some(purpose)) => (destination, purpose, true),
         _ => (UNKNOWN, NO_RECORD, false),
@@ -107,7 +135,10 @@ fn said(
 /// one that says nothing as one lemonfiber has no record of, for the reason an
 /// undescribed bundled service is listed: leaving it out would make the account read as
 /// complete while it was short.
-pub(super) fn brought(installed: &[crate::plugin::Installed]) -> Vec<Elsewhere> {
+pub(super) fn brought(
+    installed: &[crate::plugin::Installed],
+    recorded: &dyn Fn(&str) -> Option<String>,
+) -> Vec<Elsewhere> {
     installed
         .iter()
         .flat_map(|one| {
@@ -116,6 +147,7 @@ pub(super) fn brought(installed: &[crate::plugin::Installed]) -> Vec<Elsewhere> 
                     &placed.service,
                     placed.reaches.as_deref(),
                     placed.asks_for.as_deref(),
+                    held_by(placed.fields.network.as_ref(), recorded),
                     crate::origin::Origin::Plugin {
                         named: one.plugin.clone(),
                     },

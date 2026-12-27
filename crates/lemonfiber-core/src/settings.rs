@@ -5,6 +5,7 @@ pub(crate) mod fences;
 pub(crate) mod files;
 pub(crate) mod filing;
 mod forming;
+pub(crate) mod inside;
 pub(crate) mod kept;
 pub(crate) mod legacy;
 mod listing;
@@ -41,7 +42,7 @@ pub(crate) const OPERATION: &str = "settings";
 
 /// Every refusal a change to a setting, or a secret entered, answers with before it is
 /// weighed.
-pub const REFUSALS: [crate::error::Code; 12] = [
+pub const REFUSALS: [crate::error::Code; 13] = [
     crate::error::codes::setting::NO_SUCH_SETTING,
     crate::error::codes::setting::A_SECRET,
     crate::error::codes::setting::TAKEN_ELSEWHERE,
@@ -54,6 +55,7 @@ pub const REFUSALS: [crate::error::Code; 12] = [
     crate::error::codes::setting::SECRET_HELD,
     crate::error::codes::setting::NOT_WAITED_FOR,
     crate::error::codes::setting::UNWRITABLE_SECRET,
+    crate::error::codes::stack::FENCE_UNHELD,
 ];
 
 pub(crate) fn named(namespace: &str, id: &str) -> String {

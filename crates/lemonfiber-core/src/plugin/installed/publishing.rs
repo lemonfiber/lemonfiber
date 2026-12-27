@@ -68,13 +68,18 @@ impl Placed {
             || (!self.egressed() && self.fields.metrics.is_some())
     }
 
-    /// Whether it runs behind a fence for what it declares and publishes itself.
+    /// Whether it runs behind a fence for what it declares and publishes itself, with the
+    /// operator's settings as `setting` answers.
     #[must_use]
-    pub fn fenced(&self) -> bool {
+    pub fn fenced(&self, setting: &dyn Fn(&str) -> Option<String>) -> bool {
         let network = self.fields.network.as_ref();
         let sharing = network.is_some_and(|network| network.fronted || network.via().is_some());
         let publishing = self.fields.posture == Posture::Confined && self.publishes() && !sharing;
-        Rules::holding(publishing, network.and_then(Rules::declared)).is_some()
+        Rules::holding(
+            publishing,
+            network.and_then(|network| Rules::declared(network, setting)),
+        )
+        .is_some()
     }
 
     /// Every port it publishes on the host: the one it is reached on, then each further one.

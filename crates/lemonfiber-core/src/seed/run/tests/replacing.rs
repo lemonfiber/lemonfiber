@@ -11,6 +11,7 @@ use crate::app::targets::MediaServer;
 use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
 use crate::wiring::{Chosen, Filler, Fillers};
+use lemonfiber_manifest::container::inside::Internal;
 use lemonfiber_manifest::container::Network;
 
 /// The service a plugin brings in place of one of the parts.
@@ -87,7 +88,7 @@ fn standing_in_for(filler: &Filler, capability: &str) -> Installed {
     placed.fields.network = filler.fenced.then_some(Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

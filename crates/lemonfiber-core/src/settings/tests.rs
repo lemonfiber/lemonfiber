@@ -19,6 +19,7 @@ mod entering;
 mod files;
 mod filing;
 mod granting;
+mod inside;
 mod marking;
 mod offering;
 mod opening;

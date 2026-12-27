@@ -29,7 +29,7 @@ fn every_service_the_shipped_stack_declares_says_where_it_reaches() {
         "the stack declares {counted} services, which means this is reading the wrong manifest"
     );
 
-    let silent: Vec<String> = elsewhere(&services)
+    let silent: Vec<String> = elsewhere(&services, &|_| None)
         .into_iter()
         .filter(|entry| !entry.recorded)
         .map(|entry| entry.service)
@@ -50,7 +50,7 @@ fn every_service_the_shipped_stack_declares_says_where_it_reaches() {
 /// found unremarkable rather than as one nobody wrote at all.
 #[test]
 fn every_service_the_shipped_stack_declares_says_what_it_asks_for() {
-    let hollow: Vec<String> = elsewhere(&declared())
+    let hollow: Vec<String> = elsewhere(&declared(), &|_| None)
         .into_iter()
         .filter(|entry| entry.purpose.split_whitespace().count() < 6)
         .map(|entry| entry.service)
@@ -76,7 +76,7 @@ fn a_service_that_describes_itself_is_taken_at_its_word() {
         })
         .collect();
 
-    let found = elsewhere(&theirs);
+    let found = elsewhere(&theirs, &|_| None);
     let entry = found.first();
     assert!(
         entry.is_some_and(|one| one.destination == "a place of their own"),
@@ -102,7 +102,7 @@ fn a_stack_saying_a_service_reaches_nothing_is_recorded_as_having_said_so() {
         })
         .collect();
 
-    let found = elsewhere(&theirs);
+    let found = elsewhere(&theirs, &|_| None);
     let entry = found.first();
     assert!(
         entry.is_some_and(|one| one.destination.is_empty()),
@@ -136,7 +136,7 @@ fn half_an_answer_from_the_stack_is_no_answer_at_all() {
         })
         .collect();
 
-    let carried = elsewhere(&theirs);
+    let carried = elsewhere(&theirs, &|_| None);
     let entry = carried.first();
     assert!(entry.is_some_and(|one| !one.recorded), "{carried:?}");
     assert!(
@@ -161,7 +161,7 @@ fn a_service_this_binary_once_described_is_still_the_stacks_to_describe() {
         })
         .collect();
 
-    let found = elsewhere(&theirs);
+    let found = elsewhere(&theirs, &|_| None);
     assert!(
         found
             .first()
@@ -176,7 +176,7 @@ fn the_list_follows_the_stack_it_is_given() {
         .into_iter()
         .filter(|service| service.id == "prowlarr")
         .collect::<Vec<_>>();
-    let found = elsewhere(&one);
+    let found = elsewhere(&one, &|_| None);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
         found
@@ -206,7 +206,7 @@ fn a_service_nothing_is_written_down_about_is_reported_rather_than_left_out() {
         .collect();
     assert_eq!(unknown.len(), 1, "the stack declares services to rename");
 
-    let found = elsewhere(&unknown);
+    let found = elsewhere(&unknown, &|_| None);
     let entry = found.first();
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(
@@ -238,7 +238,7 @@ fn an_unknown_service_is_never_reported_as_reaching_nothing() {
         })
         .collect();
 
-    let found = elsewhere(&unknown);
+    let found = elsewhere(&unknown, &|_| None);
     let entry = found.first();
     assert!(
         entry.is_some_and(|one| !one.destination.is_empty()),
@@ -275,7 +275,7 @@ fn a_service_added_to_the_stack_is_reported_without_a_change_here() {
         "the stack declares a service to copy"
     );
 
-    let found = elsewhere(&services);
+    let found = elsewhere(&services, &|_| None);
     assert_eq!(
         found.len(),
         services.len(),
@@ -313,7 +313,7 @@ mod brought {
     /// What the plugin in [`INSTALLED`] brings to the shipped stack's account.
     fn listed() -> Vec<super::super::Elsewhere> {
         Register::parse(INSTALLED)
-            .map(|register| brought(register.installed()))
+            .map(|register| brought(register.installed(), &|_| None))
             .unwrap_or_default()
     }
 
@@ -350,7 +350,7 @@ mod brought {
               "asks_for": "Series and issue details for the comics it files""#,
         );
         let listed = Register::parse(&said)
-            .map(|register| brought(register.installed()))
+            .map(|register| brought(register.installed(), &|_| None))
             .unwrap_or_default();
 
         let service = listed.iter().find(|one| one.service == "komga");
@@ -373,6 +373,6 @@ mod brought {
 
     #[test]
     fn nothing_installed_brings_nothing() {
-        assert!(brought(&[]).is_empty());
+        assert!(brought(&[], &|_| None).is_empty());
     }
 }

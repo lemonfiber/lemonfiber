@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
@@ -46,7 +47,7 @@ fn solver(fenced: bool) -> Placed {
     placed.fields.network = fenced.then_some(Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

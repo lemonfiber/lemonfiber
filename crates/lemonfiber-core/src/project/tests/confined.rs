@@ -2,6 +2,7 @@
 //! its own networks, since the network carrying its port routes off the host through its
 //! gateway, whatever it declares.
 
+use lemonfiber_manifest::container::inside::Internal;
 use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::egressed::{Egress, Host};
@@ -121,7 +122,7 @@ fn only_a_confined_service_that_publishes_is_fenced_for_it() {
 fn what_is_asked_before_a_start_is_what_the_start_writes_behind_a_fence_or_beside_an_egress() {
     let mut internal = a_placed("dashy", &[], Some(4100));
     internal.fields.network = Some(Network {
-        internal: true,
+        internal: Internal::Declared(true),
         ..Network::default()
     });
     let mut egressed = a_placed("requests", &[], Some(5055));

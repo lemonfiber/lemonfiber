@@ -63,11 +63,7 @@ pub(crate) async fn readied(ctx: &Ctx, guarded: &Guarded, image: Option<&str>) -
     let text = answered
         .as_ref()
         .and_then(|answer| answer.as_ref().ok())
-        .map(|held| {
-            held.iter()
-                .flat_map(|address| [address.to_string(), "\n".to_owned()])
-                .collect::<String>()
-        })
+        .map(|held| lined(held))
         .unwrap_or_default();
     let why = kept(&directory.join(HELD), &text).err();
     probed
@@ -75,6 +71,29 @@ pub(crate) async fn readied(ctx: &Ctx, guarded: &Guarded, image: Option<&str>) -
         .or_else(|| answered.and_then(Result::err))
         .or(unkept)
         .or(why)
+}
+
+/// Ask the engine whether its containers hold the rules a fence installs and for its host's
+/// addresses, and keep both where the project reads them once both were answered.
+///
+/// # Errors
+///
+/// Why either was not answered or kept.
+pub(crate) async fn shown(ctx: &Ctx, image: Option<&str>) -> Result<(), String> {
+    let image = image.ok_or("this build's bundle pins no image for a fence to run")?;
+    let directory = super::directory(ctx).ok_or("no directory holds the project")?;
+    crate::fence::asking::probed(engine(ctx), image, &[]).await?;
+    let addresses = crate::fence::asking::asked(engine(ctx), image).await?;
+    kept(&directory.join(HELD), &lined(&addresses))?;
+    kept(&directory.join(NFTABLES_HELD), HOLDS)
+}
+
+/// Each of `addresses` on a line of its own, as [`HELD`] keeps them.
+fn lined(addresses: &[std::net::IpAddr]) -> String {
+    addresses
+        .iter()
+        .flat_map(|address| [address.to_string(), "\n".to_owned()])
+        .collect()
 }
 
 /// What the service whose network namespace the running container `namespace` holds

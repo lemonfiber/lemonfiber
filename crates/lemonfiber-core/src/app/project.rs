@@ -47,7 +47,7 @@ use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::renewed;
 pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::asked_inside;
+pub(crate) use fencing::{asked_inside, shown as fence_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use host::{asked as host_asked, Asked};

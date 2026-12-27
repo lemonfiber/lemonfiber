@@ -1,6 +1,7 @@
 //! A service held inside the stack, held to taking no other network namespace.
 
 use super::*;
+use crate::container::inside::Internal;
 
 /// A service held inside the stack runs inside a fence of its own, so it takes no other
 /// network namespace beside it, each refused naming the network.
@@ -8,13 +9,13 @@ use super::*;
 fn a_service_held_inside_the_stack_takes_no_other_network_namespace() {
     let none = NONE;
     let inside = Network {
-        internal: true,
+        internal: Internal::Declared(true),
         ..Network::default()
     };
     let beside = Network {
         via: Some("network.egress-guard".to_owned()),
         fenced: true,
-        internal: true,
+        internal: Internal::Declared(true),
         egress_for: Some("qbittorrent".to_owned()),
         fronted: false,
     };

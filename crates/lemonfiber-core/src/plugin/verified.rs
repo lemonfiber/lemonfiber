@@ -160,16 +160,19 @@ pub fn against(before: &[Finding], after: &[Finding], own: &[&str]) -> Verificat
 }
 
 /// The ids of what `installed` brings that a check may name: each of its services, and the
-/// fence written beside each that runs behind one, which holds that service's networks and
-/// publishes its ports.
+/// fence written beside each that runs behind one, or may as a setting stands, which holds
+/// that service's networks and publishes its ports.
 #[must_use]
 pub fn brought(installed: &crate::plugin::Installed) -> Vec<String> {
     installed
         .services
         .iter()
         .flat_map(|placed| {
-            std::iter::once(placed.service.clone())
-                .chain(placed.fenced().then(|| crate::fence::of(&placed.service)))
+            std::iter::once(placed.service.clone()).chain(
+                placed
+                    .fenced(&|_| Some(lemonfiber_manifest::container::inside::ON.to_owned()))
+                    .then(|| crate::fence::of(&placed.service)),
+            )
         })
         .collect()
 }

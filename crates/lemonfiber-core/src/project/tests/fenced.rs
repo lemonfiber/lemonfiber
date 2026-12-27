@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lemonfiber_manifest::container::Network;
@@ -23,7 +24,7 @@ fn fenced(id: &str) -> Installed {
     solver.fields.network = Some(Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

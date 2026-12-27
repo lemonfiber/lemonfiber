@@ -234,6 +234,9 @@ pub struct Leaving {
 /// started, and an operator deciding what they are comfortable with is deciding
 /// about the stack rather than about this minute.
 ///
+/// A service a setting `recorded` reads as on holds inside the stack is listed as reaching
+/// nothing, naming that setting.
+///
 /// Every installed plugin is read from its record: each of its services is part of the
 /// stack, and every destination its recipes declare outside it is lemonfiber's to send to
 /// on its behalf, allowed unless the setting `recorded` reads for it refuses it.
@@ -245,8 +248,8 @@ pub fn leaving(
     noted: &Noted,
     recorded: &dyn Fn(&str) -> Option<String>,
 ) -> Leaving {
-    let mut theirs = theirs::elsewhere(services);
-    theirs.extend(theirs::brought(installed));
+    let mut theirs = theirs::elsewhere(services, recorded);
+    theirs.extend(theirs::brought(installed, recorded));
     Leaving {
         ours: EVERY
             .iter()

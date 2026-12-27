@@ -9,6 +9,7 @@ fn project() -> Project {
         topology: crate::topology::Topology::default(),
         fences: std::collections::BTreeMap::new(),
         unfenced: vec![("solver".to_owned(), Unfenced::Unaddressed)],
+        released_by: std::collections::BTreeMap::new(),
         unegressed: Vec::new(),
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
@@ -49,4 +50,20 @@ fn a_start_or_restart_naming_it_is_refused_naming_it_and_why() {
             "{refused:?}"
         );
     }
+}
+
+#[test]
+fn a_service_a_setting_holds_inside_names_the_setting_that_lets_it_run_without_a_fence() {
+    let mut held = project();
+    held.released_by = [("solver".to_owned(), "solver:stay-inside".to_owned())].into();
+
+    let refused = held_back(&Action::Start(vec!["solver".to_owned()]), &held).err();
+    let said = held_back(&Action::Up, &held).unwrap_or_default().concat();
+
+    let names = "With solver:stay-inside set to off it runs without a fence";
+    assert!(said.contains(names), "{said}");
+    assert!(refused.is_some_and(|problem| problem
+        .detail
+        .as_deref()
+        .is_some_and(|detail| detail.contains(names))));
 }

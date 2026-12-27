@@ -1,6 +1,7 @@
 use super::super::tests::{plain, wrong, NONE};
 use super::super::{Network, Reached};
 use super::{is_host, stands_for, Egress, Host, Opens};
+use crate::container::inside::Internal;
 
 /// TMDB's API, which Seerr always reaches.
 const TMDB: &str = "api.themoviedb.org";
@@ -223,7 +224,7 @@ fn an_egress_is_its_services_only_way_out_so_no_other_network_is_declared_beside
         ),
         (
             Network {
-                internal: true,
+                internal: Internal::Declared(true),
                 ..Network::default()
             },
             "network.internal",

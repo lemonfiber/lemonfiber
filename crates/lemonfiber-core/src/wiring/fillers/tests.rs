@@ -2,6 +2,7 @@ use super::{Address, Fillers};
 use crate::origin::Origin;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
+use lemonfiber_manifest::container::inside::Internal;
 
 /// Where the stack these read is written to disk.
 fn project() -> &'static std::path::Path {
@@ -502,7 +503,7 @@ fn a_service_inside_the_guard_the_operator_chose_is_reached_at_that_guard() {
     client.fields.network = Some(lemonfiber_manifest::container::Network {
         via: Some(lemonfiber_manifest::container::EGRESS_GUARD.to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

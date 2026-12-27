@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_manifest::container::egressed::{Egress, Opens};
+use lemonfiber_manifest::container::inside::{OFF, ON};
 
 use crate::ports::service::RouteOut;
 
@@ -44,10 +45,11 @@ pub const PROCESSES: u32 = 64;
 
 /// What the operator sets each setting an `opens` names to, to open it; any spelling a
 /// switch reads as on opens it too.
-pub const OPEN: &str = "on";
+pub const OPEN: &str = ON;
 
-/// What a setting an `opens` names holds while the operator set none.
-pub const CLOSED: &str = "off";
+/// What a setting that opens hosts to a service, or holds it inside the stack, holds while
+/// the operator set none.
+pub const CLOSED: &str = OFF;
 
 /// What separates the hosts in [`HOSTS`].
 const BETWEEN: &str = ",";

@@ -15,7 +15,7 @@ impl Container<'_> {
             self.inside_its_guard(network, found);
             return;
         }
-        if network.internal {
+        if !network.internal.never() {
             self.held_inside(network, found);
             return;
         }
@@ -60,7 +60,7 @@ impl Container<'_> {
         let beside = [
             (network.via().is_some(), "via"),
             (network.fenced, "fenced"),
-            (network.internal, "internal"),
+            (!network.internal.never(), "internal"),
             (network.egress_for().is_some(), "egress_for"),
         ];
         found.extend(
@@ -87,9 +87,11 @@ impl Container<'_> {
         }));
     }
 
-    /// What a service held inside the stack, under `network`, takes beside it that is a
-    /// network namespace of its own.
+    /// What a service held inside the stack, always or while a setting is on, takes under
+    /// `network` beside it that is a network namespace of its own, and what is wrong with
+    /// how it names that setting.
     fn held_inside(&self, network: &Network, found: &mut Vec<(String, String)>) {
+        self.deciding(&network.internal, found);
         let marking = self.shape.is_some_and(|shape| {
             shape
                 .grants()

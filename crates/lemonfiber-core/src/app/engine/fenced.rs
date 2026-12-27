@@ -1,8 +1,11 @@
 //! What a start does with each fenced service no fence can be written for: holds it back
 //! and says why, and refuses outright a start that names one.
 
+use lemonfiber_manifest::container::inside::OFF;
+
 use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::error::{Problem, Remedy};
+use crate::fence::Unfenced;
 use crate::project::Project;
 use crate::stack::compose::Action;
 
@@ -23,18 +26,33 @@ pub(crate) fn held_back(action: &Action, project: &Project) -> Result<Vec<String
         .iter()
         .find(|(service, _)| named.contains(service))
     {
-        return Err(refused(service, *why));
+        return Err(refused(service, *why, released_by(project, service)));
     }
     Ok(project
         .unfenced
         .iter()
-        .map(|(service, why)| why.why(service))
+        .map(|(service, why)| said(service, *why, released_by(project, service)))
         .collect())
 }
 
+/// The setting `service` runs without a fence with off, where `project` says one decides.
+fn released_by<'a>(project: &'a Project, service: &str) -> Option<&'a str> {
+    project.released_by.get(service).map(String::as_str)
+}
+
+/// Why no fence can be written for `service`, naming the setting whose `off` lets it run
+/// with none, where one decides.
+fn said(service: &str, why: Unfenced, released_by: Option<&str>) -> String {
+    let why = why.why(service);
+    released_by.map_or_else(
+        || why.clone(),
+        |setting| format!("{why}. With {setting} set to {OFF} it runs without a fence"),
+    )
+}
+
 /// The refusal of a start or a restart naming `service`, held back because no fence can be
-/// written for it.
-pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem> {
+/// written for it, naming the setting it needs none with off, where one decides.
+pub(super) fn refused(service: &str, why: Unfenced, released_by: Option<&str>) -> Box<Problem> {
     Box::new(
         Problem::new(
             SERVICE_UNFENCED,
@@ -48,7 +66,7 @@ pub(super) fn refused(service: &str, why: crate::fence::Unfenced) -> Box<Problem
                  engine is running and the fence's image can be fetched, then start again",
             ),
         )
-        .with_detail(why.why(service)),
+        .with_detail(said(service, why, released_by)),
     )
 }
 

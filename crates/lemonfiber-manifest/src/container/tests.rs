@@ -1,3 +1,4 @@
+use crate::container::inside::Internal;
 use std::collections::BTreeMap;
 
 use super::{is_plain, IdVariables, Reached, UrlOf, UserMode, Value};
@@ -263,14 +264,14 @@ fn only_the_egress_guard_is_a_network_to_run_inside_and_never_ones_own() {
     let guard = Network {
         via: Some("network.egress-guard".to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     };
     let other = Network {
         via: Some("media.serve".to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     };
@@ -293,14 +294,14 @@ fn a_network_is_fenced_or_via_and_never_both_or_neither() {
     let fenced = Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     };
     let both = Network {
         via: Some("network.egress-guard".to_owned()),
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     };

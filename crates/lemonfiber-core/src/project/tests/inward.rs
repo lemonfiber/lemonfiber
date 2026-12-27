@@ -2,6 +2,7 @@
 //! networks, handed each one's subnet and gateway, resolving names as written, and held
 //! back where any of them was not answered.
 
+use lemonfiber_manifest::container::inside::{Decided, Internal};
 use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::Network;
@@ -19,7 +20,7 @@ use crate::wiring::Chosen;
 fn held_inside(id: &str) -> Installed {
     let mut dashboard = a_placed(id, &[], Some(4000));
     dashboard.fields.network = Some(Network {
-        internal: true,
+        internal: Internal::Declared(true),
         ..Network::default()
     });
     an_installed(id, vec![dashboard])
@@ -119,7 +120,7 @@ fn sealed_tracker() -> Installed {
     let mut tracker = a_placed("tracklog-tracker", &[], Some(8080));
     tracker.fields.joins = app.fields.joins.clone();
     tracker.fields.network = Some(Network {
-        internal: true,
+        internal: Internal::Declared(true),
         ..Network::default()
     });
     an_installed(
@@ -240,4 +241,79 @@ fn no_entry_sharing_a_stack_only_namespace_but_the_fence_can_mark_a_socket() {
         sequence(&entry(&project, "dashy-fence"), "cap_add"),
         ["NET_ADMIN"]
     );
+}
+
+/// The setting deciding whether [`decided`] is held inside.
+const STAY: &str = "dashy:stay-inside";
+
+/// A plugin whose service a setting holds inside the stack.
+fn decided() -> Installed {
+    let mut installed = held_inside("dashy");
+    for placed in &mut installed.services {
+        placed.fields.network = Some(Network {
+            internal: Internal::Decided(Decided {
+                setting: STAY.to_owned(),
+                description: "Whether it stays.".to_owned(),
+                on: "It stays.".to_owned(),
+                off: "It goes.".to_owned(),
+            }),
+            ..Network::default()
+        });
+    }
+    installed
+}
+
+/// The project holding `installed` with [`STAY`] at `value`, on an engine shown to hold a
+/// fence's rules where `held`.
+fn settled_at(installed: Installed, value: Option<&str>, held: bool) -> Project {
+    generated(
+        &carried(),
+        &[installed],
+        &Chosen::read(None),
+        &Reading {
+            fence: Some(FENCE),
+            host: &HOST,
+            nftables: held,
+            setting: &|name| value.filter(|_| name == STAY).map(str::to_owned),
+            ..Reading::bare()
+        },
+    )
+}
+
+#[test]
+fn a_service_a_setting_lets_go_is_written_as_one_declaring_no_network() {
+    let mut plain = decided();
+    for placed in &mut plain.services {
+        placed.fields.network = None;
+    }
+    let written = settled_at(plain, None, true).text;
+
+    for value in [None, Some("off")] {
+        assert_eq!(
+            settled_at(decided(), value, true).text,
+            written,
+            "{value:?}"
+        );
+    }
+    assert_ne!(settled_at(decided(), Some("on"), true).text, written);
+}
+
+#[test]
+fn a_service_a_setting_holds_that_no_fence_can_be_written_for_names_that_setting() {
+    let project = settled_at(decided(), Some("on"), false);
+
+    assert!(project
+        .unfenced
+        .contains(&("dashy".to_owned(), Unfenced::Unheld)));
+    assert_eq!(
+        project.released_by,
+        BTreeMap::from([("dashy".to_owned(), STAY.to_owned())])
+    );
+    let mut confined = decided();
+    for placed in &mut confined.services {
+        placed.fields.posture = lemonfiber_manifest::container::Posture::Confined;
+    }
+    let confined = settled_at(confined, Some("on"), false);
+    assert!(confined.unfenced.iter().any(|(id, _)| id == "dashy"));
+    assert!(confined.released_by.is_empty());
 }

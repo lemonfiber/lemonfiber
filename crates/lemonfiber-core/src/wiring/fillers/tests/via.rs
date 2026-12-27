@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use lemonfiber_manifest::container::Network;
 
 use super::super::Address;
@@ -12,7 +13,7 @@ fn inside_the_guard(service: &str, listens: u16) -> crate::plugin::Placed {
     placed.fields.network = Some(Network {
         via: Some(GUARD.to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

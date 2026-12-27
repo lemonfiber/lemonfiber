@@ -9,6 +9,7 @@ fn project() -> Project {
         topology: crate::topology::Topology::default(),
         fences: std::collections::BTreeMap::new(),
         unfenced: Vec::new(),
+        released_by: std::collections::BTreeMap::new(),
         unegressed: vec![("seerr".to_owned(), Unegressed::Unpinned)],
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),

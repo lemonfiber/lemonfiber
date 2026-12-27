@@ -34,7 +34,7 @@ pub(super) fn outside(
         Some(value) => value.map(str::to_owned),
         None => recorded(name),
     };
-    let found: BTreeMap<String, Outside> = environments(manifest, installed)
+    let mut found: BTreeMap<String, Outside> = environments(manifest, installed)
         .flat_map(|env| {
             env.values()
                 .filter_map(|value| match value {
@@ -60,6 +60,11 @@ pub(super) fn outside(
                 .collect::<Vec<_>>()
         })
         .collect();
+    found.extend(
+        super::inside::outside(manifest, installed, changing)
+            .into_iter()
+            .map(|one| (one.setting.clone(), one)),
+    );
     found.into_values().collect()
 }
 

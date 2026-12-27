@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 
+use lemonfiber_manifest::container::inside::Internal;
 use lemonfiber_manifest::container::Network;
 
 use crate::topology::Topology;
@@ -342,6 +343,15 @@ pub fn group(held: &str) -> Option<u32> {
         .flatten()
 }
 
+/// Whether `internal` holds its service inside the stack, with the operator's settings as
+/// `setting` answers.
+pub(crate) fn inside(internal: &Internal, setting: &dyn Fn(&str) -> Option<String>) -> bool {
+    internal.decided().map_or_else(
+        || internal.always(),
+        |decided| setting(&decided.setting).is_some_and(|value| crate::config::reads_as_on(&value)),
+    )
+}
+
 /// The rules a fence holds its service to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rules {
@@ -353,9 +363,14 @@ pub enum Rules {
 }
 
 impl Rules {
-    /// The rules the fence `network` declares holds its service to, where it declares one.
-    pub(crate) const fn declared(network: &Network) -> Option<Self> {
-        if network.internal {
+    /// The rules the fence `network` declares holds its service to, where it declares one
+    /// with the operator's settings as `setting` answers: a service whose setting does not
+    /// hold it inside the stack declares none.
+    pub(crate) fn declared(
+        network: &Network,
+        setting: &dyn Fn(&str) -> Option<String>,
+    ) -> Option<Self> {
+        if inside(&network.internal, setting) {
             Some(Self::Inward)
         } else if network.fenced {
             Some(Self::Outward)

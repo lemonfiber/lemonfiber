@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::{
@@ -396,7 +397,7 @@ fn a_service_inside_its_guards_network_has_none_of_its_own_and_waits_for_it() {
         network: Some(Network {
             via: Some("network.egress-guard".to_owned()),
             fenced: false,
-            internal: false,
+            internal: Internal::Declared(false),
             egress_for: None,
             fronted: false,
         }),

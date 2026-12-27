@@ -370,7 +370,7 @@ fn a_part_of_a_check_skipped_whole_before_is_unsettled_rather_than_broken() {
 fn tracking() -> crate::plugin::Installed {
     let mut tracker = crate::test_support::a_placed("trackarr-tracker", &[], Some(6969));
     tracker.fields.network = Some(lemonfiber_manifest::container::Network {
-        internal: true,
+        internal: lemonfiber_manifest::container::inside::Internal::Declared(true),
         ..lemonfiber_manifest::container::Network::default()
     });
     crate::test_support::an_installed(

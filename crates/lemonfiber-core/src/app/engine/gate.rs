@@ -17,8 +17,9 @@ pub(crate) enum Hold<'a> {
     Owed,
     /// It waits for what only the operator gives, or runs through or beside one that does.
     Waiting,
-    /// No fence can be written for it, and why.
-    Unfenced(&'a crate::fence::Unfenced),
+    /// No fence can be written for it, why, and the setting it needs none with off, where
+    /// one decides.
+    Unfenced(&'a crate::fence::Unfenced, Option<&'a str>),
     /// No egress can be written for it, and why.
     Unegressed(&'a crate::egress::Unegressed),
 }
@@ -33,7 +34,9 @@ impl<'a> Hold<'a> {
             .unfenced
             .iter()
             .find(|(one, _)| one == service)
-            .map(|(_, why)| Self::Unfenced(why));
+            .map(|(_, why)| {
+                Self::Unfenced(why, project.released_by.get(service).map(String::as_str))
+            });
         let unegressed = project
             .unegressed
             .iter()
@@ -52,7 +55,7 @@ impl<'a> Hold<'a> {
         match self {
             Self::Owed => owed(service),
             Self::Waiting => waiting(service, wanting),
-            Self::Unfenced(why) => super::fenced::refused(service, *why),
+            Self::Unfenced(why, released_by) => super::fenced::refused(service, *why, released_by),
             Self::Unegressed(why) => super::egressed::refused(service, *why),
         }
     }

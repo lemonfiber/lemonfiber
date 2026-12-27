@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::choices::{self, Choice};
 use lemonfiber_manifest::container::egressed::Egress;
-use lemonfiber_manifest::container::{Constant, Value, NAMESPACED};
+use lemonfiber_manifest::container::{Constant, Network, Value, NAMESPACED};
 use lemonfiber_manifest::schedule::Schedule;
 use lemonfiber_manifest::Manifest;
 
@@ -11,6 +11,7 @@ use crate::egress::CLOSED;
 use crate::model::{Choosable, Owner, Reader};
 use crate::plugin::Installed;
 
+use super::inside::Held;
 use super::opening::{self, Opening};
 
 /// What a reader names in place of a variable where the setting says when its service runs.
@@ -23,6 +24,7 @@ pub(crate) struct Readers {
     pub(crate) choices: BTreeMap<String, Vec<Choosable>>,
     pub(crate) descriptions: BTreeMap<String, String>,
     pub(crate) openings: BTreeMap<String, Vec<Opening>>,
+    pub(crate) inside: BTreeMap<String, Held>,
 }
 
 impl Readers {
@@ -43,6 +45,23 @@ impl Readers {
         for (setting, opening) in opening::openings(service, egress) {
             self.openings.entry(setting).or_default().push(opening);
         }
+    }
+
+    /// The setting that decides whether `service`, declaring `network`, is held inside the
+    /// stack, said to be read by it, with what the manifest says of it and of its two values.
+    fn hold(&mut self, service: &str, network: Option<&Network>) {
+        let Some(held) = Held::of(service, network) else {
+            return;
+        };
+        let setting = held.setting().to_owned();
+        self.settings
+            .entry(setting.clone())
+            .or_default()
+            .push(held.reader());
+        self.choices.insert(setting.clone(), held.choices());
+        self.descriptions
+            .insert(setting.clone(), held.description().to_owned());
+        self.inside.insert(setting, held);
     }
 
     /// Each setting that opens something said to be read by the services it opens it to,
@@ -198,6 +217,7 @@ pub(crate) fn readers(
             readers.timed(&service.id, schedule);
         }
         readers.open(container.id, container.egress);
+        readers.hold(container.id, container.network);
     }
     for one in installed {
         for placed in &one.services {
@@ -206,6 +226,7 @@ pub(crate) fn readers(
                 readers.timed(&placed.service, schedule);
             }
             readers.open(&placed.service, placed.fields.egress.as_ref());
+            readers.hold(&placed.service, placed.fields.network.as_ref());
         }
     }
     readers.opened();

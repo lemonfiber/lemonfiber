@@ -174,7 +174,7 @@ impl Container<'_> {
             let beside = [
                 (network.via().is_some(), "network.via"),
                 (network.fenced, "network.fenced"),
-                (network.internal, "network.internal"),
+                (!network.internal.never(), "network.internal"),
                 (network.egress_for().is_some(), "network.egress_for"),
             ];
             found.extend(

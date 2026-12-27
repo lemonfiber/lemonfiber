@@ -127,13 +127,32 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
             ..super::listing::report(ctx, &manifest, installed, Some(change))
         });
     }
-    let overwrites =
-        writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?;
+    let overwrites = if super::inside::asked(ctx, &readers, &changing).await? {
+        let after = Resolved::of(ctx, Some(&manifest), installed).changed(&changing);
+        fenced(ctx, (&manifest, &register, &chosen), after).await?
+    } else {
+        writing::networked(ctx, &manifest, &register, &chosen, after, overwrites).await?
+    };
     written(ctx, &mut change, &changing, &overwrites).await?;
     Ok(SettingsReport {
         guards: crate::app::plugins::guarding::taken(ctx, &manifest).await,
         ..super::listing::report(ctx, &manifest, installed, Some(change))
     })
+}
+
+/// The project written over as `after` reads the settings, once the engine has answered for
+/// the fence it holds.
+async fn fenced(
+    ctx: &Ctx,
+    (manifest, register, chosen): (
+        &lemonfiber_manifest::Manifest,
+        &crate::plugin::Register,
+        &crate::wiring::Chosen,
+    ),
+    after: Resolved,
+) -> Result<Vec<writing::Overwrite>, Box<Problem>> {
+    let overwrites = writing::regenerated(ctx, manifest, register, chosen, &after)?;
+    writing::networked(ctx, manifest, register, chosen, after, overwrites).await
 }
 
 /// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what
@@ -311,6 +330,9 @@ fn fallback(setting: &str, readers: &Readers) -> SettingDefault {
 }
 
 fn consequence(ctx: &Ctx, readers: &Readers, setting: &str, value: Option<&str>) -> Option<String> {
+    if let Some(held) = readers.inside.get(setting) {
+        return Some(held.consequence(value));
+    }
     if let Some(openings) = readers.openings.get(setting) {
         let on = value.is_some_and(crate::config::reads_as_on);
         return Some(super::opening::meaning(openings, on));

@@ -194,6 +194,7 @@ fn each_service_written_without_its_render_devices_is_said_to_run_without_hardwa
         topology: crate::topology::Topology::default(),
         fences: std::collections::BTreeMap::new(),
         unfenced: Vec::new(),
+        released_by: std::collections::BTreeMap::new(),
         unegressed: Vec::new(),
         unrendered: vec!["jellyfin".to_owned()],
         routes_out: std::collections::BTreeMap::new(),

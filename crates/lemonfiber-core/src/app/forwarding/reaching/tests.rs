@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use lemonfiber_manifest::container::Network;
 
 use super::{guard, inside, up};
@@ -17,7 +18,7 @@ fn torrent(service: &str, via: bool) -> crate::plugin::Placed {
     placed.fields.network = via.then(|| Network {
         via: Some(GUARD.to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });
@@ -71,7 +72,7 @@ async fn a_torrent_adapter_is_inside_the_guard_its_upstream_takes() {
     upstream.fields.network = Some(Network {
         via: Some(GUARD.to_owned()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

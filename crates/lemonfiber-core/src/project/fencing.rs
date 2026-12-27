@@ -15,6 +15,9 @@ use crate::topology::{Placed, Topology};
 pub(super) struct Fencing<'a> {
     /// Each fenced service no fence can be written for, and why.
     unfenced: BTreeMap<String, Unfenced>,
+    /// The setting each service runs behind its fence for, where turning it off lets it run
+    /// with none.
+    held_by: BTreeMap<String, String>,
     /// Each fence written.
     fences: Vec<Fence>,
     /// The image a fence runs, where one is pinned.
@@ -88,6 +91,11 @@ impl<'a> Fencing<'a> {
         }
         Self {
             unfenced,
+            held_by: inputs
+                .fenced
+                .iter()
+                .filter_map(|fenced| Some((fenced.service.clone(), fenced.held_by.clone()?)))
+                .collect(),
             fences,
             image: reading.fence,
         }
@@ -128,6 +136,16 @@ impl<'a> Fencing<'a> {
         self.fences
             .iter()
             .map(|fence| (fence.service.clone(), fence.id.clone()))
+            .collect()
+    }
+
+    /// The setting each fenced service held back waits behind a fence for, where turning it
+    /// off lets the service run with none.
+    pub(super) fn released_by(&self) -> BTreeMap<String, String> {
+        self.held_by
+            .iter()
+            .filter(|(service, _)| self.unfenced.contains_key(*service))
+            .map(|(service, setting)| (service.clone(), setting.clone()))
             .collect()
     }
 

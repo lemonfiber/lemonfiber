@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -38,7 +39,7 @@ fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
     service.fields.network = fenced.then_some(Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     });

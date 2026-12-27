@@ -261,4 +261,18 @@ codes! {
             starts it otherwise.",
         household: fault,
     }
+    /// Raised where an act needs a service behind a fence and the engine's containers were
+    /// not shown to hold a fence's rules, before anything is changed.
+    FENCE_UNHELD = "STACK-22" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service would run behind a fence, and the container engine was not shown to \
+            hold the firewall rules a fence installs: it cannot, or it could not be asked. The \
+            act was refused before anything was changed, so what ran still runs as it did. The \
+            message names the service and why.",
+        remedy: "Check the container engine is running and the fence's image can be fetched, or \
+            run the stack on an engine whose containers hold nftables rules, then ask again.",
+        household: fault,
+    }
 }

@@ -42,7 +42,7 @@ pub(super) fn rehearsed(manifest: &Manifest, service: &Service, found: &mut Vec<
             !sibling
                 .network
                 .as_ref()
-                .is_some_and(|network| network.internal),
+                .is_some_and(|network| network.internal.always()),
             "does not declare network.internal = true",
         ),
     ];

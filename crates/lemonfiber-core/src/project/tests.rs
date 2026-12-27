@@ -1,3 +1,4 @@
+use lemonfiber_manifest::container::inside::Internal;
 use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::{Network, UrlOf, Value};
@@ -770,7 +771,7 @@ fn inside_the_guard() -> Network {
     Network {
         via: Some("network.egress-guard".into()),
         fenced: false,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: None,
         fronted: false,
     }

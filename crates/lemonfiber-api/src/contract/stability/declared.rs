@@ -163,6 +163,13 @@ pub const DECLARED: &[Declared] = &[
     },
     Declared {
         under: 1,
+        what: "ServiceNetwork.internal",
+        moved: Moved::Retyped,
+        because: "a service a setting holds inside the stack is described by the table naming \
+                  that setting; every other service's is the same boolean as before",
+    },
+    Declared {
+        under: 1,
         what: "ServiceFields.user_mode",
         moved: Moved::Retyped,
         because: "a service whose image reads the operator's ids under names of its own is \

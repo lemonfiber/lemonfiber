@@ -1,6 +1,7 @@
 //! An egress service, held to holding nothing.
 
 use super::*;
+use crate::container::inside::Internal;
 
 /// A service carrying a sibling out of the machine holds nothing: confined, with no secret,
 /// port, data mount or capability address, and no other network beside it; and it never
@@ -13,7 +14,7 @@ fn an_egress_service_holds_nothing_and_never_carries_itself() {
     let egress = Network {
         via: None,
         fenced: true,
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: Some("plex".to_owned()),
         fronted: false,
     };
@@ -52,7 +53,7 @@ fn an_egress_service_holds_nothing_and_never_carries_itself() {
     empty.takes_data = false;
     assert!(carried(&empty).is_empty(), "{:?}", carried(&empty));
     let itself = Network {
-        internal: false,
+        internal: Internal::Declared(false),
         egress_for: Some(empty.id.to_owned()),
         ..bare.clone()
     };

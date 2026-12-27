@@ -29,15 +29,17 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
     let mut fenced = Vec::new();
     let mut written = Vec::new();
     for standing in members.iter_mut() {
-        let publishing = standing.publishes && standing.inside.is_none();
-        let Some(rules) = Rules::holding(standing.confined && publishing, standing.fence) else {
+        let publishing = standing.confined && standing.publishes && standing.inside.is_none();
+        let Some(rules) = Rules::holding(publishing, standing.fence) else {
             continue;
         };
+        let held_by = standing.held_by.clone().filter(|_| !publishing);
         let fence = crate::fence::of(&standing.id);
         if ids.contains(&fence) {
             fenced.push(Fenced {
                 service: standing.id.clone(),
                 rules,
+                held_by,
                 fence: None,
             });
             continue;
@@ -50,6 +52,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
             inside: None,
             fronts: standing.fronts.clone(),
             fence: None,
+            held_by: None,
             egress_for: None,
             egress: None,
             siblings: None,
@@ -59,6 +62,7 @@ pub(super) fn fences(members: &mut Vec<Standing>) -> Vec<Fenced> {
         fenced.push(Fenced {
             service: standing.id.clone(),
             rules,
+            held_by,
             fence: Some(fence),
         });
     }
@@ -94,6 +98,7 @@ pub(super) fn egresses(
                 inside: None,
                 fronts: None,
                 fence: None,
+                held_by: None,
                 egress_for: Some(standing.id.clone()),
                 egress: None,
                 siblings: None,

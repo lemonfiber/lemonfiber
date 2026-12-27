@@ -34,6 +34,8 @@ pub(super) struct Standing {
     /// The rules the fence it declares holds it to, where it declares itself fenced or
     /// held inside the stack.
     pub(super) fence: Option<Rules>,
+    /// The setting holding it inside the stack, where one does.
+    pub(super) held_by: Option<String>,
     /// The service of its own plugin it carries out of the machine, where it is its egress.
     pub(super) egress_for: Option<String>,
     /// The hosts outside the machine it reaches through the egress written beside it, where
@@ -67,6 +69,8 @@ pub(super) struct Fenced {
     pub(super) service: String,
     /// The rules its fence holds it to.
     pub(super) rules: Rules,
+    /// The setting it runs behind that fence for, where turning it off lets it run with none.
+    pub(super) held_by: Option<String>,
     /// Its fence's id, or none where another service already holds it.
     pub(super) fence: Option<String>,
 }
@@ -152,6 +156,8 @@ pub(super) fn read(
     let settled = settle(manifest, installed, chosen);
     let vias = vias(manifest, installed);
     let inside = |id: &str| inside(installed, &settled, &vias, id);
+    let declared =
+        |network: Option<&Network>| network.and_then(|one| Rules::declared(one, setting));
     let mut members: Vec<Standing> = written(manifest, installed)
         .map(|service| Standing {
             id: service.id.clone(),
@@ -160,7 +166,8 @@ pub(super) fn read(
             publishes: super::entry::stack_publishes(service),
             inside: inside(&service.id),
             fronts: None,
-            fence: service.network.as_ref().and_then(Rules::declared),
+            fence: declared(service.network.as_ref()),
+            held_by: held_by(service.network.as_ref()),
             egress_for: None,
             egress: service.egress.clone(),
             siblings: None,
@@ -180,7 +187,8 @@ pub(super) fn read(
                         .map(str::to_owned)
                         .or_else(|| inside(&placed.service)),
                     fronts: placed.fronts.clone(),
-                    fence: placed.fields.network.as_ref().and_then(Rules::declared),
+                    fence: declared(placed.fields.network.as_ref()),
+                    held_by: held_by(placed.fields.network.as_ref()),
                     egress_for: placed
                         .fields
                         .network
@@ -208,6 +216,7 @@ pub(super) fn read(
             inside: None,
             fronts: None,
             fence: None,
+            held_by: None,
             egress_for: None,
             egress: None,
             siblings: None,
@@ -225,6 +234,13 @@ pub(super) fn read(
         fenced,
         egressed,
     }
+}
+
+/// The setting that decides whether the service declaring `network` is held inside the
+/// stack, where one does.
+fn held_by(network: Option<&Network>) -> Option<String> {
+    let decided = network?.internal.decided()?;
+    Some(decided.setting.clone())
 }
 
 /// Each service of the stack and of `installed` that runs inside the network of the filler

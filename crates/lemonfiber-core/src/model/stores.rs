@@ -153,7 +153,8 @@ pub struct Reader {
     /// The service.
     pub service: String,
     /// The variable it is read into, `schedule` where the setting names when the service
-    /// runs, or `egress` where it opens hosts outside the machine to the service.
+    /// runs, `egress` where it opens hosts outside the machine to the service, or
+    /// `network.internal` where it holds the service inside the stack.
     pub variable: String,
     /// What the service's manifest declares while no value is recorded.
     pub default: Option<String>,

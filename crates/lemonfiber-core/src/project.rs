@@ -89,6 +89,9 @@ pub struct Project {
     /// Each fenced service no fence can be written for, held back under [`UNFENCED`], and
     /// why.
     pub unfenced: Vec<(String, Unfenced)>,
+    /// The setting each service of [`Self::unfenced`] waits behind a fence for, where
+    /// turning it off lets that service run with none.
+    pub released_by: BTreeMap<String, String>,
     /// Each service declaring egress no egress can be written for, held back under
     /// [`UNEGRESSED`], and why.
     pub unegressed: Vec<(String, Unegressed)>,
@@ -196,6 +199,7 @@ pub fn generated(
         topology,
         fences: fencing.written(),
         unfenced: fencing.unfenced(&replaced),
+        released_by: fencing.released_by(),
         unegressed: egressing.unegressed(),
         unrendered,
         owing: owing.into_iter().map(|one| one.service).collect(),
