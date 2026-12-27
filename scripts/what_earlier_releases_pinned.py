@@ -123,8 +123,10 @@ def judged(committed: str, pins: Pins, whole: bool) -> tuple[int, list[str]]:
     asked = pins if whole else {one: pins[one] for one in pins if one not in later}
     if committed != written(asked):
         return 1, [
-            f"::error::{LIST} is not what the released tags give. Nothing in it is typed: "
-            "run `just earlier` and commit what it writes."
+            (
+                f"::error::{LIST} is not what the released tags give. Nothing in it is typed: "
+                "run `just earlier` and commit what it writes."
+            )
         ]
     if later and not whole:
         return 0, [f"{LIST} does not name {', '.join(later)} yet: `just earlier` adds it."]

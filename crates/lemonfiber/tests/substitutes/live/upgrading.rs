@@ -406,8 +406,9 @@ fn written(root: &Path, service: &str) -> [String; 2] {
             .skip_while(|line| *line != format!("  {service}:"))
             .enumerate()
             .take_while(|(at, line)| *at == 0 || line.starts_with("   "))
-            .map(|(_, line)| format!("{line}\n"))
-            .collect()
+            .map(|(_, line)| line)
+            .collect::<Vec<_>>()
+            .join("\n")
     })
 }
 
