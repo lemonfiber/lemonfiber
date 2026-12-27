@@ -49,6 +49,7 @@ pub(crate) mod registry;
 mod streaming;
 mod switch;
 mod underneath;
+mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;

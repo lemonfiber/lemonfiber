@@ -19,9 +19,11 @@ pub mod overlay;
 mod profiled;
 mod proxying;
 mod reading;
+mod restarted;
 
 pub use hosted::closed;
 pub use reading::Reading;
+pub(crate) use restarted::unmet;
 
 use std::collections::BTreeMap;
 

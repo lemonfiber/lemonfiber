@@ -145,6 +145,7 @@ pub(super) async fn compose(
     super::gate::gated(action, &project, chooser, || {
         super::holding::wanting(ctx, &manifest)
     })?;
+    super::unmet::refused(ctx, action, &project, &plan).await?;
     super::super::project::overlaid(ctx)?;
     let renewal = Renewal {
         starting: super::starts(action),

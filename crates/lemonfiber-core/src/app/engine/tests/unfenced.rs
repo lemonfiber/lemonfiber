@@ -7,10 +7,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use super::sweeping::{machine_running, running};
-use crate::app::Ctx;
+use crate::app::{Command, Ctx, Restarting};
+use crate::error::codes::life::RESTART_UNMET;
 use crate::stack::compose::Action;
 
 /// Each container running without the fence its service is placed behind.
@@ -182,4 +183,63 @@ async fn a_restart_of_one_service_leaves_every_container_as_it_was_created() {
     }
     assert_eq!(machine.networks.taken(), Vec::<String>::new());
     assert_eq!(machine.networks.joined(), Vec::<String>::new());
+}
+
+/// A restart of the whole form is refused, asked for or rehearsed, naming what each service
+/// waits for that no start created, before anything is restarted.
+#[tokio::test]
+async fn a_restart_of_everything_is_refused_while_a_fence_was_never_created() {
+    let Machine {
+        _dir,
+        ctx,
+        networks,
+        runner,
+    } = machine("unfenced-restart-all").await;
+
+    for ctx in [ctx.clone().rehearsing(), ctx] {
+        let restart = Restarting {
+            forms: vec![FORM.to_owned()],
+            services: Vec::new(),
+            offer: None,
+        };
+        let refused = Box::pin(crate::app::dispatch(Command::Restart(restart), &ctx))
+            .await
+            .err();
+
+        assert!(
+            refused
+                .as_ref()
+                .is_some_and(|problem| problem.code == RESTART_UNMET
+                    && UNFENCED
+                        .iter()
+                        .all(|service| problem.summary.contains(&format!(
+                            "{service} waits for {}",
+                            crate::fence::of(service)
+                        )))),
+            "{refused:?}"
+        );
+    }
+
+    let seen = runner.seen();
+    for verb in ["restart", "rm", "up"] {
+        assert_eq!(aimed(&seen, verb), None, "{seen:?}");
+    }
+    assert_eq!(networks.taken(), Vec::<String>::new());
+}
+
+/// A restart is let through to the engine where the engine will not say what it holds.
+#[tokio::test]
+async fn a_restart_over_an_engine_that_will_not_list_what_it_holds_is_not_refused_for_it() {
+    let mut machine = machine("unfenced-unlisted").await;
+    machine.ctx.seams.engine = Arc::new(Reporting::absent());
+
+    let _ = Box::pin(crate::app::engine::lifecycle(
+        &machine.ctx,
+        &[FORM.to_owned()],
+        &Action::Restart(Vec::new()),
+    ))
+    .await;
+
+    let seen = machine.runner.seen();
+    assert!(aimed(&seen, "restart").is_some(), "{seen:?}");
 }

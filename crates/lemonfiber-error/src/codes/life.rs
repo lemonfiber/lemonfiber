@@ -244,4 +244,17 @@ codes! {
             form that holds it again: that start claims it again.",
         household: fault,
     }
+    /// Raised when a restart reaches a service waiting for one whose container was never
+    /// created.
+    RESTART_UNMET = "LIFE-20" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The project gives a service a companion it runs with and waits for, and no \
+            container of that companion was created yet, as after an update and before the first \
+            start. The container engine would stop part of the way through such a restart, so \
+            nothing was restarted. The message names each service and what it waits for.",
+        remedy: "Run lemonfiber up, which creates what is missing, then restart again.",
+        household: fault,
+    }
 }
