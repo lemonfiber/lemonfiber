@@ -7,14 +7,12 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_manifest::Manifest;
-
+use super::estimating::Running;
 use crate::app::Ctx;
 use crate::error::codes::stack::FENCE_UNHELD;
 use crate::error::Problem;
 use crate::fence::asking::Unshown;
 use crate::plugin::Installed;
-use crate::stack::closure::Plan;
 use crate::stack::compose::Action;
 
 /// Refuse `action` over `forms`, installing `coming` first, where the engine's containers
@@ -70,13 +68,7 @@ fn needing(
     coming: &[Installed],
 ) -> Result<Vec<String>, Box<Problem>> {
     let (manifest, mut plan) = super::resolved(ctx, forms)?;
-    let installed: Vec<Installed> = crate::app::plugins::read(ctx)?
-        .installed()
-        .iter()
-        .filter(|one| !coming.iter().any(|part| part.plugin == one.plugin))
-        .chain(coming)
-        .cloned()
-        .collect();
+    let installed = super::estimating::beside(ctx, coming);
     if let Action::Start(named) = action {
         if !named.is_empty() {
             let fenced = crate::app::project::guarded(ctx, &manifest, &installed).fenced;
@@ -93,43 +85,20 @@ fn needing(
         .collect();
     plan.profiles
         .extend(coming.iter().map(crate::plugin::profile_of));
-    Ok(behind_fences(ctx, &manifest, &installed, &plan)
-        .into_iter()
-        .filter(|service| !waiting.contains(service))
-        .collect())
+    let mut fenced = Running::of(ctx, &manifest, &installed, &plan).behind_fences(ctx);
+    fenced.retain(|service| !waiting.contains(service));
+    Ok(fenced)
 }
 
-/// Each service `plan` runs behind a fence, `manifest`'s and `installed`'s alike: each in a
-/// profile it activates or in that of a service one of its own runs inside, but each a
-/// plugin stands in place of.
-pub(super) fn behind_fences(
-    ctx: &Ctx,
-    manifest: &Manifest,
-    installed: &[Installed],
-    plan: &Plan,
-) -> Vec<String> {
-    let topology = crate::app::project::placed_on(ctx, manifest, installed);
-    let hosting = crate::project::hosting(manifest, installed, &topology, &plan.services);
-    let replaced = crate::app::targets::replaced_parts(ctx, manifest);
-    crate::app::project::guarded(ctx, manifest, installed)
-        .fenced
-        .into_iter()
-        .filter(|service| !replaced.contains(service))
-        .filter(|service| {
-            crate::project::profile_of(manifest, installed, service).is_some_and(|profile| {
-                plan.profiles.contains(&profile) || hosting.contains(&profile)
-            })
-        })
-        .collect()
-}
-
-/// Whether one of `needing` has a container here; none where the engine will not say.
+/// Whether one of `needing` has a container here, or may have one: an engine that lists its
+/// networks and not its containers is read as holding one. One that lists neither is down,
+/// which the start is refused over where it makes its networks, before it makes any.
 async fn standing(ctx: &Ctx, needing: &[String]) -> bool {
-    ctx.seams
-        .engine
-        .list(&ctx.settings.project)
-        .await
-        .is_ok_and(|held| held.iter().any(|one| needing.contains(&one.service)))
+    let project = ctx.settings.project.as_str();
+    match ctx.seams.engine.list(project).await {
+        Ok(held) => held.iter().any(|one| needing.contains(&one.service)),
+        Err(_) => ctx.seams.networks.networks(project).await.is_ok(),
+    }
 }
 
 /// The refusal of a start whose services `needing` a fence cannot be shown to get one,

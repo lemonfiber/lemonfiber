@@ -85,7 +85,7 @@ async fn answered(
                 super::installing::Answered::Unanswered(offline) => {
                     return Ok(super::installing::unstarted(
                         SWITCH,
-                        rehearsed.plan,
+                        super::estimating::counting(ctx, rehearsed.plan, &offline.coming),
                         offline,
                     ));
                 }
@@ -99,10 +99,9 @@ async fn answered(
     let mut report = Box::pin(moving(ctx, forms, &installed)).await?;
     if ctx.dry_run {
         report.fencing = super::unheld::rehearsed(ctx, forms, &Action::Up);
-        if let Some(offline) = Box::pin(super::installing::offered(ctx, &report.plan)).await {
-            report.installing = offline.installs;
-            report.offer = offline.offer;
-        }
+        let plan = report.plan.clone();
+        (report.plan, report.installing, report.offer) =
+            Box::pin(super::installing::offering(ctx, plan)).await;
     }
     Ok(report)
 }

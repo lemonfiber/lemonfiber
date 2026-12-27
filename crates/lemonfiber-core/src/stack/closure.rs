@@ -175,20 +175,31 @@ pub(crate) fn filtered(
         .collect()
 }
 
-/// What the stack estimates these services need.
-fn footprint(manifest: &Manifest, services: &[String]) -> Footprint {
-    let mut estimate = Footprint::default();
-    for service in manifest
+impl Footprint {
+    /// The sum of what each of `services`, by its id, declares it needs, and each that
+    /// declares nothing named.
+    pub(crate) fn of<'a>(services: impl IntoIterator<Item = (&'a str, Option<u32>)>) -> Self {
+        let mut estimate = Self::default();
+        for (service, declared) in services {
+            match declared {
+                Some(mib) => estimate.estimated_mib += u64::from(mib),
+                None => estimate.unestimated.push(service.to_owned()),
+            }
+        }
+        estimate
+    }
+}
+
+/// Each of `manifest`'s services `services` names, with the memory it declares it needs.
+pub(crate) fn declaring<'a>(
+    manifest: &'a Manifest,
+    services: &'a [String],
+) -> impl Iterator<Item = (&'a str, Option<u32>)> {
+    manifest
         .services
         .iter()
         .filter(|service| services.contains(&service.id))
-    {
-        match service.memory_mib {
-            Some(mib) => estimate.estimated_mib += u64::from(mib),
-            None => estimate.unestimated.push(service.id.clone()),
-        }
-    }
-    estimate
+        .map(|service| (service.id.as_str(), service.memory_mib))
 }
 
 /// A profile left out of a closure, and what it would have needed.
@@ -382,7 +393,7 @@ fn planned(
         forms: forms.to_vec(),
         profiles,
         filtered: filtered(manifest, &dropped, forms),
-        footprint: footprint(manifest, &services),
+        footprint: Footprint::of(declaring(manifest, &services)),
         services,
         dropped,
         running: Running::Unasked,

@@ -43,8 +43,14 @@
       "dropped": [],
       "filtered": [],
       "footprint": {
-        "estimated_mib": 1616,
-        "unestimated": []
+        "estimated_mib": 1634,
+        "unestimated": [
+          "caddy-adapter",
+          "audiobookshelf-adapter",
+          "calibre-web-automated-adapter",
+          "navidrome-adapter",
+          "seerr-adapter"
+        ]
       },
       "forms": [
         "library"

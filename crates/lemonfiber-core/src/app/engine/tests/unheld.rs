@@ -7,7 +7,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 
 use super::sweeping::{machine_running, running};
 use crate::app::{Command, Ctx, Outcome};
@@ -293,26 +293,72 @@ services:
     );
 }
 
-/// A form's estimate counts what the fence of each service behind one holds at rest.
+/// A form's estimate counts what each service it starts declares, the ones only a plugin
+/// brings among them, and what the fence of each behind one holds at rest; an adapter whose
+/// manifest gives no figure is named.
 #[test]
-fn a_forms_estimate_counts_the_fence_of_each_service_running_behind_one() {
+fn a_forms_estimate_counts_every_service_and_fence_and_names_an_adapter_without_a_figure() {
     let machine = Machine::running("unheld-estimate", &[], &unable());
     let Ok((manifest, plan)) = crate::app::engine::resolved(&machine.ctx, &form()) else {
         unreachable!("the form resolves");
     };
-    let declared =
-        crate::stack::closure::resolve(&manifest, &form(), machine.ctx.settings.supported())
-            .map(|plan| plan.footprint.estimated_mib)
-            .unwrap_or_default();
     let installed = crate::test_support::adapted::installed_parts();
+    let brought: Vec<&crate::plugin::Placed> = installed
+        .iter()
+        .filter(|one| plan.profiles.contains(&crate::plugin::profile_of(one)))
+        .flat_map(|one| &one.services)
+        .filter(|placed| !manifest.services.iter().any(|one| one.id == placed.service))
+        .collect();
+    let figures = manifest
+        .services
+        .iter()
+        .filter(|service| plan.services.contains(&service.id))
+        .filter_map(|service| service.memory_mib)
+        .chain(brought.iter().filter_map(|placed| placed.memory_mib));
+    let declared: u64 = figures.map(u64::from).sum();
     let fenced =
-        crate::app::engine::unheld::behind_fences(&machine.ctx, &manifest, &installed, &plan);
+        crate::app::engine::estimating::Running::of(&machine.ctx, &manifest, &installed, &plan)
+            .behind_fences(&machine.ctx)
+            .len();
 
-    assert!(fenced.iter().any(|service| service == FENCED), "{fenced:?}");
+    assert!(fenced > 0);
     assert_eq!(
-        plan.footprint.estimated_mib,
-        fenced
+        Ok(plan.footprint.estimated_mib),
+        u64::try_from(fenced).map(|fenced| declared + fenced)
+    );
+    let named = &plan.footprint.unestimated;
+    assert!(
+        brought
             .iter()
-            .fold(declared, |sum, _| sum + crate::fence::AT_REST_MIB)
+            .filter(|placed| placed.memory_mib.is_none())
+            .all(|placed| named.contains(&placed.service)),
+        "{named:?}"
+    );
+    assert!(named.contains(&"seerr-adapter".to_owned()), "{named:?}");
+}
+
+/// An engine that lists its networks and not its containers may be running a service the
+/// start would leave out, so what it says of the rules decides; one listing neither is down,
+/// and the start is refused as it is without the question.
+#[tokio::test]
+async fn a_start_on_an_engine_that_lists_no_containers_is_decided_by_the_rules_unless_it_is_down() {
+    let mut codes = Vec::new();
+    for (name, networks) in [
+        ("unheld-unlisted", Networked::none()),
+        ("unheld-down", Networked::unlisting()),
+    ] {
+        let mut machine = Machine::running(name, &[], &unable());
+        machine.ctx.seams.engine = Arc::new(Reporting::absent());
+        machine.ctx.seams.networks = networks;
+        let came_to = asked(&machine.ctx, up()).await;
+        codes.push(came_to.err().map(|problem| problem.code));
+    }
+
+    assert_eq!(
+        codes,
+        [
+            Some(FENCE_UNHELD),
+            Some(crate::error::codes::stack::NETWORK_NOT_MADE)
+        ]
     );
 }

@@ -140,7 +140,7 @@ pub const NETWORKS_HELD: &str = "fence.networks";
 pub const MEMORY_MIB: u32 = 32;
 
 /// The memory a fence holds at rest, in MiB, which a form's estimate counts for each.
-pub(crate) const AT_REST_MIB: u64 = 1;
+pub(crate) const AT_REST_MIB: u32 = 1;
 
 /// The repository the image `reference` names is in: `reference` without its tag and digest.
 #[must_use]

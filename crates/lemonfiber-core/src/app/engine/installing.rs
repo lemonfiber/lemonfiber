@@ -222,6 +222,19 @@ pub(crate) async fn offered(ctx: &Ctx, plan: &Plan) -> Option<Offline> {
     })
 }
 
+/// `plan` with what a start of it offers to install counted in its memory estimate, each
+/// install on offer, and the offer that answers them all.
+pub(crate) async fn offering(ctx: &Ctx, plan: Plan) -> (Plan, Vec<InstallOffered>, Option<String>) {
+    match offered(ctx, &plan).await {
+        Some(offline) => (
+            super::estimating::counting(ctx, plan, &offline.coming),
+            offline.installs,
+            offline.offer,
+        ),
+        None => (plan, Vec::new(), None),
+    }
+}
+
 /// What a start offers to install over `forms`, read through the plugin path: nothing where
 /// every part they hold is installed or has run here.
 ///

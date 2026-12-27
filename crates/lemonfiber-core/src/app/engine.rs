@@ -22,6 +22,7 @@ mod declared;
 pub(crate) use declared::{catalogue, forms, provenance, version};
 mod diagnosis;
 mod egressed;
+mod estimating;
 mod fenced;
 mod fetching;
 pub(crate) mod first;
@@ -240,11 +241,10 @@ async fn readied(
         )
     };
 
-    let (installing, offer) = match action {
-        Action::Up => Box::pin(installing::offered(ctx, &plan)).await,
-        _ => None,
-    }
-    .map_or_else(Default::default, |one| (one.installs, one.offer));
+    let (plan, installing, offer) = match action {
+        Action::Up => Box::pin(installing::offering(ctx, plan)).await,
+        _ => (plan, Vec::new(), None),
+    };
     let (moves, waiting) = holding::moved_and_waiting(ctx, action, &manifest).await;
     let (unfenced, unegressed) = holding::held_back_by(action, &project)?;
     let report = LifecycleReport {
@@ -499,12 +499,9 @@ pub(crate) fn resolved(
     plan = crate::stack::closure::joined(plan, &manifest, &inflight::joining(ctx));
     let replaced = super::targets::replaced_parts(ctx, &manifest);
     plan.services.retain(|service| !replaced.contains(service));
-    let installed = super::plugins::read(ctx).unwrap_or_default();
-    plan.footprint.estimated_mib +=
-        unheld::behind_fences(ctx, &manifest, installed.installed(), &plan)
-            .iter()
-            .map(|_| crate::fence::AT_REST_MIB)
-            .sum::<u64>();
+    let installed = estimating::beside(ctx, &[]);
+    let footprint = estimating::Running::of(ctx, &manifest, &installed, &plan).estimated(ctx);
+    plan.footprint = footprint;
     Ok((manifest, plan))
 }
 

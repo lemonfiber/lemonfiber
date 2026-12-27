@@ -647,3 +647,35 @@ async fn a_start_answering_the_offer_installs_nothing_on_an_engine_that_cannot_h
     assert!(!started(&serving));
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
+
+/// Every reading of a form that would install a part estimates the memory of what that part
+/// brings: the preview, a rehearsal and a start answered with the offer alike.
+#[tokio::test]
+async fn a_part_a_start_would_install_is_counted_in_every_estimate_of_the_form() {
+    let serving = watching();
+    let ctx = fresh("offline-estimated", &serving);
+    let rehearsing = ctx.clone().rehearsing();
+    let plans = [
+        crate::app::engine::preview(&ctx, &library()).await.ok(),
+        up(&rehearsing, None).await.ok().map(|report| report.plan),
+        up(&ctx, None).await.ok().map(|report| report.plan),
+        switch(&rehearsing, None)
+            .await
+            .ok()
+            .map(|report| report.plan),
+        switch(&ctx, None).await.ok().map(|report| report.plan),
+    ];
+
+    let estimates: Vec<_> = plans.iter().flatten().map(|plan| &plan.footprint).collect();
+    assert_eq!(estimates.len(), plans.len());
+    for estimate in &estimates {
+        assert!(
+            estimate
+                .unestimated
+                .iter()
+                .any(|service| service == ADAPTER),
+            "{estimate:?}"
+        );
+        assert_eq!(Some(estimate), estimates.first());
+    }
+}
