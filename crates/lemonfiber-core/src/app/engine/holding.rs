@@ -124,6 +124,17 @@ pub(crate) fn held_now(
     move |service: &str| held(&project, service)
 }
 
+/// Every service the project written now from `manifest` declares.
+pub(crate) fn declaring(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Vec<String> {
+    declared_by(&written_now(ctx, manifest))
+}
+
+/// Every service `project` declares.
+fn declared_by(project: &Project) -> Vec<String> {
+    let profiles = crate::project::document::profiles(&project.text);
+    crate::project::document::active(&project.text, &profiles)
+}
+
 /// `ran`, the services running before an update, with every service that belongs with them in
 /// the project written now from `manifest`: each other service of a plugin one of them is of,
 /// and each the engine starts with any of these.
@@ -156,8 +167,7 @@ pub(crate) fn returning(
     ran: impl IntoIterator<Item = String>,
 ) -> Vec<String> {
     let project = written_now(ctx, manifest);
-    let profiles = crate::project::document::profiles(&project.text);
-    let declared = crate::project::document::active(&project.text, &profiles);
+    let declared = declared_by(&project);
     ran.into_iter()
         .filter(|service| declared.contains(service) && !held(&project, service))
         .collect()

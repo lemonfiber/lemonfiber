@@ -32,7 +32,7 @@ use crate::app::{engine, Ctx, Waiting};
 
 use crate::backup::run as backup;
 
-use super::{left_down, named, still_transferring, Report};
+use super::{left_down, named, resting, still_transferring, Report};
 use crate::space::run as space;
 
 /// The operation a stack update is recorded under.
@@ -270,9 +270,10 @@ async fn moved(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> Result<Ran, B
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary
     // without something to go back to.
-    let archive = backup::backup(ctx, None)
-        .await
-        .map_err(|cause| Box::new(left_down(*cause)))?;
+    let parked = resting::parked(ctx, manifest).await;
+    let captured = backup::backup(ctx, None).await;
+    resting::unparked(ctx, &parked).await;
+    let archive = captured.map_err(|cause| Box::new(left_down(*cause)))?;
     let (applied, halted) = staged(ctx, manifest, taking).await;
     // Everything the capture took down and this run did not move is still down, so a
     // run that got to the end puts the stack back. One that halted does not: starting

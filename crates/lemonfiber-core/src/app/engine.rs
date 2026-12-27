@@ -58,7 +58,7 @@ mod waiting;
 pub use diagnosis::diagnose;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use fenced::held_back;
-pub(crate) use holding::{belonging, held_among, held_now, returning};
+pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
 pub(crate) use inflight::drained;
 pub use inflight::InFlightReport;
 pub(crate) use inflight::{halt, teardown};
