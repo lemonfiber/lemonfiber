@@ -500,7 +500,8 @@ pub fn run(release: &Path, root: &Path) {
     let door = before.get(DOOR).cloned().unwrap_or_default();
     let port = port_of(&published(&door));
     assert!(
-        !before.contains_key(&format!("{DOOR}{FENCE}")) && port.is_some_and(answers),
+        !before.contains_key(&format!("{DOOR}{FENCE}"))
+            && port.is_some_and(|port| waited(SETTLES_WITHIN, || answers(port))),
         "the release's {DOOR} does not answer at a port of its own: {port:?}"
     );
     println!(
