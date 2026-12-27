@@ -6,7 +6,7 @@
 //! a restart rehearsed against one set of services is never carried out against
 //! another.
 
-use super::{addressed, lock, worked, InstallsAgreed};
+use super::{lock, worked, InstallsAgreed};
 use crate::agreement::over;
 use crate::app::{Ctx, Outcome, Restarting};
 use crate::error::codes::life::RESTART_MOVED;
@@ -98,20 +98,19 @@ pub(crate) async fn answering(
     outcome
 }
 
-/// Put the offer a restart answers on its report, refusing an answered one that is not
-/// it. Nothing for any other action.
+/// Put the offer a restart of `services` answers on its report, refusing an answered one
+/// that is not it. Nothing for any other action.
 pub(super) fn answered(
     action: &Action,
-    report: &mut LifecycleReport,
+    (report, services): (&mut LifecycleReport, &[String]),
     offer: Option<&str>,
 ) -> Result<(), Box<Problem>> {
     if !matches!(action, Action::Restart(_)) {
         return Ok(());
     }
-    let services = addressed(action, &report.plan);
-    let standing = restarting(&services);
+    let standing = restarting(services);
     if let Some(answered) = offer.filter(|answered| *answered != standing) {
-        return Err(Box::new(moved(answered, &standing, &services)));
+        return Err(Box::new(moved(answered, &standing, services)));
     }
     report.offer = Some(standing);
     Ok(())

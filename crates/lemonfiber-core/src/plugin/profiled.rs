@@ -82,6 +82,28 @@ pub fn profiled(installed: &[Installed]) -> Vec<Profiled> {
     found
 }
 
+/// Every service of `installed` kept running, those of a plugin the bundle does not pin in
+/// the profile of its own among them, whose absence its record gives no weight.
+#[must_use]
+pub fn every(installed: &[Installed]) -> Vec<Profiled> {
+    let mut found = profiled(installed);
+    for one in installed.iter().filter(|one| pinned(one).is_none()) {
+        found.extend(
+            one.services
+                .iter()
+                .filter(|placed| placed.fields.schedule.is_none())
+                .map(|placed| Profiled {
+                    id: placed.service.clone(),
+                    name: placed.called().to_owned(),
+                    describes: placed.description.clone(),
+                    profile: super::profile(&one.plugin),
+                    criticality: Criticality::Optional,
+                }),
+        );
+    }
+    found
+}
+
 /// Every plugin of `installed` whose services sit in a profile of its own, with the forms
 /// that profile joins.
 #[must_use]

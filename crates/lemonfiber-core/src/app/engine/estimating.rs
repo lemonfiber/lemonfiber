@@ -60,12 +60,7 @@ impl<'a> Running<'a> {
         let topology = crate::app::project::placed_on(ctx, manifest, installed);
         let mut profiles = plan.profiles.clone();
         profiles.extend(coming.iter().map(crate::plugin::profile_of));
-        profiles.extend(crate::project::hosting(
-            manifest,
-            installed,
-            &topology,
-            &plan.services,
-        ));
+        let profiles = crate::project::closed(manifest, installed, &topology, profiles);
         Self {
             manifest,
             installed,
@@ -96,15 +91,12 @@ impl<'a> Running<'a> {
             .collect()
     }
 
-    /// The memory it is estimated to need: what each of the stack's services declares, what
-    /// each service only a plugin brings declares, and what the fence of each behind one
-    /// holds at rest, with each service declaring nothing named.
-    pub(super) fn estimated(&self, ctx: &Ctx) -> Footprint {
-        let brought: Vec<&Placed> = self
-            .installed
+    /// Each service only a plugin brings that it starts.
+    fn brought(&self) -> impl Iterator<Item = &'a Placed> + '_ {
+        self.installed
             .iter()
             .flat_map(|one| &one.services)
-            .filter(|placed| {
+            .filter(move |placed| {
                 !self
                     .manifest
                     .services
@@ -112,13 +104,32 @@ impl<'a> Running<'a> {
                     .any(|one| one.id == placed.service)
                     && self.starts(&placed.service)
             })
-            .collect();
+    }
+
+    /// Each service it starts and keeps running, the stack's own first, less each of `left`.
+    pub(super) fn started_without(&self, left: &[String]) -> Vec<String> {
+        let brought = self
+            .brought()
+            .filter(|placed| placed.fields.schedule.is_none())
+            .map(|placed| &placed.service)
+            .filter(|service| !self.services.contains(service));
+        self.services
+            .iter()
+            .chain(brought)
+            .filter(|service| self.starts(service) && !left.contains(service))
+            .cloned()
+            .collect()
+    }
+
+    /// The memory it is estimated to need: what each of the stack's services declares, what
+    /// each service only a plugin brings declares, and what the fence of each behind one
+    /// holds at rest, with each service declaring nothing named.
+    pub(super) fn estimated(&self, ctx: &Ctx) -> Footprint {
         let fences = self.behind_fences(ctx);
         Footprint::of(
             declaring(self.manifest, self.services)
                 .chain(
-                    brought
-                        .iter()
+                    self.brought()
                         .map(|placed| (placed.service.as_str(), placed.memory_mib)),
                 )
                 .chain(

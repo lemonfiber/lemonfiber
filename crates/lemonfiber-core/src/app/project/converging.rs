@@ -318,6 +318,15 @@ pub(super) fn labelled(ctx: &Ctx, directory: &Path, document: &str) -> Result<()
         .map_err(|(_, why)| why)
 }
 
+/// Each file the operator layers over the project that can be read, in their order.
+pub(crate) fn overlays(ctx: &Ctx) -> Vec<String> {
+    ctx.settings
+        .overlays
+        .iter()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect()
+}
+
 /// What each service `document` and the operator's overlays declare wants, its digest
 /// written to the labels file beneath `directory`, or with why that file could not be
 /// written.
@@ -326,13 +335,7 @@ fn wanted_labelled(
     directory: &Path,
     document: &str,
 ) -> Result<BTreeMap<String, Wanted>, (BTreeMap<String, Wanted>, String)> {
-    let overlays: Vec<String> = ctx
-        .settings
-        .overlays
-        .iter()
-        .filter_map(|path| std::fs::read_to_string(path).ok())
-        .collect();
-    let wanted = wanted(document, &overlays, directory, &ctx.settings.project);
+    let wanted = wanted(document, &overlays(ctx), directory, &ctx.settings.project);
     match super::fencing::kept(&directory.join(crate::project::LABELS), &labels(&wanted)) {
         Ok(()) => Ok(wanted),
         Err(why) => Err((wanted, why)),

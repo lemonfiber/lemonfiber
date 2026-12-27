@@ -144,7 +144,8 @@ async fn a_start_that_would_leave_out_a_service_with_a_container_is_refused_and_
 }
 
 #[tokio::test]
-async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_names_what_it_holds_back() {
+async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_waits_on_nothing_it_left_out()
+{
     let machine = Machine::running("unheld-fresh", &[PLAIN], &unable());
 
     let report = Box::pin(crate::app::engine::lifecycle(
@@ -154,13 +155,17 @@ async fn a_start_leaving_out_no_service_with_a_container_goes_on_and_names_what_
     ))
     .await;
 
-    assert!(
-        report.as_ref().map_or_else(
-            |problem| problem.code != FENCE_UNHELD,
-            |report| report.unfenced.iter().any(|why| why.contains(FENCED))
-        ),
-        "{report:?}"
-    );
+    let Err(problem) = report else {
+        unreachable!("no container of most of the form came up");
+    };
+    assert_eq!(problem.code, crate::app::NEVER_SETTLED);
+    let missing: Vec<&str> = problem
+        .summary
+        .split([',', ' '])
+        .filter(|word| !word.is_empty())
+        .collect();
+    assert!(missing.contains(&"seerr-adapter"), "{missing:?}");
+    assert!(!missing.contains(&FENCED), "{missing:?}");
     assert!(machine.changed());
 }
 
@@ -282,11 +287,13 @@ services:
         reached
     };
 
-    assert_eq!(reaching(&Action::Up, &plan), ["client"]);
-    assert_eq!(
-        reaching(&Action::Up, &hosted),
-        ["client", "guard", "guard-adapter"]
-    );
+    assert_eq!(reaching(&Action::Up, &plan), ["always", "client"]);
+    for whole in [Action::Up, Action::Start(Vec::new())] {
+        assert_eq!(
+            reaching(&whole, &hosted),
+            ["always", "client", "guard", "guard-adapter"]
+        );
+    }
     assert_eq!(
         reaching(&Action::Start(vec!["guard".to_owned()]), &hosted),
         ["guard"]

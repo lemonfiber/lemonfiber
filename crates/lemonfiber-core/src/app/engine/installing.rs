@@ -330,7 +330,8 @@ pub(crate) enum Answered {
     Installed(Vec<String>),
 }
 
-/// What a start at boot starts while installs wait: every service the forms hold but each
+/// What a start at boot starts while installs wait: every service the forms hold, those an
+/// installed plugin brings into their profiles among them, but each
 /// part awaiting its install and every service placed inside one's network, which Compose
 /// would otherwise start with it. Nothing where no install waits.
 ///
@@ -358,11 +359,9 @@ pub(crate) async fn without_waiting(
             .collect(),
         &topology.placed,
     );
-    let started = plan
-        .services
-        .into_iter()
-        .filter(|service| !left.contains(service))
-        .collect();
+    let installed = super::estimating::beside(ctx, &[]);
+    let started = super::estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan)
+        .started_without(&left);
     Ok(Some((started, offline)))
 }
 

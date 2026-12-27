@@ -709,3 +709,30 @@ async fn an_estimate_before_the_offer_is_taken_is_the_one_after_it() {
     assert!(before.unestimated.len() > 1, "{before:?}");
     assert_eq!(before, after);
 }
+
+/// A start at login while an install waits names the adapters of what it starts, and none of
+/// what waits.
+#[tokio::test]
+async fn a_start_at_login_beside_a_waiting_install_brings_the_adapters_of_the_rest() {
+    let serving = watching();
+    let ctx = fresh("offline-login", &serving);
+    let mut register = crate::plugin::Register::empty();
+    for part in crate::test_support::adapted::installed_parts() {
+        if part.plugin != PART {
+            assert!(register.record(part).is_ok());
+        }
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+
+    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+
+    let started = waiting
+        .ok()
+        .flatten()
+        .map(|(started, _)| started)
+        .unwrap_or_default();
+    let starts = |service: &str| started.iter().any(|one| one == service);
+    assert!(starts("seerr") && starts("seerr-adapter"), "{started:?}");
+    assert!(!starts(PART) && !starts(ADAPTER), "{started:?}");
+}

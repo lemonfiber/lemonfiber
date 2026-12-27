@@ -1,8 +1,5 @@
 use super::{leaving, moved};
 use crate::docker::{Criticality, Service, State};
-use lemonfiber_manifest::Manifest;
-
-const STACK: &str = lemonfiber_bundled::STACK;
 
 fn service(id: &str, state: State) -> Service {
     Service {
@@ -92,12 +89,15 @@ fn a_host_managed_service_is_neither_started_nor_stopped() {
 /// active, so the stop command has to name the profiles being left.
 #[test]
 fn the_stop_names_the_profiles_it_is_leaving_not_the_ones_it_is_going_to() {
-    let plan = Manifest::from_toml(STACK)
-        .ok()
-        .map(|manifest| leaving(&manifest, &["qbittorrent".to_owned()]));
-    assert!(
-        plan.as_ref()
-            .is_some_and(|plan| plan.profiles.iter().any(|profile| profile == "torrent")),
-        "{plan:?}"
-    );
+    let running = [
+        service("jellyfin", State::Healthy),
+        Service {
+            profile: "torrent".to_owned(),
+            ..service("qbittorrent-adapter", State::Healthy)
+        },
+    ];
+
+    let plan = leaving(&running, &["qbittorrent-adapter".to_owned()]);
+
+    assert_eq!(plan.profiles.into_iter().collect::<Vec<_>>(), ["torrent"]);
 }

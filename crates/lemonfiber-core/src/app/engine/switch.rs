@@ -115,10 +115,20 @@ async fn standing(ctx: &Ctx, manifest: &Manifest) -> Result<Vec<Service>, Box<Pr
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
+    let beside = crate::plugin::every(
+        crate::app::plugins::read(ctx)
+            .unwrap_or_default()
+            .installed(),
+    );
+    let profiles: Vec<String> = manifest
+        .profile_ids::<Vec<String>>()
+        .into_iter()
+        .chain(beside.iter().map(|one| one.profile.clone()))
+        .collect();
     Ok(survey_beside(
         manifest,
-        &crate::app::plugins::profiled(ctx),
-        &manifest.profile_ids::<Vec<String>>(),
+        &beside,
+        &profiles,
         &containers,
         &halted::load(ctx),
         ctx.settings.supported(),
@@ -143,6 +153,7 @@ async fn moving(
         manifest,
         plan,
         command,
+        addressed,
         stack,
         stack_edits,
         project,
@@ -158,7 +169,7 @@ async fn moving(
     .await?;
 
     let running = standing(ctx, &manifest).await?;
-    let switched = stopping_off(ctx, (&manifest, &stack), &running, &plan.services);
+    let switched = stopping_off(ctx, &stack, &running, &holding(&plan, &addressed));
     let stopping = switched.stop_command.clone();
     let leaving_behind = switched.stopped.clone();
 
@@ -210,10 +221,10 @@ async fn moving(
     };
 
     if ctx.dry_run {
-        report.first = super::first::rehearsed(ctx, &report.plan.services).await;
+        report.first = super::first::rehearsed(ctx, &addressed).await;
         return Ok(report);
     }
-    super::before(ctx, &Action::Up, &report.plan.services)?;
+    super::before(ctx, &Action::Up, &addressed)?;
 
     if let Some(stopping) = stopping {
         let output = ctx
@@ -232,7 +243,6 @@ async fn moving(
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
-    let addressed = report.plan.services.clone();
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
@@ -247,18 +257,31 @@ async fn moving(
     Ok(report)
 }
 
+/// Each service the new closure holds: `plan`'s own, those it holds back among them, and
+/// every other one in `addressed`, which its profiles start.
+fn holding(plan: &Plan, addressed: &[String]) -> Vec<String> {
+    let mut holds = plan.services.clone();
+    holds.extend(
+        addressed
+            .iter()
+            .filter(|service| !plan.services.contains(service))
+            .cloned(),
+    );
+    holds
+}
+
 /// What a switch moves, given what is running and what the new closure holds, with the
 /// command stopping what it leaves behind where it leaves anything.
 fn stopping_off(
     ctx: &Ctx,
-    (manifest, stack): (&Manifest, &std::path::Path),
+    stack: &std::path::Path,
     running: &[Service],
     holds: &[String],
 ) -> Switched {
     let mut switched = moved(running, holds);
     if !switched.stopped.is_empty() {
         switched.stop_command = Some(build(
-            &leaving(manifest, &switched.stopped),
+            &leaving(running, &switched.stopped),
             &ctx.settings,
             stack,
             &Action::Stop(switched.stopped.clone()),
@@ -329,11 +352,10 @@ fn host_managed(running: &[Service], id: &str) -> bool {
 /// so stopping what falls outside the new closure means naming the profiles being
 /// *left* rather than the ones being arrived at. Naming the new closure's profiles
 /// here would produce a command that quietly stopped nothing.
-fn leaving(manifest: &Manifest, stopping: &[String]) -> Plan {
+fn leaving(running: &[Service], stopping: &[String]) -> Plan {
     Plan {
         forms: Vec::new(),
-        profiles: manifest
-            .services
+        profiles: running
             .iter()
             .filter(|service| stopping.contains(&service.id))
             .map(|service| service.profile.clone())

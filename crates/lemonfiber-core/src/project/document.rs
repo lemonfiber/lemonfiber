@@ -100,7 +100,8 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Each service of the document `text` in one of `profiles`.
+/// Each service of the document `text` in one of `profiles`, or in none, which every one of
+/// them starts.
 pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
     let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
     document
@@ -109,12 +110,8 @@ pub(crate) fn active(text: &str, profiles: &BTreeSet<String>) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter(|(_, entry)| {
-            entry
-                .get("profiles")
-                .map(keys)
-                .unwrap_or_default()
-                .iter()
-                .any(|profile| profiles.contains(profile))
+            let sits = entry.get("profiles").map(keys).unwrap_or_default();
+            sits.is_empty() || sits.iter().any(|profile| profiles.contains(profile))
         })
         .filter_map(|(service, _)| service.as_str().map(str::to_owned))
         .collect()
@@ -439,4 +436,74 @@ fn engine_names(document: &serde_norway::Value, project: &str) -> BTreeMap<Strin
             (name, engine)
         })
         .collect()
+}
+
+/// What the project and the files layered over it say of one service.
+#[derive(Debug, Default)]
+pub(super) struct Restarted {
+    /// The profiles it sits in: none where it runs with every one.
+    profiles: BTreeSet<String>,
+    /// Each service it depends on, and whether it is restarted with that one and waits for
+    /// it.
+    with: BTreeMap<String, bool>,
+}
+
+impl Restarted {
+    /// Whether one of `profiles` starts it.
+    pub(super) fn active(&self, profiles: &BTreeSet<String>) -> bool {
+        self.profiles.is_empty() || !self.profiles.is_disjoint(profiles)
+    }
+
+    /// Each service it is restarted with and waits for.
+    pub(super) fn waited(&self) -> impl Iterator<Item = &String> {
+        self.with
+            .iter()
+            .filter(|(_, waits)| **waits)
+            .map(|(service, _)| service)
+    }
+}
+
+/// What `documents` say of each service, a later one over an earlier.
+pub(super) fn layered(documents: &[String]) -> BTreeMap<String, Restarted> {
+    let mut services: BTreeMap<String, Restarted> = BTreeMap::new();
+    for text in documents {
+        let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+        for (service, entry) in document
+            .get("services")
+            .and_then(serde_norway::Value::as_mapping)
+            .into_iter()
+            .flatten()
+        {
+            let one = services
+                .entry(service.as_str().unwrap_or_default().to_owned())
+                .or_default();
+            one.profiles.extend(
+                entry
+                    .get("profiles")
+                    .and_then(serde_norway::Value::as_sequence)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(serde_norway::Value::as_str)
+                    .map(str::to_owned),
+            );
+            one.with.extend(
+                entry
+                    .get("depends_on")
+                    .and_then(serde_norway::Value::as_mapping)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|(on, how)| Some((on.as_str()?.to_owned(), waits(how)))),
+            );
+        }
+    }
+    services
+}
+
+/// Whether a service depending on another as `how` says is restarted with it and waits for
+/// more than that it was started.
+fn waits(how: &serde_norway::Value) -> bool {
+    let said = |key: &str| how.get(key).and_then(serde_norway::Value::as_bool);
+    said("restart") == Some(true)
+        && said("required") != Some(false)
+        && how.get("condition").and_then(serde_norway::Value::as_str) != Some("service_started")
 }

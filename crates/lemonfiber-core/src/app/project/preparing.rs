@@ -7,7 +7,7 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
 use super::{
-    current, hosting, materialised_with, mounting, moved, networks_ensured, retired, rooted,
+    current, materialised_with, mounting, moved, networks_ensured, retired, rooted,
     secrets_written, Networking, Pass,
 };
 use crate::error::{Diagnose, Problem};
@@ -20,7 +20,7 @@ pub(crate) struct Prepared {
     pub(crate) project: Project,
     /// An operator's edit to it, kept and reported, where there is one.
     pub(crate) edits: Vec<StackEdit>,
-    /// The profiles of the services the planned ones run inside.
+    /// The planned profiles with those of the services theirs run inside.
     pub(crate) hosting: BTreeSet<String>,
     /// The networks a start created and created again before writing it.
     pub(crate) networking: Networking,
@@ -58,7 +58,12 @@ pub(crate) async fn prepared(
     } else {
         Pass::Write
     };
-    let hosting = hosting(manifest, installed, &project, &plan.services);
+    let hosting = crate::project::closed(
+        manifest,
+        installed,
+        &project.topology,
+        plan.profiles.clone(),
+    );
     if let Err(refused) = rooted(ctx) {
         return if starting {
             Err(refused)
@@ -71,9 +76,7 @@ pub(crate) async fn prepared(
             })
         };
     }
-    let profiles: Option<BTreeSet<String>> =
-        starting.then(|| plan.profiles.iter().chain(&hosting).cloned().collect());
-    let edits = materialised_with(ctx, &project.text, pass, profiles.as_ref())
+    let edits = materialised_with(ctx, &project.text, pass, starting.then_some(&hosting))
         .map_err(|failure| Box::new(failure.problem()))?
         .into_iter()
         .collect();

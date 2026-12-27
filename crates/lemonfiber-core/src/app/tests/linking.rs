@@ -63,7 +63,12 @@ async fn a_start_over_a_linked_directory_starts_nothing() {
 
 #[tokio::test]
 async fn a_restart_over_a_linked_directory_restarts_nothing() {
-    let (ctx, runner) = linked("linking-restart", &LIBRARY, "navidrome");
+    let fences: Vec<String> = LIBRARY.into_iter().map(crate::fence::of).collect();
+    let up: Vec<&str> = LIBRARY
+        .into_iter()
+        .chain(fences.iter().map(String::as_str))
+        .collect();
+    let (ctx, runner) = linked("linking-restart", &up, "navidrome");
     let restart = Command::Restart(Restarting {
         forms: library(),
         services: Vec::new(),

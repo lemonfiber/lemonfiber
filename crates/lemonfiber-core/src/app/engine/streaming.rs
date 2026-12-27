@@ -218,10 +218,10 @@ pub async fn start_progress(
     let super::Readied {
         manifest,
         command,
-        report,
         sweep,
         copies,
         renewal,
+        addressed,
         ..
     } = readied(ctx, forms, &action, false).await?;
     // Refused where the data location is not there, after waiting for it. The
@@ -236,7 +236,7 @@ pub async fn start_progress(
     crate::certificate::declared::made_before_start(ctx, &manifest)?;
     // Let go of what this start addresses, as the waited-on path does: a service that
     // falls over on the way up fell over, whoever stopped it last.
-    super::before(ctx, &action, &super::addressed(&action, &report.plan))?;
+    super::before(ctx, &action, &addressed)?;
     let held = renewal.carried_out(ctx).await?.installing(&installed);
     let progress = ctx
         .seams
@@ -272,6 +272,7 @@ pub async fn started(
     let super::Readied {
         manifest,
         mut report,
+        addressed,
         ..
     } = readied(ctx, forms, &action, false).await?;
     report.status = status;
@@ -280,7 +281,6 @@ pub async fn started(
     // last start through the *other* path named, which is worse than nothing.
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
-    let addressed = super::addressed(&action, &report.plan);
     if status == Some(0) {
         settled_into(ctx, &manifest, &mut report, (&addressed, before)).await?;
     } else {
