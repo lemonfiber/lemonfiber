@@ -174,7 +174,8 @@ pub fn filled(
 /// What is wrong with the starting file at `path` of `service`, holding `bytes`.
 ///
 /// A file naming no placeholder may be anything. One that names one is text, and each
-/// placeholder names a secret the manifest declares as `service`'s own.
+/// placeholder names a secret the manifest declares as `service`'s own or, where an adapter
+/// names `service` as its rehearsal, as that of the service the adapter fronts.
 #[must_use]
 pub fn refused(manifest: &Manifest, service: &str, path: &str, bytes: &[u8]) -> Vec<Violation> {
     let location = format!("config/{service}/{path}");
@@ -229,19 +230,33 @@ fn unreadable(bytes: &[u8]) -> Vec<String> {
     }
 }
 
-/// Why `secret`, which the manifest declares, is not `service`'s own, where it is not.
+/// Why `secret`, which the manifest declares, is neither `service`'s own nor that of a
+/// service it stands in for, where it is neither.
 fn not_its_own(manifest: &Manifest, service: &str, secret: &str) -> Option<String> {
     manifest
         .secrets
         .iter()
         .find(|one| one.id == secret && one.of != service)
+        .filter(|declared| !stands_in(manifest, service, &declared.of))
         .map(|declared| {
             format!(
                 "is {}'s rather than {service}'s, and a starting file holds only its own \
-                 service's secrets",
+                 service's secrets, or, for an adapter's rehearsal, those of the service the \
+                 adapter fronts",
                 declared.of
             )
         })
+}
+
+/// Whether an adapter of `manifest` fronting `upstream` names `service` as its rehearsal.
+fn stands_in(manifest: &Manifest, service: &str, upstream: &str) -> bool {
+    manifest.services.iter().any(|adapter| {
+        adapter.fronts.as_deref() == Some(upstream)
+            && adapter
+                .rehearsal
+                .as_ref()
+                .is_some_and(|rehearsal| rehearsal.service == service)
+    })
 }
 
 /// Whether the plugin declares `secret` as one of its own services' credentials.

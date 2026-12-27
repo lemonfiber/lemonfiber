@@ -466,21 +466,7 @@ pub(super) async fn accepted(
     ) {
         refusals.extend(lemonfiber_plugin::claiming::awaited(&manifest));
     }
-    match crate::plugin::seeding::shipped(
-        manifest.services.iter().map(|service| service.id.as_str()),
-        &crate::plugin::root(path),
-    ) {
-        Ok(shipped) => refusals.extend(crate::plugin::seeding::refused(&manifest, &shipped)),
-        Err(message) => refusals.push(lemonfiber_plugin::Violation {
-            location: crate::project::entry::CONFIGURATION_TREE.to_owned(),
-            message,
-        }),
-    }
-    refusals.extend(crate::plugin::seeding::strays(
-        manifest.services.iter().map(|service| service.id.as_str()),
-        &crate::plugin::root(path),
-    ));
-    refusals.extend(crate::plugin::seeding::recorded::refused(
+    refusals.extend(crate::plugin::seeding::unshippable(
         &manifest,
         &crate::plugin::root(path),
     ));

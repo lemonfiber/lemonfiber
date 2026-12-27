@@ -48,7 +48,8 @@ async fn conformed_to(
     published: &[lemonfiber_contract::Capability],
 ) -> Result<Conformed, Unreadable> {
     let (root, manifest) = sourced(path)?;
-    let refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
+    refusals.extend(super::seeding::unshippable(&manifest, &root));
     let cases = lemonfiber_conformance::judged(&root, &manifest.speakers(), published).await;
     let conforms =
         refusals.is_empty() && cases.iter().all(|one| one.verdict == CaseVerdict::Passed);
