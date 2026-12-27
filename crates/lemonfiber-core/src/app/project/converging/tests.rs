@@ -727,3 +727,25 @@ async fn a_fence_that_will_not_be_created_again_refuses_the_start_naming_it() {
         "the fence is named"
     );
 }
+
+/// Only a running container labelled with another digest than the project gives its service
+/// is outdated: one that matches, one labelled with none and one that is stopped are not.
+#[tokio::test]
+async fn a_service_is_outdated_where_its_running_container_is_labelled_with_another_entry() {
+    let digests = digested("outdated-digests", FIRST).await;
+    let asked = |name: &'static str, entry: Option<String>, service: &'static str| async move {
+        let running: [Running<'_>; 1] = [("web", entry.as_deref(), &[])];
+        let ctx = machine(name, FIRST, &running, (&Networked::none(), &obeying()));
+        super::outdated(&ctx, service).await
+    };
+    let own = of(&digests, "web").map(str::to_owned);
+
+    assert!(own.is_some());
+    assert!(asked("outdated-other", Some("another".to_owned()), "web").await);
+    assert!(!asked("outdated-own", own, "web").await);
+    assert!(!asked("outdated-unlabelled", None, "web").await);
+    assert!(!asked("outdated-absent", Some("another".to_owned()), "db").await);
+    assert!(!asked("outdated-undeclared", Some("another".to_owned()), "gone").await);
+    let unwritten = crate::test_support::a_context().build();
+    assert!(!super::outdated(&unwritten, "web").await);
+}

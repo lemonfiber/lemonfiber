@@ -1,6 +1,6 @@
 //! The household's proxy, applied a route for every household service of every plugin.
 
-use super::super::fronting::{refront, seed_routes, served};
+use super::super::fronting::{refront, republished, seed_routes, served};
 use super::*;
 use crate::instant::Instant;
 use crate::ports::service::{Route, Routing, Tls};
@@ -443,4 +443,81 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
 
     assert_eq!(refront(&ctx).await, Some(State::Wired));
     assert!(routed(&http), "{:?}", applied(&http));
+}
+
+/// A proxy whose published ports the project changed is created again at once, and one
+/// created from what the project says is left as it runs.
+#[tokio::test]
+async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-republished");
+    let mut ctx = proxied_beside(&project, Fake::silent(), installed(true));
+    ctx.patience = std::time::Duration::ZERO;
+    let written =
+        crate::app::engine::invocation(&ctx, &[], &crate::stack::compose::Action::Stop(Vec::new()))
+            .await;
+    assert!(written.is_ok(), "{:?}", written.err());
+    let running = |ctx: &Ctx, entry: Option<&str>| {
+        let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+            lemonfiber_fixtures::support::spoke(""),
+        )));
+        let mut ctx = ctx.clone();
+        ctx.seams.runner = runner.clone();
+        ctx.seams.engine = Arc::new(
+            lemonfiber_fixtures::support::Reporting::holding(
+                &["proxy"],
+                crate::ports::docker::Lifecycle::Running,
+                crate::ports::docker::Health::Healthy,
+            )
+            .labelled("proxy", entry, &[]),
+        );
+        (ctx, runner)
+    };
+    let brought = |runner: &lemonfiber_fixtures::support::Recording| {
+        runner.seen().iter().any(|argv| {
+            argv.iter().any(|word| word == "up") && argv.last().is_some_and(|last| last == "proxy")
+        })
+    };
+
+    let (other, ran) = running(&ctx, Some("another"));
+    republished(&other).await;
+    let (unlabelled, idle) = running(&ctx, None);
+    republished(&unlabelled).await;
+
+    assert!(brought(&ran), "{:?}", ran.seen());
+    assert!(!brought(&idle), "{:?}", idle.seen());
+}
+
+/// A proxy the engine would not create again is said, with what tries it again.
+#[tokio::test]
+async fn a_proxy_that_could_not_be_created_again_is_said() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-unrepublished");
+    let ctx = proxied_beside(&project, Fake::silent(), installed(true));
+    let written =
+        crate::app::engine::invocation(&ctx, &[], &crate::stack::compose::Action::Stop(Vec::new()))
+            .await;
+    assert!(written.is_ok(), "{:?}", written.err());
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let mut ctx = ctx.with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+    ctx.seams.runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
+        lemonfiber_fixtures::support::refused("the engine is busy"),
+    )));
+    ctx.seams.engine = Arc::new(
+        lemonfiber_fixtures::support::Reporting::holding(
+            &["proxy"],
+            crate::ports::docker::Lifecycle::Running,
+            crate::ports::docker::Health::Healthy,
+        )
+        .labelled("proxy", Some("another"), &[]),
+    );
+
+    republished(&ctx).await;
+
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("the ports proxy publishes could not be brought up to date")),
+        "{:?}",
+        heard.said()
+    );
 }

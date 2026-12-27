@@ -86,6 +86,30 @@ pub(crate) async fn refront(ctx: &Ctx) -> Option<State> {
         .map(|wiring| wiring.state)
 }
 
+/// Create the proxy's container again where the ports the project publishes on it for the
+/// services only it reaches are others than it runs with, as installing, updating or
+/// removing a plugin leaves them, and wait until it answers; say why where it did not.
+pub(crate) async fn republished(ctx: &Ctx) {
+    let proxy = super::managed(ctx)
+        .and_then(|(_, _, fillers)| fillers.proxy().map(|proxy| proxy.id.clone()));
+    let Some(proxy) = proxy else {
+        return;
+    };
+    if !crate::app::project::outdated(ctx, &proxy).await {
+        return;
+    }
+    let brought = crate::settings::restarting::brought_up(ctx, &[proxy.clone()], &[]);
+    if let Err(why) = Box::pin(brought).await {
+        ctx.narrator
+            .say(&format!(
+                "the ports {proxy} publishes could not be brought up to date: {}. \
+                 `lemonfiber up` tries it again",
+                why.said()
+            ))
+            .await;
+    }
+}
+
 /// Every route the proxy serves now: none where nothing speaks `proxy.front` or it does
 /// not answer.
 pub(crate) async fn served(ctx: &Ctx) -> Vec<Route> {
