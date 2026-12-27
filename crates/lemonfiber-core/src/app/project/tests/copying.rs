@@ -3,13 +3,32 @@
 
 use std::sync::Arc;
 
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::volumed::Volumed;
 
 use super::{journal, machine};
+use crate::config::{Reaching, REACH_REGISTRY_KEY};
+use crate::error::codes::life::PULL_THROTTLED;
+use crate::error::codes::stack::VOLUME_NOT_COPIED;
 use crate::journal::Kind;
 
 /// The engine's name for the volume the media server's cache was kept in.
 const VOLUME: &str = "lemonfiber_jellyfin_cache";
+
+/// What the engine says of a registry's rate limit.
+const LIMITED: &str = "error from registry: retry-after: 871.419µs, allowed: 44000/minute";
+
+/// A machine whose engine fails to fetch the image the cache is reached through over each of
+/// `reasons` in turn, and what it is told.
+fn unfetching(name: &str, reasons: &[&str]) -> (crate::app::Ctx, std::path::PathBuf, Arc<Heard>) {
+    let (mut ctx, project) = machine(name);
+    let _ = std::fs::remove_dir_all(project.join("config").join("jellyfin").join("cache"));
+    ctx.seams.engine_volumes =
+        Volumed::unfetching(reasons, &[(VOLUME, &[("kept", "state")])]) as Arc<_>;
+    let heard = Arc::new(Heard::default());
+    ctx.narrator = heard.clone();
+    (ctx, project, heard)
+}
 
 /// Copy what the machine's engine keeps, as a start does.
 async fn copying(ctx: &crate::app::Ctx) -> Result<(), Box<crate::error::Problem>> {
@@ -86,6 +105,69 @@ async fn a_volume_that_cannot_be_copied_stops_the_start_naming_it() {
         ),
         "named and refused"
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_volume_whose_image_is_fetched_on_a_later_try_is_copied_and_journalled_once() {
+    let (ctx, project, heard) = unfetching("refetched-copy", &[LIMITED, LIMITED]);
+
+    let copied = copying(&ctx).await;
+
+    assert!(copied.is_ok(), "{copied:?}");
+    assert!(cache(&project).join("kept").exists());
+    assert_eq!(heard.said().len(), 2, "{:?}", heard.said());
+    let journalled = journal(&ctx);
+    let copies = journalled
+        .iter()
+        .filter(|change| matches!(change.kind, Kind::Copied { .. }));
+    assert_eq!(copies.count(), 1, "{journalled:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_volume_whose_image_no_try_fetches_stops_the_start_in_the_engines_words() {
+    let full = "failed to copy: write /var/lib/docker/tmp/GetImageBlob1: no space left on device";
+    for (name, reason, tries, cause) in [
+        ("limited-copy", LIMITED, 4, Some(PULL_THROTTLED)),
+        ("full-copy", full, 1, None),
+    ] {
+        let (ctx, project, heard) = unfetching(name, &vec![reason; tries]);
+
+        let refused = copying(&ctx).await.err();
+
+        let said = refused.as_ref().and_then(|problem| problem.detail.clone());
+        assert!(
+            said.is_some_and(|said| said.contains(reason)),
+            "{refused:?}"
+        );
+        assert_eq!(
+            refused.map(|problem| (problem.code, problem.cause.map(|cause| cause.code))),
+            Some((VOLUME_NOT_COPIED, cause))
+        );
+        assert_eq!(heard.said().len() + 1, tries, "{name}");
+        assert!(!cache(&project).join("kept").exists(), "{name}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_volume_whose_image_may_not_be_fetched_stops_the_start_naming_the_setting() {
+    let (mut ctx, project, heard) = unfetching("offline-copy", &[LIMITED]);
+    ctx.settings.reaching = Reaching::without(REACH_REGISTRY_KEY);
+
+    let refused = copying(&ctx).await.err();
+
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.code == VOLUME_NOT_COPIED
+                && problem.cause.is_none()
+                && problem
+                    .remedies
+                    .iter()
+                    .any(|remedy| remedy.action.contains(REACH_REGISTRY_KEY))),
+        "{refused:?}"
+    );
+    assert!(heard.said().is_empty(), "{:?}", heard.said());
+    assert!(!cache(&project).join("kept").exists());
 }
 
 #[tokio::test]
