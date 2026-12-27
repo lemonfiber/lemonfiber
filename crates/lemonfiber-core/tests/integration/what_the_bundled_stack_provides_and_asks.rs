@@ -279,10 +279,14 @@ fn asked_in_the_bundle() -> BTreeSet<String> {
 }
 
 #[test]
-fn nothing_in_the_bundle_asks_what_only_the_core_asks() {
+fn nothing_in_the_bundle_asks_what_the_core_asks_of_one_filler() {
+    use lemonfiber_core::filling::{ASKED_BY_THE_CORE, ASKED_OF_EACH_BY_THE_CORE};
     let asked = asked_in_the_bundle();
-    for capability in lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE {
-        assert!(!asked.contains(capability), "{capability}");
+    for capability in ASKED_BY_THE_CORE {
+        assert!(
+            !asked.contains(capability) || ASKED_OF_EACH_BY_THE_CORE.contains(&capability),
+            "{capability}"
+        );
     }
 }
 
@@ -301,7 +305,7 @@ fn every_capability_the_vocabulary_names_has_a_contract_and_is_asked() {
         .filter(|name| {
             !contracts.contains(name)
                 || !(asked.contains(*name)
-                    || lemonfiber_core::filling::ASKED_BY_THE_CORE_ALONE.contains(name))
+                    || lemonfiber_core::filling::ASKED_BY_THE_CORE.contains(name))
         })
         .collect();
 

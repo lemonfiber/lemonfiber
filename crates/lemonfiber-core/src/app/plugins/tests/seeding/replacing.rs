@@ -87,6 +87,26 @@ async fn a_replaced_upstream_key_is_written_where_the_old_one_stands_and_handed_
     )));
 }
 
+#[tokio::test]
+async fn a_plugin_whose_key_was_replaced_is_removed_writing_none_of_its_files_again() {
+    let (ctx, _) = installed("seeded-replaced-removed").await;
+    let rotated = rotating(&ctx).await;
+    assert!(
+        rotated
+            .as_ref()
+            .is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. })),
+        "{rotated:?}"
+    );
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(removal(removed).map(|one| one.removed), Some(true));
+    assert!(!stack_of(&ctx)
+        .join("config/komga-adapter/upstream.json")
+        .exists());
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() {

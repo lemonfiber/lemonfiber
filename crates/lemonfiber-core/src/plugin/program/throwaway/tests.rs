@@ -582,7 +582,9 @@ fn a_secret_declared_neither_minted_nor_stood_in_is_written_empty_and_a_stand_in
     put(
         &source,
         "config/recyclarr/a.yml",
-        b"account: {{secret:account}}\nregion: {{secret:region}}\ntoken: {{secret:token}}\n",
+        b"account: {{secret:account}}\nhashed: {{secret:account|pbkdf2}}\n\
+          salted: {{secret:account|bcrypt}}\nregion: {{secret:region}}\n\
+          token: {{secret:token}}\n",
     );
     let copy = Throwaway::of(
         of(&source),
@@ -595,7 +597,9 @@ fn a_secret_declared_neither_minted_nor_stood_in_is_written_empty_and_a_stand_in
     let token = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7_u8; 32]);
     assert_eq!(
         read,
-        Some(format!("account: \nregion: 192.0.2.1\ntoken: {token}\n"))
+        Some(format!(
+            "account: \nhashed: \nsalted: \nregion: 192.0.2.1\ntoken: {token}\n"
+        ))
     );
     let made: Vec<String> = copy
         .as_ref()

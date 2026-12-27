@@ -23,7 +23,7 @@ fn machine(name: &str, networks: &Arc<Networked>) -> (Scratch, Ctx) {
         name,
         networks,
         lemonfiber_fixtures::support::Reporting::holding(
-            &["prowlarr", "flaresolverr", "nzbhydra2"],
+            &["prowlarr", "flaresolverr", "nzbhydra2", "trackarr", "caddy"],
             crate::ports::docker::Lifecycle::Running,
             crate::ports::docker::Health::Healthy,
         ),

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use thiserror::Error;
 
 use crate::error::codes::stack::{
-    STACK_INVALID, STACK_MALFORMED, STACK_NEEDS_NEWER, STACK_NOT_SET_UP, STACK_NOT_WRITTEN,
-    STACK_UNASSEMBLED, STACK_UNREADABLE, STACK_UNRECOGNISED, STACK_UNUSABLE,
+    PROJECT_UNREADABLE, STACK_INVALID, STACK_MALFORMED, STACK_NEEDS_NEWER, STACK_NOT_SET_UP,
+    STACK_NOT_WRITTEN, STACK_UNASSEMBLED, STACK_UNREADABLE, STACK_UNRECOGNISED, STACK_UNUSABLE,
 };
 use crate::error::{Code, Diagnose, Problem, Remedy, State};
 
@@ -15,12 +15,13 @@ use crate::error::{Code, Diagnose, Problem, Remedy, State};
 /// Listed so that what publishes a refusal before one is raised can name them: a read
 /// built on the manifest answers one of these where it could not read it, and a client
 /// told that has been told something different from an empty answer.
-pub const FAILURES: [Code; 9] = [
+pub const FAILURES: [Code; 10] = [
     STACK_UNREADABLE,
     STACK_UNUSABLE,
     STACK_NEEDS_NEWER,
     STACK_MALFORMED,
     STACK_UNRECOGNISED,
+    PROJECT_UNREADABLE,
     STACK_INVALID,
     STACK_UNASSEMBLED,
     STACK_NOT_SET_UP,
@@ -178,7 +179,7 @@ impl Diagnose for Failure {
             .in_state(State::Guided)
             .with_detail(violations.join("\n")),
             Self::Uncomposed { reason } => Problem::new(
-                STACK_INVALID,
+                PROJECT_UNREADABLE,
                 "The project lemonfiber would write for Docker cannot be read",
                 "A name in it stands twice, or it does not read at all, so Docker would refuse the whole of it. Nothing was written: the project already there is as it was, and what runs keeps running.",
                 Remedy::new("See which installed plugin brings the name below, and remove it")

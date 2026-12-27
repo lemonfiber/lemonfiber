@@ -278,4 +278,19 @@ codes! {
             here keeps running, and lemonfiber up changes nothing.",
         household: fault,
     }
+    /// Raised where the project lemonfiber would write for Docker is none Compose reads.
+    PROJECT_UNREADABLE = "STACK-23" {
+        severity: Error,
+        status: 500,
+        leaves: Validation,
+        since: "0.20.0",
+        meaning: "lemonfiber writes one project file for Docker, from the stack and every plugin \
+            installed here. In the one it would write now a service stands twice, or it does not \
+            read, so Docker would refuse the whole of it. Nothing was written, and what runs \
+            keeps running. The message names what stands twice.",
+        remedy: "Run lemonfiber plugin installed to see which plugin brings the service named, \
+            and remove that plugin with lemonfiber plugin remove. Where it is a part of \
+            lemonfiber itself, go back to the version that ran before.",
+        household: fault,
+    }
 }

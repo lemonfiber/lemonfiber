@@ -10,14 +10,26 @@ use crate::{Held, Stage};
 /// adapter speaks to it in, which only the plugin's adapter reads, the contracts it speaks
 /// itself and the port it speaks them on, which only the plugin's install reaches, the
 /// upstream image it is built on, which only the plugin's install holds its provenance to,
-/// and the sibling it runs beside and those keeping its accounts, which only the plugin runs.
-pub const PLUGIN_ONLY: [&str; 6] = [
+/// the sibling it runs beside, the siblings it joins, those keeping its accounts and the one
+/// it stands in front of, which only the plugin runs, and what only a recording of it reads:
+/// what stands in for the hosts it asks, the certificates it trusts them by, what it is
+/// given, sends and answers there.
+pub const PLUGIN_ONLY: [&str; 15] = [
     "native",
     "speaks",
     "contract",
     "built_on",
     "with",
+    "joins",
     "accounts_in",
+    "fronts",
+    "outside",
+    "stand_ins",
+    "trusts",
+    "stand_in_env",
+    "discovery",
+    "recorded_files",
+    "recorded_replacements",
 ];
 
 /// The field of a service that runs only at the times it names, which provides nothing,
