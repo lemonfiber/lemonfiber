@@ -148,6 +148,28 @@ fn neither_a_default_nor_a_stand_in_left_out_is_named_as_a_stand_in() {
 }
 
 #[test]
+fn the_zone_and_the_locale_are_what_the_core_publishes_and_never_named_as_stand_ins() {
+    let house = reading(
+        r#"
+LANGUAGE = { setting = "locale", default = "fr-FR" }
+LOCAL    = { setting = "guard:local", default = "on", needs = { "locale" = ["en-US"] } }
+SITE     = { setting = "domain", default = "home.local" }
+ZONE     = { setting = "timezone", default = "UTC" }
+"#,
+    );
+    assert_eq!(
+        StandIns::default().settings(&house, &Chance::exactly(None)),
+        Ok(vec![
+            format!("LANGUAGE={}", crate::locale::DEFAULT),
+            "LOCAL=on".to_owned(),
+            "SITE=home.local".to_owned(),
+            format!("ZONE={}", crate::config::DEFAULT_ZONE),
+        ])
+    );
+    assert!(named(&house, &[]).is_empty());
+}
+
+#[test]
 fn a_secret_is_given_and_named_only_where_the_run_meets_what_it_needs() {
     let keyed = reading(
         r#"

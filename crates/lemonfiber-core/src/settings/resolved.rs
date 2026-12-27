@@ -112,18 +112,18 @@ impl Resolved {
     }
 
     fn published(&self, name: &str, held: &str) -> String {
+        let unset = super::published_unset(name).unwrap_or_default();
         if name == lemonfiber_manifest::container::LOCALE {
             return self
                 .setting(held)
                 .and_then(|tag| crate::locale::Locale::read(&tag).ok())
-                .unwrap_or_default()
-                .to_string();
+                .map_or_else(|| unset.to_owned(), |locale| locale.to_string());
         }
         self.recorded
             .line(held)
             .map(str::trim)
             .filter(|zone| !zone.is_empty())
-            .unwrap_or(crate::config::DEFAULT_ZONE)
+            .unwrap_or(unset)
             .to_owned()
     }
 

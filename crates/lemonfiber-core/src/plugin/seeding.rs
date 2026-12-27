@@ -406,7 +406,8 @@ fn bcrypt_hashed(value: &str, random: &dyn Random, named: &str) -> Result<String
         })
 }
 
-/// `bytes` with each secret they name written as `value` holds it, in the form named.
+/// `bytes` with each secret they name written as `value` holds it, in the form named, and
+/// one it holds no value for, answered as empty, written as nothing in every form.
 ///
 /// # Errors
 ///
@@ -425,6 +426,7 @@ pub(crate) fn written(
         let held = value(placeholder.secret)
             .ok_or_else(|| format!("{}, whose secret nothing holds", placeholder.named()))?;
         match placeholder.form {
+            _ if held.is_empty() => Ok(held),
             Form::Plain => Ok(held),
             Form::Pbkdf2 => hashed(&held, random).ok_or_else(|| UNMINTED.to_owned()),
             Form::Bcrypt => bcrypt_hashed(&held, random, &placeholder.named()),
