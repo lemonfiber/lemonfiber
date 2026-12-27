@@ -36,6 +36,11 @@ every entry in maintenance and none anywhere else. It is stated in those words
 rather than rendered as an empty page, because a release page with no lines on it
 reads as a generator that failed.
 
+**What somebody has to do comes above what changed.** An entry is a commit's title and
+has no room for advice, so a commit says in a `Notice:` trailer what somebody has to do or
+avoid, a paragraph each, and the page shows every one before the entries. A release whose
+commits carry none reads as if there were no such trailer.
+
 **A withdrawn requirement keeps its entry.** Identifiers are permanent and a
 withdrawal leaves a hole in the numbering rather than reusing it, so an identifier
 below its feature's ceiling that nothing defines is a requirement that was taken
@@ -92,6 +97,12 @@ MAINTENANCE = "Maintenance"
 
 # The order the groups are read in, which is the order they matter in.
 ORDER = ("New", "Fixed", "Faster", MAINTENANCE)
+
+# The trailer a commit says in what somebody has to do or avoid because of the release.
+NOTICE = "notice"
+
+# What stands above the notices, on the release page and nowhere a release has none.
+NOTICES = "Before you take this release"
 
 # What a release with nothing user-facing says, so it is stated rather than empty.
 INTERNAL = "Internal only — nothing an operator would notice."
@@ -212,6 +223,21 @@ def cited(commit: dict) -> list[str]:
     return named
 
 
+def notices(commits: list[dict]) -> list[str]:
+    """What somebody has to do or avoid, each paragraph as its commit wrote it.
+
+    In the order the commits were made, each on one line whatever width its commit
+    was wrapped at, and an empty one left out.
+    """
+    said = [
+        " ".join((footer.get("value") or "").split())
+        for commit in commits
+        for footer in commit.get("footers") or []
+        if (footer.get("token") or "").lower() == NOTICE
+    ]
+    return [one for one in said if one]
+
+
 def summary(commit: dict) -> tuple[str, str | None]:
     """What changed, in the words it was written in, and where it was reviewed.
 
@@ -320,6 +346,7 @@ def release(
     version = tag[1:]
     delivered = held.get(version) or held.get(carried.get(version) or "") or {}
     groups = grouped(section.get("commits") or [])
+    told = notices(section.get("commits") or [])
     for group in groups:
         for entry in group["entries"]:
             for identifier in entry["requirements"]:
@@ -332,7 +359,8 @@ def release(
         "patches": patched(version),
         "carried": carried.get(version),
         "withdrawn": withdrawal(version, held, carried),
-        "user_facing": any(group["title"] != MAINTENANCE for group in groups),
+        "user_facing": bool(told) or any(group["title"] != MAINTENANCE for group in groups),
+        **({"notices": told} if told else {}),
         "groups": groups,
     }
     return record
@@ -457,6 +485,10 @@ def lines(release_record: dict, record: dict) -> list[str]:
         written += [f"A patch for {patches}.", ""]
     if carried := release_record["carried"]:
         written += [f"This is the tag that carried {carried}.", ""]
+    if told := release_record.get("notices"):
+        written += [f"### {NOTICES}", ""]
+        for one in told:
+            written += [one, ""]
     if not release_record["user_facing"]:
         written += [INTERNAL, ""]
     for group in release_record["groups"]:
@@ -656,6 +688,33 @@ def self_test() -> int:
     first = releases[2]
     if first["user_facing"] or INTERNAL not in markdown(record, "0.1.0"):
         failures.append("a release with nothing user-facing was not stated as such")
+
+    # What somebody has to do is held in the order it was committed, one line each, and
+    # stands above every entry; a release without one holds and shows nothing of it.
+    telling = commit("a stack starts again (#11)", "<!-- 1 -->Fixes", "A6-R1")
+    telling["footers"] += [
+        {"token": "Notice", "value": "Go back to 0.1.0\n first."},
+        {"token": "notice", "value": "Do not run it by hand."},
+        {"token": "Notice", "value": " "},
+    ]
+    quiet = commit("tidy up (#12)", "<!-- 8 -->Chores", None)
+    quiet["footers"] = [{"token": "Notice", "value": "Read this."}]
+    for told, wanted in (
+        ([telling], ["Go back to 0.1.0 first.", "Do not run it by hand."]),
+        ([quiet, telling], ["Read this.", "Go back to 0.1.0 first.", "Do not run it by hand."]),
+        ([quiet], ["Read this."]),
+    ):
+        noticed = release({"version": "v0.3.0", "commits": told}, held, carried, catalogue, {}) or {}
+        if noticed.get("notices") != wanted or not noticed.get("user_facing"):
+            failures.append(f"the notices of a release are not its commits': {noticed}")
+        shown = "\n".join(lines({**noticed, "groups": []}, record))
+        if f"### {NOTICES}\n\n" + "\n\n".join(wanted) not in shown or INTERNAL in shown:
+            failures.append(f"the notices are not on the page: {shown}")
+        above = "\n".join(lines(noticed, record))
+        if above.index(wanted[-1]) > above.index("\n- "):
+            failures.append(f"the notices are not above the entries: {above}")
+    if any("notices" in one for one in releases) or NOTICES in markdown(record, "0.2.0"):
+        failures.append("a release without a notice says something about notices")
 
     # A patch appears against the version it patched, and the withdrawal of the
     # minor it finished marks the release people installed, with its reason.
