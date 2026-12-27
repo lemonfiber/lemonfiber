@@ -6,6 +6,12 @@
 //! the value there changes. Every file is worked out before anything is held or written, so
 //! a file whose line is gone refuses the replacement with the old value still in force.
 //!
+//! **A service is stopped while its file is written.** It reads the file only as it starts,
+//! and one that writes its settings as it stops would put the old value back over the new.
+//! So each running service whose file is rewritten stops first, its file is read again, and
+//! it starts on what was written. An adapter reads its `upstream.json` on each use, and is
+//! left running.
+//!
 //! **Every copy is reached in the same run.** A secrets file anywhere on the machine that
 //! reads the secret, the plugin's own or another service's it crosses to, is written again
 //! and its service restarted. Where the upstream is a curator, the indexer's application,
@@ -70,16 +76,16 @@ pub(super) async fn rotate(
     amid: &Amid<'_>,
 ) -> Rotation {
     if ctx.dry_run {
-        return would_rotate(held, &replacing(ctx, installed, &secret.id));
+        return would_rotate(held, &replacing(ctx, installed, &secret.id).await);
     }
     replaced(ctx, &held.name, installed, secret, amid).await
 }
 
-/// What a rehearsal says about replacing `installed`'s minted `secret`: each starting file
-/// that names it, by where it is and each placeholder there, read off the files kept as
-/// the plugin shipped them.
-fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
-    let mut written: Vec<String> = crate::app::project::directory(ctx)
+/// What a rehearsal says about replacing `installed`'s minted `secret`: each service it
+/// would stop for the while, and each starting file that names the secret, by where it is
+/// and each placeholder there, read off the files kept as the plugin shipped them.
+async fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
+    let naming: Vec<(String, String)> = crate::app::project::directory(ctx)
         .zip(crate::app::plugins::kept::root(ctx, &installed.plugin))
         .and_then(|(stack, kept)| {
             crate::plugin::seeding::shipped_by(installed, &kept)
@@ -95,23 +101,28 @@ fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
                         .filter(|one| one.secret == secret)
                         .map(crate::plugin::Placeholding::named)
                         .collect();
+                    let at = crate::plugin::configuration(&stack, &file.service).join(&file.path);
                     (!placeholders.is_empty()).then(|| {
-                        format!(
-                            "{} at {}",
-                            crate::plugin::configuration(&stack, &file.service)
-                                .join(&file.path)
-                                .display(),
-                            placeholders.join(" and ")
+                        (
+                            file.service.clone(),
+                            format!("{} at {}", at.display(), placeholders.join(" and ")),
                         )
                     })
                 })
                 .collect()
         })
         .unwrap_or_default();
+    let (owners, mut written): (Vec<String>, Vec<String>) = naming.into_iter().unzip();
     written.push(BESIDE.to_owned());
+    let stopping = crate::app::project::running_with_insiders(ctx, &owners).await;
+    let stopped = if stopping.is_empty() {
+        String::new()
+    } else {
+        format!("stop {} for the while, ", stopping.join(", "))
+    };
     format!(
-        "a real run would mint a new value, write it where the old one stands in {}, and \
-         restart what reads it. Nothing was replaced.",
+        "a real run would mint a new value, {stopped}write it where the old one stands in {}, \
+         and restart what reads it. Nothing was replaced.",
         written.join(", ")
     )
 }
@@ -158,13 +169,11 @@ async fn replaced(
     else {
         return refused(crate::plugin::seeding::UNMINTED.to_owned());
     };
-    let files = match rewritten(ctx, installed, &stack, &kept, secret, &value) {
-        Ok(files) => files,
+    let kept_at = (stack.as_path(), kept.as_path());
+    let (files, stopped) = match readied(ctx, installed, kept_at, (secret, &value)).await {
+        Ok(readied) => readied,
         Err(detail) => return refused(detail),
     };
-    if let Err(detail) = held_anew(ctx, installed, (secret, &value), &files) {
-        return refused(detail);
-    }
     let mut consumers: Vec<Propagation> = files
         .iter()
         .map(|(service, path, bytes)| {
@@ -190,24 +199,13 @@ async fn replaced(
         .filter(|one| matches!(one.reach, Reach::Failed { .. }))
         .map(|one| one.consumer.clone())
         .collect();
-    let mut services: Vec<String> = installed
-        .services
-        .iter()
-        .filter(|placed| {
-            hands_it(placed, secret) || files.iter().any(|(service, ..)| *service == placed.service)
-        })
-        .map(|placed| placed.service.clone())
-        .collect();
-    for reader in readers {
-        if !services.contains(&reader) {
-            services.push(reader);
-        }
-    }
-    let running = crate::settings::running(ctx, &services).await;
-    if let Some(why) = crate::settings::restarted(ctx, &running).await {
+    let mut services = crate::settings::running(ctx, &readers).await;
+    services.retain(|service| !stopped.contains(service));
+    services.extend(stopped.iter().cloned());
+    for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
         consumers.push(Propagation::pending(
-            "the services reading it",
-            &format!("they did not restart: {why}; lemonfiber restart finishes it"),
+            &service,
+            &crate::settings::unrisen(&service, &why),
         ));
     }
     consumers.extend(secured(ctx, installed, amid).await);
@@ -222,6 +220,61 @@ async fn replaced(
         crate::PRODUCT
     );
     Rotation::unreached(name, &detail, consumers)
+}
+
+/// What a starting file holds once it is replaced: the service it is of, where it is and
+/// its bytes.
+type Rewritten = (String, PathBuf, Vec<u8>);
+
+/// `value` held as `installed`'s `secret`, with each starting file that names it worked out
+/// for `value` and not yet written, and every running service that reads one stopped, those
+/// inside its network with it: the files, and what was stopped and is to be started again.
+///
+/// The files are read once before anything stops, so one whose line is gone interrupts
+/// nothing, and again once their services have, which may write them as they stop.
+///
+/// # Errors
+///
+/// Why not, with the old value in force and everything stopped started again.
+async fn readied(
+    ctx: &Ctx,
+    installed: &Installed,
+    (stack, kept): (&Path, &Path),
+    (secret, value): (&str, &str),
+) -> Result<(Vec<Rewritten>, Vec<String>), String> {
+    let found = rewritten(ctx, installed, stack, kept, secret, value)?;
+    let owners: Vec<String> = found.iter().map(|(service, ..)| service.clone()).collect();
+    let stopped = crate::app::project::running_with_insiders(ctx, &owners).await;
+    if stopped.is_empty() {
+        held_anew(ctx, installed, (secret, value), &found)?;
+        return Ok((found, stopped));
+    }
+    ctx.narrator
+        .say(&format!(
+            "replacing {} {secret} stops {} while it is written",
+            installed.plugin,
+            stopped.join(", ")
+        ))
+        .await;
+    let held = crate::settings::paused(ctx, &stopped)
+        .await
+        .and_then(|()| rewritten(ctx, installed, stack, kept, secret, value))
+        .and_then(|files| {
+            held_anew(ctx, installed, (secret, value), &files)?;
+            Ok(files)
+        });
+    match held {
+        Ok(files) => Ok((files, stopped)),
+        Err(why) => {
+            let down = crate::settings::resumed(ctx, &stopped, &stopped).await;
+            Err(std::iter::once(why)
+                .chain(down.iter().map(|(service, why)| {
+                    format!("{service}: {}", crate::settings::unrisen(service, why))
+                }))
+                .collect::<Vec<_>>()
+                .join("; "))
+        }
+    }
 }
 
 /// Every secrets file on this machine reading `setting` out of the secret store, written
@@ -302,7 +355,7 @@ fn rewritten(
     kept: &Path,
     secret: &str,
     value: &str,
-) -> Result<Vec<(String, PathBuf, Vec<u8>)>, String> {
+) -> Result<Vec<Rewritten>, String> {
     let mut files = Vec::new();
     for placed in &installed.services {
         let templates = crate::plugin::program::shipped(Some(Starting {
@@ -341,7 +394,7 @@ fn held_anew(
     ctx: &Ctx,
     installed: &Installed,
     (secret, value): (&str, &str),
-    files: &[(String, PathBuf, Vec<u8>)],
+    files: &[Rewritten],
 ) -> Result<(), String> {
     let at = crate::settings::secrets_at(ctx)
         .zip(crate::app::targets::layout(ctx))

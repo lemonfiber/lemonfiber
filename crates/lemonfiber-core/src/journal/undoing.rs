@@ -93,8 +93,8 @@ impl Action {
         }
     }
 
-    /// Write the value the store holds of `plugin`'s `secret` back into `path`, where it
-    /// still holds what was written, its checksum `written`.
+    /// Write the value the store holds of `plugin`'s `secret` back into `path`, where its
+    /// line still holds the value written; `written` is the checksum of the file then.
     fn reseed(path: &str, plugin: &str, secret: &str, written: u32) -> Self {
         Self::Reseed {
             path: path.to_owned(),

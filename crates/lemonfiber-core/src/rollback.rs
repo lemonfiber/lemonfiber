@@ -72,7 +72,7 @@ impl Standing {
     }
 
     /// A change that cannot be put back, and why.
-    fn refused(because: &str, instead: Option<&str>) -> Self {
+    pub(crate) fn refused(because: &str, instead: Option<&str>) -> Self {
         Self {
             reversal: Reversal::None,
             refusal: Some(Refusal {
@@ -295,13 +295,13 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
             previous,
             written,
         } => overwritten(path, previous, *written, reads),
-        Kind::Seeded { path, written, .. } => reseeded(path, *written, reads),
         // A setting, a path, one field of a service's record, or a key to revoke — each
         // reversed by something this product actually does; and a preset handed with no
         // diff, which wrote nothing to put back.
         Kind::Set { .. }
         | Kind::Made { .. }
         | Kind::Moved { .. }
+        | Kind::Seeded { .. }
         | Kind::Renamed { .. }
         | Kind::Copied { .. }
         | Kind::Configured { .. }
@@ -416,23 +416,6 @@ fn overwritten(
                      it held would discard that"
                 ),
                 Some("write it back by hand if that change is not wanted"),
-            )
-        }
-        _ => Standing::whole(),
-    }
-}
-
-/// Whether the starting file at `path` still holds what writing a new value of its secret
-/// into it left, `written` being the checksum of that.
-fn reseeded(path: &str, written: u32, reads: &dyn Fn(&str) -> Option<String>) -> Standing {
-    match reads(path) {
-        Some(text) if crate::materialised::checksum(text.as_bytes()) != written => {
-            Standing::refused(
-                &format!(
-                    "{path} has been written since lemonfiber wrote the new value into it, and \
-                     writing the old one back would discard that"
-                ),
-                Some("write the value back by hand if that change is not wanted"),
             )
         }
         _ => Standing::whole(),

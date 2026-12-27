@@ -194,6 +194,42 @@ fn unhanded(container: &Container, one: &Wanted, displaced: &[String]) -> bool {
                 .any(|(network, ..)| !container.networks.contains(network)))
 }
 
+/// Each of `services` running now, and every service running inside the network of one of
+/// them: what stops where they stop, and starts where they start again.
+pub(crate) async fn running_with_insiders(ctx: &Ctx, services: &[String]) -> Vec<String> {
+    let up: Vec<Container> = ctx
+        .seams
+        .engine
+        .list(&ctx.settings.project)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(running)
+        .collect();
+    let named = up
+        .iter()
+        .map(|container| container.service.clone())
+        .filter(|service| services.contains(service))
+        .collect();
+    with_insiders(&read(ctx), &up, named).into_iter().collect()
+}
+
+/// What the project as written beneath the project directory wants of each service it
+/// declares; nothing where no project is written.
+fn read(ctx: &Ctx) -> BTreeMap<String, Wanted> {
+    super::directory(ctx)
+        .and_then(|directory| {
+            let text = std::fs::read_to_string(directory.join(crate::project::FILE)).ok()?;
+            Some(wanted(
+                &text,
+                &overlays(ctx),
+                &directory,
+                &ctx.settings.project,
+            ))
+        })
+        .unwrap_or_default()
+}
+
 /// `renewed`, and every service with a container in `containers` running inside the network
 /// of one of them, through every service each runs inside: a container whose namespace is
 /// created again is left on the one that went.
