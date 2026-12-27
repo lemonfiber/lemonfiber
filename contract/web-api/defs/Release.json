@@ -26,6 +26,13 @@
         "$ref": "Group.json"
       }
     },
+    "notices": {
+      "description": "What somebody has to do or avoid because of it, a paragraph each, in the order its\ncommits were made.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "patches": {
       "description": "The version this one patched, where it is a patch.",
       "type": [
