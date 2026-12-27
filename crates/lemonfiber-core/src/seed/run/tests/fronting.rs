@@ -484,7 +484,7 @@ async fn a_proxy_is_created_again_only_where_the_project_gives_it_another_entry(
     republished(&unlabelled).await;
 
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-unproxied");
-    let unproxied = proxied_beside(&project, Fake::silent(), installed(false));
+    let unproxied = proxied_beside(&project, Fake::silent(), vec![the_comics()]);
     let (unproxied, none) = running(&unproxied, Some("another"));
     republished(&unproxied).await;
 
